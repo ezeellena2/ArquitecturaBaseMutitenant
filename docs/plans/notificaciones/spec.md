@@ -1,0 +1,148 @@
+# Notificaciones · Especificación
+
+**Estado:** pendiente · rehecha el 26/12/2026 contra `34a43b6ec`, sin programar · [plan](plan.md)
+
+Que una persona se entere de lo que le importa, lo encuentre después, elija cómo recibirlo y pueda pedir que le avisen. Desde la pantalla, el Asistente, WhatsApp y, lo de la organización, por MCP.
+
+| Parte | Qué contiene |
+|---|---|
+| Esta página | qué se construye, las reglas que valen siempre y dónde va cada dato |
+| [Canales](spec-parte-canales.md) | la matriz por operación, qué se contesta si algo falla y las preguntas que cierran |
+| [Decisiones](spec-parte-decisiones.md) | qué decidió Ezequiel, qué propongo y dónde se aplica cada cosa |
+| [Diseño](diseno.md) | qué pantallas sirven, cuáles faltan y cuál hay que aprobar |
+| [N0](etapas/n00-cimientos/spec.md) · [N1](etapas/n01-bandeja/spec.md) · [N2](etapas/n02-escalamientos/spec.md) · [N3](etapas/n03-correo/spec.md) | lo primero que se programa, con sus rutas, tablas y casos |
+| [N4](etapas/n04-politicas/spec.md) a [N12](etapas/n12-operacion/spec.md) | lo que sigue. Cada una se rehace cuando le toca |
+
+## Qué hay hoy
+
+La campana calcula hasta 50 avisos al abrirse, con diez tipos de cuatro áreas, y guarda solo cuáles se leyeron. Cuando algo se resuelve, desaparece. Hay avisos en vivo, cola de correo con prioridad y mensajes con fecha futura. No hay historial, recordatorios, resúmenes ni reglas. Ningún canal contesta «¿qué avisos tengo?». El detalle, en la [ficha](../../features/notificaciones.md).
+
+## Qué se construye
+
+| Qué puede hacer una persona | Etapa | Núcleo o módulo |
+|---|---|---|
+| Preguntar qué avisos tiene y qué quedó sin aprobar | N1, sin esperar tablas | núcleo |
+| Encontrar lo que ya pasó | N1 | núcleo |
+| Pedir que le recuerden algo | N2 | núcleo |
+| «Avisame si se demora», y reglas para un equipo | N2 | Automatizaciones |
+| Elegir campana, correo o un resumen por día, y saber por qué no le llegó | N3 | preferencias en el núcleo, correo en Automatizaciones |
+| Escribir plantillas, mandar un aviso al equipo y aprobarlo | N4 | Automatizaciones |
+| Recibir y confirmar un comunicado de Plataforma | N5 | núcleo |
+| Que la organización les escriba a sus clientes, y que un cliente se dé de baja | N6 | Automatizaciones; la baja, en el núcleo |
+| Avisar por el WhatsApp de la organización | N7 | Automatizaciones |
+| Varios pasos, horario de atención y reglas por empresa | N8 | Automatizaciones |
+| Que un sistema externo dispare una regla aprobada | N9 | Automatizaciones |
+| Avisar por algo que pasa en otro sistema | N10 | Automatizaciones |
+| Notificación del navegador o del teléfono, SMS y chat | N11 | Automatizaciones |
+| Ver resultados, atender incidencias y operar | N12 | los dos |
+
+**Automatizaciones y campañas** es un módulo aparte, clave `automations`. Arranca apagado y lo prende Plataforma por organización. Sacarlo no puede romper la campana, el historial, los recordatorios, los comunicados de Plataforma ni las bajas.
+
+## Las palabras
+
+| Palabra | Quiere decir |
+|---|---|
+| **Pendiente** (Atención) | algo que espera a esa persona. Se calcula al mirar y se va cuando se resuelve |
+| **Novedad** | algo que ya pasó. Se guarda y se puede volver a ver |
+| **Aviso** | cualquiera de los dos, en la campana |
+| **Recordatorio** | una fecha que puso una persona para sí |
+| **Regla** | «si pasa esto, avisá a tal». De una persona, de la organización o de Plataforma |
+| **Entrega** | que un aviso salga por un canal, y su resultado |
+| **Período** | desde que alguien entra a una organización hasta que se va |
+
+## Reglas que valen siempre
+
+1. **Manda el área de origen.** Ella dice quién puede ver algo. Recibir un aviso no da permiso sobre lo que nombra.
+2. **Se vuelve a mirar cada vez:** al guardar, cuando llega la hora, al mandar y al abrir. Quien ya no puede, no recibe, y no queda ni en los totales.
+3. **Leer no es resolver, ni confirmar que se recibió.** Tampoco preguntar es leer.
+4. **Lo privado de alguien va con su período.** Suspender lo oculta. Irse lo termina. Volver empieza de cero.
+5. **Si algo no se pudo leer, se dice.** Nunca «no tenés avisos» por una falla.
+6. **Una vez y no más.** Cada efecto tiene su clave. Si no se sabe si salió, no se repite ni se manda por otro lado: lo revisa una persona.
+7. **Nada retroactivo.** Prender un módulo, reactivar una organización o reanudar una regla no manda lo atrasado.
+8. **Un solo dueño por efecto.** Formularios manda lo suyo al instante, y WhatsApp conserva su envío. Las reglas agregan tiempo, no una segunda copia.
+9. **Quién queda afuera de las preferencias:** códigos de ingreso, invitaciones y avisos de la baja de una cuenta. No se silencian, no se juntan con otros, no se editan y no dependen del módulo. La baja la gobierna [su propio plan](../despliegue/10-contrato/plan.md#bajas-de-cuenta-y-simulador).
+10. **Con la organización suspendida** solo sale lo esencial: seguridad, privacidad, legales y facturación.
+11. **Lo que se muestra es lo mínimo:** tipo, número visible y nombre del formulario. Nunca motivos, respuestas, teléfonos ni claves.
+12. **La IA prepara y la persona confirma,** con un botón o en la pantalla. Activar una regla para otros, aprobar y mandar lo decide siempre una persona.
+
+## Cómo suma lo suyo un área nueva
+
+1. **Un pendiente:** una `INotificationSource`, como hoy.
+2. **Una novedad:** una línea en la transacción donde pasa el hecho (`INoticeHistoryWriter`) y su `INoticeHistorySource`, que dice quién la puede ver todavía y su texto.
+3. **Algo para recordar:** su `INoticeSubjectSource`.
+4. **Algo que se puede demorar:** avisa cuándo se abre y cuándo se cierra (`IWaitingEpisodeObserver`) y contesta si sigue abierto (`IWaitingEpisodeSource`).
+
+Los puertos son del núcleo y nacen con la primera etapa que los usa. Ningún módulo conoce a otro. Probado: una función inventada en el proyecto de pruebas aparece y desaparece sin tocar el motor.
+
+## Pantallas
+
+Están en [diseño](diseno.md), con lo que falta aprobar. Lo personal va en **Avisos**, arriba en el menú. Lo que administra la organización, en Administración → Automatizaciones. Lo de Plataforma, en su Administración.
+
+## Contrato
+
+Las rutas de cada etapa están en su spec. Comunes a todas:
+
+- Lo propio no pide permiso: alcanza con la sesión de ese acceso. Lo de la organización pide `automations.read`, `.manage`, `.approve`, `.execute` o `.export`. Lo de Plataforma, `platform.notifications.read`, `.manage` u `.operate`, con segundo factor.
+- Lo ajeno, lo oculto y el módulo apagado contestan 404. Editar lleva `version`, y crear, `Idempotency-Key`.
+- Lo que crece va por cursor y no dice cuántas filas quedaron afuera por permiso.
+
+**Letras que usan las tablas de N4 a N12.** Son de la versión del 20/12 y se conservan hasta rehacer cada una:
+
+| Dónde | Letras |
+|---|---|
+| Acceso | C Personal · B Empresa · B+ Empresa con el módulo · E+ una empresa · P Plataforma · Z baja sin cuenta · W entrada de un proveedor · M MCP |
+| Borde | GET consulta · A acción personal en la app · W acción con escritor de MCP, solo borradores · H solo una persona en la pantalla · L consulta con cuerpo, sin efectos · P operador · T técnico |
+| Datos | C central de la organización · P central de la persona · T operativa · D comprobante de quien recibe · G global de Plataforma |
+
+## Datos
+
+**Dónde va** (H01): períodos, preferencias personales y lo de Plataforma, en la central. Novedades, recordatorios, reglas y entregas de una organización, en la operativa, con el período como un valor y sin clave foránea. Hoy hay una sola base y no hace falta nada más: H02 a H09 son para tener dos.
+
+| Familia | Cuánto vive | Al suspender | Al irse la persona |
+|---|---|---|---|
+| Novedades, recordatorios, preferencias y reglas propias | su vencimiento; guardar no lo extiende | se ocultan | se borran |
+| Reglas y avisos de la organización | mientras existan. Las revisiones no se editan | se pausan | siguen, sin su nombre si borra la cuenta |
+| Permisos y bajas de clientes | la baja se conserva siempre, con lo mínimo | la baja sigue andando | es de la relación, no del empleado |
+| Entregas y sus resultados | hasta cerrar lo dudoso, y después su plazo | no sale nada nuevo | quedan sin nombre |
+| Archivos exportados | horas | se liberan | se liberan |
+
+Cada tabla nueva lleva filtro, RLS, su fila en `TableRetention.txt`, en el inventario de almacenamiento y en la guarda de datos personales.
+
+**Quién despierta.** Nada busca pendientes cada tanto.
+
+| Si… | Va por |
+|---|---|
+| pasó algo ahora | un mensaje en la misma transacción |
+| hay una fecha exacta | un mensaje con demora y el número de revisión. Si cambió, el viejo no hace nada |
+| una organización puede juntar miles | un turno por organización ([0080](../../decisions/0080-turno-por-organizacion-en-las-colas.md)) |
+| se repite por calendario | un trabajo programado que busca solo dónde hay algo |
+
+Cada mensaje nuevo dice si [recuperar-colas.sql](../../../scripts/despliegue/recuperar-colas.sql) lo cubre. Si no, suma el suyo.
+
+## Pasos
+
+Están en el [plan](plan.md).
+
+## Acciones del asistente
+
+Están en [canales](spec-parte-canales.md). Cada etapa sale con sus canales: ninguna los deja para el final.
+
+## Qué puede salir mal y qué lo frena
+
+| Amenaza | Qué la frena |
+|---|---|
+| Alguien vuelve y ve lo de antes | el período: se compara al leer, al disparar y al abrir |
+| Un aviso cuenta algo que ya no se puede ver | se vuelve a preguntar al área, de a lotes, y no se informa cuántos quedaron afuera |
+| «Mis avisos» sale por una credencial | se declara de la persona: no se lista ni se puede llamar |
+| Una falla se lee como «no hay nada» | `partial`, con su prueba |
+| Preguntar marca leído | la lectura corre en solo lectura |
+| Una regla avisa a quien no debe | se mira el rol y el permiso en el momento de avisar |
+| Una organización con miles de esperas frena a las demás | el turno por organización |
+
+## Qué verificar al arrancar
+
+Cada etapa trae su lista. Para todas: Carpetas y K1 en `main`, y qué dejó la [base común de IA](../inteligencia-artificial/README.md).
+
+## Fuera
+
+Un sistema de tickets, mandar a clientes sin una persona que apruebe, ejecutar código escrito por alguien, textos libres en recordatorios, y el número de WhatsApp de Plataforma para campañas.

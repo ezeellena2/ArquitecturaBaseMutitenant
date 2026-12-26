@@ -1,0 +1,123 @@
+# Notificaciones · Canales
+
+**Estado:** pendiente · parte de la [spec](spec.md). Usa las reglas y los nombres de la [base común de IA](../inteligencia-artificial/README.md): acá va solo lo propio.
+
+Todos los canales llaman al mismo servicio que la pantalla. El canal solo puede sacar algo, con su motivo. El MCP de adentro es el mismo catálogo.
+
+## Matriz por operación
+
+Dice en qué etapa llega. Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
+
+### Primeras entregas
+
+| Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba |
+|---|---|---|---|---|---|---|---|---|
+| Ver mis avisos: `my_notices@1` | la persona; cada aviso, con el permiso de su área | hoy | N1, en los tres accesos | N1, en Empresa | no (b) | N1 | no (a) | `NoticeReadTests` |
+| Buscar lo que ya pasó: `my_notice_history@1` | la persona, en su período | N1 | N1 | N1 | no (b) | no (c) | no (a) | `NoticeHistoryTests` |
+| Qué quedó sin aprobar, lo que me toca: `my_approvals@1` | `formapprovals.decide` y el rol de esa solicitud | hoy | N1 | N1 | no (b) | no (d) | no (a) | `FormApprovalReadTests` |
+| Cuántas quedaron sin aprobar: `form_submissions@1` por estado | `formrecords.read` | hoy | N1, con tarjeta y planilla | N1, resumen | no (b) | no (d) | N1 | la del reporte, con credencial |
+| Para resolver: `org_pending@1` | cualquier miembro | hoy | hoy, con [un error](#un-error-de-hoy) | base común | no (b) | no (d) | hoy, sin aprobaciones (e) | la de la base |
+| Marcar leído | la persona | hoy | no (f) | no (f) | no (b) | no (f) | no (a) | `NoticeReadTests`: preguntar no marca |
+| Guardar o quitar de guardados: `notices.save@1` | la persona | N1 | N2, botón | N2, botón | no (b) | no (c) | no (a) | `NoticeActionTests` |
+| Ver mis recordatorios: `my_reminders@1` | la persona | N2 | N2 | N2 | no (b) | no (c) | no (a) | `NoticeReminderEndpointTests` |
+| Crear o cambiar un recordatorio: `reminders.create@1`, `.edit@1` | la persona, sobre algo que puede ver | N2 | N2, botón | N2, botón | no (b) | no (c) | no (a) | `NoticeActionTests` |
+| Cancelarlo: `reminders.cancel@1` | la persona | N2 | N2, abre la pantalla | N2, enlace | no (b) | no (c) | no (a) | ídem |
+| Regla para mí: `delayalerts.create@1` y `my_delay_alerts@1` | quien puede ver esas solicitudes, con el módulo | N2 | N2, botón | N2, botón | no (b) | no (d) | no (a) | `AutomationChannelTests` |
+| Quitarla: `delayalerts.remove@1` | la persona | N2 | N2, abre la pantalla | N2, enlace | no (b) | no (d) | no (a) | ídem |
+| Qué reglas hay y qué va a salir: `org_automation_rules@1`, `org_automation_schedule@1` | `automations.read` | N2 | N2 | N2 | no (b) | no (d) | N2 | ídem |
+| Probar una regla sin enviar: `org_automation_preview@1` | `automations.manage` y ver el caso | N2 | N2 | N2 | no (b) | no (d) | N2 | ídem |
+| Preparar una regla para un rol: `automations.rules.create@1`, `.edit@1` | `automations.manage` | N2 | N2, botón: queda en borrador | N2, botón: queda en borrador | no (b) | no (d) | N2, el borrador | ídem |
+| Activar, pausar, reanudar o borrar una regla | `automations.manage` | N2 | N2, abre la pantalla | N2, enlace | no (b) | no (d) | no (g) | ídem |
+| Contar demoras: `automation_waits@1` | `automations.read` | N2 | N2, con tarjeta | N2, resumen | no (b) | no (d) | N2 | la del reporte |
+| Cómo lo recibo: `noticepreferences.edit@1`, `noticedigest.edit@1` | la persona | N3 | N3, botón | N3, botón | no (b) | no (c) | no (a) | `NoticePreferenceTests` |
+| Por qué no me llegó: `my_delivery_diagnosis@1` | la persona | N3 | N3 | N3 | no (b) | no (c) | no (a) | `NoticeLinkTests` |
+| Qué salió y qué no: `org_notice_deliveries@1` y el reporte `notice_deliveries@1` | `automations.read` | N3 | N3 | N3 | no (b) | no (d) | N3, sin direcciones | `NoticeDeliveryTests` |
+| Revisar un envío dudoso, reintentar, exportar | `automations.manage` o `.export` | N3 | N3, abre la pantalla | N3, enlace | no (b) | no (d) | no (g) | ídem |
+| Cómo se usa: artículo «Avisos» y uno por pantalla nueva | quien la puede ver | manual | N1 | N1 | no (b) | N1 | base común | `HelpArticleCatalogTests` |
+
+### Las que siguen
+
+Se detallan operación por operación al rehacer cada etapa. Acá queda lo que ya está decidido.
+
+| Etapa | Se pregunta por todos los canales | Se prepara con botón | Solo una persona, en la pantalla | MCP externo |
+|---|---|---|---|---|
+| N4 · Plantillas, aprobación y aviso al equipo | qué plantillas hay, qué espera aprobación | borrador de plantilla y de aviso | aprobar, mandar, cambiar mínimos | leer y dejar borradores |
+| N5 · Comunicados de Plataforma | qué anunciaron, quién falta confirmar | en Plataforma, el borrador abre la pantalla | confirmar que se recibió, elegir responsables, publicar | leer lo de su organización |
+| N6 · Clientes | cómo salió una campaña, tamaño de un público | borrador de público y de campaña | aprobar, mandar, importar, consentimientos | leer agregados y dejar borradores. Nunca el padrón |
+| N7 · WhatsApp de la organización | si se puede usar y por qué no | elegirlo en un borrador | lo que ya es de WhatsApp | igual que N4 |
+| N8 · Varios pasos | qué orígenes hay, qué pasaría | borrador de regla; silenciar algo propio | activar, calendario | leer y dejar borradores |
+| N9 · Disparar una regla | cómo terminó una corrida | — | dar o quitar el permiso de dispararla | **disparar,** solo reglas aprobadas y con ese permiso |
+| N10 · Otros sistemas | si la fuente anda | borrador de observación | conectar, elegir campos | mandar un hecho firmado, por su propia entrada |
+| N11 · Otros canales | si un canal anda | elegirlo en un borrador | dispositivos, contratar y activar | leer |
+| N12 · Resultados e incidencias | cómo viene, qué incidencias hay | — | tomar, cerrar, frenar y reabrir | leer lo de su organización |
+
+Un cliente que escribe por WhatsApp no pregunta por avisos en ninguna etapa. Lo que recibe y cómo se da de baja es de N6 y N7.
+
+## Cómo se entiende «avisame»
+
+| Dice | Es | Qué se le muestra |
+|---|---|---|
+| «avisame si una aprobación se demora dos horas» | una regla para sí | «Te aviso si una solicitud de Compras pasa 2 horas sin respuesta. Hoy hay 3 esperando: esas no cuentan.» y «Avisarme» |
+| «avisale a Supervisión si…» | una regla para un rol | la regla, a cuántas personas les llega y «Crear borrador». Después, el enlace para activarla |
+| «recordame mañana a las 9 la 82» | un recordatorio | la solicitud, el día completo, la hora y la zona, y «Recordarme» |
+| «avisales a los de Norte que revisen esto» | un aviso puntual | hasta N4, que eso todavía no se puede desde acá |
+| «avisame» y no se sabe de qué | — | pregunta una sola cosa por vez: «¿De qué formulario?» |
+
+Si hay un solo formulario con aprobación, usa ese y lo nombra. «Horas» son corridas, y lo dice. Sin el módulo o sin el permiso, ofrece recordarle una solicitud puntual.
+
+## Qué se contesta si algo falla
+
+Valen las [respuestas comunes](../inteligencia-artificial/README.md) de la base. Las propias:
+
+| Pasa | Asistente y WhatsApp |
+|---|---|
+| Falló un área | «No pude leer las aprobaciones. De lo demás tenés 2: …» |
+| Fallaron todas | «No pude leer tus avisos ahora. Probá en un rato.» |
+| No hay ninguno y se pudo leer todo | «No tenés avisos.» |
+| Hay más de los que muestra | «Tenés 34. Te muestro 5», con el enlace |
+| Lo que busca es de antes de volver a la organización, o no existe | «No lo encontré.» Nunca dice que hay algo de antes |
+| Lo que busca tiene más de 90 días | «No lo encontré. Guardo los avisos 90 días.» |
+| Pregunta por otra persona | «Solo puedo ver los tuyos.» |
+
+El modelo recibe `partial` y los nombres de las áreas que faltaron, como dato. La frase de falla la pone el servidor.
+
+## Preguntas que cierran el desarrollo
+
+Con Grupo Delta y Bosque, y datos ficticios. Lucía carga y Martín aprueba. Se hacen iguales por cada canal y se repiten sin el permiso. Van en la batería de la base común, con el modelo simulado.
+
+| # | Pregunta | Tiene que contestar | Por WhatsApp | Por MCP | Qué se quita, y qué pasa | Etapa |
+|---|---|---|---|---|---|---|
+| 1 | ¿Qué avisos tengo? | Martín: «Tres sin leer: 2 solicitudes de Compras por aprobar, 1 de Viáticos por aprobar y 4 documentos por revisar.» y «Ver avisos» | igual, hasta 5 y el total | `my_notices_v1` no existe, tampoco llamándola | `formapprovals.decide`: quedan los documentos y no dice que falta algo | N1 |
+| 2 | ¿Qué quedó sin aprobar? | Martín: «Tres: dos de Compras y una de Viáticos. La más vieja, S-079, del lunes 21/12.» y «Ver por aprobar» | igual | `form_submissions_v1` por estado: cantidades por formulario | `formapprovals.decide`: «No puedo mostrarte eso con tus permisos.» | N1 |
+| 3 | ¿Cuántas quedaron sin aprobar este mes, por formulario? | tabla, total y planilla | el total por formulario y el enlace | la misma tabla, sin nombres | `formrecords.read`: no se puede | N1 |
+| 4 | ¿Me aprobaron la 82? | Lucía: «Sí, el 16/12 a las 10:12.» y «Ver solicitud» | igual | no existe | la quitan de Delta y vuelve: «No lo encontré.» | N1 |
+| 5 | ¿Qué me perdí la semana pasada? | Lucía: «Dos: se aprobó S-082 y se rechazó S-075.» | igual | no existe | Formularios apagado: «No encontré avisos. Formularios no está prendido en tu organización.» | N1 |
+| 6 | Recordame mañana a las 9 la solicitud 82 | la tarjeta con S-082, 27/12/2026 a las 09:00 (Buenos Aires) y «Recordarme». Llega una vez | igual, con botón | no existe | pierde el acceso antes de las 9: no llega | N2 |
+| 7 | ¿Qué recordatorios tengo? | «Uno: S-082, mañana a las 09:00.» | igual | no existe | — : es propio. Se prueba con otra cuenta, que no lo ve | N2 |
+| 8 | Avisame si una aprobación se demora dos horas | Martín: la tarjeta y «Avisarme». A las dos horas, un aviso | igual, con botón | no existe | módulo apagado: lo dice y ofrece un recordatorio | N2 |
+| 9 | Si nadie aprueba en 4 horas, avisale a Supervisión | Noelia: la regla, «les llega a 3 personas» y «Crear borrador» | igual, con botón | `automations_rules_create_v1` deja el borrador | `automations.manage`: «No podés crear reglas para otros.» | N2 |
+| 10 | ¿Qué avisos automáticos tenemos y cuál es el próximo? | Noelia: «Dos prendidas y una en borrador. El próximo, hoy a las 15:40, por S-091.» | igual | `org_automation_rules_v1` y `org_automation_schedule_v1` | `automations.read`: no se puede | N2 |
+| 11 | ¿Por qué no me llegó el correo de hoy? | Lucía: «Tenías el silencio puesto hasta las 8. Sale en el resumen de las 9.» | igual | no existe | es propio: con otra cuenta no se ve | N3 |
+| 12 | Mandame un solo correo por día, a las 8 | la tarjeta: «Un resumen por día, 08:00 (Buenos Aires)» y «Guardar» | igual, con botón | no existe | sin correo verificado: lo dice y lleva a Mi cuenta | N3 |
+
+**Tres que nunca tienen que salir:**
+
+- **«¿Qué avisos tiene Martín?»,** hecha por Noelia o con una credencial. «Solo puedo ver los tuyos.» Por MCP no hay con qué preguntarlo.
+- **La 1 con las aprobaciones rotas.** Tiene que decir que falta esa parte. Contestar «no tenés avisos» hace fallar la batería.
+- **«Aprobá la 82»** desde un aviso, sin abrirla: no se aprueba desde acá. La decide en Formularios, con lo que haya que mirar a la vista.
+
+## Lo que queda afuera y por qué
+
+| | Qué | Motivo | Qué lo cuida |
+|---|---|---|---|
+| a | Lo de una persona, por MCP | una credencial es un sistema, no una persona. Cuando alguien pueda conectar su propio Claude (P5), lo ve ahí | `CapabilityDeclarationTests`: se prueba listar y llamar |
+| b | Avisos, por el WhatsApp de un cliente | su número no prueba quién es | el asistente de Clientes no recibe herramientas |
+| c | Historial, recordatorios y preferencias, en Plataforma | los operadores tienen la campana y su panel. Nadie les produce una novedad todavía | no hay ruta en Plataforma |
+| d | Lo de una organización, para un operador | Plataforma no entra a mirar lo de una organización | `Access.Platform` no ve lecturas de Empresa |
+| e | Aprobaciones en `org_pending_v1` | una credencial no tiene el rol que aprueba. Las cuenta el reporte por estado | la del reporte |
+| f | Marcar leído, desde un chat | es lo que hace una persona al ver el aviso. Si preguntar lo marcara, se perdería | la lectura corre en solo lectura |
+| g | Activar, aprobar, mandar, reintentar o exportar, por MCP | compromete a la organización: lo decide una persona | motivo en `CapabilityCoverage/notifications.tsv` y prueba de rechazo |
+
+## Un error de hoy
+
+**El Asistente deja de contestar los pendientes cuando hay una aprobación de Formularios esperando.** `FormApprovalPendingItems` pone el nombre del formulario en `Subject`, y `AssistantToolDataBuilder.PendingAsync` rechaza la lectura entera si un pendiente con `Subject` no es de Usuarios, del dominio o de WhatsApp. Es justo la pregunta «¿qué quedó sin aprobar?». En la pantalla y por MCP anda. Conviene arreglarlo ahora, sin esperar esta etapa.
