@@ -16,6 +16,7 @@ Empezá por el [plan maestro](plan-maestro.md) para ver qué se propone para cad
 | P7 · Verificación integral y salida | [Plan](etapas/ia-p7-integracion/plan.md) | [Spec](etapas/ia-p7-integracion/spec.md) |
 | Atención conversacional, asistentes y MCP para Plataforma y organizaciones | [Plan](ia-empresas/plan.md) | [Spec](ia-empresas/spec.md) |
 
+- [Base común de IA · Cómo declara un área lo suyo](etapas/ia-base-comun/spec-parte-declaracion.md)
 - [Plan maestro de IA, atención y MCP](plan-maestro.md)
 - [Configuración operativa del Asistente](configuracion-operativa.md)
 - [P1 · Identidad y permisos por canal](etapas/ia-p1-capacidades/spec-parte-identidad.md)
