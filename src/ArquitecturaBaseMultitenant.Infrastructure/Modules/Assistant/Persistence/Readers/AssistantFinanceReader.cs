@@ -11,19 +11,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 
 internal sealed class AssistantFinanceReader(ApplicationDbContext db, ITenantContext tenant) : IAssistantFinanceReader
 {
-    public async Task<AssistantDailyQuotaUsageRow> FindDailyQuotaAsync(Guid userId, Guid? organizationId, AssistantMode mode, DateOnly dayUtc, CancellationToken ct)
+    public async Task<IReadOnlyList<AssistantDailyQuotaUsageRow>> ListDailyQuotaAsync(Guid userId, Guid? organizationId, AssistantMode mode,
+        DateOnly day, DateTime nowUtc, CancellationToken ct)
     {
         if (userId == Guid.Empty || !Enum.IsDefined(mode)) throw new ArgumentException("A user and a valid funding mode are required.");
         if (mode == AssistantMode.PlatformKey)
             return await db.Set<AssistantPlatformKeyDailyQuota>().AsNoTracking()
-                .Where(row => row.UserId == userId && row.OrganizationId == organizationId && row.DayUtc == dayUtc)
-                .Select(row => new AssistantDailyQuotaUsageRow(row.ConsumedQueries, row.ReservedQueries))
-                .SingleOrDefaultAsync(ct) ?? new(0, 0);
+                .Where(row => row.UserId == userId && row.OrganizationId == organizationId).ListUsageAsync(day, nowUtc, ct);
         var id = tenant.RequiredTenantId;
         return await db.Set<AssistantOwnKeyDailyQuota>().AsNoTracking()
-            .Where(row => row.TenantId == id && row.UserId == userId && row.DayUtc == dayUtc)
-            .Select(row => new AssistantDailyQuotaUsageRow(row.ConsumedQueries, row.ReservedQueries))
-            .SingleOrDefaultAsync(ct) ?? new(0, 0);
+            .Where(row => row.TenantId == id && row.UserId == userId).ListUsageAsync(day, nowUtc, ct);
     }
 
     public Task<AssistantBudgetMonthRow?> FindLatestMonthAsync(DateTime nowUtc, CancellationToken ct)

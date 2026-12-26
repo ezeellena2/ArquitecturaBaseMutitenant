@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -44,6 +45,18 @@ internal sealed class AssistantFinanceRepository(ApplicationDbContext db, ITenan
             ?? await db.Set<AssistantOwnKeyDailyQuota>().SingleOrDefaultAsync(row => row.UserId == userId && row.DayUtc == dayUtc && row.TenantId == id, ct);
         if (row is not null) await RefreshAsync(row, ct);
         return row;
+    }
+    public async Task<IReadOnlyList<AssistantDailyQuotaUsageRow>> ListOtherQuotaDaysAsync(Guid userId, Guid? organizationId,
+        AssistantKeyFunding funding, DateOnly day, DateTime nowUtc, CancellationToken ct)
+    {
+        // Después del turno de la cuenta (LockAsync): dos copias con zonas distintas escriben filas distintas y una espera a la otra.
+        db.RequireTransaction();
+        if (funding == AssistantKeyFunding.PlatformKey)
+            return await db.Set<AssistantPlatformKeyDailyQuota>().AsNoTracking()
+                .Where(row => row.UserId == userId && row.OrganizationId == organizationId && row.DayUtc != day).ListUsageAsync(day, nowUtc, ct);
+        var id = tenant.RequiredTenantId;
+        return await db.Set<AssistantOwnKeyDailyQuota>().AsNoTracking()
+            .Where(row => row.TenantId == id && row.UserId == userId && row.DayUtc != day).ListUsageAsync(day, nowUtc, ct);
     }
     public async Task<AssistantBudgetMonth?> GetLatestMonthAsync(Guid organizationId, DateTime nowUtc, CancellationToken ct)
     {

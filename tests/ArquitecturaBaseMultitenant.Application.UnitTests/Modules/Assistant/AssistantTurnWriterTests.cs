@@ -56,6 +56,27 @@ public sealed class AssistantTurnWriterTests
         Assert.Equal(3, snapshot.Result.Usage.RemainingMessages);
     }
 
+    /// <summary>
+    /// Lo que le queda a la persona al terminar el turno. Si cambió la zona, descuenta también lo usado en la otra fecha que no
+    /// terminó. Si el turno cruzó la medianoche, informa su propio día: lo del siguiente no es de otra zona.
+    /// </summary>
+    [Theory]
+    [InlineData(AssistantKeyFunding.PlatformKey, false, 1)]
+    [InlineData(AssistantKeyFunding.OwnKey, false, 1)]
+    [InlineData(AssistantKeyFunding.PlatformKey, true, 3)]
+    [InlineData(AssistantKeyFunding.OwnKey, true, 3)]
+    public async Task Complete_discounts_the_day_that_a_time_zone_change_left_open(AssistantKeyFunding funding, bool dayIsOver, int remaining)
+    {
+        var fixture = new Fixture(funding, dayEndsAtUtc: Fixture.NowUtc.AddHours(dayIsOver ? -1 : 3),
+            otherDays: [new(DateOnly.FromDateTime(Fixture.NowUtc).AddDays(1), 1, 1, Fixture.NowUtc.AddHours(9))]);
+
+        var completed = await fixture.Writer.CompleteAsync(fixture.Turn.Id, fixture.Lease, "Complete", null, Ct);
+
+        Assert.True(completed.IsSuccess, completed.IsFailure ? completed.Error.Code : null);
+        var snapshot = AssistantTurnJson.Restore<AssistantTurnSnapshot>(fixture.Turns.SavedSnapshotJson!);
+        Assert.Equal(remaining, snapshot.Result.Usage.RemainingMessages);
+    }
+
     [Theory]
     [InlineData(Access.Consumer, true)]
     [InlineData(Access.Business, false)]
@@ -149,7 +170,8 @@ public sealed class AssistantTurnWriterTests
         public AssistantTurnWriter Writer { get; }
 
         public Fixture(AssistantKeyFunding funding, Access access = Access.Business, Guid? budgetMonthId = null, decimal committedCost = 0m,
-            bool openAuthoringMonth = false, bool operationAlreadyInvoked = true, bool homeAuthoring = false)
+            bool openAuthoringMonth = false, bool operationAlreadyInvoked = true, bool homeAuthoring = false,
+            DateTime? dayEndsAtUtc = null, IReadOnlyList<AssistantDailyQuotaUsageRow>? otherDays = null)
         {
             var kind = access == Access.Consumer ? TenantKind.Personal : TenantKind.Business;
             var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc));
@@ -195,8 +217,13 @@ public sealed class AssistantTurnWriterTests
             }
             platformQuota.Reserve();
             ownQuota.Reserve();
+            if (dayEndsAtUtc is { } endsAtUtc)
+            {
+                platformQuota.KeepUntil(endsAtUtc);
+                ownQuota.KeepUntil(endsAtUtc);
+            }
 
-            Finance = new CountingFinanceRepository(operation, platformQuota, ownQuota, committedCost, month);
+            Finance = new CountingFinanceRepository(operation, platformQuota, ownQuota, committedCost, month, otherDays ?? []);
             Turns = new StubTurnRepository(Turn, work, conversation, NowUtc);
             var durable = new StubDurableRepository(bindingId, conversation.Id, NowUtc);
             var identities = new StubIdentityReader(Owner);
@@ -250,7 +277,7 @@ public sealed class AssistantTurnWriterTests
         AssistantFinancialOperation operation,
         AssistantPlatformKeyDailyQuota platformQuota,
         AssistantOwnKeyDailyQuota ownQuota,
-        decimal committedCost = 0m, AssistantBudgetMonth? month = null) : IAssistantFinanceRepository
+        decimal committedCost, AssistantBudgetMonth? month, IReadOnlyList<AssistantDailyQuotaUsageRow> otherDays) : IAssistantFinanceRepository
     {
         public int PlatformQuotaReads { get; private set; }
         public int OwnQuotaReads { get; private set; }
@@ -270,6 +297,8 @@ public sealed class AssistantTurnWriterTests
             OwnQuotaReads++;
             return Task.FromResult<AssistantOwnKeyDailyQuota?>(ownQuota);
         }
+        public Task<IReadOnlyList<AssistantDailyQuotaUsageRow>> ListOtherQuotaDaysAsync(Guid userId, Guid? organizationId, AssistantKeyFunding funding,
+            DateOnly day, DateTime nowUtc, CancellationToken ct) => Task.FromResult(otherDays);
         public Task<AssistantBudgetMonth?> GetLatestMonthAsync(Guid organizationId, DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
         public Task<AssistantBudgetMonth?> GetLatestPersonalMonthAsync(DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
         public Task<AssistantBudgetMonth?> GetMonthAsync(Guid monthId, CancellationToken ct) =>

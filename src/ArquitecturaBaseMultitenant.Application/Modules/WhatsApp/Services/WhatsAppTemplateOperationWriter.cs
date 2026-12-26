@@ -10,8 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>La intención y su aviso se confirman junto al cambio local. Una fila por cuenta, nombre e idioma.</summary>
 internal sealed class WhatsAppTemplateOperationWriter(IWhatsAppTemplateStateRepository states, IWhatsAppChannelReader channels,
-    IWhatsAppTemplateReader templates, IWhatsAppSystemTemplates system, IWhatsAppInboundSettings settings, ITenantContext tenant,
-    IMessageQueue queue, TimeProvider clock)
+    IWhatsAppTemplateReader templates, IWhatsAppSystemTemplates system, ITenantContext tenant, IMessageQueue queue, TimeProvider clock)
 {
     internal static readonly TimeSpan RecoveryDelay = TimeSpan.FromMinutes(3);
 
@@ -74,12 +73,8 @@ internal sealed class WhatsAppTemplateOperationWriter(IWhatsAppTemplateStateRepo
 
     internal async Task ScheduleAsync(WhatsAppTemplateAccountRow account, WhatsAppTemplateState row, TimeSpan delay, CancellationToken ct)
     {
-        // El despliegue lector usa el contrato anterior. El siguiente puede limitar el aviso a la operación.
-        var message = new SyncWhatsAppTemplates(tenant.TenantId, [account.ChannelId])
-        {
-            OperationId = settings.EnableTemplateOperationMessages ? row.OperationId : null,
-        };
-        await queue.SendAsync(message, delay, ct);
+        // Cada aviso retoma solo su operación: uno que agota los intentos no deja en revisión a las demás de la cuenta.
+        await queue.SendAsync(new SyncWhatsAppTemplates(tenant.TenantId, [account.ChannelId]) { OperationId = row.OperationId }, delay, ct);
     }
 
     internal async Task DisconnectAsync(WhatsAppChannel number, CancellationToken ct)

@@ -57,7 +57,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnRequester.cs | AssistantTurnRequester.AdmitAsync(Guid, SendAssistantMessageRequest, AssistantTurnPreparation, CancellationToken) | 27 | 63
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnService.cs | AssistantTurnService.ClaimAsync(Guid, Guid, CancellationToken) | 45 | 107
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 42 | 69
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantUsageBuilder.cs | AssistantUsageBuilder.BuildAsync(string, AssistantUsageReadPage, bool, CancellationToken) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs | FormsOptions.IsValid(FormsOptions) | 26 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 185
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 32 | -
