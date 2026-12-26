@@ -1,4 +1,4 @@
-# Datos de referencia (monedas, países, zonas, culturas, identificación fiscal)
+# Monedas, países, zonas y culturas
 
 **Regla:** resolvé monedas, países, zonas horarias, culturas y tipos fiscales con los catálogos de `platform`. La carga idempotente combina fuentes oficiales (ISO 4217, ISO 3166, IANA y CLDR) con decisiones del producto sobre culturas, tipos fiscales, habilitación y orden.
 
