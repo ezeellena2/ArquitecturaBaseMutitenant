@@ -7,7 +7,7 @@ Para cambios de esquema, revisá la [ubicación de cada entidad](../rules/persis
 ## Crear una migración
 
 1. Definí la entidad y su `IEntityTypeConfiguration` en el esquema correcto. Una entidad `ITenantOwned` usa `tenant`, una `IPublishedByBusiness` usa `public_site` y una `IConsumerBusinessShared` usa `engagement`. Las tablas globales explícitas van en `platform` o `identity`.
-2. Compilá el backend. Cargá `ConnectionStrings:appdb` desde user-secrets o una variable de entorno local para que el proyecto de inicio pueda construir el contexto; `migrations add` no se conecta a la base. Usá la versión de `dotnet-ef` correspondiente a `Microsoft.EntityFrameworkCore.Design` en `Directory.Packages.props`.
+2. Compilá el backend. Instalá la herramienta una vez, en la versión de `Microsoft.EntityFrameworkCore.Design` que fija `Directory.Packages.props`: `dotnet tool install --global dotnet-ef --version <versión>`. No hace falta una cadena de conexión: `migrations add` no se conecta a la base.
 3. Desde la raíz del repo, generá la migración:
 
    ```text
@@ -15,7 +15,7 @@ Para cambios de esquema, revisá la [ubicación de cada entidad](../rules/persis
    ```
 
    EF genera `<ts>_<Nombre>.cs`, `<ts>_<Nombre>.Designer.cs` y actualiza `ApplicationDbContextModelSnapshot.cs`. Los tres archivos van en el mismo commit. El argumento de EventLog evita que las advertencias de EF impidan usar la herramienta en Windows sin permisos sobre el registro de eventos.
-4. Revisá `Up` y `Down`: tablas, columnas, FKs, índices, nombres y esquemas. Cada tabla nueva de `tenant`, `public_site` o `engagement` llama, después de `CreateTable`, a `migrationBuilder.EnableTenantRls`, `EnablePublicRls` o `EnablePartiesRls`, respectivamente. `AuditEntries` además llama a `PreventUpdateDelete`. Para cada campo de un `SortMap` privado, creá el índice `(TenantId, campo, Id)`; para cada columna buscable, el índice GIN trigram sobre `f_unaccent(lower(col))`. Toda migración nueva cumple [Migraciones sin bloqueos](#migraciones-sin-bloqueos).
+4. Revisá `Up` y `Down`: tablas, columnas, FKs, índices, nombres y esquemas. Cada tabla nueva de `tenant`, `public_site` o `engagement` llama, después de `CreateTable`, a `migrationBuilder.EnableTenantRls`, `EnablePublicRls` o `EnablePartiesRls`, respectivamente. `AuditEntries` además llama a `PreventUpdateDelete`. Cada tabla nueva termina con su `GRANT SELECT, INSERT, UPDATE, DELETE ON <esquema>."<Tabla>" TO mt_app;`: sin él, la Api responde 500. Para cada campo de un `SortMap` privado, creá el índice `(TenantId, campo, Id)`; para cada columna buscable, el índice GIN trigram sobre `f_unaccent(lower(col))`. Toda migración nueva cumple [Migraciones sin bloqueos](#migraciones-sin-bloqueos).
 
    Un `Down` que perdería datos se niega antes de cualquier otro DDL, después del `SET LOCAL lock_timeout`: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` y un `DO $$ … RAISE EXCEPTION …` si los hay, sin borrar ni transformar nada para pasar la guarda. En una tabla con RLS forzada, la guarda mira entre `NO FORCE ROW LEVEL SECURITY` y `FORCE ROW LEVEL SECURITY`, en la misma transacción: `mt_owner` corre la migración sin organización y no saltea la RLS, así que sin eso no vería ninguna fila (`InvitationWhatsAppConsent`). El SQL de toda migración va en una línea, sin `\r` (`MigrationSqlTests`). Su test va y vuelve: el Up, el Down sin datos y el Down que se niega con datos (`InvitationWhatsAppConsentMigrationTests`, `NotificationReadsMigrationTests`).
 5. Revisá el SQL completo antes de commitear:
@@ -115,7 +115,7 @@ Lo comprobará `MigrationCoexistenceTests` (E10) en cada migración posterior a 
 
 ## Aplicación y controles
 
-En Development, `DatabaseBootstrapExtensions` prepara la base ICU `es-AR` y aplica las migraciones con `appdb-admin` antes del seed. En los demás ambientes, el despliegue aplica un migration bundle con el rol administrador antes de iniciar la Api. El runtime usa `mt_app` y nunca aplica migraciones.
+En Development, `DatabaseBootstrapExtensions` prepara la base ICU `es-AR` y aplica las migraciones con `appdb-admin` antes del seed. En los demás ambientes las va a aplicar el despliegue, con el rol administrador y antes de iniciar la Api ([cómo](../despliegue/base-de-datos.md#el-migrador-planeado-b11)). El runtime usa `mt_app` y nunca aplica migraciones.
 
 El bundle espera cada sentencia lo que diga el `Command Timeout` de su conexión, y sin él, los 30 s por defecto de Npgsql. Una migración con `CREATE INDEX CONCURRENTLY` sobre una tabla grande, como `OutboxRotationIndex` sobre `platform.OutboxMessages`, puede pasarlos: esa migración, y cada una que use `CONCURRENTLY`, pide un `Command Timeout` alto en la conexión del bundle (`--connection`), por ejemplo `Command Timeout=0`, que no corta. Si igual se corta, el índice queda inválido y la migración sin anotar. Como lo suprimido va solo o como prefijo repetible ([regla 1](#migraciones-sin-bloqueos)), volver a correr el bundle suelta el índice inválido y la termina (`OutboxMigrationTests`). Una migración que mezcla no se termina así: lo confirmado antes del corte se revierte a mano.
 
