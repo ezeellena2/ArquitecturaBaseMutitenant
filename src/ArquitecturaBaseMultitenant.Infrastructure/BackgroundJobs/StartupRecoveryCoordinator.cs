@@ -1,10 +1,11 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Al arrancar, recupera lo que quedó sin señal. Una falla técnica de un participante no frena a los demás.
+/// Al arrancar o al volver RabbitMQ, recupera lo que quedó sin señal. Una falla técnica de un participante no frena a los demás.
 /// </summary>
 internal sealed class StartupRecoveryCoordinator(
     IEnumerable<IBackgroundSafetyNetParticipant> participants,
@@ -13,8 +14,13 @@ internal sealed class StartupRecoveryCoordinator(
     // Mantener la misma clave de exclusión durante la convivencia con la versión anterior.
     public static string Id => "platform.background-safety-net";
 
-    internal async Task ExecuteAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
+    /// <summary>
+    /// Falso si la base cortó a alguno: hay que repetir la pasada entera cuando vuelva. Una falla propia de un participante queda en el
+    /// registro y no se repite: daría lo mismo cada vez.
+    /// </summary>
+    internal async Task<bool> ExecuteAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
+        var finished = true;
         foreach (var participant in participants)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -25,7 +31,10 @@ internal sealed class StartupRecoveryCoordinator(
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 ExceptionLog.Write(logger, participant.GetType().Name, exception);
+                finished &= !DatabaseFailure.IsTransient(exception);
             }
         }
+
+        return finished;
     }
 }

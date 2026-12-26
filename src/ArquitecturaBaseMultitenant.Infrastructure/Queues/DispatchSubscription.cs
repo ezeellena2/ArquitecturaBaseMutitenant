@@ -4,23 +4,28 @@ using RabbitMQ.Client.Events;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
+/// <summary>Atiende una entrega y dice qué hacer con ella: confirmarla, dejarla para más tarde o rechazarla.</summary>
 internal delegate Task<DispatchDecision> DispatchHandler(
     string origin, Guid lineage, string queue, Guid eventId, string contract, CancellationToken ct);
 
 /// <summary>Una suscripción explícita. El llamador solo habilita las colas que esta copia puede ejecutar.</summary>
 internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMetrics metrics, TimeProvider clock,
-    IReadOnlyDictionary<string, bool>? workSubscriptions = null, bool prepareLocal = false, RabbitMqHealthCheck? health = null)
+    IReadOnlyDictionary<string, bool>? workSubscriptions = null, bool prepareLocal = false, RabbitMqHealthCheck? health = null,
+    Action? resumed = null)
 {
     public async Task RunAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfZero(concurrency);
         if (!QueuedMessageDefinition.IsValidQueueName(queue)) throw new ArgumentException("Unknown queue.", nameof(queue));
         if (factory.AutomaticRecoveryEnabled) throw new InvalidOperationException("Use explicit channel recovery.");
+        bool before = false, lost = false;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await ConsumeAsync(origin, queue, concurrency, handler, ct);
+                // Se espera antes de juntarlos: al suscribirse, lo de antes ya quedó atendido.
+                var cut = await ConsumeAsync(origin, queue, concurrency, handler, Subscribed, ct);
+                lost |= cut;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -28,6 +33,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             }
             catch (Exception failure) when (DispatchPublisher.IsDisconnect(failure))
             {
+                lost = true;
                 metrics.Offline.Add(1);
             }
 
@@ -37,28 +43,37 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             }
         }
+
+        // La cola pudo volver vacía. Un simple corte de red también avisa: quien recupera mira los datos, no la cola. Si el canal lo cerró
+        // esta copia porque no pudo con un mensaje, por ejemplo con la base caída, la cola sigue como estaba y no hay nada que recuperar.
+        void Subscribed()
+        {
+            if (before && lost) resumed?.Invoke();
+            (before, lost) = (true, false);
+        }
     }
 
-    private async Task ConsumeAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, CancellationToken ct)
+    /// <summary>Verdadero si la suscripción la cortó RabbitMQ, y falso si la cerró esta copia porque no pudo con un mensaje.</summary>
+    private async Task<bool> ConsumeAsync(string origin, string queue, ushort concurrency, DispatchHandler handler, Action subscribed,
+        CancellationToken ct)
     {
         using var lifetime = new CancellationTokenSource();
         var inFlight = new InFlight();
         using var serial = new SemaphoreSlim(1);
         await using var conn = await factory.CreateConnectionAsync(ct);
         DispatchWire.CheckBroker(conn);
-        var options = new CreateChannelOptions(false, false, consumerDispatchConcurrency: concurrency);
-        await using var intake = await conn.CreateChannelAsync(options, ct);
+        await using var intake = await conn.CreateChannelAsync(new CreateChannelOptions(false, false, consumerDispatchConcurrency: concurrency), ct);
         await using var outbound = await conn.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
         await intake.BasicQosAsync(0, concurrency, false, ct);
-        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        intake.ChannelShutdownAsync += (_, _) => { ended.TrySetResult(); return Task.CompletedTask; };
-        outbound.ChannelShutdownAsync += (_, _) => { ended.TrySetResult(); return Task.CompletedTask; };
+        var ending = new Ending();
+        intake.ChannelShutdownAsync += ending.CutAsync;
+        outbound.ChannelShutdownAsync += ending.CutAsync;
         var consumer = new AsyncEventingBasicConsumer(intake);
-        consumer.UnregisteredAsync += (_, _) => { ended.TrySetResult(); return Task.CompletedTask; };
+        consumer.UnregisteredAsync += ending.CutAsync;
         consumer.ReceivedAsync += async (_, delivery) =>
         {
             // El cierre del canal devuelve al broker las entregas que ya no se admiten.
-            if (!inFlight.TryEnter(ended.Task, ct)) return;
+            if (!inFlight.TryEnter(ending.Ended, ct)) return;
             try
             {
                 var valid = DispatchWire.TryRead(queue, delivery, out var pointer, workSubscriptions);
@@ -79,7 +94,7 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             {
                 // Cerrar ambos canales devuelve los mensajes sin ACK, incluido un diferido sin confirmación.
                 metrics.Failed.Add(1);
-                ended.TrySetResult();
+                ending.Close();
             }
             finally
             {
@@ -88,11 +103,11 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         };
         try
         {
-            if (queue == QueuesRegistration.WorkQueueName && workSubscriptions is not null)
-                await SubscribeWorkAsync(intake, consumer, ct);
+            if (queue == QueuesRegistration.WorkQueueName) await SubscribeWorkAsync(intake, consumer, ct);
             await intake.BasicConsumeAsync("dispatch." + queue, false, consumer, ct);
             health?.Subscribed();
-            try { await ended.Task.WaitAsync(ct); }
+            subscribed();
+            try { await ending.Ended.WaitAsync(ct); }
             finally { health?.Disconnected(); }
         }
         finally
@@ -101,17 +116,39 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
             try { await inFlight.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), clock, CancellationToken.None); }
             catch (TimeoutException) { await lifetime.CancelAsync(); }
         }
+
+        return ending.WasCut;
     }
 
     private async Task SubscribeWorkAsync(IChannel channel, AsyncEventingBasicConsumer consumer, CancellationToken ct)
     {
-        foreach (var (contract, enabled) in workSubscriptions!)
+        foreach (var (contract, enabled) in workSubscriptions ?? new Dictionary<string, bool>())
         {
             var route = DispatchWire.WorkRoute(contract);
             if (prepareLocal)
                 await DispatchDevelopment.DeclareAsync(channel, route, QueuesRegistration.WorkQueueName, ct);
             if (enabled)
                 await channel.BasicConsumeAsync(route, false, consumer, ct);
+        }
+    }
+
+    /// <summary>El final de una suscripción, y si la terminó RabbitMQ o la cerró esta copia.</summary>
+    private sealed class Ending
+    {
+        private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private volatile bool _cut;
+
+        internal Task Ended => _ended.Task;
+
+        internal bool WasCut => _cut;
+
+        internal void Close() => _ended.TrySetResult();
+
+        internal Task CutAsync(object sender, AsyncEventArgs args)
+        {
+            _cut = true;
+            _ended.TrySetResult();
+            return Task.CompletedTask;
         }
     }
 
