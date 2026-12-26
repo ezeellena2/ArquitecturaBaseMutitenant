@@ -18,7 +18,7 @@ En `Domain/Authorization/Permissions.cs`, sacá `Integrations`, su entrada en `O
 |---|---|
 | `Api/Program.cs` | Aplicá el paso de composición. |
 | `Application/Services/Roles/PermissionService.cs` y `Application/Services/Roles/DelegationPermissionsResolver.cs` | Retirá la proyección de permisos para credenciales de integración y sus llamadas a `Permissions.IntegrationEffective`. |
-| `ArchitectureTests/ModuleControllersTests.cs`, `ArchitectureTests/TenantScopeUsageTests.cs` | Retirá el registro del módulo en los datos de prueba y las entradas de alcance específicas de `IntegrationCredentialMiddleware` e `IntegrationCredentialExpiryJob`. |
+| `ArchitectureTests/ModuleControllersTests.cs`, `ArchitectureTests/TenantScopeUsageTests.cs` | Retirá el registro del módulo en los datos de prueba y las entradas de alcance específicas de `IntegrationCredentialMiddleware`, `IntegrationFeedbackRetentionJob` e `IntegrationCredentialExpirySafetyNetParticipant`. |
 | `Application.UnitTests/Resources/ResourceParityTests.cs` | El inventario deja de esperar `IntegrationsTexts` al retirar `IntegrationsRegistration`. |
 | `Api.IntegrationTests/Hosting/BackgroundCatalogTests.cs` | Retirá el import y las aserciones del job de Integraciones. |
 | `Api.IntegrationTests/Tenancy/IntegrationCredentialIsolationTests.cs`, `Api.IntegrationTests/Organization/IntegrationCredentialManagementTests.cs`, `Api.IntegrationTests/Organization/IntegrationRolePermissionTests.cs` y `Api.IntegrationTests/Organization/IntegrationRolePermissionTests.CompanyMembers.cs` | Retirá los tests de gestión y aislamiento y ayudantes exclusivos del módulo. |

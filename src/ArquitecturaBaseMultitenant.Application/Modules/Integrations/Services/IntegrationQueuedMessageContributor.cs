@@ -1,0 +1,19 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
+
+internal sealed class IntegrationQueuedMessageContributor : IQueuedMessageContributor
+{
+    public IEnumerable<QueuedMessageDefinition> Messages { get; } =
+    [
+        QueuedMessageDefinition.For<CheckIntegrationCredentialExpiries>(
+            "integrations.check-credential-expiries",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: false,
+            fairness: QueuedMessageFairness.Bounded("Una por credencial creada o rotada, para una semana antes de su vencimiento, y una al prender el módulo."))
+            // Repetirla no avisa dos veces: cada credencial guarda para qué vencimiento ya se avisó.
+            with { OnInterruption = QueuedMessageInterruption.Retry },
+    ];
+}

@@ -5,7 +5,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interface
 
 public interface IIntegrationCredentialExpiryRepository
 {
+    /// <summary>Las organizaciones activas con el módulo prendido y alguna credencial vigente sin avisar que vence hasta esa hora.</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationsAsync(DateTime nowUtc, DateTime cutoffUtc, CancellationToken cancellationToken);
+
+    /// <summary>Cuándo vencen las credenciales vigentes de la organización que todavía no se avisaron, sin repetir.</summary>
+    Task<IReadOnlyList<DateTime>> ListUnreportedDatesAsync(DateTime nowUtc, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<IntegrationCredentialExpiryRow>> ListWindowAsync(DateTime nowUtc, DateTime cutoffUtc, int limit,
         CancellationToken cancellationToken);

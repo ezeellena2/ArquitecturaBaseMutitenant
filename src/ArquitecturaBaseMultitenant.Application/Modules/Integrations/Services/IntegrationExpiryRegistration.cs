@@ -1,6 +1,9 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
@@ -9,7 +12,12 @@ internal static class IntegrationExpiryRegistration
 {
     internal static IServiceCollection AddIntegrationExpiry(this IServiceCollection services)
     {
+        services.AddScoped<IntegrationCredentialExpiryIssuer>();
         services.AddScoped<IIntegrationCredentialExpiryService, IntegrationCredentialExpiryService>();
+        services.AddScoped<IQueuedMessageConsumer<CheckIntegrationCredentialExpiries>>(
+            provider => provider.GetRequiredService<IIntegrationCredentialExpiryService>());
+        services.AddSingleton<IQueuedMessageContributor, IntegrationQueuedMessageContributor>();
+        services.AddScoped<IModuleActivationObserver, IntegrationsModuleActivationObserver>();
         services.AddScoped<INotificationSource, IntegrationCredentialExpiryNotificationSource>();
         services.AddScoped<ILiveNoticeTopicGuard, IntegrationCredentialExpiryLiveNoticeGuard>();
         return services;
