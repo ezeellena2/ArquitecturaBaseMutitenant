@@ -55,7 +55,7 @@
 | F5 · La propuesta en el chat · pendiente | Primero, abrir Marca con lo propuesto cargado, como hoy. Después, la tarjeta con el antes, el después, la vista previa y su botón | `areas/business/brand/assistantActions.ts`, de `roles/assistantActions.ts` · `app/assistantActionComposition.ts` · después, `save` y `refresh` | F3 y B3; el botón, B5 y Base de IA E3 | `coverage.test.ts` pide un adaptador por acción: la primera parte entra **junto con el contrato de B3**. El adaptador dibuja todo lo que se guarda y manda lo que se ve |
 | F6 · Sacar las muestras · pendiente | Las cuatro marcas de ejemplo ya no están adentro de la aplicación | `Topbar.tsx` y `MorePage.tsx` sin `BrandSelector`. Queda en el ingreso y la portada · `matriz-cierre.mjs` y `prueba-usuarios.mjs` cambian de marca con `organizationBrand` en lugar del selector, y suman cuatro marcas difíciles | F2 y la decisión de Ezequiel | Ninguna pantalla privada muestra el selector. La pasada de cierre recorre ocho marcas y no agrega avisos |
 
-**Antes de dar por buena F2,** pasar la prueba de contraste del diseño sobre la app: quince pantallas, dos anchos y diez marcas, más el Inicio de un miembro en el celular y los dos diálogos de F1. Cero textos nuevos por debajo del mínimo.
+**Antes de dar por buena F2,** pasar la prueba de contraste del diseño sobre la app (`pruebas/contraste.mjs` de [MO-Marca](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md#la-regla-de-colores)), sin lo que hoy simula: quince pantallas, dos anchos y diez marcas, más el Inicio de un miembro en el celular y los dos diálogos de F1. Cero textos nuevos por debajo del mínimo.
 
 ## Entrega 2 · Logo e ícono
 

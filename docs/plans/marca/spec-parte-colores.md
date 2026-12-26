@@ -80,7 +80,7 @@ Está escrita y probada en `escenas.js` de los tableros, entre `<regla>` y `</re
 
 ## Cómo se probó
 
-Antes de escribir esto, sin tocar el código del producto:
+Antes de escribir esto, sin tocar el código del producto. Las dos pruebas quedaron guardadas [con los tableros](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md#la-regla-de-colores):
 
 | Prueba | Resultado |
 |---|---|

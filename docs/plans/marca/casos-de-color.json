@@ -1,5 +1,5 @@
 {
-  "about": "Casos de la regla de colores de Marca. El back (C#) y el front (TypeScript) tienen que dar exactamente estos tokens y estos avisos. Los genera el prototipo de MO-Marca/escenas.js. Al programar pasa a docs/contracts/brand-palette.json.",
+  "about": "Casos de la regla de colores de Marca. El back (C#) y el front (TypeScript) tienen que dar exactamente estos tokens y estos avisos. Los genera pruebas/casos.mjs de MO-Marca, en el front. Al programar pasa a docs/contracts/brand-palette.json.",
   "contrast": { "text": 4.5, "graphic": 3 },
   "rounding": "Al entero más cercano y, en la mitad, hacia arriba: Math.round en TypeScript y MidpointRounding.AwayFromZero en C#.",
   "tokens": ["--borde-cab","--cab","--cab-acento","--cabecera-acento","--cabecera-borde","--cabecera-fondo","--cabecera-hover","--cabecera-tenue","--cabecera-texto","--cabecera-titulo","--casilla-incluida","--detalle","--fila-alterna","--fila-hover","--foco","--foco-halo","--lado-hover","--lateral","--lateral-acento","--lateral-activo","--lateral-borde","--lateral-hover","--lateral-seleccion","--lateral-separador","--lateral-tenue","--lateral-texto","--lateral-titulo","--marca","--marca-boton","--marca-boton-borde","--marca-boton-h","--marca-boton-tx","--marca-h","--marca-t","--marca-tx","--portada","--portada-fin","--sugerencia-tx"],
