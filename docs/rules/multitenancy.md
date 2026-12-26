@@ -9,7 +9,7 @@
    - privado: `: Entity, ITenantOwned`, esquema `tenant` y `migrationBuilder.EnableTenantRls(Schemas.Tenant, "<Tabla>")`;
    - público: `IPublishedByBusiness` (`BusinessTenantId`, `IsPublished`), esquema `public_site` y `EnablePublicRls`; se lee con `IPublicSiteContext`, que trae solo lo publicado;
    - compartido: `IConsumerBusinessShared` (`ConsumerTenantId` es el espacio personal y `BusinessTenantId`, la organización), esquema `engagement` y `EnablePartiesRls`. Guarda una **copia** de lo que la otra parte necesita ver.
-4. **Entrar a una organización sin pedido** (Plataforma, trabajos de fondo, consumidores y altas): `using (tenantScope.Enter(tenantId)) { … }`, después de autorizar y antes de abrir la conexión o el límite transaccional, porque `TenantContext` rechaza las dos cosas. En Plataforma, además, con motivo y con el `SecurityEvent` registrado antes (`PlatformActionGuard`).
+4. **Entrar a una organización sin pedido** (Plataforma, consumidores y altas): `using (tenantScope.Enter(tenantId)) { … }`, después de autorizar y antes de abrir la conexión o el límite transaccional, porque `TenantContext` rechaza las dos cosas. En Plataforma, además, con motivo y con el `SecurityEvent` registrado antes (`PlatformActionGuard`). Un trabajo de fondo entra con `TenantJobRunner` ([trabajos-de-fondo](trabajos-de-fondo.md)).
 5. **Caché y locks:** `CacheKeys.Tenant(…)`, `PublicSite(…)`, `User(…)` y `Platform(…)` dan las claves `t:`, `s:`, `u:` y `p:`. `AdvisoryLockKeys.For(tenantId, recurso, id)` se toma dentro del límite; en un recurso compartido, lock de fila.
 
 ### Datos compartidos

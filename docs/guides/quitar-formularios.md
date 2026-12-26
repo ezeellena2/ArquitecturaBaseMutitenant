@@ -91,6 +91,7 @@ Estos tests del núcleo compilan sin el módulo, pero nombran sus tipos o sus pe
 | `ArchitectureTests/NoManualFormattingTests.cs` | Sacás `"ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogValueText"` de `WireFormatters`. |
 | `Application.UnitTests/Modules/Assistant/AssistantAccessPolicyTests.cs` | Retirás el caso de acceso al enlace de Configuración de Formularios. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
+| `ArchitectureTests/BackgroundAvailability.txt` | Borrás las líneas de sus trabajos de fondo; `BackgroundAvailabilityTests` dice cuáles. |
 
 ## Permisos persistidos y aprovisionamiento
 

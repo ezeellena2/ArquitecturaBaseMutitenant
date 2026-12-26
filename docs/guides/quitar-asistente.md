@@ -82,6 +82,7 @@ Estos tests del núcleo compilan sin el módulo, pero nombran sus archivos, sus 
 | `ArchitectureTests/PersistenceNamingTests.cs` | Sacás el `Assert.Contains` que busca `IAssistantSettingsReader`. |
 | `ArchitectureTests/BuildConfigurationTests.cs` | `Embedded_resource_logical_names_using_recursive_dir_normalize_both_path_separators` exige al menos un `EmbeddedResource` con `%(RecursiveDir)`, y el único es el de los artículos: sacás esa exigencia. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
+| `ArchitectureTests/BackgroundAvailability.txt` | Borrás las líneas de sus trabajos de fondo; `BackgroundAvailabilityTests` dice cuáles. |
 
 ## Permisos persistidos y aprovisionamiento
 
