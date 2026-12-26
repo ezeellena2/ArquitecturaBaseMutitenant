@@ -1,6 +1,6 @@
 # Soporte
 
-S1–S7 forman una etapa pendiente después de N12 y antes de ARCA. Se mantienen [304 y 305](../formularios/hoja-de-ruta.md#5-decisiones-de-producto) y [D1–D5, incluida D5-A](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5).
+S1–S7 forman una etapa pendiente, antes de ARCA. No espera E10, Módulos ni el resto del Centro: S1 arranca con el período de membresía entregado. Se mantienen [304 y 305](../formularios/hoja-de-ruta.md#5-decisiones-de-producto) y [D1–D5, incluida D5-A](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5).
 
 | Trabajo | Tareas | Especificación |
 |---|---|---|
