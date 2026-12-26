@@ -568,15 +568,21 @@ public sealed class RolesTests(ApiFactory factory)
         using var legacyCreate = await PostRoleAsync(client, "Cobranzas Sur", nameof(RoleScope.Organization), null);
         Assert.Equal(HttpStatusCode.Created, legacyCreate.StatusCode);
         var legacyId = await legacyCreate.Content.ReadFromJsonAsync<Guid>(Ct);
-        using (var admin = new DesignTimeApplicationDbContextFactory().CreateDbContext([]))
+        await using (var scope = factory.Services.CreateAsyncScope())
         {
-            admin.Database.SetConnectionString(factory.AdminConnectionString);
-            var updated = await admin.Database.ExecuteSqlAsync($"""
-                UPDATE tenant."Roles"
-                SET "Name" = 'Cobranzas  Sur', "NormalizedName" = 'COBRANZAS  SUR'
-                WHERE "TenantId" = {tenantId} AND "Id" = {legacyId}
-                """, Ct);
-            Assert.Equal(1, updated);
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var updated = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var changed = await services.GetRequiredService<ApplicationDbContext>().Roles
+                    .Where(role => role.Id == legacyId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(role => role.Name, "Cobranzas  Sur")
+                        .SetProperty(role => role.NormalizedName, "COBRANZAS  SUR"), ct);
+                return Result.Success(changed);
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(updated.IsSuccess);
+            Assert.Equal(1, updated.Value);
         }
 
         using var duplicateOfLegacy = await PostRoleAsync(client, "Cobranzas Sur", nameof(RoleScope.Organization), null);
