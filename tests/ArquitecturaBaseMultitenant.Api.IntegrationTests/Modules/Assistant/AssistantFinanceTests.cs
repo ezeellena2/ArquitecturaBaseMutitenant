@@ -82,6 +82,68 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         Assert.Equal(Usd(1000m), nextDay.Value.MonthlyBudget); // KAN-49: Consumer binds the global Personal monthly budget (scope Global/Personal).
     }
 
+    [Theory]
+    [InlineData(Access.Business, AssistantMode.PlatformKey)]
+    [InlineData(Access.Business, AssistantMode.OwnKey)]
+    [InlineData(Access.Consumer, AssistantMode.PlatformKey)]
+    public async Task Changing_the_time_zone_in_the_middle_of_the_day_never_opens_another_quota(Access access, AssistantMode mode)
+    {
+        const string here = "America/Argentina/Buenos_Aires", ahead = "Pacific/Kiritimati";
+        var binding = access == Access.Business ? await BusinessAsync() : await PersonalAsync();
+        var hereMidnightUtc = new DateTime(2026, 10, 11, 3, 0, 0, DateTimeKind.Utc);
+        var consumed = (await ReserveLimitedAsync(factory, binding, mode, here)).Value;
+        Assert.True((await CompleteAsync(factory, binding, consumed.Id, invoke: true)).IsSuccess);
+        Assert.True((await ReserveLimitedAsync(factory, binding, mode, here)).IsSuccess);
+
+        // En la zona nueva ya es el día siguiente: otra fila, con lo gastado y lo reservado en el día que no terminó.
+        var moved = (await ReserveLimitedAsync(factory, binding, mode, ahead)).Value;
+        Assert.Equal(consumed.DayUtc.AddDays(1), moved.DayUtc);
+        foreach (var zone in new[] { ahead, here })
+        {
+            var refused = await ReserveLimitedAsync(factory, binding, mode, zone);
+            Assert.Equal(AssistantErrors.LimitDailyReachedCode, refused.Error.Code);
+            // Una subida se rechaza igual que el turno, con la misma hora.
+            var upload = await CheckLimitedAsync(factory, binding, mode, zone);
+            Assert.Equal(refused.Error.Metadata!["dailyResetAtUtc"], upload.Error.Metadata!["dailyResetAtUtc"]);
+            if (zone == ahead) Assert.Equal(hereMidnightUtc, refused.Error.Metadata["dailyResetAtUtc"]);
+        }
+
+        // Lo que se le prometió a la persona se cumple: a esa hora termina el día anterior y vuelven esas dos consultas, no más.
+        Assert.True((await CheckLimitedAsync(factory, binding, mode, ahead, hereMidnightUtc)).IsSuccess);
+        Assert.True((await ReserveLimitedAsync(factory, binding, mode, ahead, hereMidnightUtc)).IsSuccess);
+        Assert.True((await ReserveLimitedAsync(factory, binding, mode, ahead, hereMidnightUtc)).IsSuccess);
+        Assert.Equal(AssistantErrors.LimitDailyReachedCode, (await ReserveLimitedAsync(factory, binding, mode, ahead, hereMidnightUtc)).Error.Code);
+    }
+
+    [Fact]
+    public async Task Two_hosts_that_see_different_time_zones_compete_for_the_same_quota()
+    {
+        using var replica = factory.WithWebHostBuilder(_ => { });
+        _ = replica.Services;
+        for (var round = 0; round < 5; round++)
+        {
+            var binding = await BusinessAsync();
+            var attempts = await Task.WhenAll(
+                ReserveLimitedAsync(factory, binding, AssistantMode.PlatformKey, "UTC", limit: 1),
+                ReserveLimitedAsync(replica, binding, AssistantMode.PlatformKey, "Pacific/Kiritimati", limit: 1));
+            Assert.Single(attempts, attempt => attempt.IsSuccess);
+        }
+    }
+
+    /// <summary>Mientras conviven dos versiones, la anterior no guarda el fin del día: su fila cuenta en su fecha y no frena otra.</summary>
+    [Fact]
+    public async Task A_quota_row_written_by_the_previous_version_still_counts_on_its_own_date()
+    {
+        var binding = await BusinessAsync();
+        for (var index = 0; index < 3; index++) Assert.True((await ReserveLimitedAsync(factory, binding, AssistantMode.PlatformKey, "UTC")).IsSuccess);
+        using (var scope = factory.Services.CreateScope())
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantPlatformKeyDailyQuota>()
+                .Where(row => row.UserId == binding.UserId).ExecuteUpdateAsync(set => set.SetProperty(row => row.ExpiresAtUtc, (DateTime?)null), Ct));
+
+        Assert.Equal(AssistantErrors.LimitDailyReachedCode, (await ReserveLimitedAsync(factory, binding, AssistantMode.PlatformKey, "UTC")).Error.Code);
+        Assert.True((await ReserveLimitedAsync(factory, binding, AssistantMode.PlatformKey, "UTC", NowUtc.AddDays(1))).IsSuccess);
+    }
+
     [Fact]
     public async Task Two_hosts_serialize_daily_quota_and_budget_without_overspending()
     {
@@ -234,6 +296,13 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         var technical = await db.Set<AssistantFinancialCall>().AsNoTracking().SingleAsync(row => row.OperationId == operation.Id, Ct);
         Assert.True(technical.IsEstimated); Assert.Equal(.011264m, technical.Cost.Amount);
         Assert.Equal(1, (await db.Set<AssistantPlatformKeyDailyQuota>().SingleAsync(row => row.UserId == binding.UserId, Ct)).ConsumedQueries);
+    }
+
+    private async Task<AssistantFinancialBinding> PersonalAsync()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        return new(account.UserId, Access.Consumer, await AssistantTestData.ActiveTenantAsync(client));
     }
 
     private async Task<AssistantFinancialBinding> BusinessAsync()
@@ -678,14 +747,28 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         AssistantFinancialBinding binding, Guid operationId, DateTime? nowUtc = null, AssistantMode mode = AssistantMode.PlatformKey,
         decimal budget = 1000m, string zone = "UTC") => ReserveCoreAsync(host, binding,
             new(operationId, binding, mode, 50, Usd(budget), zone, Price(), null), nowUtc ?? NowUtc);
+    private static Task<Result<AssistantFinancialOperation>> ReserveLimitedAsync(WebApplicationFactory<Program> host,
+        AssistantFinancialBinding binding, AssistantMode mode, string zone, DateTime? nowUtc = null, int limit = 3) =>
+        ReserveCoreAsync(host, binding, Limited(binding, mode, zone, limit), nowUtc ?? NowUtc);
+    private static async Task<Result> CheckLimitedAsync(WebApplicationFactory<Program> host, AssistantFinancialBinding binding,
+        AssistantMode mode, string zone, DateTime? nowUtc = null)
+    {
+        using var scope = host.Services.CreateScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(binding.ScopeTenantId!.Value);
+        return await Guard(scope.ServiceProvider, nowUtc ?? NowUtc).CheckAsync(Limited(binding, mode, zone, 3), Ct);
+    }
+    private static AssistantFinanceAdmission Limited(AssistantFinancialBinding binding, AssistantMode mode, string zone, int limit) =>
+        new(Guid.CreateVersion7(), binding, mode, limit, Usd(1000m), zone, Price(), null);
+    private static AssistantLimitGuard Guard(IServiceProvider services, DateTime nowUtc) => new(
+        services.GetRequiredService<IAssistantFinanceRepository>(), services.GetRequiredService<ITimeZoneService>(),
+        services.GetRequiredService<AssistantQuotaDayResolver>(), Clock(nowUtc), services.GetRequiredService<IAssistantFinanceReader>());
     private static async Task<Result<AssistantFinancialOperation>> ReserveCoreAsync(WebApplicationFactory<Program> host,
         AssistantFinancialBinding binding, AssistantFinanceAdmission admission, DateTime nowUtc)
     {
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var tenant = binding.ScopeTenantId is { } id ? services.GetRequiredService<ITenantScope>().Enter(id) : null;
-        var guard = new AssistantLimitGuard(services.GetRequiredService<IAssistantFinanceRepository>(), services.GetRequiredService<ITimeZoneService>(),
-            services.GetRequiredService<AssistantQuotaDayResolver>(), Clock(nowUtc), services.GetRequiredService<IAssistantFinanceReader>());
+        var guard = Guard(services, nowUtc);
         return await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ => guard.ReserveAsync(admission, Ct), CommitPolicy.OnSuccess, Ct);
     }
     private static AssistantUsageWriter Writer(IServiceProvider services) => new(services.GetRequiredService<IAssistantFinanceRepository>(), Clock(NowUtc));

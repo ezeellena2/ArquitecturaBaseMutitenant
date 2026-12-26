@@ -9,7 +9,12 @@ public interface IAssistantFinanceReader
 {
     Task<IReadOnlyList<AssistantFinancialAggregateRow>> ListPlatformAsync(DateTime startUtc, DateTime endUtc, CancellationToken ct);
     Task<IReadOnlyList<AssistantFinancialAggregateRow>> ListBusinessAsync(DateTime startUtc, DateTime endUtc, CancellationToken ct);
-    Task<AssistantDailyQuotaUsageRow> FindDailyQuotaAsync(Guid userId, Guid? organizationId, AssistantMode mode, DateOnly dayUtc, CancellationToken ct);
+    /// <summary>
+    /// Las filas del cupo de una persona que cuentan en <paramref name="nowUtc"/> o más adelante: la del día que corre y, si cambió
+    /// la zona horaria, las de otras fechas. Cuáles suman ahora lo decide <c>AssistantQuotaDayResolver.Tally</c>.
+    /// </summary>
+    Task<IReadOnlyList<AssistantDailyQuotaUsageRow>> ListDailyQuotaAsync(Guid userId, Guid? organizationId, AssistantMode mode, DateOnly day,
+        DateTime nowUtc, CancellationToken ct);
     Task<AssistantBudgetMonthRow?> FindLatestMonthAsync(DateTime nowUtc, CancellationToken ct);
     Task<AssistantBudgetMonthRow?> FindLatestPersonalMonthAsync(DateTime nowUtc, CancellationToken ct);
     Task<AssistantMonthCostRow> FindMonthCostAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct);

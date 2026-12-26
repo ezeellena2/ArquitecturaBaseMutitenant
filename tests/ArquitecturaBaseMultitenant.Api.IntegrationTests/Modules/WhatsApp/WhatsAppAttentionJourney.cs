@@ -419,7 +419,8 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     /// <summary>El tope de Meta por 24 horas; null, sin tope.</summary>
     public int? MessagingLimit { get; set; }
     public Error? MessagingLimitFailure { get; set; }
-    /// <summary>Corre cuando Meta ya creó una plantilla en la cuenta, antes de responder: lo que pasa a la par.</summary>
+    /// <summary>Corre cuando Meta ya creó una plantilla en la cuenta, antes de responder: lo que pasa a la par. Si ahí se corta el
+    /// pedido, no hay respuesta, como con el cliente real.</summary>
     public Func<string, Task>? AfterCreate { get; set; }
 
     public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) =>
@@ -432,6 +433,7 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
         if (Failure is { } failure) return Result.Failure<WhatsAppMetaTemplate>(failure);
         Created.Enqueue((wabaId, submission));
         if (AfterCreate is { } after) await after(wabaId);
+        ct.ThrowIfCancellationRequested();
         return Result.Success(new WhatsAppMetaTemplate(nextByAccount.AddOrUpdate(wabaId, 1, static (_, previous) => previous + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
             submission.MetaName, submission.MetaLanguage, WhatsAppTemplateStatus.Pending, submission.Category, null));
     }
