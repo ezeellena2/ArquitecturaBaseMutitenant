@@ -56,17 +56,17 @@ internal sealed class FormDocumentRepository(ApplicationDbContext db, ITenantCon
         // Una propuesta vencida ya no espera a nadie, aunque la limpieza del día todavía no la haya pasado a descartada.
         var window = await WindowAsync(ct);
         return await (from document in db.Set<FormDocument>().AsNoTracking()
-                join record in db.Set<FormRecord>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                    on document.RecordId equals (Guid?)record.Id into records
-                from record in records.DefaultIfEmpty()
-                join form in db.Set<FormDefinition>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                    on document.DefinitionId equals (Guid?)form.Id into forms
-                from form in forms.DefaultIfEmpty()
-                where document.TenantId == tenantId && document.Id == duplicateId && (userId != null || contactId != null)
-                    && document.SenderUserId == userId && document.SenderContactId == contactId
-                select new FormDocumentDuplicateNoticeRow(document.ReceivedAtUtc,
-                    document.State == FormDocumentState.Proposed && document.ExpiresAtUtc <= window.ProposalCutoff ? FormDocumentState.Discarded : document.State,
-                    form == null ? null : form.Prefix, record == null ? null : record.Number, record == null ? null : record.SubmittedAtUtc)).SingleOrDefaultAsync(ct);
+                      join record in db.Set<FormRecord>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                          on document.RecordId equals (Guid?)record.Id into records
+                      from record in records.DefaultIfEmpty()
+                      join form in db.Set<FormDefinition>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                          on document.DefinitionId equals (Guid?)form.Id into forms
+                      from form in forms.DefaultIfEmpty()
+                      where document.TenantId == tenantId && document.Id == duplicateId && (userId != null || contactId != null)
+                          && document.SenderUserId == userId && document.SenderContactId == contactId
+                      select new FormDocumentDuplicateNoticeRow(document.ReceivedAtUtc,
+                          document.State == FormDocumentState.Proposed && document.ExpiresAtUtc <= window.ProposalCutoff ? FormDocumentState.Discarded : document.State,
+                          form == null ? null : form.Prefix, record == null ? null : record.Number, record == null ? null : record.SubmittedAtUtc)).SingleOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyDictionary<string, Guid>> ListSignaturesAsync(Guid definitionId, Guid? companyId, Guid excludedId,
