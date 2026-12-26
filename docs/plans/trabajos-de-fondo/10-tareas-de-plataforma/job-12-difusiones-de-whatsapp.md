@@ -23,7 +23,7 @@ _Fecha de origen · 2026-12-18_
 | Queda por mandar después de veinte tandas o un minuto | Una continuación al final de la cola. |
 | Se perdió la cola, se cortó una copia o la atendió la versión anterior | El arranque de una copia o la vuelta de RabbitMQ, y una segunda vuelta una hora después. No respetan la marca de una revisión que se pudo perder. |
 
-**Lo prueban** `WhatsAppBroadcastTests`, donde nada recorre las difusiones: si falta un aviso, la difusión se queda quieta y la prueba falla. Incluye mil personas con quinientos lugares por día, dos campañas que compiten, una vecina y dos copias. `WhatsAppBroadcastTriggerServiceTests` cubre el reparto y los tramos, `WhatsAppMinuteJobsDiscoveryTests` que en reposo no se consulte nada, `WhatsAppBroadcastPlaceIndexTests` que el cupo no se cuente recorriendo el historial y `WhatsAppBroadcastNoticeRouteMigrationTests` las dos versiones.
+**Lo prueban** `WhatsAppBroadcastTests`, donde nada recorre las difusiones: si falta un aviso, la difusión se queda quieta y la prueba falla. Incluye mil personas con quinientos lugares por día, dos campañas que compiten, una vecina y dos copias. `WhatsAppBroadcastTriggerServiceTests` cubre el reparto y los tramos, `WhatsAppMinuteJobsDiscoveryTests` que en reposo no se consulte nada, `WhatsAppBroadcastPlaceIndexTests` y `WhatsAppOpenBroadcastIndexTests` que ni el cupo ni el arranque recorran el historial, y `WhatsAppBroadcastNoticeRouteMigrationTests` las dos versiones.
 
 ## Decisiones
 
@@ -35,7 +35,7 @@ _Fecha de origen · 2026-12-18_
 - **`messaging.route_message` sigue sin clave de efecto ni revisión.** El aviso lleva la revisión de la campaña y la compara con la campaña bloqueada: uno viejo o repetido no hace nada.
 - **La pausa no se levanta sola.** Un número que vuelve no reanuda lo que se pausó: lo decide una persona con «Reanudar», igual que antes.
 
-**Volver atrás.** La versión anterior recorre las difusiones por reloj, encuentra lo pendiente en sus tablas y conserva sus dos funciones de búsqueda. Revertí las tres migraciones recién cuando no quede ninguna copia nueva: sin la ruta, un cambio que deja la señal no se guarda.
+**Volver atrás.** La versión anterior recorre las difusiones por reloj, encuentra lo pendiente en sus tablas y conserva sus dos funciones de búsqueda. Revertí las cuatro migraciones recién cuando no quede ninguna copia nueva: sin la ruta, un cambio que deja la señal no se guarda.
 
 ## Pendiente
 

@@ -32,8 +32,8 @@ public sealed class WhatsAppBroadcastNoticeRouteMigrationTests
         var migrator = db.GetService<IMigrator>();
         var migrations = db.Database.GetMigrations().ToArray();
         var first = Array.FindIndex(migrations, name => name.EndsWith("_WhatsAppBroadcastNoticeRoutes", StringComparison.Ordinal));
-        var last = Array.FindIndex(migrations, name => name.EndsWith("_WhatsAppBroadcastPlaceIndexes", StringComparison.Ordinal));
-        Assert.True(first > 0 && last > first);
+        var last = Array.FindIndex(migrations, name => name.EndsWith("_WhatsAppOpenBroadcastDiscoveryByStatus", StringComparison.Ordinal));
+        Assert.True(first > 0 && last > first && migrations[last - 1].EndsWith("_WhatsAppBroadcastPlaceIndexes", StringComparison.Ordinal));
         await using var admin = NpgsqlDataSource.Create(isolated.AdminConnectionString);
         await using (var activate = admin.CreateCommand("""
             INSERT INTO dispatch.dispatch_owner(origin) VALUES ('local') ON CONFLICT DO NOTHING;
@@ -43,6 +43,12 @@ public sealed class WhatsAppBroadcastNoticeRouteMigrationTests
         await migrator.MigrateAsync(migrations[last], Ct);
         await AssertNoticesAsync(accepted: true);
         Assert.Equal((1L, 2L), await CountAsync());
+
+        // Volver atrás solo la última deja la búsqueda del arranque como estaba.
+        await migrator.MigrateAsync(migrations[last - 1], Ct);
+        Assert.Equal((1L, 2L), await CountAsync());
+        await using (var search = admin.CreateCommand("SELECT count(*) FROM tenant.list_whatsapp_organizations_with_open_broadcasts(NULL, 100)"))
+            Assert.Equal(0L, await search.ExecuteScalarAsync(Ct));
 
         await migrator.MigrateAsync(migrations[first - 1], Ct);
         await AssertNoticesAsync(accepted: false);
