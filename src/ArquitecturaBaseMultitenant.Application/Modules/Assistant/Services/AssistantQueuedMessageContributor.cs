@@ -57,7 +57,7 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
                 runsAsPlatform: false,
                 queue: CoreQueueNames.Files,
                 executionTimeout: TimeSpan.FromMinutes(2),
-                fairness: QueuedMessageFairness.Bounded("Una por conversación o adjunto con archivos que borra una persona, una por baja de cuenta y una por organización en la limpieza diaria. Cada una borra todo lo soltado: las que llegan juntas no encuentran nada.")) with
+                fairness: QueuedMessageFairness.Bounded("Una por conversación o adjunto con archivos que borra una persona, una por baja de cuenta y una por organización en cada vuelta de la limpieza diaria. Cada una borra hasta cien y, si queda más, deja otra: las que llegan juntas no repiten nada.")) with
             { OnInterruption = QueuedMessageInterruption.Retry };
         }
     }
