@@ -19,7 +19,7 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 | Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|---|---|---|
 | Ver qué marca hay (`GET /brand`) | `settings.read` | 1 | `org_brand@1`, 1 | 1 | no (a) | no (b) | `org_brand_v1`, 1 | `OrganizationBrandReadSourceTests` · B4 |
-| Ver cómo quedaría, sin guardar | `settings.manage` | 1 | `org_brand_preview@1`, 1 | 1, por escrito | no (a) | no (b) | `org_brand_preview_v1`, 1 | `BrandPreviewTests` · B4 y B6 |
+| Ver cómo quedaría, sin guardar | `settings.manage` | 1 | `org_brand_preview@1`, 1 | 1, por escrito | no (a) | no (b) | `org_brand_preview_v1`, 1 | `OrganizationBrandReadSourceTests` · B4. Con la foto, además `BrandPreviewTests` · B6 |
 | Cambiar colores o letra (`PUT /brand`) | `settings.manage` | 1 | `brand.edit@1`: con botón, 1; abre la pantalla, 3 | con botón, 1; el enlace, 3 | no (a) | no (b) | `brand_edit_v1`, guarda directo con versión, 1 | `BrandActionSourceTests` · B3 y B5 |
 | Volver a una anterior o a la de fábrica (`PUT /brand`) | `settings.manage` | 1 | `brand.restore@1`: igual | igual | no (a) | no (b) | `brand_restore_v1`, 1 | `BrandActionSourceTests` · B5 |
 | Saber cómo se hace o por qué cambió un color | cualquier miembro | la (i) y el aviso, 1 | ayuda `business.brand`, 1 | 1 | no (a) | no (b) | `org_help_v1`, 1 | `HelpArticleCatalogTests` · B4 |

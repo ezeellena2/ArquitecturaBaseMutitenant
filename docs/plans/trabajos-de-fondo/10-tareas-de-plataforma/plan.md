@@ -25,7 +25,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 |---|---|---|---|
 | JP0 · Inventario | T22 y J3 | Hecho para los 20 trabajos. Al arrancar se vuelve a contrastar con lo que dejó el punto 7 | — |
 | JP1 · Producto | JP0 | Hechas las decisiones, las 13 parejas ([cotejo](jp1-cotejo-de-tableros.md)) y las siete `ARQ` de consulta | — |
-| JP2 · Contrato | JP1 | Rutas, permisos, textos, ejemplos y dobles. Es propio: no espera el K1 de almacenamiento | K1, K2, K3 |
+| JP2 · Contrato | JP1 y Carpetas (E26) | Rutas, permisos, textos, ejemplos y dobles. Es propio: no usa nada del contrato de almacenamiento, pero toca los mismos archivos y arranca con los dos en `main` | K1, K2, K3 |
 | JP3 · Horario guardado | JP2 | Manda lo guardado aunque arranque una copia vieja | B8, B9 |
 | JP4 · Ejecución, historial y lo trabado | JP2 | Cada corrida dice cómo terminó. Lo trabado se cuenta una vez. Correr ahora deja un solo efecto | B1–B7, B10, B11 |
 | JP5 · Pantallas | JP2 | Las dos vistas, el historial, la edición y la confirmación | F1–F3 |

@@ -169,7 +169,7 @@ test('los paneles arman sus pantallas sin K1, cuentan y guardan tras K1, y solo 
   assert.deepEqual(requiere('JP0'),['T22','J3']);
   assert.deepEqual(porId.get('JP0').faltan,[]);
   assert.deepEqual(requiere('JP1'),['JP0']);
-  assert.deepEqual(requiere('JP2'),['JP1']);
+  assert.deepEqual(requiere('JP2'),['JP1','E26']);
   assert.ok(requiere('K1').includes('H01'));
   assert.deepEqual(requiere('JP3'),['JP2','K1']);
   assert.deepEqual(requiere('JP4'),['JP2','K1']);
@@ -188,7 +188,8 @@ test('el plan de los paneles declara su spec completa y nombra todos sus pasos',
   const plan=readFileSync(new URL('../../../'+ruta,import.meta.url),'utf8');
   assert.ok(declaraciones(plan,porPlan(ruta).spec,ruta).propias);
   for(const id of programa.filter(f=>/^JP\d+$/.test(f.id)).map(f=>f.id)) assert.ok(plan.includes(id),id);
-  assert.equal(comprobarPlan(ruta),'JP2');
+  // Toca el menú y el contrato que cambia Carpetas: no se empieza antes.
+  assert.deepEqual(evaluar(programa).find(f=>f.id==='JP2').faltan.filter(id=>id!=='E26'),[]);
 });
 
 test('la integral cerró con E12 y la revisión externa verificadas (decisión 313) y soltó lo que la esperaba',()=>{

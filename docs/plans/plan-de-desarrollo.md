@@ -35,8 +35,8 @@ _Fecha de origen · 2026-09-27_
 | 2 | **[Notificaciones](notificaciones/plan.md),** N0: el período de membresía, solo y primero. Después, **[Módulos](modulos-y-suscripciones/plan.md):** ver y pedir, sin cobro. | Codex | La tanda 1 en `main`. N0 no espera a nadie más, y Módulos va detrás |
 | 3 | **[Soporte](soporte/plan.md),** S1: pedir ayuda y ver en qué quedó. | Antigravity | N0 en `main` |
 | 3 | **[Notificaciones](notificaciones/plan.md),** N1: el historial de avisos. | Codex | N0 en `main` |
-| 4 | Las entregas que siguen de cada plan: catálogos, WhatsApp del empleado y hacer con un botón (E1b, E2 y E3 de la Base común), después Plataforma y operadores (E4 y E5); editar horarios; prueba gratis, topes y precios; logo; N2 y N3; S2 y S4. Encender las acciones de la IA, calificadas con un modelo real. | El dueño de cada plan | La primera entrega de su área en `main` |
-| 5 | Mercado Pago, plantillas de Meta, S3, S5 a S7, N4 en adelante e intervenir colas. | El dueño de cada plan | Para usarlas de verdad, los accesos de terceros, también Jira para Soporte. Programarlas no los espera |
+| 4 | Las entregas que siguen de cada plan: catálogos, WhatsApp del empleado y hacer con un botón (E1b, E2 y E3 de la Base común), después Plataforma y operadores (E4 y E5); editar horarios; en Módulos, prueba gratis, topes y precios, y WhatsApp apagado y de vuelta; en Marca, el logo y después la página pública, los correos y los PDF; N2 y N3; S2 y S4. Encender las acciones de la IA, calificadas con un modelo real. | El dueño de cada plan | La primera entrega de su área en `main` |
+| 5 | Mercado Pago y exportar y borrar los datos de un módulo; colores de Marca pieza por pieza; plantillas de Meta, S3, S5 a S7, N4 en adelante e intervenir colas. | El dueño de cada plan | Para usarlas de verdad, los accesos de terceros, también Jira para Soporte. Programarlas no los espera |
 
 **Quién hace qué.** Cada plan tiene un solo dueño, que hace también sus entregas siguientes. Lo revisa quien escribió el plan, contra su especificación y la [condición de cierre](../guides/condicion-de-cierre.md), y después el coordinador. Lo que se pregunta y se hace por chat entra con la parte de la Base común que trae cada canal: mientras tanto, la pantalla sale igual.
 
@@ -49,7 +49,7 @@ _Fecha de origen · 2026-09-27_
 | Limpiar una imagen al subirla (`FileUseDefinition` y `FileIntake.cs`) | Es una sola pieza del núcleo. La hace Soporte S1 (B2), y el logo de Marca (B7) la usa y le suma achicar y medir la luz. Si Marca llega antes, la hace Marca |
 | Dónde viven `StoredFiles` y `StoredFileLinks` | En la base de cada organización, hasta que el logo de Marca (B7) los pasa a las dos. Ahí salen también los cruces que haya sumado Soporte |
 | `PlatformSettings` | Notificaciones N1 y N2, Módulos en su segunda entrega y Marca en la tercera |
-| `messaging.route_message` y `hold_turn` | Base común E2 y E3, Soporte S1, Notificaciones N2 y los horarios de Trabajos |
+| `messaging.route_message` y `hold_turn` | Base común E2 y E3, Soporte S1, Notificaciones N2 y N3, y los horarios de Trabajos |
 | `LiveNoticeKind` | El valor nuevo, siempre al final: Módulos, Notificaciones N1 y Soporte S1 |
 | Quién puede sin que nadie se lo dé | Dos cosas distintas. `EveryActiveMember` (Soporte) es un permiso que tiene toda persona activa de la organización. `AssistantActionRequirement.Self` (Base común) es para lo propio, como un recordatorio, y no pide permiso |
 

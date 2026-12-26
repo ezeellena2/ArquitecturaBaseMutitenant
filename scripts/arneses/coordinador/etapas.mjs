@@ -108,8 +108,8 @@ op('H10','Operación híbrida','H03 H04 H05 H06 H07 H08 H09');
 const jobs = pasos('Trabajos de Plataforma');
 jobs('JP0','Inventario estático por módulo, frecuencia y efecto','T22 J3',verificada);
 jobs('JP1','Acordar operaciones por tarea y validar los cambios de diseño','JP0',verificada);
-jobs('JP2','Cerrar el contrato de los dos paneles, trabajos y colas','JP1',pendiente,[],'10-tareas-de-plataforma','10-tareas-de-plataforma');
-// Las pantallas (JP5) se arman con respuestas de prueba y no esperan K1. Lo que guarda o cuenta en la base, sí.
+jobs('JP2','Cerrar el contrato de los dos paneles, trabajos y colas','JP1 E26',pendiente,[],'10-tareas-de-plataforma','10-tareas-de-plataforma');
+// Todo arranca con Carpetas en `main`: toca el menú y el contrato. Las pantallas (JP5) se arman con respuestas de prueba y no usan K1.
 jobs('JP3','Aplicar políticas al calendario por evento · B13','JP2 K1');
 jobs('JP4','Historial, lo que está trabado y correr ahora','JP2 K1');
 jobs('JP5','Listado, horario e historial de Plataforma · F8','JP2');
