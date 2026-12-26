@@ -426,6 +426,8 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     public Func<string, Task>? BeforeCreate { get; set; }
     /// <summary>Como <see cref="AfterCreate"/>, cuando Meta ya la borró.</summary>
     public Func<string, Task>? AfterDelete { get; set; }
+    /// <summary>Corre mientras Meta arma la lista de la cuenta.</summary>
+    public Func<string, Task>? DuringList { get; set; }
     /// <summary>Los tokens que Meta rechaza con 190 al crear, borrar o listar.</summary>
     public ConcurrentDictionary<string, bool> RejectedTokens { get; } = new(StringComparer.Ordinal);
 
@@ -457,10 +459,13 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
         return Result.Success();
     }
 
-    public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct) =>
-        Task.FromResult(RejectedTokens.ContainsKey(token)
+    public async Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct)
+    {
+        if (DuringList is { } during) await during(wabaId);
+        return RejectedTokens.ContainsKey(token)
             ? Result.Failure<IReadOnlyList<WhatsAppMetaTemplate>>(WhatsAppErrors.NumberMetaRejected("190"))
-            : Result.Success(Accounts.TryGetValue(wabaId, out var templates) ? templates : (IReadOnlyList<WhatsAppMetaTemplate>)[]));
+            : Result.Success(Accounts.TryGetValue(wabaId, out var templates) ? templates : (IReadOnlyList<WhatsAppMetaTemplate>)[]);
+    }
 }
 
 internal sealed class CapturedLogs : ILoggerProvider
