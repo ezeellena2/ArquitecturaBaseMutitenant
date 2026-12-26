@@ -1,181 +1,207 @@
-# Módulos y suscripciones: datos y contrato (spec, parte)
+# Módulos y suscripciones: datos y contrato de las entregas 2 a 5 (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de Módulos y suscripciones](spec.md), que dice qué leer, qué se construye y cómo se cierra.
+**Estado:** pendiente · parte de la [spec](spec.md). El contrato y los datos de la entrega 1 están allá y no se repiten. Los identificadores O, P y T son los de siempre.
+
+## Qué suma cada entrega
+
+**El cobro es del núcleo,** no un módulo que se pueda quitar. Ningún módulo pregunta por precios ni suscripciones.
+
+### Entrega 2 · Prueba, precios y topes
+
+- **Probar gratis:** una confirmación, sin tarjeta, una sola vez por organización y módulo aunque cambien las personas. Dice el último día antes de aceptar. Si termina sin suscripción, llega el aviso, y el módulo sigue solo si lo sostiene otra vía. Una cortesía de Plataforma no la gasta (D1).
+- **Precio publicado:** en pesos, por mes. Nunca se edita. Uno nuevo pide monto, desde qué día rige (como pronto, los días de aviso), los topes que incluye y el motivo. La organización ve el que rige y el que viene. No se retira uno ya publicado.
+- **Topes incluidos:** el valor del plan, solo sobre los límites que declara el módulo y entre su mínimo y el máximo de Plataforma. Una excepción por organización lleva motivo y puede vencer.
+
+### Entrega 4 · Suscribirse
+
+- **Suscribirme.** Se revisan el precio por mes, la prueba que queda, los topes, el primer cobro (hoy o al terminar la prueba) y el aumento anunciado, si hay. La casilla «Autorizo los cobros mensuales indicados hasta que dé de baja el módulo. La baja rige al final del período pagado, sin reembolso» empieza vacía y habilita «Continuar con Mercado Pago». Si algo cambia, se vacía y se vuelve a aceptar. En el alta no se pide la tarjeta.
+- **Al volver,** mientras no haya confirmación dice «Estamos confirmando tu suscripción» y muestra el derecho que rige de verdad. Reabrir la página recupera el estado sin repetir el alta. Un rechazo confirmado muestra un motivo de una lista cerrada.
+- **Cambiar la tarjeta:** con la suscripción viva. Es lo primero que se ofrece ante un cobro rechazado.
+- **Dar de baja:** dice hasta cuándo funciona y que no hay reembolso. Se le pide a Mercado Pago en el momento y se conservan lo pagado y toda prueba aparte. **No se deshace:** al terminar el período se puede volver a suscribir.
+- **Sin conexión con Mercado Pago,** «Suscribirme» no aparece y el webhook responde 404. En producción aparece solo en modo Real. En los demás ambientes, también en Prueba.
+- **Cada primer cobro de un período** queda con «Factura pendiente» en su ambiente, hasta que la emita la etapa de ARCA que hace comprobantes. **Un cobro repetido** se marca y se devuelve a mano en Mercado Pago.
+- **La organización no ve su historial de cobros:** Mercado Pago le manda el comprobante de cada uno.
+
+### Entrega 5 · Exportar y borrar
+
+- **Exportar:** con el módulo apagado y los datos guardados. Se arma en segundo plano, avisa al terminar y lo baja desde la pantalla solo quien lo pidió, con el permiso vigente (D6). Hay **una exportación por módulo:** la nueva reemplaza a la anterior y se va con los datos.
+- **Cuánto se guardan** es la decisión de KAN-573. Los plazos de abajo son los aprobados el 16/12 y rigen cuando se confirme.
+
+### De dónde se copia
+
+| Pieza | Copia de |
+| --- | --- |
+| Un precio que no se edita | `Domain/Legal/LegalDocument.cs` y `PlatformLegalService.cs` |
+| Claves cifradas en pantalla | `AssistantPlatformSettings.cs`, `AssistantSettingsService.cs` e `IAssistantKeyProtector.cs` |
+| Aviso firmado y su bandeja | `WhatsAppWebhookController.cs`, `WhatsAppMessage.cs` y `WhatsAppInboundDrainService.cs` |
+| Orígenes del proveedor en la CSP, y su SDK | `MetaContentSecurityPolicySource.cs` y, en el front, `embeddedSignup.ts` |
+| «Para resolver» | `OrganizationDomainPendingItems.cs` |
+| Exportación y borrado por lotes | `AssistantExportService.cs` y `AccountDeletionProcessor.cs` |
 
 ## Contrato ✓
 
-### Restablecimiento del acceso
-
-[Decisión 323 · KAN-825](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). La transición de disponibilidad efectiva se identifica por organización, módulo y ciclo. En la transacción del cambio registrar el corte de suspensión o su reactivación. Propagar una señal idempotente por el puerto de activación. Un cambio de origen sin pérdida del último derecho no inicia otro ciclo. Conservar el orden para que una señal tardía no levante otra suspensión. Si un derecho vence por reloj, reconstruir desde su vigencia el instante efectivo de pérdida del último derecho, aunque el trabajo de ciclo se ejecute tarde. No elegir la fecha más temprana de permisos superpuestos.
-
-El núcleo comunica el identificador de ciclo y el instante de corte. El módulo de WhatsApp conserva los mensajes, la decisión por entrada y el enlace al resultado. Identificar cada entrada anterior con su aceptación durable, sin depender de la hora del teléfono ni del momento en que llegue la señal. Incluir en la comprobación las entradas aún no reclamadas. Si el destino está en traslado, reanudar desde el mismo corte. La [API de revisión](../traspasos/22/spec.md#contrato-) usa los permisos de la bandeja. Las rutas de suscripción no exponen conversaciones.
-
-**Entrega recuperable.** H01 determina la ubicación de `identity.WhatsAppMessages`, `tenant.WhatsAppChats` y la captura de Formularios. Si se separan, confirmar el evento con outbox local de origen y el efecto con recibo en el destino autorizado, sin unión ni transacción entre bases. Identificar el efecto por organización, número, entrada durable y operación. Conservar el ciclo para ordenar señales, sin repetir una captura al cambiar de ciclo o destino. Recuperar por recibo antes de reintentar. No exponer contenido privado en la señal.
+Valen las reglas de la entrega 1: rutas del núcleo sin `[FeatureGate]`, la organización sale del claim, un recurso ajeno da 404 y qué se puede hacer lo dice el servidor en `can`.
 
 ### La organización
 
-Las rutas van en `Api/Controllers/Organization/OrganizationModulesController.cs`, bajo `/api/organization/modules`, con `[Access(Business)]` y `[HasPermission(Permissions.Modules.Manage)]`. No llevan `[FeatureGate]`: son del núcleo y responden con el módulo apagado. `{key}` es la clave del módulo: si es ajena o desconocida se responde 404. Para O02, O03, O05 y O06 se exige oferta vigente. D2 permite O01, O04 y O07–O11 sobre recursos propios históricos con condición específica de la operación. O07 requiere contrato vivo que admita cambio de tarjeta.
+Van en `OrganizationModulesController.cs`, bajo `/api/organization/modules`, con `[Access(Business)]` y `modules.manage`. Para O02, O05 y O06 hace falta oferta vigente. O07 a O11 siguen andando sobre lo propio aunque se haya dejado de ofrecer (D2).
 
-| Ruta | Pide | Devuelve |
-| --- | --- | --- |
-| `GET /` | — | 200 `[OrganizationModuleResponse]` |
-| `GET /{key}/checkout` | Sin parámetros para cotizar. Con `subscriptionId` para recuperar la continuación de O06 | 200 cotización `{quoteId, priceId, price, firstChargeOn, zone, validUntilUtc, consentRevision, includedLimits[], trialEndsOn?, announcedPrice?, effectiveOn?, noticeDays?, firstAdjustedChargeOn?, coverage, mode}` o continuación `{state, checkoutUrl?}` |
-| `POST /{key}/requests` `[Idempotent]` | `{}` | 201 `{id}` |
-| `DELETE /requests/{id}` | `{version}` | 204: cancela un pedido pendiente |
-| `POST /{key}/trial` `[Idempotent]` | `{}` | 201 `{id, endsAtUtc}` |
-| `POST /{key}/subscription` `[Idempotent]` | `{quoteId, priceId, consent, consentRevision}` | 201 `{id, state}` con identificador local. Admite `Pending`. Sin enlace ni token en el replay |
-| `PUT /{key}/subscription/card` | `{version, cardToken}` | 200 `VersionResponse` |
-| `POST /{key}/subscription/cancel` `[Idempotent]` | `{version}` | 200 `VersionResponse` |
-| `POST /{key}/exports` `[Idempotent]` | `{}` | 202 `{id}` |
-| `GET /exports/{id}` | — | 200 `{id, key, state, readyAtUtc?, sizeBytes?, canDownload, version}` |
-| `GET /exports/{id}/file` | — | 200 `.zip`, adjunto, `no-store` y `nosniff` |
+| Entrega | Ruta | Pide | Devuelve |
+| --- | --- | --- | --- |
+| 2 | O05 `POST /{key}/trial` `[Idempotent]` | `{}` | 201 `{id, endsAtUtc}`, con `Location` a O01 y su `key` |
+| 4 | O02 `GET /{key}/checkout` | Sin parámetros para cotizar. Con `subscriptionId` para recuperar la continuación de O06 | 200 cotización `{quoteId, priceId, price, firstChargeOn, zone, validUntilUtc, consentRevision, includedLimits[], trialEndsOn?, announcedPrice?, effectiveOn?, noticeDays?, firstAdjustedChargeOn?, coverage, mode}` o continuación `{state, checkoutUrl?}` |
+| 4 | O06 `POST /{key}/subscription` `[Idempotent]` | `{quoteId, priceId, consent, consentRevision}` | 201 `{id, state}` con identificador local y `Location` a O01. Admite `Pending`. Sin enlace ni token en el replay |
+| 4 | O07 `PUT /{key}/subscription/card` | `{version, cardToken}` | 200 `VersionResponse` |
+| 4 | O08 `POST /{key}/subscription/cancel` `[Idempotent]` | `{version}` | 200 `VersionResponse` |
+| 5 | O09 `POST /{key}/exports` `[Idempotent]` | `{}` | 202 `{id}`, con el enlace a O10 |
+| 5 | O10 `GET /exports/{id}` | — | 200 `{id, key, state, readyAtUtc?, sizeBytes?, canDownload, version}` |
+| 5 | O11 `GET /exports/{id}/file` | — | 200 `.zip`, adjunto, `no-store` y `nosniff` |
 
-**`OrganizationModuleResponse`:**
-- `{key, state, offered, usage, sources[], effectiveLimits[], nextMilestone?, price?, nextPrice?, trial, request?, subscription?, data?, can[]}`;
-- `usage` separa `Available`, `Unavailable` y `Maintenance`. `sources[]` muestra origen y fin, sin ids internos. `nextMilestone` contiene tipo y fecha. La vista conserva el estado comercial aunque otra fuente permita usar. `data` suma `cycleId`, `retentionState`, `canDownload` y `purgeBlocked`. Ocultar identificadores de exportaciones ajenas.
-- `state` es `Off`, `Trial`, `Requested`, `On`, `Subscribed`, `Grace`, `Ending`, `Suspended`, `Pending`, `UnderReview` o `Purging`;
-- `price` es `Money` (`{amount, currency}`), y `nextPrice` suma `startsOn`;
-- `trial` es `{id?, allowed, days, used, endsAtUtc?}`;
-- `request` es `{id, state, publicReason?, version}`, con el motivo del rechazo;
-- `subscription` es `{id, state, nextChargeOn?, endsOn?, graceUntilUtc?, cardLast4?, cardPublicKey?, version}`;
-- `data` es `{offSinceUtc, purgeOn, export?: {id, state}}`;
-- `can` trae `request`, `cancelRequest`, `trial`, `subscribe`, `changeCard`, `cancel` y `export`, y lo calcula el servidor.
+**Lo que se suma a `OrganizationModuleResponse`,** siempre opcional:
 
-**Alta alojada.** Propuesta de contrato para K1, condicionada a KAN-789. Los importes son Money, las fechas de cuota son civiles en `zone` y el vencimiento es UTC. `coverage` describe la cobertura vigente según O01. En ausencia de aumento omitir los campos del cambio. Con aumento sellar importe, fecha publicada y días de aviso, además de la primera cuota afectada solo si está determinada. O06 exige `consent=true`, la revisión exacta y cotización vigente del actor, organización y módulo. Rechazar `cardToken` en O06. Un cambio de precio o revisión deja la casilla vacía al recotizar.
+- **Entrega 2:** `price?` y `nextPrice?` (`Money`, y el segundo con `startsOn`), `trial?` `{allowed, days, used, endsAtUtc?}` y `limits[]` `{key, name, value, unit}` con el valor que rige. `sources[]` admite `Trial`. `can` suma `trial`.
+- **Entrega 4:** `subscription?` `{id, state, nextChargeOn?, endsOn?, graceUntilUtc?, cardLast4?, cardPublicKey?, version}`. `state` suma `Subscribed`, `Grace`, `Ending`, `Pending` y `UnderReview`. `sources[]` admite `Subscription`. `can` suma `subscribe`, `changeCard` y `cancel`.
+- **Entrega 5:** `data?` `{offSinceUtc, cycleId, retentionState, purgeOn?, purgeBlocked, export?: {id, state, canDownload}}`. `state` suma `Suspended` y `Purging`. `can` suma `export`. El archivo de otra persona no muestra su identificador.
 
-**Continuación de O02.** La selección por `subscriptionId` local de O06 u O01 es excluyente con cotizar. Tras O06, obtener el destino en lectura privada y sin caché. Revalidar sesión, permiso, actor, organización, módulo, oferta, vigencia, cuenta del proveedor y ambiente. Una referencia ajena devuelve 404. Solo devolver URL HTTPS de origen exacto permitido para esa cuenta y ambiente si la misma intención aún admite continuar y se puede recuperar la URL con seguridad. Nunca aceptar un destino suministrado por el cliente. No guardar el enlace en idempotencia, base, logs, trazas, cola ni estado persistente del navegador. Si falta certeza, omitir URL y conciliar con O01. La consulta no crea adhesiones. K0 debe demostrar recuperación del destino por identidad antes de habilitar este contrato.
+**Alta alojada, condicionada a KAN-789.** Los importes son `Money`, las fechas de cuota son civiles en `zone` y el vencimiento es UTC. `coverage` describe la cobertura vigente según O01. Sin aumento se omiten los campos del cambio. Con aumento se sella importe, fecha publicada y días de aviso, y la primera cuota afectada solo si está determinada. O06 exige `consent=true`, la revisión exacta y una cotización vigente del actor, la organización y el módulo. Rechaza `cardToken`. Un cambio de precio o de revisión deja la casilla vacía al recotizar.
 
-**Regreso.** Ruta de interfaz controlada por la aplicación. Ignorar el resultado sugerido por la URL. Consultar O01 al volver o recargar, sin sondeo continuo. Confirmación por consulta autenticada al proveedor y conciliación del aviso verificado. Abandono, salida sin confirmar y vencimiento del enlace no equivalen a cancelación remota. Cerrar la intención solo con evidencia y tratar toda confirmación tardía antes de permitir otra alta.
+**Continuación de O02.** Pedir por `subscriptionId` excluye cotizar. Tras O06, el destino se obtiene en una lectura privada y sin caché. Se revalidan sesión, permiso, actor, organización, módulo, oferta, vigencia, cuenta del proveedor y ambiente. Una referencia ajena devuelve 404. Solo se devuelve una URL HTTPS de origen exacto permitido para esa cuenta y ambiente, si la misma intención todavía admite continuar y la URL se puede recuperar con seguridad. Nunca se acepta un destino del cliente. El enlace no se guarda en idempotencia, base, logs, trazas, cola ni en el navegador. Si falta certeza, se omite la URL y se concilia con O01. La consulta no crea adhesiones. K2 tiene que demostrar que el destino se recupera por identidad antes de habilitar este contrato.
 
-**Cambio de tarjeta.** Solo O07 utiliza `cardToken`. El token y su contrato sobrescriben `ToString()`. Nunca se loguea, guarda ni audita. O01 entrega `subscription.cardPublicKey` solo con `can.changeCard` y contrato vivo, incluso sin oferta. Es la clave pública del proveedor para ese contrato. No exponerla en D7 ni exigir otra cotización.
+**Regreso.** La ruta de vuelta es de la aplicación e ignora el resultado que sugiere la URL. Se consulta O01 al volver o recargar, sin sondeo continuo. Confirma la consulta autenticada al proveedor y el aviso verificado. Abandono, salida sin confirmar y enlace vencido no equivalen a una cancelación remota. La intención se cierra solo con evidencia, y una confirmación tardía se trata antes de permitir otra alta.
+
+**Cambio de tarjeta.** Solo O07 usa `cardToken`. El token y su contrato sobrescriben `ToString()`: nunca se loguea, guarda ni audita. O01 entrega `cardPublicKey` solo con `can.changeCard` y contrato vivo, incluso sin oferta. Es la clave pública del proveedor para ese contrato y no sale por la IA ni por MCP.
 
 ### Plataforma
 
-Todas las rutas llevan `[Access(Platform)]`. Los cambios piden motivo y dejan su `SecurityEvent` (`PlatformActionGuard`).
+Todas llevan `[Access(Platform)]`. Los cambios piden motivo y dejan su `SecurityEvent`.
 
-| Ruta | Permiso | Pide | Devuelve |
-| --- | --- | --- | --- |
-| `GET /api/platform/modules` | `platform.modules.read` | — | 200 `[PlatformModuleResponse]` |
-| `GET /api/platform/modules/{key}` | `platform.modules.read` | — | 200, con precios paginados e hitos de aplicación |
-| `PUT /api/platform/modules/{key}` | `platform.modules.manage` | `{offered, allowsRequest, allowsTrial, allowsSubscription, version, reason}` | 200 `VersionResponse` |
-| `POST /api/platform/modules/{key}/prices` `[Idempotent]` | `platform.modules.manage` | `{amount, startsOn, limits[{key, value}], reason}` | 201 `{id}` |
-| `GET /api/platform/modules/requests/paged` y `/filter-counts` | `platform.modules.read` | estado y organización | una página |
-| `POST /api/platform/modules/requests/{id}/approve` `[Idempotent]` | `platform.modules.manage` | `{version, reason, expiresOn?}` | 200 `VersionResponse` |
-| `POST /api/platform/modules/requests/{id}/reject` `[Idempotent]` | `platform.modules.manage` | `{version, reason, publicReason}` | 200 `VersionResponse` |
-| `GET /api/platform/modules/subscriptions/paged` y `/filter-counts` | `platform.modules.read` | estado, módulo y organización | una página |
-| `GET /api/platform/modules/subscriptions/{id}` | `platform.modules.read` | — | 200, con cobros paginados, conciliación e incidencia por cuota |
-| `GET /api/platform/tenants/{id}/features` (cambia) | `platform.tenants.read` | — | suma `rows[{source, state, expiresAtUtc?, graceUntilUtc?, suspendedAtUtc?}]` |
-| `GET /api/platform/tenants/{id}/limits` | `platform.tenants.read` | — | 200 `[{key, module, platformMax, planValue?, override?, effective, source, version}]` |
-| `PUT /api/platform/tenants/{id}/limits/{key}` | `platform.tenants.manage` | `{value, expiresOn?, version, reason}` | 200 `VersionResponse` |
-| `DELETE /api/platform/tenants/{id}/limits/{key}` | `platform.tenants.manage` | `{version, reason}` | 204 |
-| `GET` y `PUT /api/platform/settings` (cambian) | GET `platform.settings.read`, PUT `platform.settings.manage` | suman los cinco plazos | como hoy |
-| `GET /api/platform/payments/mercadopago` | `platform.settings.manage` | — | `{publicKey?, accessTokenLast4?, webhookSecretLast4?, mode, webhookUrl, liveAvailable, version}` |
-| `PUT /api/platform/payments/mercadopago` | `platform.settings.manage` | `{publicKey, accessToken{action, value?}, webhookSecret{action, value?}, mode, version, reason}` | 200 `VersionResponse` |
+| Entrega | Ruta | Permiso | Pide | Devuelve |
+| --- | --- | --- | --- | --- |
+| 2 | P02 `GET /api/platform/modules/{key}` | `platform.modules.read` | página, tamaño y orden de los precios | 200, con precios paginados |
+| 2 | P04 `POST /api/platform/modules/{key}/prices` `[Idempotent]` | `platform.modules.manage` | `{amount, startsOn, limits[{key, value}], reason}` | 201 `{id}`, con `Location` a P02 y `?priceId=` |
+| 2 | P13 `GET /api/platform/tenants/{id}/limits` | `platform.tenants.read` | — | 200 `[{key, module, platformMax, planValue?, override?, effective, source, version}]` |
+| 2 | P14 `PUT /api/platform/tenants/{id}/limits/{key}` | `platform.tenants.manage` | `{value, expiresOn?, version, reason}` | 200 `VersionResponse` |
+| 2 | P15 `DELETE /api/platform/tenants/{id}/limits/{key}` | `platform.tenants.manage` | `{version, reason}` | 204 |
+| 2, 4 y 5 | P16 y P17 `GET` y `PUT /api/platform/settings` (cambian) | `platform.settings.read` y `.manage` | los plazos de esa entrega | como hoy |
+| 4 | P09 `GET /api/platform/modules/subscriptions/paged` y P10 `/filter-counts` | `platform.modules.read` | estado, módulo y organización | una página, y sus conteos |
+| 4 | P11 `GET /api/platform/modules/subscriptions/{id}` | `platform.modules.read` | página de los cobros | 200, con cobros paginados, conciliación e incidencia por cuota |
+| 4 | P18 `GET /api/platform/payments/mercadopago` | `platform.settings.manage` | — | `{publicKey?, accessTokenLast4?, webhookSecretLast4?, mode, webhookUrl, liveAvailable, version}` |
+| 4 | P19 `PUT /api/platform/payments/mercadopago` | `platform.settings.manage` | `{publicKey, accessToken{action, value?}, webhookSecret{action, value?}, mode, version, reason}` | 200 `VersionResponse` |
 
-- **Los permisos nuevos:** `platform.modules.read` y `platform.modules.manage`. El segundo entra en `RequiringRecentProof`.
-- **Las claves** usan `action` (`keep`, `replace` o `clear`), como las del asistente. `replace` valida el token con Mercado Pago antes de abrir la transacción.
-- **Al aprobar,** `expiresOn` es una fecha civil que se convierte al fin del día en la zona de la organización, como en `PUT /features`.
+- **Las claves** usan `action` (`keep`, `replace` o `clear`), como las del Asistente. `replace` valida el token con Mercado Pago antes de abrir la transacción.
+- **Los conteos** salen con los mismos filtros y la misma visibilidad que la lista.
+- **P13** trae versión cero sin excepción.
+- **P12** suma en la 2 la vía de la prueba gratis, y en la 4 el estado de cada vía, con el fin de la gracia y de la suspensión. Ninguna de las dos se edita desde la ficha.
+- **P11** incluye causa, período, resultado, estado fiscal y referencia para revisar a mano, sin datos de tarjeta completos.
 
-### Precisiones de respuesta
+### Los plazos
 
-Los identificadores O, P y T corresponden a la [matriz](matriz-de-operaciones.md). O03, O05 y O06 devuelven `Location` hacia O01 con `?key={key}` y el identificador del recurso creado en la representación filtrada. P04 apunta a P02 con `?priceId={id}`. O09 incluye enlace de seguimiento O10. Cada GET reautoriza y permite reencontrar solo el recurso propio, incluido el precio histórico. Incorporar `id` de prueba en O05 y `trial`. O01 admite `?key` en el mismo acceso, sin listar otras claves.
+Se guardan en la configuración de Plataforma con motivo, versión y 409, y se leen de la base en cada uso. Un cambio rige para lo que empieza después: lo prometido a una organización se cumple. Cada uno entra con la entrega que lo usa.
 
-P05 y P09 devuelven páginas. P06 y P10 devuelven conteos por valor bajo iguales filtros y visibilidad, sin aplicar paginado. P02 y P11 reciben página, tamaño y orden de la colección hija con desempate por id. P11 incluye causa, período, resultado, estado fiscal y referencia para revisión manual, sin datos de tarjeta completos. P13 trae versión cero sin excepción y versión actual al editar. P08 separa motivo de seguridad y texto de rechazo obligatorio para la organización. Nunca propagar la nota interna. En P07 comunicar resultado y plazo.
-
-Agregar errores 409 `Billing.Subscription.QuoteExpired`, `Billing.Subscription.Reconciling`, `Billing.Retention.Purging`, `Billing.Connection.PendingOperations` y `Billing.Price.NoticeInsufficient`. Una lectura de archivo revocada o reemplazada da 404. Errores con `code`, `traceId` y mensajes es/en. 429 incluye `Retry-After`. Versionar valores nuevos en dos despliegues.
+| Valor | De entrada | Mínimo | Máximo | Entrega |
+| --- | --- | --- | --- | --- |
+| Días de prueba gratis | 14 | 1 | 90 | 2 |
+| Días de aviso de un precio nuevo | 30 | 1 | 90 | 2 |
+| Días de gracia después de un cobro rechazado | 10 | 1 | 30 | 4 |
+| Días que se guardan los datos de un módulo apagado | 90 | 30 | 365 | 5, y la revisa KAN-573 |
+| Días de aviso antes de borrar esos datos | 7 | 1 | 30 | 5 |
 
 ### El webhook
 
-`POST /webhooks/mercadopago` va en `Api/Controllers/Billing/MercadoPagoWebhookController.cs`, con `[AllowAnonymous]`, `[RequestSizeLimit]` y su controller en la lista de `AccessDeclarationTests`.
-- **Qué recibe:** el cuerpo de Mercado Pago (`id`, `type`, `action`, `data.id`) y los encabezados `x-signature` y `x-request-id`.
-- **Qué responde:**
-  - 200 sin cuerpo, después de guardar en la bandeja, también si el aviso ya estaba;
-  - 401 con la firma inválida;
-  - 404 sin conexión configurada.
-- **Qué no hace:** nunca llama a Mercado Pago en el pedido.
+T01 `POST /webhooks/mercadopago` va en `Api/Controllers/Billing/MercadoPagoWebhookController.cs`, con `[AllowAnonymous]`, `[RequestSizeLimit]` y su controller en la lista de `AccessDeclarationTests`.
+
+- **Recibe** el cuerpo de Mercado Pago (`id`, `type`, `action`, `data.id`), el identificador firmado de la consulta y los encabezados `x-signature` y `x-request-id`.
+- **Responde** 200 sin cuerpo después de guardar en la bandeja, también si el aviso ya estaba. 401 con la firma inválida. 404 sin conexión configurada. Si no pudo guardar, no contesta éxito.
+- **Nunca llama a Mercado Pago** en el pedido. Lo hace un consumidor después.
 
 ### Errores
 
-Los textos van en `Billing.resx` y `.en.resx`.
+Los textos van en `Billing.resx` y `.en.resx`, que nacen con la entrega 4. Los de la entrega 2 van junto a los de la 1.
 
 | Código | Tipo | Cuándo |
 | --- | --- | --- |
-| `Billing.Module.NotFound` | NotFound | clave desconocida o alta sin oferta vigente. Para gestión de derechos anteriores aplicar D2 |
-| `Billing.ModuleRequest.NotAllowed` | Conflict | el módulo no se puede pedir |
-| `Billing.ModuleRequest.AlreadyPending` | Conflict | ya hay un pedido pendiente de ese módulo |
-| `Billing.ModuleRequest.AlreadyOn` | Conflict | el módulo ya está prendido por Plataforma, un pedido o una suscripción |
-| `Billing.ModuleRequest.NotPending` | Conflict | aprobar, rechazar o cancelar uno ya resuelto |
-| `Billing.ModuleRequest.NotFound` | NotFound | no existe o es de otra organización |
-| `Billing.Trial.NotAllowed` | Conflict | el módulo no se puede probar, o ya está prendido |
-| `Billing.Trial.AlreadyUsed` | Conflict | esa organización ya lo probó |
-| `Billing.Subscription.NotAllowed` | Conflict | el módulo no admite suscripción |
-| `Billing.Subscription.AlreadyExists` | Conflict | ya hay una suscripción viva de ese módulo |
-| `Billing.Subscription.Unavailable` | Conflict | no hay conexión, o el modo no permite cobrar en ese ambiente |
-| `Billing.Subscription.PriceChanged` | Conflict | `priceId` ya no es el vigente; lleva el nuevo |
-| `Billing.Subscription.CardRejected` | Validation | O07 informa el rechazo en `card` con un motivo de lista cerrada. O06 presenta el resultado conciliado en el estado de la contratación |
-| `Billing.Subscription.ProviderUnavailable` | ServiceUnavailable | Mercado Pago no respondió antes de crear nada |
-| `Billing.Subscription.NotActive` | Conflict | cambiar la tarjeta o dar de baja una que no está viva o ya tiene la baja pedida |
-| `Billing.Subscription.NotFound` | NotFound | no existe o es de otra organización |
-| `Billing.Price.Invalid` | Validation | monto, topes o fecha fuera de rango; la fecha, antes de los días de aviso |
-| `Billing.Price.Duplicate` | Conflict | ya hay un precio de ese módulo desde ese día |
-| `Billing.LimitOverride.UnknownLimit` | NotFound | ningún módulo declara esa clave |
-| `Billing.LimitOverride.OutOfRange` | Validation | bajo el mínimo o sobre el máximo de la plataforma |
-| `Billing.Connection.KeyRejected` | Validation | Mercado Pago no aceptó el token |
-| `Billing.Connection.LiveRequiresInvoicing` | Conflict | el modo «Real» sin facturación de ARCA |
-| `Billing.Export.ModuleOn` | Conflict | exportar con el módulo prendido |
-| `Billing.Export.DataPurged` | Conflict | los datos ya se borraron |
-| `Billing.Export.InProgress` | Conflict | ya hay una exportación de ese módulo en curso |
-| `Billing.Export.NotFound` | NotFound | no existe o es de otra organización |
-| `Billing.Webhook.InvalidSignature` | Unauthorized | la firma no es válida o el `ts` es viejo |
+| `Features.Trial.NotAllowed` | 409 | el módulo no se puede probar, o ya está prendido |
+| `Features.Trial.AlreadyUsed` | 409 | esa organización ya lo probó |
+| `Features.Price.Invalid` | 400 | monto, topes o fecha fuera de rango |
+| `Features.Price.Duplicate` | 409 | ya hay un precio de ese módulo desde ese día |
+| `Features.LimitOverride.UnknownLimit` | 404 | ningún módulo declara esa clave |
+| `Features.LimitOverride.OutOfRange` | 400 | bajo el mínimo o sobre el máximo de Plataforma |
+| `Billing.Price.NoticeInsufficient` | 409 | con suscripciones vivas, la fecha no deja el aviso completo |
+| `Billing.Subscription.NotAllowed` | 409 | el módulo no admite suscripción |
+| `Billing.Subscription.AlreadyExists` | 409 | ya hay una suscripción viva de ese módulo |
+| `Billing.Subscription.Unavailable` | 409 | no hay conexión, o el modo no permite cobrar en ese ambiente |
+| `Billing.Subscription.PriceChanged` | 409 | `priceId` ya no es el vigente. Lleva el nuevo |
+| `Billing.Subscription.QuoteExpired` | 409 | venció la cotización |
+| `Billing.Subscription.Reconciling` | 409 | hay una operación sin confirmar |
+| `Billing.Subscription.CardRejected` | 400 | O07 informa el rechazo en `card` con un motivo de lista cerrada. O06 lo presenta en el estado de la contratación |
+| `Billing.Subscription.ProviderUnavailable` | 503 | Mercado Pago no respondió antes de crear nada |
+| `Billing.Subscription.NotActive` | 409 | cambiar la tarjeta o dar de baja una que no está viva o ya tiene la baja pedida |
+| `Billing.Subscription.NotFound` | 404 | no existe o es de otra organización |
+| `Billing.Connection.KeyRejected` | 400 | Mercado Pago no aceptó el token |
+| `Billing.Connection.LiveRequiresInvoicing` | 409 | el modo «Real» sin facturación de ARCA |
+| `Billing.Connection.PendingOperations` | 409 | quitar la conexión con cobros, bajas o avisos sin conciliar |
+| `Billing.Webhook.InvalidSignature` | 401 | la firma no es válida o el `ts` es viejo |
+| `Billing.Export.ModuleOn` | 409 | exportar con el módulo prendido |
+| `Billing.Export.DataPurged` | 409 | los datos ya se borraron |
+| `Billing.Export.InProgress` | 409 | ya hay una exportación de ese módulo en curso |
+| `Billing.Export.NotFound` | 404 | no existe, es ajena, se reemplazó o se perdió el permiso |
+| `Billing.Retention.Purging` | 409 | se está borrando y todavía no se puede volver a dar de alta |
 
-**Idempotencia y concurrencia:**
-- **Llevan `[Idempotent]`:** pedir, probar, suscribirse, dar de baja, exportar, un precio nuevo, aprobar y rechazar.
-- **La suscripción:** el front crea la clave al abrir la página. Con 409 en curso o duda de red, conserva la intención, consulta O01 y concilia. Otro cuerpo con igual clave da 422. Solo tras fallo definitivo vuelve a cotizar y pedir aceptación y clave nuevas.
-- **Llevan `version` y el 409:** las marcas del catálogo, cancelar un pedido, aprobar, rechazar, cambiar la tarjeta, dar de baja, el tope de una organización, la configuración y la conexión.
-- **Los ejemplos** de cada respuesta salen de una corrida real, con sus estados y sus errores.
+**La suscripción:** el front crea la clave de idempotencia al abrir la página. Con 409 en curso o duda de red conserva la intención, consulta O01 y concilia. Otro cuerpo con la misma clave da 422. Solo tras un fallo definitivo vuelve a cotizar y a pedir aceptación y clave nuevas.
+
+### Restablecer WhatsApp
+
+[Decisión 323 · KAN-825](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). Es de la entrega 3.
+
+- **Qué identifica un apagado:** organización, módulo y el instante en que terminó el último derecho. Cambiar de vía sin perder el último no inicia otro. Si venció por reloj, el instante sale de la vigencia, aunque el trabajo corra tarde. Con permisos superpuestos vale el fin más tardío.
+- **Qué se comunica:** al prender, el escritor del derecho manda ese instante en su mensaje. Una señal tardía o repetida no levanta otro apagado. El mensaje no lleva contenido privado.
+- **Qué decide WhatsApp:** cada entrada anterior se identifica por su aceptación guardada, nunca por la hora del teléfono ni por cuándo llegó la señal. Cuentan también las que nadie tomó todavía. La [API de revisión](../traspasos/22/spec.md#contrato-) usa los permisos de la bandeja. Las rutas de módulos no muestran conversaciones.
+- **Dónde vive:** la entrada, en la central (`identity.WhatsAppMessages`). La decisión y su resultado, en la operativa. Se une por organización, número, entrada y operación, sin consulta que las junte. Se recupera leyendo el recibo antes de reintentar, y una captura no se repite al cambiar de apagado ni de base.
 
 ## Datos ✓
 
-**Clasificación.** Las tablas comerciales son centrales en `platform`. La exportación y el progreso de purga son operativos, privados y con RLS forzado. El [anexo](spec-parte-invariantes.md) completa columnas, índices, condiciones y trabajo durable.
-- **El inventario:** cada tabla entra en `DataClassificationTests` con su motivo.
-- **Cómo lee la organización:** solo por readers que filtran por el `tenant_id` del claim, nunca por un dato del pedido.
-- **Cómo lee Plataforma:** solo la proyección de cada permiso. El acceso operativo autorizado exige evento de seguridad antes de entrar al alcance.
-- **La migración** es aditiva: la versión anterior no las lee (0060).
-- **Todas** llevan versión (`xmin`) y quién y cuándo.
+Las tablas comerciales son centrales, en `platform`. La exportación y el avance del borrado son operativas y privadas, con RLS forzada. El [anexo](spec-parte-invariantes.md) completa columnas e índices del cobro.
 
-| Tabla | Columnas | Claves e índices |
-| --- | --- | --- |
-| `ModuleCatalogEntries` | `FeatureKey` (≤64), `IsOffered`, `AllowsRequest`, `AllowsTrial` y `AllowsSubscription` | única por `FeatureKey`. Sin fila, el módulo no se ofrece |
-| `ModulePrices` | `Id`, `FeatureKey`, `Amount` (`numeric(18,2)`), `Currency` (ARS), `Interval` (`Month`), `StartsOn` y `StartsAtUtc`, `Limits` (jsonb `[{key, value}]`), `NoticeDays`, `NoticeDueAtUtc`, `TermsRevision` y `Reason` (≤500) | única por `(FeatureKey, StartsOn)`; índice `(FeatureKey, StartsAtUtc)`. Nunca cambian el monto, la fecha ni los topes |
-| `ModuleRequests` | `Id`, `TenantId`, `FeatureKey`, `State` (`Pending`, `Approved`, `Rejected` o `Cancelled`), `RequestedBy`, `DecidedBy?`, `DecidedAtUtc?`, `DecisionReason?` (≤500), `PublicReason?` (≤500) y `ExpiresOn?` | única parcial `(TenantId, FeatureKey)` con `State = 'Pending'`; índice `(State, CreatedAtUtc)` |
-| `ModuleTrials` | `Id`, `TenantId`, `FeatureKey`, `StartedAtUtc`, `EndsAtUtc`, `StartedBy` y `EndNoticeSentAtUtc?` | única por `(TenantId, FeatureKey)`, para siempre: es el registro de las pruebas |
-| `ModuleSubscriptions` | `Id`, `TenantId`, `FeatureKey`, `PriceId`, `Provider`, `ProviderSubscriptionId?` (≤64), `State`, `TrialEndsAtUtc?`, `CurrentPeriodEndUtc?`, `NextChargeAtUtc?`, `CancelAtPeriodEnd`, `CancelRequestedAtUtc?`, `ProviderCanceledAtUtc?`, `CanceledAtUtc?`, `CancelReason?` (`Organization`, `Provider`, `OrganizationClosed` o `CreationFailed`), `PastDueSinceUtc?`, `CardLast4?`, `ConsentAtUtc`, `SubscribedBy`, `NextReconcileAtUtc`, `LeaseId?` y `LeaseUntilUtc?` | única parcial `(TenantId, FeatureKey)` con `State <> 'Canceled'`; única `(Provider, Mode, AccountRef, ProviderSubscriptionId)`; índice `(NextReconcileAtUtc)` |
-| `SubscriptionCharges` | `Id`, `SubscriptionId`, `TenantId`, `Provider`, `ProviderPaymentId` (≤64), `AccountRef`, `Mode`, `Amount`, `Currency`, `Status` (`Pending`, `Approved`, `Rejected`, `Refunded`, `ChargedBack` o `Duplicate`), `PeriodStartUtc`, `PeriodEndUtc`, `ChargedAtUtc?`, `RejectionCode?`, `InvoiceStatus` (`NotApplicable`, `Pending` o `Issued`) e `InvoiceId?` | única `(Provider, Mode, AccountRef, ProviderPaymentId)`; única parcial `(SubscriptionId, PeriodStartUtc)` con `Status = 'Approved'`: el segundo aprobado del período queda `Duplicate`; índice `(TenantId, ChargedAtUtc)` |
-| `PaymentWebhookInbox` | `Id`, `Provider`, `EventKey` (≤128), `Topic`, `ResourceId`, `ReceivedAtUtc`, `Status`, `Attempts`, `LeaseId?`, `LeaseUntilUtc?`, `NextAttemptAtUtc?`, `ProcessedAtUtc?` y `LastErrorCode?` | única `(Provider, Mode, AccountRef, EventKey)`; índice `(Status, NextAttemptAtUtc, LeaseUntilUtc)`. No guarda el cuerpo |
-| `TenantLimitOverrides` | `Id`, `TenantId`, `LimitKey` (≤80), `Value` (`numeric(18,4)`), `ExpiresOn?`, `ExpiresAtUtc?` y `Reason` | única `(TenantId, LimitKey)`. Vencido, el resolvedor lo ignora |
-| `ModuleDataRetentions` | `Id`, `TenantId`, `FeatureKey`, `OffSinceUtc`, `PurgeDueAtUtc`, `NoticeSentAtUtc?`, `PurgedAtUtc?`, `State` (`Kept`, `NoticeBlocked`, `Noticed`, `Purging`, `Purged` o `Reopened`), `LeaseId?` y `LeaseUntilUtc?` | única parcial `(TenantId, FeatureKey)` con `State` en `Kept`, `NoticeBlocked`, `Noticed` o `Purging` |
-| `PaymentProviderSettings` | `Provider`, `PublicKey?`, `EncryptedAccessToken?` y `EncryptedWebhookSecret?` (bytea, `[NotAudited]`), `AccessTokenLast4?`, `WebhookSecretLast4?` y `Mode` (`Test` o `Live`) | una fila por proveedor; cada cambio deja su `SecurityEvent` con motivo en la misma transacción, como `PlatformSettings` |
+- **Cada tabla** entra al inventario, a `DataClassificationTests` y a la retención, con su motivo.
+- **La organización lee** solo por readers que toman la organización del contexto, nunca de un dato del pedido.
+- **Todas** llevan versión (`xmin`), quién y cuándo. Las migraciones son aditivas.
 
-**`tenant.ModuleDataExports`** es privada (`ITenantOwned`, con RLS forzado).
-- **Columnas:** `Id`, `TenantId`, `FeatureKey`, `State` (`Pending`, `Building`, `Ready` o `Failed`), `RequestedBy`, `StoredFileId?` (vínculo protegido a `StoredFiles`), `CycleId`, `OperationId` único, `AssignmentVersion`, `SizeBytes?`, `ReadyAtUtc?`, `LeaseId?` y `LeaseUntilUtc?`.
+| Entrega | Tabla | Columnas | Claves e índices |
+| --- | --- | --- | --- |
+| 2 | `ModuleOffers` (suma) | `AllowsTrial`. En la 4, `AllowsSubscription` | — |
+| 2 | `ModulePrices` | `Id`, `FeatureKey`, `Amount` (`numeric(18,2)`), `Currency` (ARS), `Interval` (`Month`), `StartsOn` y `StartsAtUtc`, `Limits` (jsonb `[{key, value}]`), `NoticeDays`, `NoticeDueAtUtc`, `TermsRevision` y `Reason` (≤500) | única por `(FeatureKey, StartsOn)`; índice `(FeatureKey, StartsAtUtc)`. Nunca cambian el monto, la fecha ni los topes |
+| 2 | `ModuleTrials` | `Id`, `TenantId`, `FeatureKey`, `StartedAtUtc`, `EndsAtUtc`, `StartedBy` y `EndNoticeSentAtUtc?` | única por `(TenantId, FeatureKey)`, para siempre: es el registro de las pruebas |
+| 2 | `TenantLimitOverrides` | `Id`, `TenantId`, `LimitKey` (≤80), `Value` (`numeric(18,4)`), `ExpiresOn?`, `ExpiresAtUtc?` y `Reason` | única `(TenantId, LimitKey)`. Vencida, el resolvedor la ignora |
+| 4 | `ModuleSubscriptions` | `Id`, `TenantId`, `FeatureKey`, `PriceId`, `Provider`, `ProviderSubscriptionId?` (≤64), `State`, `TrialEndsAtUtc?`, `CurrentPeriodEndUtc?`, `NextChargeAtUtc?`, `CancelAtPeriodEnd`, `CancelRequestedAtUtc?`, `ProviderCanceledAtUtc?`, `CanceledAtUtc?`, `CancelReason?` (`Organization`, `Provider`, `OrganizationClosed` o `CreationFailed`), `PastDueSinceUtc?`, `CardLast4?`, `ConsentAtUtc`, `SubscribedBy`, `NextReconcileAtUtc`, `LeaseId?` y `LeaseUntilUtc?` | única parcial `(TenantId, FeatureKey)` con `State <> 'Canceled'`; única `(Provider, Mode, AccountRef, ProviderSubscriptionId)`; índice `(NextReconcileAtUtc)` |
+| 4 | `SubscriptionCharges` | `Id`, `SubscriptionId`, `TenantId`, `Provider`, `ProviderPaymentId` (≤64), `AccountRef`, `Mode`, `Amount`, `Currency`, `Status` (`Pending`, `Approved`, `Rejected`, `Refunded`, `ChargedBack` o `Duplicate`), `PeriodStartUtc`, `PeriodEndUtc`, `ChargedAtUtc?`, `RejectionCode?`, `InvoiceStatus` (`NotApplicable`, `Pending` o `Issued`) e `InvoiceId?` | única `(Provider, Mode, AccountRef, ProviderPaymentId)`; única parcial `(SubscriptionId, PeriodStartUtc)` con `Status = 'Approved'`: el segundo aprobado del período queda `Duplicate`; índice `(TenantId, ChargedAtUtc)` |
+| 4 | `PaymentWebhookInbox` | `Id`, `Provider`, `EventKey` (≤128), `Topic`, `ResourceId`, `ReceivedAtUtc`, `Status`, `Attempts`, `LeaseId?`, `LeaseUntilUtc?`, `NextAttemptAtUtc?`, `ProcessedAtUtc?` y `LastErrorCode?` | única `(Provider, Mode, AccountRef, EventKey)`; índice `(Status, NextAttemptAtUtc, LeaseUntilUtc)`. No guarda el cuerpo |
+| 4 | `PaymentProviderSettings` | `Provider`, `PublicKey?`, `EncryptedAccessToken?` y `EncryptedWebhookSecret?` (bytea, `[NotAudited]`), `AccessTokenLast4?`, `WebhookSecretLast4?` y `Mode` (`Test` o `Live`) | una fila por proveedor; cada cambio deja su `SecurityEvent` con motivo en la misma transacción |
+| 5 | `ModuleDataRetentions` | `Id`, `TenantId`, `FeatureKey`, `OffSinceUtc`, `PurgeDueAtUtc`, `NoticeSentAtUtc?`, `PurgedAtUtc?`, `State` (`Kept`, `NoticeBlocked`, `Noticed`, `Purging`, `Purged` o `Reopened`), `LeaseId?` y `LeaseUntilUtc?` | única parcial `(TenantId, FeatureKey)` con `State` en `Kept`, `NoticeBlocked`, `Noticed` o `Purging` |
+
+**`tenant.ModuleDataExports`** (entrega 5) es privada (`ITenantOwned`, con RLS forzada).
+
+- **Columnas:** `Id`, `TenantId`, `FeatureKey`, `State` (`Pending`, `Building`, `Ready` o `Failed`), `RequestedBy`, `StoredFileId?` (vínculo a `StoredFiles`), `CycleId`, `OperationId` único, `AssignmentVersion`, `SizeBytes?`, `ReadyAtUtc?`, `LeaseId?` y `LeaseUntilUtc?`.
 - **Clave:** única parcial `(TenantId, FeatureKey)` con `State` en `Pending` o `Building`.
-- **Una por módulo:** publicar la nueva invalida la anterior y libera su vínculo. La fallida conserva la previa. Descargar exige mismo solicitante vigente y ciclo activo.
+- **Una por módulo:** publicar la nueva invalida la anterior y libera su vínculo. La fallida conserva la previa. Descargar exige el mismo solicitante vigente y el ciclo activo.
 
-**`platform.TenantFeatures`:**
-- **Las columnas** (las costuras no las suman): `State` (`Active`, `Grace`, `Suspended` o `Ended`), `SourceRefId?` (prueba, pedido o suscripción), `GraceUntilUtc?`, `SuspendedAtUtc?` y `EndedAtUtc?`.
-- **Las filas nuevas:** se incorpora `SelfTrial` en lectores antes de escribirlo y se activan `SelfTrial`, `Approved` y `Subscription` (0069 §8).
-- **Quién las escribe:** `ModuleUsageWriter` para fuentes comerciales y el escritor de Plataforma para las suyas, bajo la misma exclusión. Mantiene `Enabled` y `ExpiresAtUtc` de acuerdo con el estado: `Suspended` y `Ended` van con `Enabled = false`.
+**`platform.TenantFeatures`.** La entrega 2 suma la vía `SelfTrial`: primero se lee, después se escribe. La entrega 4 suma `State` (`Active`, `Grace`, `Suspended` o `Ended`), `SourceRefId?`, `GraceUntilUtc?`, `SuspendedAtUtc?` y `EndedAtUtc?`. `Enabled` y `ExpiresAtUtc` siempre dicen lo mismo que el estado, porque hay funciones de la base y una versión anterior que leen solo esas dos.
 
-**`platform.PlatformSettings`** suma los cinco plazos como `int`, con su valor de entrada.
+**Cómo queda la fila `Subscription`** en cada cambio, dentro de la misma transacción:
 
-**Los permisos:**
-- **`modules.manage`** va en `Permissions.cs`, en `OrganizationScoped`, en el área `Area.modules` («Módulos») y en `Permissions.resx` y `.en.resx`. La migración `<fecha>_SystemRoleModulesManage.cs` se lo da a TenantAdmin y avanza la generación de roles.
-- **`platform.modules.read` y `platform.modules.manage`** van en `PlatformPermissions.cs`, con sus textos y la migración `<fecha>_PlatformOperatorModulesPermissions.cs` para el operador inicial.
+| La suscripción pasa a | La fila queda |
+| --- | --- |
+| `Pending`: creada, sin confirmar | sin nueva habilitación. Al vencer la prueba se agota también la cobertura de `Trialing` |
+| `Trialing`: autorizada, con el primer cobro al fin de la prueba | `Active` hasta el fin de la prueba |
+| `Active`: cobro aprobado | `Active` hasta el límite cubierto. Una baja propia conserva el fin pagado |
+| `PastDue`: cobro rechazado | `Grace` hasta el primer rechazo más los días de gracia |
+| `Paused` | `Suspended` |
+| `Canceled` | `Suspended`: en el acto si cancela Mercado Pago, o al fin del período si se dio de baja |
 
-**La caché:** no hay caché nueva. Lo que se escribe en `TenantFeatures` pasa por la unidad de trabajo y avanza la etiqueta de módulos (`t:…:features`). Si el resolvedor de las Costuras cachea, su etiqueta avanza con `TenantLimitOverrides` y con `ModulePrices`.
+Al vencer la gracia, `Grace` pasa a `Suspended`, y al borrarse los datos, a `Ended`. `Canceled` es terminal: volver a suscribirse crea otra suscripción, que toma la misma fila. Un cobro aprobado de la contratación y la cuota vigentes vuelve a `Active` desde `PastDue` o desde la suspensión por gracia.
 
-**Los datos personales** (ADR 0062):
-- **Vínculos indirectos:** tratar referencias de pago y bandeja como restringidas. La conservación de evidencia de cobro se separa del borrado del módulo y de los métodos de contacto. La bandeja se purga a los 30 días de procesado cada aviso, con `Billing:Inbox:RetentionDays`, un valor técnico.
-- **Con el id de una persona:** `RequestedBy`, `StartedBy` y `SubscribedBy` guardan solo el id, que se conserva como en la auditoría, porque la identidad se anonimiza con la baja.
+**Datos personales** (ADR 0062):
+
+- **Vínculos indirectos:** las referencias de pago y la bandeja son restringidas. La evidencia de cobro se conserva aparte del borrado del módulo y de los contactos. La bandeja se purga a los 30 días de procesado cada aviso, con `Billing:Inbox:RetentionDays`, un valor técnico.
+- **Con el id de una persona:** `StartedBy`, `SubscribedBy` y `RequestedBy` guardan solo el id, como la auditoría, porque la baja anonimiza la cuenta.
 - **El archivo de una exportación** lleva datos de la organización: lo borran el borrado del módulo y la exportación siguiente.
-- **Nunca se guarda:** la tarjeta, el token ni el correo que se manda a Mercado Pago.
+- **Nunca se guarda** la tarjeta, el token ni el correo que se manda a Mercado Pago.

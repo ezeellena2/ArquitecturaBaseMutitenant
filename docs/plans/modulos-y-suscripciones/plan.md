@@ -1,124 +1,184 @@
-# Etapa MS · Módulos y suscripciones
+# Módulos y suscripciones · plan por entregas
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · planificación consolidada el 16/12/2026. D1–D7 aprobadas. Programación sin iniciar. Diseño MS aprobado en las cuatro marcas y ambos dispositivos. Siguen pendientes las comprobaciones técnicas de K0.
+**Estado:** pendiente · rehecho el 26/12/2026. La entrega 1 está lista para programarse apenas el trabajo 11 entre en `main`. Ninguna tarea empezó.
 
-**Spec:** [Módulos y suscripciones](spec.md) · [Datos y contrato](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos](spec-parte-pasos-y-verificar.md).
+**Spec:** [Módulos y suscripciones](spec.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md).
 
-[ADR 0069](../../decisions/0069-modulos-y-suscripciones.md) · [Matriz O01–T01](matriz-de-operaciones.md) · [Visor y recorrido](diseno.md) · [Revisión](revision.md) · [Hoja de ruta](../plan-de-desarrollo.md).
+[ADR 0069](../../decisions/0069-modulos-y-suscripciones.md) · [Diseño](diseno.md) · [Hoja de ruta](../plan-de-desarrollo.md)
+
+## Las entregas
+
+| Entrega | Qué puede hacer la gente al terminar | Arranca con |
+|---|---|---|
+| **1 · Ver y pedir** | La organización ve sus módulos y pide uno. Plataforma decide | Trabajo 11 en `main` |
+| **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige | Entrega 1 en `main` |
+| **3 · WhatsApp apagado y de vuelta** | Cortar WhatsApp de verdad en una emergencia, y revisar lo que quedó esperando al reactivarlo | B13, ya y suelta. Lo demás, con la 1 |
+| **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta y darse de baja, sin plata real | Entrega 2 en `main`. K2, con la cuenta de prueba |
+| **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado | La decisión de KAN-573 |
+
+Cada una es un PR del back y otro del front, con su migración. La 2 y la 3 pueden ir a la par en chats distintos: tocan archivos distintos, salvo la migración, que se rehace encima de la que entró primero. Cobrar de verdad sigue cerrado hasta KAN-802.
 
 ## Forma de trabajo
 
-**[Orden aprobado](../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).** Adelantar en paralelo con E10 la preparación de contratos de MS y el relevamiento de K0. Antes de implementar cada operación comercial dependiente, comprobar la ubicación de sus datos, las barreras de traslado y la entrega recuperable de E10. Mantener la calificación de prueba de KAN-789 y la facturación de Plataforma antes del cobro real. MS y E10 preceden a N0.
+Contrato primero (K1). Después back y front a la par, con TDD donde hay lógica y la prueba dirigida de cada fila. **R** marca lo que la revisión del final mira con lupa: permisos, aislamiento, el derecho de uso y la plata. Cada commit que cambia el producto trae su prueba y su página del manual.
 
-K0 verifica antecedentes. K1 fija contrato compartido y entrega B1. Desde entonces back y front en paralelo. Seguir [conducción de una etapa](../../guides/conducir-una-etapa.md) y [reglas de desarrollo](../../guides/nuevo-desarrollo.md). TDD en lógica, prueba dirigida y build por tarea. Las marcas R identifican riesgos de la revisión conjunta. Programar, revisar con suites y detectores, corregir con prueba dirigida, revisar el diff final y cerrar «Código listo». Luego verificar el corte con su contrato, E2E, galería y recorrido. Conservar en el backlog los pendientes con dueño. Una sola corrida pesada a la vez.
+## Entrega 1 · Ver y pedir
 
-### K0 · Lo que dejaron las etapas anteriores
+El contrato, los datos y los casos VP-01 a VP-13 están en la [spec](spec.md#contrato-). Acá, quién hace qué.
 
-El [relevamiento K0 por dependencia y operación](k0.md) separa las comprobaciones de código de las pruebas todavía pendientes. Usar su matriz para decidir qué operaciones pueden avanzar. K0 permanece abierto.
+### Antes de separar back y front
 
-| Dependencia | Comprobación antes de confiar en ella | Salida exigida |
-| --- | --- | --- |
-| E25 y Costuras | Contrastar `TenantFeatureRow`, `TenantFeatureRepository`, `PlatformFeatureWriter`, `ModuleLimitResolver` y tabla de topes declarados. | Identificar los lectores por acceso y los módulos instalados. El resolvedor actual solo devuelve techo de Plataforma. |
-| [E10-H](../almacenamiento/10-almacenamiento-hibrido/plan.md) | H01 inventaría toda tabla y efecto, H02–H06 confirman asignación y exclusión, H07 origen durable y H08–H10 traslado, vuelta atrás y operación. | Fijar destino de archivo, vínculo, auditoría, idempotencia y estado comercial por operación. Probar con destinos realmente separados antes del cierre. |
-| [E10 mensajería](../trabajos-de-fondo/10-mensajeria/plan.md) | Comprobar transporte activo por familia, versión y generación. Registrar ruta RabbitMQ por contrato, agenda, cuarentena, rescate y acuse. | No proyectar una validación local como corte en Azure. Bloquear el traspaso de familias sin recuperación reproducible. |
-| [Proveedor de prueba](https://ezequielellena0003.atlassian.net/browse/KAN-789) | Aplicar la tabla K0 de la matriz. Validar la modalidad individual, programación, pagos, rechazo, cambio de tarjeta, precio, firma, cuenta y cancelación. | Documentar evidencia y diferencias sin secretos. Una hipótesis fallida impide habilitar esa modalidad. Sin proveedor real usar dobles solo para el circuito local. |
-| Meta y facturación | Comprobar remitente, seis plantillas por idioma y clasificación de los ocho hechos. Confirmar restricción Real. | Solicitar operación con proveedor únicamente al ejecutar con autorización. ARCA real queda en KAN-802. |
-| Diseño | Usar las [13 parejas aprobadas](diseno.md) en las cuatro marcas. Verificar en la galería el preaviso individual de 02 y las ayudas de 08 y 12 con teclado y toque. KAN-825 ya cuenta con los [dos pares aprobados de la decisión 323](../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22). | Conservar los originales. Llevar al contrato todo cambio visible aprobado. |
-| Arnés | El programa registra MS y `alinear-etapas` contrasta el plan con la spec principal y las tres partes. | K0 verifica MS en alineación, conformidad, etapa, cierre y recorrido. Probar ausencia intencional de una parte, una ruta y un tablero. N0 conserva sus propias claves N. |
+| Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
+|---|---|---|---|---|
+| K0 · Lo que entró antes | Confirma en `main` los dos métodos de `IModuleActivationObserver`, la última migración y que no haya una versión desplegada. Si algo difiere, lo anota en «Cambios al contrato» | — | Las cuatro filas de «Qué verificar al arrancar» | Trabajo 11 |
+| K1 · R · Contrato y permisos | `Permissions.cs` y `PlatformPermissions.cs` con sus `Includes`, sus textos es y en, `ModuleRequestErrors.cs`, `Errors.resx`, los contratos HTTP, los modelos y las rutas con 501 temporal. Dos migraciones de permisos. OpenAPI y tipos del front | `OrganizationDomainsController.cs`, `PlatformRecoveriesController.cs`, `20261212141500_SystemRoleFormRulesPermissions.cs` y `20261209200112_PlatformOperatorIntegrationPermissions.cs` | `AccessDeclarationTests`, `ControllerInputContractTests`, `IdempotentActionsTests` y `PermissionInclusionTests`. La migración le suma los permisos al Dueño una vez y conserva lo demás | K0 |
 
-### Cambios al contrato
+### Back
 
-En K1 validar el [contrato de O02, O06 y O07](spec-parte-datos-y-contrato.md) para el [alta alojada aprobada](diseno.md#suscribirme-combinado), precisar el replay de O06–O08 y agregar en T01 la consulta firmada y la cuota explícita. KAN-789 debe probar el calendario, la recuperación segura del destino y el reemplazo. Un fallo bloquea el alta afectada hasta resolver la diferencia.
+| Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
+|---|---|---|---|---|
+| B1 · El nombre lo trae el módulo | `IFeatureDefinitionContributor` suma `Texts`. Los cuatro módulos dan `Module.<clave>.Name` y `.Description` en es y en desde sus recursos. `ModuleTexts.cs` los lee en la cultura que se le pida | `ReportTexts.cs` y `ReportDatasetDefinition.Texts` | Una prueba nueva falla si un módulo instalado no tiene los dos textos en los dos idiomas (VP-10). `CoreTextsNeutralTests` | K1 |
+| B2 · R · Un solo escritor del derecho | `Services/Features/TenantFeatureWriter.cs`: bloquea, lee todas las filas, escribe la de su vía y avisa. `PlatformFeatureWriter` pasa a usarlo. Formularios deja de escribir en el guardado de Plataforma: `FormsModuleActivationObserver` manda `ResumeFormActivation` y `FormActivationService` arma la primera página, mirando la base y no la caché. Baja una línea de `StorageCrossings.txt` | `PlatformFeatureWriter.cs` y `WhatsAppModulePolicy.IsStoredEnabledAsync` | `TenantFeatureMultipleSourcesTests`, `FormActionFairnessTests`, `FormPublicationExecutionTests` y `StorageLocationTests` (VP-03, VP-09) | K1 |
+| B3 · Qué se ofrece | `Domain/Features/ModuleOffer.cs`, su configuración, repositorio, reader y validador, `PlatformModuleService.cs` y `PlatformModulesController.cs`. La migración crea las dos tablas de una vez. Las suma al inventario como centrales, a `DataClassificationTests` y a `TableRetention.txt` | `PlatformFeatureService.cs`, `TenantFeatureConfiguration.cs` | 409 con versión vieja, motivo y segundo factor obligatorios, su evento, y el módulo sin fila como «No se ofrece». Up y Down de la migración | B1 |
+| B4 · R · Consultar, pedir y cancelar | `Domain/Features/ModuleRequest.cs`, repositorio y reader por `ITenantContext`, `OrganizationModuleListBuilder.cs` (estado, fechas y `can`), `OrganizationModuleService.cs` y su controller. El puerto `IFeatureEmergencySwitch`, que saca de `FeatureService` si un módulo está cortado. Alta y cancelación quedan en la auditoría de la organización | `AccountRecoveryRequest.cs`, `TenantDomainReader.cs` y `OrganizationDomainsController.cs` | VP-01, VP-02, VP-05, VP-06 y VP-13 con dos hosts. `RouteIsolationMatrixTests`. Tres consultas con cuatro módulos y con cuarenta | B3 |
+| B5 · R · Bandeja y decisión | `PlatformModuleRequestService.cs`, `PlatformModuleRequestDecisionService.cs` con `ModuleRequestDecisionWriter.cs`, y su controller. Aprobar entra con `PlatformActionGuard` y `platform.modules.manage`, y escribe por B2. `PlatformTenantStateWriter` cancela los pendientes al cerrar. Eventos `ModuleOfferChanged` y `ModuleRequestDecided`, que la organización ve sin motivo interno ni operador | `PlatformRecoveryService.cs`, `PlatformRecoveryDecisionService.cs` y `AccountRecoveryReader.cs` | VP-02, VP-05, VP-07 y VP-08. Los conteos coinciden con la lista bajo los mismos filtros. `GrowingTablePagingTests` y `SortMapTests` | B2, B4 |
+| B6 · R · La ficha con todas las vías | `PlatformFeatureListBuilder.cs`, `PlatformFeatureResponse.cs`, `UpdatePlatformFeatureRequest.cs` y la rama de «Apagar» en `PlatformFeatureWriter.cs`. Corrige `modulos-habilitados.md` y `plataforma-organizaciones.md`, que dicen que el PUT toca una sola fila | `PlatformFeatureAdministrationTests.cs` | VP-03 y VP-04. Con el cliente anterior, los campos de siempre valen lo mismo | B2 |
+| B7 · R · Correo, campana y pendientes | `AccountNotice.ModuleRequestDecided` con sus plantillas es y en, `ModuleRequestNotifier.cs`, una lista por permiso en `IMemberNoticeReader`, `ModuleRequestNotificationSource.cs` y un tema nuevo al final de `LiveNoticeKind` | `PlatformTenantNotifier.cs`, `MemberDirectoryReader.Notices.cs` y `OrganizationPendingNotificationSource.cs` | VP-12 y `EmailTemplateTests`. Suena solo para quien puede resolver. Con 500 administradores, una consulta y un alta | B5 |
+| B8 · R · Canales | `OrganizationModuleReadSource.cs`, `PlatformModuleReadSource.cs`, `ModuleActionSource.cs`, `PlatformModuleActionSource.cs`, `ModuleScreenSource.cs`, el escritor de la Api para WhatsApp, los dos artículos de ayuda, `CapabilityCoverage/modules.tsv`, las preguntas y el ejemplo de MCP en la ficha | `RoleReadSource.cs`, `PlatformOrganizationReadSource.cs`, `OrganizationUserActionSource.cs` y `OrganizationUserMcpWriter.cs` | VP-10 y VP-11. `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests`. Llamar por su nombre lo excluido no hace nada | B5, B6 y Base de IA en `main` |
 
-El anexo de invariantes manda sobre el diagnóstico original. Se conservan 31 operaciones, con ampliaciones en P12, P16 y P17. El editor de origen existente permanece como regresión. Registrar cualquier diferencia observada en K0 antes de abrir trabajo simultáneo. Una modalidad de pago que cambie la fecha prometida exige volver a producto.
+**Si llega mil veces.** El pedido no hace nada pesado: una fila con clave única y sin correo. El correo sale una vez, al decidir. La bandeja pagina. Ninguna tarea agrega una consulta periódica ni un mensaje nuevo a RabbitMQ.
 
-**Cierre por operación.** MS-K0 y la preparación de MS-K1 pueden avanzar juntas. Antes de congelar un cambio de `PlatformSettings`, coordinar un único contrato y migración con E10 y verificar P16 con lectura sola (200) y P17 sin gestión (403). Cerrar las comprobaciones K0 de cada operación antes de activarla. B12, B13 y F1–F9 se verifican con cada operación de la matriz y se consolidan en MS. F2–F8 cubren las cinco listas LC2 y V4F del [inventario de diseño](diseno.md#inventario-aprobado). Antes de escribir `SelfTrial` desplegar lectores compatibles y probar reversión.
+### Front
 
-**RETENCION.** [KAN-573](https://ezequielellena0003.atlassian.net/browse/KAN-573) decide antes de MS-BAJA qué respuestas de Formularios se exportan, borran o conservan, por qué y bajo qué responsable. Incluir la referencia de cliente de KAN-783 y las obligaciones de conservación. Distinguirlo del plazo comercial y de la baja de cuenta. La simulación de B11 no acredita un traslado real. Verificarlo con H08 y comprobar KAN-497 antes de dar por verificada 323.
+| Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
+|---|---|---|---|---|
+| F1 · Contrato | Tipos generados, clientes en `areas/business/modules/api` y `areas/platform/modules/api`, y los textos es y en | `areas/platform/recoveries/api/recoveries.ts` | Zod estricto contra los ejemplos grabados | K1 |
+| F2 · R · Módulos | `ModulesPage.tsx` con su lista compacta y su detalle, `navigation/business.ts` entre Configuración y Página pública, y la ruta `/org/modulos` | La lista de Usuarios y `RecoveriesPage.tsx` | Cada estado del tablero, solo ver, teléfono, 320 px, teclado y axe. Al cambiar de organización no queda nada de la anterior | F1 y Carpetas en `main` |
+| F3 · R · Pedir y cancelar | Los diálogos de `MS-Pedir` y los adaptadores de las dos acciones | `AddDomainDialog.tsx`, `useIdempotentMutation.ts` y `users/assistantActions.ts` | Doble toque, clave conservada al reintentar, pedido de otra persona, oferta retirada y permiso perdido con el diálogo abierto | F2 |
+| F4 · Catálogo | `CatalogPage.tsx`, «Cambiar oferta» con motivo y la sección «Módulos» en Gestión, con Catálogo y Pedidos | `RecoveriesPage.tsx` y `ReasonDialog.tsx` | Motivo, segundo factor, 409 con lo escrito a la vista, y solo lectura | F1 y Carpetas en `main` |
+| F5 · R · Pedidos | `RequestsPage.tsx` y sus dos diálogos. Un tercer grupo en `PlatformToResolve.tsx` y el texto de la campana | `areas/platform/recoveries/` | Filtros al volver, decisión ajena, organización suspendida y cerrada, y la fecha de fin | F4 |
+| F6 · R · La ficha | `OrganizationModulesTab.tsx`: las vías con sus fechas y «Apagar» con las dos versiones | Lo que ya hace esa pestaña | VP-04 desde la pantalla. Lo que aporta cada módulo a su fila sigue igual | F1, B6 |
+| F7 · Ícono y contexto | Un renglón de `useAssistantContext` en las tres páginas | La guía de Base de IA | La pregunta 3, con el detalle abierto y cerrado | F2, F5 y Base de IA en `main` |
 
-## Contrato
+### Quién responde por cada caso
 
-| Grupo | Verbos y rutas de la spec | Permiso y resultados |
-| --- | --- | --- |
-| O01–O05 | Organización, `GET /`, `GET /{key}/checkout`, `POST /{key}/requests`, `DELETE /requests/{id}`, `POST /{key}/trial` | Business y `modules.manage`. O02 cotiza por actor y vencimiento o devuelve la continuación segura de la intención existente. Altas 201 con lectura autorizada, cancelación 204. |
-| O06–O08 | `POST /{key}/subscription`, `PUT /{key}/subscription/card`, `POST /{key}/subscription/cancel` | O06 con consentimiento humano y cotización, sin tarjeta ni enlace en el 201. Admite pendiente. O07 con token y versión. Las modificaciones devuelven versión. |
-| O09–O11 | `POST /{key}/exports`, `GET /exports/{id}`, `GET /exports/{id}/file` | 202 y seguimiento. Archivo privado de solicitante, contenido obsoleto o ajeno 404. |
-| P01–P04 | Plataforma, catálogo, ficha, PUT oferta y POST precios | `platform.modules.read/manage`. Motivo y prueba reciente en cambios, 201 para precio. |
-| P05–P08 | Pedidos, página, conteos y POST aprobar o rechazar | Misma separación. 409 si perdió vigencia. Motivo comunicable separado. |
-| P09–P11 | Suscripciones, página, conteos y detalle | `platform.modules.read`. Cobros paginados e incidencias, sin escritura financiera desde el panel. |
-| P12–P15 | GET orígenes, GET topes y PUT o DELETE excepción | `platform.tenants.read/manage`. Usar versión del origen o excepción específica. |
-| P16–P19 | GET y PUT de settings y conexión | P16 con `platform.settings.read`, P17–P19 con `platform.settings.manage`. Revisión, motivo y redacción de secretos. |
-| T01 | `POST /webhooks/mercadopago` | Firma técnica, límite de entrada, 200 solo tras guardar o reconocer duplicado, 401 inválida y 404 sin conexión. |
+| Caso | Tareas responsables |
+|---|---|
+| [VP-01](spec.md#aceptación-de-contrato) | B4, F3 |
+| [VP-02](spec.md#aceptación-de-contrato) | B4, B5, F5 |
+| [VP-03](spec.md#aceptación-de-contrato) | B2, B4, B6, F6 |
+| [VP-04](spec.md#aceptación-de-contrato) | B6, F6 |
+| [VP-05](spec.md#aceptación-de-contrato) | B3, B4, B5 |
+| [VP-06](spec.md#aceptación-de-contrato) | K1, B4, F2, F3 |
+| [VP-07](spec.md#aceptación-de-contrato) | B5, F5 |
+| [VP-08](spec.md#aceptación-de-contrato) | B5 |
+| [VP-09](spec.md#aceptación-de-contrato) | B2 |
+| [VP-10](spec.md#aceptación-de-contrato) | B1, B3, B8 |
+| [VP-11](spec.md#aceptación-de-contrato) | B8, F7 |
+| [VP-12](spec.md#aceptación-de-contrato) | B7 |
+| [VP-13](spec.md#aceptación-de-contrato) | B4, B5 |
 
-Cuerpos, códigos y restricciones exactos en Datos y contrato. K1 mantiene al día OpenAPI, contrato generado, ejemplos de errores, permisos, recursos es/en y lista de rutas de aislamiento. Los ejemplos que necesitan ejecución se regeneran con el circuito operativo. Leer primero cada ampliación antes de escribir valores nuevos.
+### Textos para los chats
 
-**Texto para Contrato**
+**Contrato y back.**
 
-> Trabajá solo en K0, K1 y B1 del plan MS. Verificá las fuentes reales, los lectores de la spec, la matriz y las dependencias de E10. Cerrá las diferencias técnicas en Cambios al contrato. Entregá OpenAPI, permisos y errores, ejemplos sin secretos y clientes compatibles. No actives Real ni habilites una modalidad sin evidencia. Avisá cuándo se puede tomar el contrato.
+> Programá K0, K1 y B1 a B8 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md`, en ese orden. Leé primero la spec y su parte de canales. El derecho lo escribe una sola pieza, bajo el bloqueo por organización y módulo que ya existe. Nada escribe en tablas de un módulo dentro del guardado de Plataforma. No sumes precio, prueba, suscripción ni borrado. B8 arranca cuando la Base de IA esté en `main`: usá su declaración y no edites sus archivos centrales. Avisá cuando el contrato se pueda tomar.
 
-## Back
+**Front.**
 
-Los caminos de producción, referencias y pruebas dirigidas de cada fila están en [Pasos](spec-parte-pasos-y-verificar.md). Los nombres de pruebas adicionales son previstos. Cada tarea se encuentra pendiente.
+> Programá F1 a F7 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md` del back, con el contrato de K1. Mandan los tableros de la sección «Pantallas» de la spec, sin nada de lo que figura en «Qué no aparece». Qué se puede hacer lo dice `can`, nunca una cuenta del front. El nombre y la descripción de un módulo vienen del servidor. Esperá a Carpetas para tocar el menú.
 
-| Tarea | Entrega sobre el archivo de Pasos | Prueba de aceptación adicional |
-| --- | --- | --- |
-| B1 R · K1 | Contratos y permisos. Actualizar catálogos, seeds, permisos de organización, prueba reciente y generación de roles. | Dos clientes y dos versiones, prueba de 201, replay autorizado, 403 y 404 por acceso. |
-| B2 R · B1 | Entidades de `Domain/Billing`, `TenantFeatureSource` y errores del ciclo. | `SubscriptionPeriodTests`, tabla de transiciones incluyendo reversión, primer pago incierto y cuenta cerrada. |
-| B3 R · B2 | Configuraciones EF por destino, snapshots y migraciones aditivas. | `DataClassificationTests`, RLS real, índices de unicidad, instalación previa y limpia, reversión. |
-| B4 R · B3 | `ModuleUsageWriter`, concesión por origen, bloqueo común y evento de última fuente. | `TenantFeatureMultipleSourcesTests`, `FeatureGateTests`, simultaneidad, delegación y reactivación KAN-825. |
-| B5 R · B4 | Oferta, precios, cronograma y resolución en lote e individual. | `ModuleLimitResolverTests`, corte por cuota y caché vencida, límite de importe y conteo. |
-| B6 R · B4/B5 | Pedidos, cortesía y registro permanente de prueba. | `ModuleRequestRaceTests`, dos operadores y dos usuarios, zona de cierre, resolución en paralelo. |
-| B7 R · B1/B3 | Adaptador, secreto cifrado por revisión, configuración, CSP y modo. | `SecurityHeadersTests`, rotación pendiente, prueba aislada y rechazo del modo Real. |
-| B8 R · B5/B7 | Reservar, llamar y confirmar en límites separados. Cola sin enlace ni token. | `PaymentOperationRecoveryTests`, caída antes o después de red y respuesta perdida con alta confirmada. |
-| B9 R · B7/B8 | Entrada firmada, bandeja y señal. | `PaymentWebhookTests`, firma, saturación, cuenta obsoleta, orden inverso y webhook antes del alta. |
-| B10 R · B4/B8/B9 | Conciliar cuotas y efectos de precio. Agenda por vencimiento y reserva recuperable. Conciliar ciclo y entradas anteriores de KAN-825. | `SubscriptionReconciliationTests`, dos hosts, desorden, caída de broker, reembolso y cierre. |
-| B11 R · B4/B10 | Aceptación operativa, archivos, exportadores y progreso de purga por módulo. Aplicar [clasificación y recuperación de KAN-825](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp). | `ModuleRetentionTests`, RLS, traslado, lote disputado, contacto nuevo, Flow único sin bot, KAN-497 y restauración. |
-| B12 R · B6/B10/B11 | Publicar ocho hechos y tareas pendientes con destinatario y revisión de canal. | `EmailTemplateTests`, direcciones repetidas, destinatario revocado, preaviso imposible y relevo de emisor. |
-| B13 R · B5/B6 | Lectura puntual, dataset y propuesta, matriz de exclusiones y retirada de módulos. | `CapabilityCoverageTests`, `McpDocumentationTests`, `AssistantActionDeclarationTests` y verificación por credencial. |
+## Entrega 2 · Prueba, precios y topes
 
-**Texto para Back**
+Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un plazo entra a Configuración con lo que lo usa: acá, los días de prueba y los de aviso de precio.
 
-> Con el contrato MS listo, implementá B2–B13 siguiendo Pasos, Invariantes y la matriz O01–T01. Respetá los dueños por base y la transacción de cada efecto. Usá los puertos comunes para trabajo durable, archivos y canales. Agregá a cada tarea las pruebas de su fila. Cubrí dos réplicas, convivencia de versiones, retiro y referencias tardías. No dependas del Centro N0 ni de ARCA para verificar Prueba.
+| Tarea | Qué hace | Prueba |
+|---|---|---|
+| B9 · R · Precios | `ModulePrices`, que nunca se edita, P02 y P04, con los topes incluidos | Fecha y moneda, dos precios futuros, uno repetido y uno que se intenta cambiar |
+| B10 · R · Prueba gratis | El registro único de `ModuleTrials`, la vía `SelfTrial` y O05. Al vencer, un mensaje con entrega diferida avisa. El corte lo hace el reloj, no el mensaje | Dos personas a la vez: una prueba. Una cortesía de Plataforma no la gasta. Con RabbitMQ caído se corta igual |
+| B11 · R · Topes | `ModuleLimitResolver` mira la excepción, el plan y el máximo. P13 a P15. Cada módulo dice qué topes se muestran, con nombre y unidad | Excepción vencida, máximo que baja, dos últimas reservas a la vez y Redis cortado en una copia |
+| B12 · Avisos y canales | `ModuleTrialEnded` y `ModulePriceChanging`, `org_modules@2` con precio y topes, y las acciones de la ficha | Las preguntas 1 y 9 con precio. Sin importes de cobros |
+| F8 · Módulos con precio y prueba | Precio, topes y «Probar gratis» en la página | Prueba ya usada, precio que viene y módulo sin precio |
+| F9 · Ficha y precio nuevo | `MS-Ficha` y `MS-Precio` | No se edita, y la ayuda se lee con teclado y con el dedo |
+| F10 · Topes de una organización | La vista «Topes» de la ficha | Motivo, vencimiento, 409 y valor que rige |
+| F11 · Plazos | Dos plazos en Configuración de Plataforma | Mínimos, máximos y lo prometido que no cambia |
 
-## Front
+Toca `PlatformSettings`: un solo dueño de esa tabla por vez, con el panel de trabajos, Marca y Soporte.
 
-| Tarea | Destino y referencia de Pasos | Prueba adicional |
-| --- | --- | --- |
-| F1 · K1 | Clientes Business y Platform desde contratos, patrón de recuperaciones | Esquemas estrictos, lector transitorio, `Money`, 422 y clave conservada al reintentar. |
-| F2 R · F1 | `ModulesPage.tsx`, navegación y permisos | Uso, obligación y oferta independientes. Menú, URL, sesión cambiada y baja tras retiro. KAN-825 muestra la reactivación y abre la revisión solo con permiso de bandeja. |
-| F3 R · F2 | Diálogos y adaptador de propuesta según Usuarios | D1, D3, D6 y D7. Confirmación, foco, pedido obsoleto, archivo de otro administrador y eliminación en curso. |
-| F4 R · F1/F2 | `SubscribePage.tsx`, MS-Suscribir y M-MS-Suscribir. SDK según `embeddedSignup.ts` solo en O07. | Pasos 05–08. Cambio de cotización borra aceptación. O06 sin campos de tarjeta. Cancelar, volver, cambiar de organización y recargar sin doble alta. O07 con token de un uso. Contrastar con los estados móviles [Suscripto y Cambiando la tarjeta de V3G](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/ca3ef15f04875c4c2e275d35694cd5187995ee8e/docs/design/estudio/V1E-Sistema/pruebas.md#consolidación-v3g). Distinguir alta confirmada de pago pendiente y evitar el doble envío durante O07. |
-| F5 R · F1 | Catálogo, ficha y precio según legales | Fechas límite, activación parcial y cuota con aumento diferido. |
-| F6 R · F1 | Bandeja y decisión según recuperaciones | Conteos y filtros, motivo público, prueba reciente y competencia entre operadores. |
-| F7 R · F1 | Lista y detalle de cobros | Duplicado financiero, revisión de contracargo y factura pendiente. |
-| F8 R · F1 | `OrganizationModulesTab.tsx` y edición versionada | Concesiones independientes, plan, techo, edición concurrente y regreso desde otra organización. |
-| F9 R · F1 | `ModulesBillingSection.tsx` y `MercadoPagoSection.tsx` | Cinco plazos con rangos, rotación pendiente, credenciales enmascaradas y modo bloqueado incluso con llamada directa. |
+## Entrega 3 · WhatsApp apagado y de vuelta
 
-**Texto para Front**
+| Tarea | Qué hace | Prueba |
+|---|---|---|
+| B13 · R · Apagado de emergencia | `WhatsAppModulePolicy` consulta `IFeatureEmergencySwitch`, también al leer sin caché (KAN-497). Lo que entra mientras dura se guarda y espera sin gastar intentos: nadie apagó el módulo. Si la entrega 1 todavía no entró, crea ese puerto | Con `FeatureManagement:whatsapp=false`: la cola de entrada, el webhook, el aviso de espera, las difusiones y la cola de salida no hacen nada. Al sacarlo sigue todo, una vez |
+| B14 · R · Desde cuándo estuvo apagado | El escritor de B2 calcula el instante en que terminó el último derecho, también si venció solo, y lo manda al prender | Dos vías, un vencimiento sin nadie mirando y dos apagados seguidos |
+| B15 · R · Lo que quedó esperando | Clasifica lo aceptado antes del corte y lo deja para una persona (KAN-825), con el [contrato aprobado](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) | Ninguna respuesta automática. Un formulario válido se registra una vez. Dos operadores, una resolución |
+| F12 · Reactivar y pendientes | `T22R-Reactivar` y `T22R-Pendientes` | Los dos tamaños y las cuatro marcas |
 
-> Usá el contrato MS generado y las escenas aprobadas de las cuatro marcas. Implementá F1–F9. Reutilizá el marco, formularios, tablas, navegación y estados existentes. Respetá las decisiones del servidor sobre acciones y permiso. Probá sesiones cruzadas, consentimiento, doble clic, recarga con cobro incierto y salida con el módulo apagado. Comprobá el adaptador del Asistente y el funcionamiento sin módulos opcionales.
+B13 toca la entrada de WhatsApp, igual que K1 y el trabajo 12: va después de K1 y avisa antes de empezar.
 
-## IA, reportes y MCP de la etapa
+## Entrega 4 · Mercado Pago en Prueba
 
-B13 y F3 entregan juntos `modules.request@1`, lector individual, dataset y MCP autorizados de D7. Comprobar catálogo y ejecución directa, mandato y revocación, cuota `integrationCall`, auditoría y ausencia de datos reservados en errores y conteos. El permiso de proponer no delega confirmación. Las siete escrituras de organización tienen una justificación individual en la matriz. Integraciones se puede retirar sin romper contratación, pagos ni avisos. Fichas vivas del Asistente y MCP se actualizan al implementar el catálogo y comprobarlo.
+| Tarea | Qué hace | Prueba |
+|---|---|---|
+| K2 · Calificar el proveedor | La [tabla A a F](spec-parte-pasos-y-verificar.md#qué-comprobar-con-mercado-pago) con la cuenta de prueba (KAN-789). Las claves las carga Ezequiel | Lo que no se pudo comprobar queda bloqueado |
+| B16 · R · Conexión | `IPaymentProvider`, su adaptador y uno simulado, claves cifradas, CSP, P18 y P19 | Rotación con cobros pendientes, y Real cerrado también por llamada directa |
+| B17 · R · Alta, tarjeta y baja | O02, O06 a O08: reservar, llamar afuera y confirmar en otro guardado | Respuesta perdida, doble alta, precio que cambió y baja que respeta lo pagado |
+| B18 · R · Aviso firmado | `POST /webhooks/mercadopago`: comprueba la firma, guarda y contesta. Un consumidor `IQueuedMessageConsumer<T>` consulta el recurso | Repetido, desordenado, firma inválida y base caída |
+| B19 · R · Conciliar | Cobros, gracia, precio por cuota y bajas, por evento o por el vencimiento de cada contrato. Sin recorrido periódico | Dos copias, contracargo, pago repetido y RabbitMQ vacío |
+| B20 · Avisos | Cobro rechazado, suspensión y baja, y «Para resolver» de la organización | Un aviso por hecho y persona |
+| F13 · R · Suscribirme, tarjeta y baja | `MS-Suscribir` y `MS-Confirmar` | Casilla vacía, regreso manipulado y recarga con el cobro sin confirmar |
+| F14 · Suscripciones y cobros | `MS-Suscripciones` | Cobro repetido y «Factura pendiente» |
+| F15 · Conexión y plazos | La zona «Mercado Pago» y los días de gracia | Solo los últimos cuatro, y Real con su motivo |
+
+## Entrega 5 · Exportar y borrar
+
+Hasta que se decida KAN-573 no se programa. Mientras tanto, un módulo apagado conserva todo y se recupera al prenderlo.
+
+| Tarea | Qué hace | Prueba |
+|---|---|---|
+| B21 · R · Exportar | Un exportador por módulo y el archivo en `StoredFiles`, solo para quien lo pidió (D6) | Archivo ajeno, reemplazado o con el permiso perdido: 404 |
+| B22 · R · Guardar y borrar | Plazo por módulo, aviso previo y borrado por lotes | Volver a prenderlo antes del primer lote lo cancela. Sin aviso posible no se borra |
+| F16 · Exportar | `MS-Exportar` y los dos plazos que faltan | Preparando, lista, falló y borrado en curso |
 
 ## Revisión y cierre
 
-Riesgos principales de MS-01–16 en [la matriz de cobertura](../../features/modulos-operacion.md). Comprobar efectos y aislamiento con PostgreSQL real en central y operativa, restauración con datos históricos, señal caída y credencial revocada en pleno proceso. Redis acelera y coordina sin sustituir los índices y barreras durables. Sin afinidad. Aumentar consumidores con cupo acotado por destino y comparar un host con dos. Verificar coste de procesar avisos por lote y consulta de precios con cientos de organizaciones.
+Además de la lista de siempre, la revisión de la entrega 1 busca tres cosas:
 
-Antes de cerrar actualizar fichas, manuales es/en cuando correspondan, soporte operativo, privacidad, mensajes y retiro. Ejecutar contrato de cobertura, migración, inventario, suites y revisión según los dos hitos. Retirar el plan al cierre trasladando las verificaciones al backlog de la etapa.
+1. Un camino por el que una organización vea, pida o cancele algo de otra.
+2. Una secuencia que deje un módulo prendido después de «Apagar», o apagado con una vía vigente.
+3. Un canal que conteste sin permiso, o que guarde sin que alguien toque un botón.
 
-## Verificación de la etapa
+Los riesgos MS-01–16 y quién responde por cada uno están en la [ficha de operación](../../features/modulos-operacion.md#cobertura-de-la-revisión). La entrega 1 cierra MS-07, MS-08 y MS-14, y la parte que le toca de MS-10, MS-13 y MS-15.
 
-1. Con X e Y, dos empresas de X, un operador lector y uno con gestión, recorrer pedido, aprobación, vencimiento, prueba única y consulta del asistente. Repetir con credencial de Y y permiso revocado.
-2. Con proveedor falso, alta en prueba, cambio de precio, rechazo, recuperación, tarjeta, baja, recontratación y acuse del contrato anterior. Conciliar después de restaurar y acreditar un solo derecho por período.
-3. Ensayar corte parcial de Redis, pérdida de una réplica y pérdida total del broker. Conservar entrega aceptada, recuperar pendiente e investigar incierta. Medir reposo sin sondeo. Simular traslado durante exportación y disputa en primer lote.
-4. En entorno de prueba autorizado ejecutar la matriz K0, plantillas y canales permitidos. Registrar qué se observó y qué queda fuera del simulador. Real sigue cerrado.
-5. Galería y recorrido del [diseño](diseno.md). Verificar controles de accesibilidad, 320, 390, 768 y 1440, textos largos, ambos idiomas y cuatro marcas. Para KAN-825 recorrer `T22R-Reactivar` y `T22R-Pendientes` en ambos tamaños. Contrastar «Solo formularios», «Flow registrado», «Eco conciliado» y «Contacto nuevo» con el caso de revisión humana. Para V1A, V1B, V1C y V1D comprobar a 320 y 390 px el área táctil de 44 px, el foco y el texto completo de las acciones. Verificación del diseño y de la implementación son hitos distintos.
-6. Entregar a N0 identidad, revisión, política del efecto, vigencia, anulación, canal activo, permisos y procedimiento de rescate. Confirmar que E10 y MS cumplieron las condiciones de la hoja de ruta antes de arrancar N0.
+**Al cerrar:** la ficha pasa a contar lo que funciona, con su matriz. Se suma `docs/manual/organizacion/modulos.mdx` y se amplía `docs/manual/plataforma/modulos.mdx`, los dos con «Para probar».
 
-## Para decidir con el usuario
+## Verificación de la entrega 1
 
-D1–D7 resueltas. Sin nuevas decisiones comerciales abiertas. Las 13 pantallas están aprobadas en ambas vistas y las cuatro marcas, incluidas Suscribirme y [V1A](diseno.md#v1a-aprobada), junto con [V1B aprobada](diseno.md#v1b-aprobada) y [V1C aprobada](diseno.md#v1c-aprobada). Rige [V1D aprobada](diseno.md#v1d-aprobada) en 12 y 13. Usar la [biblioteca V1E](../modernizacion-visual/plan-maestro.md#v1e--biblioteca-de-diseño) para contrastar los pasos 36–56 con los controles comunes. Las pruebas externas siguen requiriendo autorización independiente.
+1. **E2E real,** con dos organizaciones y un operador: ofrecer, pedir, aprobar con fecha, usar el módulo, rechazar otro, dejar de ofrecer, apagar desde la ficha y volver a pedir.
+2. **Intentos de romperla:** doble envío, dos pestañas, permiso quitado a mitad de camino, organización suspendida, fecha vencida y celular.
+3. **Las preguntas** de la 1 a la 13, con modelo simulado.
+4. **Galería** en 1440 y 390, con las cuatro marcas y los dos idiomas: `MS-E1-Modulos`, `MS-Pedir`, `MS-E1-Catalogo`, `LC2-MS-Pedidos`, `MS-Pedidos`, `LC2-MS-Organizacion` y `MS-Mensajes`, con sus `M-`.
+
+## Relación con las otras áreas
+
+**Usa:** los dos avisos del trabajo 11, el marco del front con Carpetas, y la declaración de Base de IA.
+
+**Deja:**
+
+- **A Soporte y Automatizaciones,** cómo se vende un módulo: [los cuatro puntos](spec.md#qué-trae-un-módulo-para-poder-venderse).
+- **A Notificaciones,** los [ocho hechos con su identidad](spec-parte-invariantes.md#avisos), y la lista de destinatarios por permiso.
+- **A quien tome KAN-497,** el puerto que dice si un módulo está cortado por emergencia.
+
+## Cambios al contrato
+
+Vacía. La usan los chats que programan.
+
+## Para decidir
+
+Las pregunta el coordinador, de a una. Ninguna frena el back.
+
+1. **«Ver módulos», ¿un permiso aparte?** Bruno carga formularios y pregunta hasta cuándo los tienen. **Recomiendo que sí:** de entrada lo tiene el Dueño y se lo da a quien quiera, también a una integración.
+2. **¿Se puede pedir un módulo de nuevo antes de que venza?** Delta tiene Formularios hasta el 31/12 y Lucía lo pide el 20. **Recomiendo que sí,** para que no haya un corte. Con lo aprobado, recién puede pedirlo el 1 de enero, con el módulo ya apagado.
+3. **Las dos listas sin precio.** Son las aprobadas, con la vigencia donde iba el importe. **Recomiendo aprobarlas así.**

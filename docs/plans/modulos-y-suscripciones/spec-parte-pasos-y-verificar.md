@@ -1,86 +1,101 @@
-# Módulos y suscripciones: pasos y qué verificar (spec, parte)
+# Módulos y suscripciones · WhatsApp de vuelta y qué comprobar (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de Módulos y suscripciones](spec.md), que dice qué leer y cómo se cierra.
+**Estado:** pendiente · parte de la [spec](spec.md). Las tareas están en el [plan](plan.md). Acá va lo que tiene que respetar la entrega 3, lo que hay que comprobar con Mercado Pago antes de la 4 y lo que se confirma al arrancar cada una.
 
-## Pasos ✓
+## Entrega 3 · WhatsApp apagado y de vuelta
 
-**Abreviaturas:** `D/`, `A/`, `I/` y `P/` son las capas del back (Domain, Application, Infrastructure y Api); `T/` son los tests, y `F/`, el front.
+Son dos situaciones distintas:
 
-**El contrato va primero** (B1): el front arranca con él, en paralelo ([etapa en paralelo](../../guides/etapa-en-paralelo.md)).
+| | Corte de emergencia · KAN-497 | Módulo apagado · KAN-825 |
+|---|---|---|
+| Quién lo hace | Quien opera el servidor, para todas las organizaciones, con `FeatureManagement:whatsapp=false` | Plataforma, o la fecha de la última vía |
+| Qué ve la organización | «No disponible por ahora». Su derecho no cambia | «Apagado», y desde cuándo |
+| Lo que llega mientras dura | Se guarda y espera | Se acusa y se descarta, como hoy (KAN-57) |
+| Al volver | Sigue solo | Una persona revisa lo que había quedado de antes |
 
-**Revisión conjunta.** Las marcas identifican riesgos a revisar al terminar el código. El [plan MS](plan.md) agrega pruebas obligatorias y responsables por hallazgo a las tareas de esta tabla.
-
-**Back:**
-
-| # | Qué hace | Archivos | Copia de | Test |
-| --- | --- | --- | --- | --- |
-| B1 | El contrato: los contratos HTTP, los modelos, los errores, los tres permisos con sus textos y sus dos migraciones de roles, y los ejemplos. **Adversarial** (permisos) | `P/Contracts/Organization/*Module*`, `P/Contracts/Platform/*Module*`, `D/Billing/*Errors.cs`, `D/Authorization/Permissions.cs`, `PlatformPermissions.cs`, las migraciones de roles | `PlatformRecoveriesController.cs` y sus contratos, `20261010203618_SystemRoleAssistantPermissions.cs` y `20261010214712_PlatformOperatorAssistantPermissions.cs` | `ControllerInputContractTests` (O06 sin token, O07 con `cardToken`), `IdempotentActionsTests`, `VersionedContractTests`, `AccessDeclarationTests` con el webhook en la lista, y los permisos en el seed |
-| B2 | El dominio: las entidades y sus máquinas de estados; un precio que nunca se edita; el lease de la bandeja | `D/Billing/*.cs` | `TenantFeature.cs`, `AccountRecoveryRequest.cs`, `LegalDocument.cs` y `WhatsAppMessage.cs` | `ModuleSubscriptionTests` (cada transición, y `Canceled` terminal) y `ModuleRequestTests` |
-| B3 | La persistencia: las configuraciones, la migración aditiva, los readers que filtran por el claim y el inventario de clasificación. **Adversarial** (datos y aislamiento) | `I/Persistence/Configurations/Platform/*Module*`, `I/Persistence/Readers/*Module*`, la migración | `TenantFeatureConfiguration.cs`, `AccountRecoveryRequestConfiguration.cs` y `TenantFeatureReader.cs` | el modelo contra el snapshot; `DataClassificationTests`; cada clave única (dos pedidos pendientes, dos suscripciones vivas, dos cobros aprobados del período y una segunda prueba) |
-| B4 | `ModuleUsageWriter`: el único que escribe `Approved` y `Subscription`, desde cada transición y en la misma transacción. **Adversarial** (datos) | `A/Services/Billing/ModuleUsageWriter.cs` | `PlatformFeatureWriter.cs` | cada estado escribe su fila; un pago caído no apaga `Manual`; una prueba vencida no apaga `Approved`; `Enabled` y `ExpiresAtUtc` dicen lo mismo que el estado |
-| B5 | El catálogo, los precios, los cinco plazos y el tope de cada organización, con el valor del plan y el de Plataforma en el resolvedor. **Adversarial** (permisos) | `P/Controllers/Platform/PlatformModulesController.cs`, `PlatformTenantLimitsController.cs`, `A/Services/Billing/PlatformModuleService.cs`, `ModulePriceWriter.cs`, `PlatformSettings` | `PlatformFeaturesController.cs`, `PlatformFeatureService.cs`, `PlatformLegalService.cs` y `PlatformSettingsService.cs` | el precio que no se edita, la fecha mínima, los topes dentro de lo declarado, el tope vencido que no cuenta, el `SecurityEvent` con motivo y el 409 |
-| B6 | Pedir y probar, en la organización, y aprobar y rechazar, en Plataforma. **Adversarial** (permisos y aislamiento) | `P/Controllers/Organization/OrganizationModulesController.cs`, `P/Controllers/Platform/PlatformModuleRequestsController.cs`, `A/Services/Billing/ModuleRequestService.cs`, `ModuleTrialService.cs` | `PlatformRecoveryService.cs` y `PlatformRecoveriesController.cs` | un pedido pendiente; aprobar escribe `Approved` con el fin del día en la zona de la organización; una sola prueba; el 404 de lo ajeno |
-| B7 | El puerto del proveedor, el adaptador de Mercado Pago (con su paquete en `Directory.Packages.props`), la conexión con sus claves cifradas y la CSP. **Adversarial** (Mercado Pago y cifrado) | `A/Interfaces/Integrations/Payments/IPaymentProvider.cs`, `I/Payments/MercadoPago/*`, `D/Billing/PaymentProviderSettings.cs`, `P/Hosting/MercadoPagoContentSecurityPolicySource.cs` | `AssistantPlatformSettings.cs`, `AssistantSettingsService.cs`, `IAssistantKeyProtector.cs` y `MetaContentSecurityPolicySource.cs` | con un `HttpMessageHandler` falso: cada llamada; el corte después de enviar queda «sin saber»; la clave se valida antes de la transacción; solo los últimos cuatro; «Real» sin facturación da 409; `SecurityHeadersTests` con los orígenes |
-| B8 | Suscribirse, cambiar la tarjeta y dar de baja. Primero `Pending` en una transacción, después Mercado Pago fuera de ella, y después el resultado en otra. Cerrar una organización deja sus suscripciones para la conciliación. **Adversarial** (Mercado Pago y datos) | `A/Services/Billing/ModuleSubscriptionService.cs`, `ModuleSubscriptionWriter.cs` | `AssistantSettingsService.cs` (llamar afuera antes o después del límite) | el replay de la clave; la respuesta perdida queda `Pending` y la conciliación la encuentra; el rechazo definitivo del alta concilia `CreationFailed`, el rechazo de O07 da 400 en `card` y conserva el medio anterior; el precio que cambió da 409; la baja respeta el período pagado y conserva la prueba independiente |
-| B9 | El webhook y la bandeja: la firma, el alta con `ON CONFLICT DO NOTHING`, el 200 enseguida y el procesador con su señal y su lease, que pide el recurso y concilia. La referencia externa tiene que ser una suscripción nuestra. **Adversarial** (Mercado Pago y aislamiento) | `P/Controllers/Billing/MercadoPagoWebhookController.cs`, `A/Services/Billing/PaymentWebhookService.cs`, `I/Payments/PaymentWebhookProcessor.cs` | `WhatsAppWebhookController.cs`, `WhatsAppMessage.cs` y `WhatsAppInboundProcessor.cs` | uno repetido se procesa una vez; uno desordenado termina en el estado del recurso; la firma inválida da 401 y no guarda nada; el pedido no llama a Mercado Pago |
-| B10 | La conciliación y el ciclo: las suscripciones vivas, las `Pending`, los cambios por contrato, las bajas que falta mandar, los precios que empiezan y las organizaciones cerradas; la gracia, el fin del período y el fin de la prueba. Cada vencimiento con señal durable, reserva por fila y control de versión. Sin barrido en reposo. **Adversarial** (aislamiento y Mercado Pago) | `I/Payments/SubscriptionReconciliationWorker.cs`, `I/BackgroundJobs/ModuleUsageLifecycleWorker.cs`, `A/Services/Billing/ModuleLifecycleService.cs` | `OutboxDispatchStore.cs` e `InvitationExpiryWorker.cs` | con dos hosts a la vez, cada transición y cada aviso pasan una sola vez; un aviso que no llegó lo arregla la conciliación |
-| B11 | Guardar, exportar y borrar: el seguimiento del apagado, la exportación con su archivo, el aviso y el borrado por lotes; el exportador y el borrador de Formularios, WhatsApp, Integraciones y el Asistente. **Adversarial** (datos, archivos y aislamiento) | `I/BackgroundJobs/ModuleDataRetentionWorker.cs`, `A/Services/Billing/ModuleDataExportService.cs`, `IModuleDataExporter` e `IModuleDataPurger` en cada módulo | `AssistantExportService.cs`, `TenantJobRunner.cs` y `AccountDeletionProcessor.cs` (lotes) | apagado, guarda y responde 404; exportar solo apagado; avisa y después borra, una vez entre copias; prenderlo antes del primer lote cancela el borrado; los comprobantes de ARCA quedan; el 404 de la exportación ajena |
-| B12 | Los avisos y «Para resolver»: los ocho casos de `AccountNotice`, sus correos, las seis plantillas en el catálogo (solo si están configuradas) y `ModulePendingItems`. **Adversarial** (correo) | `A/Models/Notifications/AccountNotice.cs`, `A/Services/Billing/ModuleNotifier.cs`, `ModulePendingItems.cs`, `WhatsAppTemplateCatalog.cs` | `PlatformTenantNotifier.cs` y `OrganizationDomainPendingItems.cs` | `EmailTemplateTests` por aviso; a quién llega (`modules.manage`, activo, con correo confirmado); sin plantilla no sale por WhatsApp; un aviso por hecho |
-| B13 | La matriz de aislamiento, `modules.request@1`, lectura segura, dataset y MCP D7, exclusiones de escritura y ejemplos exportados. **Adversarial** (permisos, aislamiento y efectos) | `T/Tenancy/RouteIsolationMatrixTests.cs`, `A/Services/Billing/ModuleActionSource.cs`, `ModuleReadCapabilitySource.cs`, `ModuleReportDatasetSource.cs`, `TestFeatures/AssistantActions/*` | `OrganizationUserActionSource.cs` | matriz por ruta y perfil, revocación entre descubrir y ejecutar, dataset sin inferencia, batería de la 0068, `CapabilityCoverageTests` y `McpDocumentationTests` |
-
-**Front:**
-
-| # | Qué hace | Archivos | Copia de | Test |
-| --- | --- | --- | --- | --- |
-| F1 | Los tipos (`npm run contracts`), zod estricto y el cliente | `src/areas/business/modules/api.ts`, `src/areas/platform/modules/api.ts` | `src/areas/platform/recoveries/*` | zod contra los ejemplos exportados |
-| F2 | «Módulos» de la organización y su entrada en el menú (`/org/modulos`, `modules.manage`), con todos sus estados | `src/areas/business/modules/pages/ModulesPage.tsx`, `src/layouts/navigation/business.ts` | `SettingsPage.tsx` | cada estado, el teléfono y axe |
-| F3 | Pedir, probar, dar de baja y exportar, y el adaptador de `modules.request@1` | `src/areas/business/modules/components/*Dialog.tsx` | `AddDomainDialog.tsx`, `useIdempotentMutation.ts` y el adaptador de Usuarios | la clave de cada diálogo, el 409 y «Ya se guardó» |
-| F4 | Suscribirme combinado. O02 cotiza y resuelve una continuación autorizada para O06. O07 conserva el SDK del proveedor solo al cambiar tarjeta. **Adversarial** (consentimiento y redirección) | `src/areas/business/modules/pages/SubscribePage.tsx`, `src/shared/payments/mercadoPago.ts` | `embeddedSignup.ts` y MS-Suscribir, pasos 05–08 | Casilla vacía, D4, precio vencido, regreso manipulado, abandono, sesión cambiada y recarga pendiente. Sin datos de tarjeta en O06. Token efímero de O07, acceso aun sin oferta y rechazo conserva la tarjeta anterior. |
-| F5 | El catálogo, la ficha de un módulo y «Nuevo precio» | `src/areas/platform/modules/pages/*` | `LegalDocumentsPage.tsx` y `PublishLegalVersionPage.tsx` | el precio que no se edita y la confirmación |
-| F6 | La bandeja de pedidos y el diálogo de aprobar o rechazar | `src/areas/platform/modules/requests/*` | `RecoveriesPage.tsx` y `ReviewRecoveryDialog.tsx` | filtros, motivo y 409 |
-| F7 | Las suscripciones y su ficha con los cobros | `src/areas/platform/modules/subscriptions/*` | `RecoveriesPage.tsx` y `columns.tsx` | el cobro repetido y «Factura pendiente» |
-| F8 | La pestaña «Módulos» de la organización, redibujada, con la zona «Topes» | `OrganizationModulesTab.tsx` | `useEditForm.ts` | las filas por origen, el tope con motivo y vencimiento, y el 409 |
-| F9 | Las zonas «Módulos y cobros» y «Mercado Pago» de `Config-Plat` | `src/areas/platform/settings/components/ModulesBillingSection.tsx`, `MercadoPagoSection.tsx` | `RateLimitsSection.tsx` y `PlatformAssistantSettingsPage.tsx` | mínimos y máximos, «Reemplazar» y «Quitar», solo los últimos cuatro, y «Real» apagado con su motivo |
-
-### Aceptación transversal de B4, B10, B11 y F2
-
-Aplicar [derechos y permisos](../../rules/modulos-habilitados.md) y el [contraste del traspaso 22](../traspasos/22/plan.md#módulos-y-permisos) cuando vence el último origen, durante la gracia, en la suspensión global y al reactivar.
-
-- **B4 y F2.** En A dejar Manual vigente y vencer Subscription. En B vencer el último origen. Probar menú, URL directa, API, catálogo de capacidades, adjuntos, SSE, exportación autorizada de baja y consumidor. Confirmar 404 si el módulo no está disponible y 403 si está disponible pero falta permiso. Repetir con la misma cuenta al pasar a Personal y con otra empresa.
-- **Roles.** Guardar el nombre de un rol sin perder concesiones persistidas que una vista oculte. Comprobar delegación sobre el conjunto real, incluidas implicaciones y alcance de empresa, también al asignar el rol, copiarlo o cambiar integrantes. Un administrador limitado no puede regalar permisos latentes al reactivar. Probar revisión concurrente y conservación con RoleEditorPage, OrganizationDelegationPolicyTests y FeatureGateTests.
-- **B10 y B11.** No consumir intentos por suspensión. Al reactivar, revalidar titular, vigencia, finalidad, baja y permisos de cada pendiente por tipo. Recuperar trabajo elegible por clave estable y conciliar inciertos. Una entrega externa aceptada no vuelve a salir aunque caiga la primera copia. No revivir alertas vencidas (KAN-826). Para entradas de WhatsApp aplicar KAN-825. Ensayar dos réplicas, apagado global y retiro físico según la guía del módulo.
+**Por confirmar.** Qué hace el bot con lo que llegó durante un corte es la misma pregunta que la del mantenimiento, la [decisión 2 del inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto). Está escrito con la recomendada: contesta en orden, si sigue abierta la ventana de 24 horas.
 
 ### KAN-825 · Reactivación de WhatsApp
 
-[Decisión 323 aprobada](../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22). Según la [secuencia aprobada](../traspasos/22/spec.md#secuencia-de-implementación), E10 prepara las garantías de entrega y MS implementa la revisión después de K0 y K1 propios. B4 identifica la pérdida y recuperación del último derecho efectivo. B10 y B11 coordinan retención y reactivación. F2 refleja el estado del módulo en `T22R-Reactivar`. Para la bandeja aplicar `T22R-Pendientes` y, fuera de ventana, `T22R-Plantilla` según los [recorridos aprobados 323 y 321](../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22). La revisión vive en la bandeja autorizada de WhatsApp, separada del permiso de administrar suscripciones.
+[Decisión 323 aprobada](../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22). Va después de comprobar el corte de emergencia (KAN-497) y no espera la etapa 10. B14 calcula cuándo terminó y cuándo volvió el último derecho. B15 clasifica lo que quedó y lo deja para una persona. F12 muestra el estado en `T22R-Reactivar`, la bandeja en `T22R-Pendientes` y, fuera de la ventana, `T22R-Plantilla`, según los [recorridos aprobados 323 y 321](../traspasos/22/spec.md#diseño-aprobado-del-traspaso-22). La revisión vive en la bandeja de WhatsApp, con sus permisos. «Administrar módulos» no alcanza para leer un mensaje.
 
 | Momento | Conducta y control |
 |---|---|
-| Entrada ya aceptada sin procesar al apagarse | Identificar el intervalo de suspensión y los mensajes previos por organización y número. Detener el procesamiento automático aunque haya una reserva, reintento o señal antigua. No consumir intentos por suspensión. Aplicar el [corte efectivo y los recibos](spec-parte-datos-y-contrato.md) aun con vencimiento por reloj. |
-| Mensaje o eco nuevo durante el apagado | Conservar KAN-57. Acusar y descartar sin ingresar a revisión. Seguir conciliando los estados de entrega de salidas previas. Un duplicado no cambia el destino de la entrada original. |
-| Mensaje común anterior | Al reactivar, crear o recuperar la conversación si el contacto era nuevo, sin `RespondAsync`, `ScheduleAssistantAsync` ni otras salidas automáticas. Clasificar texto, audio, imagen, documento, contacto, ubicación e interacción. Ordenar por conversación y separar de las nuevas ráfagas de IA. Vencer con motivo según la vigencia aplicable. La ventana de 24 horas solo condiciona cómo responder. Respetar retención y acceso del equipo. |
-| Flow anterior · precisión aprobada el 16/12 | `WhatsAppInboundDrain` separa `IsFlowReply`. Al reactivar, procesar por `WhatsAppFlowReplyService` y el puerto de Formularios la respuesta aceptada con derecho vigente que siga siendo válida. Revalidar sesión, versión, autoría, alcance y permisos de captura. Registrar una sola vez, conservar aprobaciones y conciliar el recibo si ya existe. Sin acuse saliente retroactivo, bot ni revisión como texto. Si es inválida o vencida, registrar el motivo sin crear respuesta. |
-| Eco anterior y estado de entrega | Incorporar el eco al historial autorizado una vez, sin pendiente humano. Conciliar las entregas de salidas previas independientemente del apagado. |
-| Resolución | Permitir descartar o responder manualmente por las acciones autorizadas del chat. Volver a comprobar versión, operador, equipo, disponibilidad, baja, vigencia y ventana. Fuera de ventana exigir plantilla válida y confirmación. Registrar quién resolvió, cuándo, decisión y motivo, sin texto privado en logs. Una resolución por entrada, enlazada a la salida. Conciliar la entrega incierta antes de otro intento. |
+| Entrada ya aceptada sin procesar al apagarse | Identificar el intervalo de suspensión y los mensajes previos por organización y número. Detener el procesamiento automático aunque haya una reserva, un reintento o una señal vieja. No gastar intentos. Vale el [corte efectivo y sus recibos](spec-parte-datos-y-contrato.md#restablecer-whatsapp), también si venció solo |
+| Mensaje o eco nuevo durante el apagado | Conservar KAN-57: acusar y descartar, sin entrar a revisión. Los estados de entrega de lo que ya había salido se siguen conciliando. Un duplicado no cambia el destino de la entrada original |
+| Mensaje común anterior | Al reactivar, crear o recuperar la conversación si el contacto era nuevo, sin `RespondAsync`, `ScheduleAssistantAsync` ni otra salida automática. Clasificar texto, audio, imagen, documento, contacto, ubicación e interacción. Ordenar por conversación y separar de las ráfagas nuevas de la IA. Vencer con motivo según la vigencia aplicable. La ventana de 24 horas solo condiciona cómo responder. Respetar retención y acceso del equipo |
+| Flow anterior · precisión aprobada el 16/12 | `WhatsAppInboundDrain` separa `IsFlowReply`. Al reactivar, procesar por `WhatsAppFlowReplyService` y el puerto de Formularios la respuesta aceptada con derecho vigente que siga siendo válida. Revalidar sesión, versión, autoría, alcance y permisos de captura. Registrar una sola vez, conservar aprobaciones y conciliar el recibo si ya existe. Sin acuse saliente retroactivo, sin bot y sin revisión como texto. Si es inválida o venció, registrar el motivo sin crear respuesta |
+| Eco anterior y estado de entrega | Incorporar el eco al historial autorizado una vez, sin pendiente humano. Conciliar las entregas de salidas previas aunque el módulo esté apagado |
+| Resolución | Descartar o responder a mano por las acciones autorizadas del chat. Volver a comprobar versión, operador, equipo, disponibilidad, baja, vigencia y ventana. Fuera de ventana, plantilla válida y confirmación. Registrar quién resolvió, cuándo, qué y por qué, sin texto privado en los logs. Una resolución por entrada, enlazada a la salida. Conciliar la entrega incierta antes de otro intento |
 
-**Aceptación.** Dos réplicas, dos operadores y dos apagados. Simular caída tras confirmar, revocación con el detalle abierto, duplicado de webhook y reactivación durante un traslado. El vencido no admite respuesta, el vigente se resuelve una vez y el ajeno devuelve 404. El número de Plataforma y el apagado global se prueban por separado (KAN-497). Exigir KAN-497 comprobado antes de habilitar. Probar contacto sin chat, entrada vigente fuera de ventana, eco y Flow con caída antes y después de guardar, dos orígenes de derecho, reserva anterior, versión antigua, señal tardía y bases separadas. Una respuesta válida, ninguna salida automática ni efecto duplicado. Ver [contrato y pruebas del canal](../traspasos/22/spec.md#contrato-).
+**Aceptación.** Dos réplicas, dos operadores y dos apagados. Simular una caída tras confirmar, el permiso quitado con el detalle abierto, un webhook duplicado y una reactivación durante un traslado. El vencido no admite respuesta, el vigente se resuelve una vez y el ajeno da 404. El número de Plataforma y el corte de emergencia se prueban aparte. Probar un contacto sin chat, una entrada vigente fuera de ventana, un eco, un Flow con caída antes y después de guardar, dos orígenes de derecho, una reserva anterior, una versión vieja, una señal tardía y bases separadas. Una respuesta válida, ninguna salida automática y ningún efecto duplicado. Ver [contrato y pruebas del canal](../traspasos/22/spec.md#contrato-).
 
-## Qué verificar al arrancar ✓
+**En los demás módulos.** Lo que estaba esperando no gasta intentos mientras dura el apagado. Al volver se revisa de nuevo a quién pertenece, su vigencia, su permiso y su finalidad, y sale una vez con su clave estable. Una entrega que el destino ya aceptó no se repite aunque se caiga la copia que la mandó. Una alerta vencida no revive (KAN-826).
 
-| Marca | Qué hay que confirmar | Qué asume esta spec |
+## Qué comprobar con Mercado Pago
+
+Es la tarea K2 del plan ([KAN-789](https://ezequielellena0003.atlassian.net/browse/KAN-789)) y habilita solo lo que demuestre. Acá Plataforma les cobra a las organizaciones por sus módulos. No es una organización cobrándoles a sus clientes.
+
+### Qué modalidad
+
+| Alternativa | Qué dice Mercado Pago | Qué hacemos |
 | --- | --- | --- |
-| Costuras | El permiso de uso con una fila por origen: clave `(TenantId, FeatureKey, Source)`, `Approved` y `Subscription` leídos, y «prendido si alguna fila está vigente» en el gate, el filtro, los trabajos de fondo y `/api/me`. | Existe y nadie escribe todavía `Approved` ni `Subscription`. Las costuras no suman columnas: esta etapa suma `State`, `SourceRefId`, `GraceUntilUtc`, `SuspendedAtUtc` y `EndedAtUtc`. |
-| Costuras | El resolvedor de topes: cada módulo declara la clave, el valor de entrada, el mínimo y de dónde sale el máximo de la plataforma. | Esta etapa suma el valor de Plataforma por organización y el del plan, sin tocar los módulos. Si el resolvedor tiene caché, su etiqueta avanza con el valor de la organización y con los precios. |
-| Costuras | Apagar un módulo no borra sus datos (`WhatsAppModuleOffKeepsDataTests`, `AssistantModuleOffKeepsDataTests` y `FormsModuleOffKeepsDataTests`, de la E12); los módulos no declaran plazo. | Esta etapa suma por módulo el plazo, un exportador y un borrador (`IModuleDataExporter`, `IModuleDataPurger`) para Formularios, WhatsApp, Asistente e Integraciones; los días salen de la configuración de Plataforma, uno para todos. |
-| E10 | H01–H10 y M1–M4, corte por familia, restauración, transportes y archivos. | Comprobar los contratos de [continuidad](spec-parte-invariantes.md). Usar el vínculo de `StoredFiles` y la señal durable del origen. Registrar faltantes en K0. |
-| Base 2 | `Config-Plat` y sus zonas (B18 y F13). | Existe, y se le suman dos zonas. |
-| [MP] | Probar dos fechas individuales y una alta sin prueba, reintentos y rechazo. | El inicio de un plan asociado lo define el plan. Validar modalidad individual y fechas reales en K0. Sin evidencia, contratación deshabilitada. |
-| [MP] | Cambiar el monto de un `preapproval` vivo con `PUT`, sin que el suscriptor lo acepte. | Validar por cuota en Prueba. Proteger el precio anterior ante cualquier demora según D4. |
-| [MP] | Cambiar la tarjeta (`card_token_id`) de un `preapproval`. | Demostrar el cambio en Prueba. Si falla, resolver la modalidad antes de habilitar contratación, conservando la pantalla. |
-| [MP] | Qué identifica un aviso (`id` de la notificación) y si un reintento lo repite; si el SDK de .NET valida `x-signature`. | La clave única incluye proveedor, modo, cuenta e identidad estable del aviso. Si el SDK no valida la firma, se valida el HMAC del manifiesto en tiempo constante, con un `ts` reciente. |
-| [MP] | Dónde se configuran los avisos de Suscripciones, porque la documentación se contradice. | Lo que no llegue lo levanta la conciliación. |
-| [MP] | Qué correo pide como `payer_email`. | El de la persona que se suscribe, sin guardarlo. La política de privacidad tiene que nombrar a Mercado Pago: se le avisa al usuario. |
-| [MP] | O07. Los orígenes de MercadoPago.js: script, connect y frame. | Se suman exactos con `IContentSecurityPolicySource`, sin comodines sueltos. |
-| Cuotas | Con qué perfil cuenta un webhook fuera de `/api`. | Revisar los trece perfiles, aplicar protección explícita de ingreso en borde y probar 429. Una ampliación requiere ADR y ficha. |
-| ARCA | Que la plataforma pueda facturarles a las organizaciones. | Todavía no puede: el modo «Real» queda apagado y cada primer cargo aplicable guarda «Factura pendiente» en su ambiente. |
-| Acciones | La fuente, el registro y la batería de la 0068. | Existen; esta etapa suma una fuente y su escenario. |
+| **[Individual con checkout alojado](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-no-associated-plan/pending-payments)** | Se crea pendiente y sin tarjeta. Quien compra elige el medio en el enlace | **La elegida:** es el recorrido aprobado de la pantalla 02. Hay que demostrar el inicio individual, el regreso, el abandono y que se recupera la misma adhesión |
+| [Individual con pago autorizado](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-no-associated-plan/authorized-payments) | Permite fijar el calendario, con el token de una tarjeta tomado con [CardForm](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/additional-content/cardtoken) | Solo para cambiar la tarjeta (O07). Nunca campos de tarjeta propios |
+| [Con plan asociado](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-associated-plan) | El plan fija el inicio y la recurrencia. Otra fecha no se toma | Descartada: dos organizaciones con distinta prueba restante necesitan fechas distintas |
+
+### Qué tiene que quedar demostrado
+
+| Prueba | Criterio de salida |
+| --- | --- |
+| A. Dos organizaciones con 2 y 10 días restantes, y una sin prueba | Fecha pedida y leída, primer cargo observado y renovación, con su zona y un mes corto. Sin período gratis de más, prorrateo ni cuota adelantada. Ver un calendario no demuestra el débito |
+| B. Volver, cerrar la pestaña, autorizar tarde, dos pestañas y cotización vencida | Un solo vínculo utilizable, conciliado sin confiar en la vuelta. Si se puede autorizar después de vencida sin recuperar el control, esa variante no se habilita |
+| C. Perder la respuesta tras crear, cambiar la tarjeta y cancelar | Se recupera el recurso correcto por identidad y cuenta. No se vuelve a pedir la tarjeta mientras hay dudas. Ninguna cuota duplicada |
+| D. Rechazo, reintento, gracia y aumento | La gracia se abre una vez. Qué pago se recupera y por cuánto. El calendario de reintentos es del proveedor. Cotejar la cuota generada y la siguiente |
+| E. Firma, cuenta, cambio de claves y orden de llegada | Aviso anterior al alta local, duplicado, inválido, de otro ambiente y recurso inaccesible. 401, 404 sin conexión, reintento ante un fallo y 200 solo después de guardar |
+| F. Baja, pausa, volver a contratar, reversión y contracargo | Límite por período cubierto y causa. Una respuesta tardía del vínculo viejo no toca el nuevo. El doble pago queda como incidencia, sin devolución automática |
+
+**Además hay que saber:**
+
+- Si `PUT` cambia el monto de un `preapproval` vivo sin que el suscriptor lo acepte, y hasta qué momento antes del cobro.
+- Si se puede cambiar la tarjeta de un `preapproval` vivo con `card_token_id`. Si no, se resuelve antes de habilitar la contratación, conservando la pantalla.
+- Qué identifica un aviso, si un reintento lo repite, y si el SDK de .NET valida `x-signature`. Si no la valida, se comprueba el HMAC del manifiesto en tiempo constante y con un `ts` reciente.
+- Dónde se configuran los avisos de Suscripciones, porque la documentación se contradice. Lo que no llegue lo levanta la conciliación.
+- Qué correo pide como `payer_email`: va el de quien se suscribe, sin guardarlo. La política de privacidad tiene que nombrar a Mercado Pago, y eso se le avisa a Ezequiel.
+- Los orígenes exactos de MercadoPago.js para la CSP (script, conexión y marco), con `IContentSecurityPolicySource` y sin comodines.
+
+### Lo que ya se sabe del proveedor
+
+- **`authorized` y `processed` no prueban un pago aprobado.** Hay que mirar el pago vinculado, y buscar solo pagos recurrentes puede saltearse el primero.
+- **La cuota ya generada conserva su importe** durante sus reintentos. El cambio se pide antes del día de cobro y se verifica ([gestión](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/subscription-management)). No se reactiva un contrato pausado para subirle el precio.
+- **La baja es definitiva.** Volver a contratar es otro vínculo.
+- **La [búsqueda de suscripciones](https://www.mercadopago.com.ar/developers/es/reference/online-payments/subscriptions/search-preapproval/get) es libre:** devuelve la referencia externa, sin prometer una sola coincidencia. Se prueba con cero, una y varias. Con dudas, queda en revisión y nunca se repite por descarte.
+- **[Los avisos](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/subscription-notifications) son de la aplicación que creó la suscripción.** Hay que anotarse a los de suscripción, cobro autorizado y pago, y comprobar el [identificador firmado](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/additional-content/your-integrations/notifications/webhooks) de la consulta.
+
+### Cómo se hace
+
+- **Dos cuentas de prueba del mismo país,** con las credenciales que Mercado Pago llama «de producción» de la cuenta **vendedora de prueba** ([guía](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-test/payment-approval)). El prefijo de una clave no dice el ambiente. Nunca una cuenta comercial real.
+- **Las cuentas las abre Ezequiel y las claves las carga Ezequiel** en la pantalla de conexión. Ninguna pasa por un agente ni queda en un informe. Hace falta una dirección pública de ensayo y su visto bueno para la corrida.
+- **Validar una tarjeta puede cobrar un importe mínimo y devolverlo.** El texto de la pantalla 02 lo separa del primer cobro, y se confirma contra lo que se vea.
+- **Lo que el entorno no simula, como el paso del tiempo, se anota:** programado no es observado. El proveedor simulado cubre las carreras de la aplicación, no lo que hace el de verdad.
+- **Sin evidencia, esa variante queda bloqueada.** Si para que ande hay que cambiar una fecha prometida o volver a pedir la tarjeta, decide Ezequiel.
+
+## Qué verificar al arrancar cada entrega
+
+Lo de la entrega 1 está en la [spec](spec.md#qué-verificar-al-arrancar-).
+
+| Entrega | Qué confirmar | Qué supone esta spec |
+| --- | --- | --- |
+| 2 | `ModuleLimitResolver` recibe la organización y hoy la descarta | Se suman la excepción y el valor del plan sin tocar los módulos. Si tiene caché, su generación avanza con el valor de la organización y con los precios |
+| 2 | Quién más está tocando `PlatformSettings` | Un dueño por vez, con el panel de trabajos, Marca y Soporte |
+| 3 | K1 y el trabajo 12 en `main` | La entrada de WhatsApp ya no cambia por otro lado |
+| 4 | `RateLimitMiddleware` deja pasar una ruta fuera de `/api` que no declara perfil | El webhook declara uno de los trece, por IP, con su límite en el borde y su prueba de 429. Uno nuevo lleva ADR |
+| 4 | Si Plataforma ya puede facturarles a las organizaciones | Todavía no. Real queda apagado y cada primer cobro guarda «Factura pendiente». La hoja de ruta de ARCA tiene que sumar esa factura (KAN-802) |
+| 5 | Que apagar un módulo no borra sus datos: `WhatsAppModuleOffKeepsDataTests`, `AssistantModuleOffKeepsDataTests` y `FormsModuleOffKeepsDataTests` | Se suman un exportador y un borrador por módulo, y la prueba que le falta a Integraciones |
+| 5 | Dónde vive el archivo si la organización tiene su base | El vínculo es de `StoredFiles` y la exportación, operativa. La intención nace en la central |
+
+## Lo que se prueba en todas
+
+- **La última vía.** En una organización queda una cortesía y vence la suscripción. En otra vence la última. Se prueban el menú, la dirección directa, la API, el catálogo de la IA, los adjuntos, los avisos en vivo, la exportación autorizada y los consumidores. 404 si el módulo está apagado y 403 si está prendido y falta el permiso. Se repite con la misma cuenta en Personal y en otra organización.
+- **Los roles.** Guardar, copiar o asignar un rol no pierde los permisos de un módulo apagado que la pantalla no muestra, ni los regala al volver a prenderlo, con sus implicaciones y su alcance de empresa. Lo cuidan `OrganizationDelegationPolicyTests`, `FeatureGateTests` y la prueba de `RoleEditorPage` ([traspaso 22](../traspasos/22/plan.md#módulos-y-permisos)).
+- **El retiro.** Quitar el código de un módulo exige resolver antes sus contratos vivos y los datos que se puedan exportar.
