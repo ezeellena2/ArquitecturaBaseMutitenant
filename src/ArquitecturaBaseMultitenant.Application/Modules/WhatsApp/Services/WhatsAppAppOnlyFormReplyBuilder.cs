@@ -1,5 +1,6 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
@@ -38,7 +39,7 @@ internal sealed class WhatsAppAppOnlyFormReplyBuilder(IStructuredFormSource form
     }
 
     private string Text(StructuredAppOnlyForm form, string culture) => origin.Value is null
-        ? string.Format(CultureInfo.InvariantCulture, WhatsAppTexts.Get("Assistant.AppOnlyForm", culture), form.Name)
-        : string.Format(CultureInfo.InvariantCulture, WhatsAppTexts.Get("Assistant.AppOnlyFormLink", culture), form.Name,
+        ? DisplayFormatter.FormatResource(WhatsAppTexts.Get("Assistant.AppOnlyForm", culture), CultureInfo.GetCultureInfo(culture), form.Name)
+        : DisplayFormatter.FormatResource(WhatsAppTexts.Get("Assistant.AppOnlyFormLink", culture), CultureInfo.GetCultureInfo(culture), form.Name,
             origin.Absolute(StructuredAuthoringReviewLink.ForLoading(form.DefinitionId, tenant.RequiredTenantId)));
 }
