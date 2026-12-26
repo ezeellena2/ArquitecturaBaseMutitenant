@@ -13,4 +13,4 @@ public sealed record AssistantUsageReadRow(AssistantUsageRowKind Kind, Guid? Org
     int Queries, long InputTokens, long OutputTokens, long CacheWriteTokens, long CacheReadTokens,
     Money Cost, int? DailyLimit, Money? MonthlyBudget, int? PeopleCount, AssistantMode? FundingMode);
 
-public sealed record AssistantPersonDailyUsageRow(Guid UserId, int ConsumedQueries, int ReservedQueries);
+public sealed record AssistantPersonDailyUsageRow(Guid UserId, AssistantDailyQuotaUsageRow Usage);

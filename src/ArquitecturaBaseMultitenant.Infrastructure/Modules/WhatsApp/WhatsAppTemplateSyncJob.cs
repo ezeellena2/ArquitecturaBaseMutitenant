@@ -13,17 +13,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <summary>
 /// Pasada diaria de respaldo (KAN-703): descubre primero lo pendiente y le pregunta a Meta solo por esas cuentas, una
 /// plantilla en revisión, un borrado sin confirmar o una plantilla que falta; dentro del alcance de cada organización a la que
-/// le falta alguna, la crea. Lo demás se sincroniza al cambiar (<c>SyncWhatsAppTemplates</c>). Conserva
-/// <see cref="ExclusiveCycle"/> con la ranura <c>whatsapp-template-sync</c> tomada y liberada en cada corrida para no crear dos
-/// veces en Meta mientras convive con una copia de la versión anterior (KAN-418, ADR 0060 y 0076 §5).
+/// le falta alguna, la crea. Lo demás se sincroniza al cambiar (<c>SyncWhatsAppTemplates</c>). Corre una sola vez entre copias por
+/// el bloqueo de cada trabajo (ADR 0076 §5), y cada alta o baja reserva además su propia operación.
 /// </summary>
 internal sealed partial class WhatsAppTemplateSyncJob(
     IServiceScopeFactory scopes,
     TenantJobRunner tenants,
-    IExclusiveSlots slots,
     IOptions<WhatsAppOptions> options,
     IEnumerable<IKeyRingReadiness> keyRings,
-    TimeProvider clock,
     ILogger<WhatsAppTemplateSyncJob> logger) : IScheduledJob
 {
     public static string Id => "whatsapp.template-sync";
@@ -32,34 +29,12 @@ internal sealed partial class WhatsAppTemplateSyncJob(
 
     public async Task RunAsync(CancellationToken ct)
     {
-        if (!options.Value.ProcessInboundInBackground) return;
-        _ = await RunCycleAsync(ct);
-    }
-
-    internal async Task<bool> RunCycleAsync(CancellationToken ct)
-    {
         // 0064 §11: una copia con otro anillo no abre lo que guardaron las demás ni escribe lo que ellas no podrían abrir.
-        if (!await keyRings.AllMatchAsync(ct)) return false;
-
-        var cycle = new ExclusiveCycle(slots, "whatsapp-template-sync", 0x5741_544D_5359_4E43UL, TimeSpan.FromHours(1), clock);
-        try
-        {
-            return await cycle.TryRunAsync(held => RunOnceAsync(held, ct), ct);
-        }
-        finally
-        {
-            await cycle.ReleaseAsync();
-        }
+        if (!options.Value.ProcessInboundInBackground || !await keyRings.AllMatchAsync(ct)) return;
+        await RunOnceAsync(ct);
     }
 
-    internal Task RunOnceAsync(CancellationToken ct) => RunOnceAsync(ct, ct);
-
-    /// <summary>
-    /// Una vuelta. <paramref name="ct"/> se corta si el ciclo pierde su lugar (KAN-678) y frena entre una cuenta y la siguiente;
-    /// <paramref name="creating"/> es el de la copia y es el único que reciben las plantillas que faltan: lo que Meta ya creó se
-    /// guarda como propio, porque si se corta antes de guardarlo la vuelta siguiente lo importa como ajeno y nada lo recupera.
-    /// </summary>
-    internal async Task RunOnceAsync(CancellationToken ct, CancellationToken creating)
+    internal async Task RunOnceAsync(CancellationToken ct)
     {
         IReadOnlyList<WhatsAppTemplateAccountRow> accounts;
         IReadOnlyList<Guid> organizations;
@@ -81,8 +56,7 @@ internal sealed partial class WhatsAppTemplateSyncJob(
                     var sync = provider.GetRequiredService<IWhatsAppTemplateSyncService>();
                     var listed = await sync.SyncAccountAsync(account, token);
                     if (listed.IsFailure || !listed.Value) return false;
-                    token.ThrowIfCancellationRequested();
-                    return (await sync.SyncOrganizationMissingAsync(account, creating)).IsSuccess;
+                    return (await sync.SyncOrganizationMissingAsync(account, token)).IsSuccess;
                 }, ct);
                 if (!completed) failed++;
             }

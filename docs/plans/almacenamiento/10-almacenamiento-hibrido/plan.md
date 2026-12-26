@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-12_
 
-**Estado:** pendiente · subetapa obligatoria de [E10](../../despliegue/10-despliegue/plan.md). Decisiones de producto aprobadas en la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md). El alcance incluye todos los módulos antes de cerrar E10.
+**Estado:** en curso · H01 y K1 hechas · subetapa obligatoria de [E10](../../despliegue/10-despliegue/plan.md). Decisiones de producto aprobadas en la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md). El alcance incluye todos los módulos antes de cerrar E10.
 
 ## Orden y dependencias
 
@@ -10,9 +10,38 @@ Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a 
 
 ## Contrato · K1 con H01
 
-- Conservar las rutas de negocio y la selección de acceso. El cliente nunca indica servidor, base ni versión de ruta. Definir en OpenAPI el error temporal de mantenimiento y el de destino indisponible (HTTP 503 con ProblemDetails, código estable y traceId). Preservar la autorización y el 404 de recursos ajenos antes de revelar estados. Adaptar el error a MCP y a los protocolos de entrada según sus garantías de entrega.
-- En el front, actualizar el contrato generado y el manejo común de errores en ambos idiomas. Mostrar el mantenimiento solo al acceso afectado, permitir cambiar de organización y evitar repetir escrituras a ciegas. Comprobar en sesiones abiertas que una edición anterior al traslado exige recargar. Usar las pantallas existentes. Sin panel de infraestructura.
-- La administración usa comandos con autorización propia y auditoría. No agregar rutas de administración, permisos comerciales, acciones de IA ni herramientas MCP para ejecutar traslados.
+**K1 está hecha en los dos repos.** Fija qué responde el sistema mientras se mudan los datos de una organización o si su base no contesta. Hoy hay una sola base: nadie recibe estos errores fuera de las pruebas, que usan un estado simulado.
+
+`ITenantAvailability` dice, desde la central y después de autorizar, el estado de una organización y su **revisión**, que sube cada vez que sus datos terminan de moverse. `SingleDatabaseTenantAvailability` contesta siempre «disponible, revisión 0» hasta H02.
+
+| Error (HTTP 503) | Cuándo | Qué se garantiza |
+|---|---|---|
+| `Tenancy.Tenant.Maintenance` | Se están moviendo sus datos | El pedido no hizo nada ni gastó su clave de idempotencia |
+| `Tenancy.Tenant.ReloadRequired` | Terminó, pero la sesión entró antes | Lo mismo. Hay que volver a entrar |
+| `Tenancy.Tenant.DataUnavailable` | Su base no responde | Nada: puede cortarse a la mitad y el resultado queda sin confirmar. Hay que comprobarlo antes de repetir |
+
+- **Forma.** ProblemDetails con `code`, `traceId`, `organizationName` y `tenantId`, en español e inglés. Sin `Retry-After`, porque no se sabe cuánto falta. No dice dónde están los datos, y el cliente nunca indica servidor, base ni versión de ruta.
+- **Primero se autoriza.** 401, 403 y 404 responden como siempre. Recién después se mira el estado, y antes de la idempotencia, del cuerpo y de la acción. En pausa, un id propio, uno ajeno y uno inventado dan la misma respuesta. Desde otra organización, el 404 no cambia.
+- **Alcance.** Todo el acceso de empresa de esa organización, también Usuarios, Roles y Empresas: sus datos son centrales, pero cada cambio deja trabajo en la base que se mueve. Siguen `GET /api/me`, el ingreso, Personal, «Mensajes», las otras organizaciones, Plataforma, el sitio público y los webhooks.
+- **Una pantalla de antes tiene que recargar.** La versión de una fila es `xmin`, que cambia al importar y puede coincidir por azar. El token de empresa lleva la revisión con la que se entró (`tenant_revision`). Renovarlo la conserva y solo volver a entrar toma la nueva, así que el servidor rechaza la edición vieja aunque la versión coincida.
+- **Avisos en vivo.** La conexión abierta se cierra y la nueva recibe el error.
+- **MCP.** `tools/list` sigue. `tools/call` devuelve un resultado con `isError` y el código, después de comprobar que la credencial tiene esa herramienta.
+- **Webhook de WhatsApp.** Acepta y guarda en la central. La entrada espera sin gastar intentos y en bloque, así no demora a las demás. Se vuelve a probar por minuto si la base no responde, porque nadie avisa cuándo vuelve, y cada quince minutos en mantenimiento, donde avisa quien lo termina. Va una señal por organización y por vuelta.
+- **Front.** Mantenimiento y «volver a entrar» usan la pantalla de organización no disponible, solo en el acceso de empresa de esa organización. Dejan pasar a otra y a Personal, y se sale recargando. Con algo sin guardar o un diálogo abierto, la pantalla se queda y lo dice un aviso. Una escritura nunca se repite sola.
+- **Administración.** Por comandos con autorización propia y auditoría. K1 no agregó rutas, permisos, acciones de IA ni herramientas MCP.
+
+**Qué recibe cada tarea de K1:**
+
+- **H02.** Reemplazar `SingleDatabaseTenantAvailability` por la lectura de la asignación, con caché corta y la central como autoridad. Las organizaciones que ya existen empiezan en revisión 0: con otro número, todas las sesiones abiertas tendrían que recargar en ese despliegue. Una asignación ausente, obsoleta o incompatible es `DataUnavailable`.
+- **H04 y H05.**
+  - Una conexión operativa que falla a la mitad de un pedido tiene que salir como `DataUnavailable`. Hoy `GlobalExceptionHandler` responde `Http.ServiceUnavailable`, que queda para la central. Vale también para MCP y para Plataforma cuando entra a una organización en pausa: la compuerta mira solo el acceso de empresa.
+  - Lo mismo en la entrada de WhatsApp. Al fallar vuelve a mirar el estado y no el error: si la central todavía la da por disponible, gasta los ocho intentos en unos tres minutos y el mensaje se pierde.
+  - Un corte justo al confirmar no puede liberar la clave de idempotencia. Hoy `IdempotencyFilter` la libera ante cualquier 5xx y repetir crearía otro. Solo los modos durables están a salvo. En MCP pasa al revés: la clave queda tomada y quien repite recibe `Request.InProgress` hasta 24 horas.
+  - Una base que deja de responder tiene que quedar en los registros, sin datos personales y una vez por corte. La compuerta contesta el 503 con su `traceId` y no escribe nada: en mantenimiento sería una línea por pedido.
+  - Aplazar una entrada de WhatsApp se guarda con la organización abierta y tiene que ir a la central, justo cuando la base de esa organización no responde.
+- **H06.** La compuerta corre al empezar el pedido. Lo que ya estaba adentro lo frena la barrera local. Un cliente MCP no tiene sesión: que su `version` de antes no coincida por azar se resuelve acá.
+- **H07.** El resto del trabajo de fondo sigue sin mirar el estado: cola de salida, difusiones, acciones y publicaciones de Formularios, turnos del Asistente y trabajos por reloj. También la respuesta en vivo de un turno que ya había empezado (`AssistantStreamResult`), que sigue saliendo hasta terminar. Cuando una organización vuelve con miles de entradas de WhatsApp acumuladas, van antes que lo nuevo de las demás: medirlo y repartirlo. Lo mismo con muchas organizaciones en una base caída, que vuelven a probar todas en el mismo minuto.
+- **H08.** Prende y apaga el mantenimiento y sube la revisión al reabrir, también al volver al origen. Al reabrir adelanta lo que WhatsApp tiene esperando y deja su señal: sin eso sigue solo, pero puede tardar quince minutos. El manual cuenta el mantenimiento recién cuando exista.
 
 **H01 · [ampliaciones aprobadas](../../traspasos/22/spec.md#datos-).** Según el [orden aprobado](../../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22), relevar desde cada entrega local y consolidar en H01 antes de fijar persistencia. El visor (324) reutiliza la fecha disponible. Para borrar un catálogo (320), comprobar que nunca se usó, incluso si no hay referencias actuales. Incluir en el inventario la carga conversacional, resumen y recibo, la salida por plantilla, las entradas retenidas para revisión, las referencias históricas del catálogo y la copia SQL restringida por empresa. Conservar en el destino operativo el ámbito, las revisiones, las claves de efecto y los vínculos con archivos. Distinguir de la política de trabajos de Plataforma y del catálogo global de modelos. Si una escritura cruza bases, conservar la obligación local y conciliarla al otro lado.
 
@@ -20,7 +49,7 @@ Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a 
 
 ## Back
 
-H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las operaciones que tocan las dos bases y dice [qué le deja a cada tarea](inventario.md#qué-deja-a-cada-tarea). Las demás están pendientes. Los nombres de componentes nuevos son propuestas técnicas. Confirmar el diseño contra el código del corte antes de programar.
+H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las operaciones que tocan las dos bases y dice [qué le deja a cada tarea](inventario.md#qué-deja-a-cada-tarea). También [K1](#contrato--k1-con-h01). Las demás están pendientes. Los nombres de componentes nuevos son propuestas técnicas. Confirmar el diseño contra el código del corte antes de programar.
 
 | Tarea | Depende de | Trabajo y aceptación dirigida |
 |---|---|---|
@@ -47,6 +76,19 @@ H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las oper
 | Integraciones | Emisión, rotación y revocación de secreto y credencial, aislamiento de herramientas MCP, empresa autorizada e idempotencia durable. |
 | Archivos, privacidad y auditoría | StoredFiles y vínculos, permisos de descarga, limpieza, historial, datos cifrados, exportación y baja por organización. Un destino inaccesible impide declarar completa una exportación o baja incompleta. |
 
+### Controles que crecen con el proyecto
+
+Pedido del usuario del 2026-12-26: que nadie tenga que acordarse. Cada control encuentra solo lo nuevo y falla en GitHub el día que se agrega, no el día de la mudanza.
+
+| Qué frena | Control | Estado |
+|---|---|---|
+| Una tabla que no dice en qué base vive | `StorageLocationTests` recorre el modelo y exige su fila en el inventario | hecho en H01 |
+| Algo nuevo que mezcla las dos bases | `StorageLocationTests` con `StorageCrossings.txt`, que solo baja | hecho en H01 |
+| Una ruta que no respeta el mantenimiento | `TenantAvailabilityContractTests` las encuentra y las llama a todas. `AccessDeclarationTests` cierra la lista de excepciones | hecho en K1 |
+| Un trabajo de fondo que no dice qué hace en mantenimiento | Una prueba de arquitectura sobre los catálogos de mensajes y de trabajos por reloj, con la lista de los que todavía no miran el estado, que solo baja. Hoy son más de cuarenta y lo mira solo la entrada de WhatsApp | primer paso de H07 |
+| Una mudanza que deja datos afuera | Una mudanza de prueba en GitHub: llena cada tabla operativa del modelo, muda la organización, compara fila por fila y comprueba que la vecina quedó igual. Una tabla sin datos de prueba la hace fallar | condición de cierre de H08 y H09 |
+| Datos de una organización en dos bases, ya en producción | La misma comparación al terminar cada mudanza real, y una pasada todas las noches con alarma | condición de cierre de H08 y H10 |
+
 ## Procedimiento de traslado que debe implementar H08
 
 1. Obtener exclusividad central por organización y registrar la versión esperada. Comprobar módulos, esquema, capacidad, claves, objetos, permisos, recuperación y destino sin colisiones. Mantener el destino cerrado al tráfico.
@@ -66,10 +108,13 @@ H01 está hecha: el [inventario](inventario.md) ubica cada tabla, lista las oper
 
 ## Textos para los chats
 
-- **Contrato.** Cerrá H01 y K1 con la ADR 0081. Identificá cada escritura mixta y la prueba que protege su garantía. Publicá el contrato en ambos repos.
-- **Back.** Implementá H02–H10 con las tareas de E10 relacionadas. Probá el traslado y la recuperación sobre PostgreSQL real con proveedores simulados.
-- **Front.** Con K1 publicado, cubrí mantenimiento, indisponibilidad y cambio de acceso. Probá reintentos y ediciones previas al traslado sin exponer ubicación física.
+- **Back.** Implementá H02–H10 con las tareas de E10 relacionadas, sobre lo que fijó [K1](#contrato--k1-con-h01). Probá el traslado y la recuperación sobre PostgreSQL real con proveedores simulados.
+- **Front.** El manejo de los tres errores ya está. Con H08, recorré un traslado real: sesión abierta, algo sin guardar, otra organización y Personal.
 
 ## Cambios al contrato
 
-Pendientes de K1.
+Lo que K1 cambió o precisó sobre lo que pedía este plan:
+
+- **Un tercer error,** `Tenancy.Tenant.ReloadRequired`. Con dos no alcanzaba: una pantalla que durmió durante todo el traslado nunca ve el mantenimiento y guardaría con una versión vieja.
+- **La sesión lleva la revisión de los datos,** firmada en el token de empresa. Es lo que permite rechazarla en el servidor sin que el cliente indique nada.
+- **En MCP el error va dentro del resultado de la herramienta** y no como 503 del transporte. Así el cliente sigue conectado y puede explicar qué pasa.

@@ -20,10 +20,12 @@ export function slug(titulo) {
     .replace(/\s/g, '-');
 }
 
+/** Los títulos y las anclas escritas a mano, `<a id="…"></a>`, que conservan un enlace cuando su título cambia. */
 export function anclas(texto) {
   const set = new Set();
   const vistos = new Map();
   for (const l of lineas(texto)) {
+    if (!l.codigo) for (const a of l.contenido.replace(/`[^`]*`/g, '').matchAll(/<a id="([^"]+)">/g)) set.add(a[1]);
     const m = !l.codigo && l.contenido.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (!m) continue;
     const base = slug(m[1]);

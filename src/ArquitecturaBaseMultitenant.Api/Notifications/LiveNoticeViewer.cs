@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using ArquitecturaBaseMultitenant.Api.Authentication;
+using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -8,8 +9,12 @@ using OpenIddict.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.Api.Notifications;
 
-internal sealed record LiveNoticeViewer(
-    Guid UserId, Access Access, Guid? TenantId, Guid? PlatformSessionId, Guid? TokenId, DateTimeOffset ExpiresAtUtc)
+/// <summary>
+/// Quién abrió la conexión de avisos en vivo y con qué sesión. La conexión dura más que un pedido, así que con esto se vuelve a comprobar
+/// antes de cada entrega.
+/// </summary>
+internal sealed record LiveNoticeViewer(Guid UserId, Access Access, Guid? TenantId, Guid? PlatformSessionId, Guid? TokenId,
+    DateTimeOffset ExpiresAtUtc, int TenantRevision = 0)
 {
     public IReadOnlyList<LiveNoticeAddress> Addresses => Access switch
     {
@@ -39,7 +44,7 @@ internal sealed record LiveNoticeViewer(
             && tenant.TenantId is { } tenantId
             && Guid.TryParse(context.User.GetTokenId(), CultureInfo.InvariantCulture, out var tokenId)
             && context.User.GetExpirationDate() is { } expiration
-            ? new LiveNoticeViewer(userId, access, tenantId, null, tokenId, expiration)
+            ? new LiveNoticeViewer(userId, access, tenantId, null, tokenId, expiration, TenantClaimTypes.ReadTenantRevision(context.User))
             : null;
     }
 }
