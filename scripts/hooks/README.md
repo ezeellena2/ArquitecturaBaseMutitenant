@@ -39,5 +39,5 @@ La limpieza consulta la fila compartida del back, la fila local del front, las r
 
 ## Lo que no cubre
 
-- Una copia de trabajo no tiene los hooks. Ahí las reglas del cambio y el formato los comprueba `node scripts/tocado.mjs`, antes de subir.
+- Una copia de trabajo no tiene los hooks. Ahí las reglas del cambio y el formato los comprueba [`tocado.mjs`](../arneses/README.md#turnos-de-pruebas), antes de subir.
 - La suite completa corre de noche en CI; al subir, solo [lo que toca el cambio](../../docs/architecture/backend-hosting.md#22-qué-corre-el-ci). El control de reglas compara la punta anterior del push con la nueva. En un PR usa el primer padre del merge.

@@ -34,7 +34,7 @@ Para un ticket individual rige además [la guía de tickets](../ticket/SKILL.md)
 
 ## 4. Probar
 
-1. **`node scripts/tocado.mjs` en cada repo que cambiaste.** Prueba lo que toca el cambio, dice qué queda para GitHub y pide solo su [turno](../../../scripts/arneses/README.md#turnos-de-pruebas).
+1. **Lo que tocaste, por la [fila de pruebas](../../../scripts/arneses/README.md#turnos-de-pruebas):** desde el back principal, `node scripts/arneses/carril.mjs fila --dir <tu copia> "node scripts/tocado.mjs"`, y lo mismo con el front. Dice qué queda para GitHub.
 2. **Si algo falla,** mirá primero si la PC está cargada. Un test que se pasó de tiempo se corre una vez más, solo.
 3. **Una copia rota** no se arregla con `reset --hard` ni `clean`: se arma otra.
 
