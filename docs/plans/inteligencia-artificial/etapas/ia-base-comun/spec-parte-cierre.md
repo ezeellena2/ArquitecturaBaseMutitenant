@@ -12,7 +12,7 @@ Qué tarea del [plan](plan.md) cumple cada regla de la [condición de cierre](..
 | SOLID, clean code y responsabilidades | H2 separa quién coordina de quién guarda; W4, clasificar de armar formularios |
 | Patrones y helpers | Los dos nombres nuevos entran en la lista cerrada («Reglas»). A3 enmienda la regla de las direcciones del front |
 | Guardado, errores y validación | H1 a H4 y O1: una transacción, recibo, versión, doble toque y dos copias |
-| Organizaciones, permisos y datos personales | A1, A4, A5, W1, W2, W5 y O1 a O3 |
+| Organizaciones, permisos y datos personales | A1, A3, A4, A5, W1, W2, W5 y O1 a O3 |
 | Paginado y volumen | B5, por páginas. Las listas cerradas, con su motivo («Reglas») |
 | Textos, resources y traducciones | A2, B1 y cada tarea del front |
 | Fechas, montos, teléfonos y formatos | W5, H4 y P1. `DisplayFormatter` («Reglas») |

@@ -12,7 +12,7 @@ E1 a E5 es la entrega que lo suma; «hoy» ya anda. Las letras llevan a [lo que 
 
 | Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba |
 |---|---|---|---|---|---|---|---|---|
-| Preguntar parado en una pantalla (`POST …/messages` con `context`) | quien usa el Asistente, con el permiso de esa pantalla | ícono, E1 | E1 | no hay pantalla: se nombra el registro, E2 | no (c) | E1 | manda el identificador, hoy | `AssistantContextTests` |
+| Preguntar parado en una pantalla (`POST …/messages` con `context`) | quien usa el Asistente y puede abrir esa pantalla | ícono, E1 | E1 | no hay pantalla: se nombra el registro, E2 | no (c) | E1 | manda el identificador, hoy | `AssistantContextTests` |
 | Saber cómo se hace algo | quien puede ver esa pantalla | manual, hoy | hoy; con los pasos y por palabras, E1 | E2 | no (c) | hoy | hoy | `HelpArticleCatalogTests`, nueva |
 | «Qué podés pedirme» (`GET …/capabilities` y `assistant_catalog`) | cada persona, lo suyo; todo, `assistant.configure` o `platform.assistant.read` | E1 | E1 | cuenta ejemplos y manda el enlace, E2 | no (c) | E1 | `tools/list`, hoy | `AssistantCapabilitiesEndpointTests` |
 | «Conectar por MCP» (`GET …/integrations/tools`) | `integrations.manage` | E1 | explica los pasos, E1 | explica los pasos, E2 | no (c) | no (d) | no (f) | `IntegrationToolsEndpointTests` |
@@ -38,7 +38,8 @@ E1 a E5 es la entrega que lo suma; «hoy» ya anda. Las letras llevan a [lo que 
 | Empresas: `org_companies`, `org_company_members`, y `org_company` nueva | `companies.read`; sus personas, `company.members.read` en esa empresa | hoy | hoy | E2 | no (c) | no (d) | hoy | ídem |
 | Para resolver: `org_pending` | cualquier miembro; cada punto, con su permiso | hoy | hoy | E2 | no (c) | no (d) | hoy | ídem |
 | Auditoría: `org_audit` | `audit.read` | hoy | hoy; con qué cambió, E1 | E2 | no (c) | no (d) | hoy | ídem |
-| Formularios: `org_forms`, `org_form`, `org_form_lifecycle` y las de Carpetas | `forms.read` | hoy | hoy | E2 | no (c) | no (d) | hoy | ídem |
+| Formularios: `org_forms`, `org_form`, `org_form_lifecycle` | `forms.read` | hoy | hoy | E2 | no (c) | no (d) | hoy | ídem |
+| Carpetas y catálogos: `org_form_folder_menu`, `org_form_folders`, `org_form_folder`, `org_form_catalogs` | los de [su matriz](../../../../features/formularios-carpetas.md#matriz-por-operación): el menú y el listado, con cualquiera de los que las usan; una carpeta, `forms.manage`; los catálogos, `formcatalogs.read` | hoy | hoy | E2 | no (c) | no (d) | hoy | ídem |
 | Respuestas: las cuatro `org_form_record…` | `formrecords.read` | hoy | hoy, sin los textos (h) | E2, sin los textos (h) | no (c) | no (d) | hoy | ídem |
 | Reportes: `members`, `audit_entries`, `form_catalogs`, `form_submissions`, `whatsapp_chats` | el de cada uno | hoy | hoy, con tarjeta y planilla | resumen y enlace, E2 | no (c) | no (d) | hoy | ídem |
 | Lo personal: `my_account`, `my_organizations`, `my_interactions` | la propia persona, en Personal | hoy | hoy | no (b) | no (c) | no (d) | no (a) | `CapabilityDeclarationTests` |
