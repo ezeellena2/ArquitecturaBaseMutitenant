@@ -89,7 +89,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
     // La que otra copia tiene en curso pudo mirar antes de que se perdiera la cola: esta espera y hace la suya.
     private async Task RecoverReconnectionsAsync()
     {
-        await foreach (var _ in _reconnections.Reader.ReadAllAsync(_stopping.Token))
+        while (await _reconnections.Reader.WaitToReadAsync(_stopping.Token))
         {
             var wait = ReconnectionDelay;
             do
@@ -97,7 +97,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
                 await Task.Delay(wait, clock, _stopping.Token);
                 wait = Longer(wait);
                 // Las que volvieron durante la espera quedan cubiertas por esta pasada.
-                while (_reconnections.Reader.TryRead(out var _)) { }
+                while (_reconnections.Reader.TryRead(out _)) { }
             }
             while (await TryRecoverAsync(new DateTime(Interlocked.Read(ref _reconnectedAtTicks), DateTimeKind.Utc)) != Outcome.Done);
         }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -69,6 +70,8 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
             }
 
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+            // Los avisos que se dejan no se consumen solos: la prueba mira por separado quién descubre y quién registra.
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue, SilentQueue>());
             ConfigureModuleFakes(services);
             Probe(services, probe);
         }));

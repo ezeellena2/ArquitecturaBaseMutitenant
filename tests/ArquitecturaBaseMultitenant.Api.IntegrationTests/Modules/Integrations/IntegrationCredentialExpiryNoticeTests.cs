@@ -140,9 +140,10 @@ public sealed class IntegrationCredentialExpiryNoticeTests(ApiFactory factory)
 
         var consuming = ConsumeAsync(seeded.TenantId);
         await using (var waiting = admin.CreateCommand("""
-            SELECT EXISTS(SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%IntegrationCredentialSecrets%')
+            SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid)))
             """))
         {
+            waiting.Parameters.AddWithValue(connection.ProcessID);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
             limit.CancelAfter(TimeSpan.FromSeconds(20));
             while (await waiting.ExecuteScalarAsync(limit.Token) is not true) await Task.Delay(20, limit.Token);

@@ -1,5 +1,5 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -48,13 +48,5 @@ internal static class AssistantReleasedFiles
         var releases = ActivatorUtilities.CreateInstance<AssistantFileReleaseIssuer>(provider, new SilentQueue());
         var service = ActivatorUtilities.CreateInstance<AssistantRetentionService>(provider, store, releases);
         Assert.True((await service.ConsumeAsync(new DeleteReleasedAssistantFiles(tenantId), Ct)).IsSuccess);
-    }
-
-    private sealed class SilentQueue : IMessageQueue
-    {
-        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken) where TMessage : class, IQueuedMessage => Task.CompletedTask;
-
-        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken) where TMessage : class, IQueuedMessage =>
-            Task.CompletedTask;
     }
 }
