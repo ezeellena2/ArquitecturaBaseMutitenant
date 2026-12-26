@@ -85,7 +85,7 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 
 ## Pantallas ✓
 
-Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Los de la entrega E1 los aprobó Ezequiel el 26/12.** Los demás los aprueba antes de programar su parte. Las 42 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
+Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ezequiel aprobó el 26/12 los de las entregas E1 a E5.** Los tres pares de P4, P5 y P6 siguen sin aprobar. Las 42 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
 
 | Tablero | Qué muestra | Entrega |
 |---|---|---|
@@ -156,7 +156,7 @@ El detalle, con archivos y pruebas, está en el [plan](plan.md).
 
 | Entrega | Qué queda andando | Depende de |
 |---|---|---|
-| **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | K1 y Carpetas en `main`; tableros aprobados |
+| **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | K1 y Carpetas en `main` |
 | **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta, pide un resumen y pregunta cómo se hace algo | E1 |
 | **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1; la parte de WhatsApp, también E2. Para prenderlo, la calificación con el modelo real |
 | **E4 · Plataforma completa** | reportes y cambios preparados con segundo factor | E1; los cambios, también E3 |
@@ -230,4 +230,4 @@ Al cerrar cada entrega se actualizan este cuadro, las fichas de Asistente, MCP y
 
 ## Requisitos previos
 
-K1 y Carpetas en `main`, y los tableros de cada entrega aprobados. No espera la E10, P0 a P7 ni K0-OAuth-MCP. Meta y la nube se vuelven a probar en destino.
+K1 y Carpetas en `main`. No espera la E10, P0 a P7 ni K0-OAuth-MCP. Meta y la nube se vuelven a probar en destino.

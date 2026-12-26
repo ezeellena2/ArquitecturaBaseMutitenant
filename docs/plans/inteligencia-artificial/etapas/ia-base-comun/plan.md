@@ -23,7 +23,7 @@ E1b, E2, E3 en la app y los reportes de E4 pueden ir a la vez en chats distintos
 - Qué dejó K1 en `McpToolEndpoint` y `WhatsAppInboundService`.
 - Si entró el período de membresía de Notificaciones (N0), que borra el chat de quien deja la organización. Si no, lo hace A4 como está en su B5: `AssistantMembershipEndParticipant`.
 - Dónde quedaron la campana y las herramientas en `Topbar.tsx` y `AppBar.tsx`.
-- Los tableros, aprobados. Los de E1 ya están (26/12).
+- Si algo de `main` cambió una pantalla de los tableros, aprobados el 26/12.
 
 ## Contrato
 
@@ -166,9 +166,9 @@ Vacía al empezar.
 
 ## Decidido
 
-Ezequiel contestó las cuatro el 26/12, con lo recomendado. No se vuelven a preguntar.
+Ezequiel contestó todo el 26/12, con lo recomendado. No se vuelve a preguntar.
 
 - La respuesta por WhatsApp la lee solo quien preguntó.
 - El WhatsApp de los empleados lo prende cada organización. Viene apagado.
 - La calificación con la IA real: USD 5 primero y hasta USD 60 en total.
-- Los tableros de E1, aprobados. Los de E2 a E5 se aprueban antes de programar cada una.
+- Los tableros de E1 a E5, aprobados.
