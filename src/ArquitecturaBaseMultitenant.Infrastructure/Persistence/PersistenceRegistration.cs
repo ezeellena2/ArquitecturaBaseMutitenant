@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -95,6 +96,7 @@ internal static class PersistenceRegistration
         services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
         services.AddScoped<ITenantScope>(provider => provider.GetRequiredService<TenantContext>());
         services.AddScoped<ITenantAccessInitializer>(provider => provider.GetRequiredService<TenantContext>());
+        services.AddSingleton<ITenantAvailability, SingleDatabaseTenantAvailability>();
         services.TryAddScoped<ICurrentUser, SystemCurrentUser>();
         services.TryAddScoped<IRequestInfo, SystemCurrentUser>();
         services.AddScoped<TenantConnectionInterceptor>();
