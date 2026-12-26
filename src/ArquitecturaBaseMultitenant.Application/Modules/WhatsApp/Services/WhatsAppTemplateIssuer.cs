@@ -15,10 +15,11 @@ internal sealed partial class WhatsAppTemplateIssuer(IWhatsAppTemplateOperationS
     ITenantContext tenant, TimeProvider clock, ILogger<WhatsAppTemplateIssuer> logger)
 {
     /// <summary>
-    /// Lo que tiene un alta desde que sale hacia Meta hasta que queda guardada: los 30 s del pedido y el margen para guardar. No la
-    /// corta la copia que se apaga ni la que pierde su turno.
+    /// Lo que tiene un alta desde que sale hacia Meta hasta que queda guardada: con un PDF son tres pedidos de hasta 30 s (abrir la
+    /// subida, subirlo y crear), y el margen para guardar. No la corta la copia que se apaga ni la que pierde su turno, y entra en su
+    /// reserva (<see cref="WhatsAppTemplateOperationWriter.RecoveryDelay"/>).
     /// </summary>
-    internal static readonly TimeSpan CreationTimeout = TimeSpan.FromSeconds(40);
+    internal static readonly TimeSpan CreationTimeout = TimeSpan.FromSeconds(100);
 
     internal async Task<Result> SubmitAsync(IReadOnlyList<(WhatsAppTemplateAccountRow Account, Guid Id)> requests, CancellationToken ct)
     {

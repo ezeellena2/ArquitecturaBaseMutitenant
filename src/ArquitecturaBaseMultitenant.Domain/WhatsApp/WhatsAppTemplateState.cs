@@ -99,10 +99,11 @@ public sealed class WhatsAppTemplateState : Entity
         StartedAtUtc = UpdatedAtUtc = nowUtc;
     }
 
+    /// <summary>El alta sale ahora hacia Meta. La reserva vuelve a empezar: comparar antes con lo que hay en Meta pudo gastar una parte.</summary>
     public void ConfirmSubmission(uint version, DateTime nowUtc)
     {
         SourceVersion = version;
-        SubmittedAtUtc = nowUtc;
+        SubmittedAtUtc = StartedAtUtc = nowUtc;
     }
 
     public void Release() => StartedAtUtc = null;
