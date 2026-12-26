@@ -247,7 +247,7 @@ Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../..
 
 - **Coordinación.** Resolver H01, publicar K1 en ambos repos, coordinar back y front, registrar los cortes y reunir las cuentas para I1.
 - **Back.** Implementar B3–B13 y H02–H10 con pruebas dirigidas. Usar el emulador y un solo adaptador de nube. Aislar lo propio de Azure en `scripts/deploy/proveer`. Mantener los leases, la unidad de trabajo y la privacidad de los módulos. Referir secretos solo por nombre.
-- **Front.** Regenerar tipos tras K1. Cubrir F3, F4, F6–F8 y errores de E10-H. Usar los pares de F8. Presentar solo cambios visuales nuevos.
+- **Front.** Regenerar tipos tras K1. Cubrir F3, F4 y F6–F8. Los errores de E10-H ya están. Usar los pares de F8. Presentar solo cambios visuales nuevos.
 
 ## Relación con otras etapas
 

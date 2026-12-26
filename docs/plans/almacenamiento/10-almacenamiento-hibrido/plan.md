@@ -18,7 +18,7 @@ Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a 
 |---|---|---|
 | `Tenancy.Tenant.Maintenance` | Se están moviendo sus datos | El pedido no hizo nada ni gastó su clave de idempotencia |
 | `Tenancy.Tenant.ReloadRequired` | Terminó, pero la sesión entró antes | Lo mismo. Hay que volver a entrar |
-| `Tenancy.Tenant.DataUnavailable` | Su base no responde | Nada: puede cortarse a la mitad. Repetir con la misma clave o la misma `version` no duplica |
+| `Tenancy.Tenant.DataUnavailable` | Su base no responde | Nada: puede cortarse a la mitad y el resultado queda sin confirmar. Hay que comprobarlo antes de repetir |
 
 - **Forma.** ProblemDetails con `code`, `traceId`, `organizationName` y `tenantId`, en español e inglés. Sin `Retry-After`, porque no se sabe cuánto falta. No dice dónde están los datos, y el cliente nunca indica servidor, base ni versión de ruta.
 - **Primero se autoriza.** 401, 403 y 404 responden como siempre. Recién después se mira el estado, y antes de la idempotencia, del cuerpo y de la acción. En pausa, un id propio, uno ajeno y uno inventado dan la misma respuesta. Desde otra organización, el 404 no cambia.
@@ -26,17 +26,21 @@ Rigen los requisitos previos del plan principal. H01 precede al contrato K1 y a 
 - **Una pantalla de antes tiene que recargar.** La versión de una fila es `xmin`, que cambia al importar y puede coincidir por azar. El token de empresa lleva la revisión con la que se entró (`tenant_revision`). Renovarlo la conserva y solo volver a entrar toma la nueva, así que el servidor rechaza la edición vieja aunque la versión coincida.
 - **Avisos en vivo.** La conexión abierta se cierra y la nueva recibe el error.
 - **MCP.** `tools/list` sigue. `tools/call` devuelve un resultado con `isError` y el código, después de comprobar que la credencial tiene esa herramienta.
-- **Webhook de WhatsApp.** Acepta y guarda en la central. La entrada espera sin gastar intentos y se retoma sola, con una señal por organización y por minuto. Lo que esperaba junto se aplaza en bloque, así no demora a las demás.
+- **Webhook de WhatsApp.** Acepta y guarda en la central. La entrada espera sin gastar intentos y en bloque, así no demora a las demás. Se vuelve a probar por minuto si la base no responde, porque nadie avisa cuándo vuelve, y cada quince minutos en mantenimiento, donde avisa quien lo termina. Va una señal por organización y por vuelta.
 - **Front.** Mantenimiento y «volver a entrar» usan la pantalla de organización no disponible, solo en el acceso de empresa de esa organización. Dejan pasar a otra y a Personal, y se sale recargando. Con algo sin guardar, la pantalla se queda y lo dice un aviso. Una escritura nunca se repite sola.
 - **Administración.** Por comandos con autorización propia y auditoría. K1 no agregó rutas, permisos, acciones de IA ni herramientas MCP.
 
 **Qué recibe cada tarea de K1:**
 
 - **H02.** Reemplazar `SingleDatabaseTenantAvailability` por la lectura de la asignación, con caché corta y la central como autoridad. Las organizaciones que ya existen empiezan en revisión 0: con otro número, todas las sesiones abiertas tendrían que recargar en ese despliegue. Una asignación ausente, obsoleta o incompatible es `DataUnavailable`.
-- **H04 y H05.** Una conexión operativa que falla a la mitad de un pedido tiene que salir como `DataUnavailable`. Hoy `GlobalExceptionHandler` responde `Http.ServiceUnavailable`, que queda para la central. Vale también para MCP y para Plataforma cuando entra a una organización en pausa: la compuerta mira solo el acceso de empresa.
+- **H04 y H05.**
+  - Una conexión operativa que falla a la mitad de un pedido tiene que salir como `DataUnavailable`. Hoy `GlobalExceptionHandler` responde `Http.ServiceUnavailable`, que queda para la central. Vale también para MCP y para Plataforma cuando entra a una organización en pausa: la compuerta mira solo el acceso de empresa.
+  - Lo mismo en la entrada de WhatsApp. Al fallar vuelve a mirar el estado y no el error: si la central todavía la da por disponible, gasta los ocho intentos en unos tres minutos y el mensaje se pierde.
+  - Un corte justo al confirmar no puede liberar la clave de idempotencia. Hoy `IdempotencyFilter` la libera ante cualquier 5xx y repetir crearía otro. Solo los modos durables están a salvo. En MCP pasa al revés: la clave queda tomada y quien repite recibe `Request.InProgress` hasta 24 horas.
+  - Aplazar una entrada de WhatsApp se guarda con la organización abierta y tiene que ir a la central, justo cuando la base de esa organización no responde.
 - **H06.** La compuerta corre al empezar el pedido. Lo que ya estaba adentro lo frena la barrera local. Un cliente MCP no tiene sesión: que su `version` de antes no coincida por azar se resuelve acá.
-- **H07.** El resto del trabajo de fondo sigue sin mirar el estado: cola de salida, difusiones, acciones y publicaciones de Formularios, turnos del Asistente y trabajos por reloj.
-- **H08.** Prende y apaga el mantenimiento y sube la revisión al reabrir, también al volver al origen. WhatsApp retoma solo, a más tardar al minuto. El manual cuenta el mantenimiento recién cuando exista.
+- **H07.** El resto del trabajo de fondo sigue sin mirar el estado: cola de salida, difusiones, acciones y publicaciones de Formularios, turnos del Asistente y trabajos por reloj. También la respuesta en vivo de un turno que ya había empezado (`AssistantStreamResult`), que sigue saliendo hasta terminar. Cuando una organización vuelve con miles de entradas de WhatsApp acumuladas, van antes que lo nuevo de las demás: medirlo y repartirlo.
+- **H08.** Prende y apaga el mantenimiento y sube la revisión al reabrir, también al volver al origen. Al reabrir adelanta lo que WhatsApp tiene esperando y deja su señal: sin eso sigue solo, pero puede tardar quince minutos. El manual cuenta el mantenimiento recién cuando exista.
 
 **H01 · [ampliaciones aprobadas](../../traspasos/22/spec.md#datos-).** Según el [orden aprobado](../../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22), relevar desde cada entrega local y consolidar en H01 antes de fijar persistencia. El visor (324) reutiliza la fecha disponible. Para borrar un catálogo (320), comprobar que nunca se usó, incluso si no hay referencias actuales. Incluir en el inventario la carga conversacional, resumen y recibo, la salida por plantilla, las entradas retenidas para revisión, las referencias históricas del catálogo y la copia SQL restringida por empresa. Conservar en el destino operativo el ámbito, las revisiones, las claves de efecto y los vínculos con archivos. Distinguir de la política de trabajos de Plataforma y del catálogo global de modelos. Si una escritura cruza bases, conservar la obligación local y conciliarla al otro lado.
 
