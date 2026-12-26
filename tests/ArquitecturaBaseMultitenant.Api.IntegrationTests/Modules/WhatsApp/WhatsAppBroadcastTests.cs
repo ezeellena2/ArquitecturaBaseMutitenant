@@ -984,7 +984,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         await ConsentAsync(owner, caro, "Accepted", []);
         secondBroadcastId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
 
-        async Task<bool> DispatchOnceAsync()
+        async Task<WhatsAppBroadcastStep> DispatchOnceAsync()
         {
             await using var scope = host.Services.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
@@ -995,7 +995,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
 
         var (first, second) = await hold.RaceAsync(host.Services, DispatchOnceAsync, DispatchOnceAsync, Ct);
         Assert.True(hold.SecondWaited, "La segunda copia no esperó el lock consultivo del tope de difusiones de la organización.");
-        Assert.Equal([false, true], new[] { await first, await second }.Order());
+        Assert.Equal([WhatsAppBroadcastStep.Skipped, WhatsAppBroadcastStep.Advanced], new[] { await first, await second }.Order());
 
         var secondDetail = await DetailAsync(owner, secondBroadcastId);
         Assert.Equal("Sending", Status(secondDetail));
@@ -1025,7 +1025,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         await StageDueBroadcastAsync(host, owner, anonymous, "Promo lock anterior", "promo_lock_anterior", WhatsAppAttentionJourney.NewPhone());
 
-        async Task<bool> DispatchOnceAsync()
+        async Task<WhatsAppBroadcastStep> DispatchOnceAsync()
         {
             await using var scope = host.Services.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
@@ -1051,7 +1051,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
                 ? "El envío no esperó el lock del número que toma la versión anterior."
                 : "El envío no esperó el lock del tope de la organización.");
         await holder.CommitAsync(Ct);
-        Assert.True(await dispatch);
+        Assert.Equal(WhatsAppBroadcastStep.Advanced, await dispatch);
     }
 
     /// <summary>
@@ -1320,6 +1320,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
     private static async Task RecoverAsync(WebApplicationFactory<Program> host, Guid tenantId)
     {
         var signals = SignalQueue.Of(host);
+        var own = new RecheckWhatsAppBroadcasts(tenantId, Rearm: true);
         signals.Lose();
         await using (var scope = host.Services.CreateAsyncScope())
             Assert.True((await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastTriggerService>().RequestRecoveryAsync(Ct)).IsSuccess);
@@ -1327,12 +1328,12 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal(2, signals.Pending.Count);
         Assert.Equal(signals.Pending[0].DueAt + TimeSpan.FromHours(1), signals.Pending[1].DueAt, TimeSpan.FromSeconds(30));
         for (IQueuedMessage? page = signals.Pending[0].Message; page is not null;
-             page = signals.Pending.Select(signal => signal.Message).FirstOrDefault(message => message is RecheckWhatsAppBroadcasts))
+             page = signals.Pending.Select(signal => signal.Message).FirstOrDefault(message => message is RecheckWhatsAppBroadcasts { OrganizationId: null }))
         {
-            signals.Lose(message => message is RecheckWhatsAppBroadcasts);
+            signals.Lose(message => !own.Equals(message));
             await SignalQueue.ConsumeAsync(host, page, Ct);
         }
-        signals.Lose(message => message.TenantId != tenantId);
+        signals.Lose(message => !own.Equals(message));
         await signals.DeliverAsync(host, Ct);
     }
 
@@ -1458,11 +1459,12 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
             WhatsAppBroadcastDetailRequest request, CancellationToken ct) => inner.ListRecipientsAsync(broadcastId, request, ct);
         public Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId,
             WhatsAppContactBroadcastListRequest request, CancellationToken ct) => inner.ListForContactAsync(contactId, request, ct);
-        public Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, CancellationToken ct) => inner.FindExpiredQueuedAsync(nowUtc, ct);
+        public Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct) =>
+            inner.FindExpiredQueuedAsync(nowUtc, skipped, ct);
         public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) => inner.IsStoppedAsync(id, ct);
         public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct,
             Guid? broadcastId = null) => inner.FindNextDueAsync(nowUtc, skipped, ct, broadcastId);
-        public Task<Guid?> FindNextQueuedAsync(CancellationToken ct) => inner.FindNextQueuedAsync(ct);
+        public Task<Guid?> FindNextQueuedAsync(IReadOnlyCollection<Guid> skipped, CancellationToken ct) => inner.FindNextQueuedAsync(skipped, ct);
         public Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct) => inner.ListSendingChannelsAsync(ct);
         public Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct) => inner.CountContactsSentSinceAsync(sinceUtc, ct);
         public Task<DateTime?> FindPlaceReleaseAsync(DateTime sinceUtc, int excess, CancellationToken ct) =>

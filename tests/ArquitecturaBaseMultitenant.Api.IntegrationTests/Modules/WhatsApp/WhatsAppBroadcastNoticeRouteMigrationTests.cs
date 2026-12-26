@@ -9,7 +9,7 @@ using NpgsqlTypes;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
-/// El despliegue del trabajo 12 agrega los dos avisos de difusiones, la marca de uno y la consulta del arranque. La versión anterior sigue
+/// El despliegue del trabajo 12 agrega los dos avisos de difusiones, la marca de uno, cómo reemplazarla y la consulta del arranque. La versión anterior sigue
 /// mandando los suyos y recorriendo sus difusiones, antes y después de volver atrás.
 /// </summary>
 public sealed class WhatsAppBroadcastNoticeRouteMigrationTests
@@ -62,6 +62,8 @@ public sealed class WhatsAppBroadcastNoticeRouteMigrationTests
                 Assert.True(await SendAsync(Recheck, organizationId, scope: null));
                 Assert.True(await SendAsync(Check, organizationId, organizationId));
                 Assert.Equal((true, false), (await HoldAsync(Check, organizationId), await HoldAsync(Check, organizationId)));
+                // Al recuperar la cola, la marca pasa al aviso nuevo aunque la otra no haya vencido, y de ahí en más vale esa.
+                Assert.Equal((true, false), (await HoldAsync(Check, organizationId, "replace"), await HoldAsync(Check, organizationId)));
             }
             else
             {
@@ -73,6 +75,8 @@ public sealed class WhatsAppBroadcastNoticeRouteMigrationTests
                 }
                 Assert.Contains("Invalid turn scope", (await Assert.ThrowsAsync<PostgresException>(() => HoldAsync(Check, organizationId))).MessageText,
                     StringComparison.Ordinal);
+                Assert.Contains("Invalid turn duration", (await Assert.ThrowsAsync<PostgresException>(
+                    () => HoldAsync(PreviousTurn, organizationId, "replace"))).MessageText, StringComparison.Ordinal);
             }
 
             await Assert.ThrowsAsync<PostgresException>(() => SendAsync(Recheck, organizationId, organizationId));
@@ -103,8 +107,8 @@ public sealed class WhatsAppBroadcastNoticeRouteMigrationTests
             SELECT messaging.route_message('whatsapp', $1, $2, convert_to(jsonb_build_object('TenantId', $2)::text, 'UTF8'), interval '0')
             """, contract, scope);
 
-        Task<bool> HoldAsync(string contract, Guid organizationId) => RunAsync(organizationId, """
-            SELECT messaging.hold_turn('whatsapp', $1, $2, 0, gen_random_uuid(), 'enqueue', interval '0', interval '30 minutes')
+        Task<bool> HoldAsync(string contract, Guid organizationId, string operation = "enqueue") => RunAsync(organizationId, $"""
+            SELECT messaging.hold_turn('whatsapp', $1, $2, 0, gen_random_uuid(), '{operation}', interval '0', interval '30 minutes')
             """, contract, organizationId);
 
         async Task<bool> RunAsync(Guid? caller, string sql, string contract, Guid? scope)

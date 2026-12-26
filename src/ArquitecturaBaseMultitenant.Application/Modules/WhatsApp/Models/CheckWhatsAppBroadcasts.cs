@@ -9,8 +9,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 /// </summary>
 /// <param name="TenantId">La organización.</param>
 /// <param name="TurnId">Su marca del turno.</param>
+/// <param name="LimitFailures">
+/// Cuántas revisiones seguidas Meta no dijo el tope de algún número. Viaja en la que se deja para volver a probar: vale entre copias y reinicios,
+/// y la de un cambio, que la reemplaza, empieza de cero.
+/// </param>
 /// <param name="Rearm">
 /// Primero vuelve a dejar los avisos con fecha, el inicio y el cierre de cada una, y después pide la revisión. Va sin marca: una revisión que ya
 /// esperaba no los deja.
 /// </param>
-public sealed record CheckWhatsAppBroadcasts(Guid? TenantId, Guid? TurnId = null, bool Rearm = false) : IOrganizationTurnMessage;
+public sealed record CheckWhatsAppBroadcasts(Guid? TenantId, Guid? TurnId = null, int LimitFailures = 0, bool Rearm = false)
+    : IOrganizationTurnMessage;

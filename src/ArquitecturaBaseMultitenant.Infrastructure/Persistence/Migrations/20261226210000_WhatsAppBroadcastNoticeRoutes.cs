@@ -6,14 +6,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Los dos avisos con los que avanzan las difusiones sin el recorrido de cada cinco minutos (trabajo 12): el que mira todas las de una
-    /// organización, que además usa la marca del turno para no juntarse, y el de Plataforma, que va siempre sin organización. Entra antes que el
-    /// código que los manda, y conserva la firma, los permisos y los demás contratos para las dos versiones. Volver atrás no espera a que se
-    /// consuman: lo pendiente está en las difusiones, y la versión anterior las recorre por reloj.
+    /// organización, que además usa la marca del turno para no juntarse, y el de Plataforma, que va siempre sin organización. La marca suma cómo
+    /// reemplazar a un turno que se pudo perder con la suya puesta. Entra antes que el código que los manda, y conserva la firma, los permisos y
+    /// los demás contratos para las dos versiones. Volver atrás no espera a que se consuman: lo pendiente está en las difusiones, y la versión
+    /// anterior las recorre por reloj.
     /// </summary>
     public partial class WhatsAppBroadcastNoticeRoutes : Migration
     {
         private const string Check = ",'whatsapp.check-broadcasts'";
         private const string Recheck = ",'whatsapp.recheck-broadcasts'";
+        private const string Replace = ",'replace'";
+        private const string OrReplace = " OR operation='replace'";
 
         private const string UntilWhatsApp = "CREATE OR REPLACE FUNCTION messaging.route_message(family_name text, identity_name text, scope_id uuid, body bytea, delay interval) " +
             "RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$ " +
@@ -64,7 +67,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             "      WHEN 'forms' THEN identity_name='forms.execute-action' " +
             "      WHEN 'whatsapp' THEN identity_name IN ('whatsapp.download-chat-media','whatsapp.copy-form-action-notices'";
 
-        private const string UntilTurnEnd = ") " +
+        private const string UntilTurnOperations = ") " +
             "      WHEN 'whatsappassistant' THEN identity_name='whatsapp.run-assistant-turns' " +
             "      WHEN 'whatsapptranscription' THEN identity_name='whatsapp.transcribe-chat-audios' " +
             "      ELSE false END) " +
@@ -76,13 +79,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             "    DELETE FROM dispatch.turn_reservations WHERE contract=identity_name AND tenant_key=key_id AND lane=lane_id AND turn_id=token; " +
             "    RETURN FOUND; " +
             "  END IF; " +
-            "  IF operation IS NULL OR operation NOT IN ('enqueue','consume') OR delay IS NULL OR delay<interval '0' OR ttl IS NULL OR ttl<=delay " +
+            "  IF operation IS NULL OR operation NOT IN ('enqueue','consume'";
+
+        private const string UntilTurnWinner = ") OR delay IS NULL OR delay<interval '0' OR ttl IS NULL OR ttl<=delay " +
             "  THEN RAISE EXCEPTION 'Invalid turn duration'; END IF; " +
             "  instant := clock_timestamp(); " +
             "  INSERT INTO dispatch.turn_reservations AS m(contract,tenant_key,lane,turn_id,due_at,expires_at) " +
             "    VALUES(identity_name,key_id,lane_id,token,instant+delay,instant+ttl) " +
             "    ON CONFLICT(contract,tenant_key,lane) DO UPDATE SET turn_id=excluded.turn_id,due_at=excluded.due_at,expires_at=excluded.expires_at " +
-            "    WHERE m.turn_id=token OR m.expires_at<=clock_timestamp() OR (operation='enqueue' AND m.due_at>excluded.due_at); " +
+            "    WHERE m.turn_id=token OR m.expires_at<=clock_timestamp() OR (operation='enqueue' AND m.due_at>excluded.due_at)";
+
+        private const string UntilTurnEnd = "; " +
             "  RETURN FOUND; " +
             "END $$;";
 
@@ -91,7 +98,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
             migrationBuilder.Sql(UntilWhatsApp + Check + Recheck + UntilPlatform + Recheck + UntilTheEnd);
-            migrationBuilder.Sql(UntilTurnContracts + Check + UntilTurnEnd);
+            migrationBuilder.Sql(UntilTurnContracts + Check + UntilTurnOperations + Replace + UntilTurnWinner + OrReplace + UntilTurnEnd);
         }
 
         /// <inheritdoc />
@@ -99,7 +106,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
             migrationBuilder.Sql(UntilWhatsApp + UntilPlatform + UntilTheEnd);
-            migrationBuilder.Sql(UntilTurnContracts + UntilTurnEnd);
+            migrationBuilder.Sql(UntilTurnContracts + UntilTurnOperations + UntilTurnWinner + UntilTurnEnd);
         }
     }
 }

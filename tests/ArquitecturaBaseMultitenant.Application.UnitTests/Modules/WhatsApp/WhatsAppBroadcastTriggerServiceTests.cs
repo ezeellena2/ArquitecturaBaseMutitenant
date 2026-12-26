@@ -12,7 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 
 /// <summary>
-/// El consumidor de los avisos de las difusiones (trabajo 12): reparte de a cien organizaciones, cada una en su alcance, trabaja un tramo por
+/// El consumidor de los avisos de las difusiones (trabajo 12): reparte de a cien organizaciones, cada una con su señal, trabaja un tramo por
 /// aviso y, si queda más, sigue otro al final de la cola. Lo que falla vuelve a la cola en vez de darse por hecho.
 /// </summary>
 public sealed class WhatsAppBroadcastTriggerServiceTests
@@ -30,46 +30,41 @@ public sealed class WhatsAppBroadcastTriggerServiceTests
         Assert.True((await world.Consumer().RequestRecoveryAsync(Ct)).IsSuccess);
 
         Assert.Equal([(new RecheckWhatsAppBroadcasts(), null), (new RecheckWhatsAppBroadcasts(), TimeSpan.FromHours(1))], world.Sent);
-        Assert.Empty(world.Woken);
     }
 
     [Fact]
-    public async Task The_platform_shares_by_pages_and_every_organization_gets_its_signal_inside_its_own_scope()
+    public async Task The_platform_shares_by_pages_and_every_organization_gets_its_own_signal()
     {
         var world = new World();
-        IQueuedMessage? next = new RecheckWhatsAppBroadcasts();
-        for (var page = 1; next is RecheckWhatsAppBroadcasts message; page++)
+        var signals = new List<RecheckWhatsAppBroadcasts>();
+        for (var page = new RecheckWhatsAppBroadcasts(); page is not null; page = Rechecks().SingleOrDefault(signal => signal.OrganizationId is null))
         {
             world.Sent.Clear();
-            Assert.True((await world.Consumer().ConsumeAsync(message, Ct)).IsSuccess);
-            Assert.Equal(Math.Min(page * 100, Open.Length), world.Woken.Count);
-            next = world.Sent.SingleOrDefault().Message;
+            Assert.True((await world.Consumer().ConsumeAsync(page, Ct)).IsSuccess);
+            Assert.InRange(world.Sent.Count, 1, 101);
+            signals.AddRange(Rechecks().Where(signal => signal.OrganizationId is not null));
         }
 
-        // Todas una vez, y vuelven a dejar el inicio y el cierre de sus difusiones.
-        Assert.Equal(Open.Select(id => (id, true)), world.Woken);
+        Assert.Equal(Open.Select(id => new RecheckWhatsAppBroadcasts(id, Rearm: true)), signals);
+
+        IEnumerable<RecheckWhatsAppBroadcasts> Rechecks() => world.Sent.Select(sent => sent.Message).OfType<RecheckWhatsAppBroadcasts>();
     }
 
-    [Fact]
-    public async Task A_change_in_one_organization_only_reviews_that_one()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_signal_of_an_organization_leaves_its_review_inside_its_own_scope(bool rearm)
     {
         var world = new World();
 
-        Assert.True((await world.Consumer().ConsumeAsync(new RecheckWhatsAppBroadcasts(Open[7]), Ct)).IsSuccess);
+        Assert.True((await world.Consumer().ConsumeAsync(new RecheckWhatsAppBroadcasts(Open[7], rearm), Ct)).IsSuccess);
 
-        Assert.Equal([(Open[7], false)], world.Woken);
-        Assert.Empty(world.Sent);
-    }
-
-    [Fact]
-    public async Task An_organization_that_cannot_be_woken_sends_the_page_back_to_the_queue_with_the_next_one_already_safe()
-    {
-        var world = new World { Unreachable = Open[3] };
-
-        var shared = await world.Consumer().ConsumeAsync(new RecheckWhatsAppBroadcasts(), Ct);
-
-        Assert.Equal(Recoverable, shared.Error);
-        Assert.Equal([(new RecheckWhatsAppBroadcasts(After: Open[99]), null)], world.Sent);
+        // Para volver a dejar los avisos con fecha va sin marca: una revisión que ya esperaba no los deja.
+        (IQueuedMessage, TimeSpan?)[] sent = rearm ? [(new CheckWhatsAppBroadcasts(Open[7], Rearm: true), null)] : [];
+        (CheckWhatsAppBroadcasts, TimeSpan)[] turns = rearm ? [] : [(new CheckWhatsAppBroadcasts(Open[7], Guid.Empty), TimeSpan.Zero)];
+        Assert.Equal(sent, world.Sent);
+        Assert.Equal(turns, world.Turns);
+        Assert.Null(world.Tenant.TenantId);
     }
 
     [Theory]
@@ -91,14 +86,41 @@ public sealed class WhatsAppBroadcastTriggerServiceTests
     public async Task A_long_broadcast_works_a_stretch_and_continues_at_the_end_of_the_queue(int secondsEach, int withdrawn, int dispatched)
     {
         var world = new World { Works = true, Each = TimeSpan.FromSeconds(secondsEach) };
-        var start = new TriggerWhatsAppBroadcast(Open[0], Guid.CreateVersion7(), 4, LimitFailures: 2);
+        var start = new TriggerWhatsAppBroadcast(Open[0], Guid.CreateVersion7(), 4);
 
         world.Tenant.TenantId = Open[0];
         Assert.True((await world.Consumer().ConsumeAsync(start, Ct)).IsSuccess);
 
         Assert.Equal((withdrawn, dispatched), (world.Withdrawn, world.Dispatched));
-        // La cuenta de las veces que Meta no dijo su tope vuelve a cero: esta vez avanzó.
-        Assert.Equal(start with { LimitFailures = 0 }, Assert.Single(world.Sent).Message);
+        Assert.Equal(start, Assert.Single(world.Sent).Message);
+    }
+
+    /// <summary>
+    /// Meta no contesta y cada pregunta tarda: mirar las que esperan no es avanzar, así que no se vuelve enseguida. El aviso para más tarde ya lo
+    /// dejó el paso que las miró.
+    /// </summary>
+    [Fact]
+    public async Task A_review_that_only_finds_broadcasts_that_wait_does_not_come_back_at_once()
+    {
+        var world = new World { Skips = 30, Each = TimeSpan.FromSeconds(1) };
+
+        Assert.True((await world.Consumer().ConsumeAsync(new CheckWhatsAppBroadcasts(Open[0], Guid.NewGuid()), Ct)).IsSuccess);
+
+        Assert.Equal((1, 31), (world.Withdrawn, world.Dispatched));
+        Assert.Empty(world.Sent);
+        Assert.Empty(world.Turns);
+    }
+
+    [Fact]
+    public async Task The_rest_of_a_long_review_keeps_the_count_of_the_times_meta_did_not_answer()
+    {
+        var world = new World { Works = true };
+        world.Tenant.TenantId = Open[0];
+
+        Assert.True((await world.Consumer().ConsumeAsync(new CheckWhatsAppBroadcasts(Open[0], Guid.NewGuid(), LimitFailures: 2), Ct)).IsSuccess);
+
+        Assert.Equal((new CheckWhatsAppBroadcasts(Open[0], Guid.Empty, LimitFailures: 2), TimeSpan.Zero), Assert.Single(world.Turns));
+        Assert.All(world.Failures, failures => Assert.Equal(2, failures));
     }
 
     [Fact]
@@ -133,11 +155,13 @@ public sealed class WhatsAppBroadcastTriggerServiceTests
 
         public FakeTenantContext Tenant { get; } = new();
         public List<(IQueuedMessage Message, TimeSpan? Delay)> Sent { get; } = [];
-        public List<(Guid Id, bool Rearm)> Woken { get; } = [];
+        public List<(CheckWhatsAppBroadcasts Review, TimeSpan Delay)> Turns { get; } = [];
+        public List<int> Failures { get; } = [];
         public bool Current { get; init; } = true;
         public bool Works { get; init; }
         public TimeSpan Each { get; init; }
-        public Guid? Unreachable { get; init; }
+        /// <summary>Cuántas mira sin nada para hacer antes de terminar.</summary>
+        public int Skips { get; init; }
         public string? Failing { get; init; }
         public int Withdrawn { get; private set; }
         public int Dispatched { get; private set; }
@@ -155,21 +179,29 @@ public sealed class WhatsAppBroadcastTriggerServiceTests
             return new(
                 InterfaceStub.Of<IWhatsAppBroadcastDispatchService>(new()
                 {
-                    [nameof(IWhatsAppBroadcastDispatchService.RequestReviewAsync)] = args => Task.FromResult(Wake((bool)args[0]!)),
                     [nameof(IWhatsAppBroadcastDispatchService.StartReviewAsync)] = _ => Task.FromResult(
-                        Step(nameof(IWhatsAppBroadcastDispatchService.StartReviewAsync), Current)),
+                        Failing == nameof(IWhatsAppBroadcastDispatchService.StartReviewAsync) ? Result.Failure<bool>(Recoverable) : Result.Success(Current)),
                     [nameof(IWhatsAppBroadcastDispatchService.PauseNextAsync)] = _ =>
                     {
                         Withdrawn++;
-                        return Task.FromResult(Step(nameof(IWhatsAppBroadcastDispatchService.PauseNextAsync), Works));
+                        return Task.FromResult(Step(nameof(IWhatsAppBroadcastDispatchService.PauseNextAsync), skips: 0, Withdrawn));
                     },
-                    [nameof(IWhatsAppBroadcastDispatchService.DispatchNextAsync)] = _ =>
+                    [nameof(IWhatsAppBroadcastDispatchService.DispatchNextAsync)] = args =>
                     {
                         Dispatched++;
-                        return Task.FromResult(Step(nameof(IWhatsAppBroadcastDispatchService.DispatchNextAsync), Works));
+                        Failures.Add((int)args[2]!);
+                        return Task.FromResult(Step(nameof(IWhatsAppBroadcastDispatchService.DispatchNextAsync), Skips, Dispatched));
                     },
                 }),
-                new WhatsAppBroadcastTriggerIssuer(Tenant, queue, InterfaceStub.Of<IOrganizationTurnQueue>([]), _clock),
+                new WhatsAppBroadcastTriggerIssuer(Tenant, queue, InterfaceStub.Of<IOrganizationTurnQueue>(new()
+                {
+                    [nameof(IOrganizationTurnQueue.TrySendAsync)] = args =>
+                    {
+                        var review = ((Func<Guid, CheckWhatsAppBroadcasts>)args[0]!)(Guid.Empty);
+                        Turns.Add((review, (TimeSpan)args[1]!));
+                        return Task.FromResult<CheckWhatsAppBroadcasts?>(review);
+                    },
+                }), _clock),
                 InterfaceStub.Of<IWhatsAppBroadcastReader>([]),
                 InterfaceStub.Of<IWhatsAppChannelReader>(new()
                 {
@@ -180,17 +212,11 @@ public sealed class WhatsAppBroadcastTriggerServiceTests
                 queue, new FakeUnitOfWork(), _clock, NullLogger<WhatsAppBroadcastTriggerService>.Instance);
         }
 
-        private Result Wake(bool rearm)
-        {
-            if (Tenant.RequiredTenantId == Unreachable) return Result.Failure(Recoverable);
-            Woken.Add((Tenant.RequiredTenantId, rearm));
-            return Result.Success();
-        }
-
-        private Result<bool> Step(string name, bool more)
+        private Result<WhatsAppBroadcastStep> Step(string name, int skips, int call)
         {
             _clock.Advance(Each);
-            return Failing == name ? Result.Failure<bool>(Recoverable) : Result.Success(more);
+            if (Failing == name) return Result.Failure<WhatsAppBroadcastStep>(Recoverable);
+            return Works ? WhatsAppBroadcastStep.Advanced : call <= skips ? WhatsAppBroadcastStep.Skipped : WhatsAppBroadcastStep.Idle;
         }
     }
 

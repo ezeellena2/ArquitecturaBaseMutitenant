@@ -18,7 +18,7 @@ public interface IWhatsAppBroadcastReader
     /// <summary>Las difusiones que le salieron a un contacto, la más nueva primero.</summary>
     Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId, WhatsAppContactBroadcastListRequest request, CancellationToken ct);
     /// <summary>La primera revisión vencida con salidas sin reserva que aún requieren retiro o conciliación.</summary>
-    Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, CancellationToken ct);
+    Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct);
     /// <summary>Si la difusión está en pausa o cancelada: lo que dejó en la cola no sale (la cola lo mira al mandarlo).</summary>
     Task<bool> IsStoppedAsync(Guid id, CancellationToken ct);
     /// <summary>
@@ -28,7 +28,7 @@ public interface IWhatsAppBroadcastReader
     Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct,
         Guid? broadcastId = null);
     /// <summary>Una difusión con algún mensaje que sigue en la cola sin reservar, o null.</summary>
-    Task<Guid?> FindNextQueuedAsync(CancellationToken ct);
+    Task<Guid?> FindNextQueuedAsync(IReadOnlyCollection<Guid> skipped, CancellationToken ct);
     /// <summary>
     /// Las difusiones con algún mensaje que sigue en la cola sin reservar, por id, con lo que decide si hay que sacarlo. Con
     /// <paramref name="onlyStopped"/>, solo las pausadas o canceladas y las que tienen algo retenido por su número.

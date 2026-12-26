@@ -124,7 +124,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             requiresKeyRing: true,
             queue: "whatsapp",
             executionTimeout: BroadcastTimeout,
-            fairness: QueuedMessageFairness.Bounded("Una señal para el inicio y otra para el cierre de cada difusión, y una cada cinco minutos, hasta dos, si Meta no dice su tope; los envíos salen por el outbox, que reparte por organización."))
+            fairness: QueuedMessageFairness.Bounded("Una señal para el inicio y otra para el cierre de cada difusión, y una cada veinte tandas mientras le quede por mandar; los envíos salen por el outbox, que reparte por organización."))
             // Repetirla no repite un envío: cada tanda pasa sus destinatarios de pendientes a encolados junto con sus mensajes.
             with { IsDrainSignal = true, RetriesFailures = true },
         QueuedMessageDefinition.For<CheckWhatsAppBroadcasts>(
@@ -141,7 +141,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             requiresKeyRing: true,
             runsAsPlatform: true,
             queue: "whatsapp",
-            fairness: QueuedMessageFairness.Bounded("Una por cambio del módulo, de la organización, de un número o de una plantilla. Al arrancar una copia, a la hora y al acortar la vigencia, una cada cien organizaciones con difusiones abiertas."))
+            fairness: QueuedMessageFairness.Bounded("Una por cambio del módulo, de la organización, de un número o de una plantilla. Al arrancar una copia, a la hora y al acortar la vigencia, una por organización con difusiones abiertas."))
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",

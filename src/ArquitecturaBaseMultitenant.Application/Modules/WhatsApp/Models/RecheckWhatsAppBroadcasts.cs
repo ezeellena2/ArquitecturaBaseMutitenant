@@ -8,6 +8,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 /// abierta: al arrancar una copia, al volver RabbitMQ y cuando Plataforma acorta la vigencia.
 /// </summary>
 /// <param name="OrganizationId">La organización, o null para repartir.</param>
+/// <param name="Rearm">Que la organización vuelva a dejar también el inicio y el cierre de cada una, por si se perdieron.</param>
 /// <param name="After">La última organización de la página anterior.</param>
 /// <param name="TenantId">Siempre null: corre como Plataforma.</param>
-public sealed record RecheckWhatsAppBroadcasts(Guid? OrganizationId = null, Guid? After = null, Guid? TenantId = null) : IQueuedMessage;
+public sealed record RecheckWhatsAppBroadcasts(Guid? OrganizationId = null, bool Rearm = false, Guid? After = null, Guid? TenantId = null)
+    : IQueuedMessage;

@@ -135,16 +135,16 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         Assert.Empty(started.EnteredTenants);
         Assert.Empty(started.Commands);
 
-        // La que reparte descubre con una sola consulta y les deja su aviso a las que tienen algo abierto, sin leer sus difusiones. Con ese aviso
-        // cada una vuelve a dejar el inicio y el cierre de las suyas, y no manda nada.
+        // La que reparte descubre con una sola consulta y deja una señal para cada una de las que tienen algo abierto, sin entrar en ninguna. Con
+        // la suya, cada organización vuelve a dejar el inicio y el cierre de sus difusiones, y no manda nada.
         string[] open = [.. organizations.Where(org => org != finished).Select(org => org.TenantId.ToString()).Order(StringComparer.Ordinal)];
         probe.Arm();
         await SignalQueue.ConsumeAsync(host, new RecheckWhatsAppBroadcasts(), Ct);
         var shared = probe.Disarm();
-        Assert.Equal(open, shared.EnteredTenants.Select(id => id.ToString()).Order(StringComparer.Ordinal));
+        Assert.Empty(shared.EnteredTenants);
         Assert.Single(shared.Commands, sql => sql.Contains("list_whatsapp_organizations_with_open_broadcasts", StringComparison.Ordinal));
         Assert.DoesNotContain(shared.Commands, sql => sql.Contains("WhatsAppBroadcast", StringComparison.Ordinal));
-        signals.Lose(message => message is RecheckWhatsAppBroadcasts);
+        signals.Lose(message => message is RecheckWhatsAppBroadcasts { OrganizationId: null });
         probe.Arm();
         await signals.DeliverAsync(host, Ct);
         Assert.Equal(open, probe.Disarm().EnteredTenants.Select(id => id.ToString()).Order(StringComparer.Ordinal));

@@ -75,7 +75,7 @@ public sealed class WhatsAppBroadcastPacingTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
             using (tenantScope.Enter(stdTenantId))
-                Assert.True((await dispatch.DispatchNextAsync(Ct)).Value);
+                Assert.Equal(WhatsAppBroadcastStep.Advanced, (await dispatch.DispatchNextAsync(Ct)).Value);
 
             var stdScheduled = await db.OutboxMessages.AsNoTracking()
                 .Where(m => m.TenantId == stdTenantId && m.Channel == "whatsapp" && m.Priority == OutboxPriority.Notice)
@@ -102,7 +102,7 @@ public sealed class WhatsAppBroadcastPacingTests
             // Una segunda difusión del mismo número retoma la cola en second2 (llevaba 10) antes de pasar a second3.
             await AddBroadcastAsync(scope.ServiceProvider, stdTenantId, customerCount: 85, nowUtc);
             using (tenantScope.Enter(stdTenantId))
-                Assert.True((await dispatch.DispatchNextAsync(Ct)).Value);
+                Assert.Equal(WhatsAppBroadcastStep.Advanced, (await dispatch.DispatchNextAsync(Ct)).Value);
 
             var afterSecond = await db.OutboxMessages.AsNoTracking()
                 .Where(m => m.TenantId == stdTenantId && m.Channel == "whatsapp" && m.Priority == OutboxPriority.Notice)
@@ -121,7 +121,7 @@ public sealed class WhatsAppBroadcastPacingTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
             using (tenantScope.Enter(coexTenantId))
-                Assert.True((await dispatch.DispatchNextAsync(Ct)).Value);
+                Assert.Equal(WhatsAppBroadcastStep.Advanced, (await dispatch.DispatchNextAsync(Ct)).Value);
 
             var coexScheduled = await db.OutboxMessages.AsNoTracking()
                 .Where(m => m.TenantId == coexTenantId && m.Channel == "whatsapp" && m.Priority == OutboxPriority.Notice)

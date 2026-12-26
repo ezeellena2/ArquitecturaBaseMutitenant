@@ -4,12 +4,14 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -156,15 +158,7 @@ public sealed partial class WhatsAppBroadcastTests
         var broadcast = await app.AddAsync(tenantId, contacts: 2);
         await app.AdvanceAsync(TimeSpan.FromMinutes(1));
 
-        await app.OnPlatformAsync(async (services, ct) =>
-        {
-            var account = await QuotaHost.AccountAsync(services, number);
-            var state = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppTemplateState>().AsNoTracking()
-                .SingleAsync(value => value.WabaId == account, ct);
-            await services.GetRequiredService<WhatsAppTemplateStateWriter>().ApplyAsync(account, [new WhatsAppMetaTemplate(state.MetaTemplateId,
-                state.MetaName, state.MetaLanguage, WhatsAppTemplateStatus.Rejected, null, "ABUSIVE_CONTENT")
-            { OccurredAtUtc = app.Clock.GetUtcNow().UtcDateTime }], null, ct);
-        });
+        await app.RejectTemplateAsync(tenantId, number, broadcast);
         await app.SignalsAsync();
 
         Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Failed, Sent"), await app.StateAsync(tenantId, broadcast));
@@ -172,13 +166,34 @@ public sealed partial class WhatsAppBroadcastTests
     }
 
     /// <summary>
-    /// Mientras Meta no dice el tope, se lo vuelve a preguntar cada cinco minutos, y a la tercera vez seguida la difusión queda en pausa. La
-    /// cuenta va con el aviso: vale aunque cada vez conteste otra copia, y una respuesta en el medio la vuelve a cero.
+    /// Dos difusiones esperan el cupo y Meta rechaza la plantilla de la más nueva. La de adelante sigue esperando, y esa termina en el momento con el
+    /// motivo, sin quedar tapada.
     /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Meta_without_a_limit_is_asked_three_times_five_minutes_apart_whichever_copy_asks(bool answersInTheMiddle)
+    [Fact]
+    public async Task A_change_reaches_the_broadcast_that_waits_behind_an_older_one()
+    {
+        await using var app = await QuotaHost.StartAsync(limit: 1);
+        var (tenantId, number) = await app.OrganizationAsync();
+        var older = await app.AddAsync(tenantId, contacts: 2);
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+        var newer = await app.AddAsync(tenantId, contacts: 1);
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+
+        await app.RejectTemplateAsync(tenantId, number, newer);
+        await app.SignalsAsync();
+
+        Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Failed"), await app.StateAsync(tenantId, newer));
+        Assert.Equal((WhatsAppBroadcastStatus.Sending, null, "Pending, Sent"), await app.StateAsync(tenantId, older));
+        // La que espera sigue teniendo su aviso.
+        Assert.InRange((await app.ReviewAsync(tenantId)).DueAt - app.Clock.GetUtcNow(), TimeSpan.FromMinutes(1), TimeSpan.FromHours(1));
+    }
+
+    /// <summary>
+    /// Mientras Meta no dice el tope, se lo vuelve a preguntar cada cinco minutos, y a la tercera vez seguida la difusión queda en pausa. La
+    /// cuenta va con el aviso: vale aunque cada vez pregunte otra copia.
+    /// </summary>
+    [Fact]
+    public async Task Meta_without_a_limit_is_asked_three_times_five_minutes_apart_whichever_copy_asks()
     {
         await using var app = await QuotaHost.StartAsync(limit: 1);
         var (tenantId, number) = await app.OrganizationAsync();
@@ -190,17 +205,94 @@ public sealed partial class WhatsAppBroadcastTests
 
         // La tercera la hace una copia que arrancó recién: no recuerda nada.
         await using var copy = app.Host.WithWebHostBuilder(_ => { });
-        var retry = Assert.Single(app.Signals.Pending, signal => signal.Message is TriggerWhatsAppBroadcast { Closing: false });
+        var retry = await app.ReviewAsync(tenantId);
         Assert.Equal(app.Clock.GetUtcNow() + TimeSpan.FromMinutes(5), retry.DueAt, TimeSpan.FromSeconds(15));
-        if (answersInTheMiddle) app.Limits.Failure = null;
         await SignalQueue.ConsumeAsync(copy, retry.Message, Ct);
 
-        // Si contesta, sale uno y vuelve a preguntar para saber si entra otro.
-        Assert.Equal(answersInTheMiddle ? 4 : 3, app.Limits.Asked.Count);
-        Assert.Equal(answersInTheMiddle
-                ? (WhatsAppBroadcastStatus.Sending, null, "Pending, Queued")
-                : (WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.ChannelUnavailable, "Pending, Pending"),
+        Assert.Equal(3, app.Limits.Asked.Count);
+        Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.ChannelUnavailable, "Pending, Pending"),
             await app.StateAsync(tenantId, broadcast));
+    }
+
+    /// <summary>
+    /// Tres veces seguidas son seguidas: si Meta contesta en el medio, la cuenta empieza de nuevo. Acá contesta con el cupo lleno, así que la
+    /// difusión sigue esperando y se le vuelve a preguntar una hora después.
+    /// </summary>
+    [Fact]
+    public async Task An_answer_from_meta_in_the_middle_starts_the_count_again()
+    {
+        await using var app = await QuotaHost.StartAsync(limit: 1);
+        var (tenantId, number) = await app.OrganizationAsync();
+        await app.AddAsync(tenantId, contacts: 1);
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+        var broadcast = await app.AddAsync(tenantId, contacts: 1);
+        var failure = WhatsAppErrors.NumberMetaRejected("100");
+        app.Limits.Failure = failure;
+        await app.AdvanceAsync(TimeSpan.FromMinutes(6));
+        Assert.Equal(2, ((CheckWhatsAppBroadcasts)(await app.ReviewAsync(tenantId)).Message).LimitFailures);
+
+        app.Limits.Failure = null;
+        await app.OnPlatformAsync(async (services, ct) => await services.GetRequiredService<WhatsAppChannelUsageWriter>()
+            .ApplyAccountAndQualityUpdatesAsync([], [new WhatsAppWebhookQualityUpdate(await QuotaHost.AccountAsync(services, number), number, null, null, null,
+                app.Clock.GetUtcNow().UtcDateTime)], ct));
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+        app.Limits.Failure = failure;
+
+        // A la hora vuelve a fallar dos veces, y con las dos de antes serían cuatro.
+        await app.AdvanceAsync(TimeSpan.FromMinutes(66));
+        Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending"), await app.StateAsync(tenantId, broadcast));
+        await app.AdvanceAsync(TimeSpan.FromMinutes(5));
+        Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.ChannelUnavailable, "Pending"), await app.StateAsync(tenantId, broadcast));
+    }
+
+    /// <summary>
+    /// Meta caída con tres difusiones por salir, y cada pregunta tarda cuarenta segundos. Cada revisión pregunta una sola vez por el número, no una
+    /// por difusión, y no vuelve hasta los cinco minutos: a la tercera quedan las tres en pausa.
+    /// </summary>
+    [Fact]
+    public async Task Meta_down_with_several_broadcasts_is_asked_once_per_review_and_the_reviews_do_not_pile_up()
+    {
+        await using var app = await QuotaHost.StartAsync(limit: 10);
+        var (tenantId, _) = await app.OrganizationAsync();
+        app.Limits.Failure = WhatsAppErrors.NumberMetaRejected("timeout");
+        app.Limits.Takes = () => app.Clock.Advance(TimeSpan.FromSeconds(40));
+        var broadcasts = new List<Guid>();
+        for (var index = 0; index < 3; index++) broadcasts.Add(await app.AddAsync(tenantId, contacts: 1));
+
+        // Una por cada inicio, que llegaron juntos, y un solo aviso para volver a probar.
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+        Assert.Equal(3, app.Limits.Asked.Count);
+        Assert.Equal(1, ((CheckWhatsAppBroadcasts)(await app.ReviewAsync(tenantId)).Message).LimitFailures);
+
+        await app.AdvanceAsync(TimeSpan.FromMinutes(20));
+        Assert.Equal(5, app.Limits.Asked.Count);
+        foreach (var broadcast in broadcasts)
+            Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.ChannelUnavailable, "Pending"), await app.StateAsync(tenantId, broadcast));
+        app.AssertOnlyClosings();
+    }
+
+    /// <summary>El registro dice que se pausó porque Meta no contesta solo si fue por eso: otra copia la pudo pausar mientras se le preguntaba.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_log_blames_meta_only_for_the_broadcast_it_paused(bool pausedMeanwhile)
+    {
+        var logs = new CapturedLogs();
+        await using var app = await QuotaHost.StartAsync(() => 1, builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ILoggerProvider>(logs)));
+        var (tenantId, _) = await app.OrganizationAsync();
+        app.Limits.Failure = WhatsAppErrors.NumberMetaRejected("100");
+        var broadcast = await app.AddAsync(tenantId, contacts: 1);
+        await app.AdvanceAsync(TimeSpan.FromMinutes(6));
+
+        if (pausedMeanwhile) app.Limits.Meanwhile = () => PauseAsync(app.Host, tenantId, broadcast);
+        await app.AdvanceAsync(TimeSpan.FromMinutes(6));
+
+        Assert.Equal((WhatsAppBroadcastStatus.Paused, pausedMeanwhile
+            ? WhatsAppBroadcastPauseReason.ChannelReconnectRequired : WhatsAppBroadcastPauseReason.ChannelUnavailable, "Pending"),
+            await app.StateAsync(tenantId, broadcast));
+        Assert.Equal(pausedMeanwhile ? 0 : 1, logs.Records.Count(record => record.Level == LogLevel.Warning
+            && record.Text.Contains("messaging limit", StringComparison.Ordinal)));
     }
 
     /// <summary>
@@ -248,14 +340,15 @@ public sealed partial class WhatsAppBroadcastTests
         await using var scope = app.Host.Services.CreateAsyncScope();
         using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
         var dispatch = scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastDispatchService>();
-        Assert.True((await dispatch.RequestReviewAsync(rearm: false, Ct)).IsSuccess);
+        var reviews = scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastTriggerService>();
+        Assert.True((await reviews.RequestReviewAsync(Ct)).IsSuccess);
         var current = (CheckWhatsAppBroadcasts)(await app.ReviewAsync(tenantId)).Message;
         Assert.NotEqual(waiting, current);
 
         Assert.False((await dispatch.StartReviewAsync(waiting, Ct)).Value);
         Assert.True((await dispatch.StartReviewAsync(current, Ct)).Value);
         Assert.True((await dispatch.StartReviewAsync(current, Ct)).Value);
-        Assert.True((await dispatch.RequestReviewAsync(rearm: false, Ct)).IsSuccess);
+        Assert.True((await reviews.RequestReviewAsync(Ct)).IsSuccess);
         Assert.NotEqual(current, (await app.ReviewAsync(tenantId)).Message);
         Assert.False((await dispatch.StartReviewAsync(current, Ct)).Value);
     }
@@ -312,6 +405,37 @@ public sealed partial class WhatsAppBroadcastTests
     }
 
     /// <summary>
+    /// Una copia tenía tomados los envíos de dos difusiones cuando les llegó el cierre: los manda y se cae antes de anotarlo. La primera revisión
+    /// asienta las dos. Si se quedara con una, la otra figuraría «Pausada por vencimiento» aunque llegó, hasta el aviso siguiente.
+    /// </summary>
+    [Fact]
+    public async Task One_review_settles_every_closed_broadcast_that_a_lost_copy_left_behind()
+    {
+        await using var app = await QuotaHost.StartAsync(limit: 10);
+        var (tenantId, _) = await app.OrganizationAsync();
+        var broadcasts = new[] { await app.AddAsync(tenantId, 1, TimeSpan.FromMinutes(30)), await app.AddAsync(tenantId, 1, TimeSpan.FromMinutes(30)) };
+        await app.SignalsAsync();
+        var lease = Guid.NewGuid();
+        await app.OnQueueAsync(tenantId, message => Assert.Equal(OutboxClaimResult.Claimed,
+            message.TryClaim(lease, app.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromHours(1), 3)));
+        await app.Signals.AdvanceAsync(app.Host, app.Clock, TimeSpan.FromMinutes(31), Ct);
+        foreach (var broadcast in broadcasts)
+            Assert.Equal((WhatsAppBroadcastStatus.Paused, WhatsAppBroadcastPauseReason.WindowExpired, "Queued"), await app.StateAsync(tenantId, broadcast));
+
+        app.Signals.Lose();
+        await app.OnQueueAsync(tenantId, message => Assert.True(message.TryComplete(lease, OutboxAttemptOutcome.Accepted, "wamid." + message.Id, null,
+            app.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromSeconds(1), 3)));
+        await app.RecoverAsync();
+
+        foreach (var broadcast in broadcasts)
+        {
+            var state = await app.StateAsync(tenantId, broadcast);
+            Assert.Equal((WhatsAppBroadcastStatus.Sent, "Sent"), (state.Status, state.Recipients));
+        }
+        Assert.Equal(0, app.Meta.Total);
+    }
+
+    /// <summary>
     /// Se pierde RabbitMQ con su cola, o una copia de la versión anterior dejó difusiones sin aviso: al arrancar se retoma lo que ya toca, lo
     /// que espera el cupo y lo programado para dentro de semanas, cada cosa a su hora y una sola vez, aunque se arranque dos veces.
     /// </summary>
@@ -350,6 +474,29 @@ public sealed partial class WhatsAppBroadcastTests
         Assert.Equal((5, 5), (app.Meta.Total, app.Meta.People));
     }
 
+    /// <summary>
+    /// RabbitMQ pierde una revisión que estaba por empezar, y su marca queda puesta sin nadie que la suelte. La recuperación no la respeta: la
+    /// difusión sigue en ese momento, y no en la vuelta de una hora después.
+    /// </summary>
+    [Fact]
+    public async Task A_review_lost_just_before_it_starts_does_not_hold_back_the_recovery()
+    {
+        var limit = 1;
+        await using var app = await QuotaHost.StartAsync(() => limit);
+        var (tenantId, _) = await app.OrganizationAsync();
+        var broadcast = await app.AddAsync(tenantId, contacts: 2);
+        await app.AdvanceAsync(TimeSpan.FromMinutes(1));
+        limit = 2;
+        await SignalQueue.ConsumeAsync(app.Host, new RecheckWhatsAppBroadcasts(tenantId), Ct);
+        Assert.True((await app.ReviewAsync(tenantId)).DueAt <= app.Clock.GetUtcNow());
+
+        app.Signals.Lose();
+        await app.RecoverAsync();
+
+        Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent, Sent"), await app.StateAsync(tenantId, broadcast));
+        Assert.Equal((2, 2), (app.Meta.Total, app.Meta.People));
+    }
+
     /// <summary>El reloj de la copia que atiende va atrasado: el inicio llega antes de hora, vuelve a esperar la suya y no se pierde.</summary>
     [Fact]
     public async Task A_start_that_arrives_before_its_time_waits_again_instead_of_being_lost()
@@ -372,13 +519,17 @@ public sealed partial class WhatsAppBroadcastTests
     /// Una difusión decide que no hay lugar en el mismo momento en que otra persona devuelve el suyo. No importa quién confirma primero: el
     /// aviso para dentro de unos segundos queda, y la que espera entra.
     /// </summary>
-    [Fact]
-    public async Task A_place_returned_while_another_broadcast_decides_to_wait_is_not_missed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_place_returned_while_another_broadcast_decides_to_wait_is_not_missed(bool returnsFirst)
     {
         var (waiting, commits) = (Guid.Empty, 0);
-        // El primer commit con la que espera es el que mira si tiene algo que sacar de la cola; el segundo, el que decide esperar.
-        var hold = new CommitHold(context => waiting != Guid.Empty
-            && context.ChangeTracker.Entries<WhatsAppBroadcast>().Any(entry => entry.Entity.Id == waiting) && ++commits == 2);
+        // Al que decide se lo frena en su segundo commit con la que espera: en el primero mira si tiene algo que sacar de la cola. Al que
+        // devuelve, en el que anota la baja de esa persona.
+        var hold = new CommitHold(context => waiting != Guid.Empty && (returnsFirst
+            ? context.ChangeTracker.Entries<WhatsAppBroadcastRecipient>().Any(entry => entry.Entity.Status == WhatsAppRecipientStatus.Unsubscribed)
+            : context.ChangeTracker.Entries<WhatsAppBroadcast>().Any(entry => entry.Entity.Id == waiting) && ++commits == 2));
         await using var app = await QuotaHost.StartAsync(() => 1, hold.Install);
         var (tenantId, _) = await app.OrganizationAsync();
         var full = await app.AddAsync(tenantId, contacts: 1);
@@ -400,7 +551,9 @@ public sealed partial class WhatsAppBroadcastTests
             return true;
         }
 
-        var (first, second) = await hold.RaceAsync(app.Host.Services, DecideAsync, ReturnPlaceAsync, Ct);
+        var (first, second) = returnsFirst
+            ? await hold.RaceAsync(app.Host.Services, ReturnPlaceAsync, DecideAsync, Ct)
+            : await hold.RaceAsync(app.Host.Services, DecideAsync, ReturnPlaceAsync, Ct);
         Assert.Equal((true, true), (await first, await second));
         Assert.True(hold.SecondWaited);
         Assert.Equal((WhatsAppBroadcastStatus.Scheduled, null, "Pending"), await app.StateAsync(tenantId, next));

@@ -637,8 +637,7 @@ public sealed class WhatsAppOutboxValidityTests
             NullLogger<WhatsAppBroadcastDispatchService>.Instance);
 
         var dispatched = await broadcastDispatch.DispatchNextAsync(Ct);
-        Assert.True(dispatched.IsSuccess);
-        Assert.True(dispatched.Value);
+        Assert.Equal(WhatsAppBroadcastStep.Advanced, dispatched.Value);
 
         Assert.Equal(!fits, broadcast.WindowFull);
         if (!fits)

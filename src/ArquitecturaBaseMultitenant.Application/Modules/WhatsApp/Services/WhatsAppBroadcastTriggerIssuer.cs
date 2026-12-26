@@ -53,8 +53,15 @@ internal sealed class WhatsAppBroadcastTriggerIssuer(
     /// Vuelve a mirar todas las difusiones de la organización, enseguida o pasada esa espera. Si ya hay un aviso sin empezar para antes, alcanza
     /// con ese; uno para más tarde queda reemplazado, y el que se atiende vuelve a pedir lo que falte.
     /// </summary>
-    public Task ReviewAsync(CancellationToken ct, TimeSpan delay = default) =>
-        turns.TrySendAsync(turnId => new CheckWhatsAppBroadcasts(tenantContext.RequiredTenantId, turnId), delay, ct);
+    public Task ReviewAsync(CancellationToken ct, TimeSpan delay = default, int limitFailures = 0) =>
+        turns.TrySendAsync(turnId => new CheckWhatsAppBroadcasts(tenantContext.RequiredTenantId, turnId, limitFailures), delay, ct);
+
+    /// <summary>
+    /// La revisión de una organización que se recupera. No cuenta con la que ya esperaba, que se pudo perder con la cola: su marca taparía a esta y
+    /// a las que siguen hasta vencer.
+    /// </summary>
+    public Task RestartReviewAsync(CancellationToken ct) =>
+        turns.ReplaceAsync(turnId => new CheckWhatsAppBroadcasts(tenantContext.RequiredTenantId, turnId), ct);
 
     /// <summary>La revisión que empieza suelta su marca: lo que cambie desde acá deja otra. False si ya la reemplazó una más temprana.</summary>
     public Task<bool> StartReviewAsync(CheckWhatsAppBroadcasts review, CancellationToken ct) => turns.TryStartAsync(review, ct);

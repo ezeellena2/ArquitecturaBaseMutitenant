@@ -45,6 +45,45 @@ public sealed partial class WhatsAppBroadcastTests
         }, CommitPolicy.OnSuccess, Ct);
     }
 
+    /// <summary>
+    /// Un aviso manda varias tandas con el mismo contexto. Si otra copia devolvió a los que encoló la primera, la segunda los tiene que ver
+    /// pendientes: con la instancia de antes, su mensaje quedaría en la cola sin dueño.
+    /// </summary>
+    [Fact]
+    public async Task A_later_batch_sees_the_recipients_that_another_copy_returned()
+    {
+        await using var host = MetaHost(new FakeMeta());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var id = await StageDueBroadcastAsync(host, owner, anonymous, "Promo devuelta", "promo_devuelta", WhatsAppAttentionJourney.NewPhone());
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await using var scope = host.Services.CreateAsyncScope();
+        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var repository = scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastRepository>();
+
+        await OnPendingAsync(recipient => recipient.MarkQueued(Guid.NewGuid(), nowUtc, 1));
+        await using (var copy = host.Services.CreateAsyncScope())
+        {
+            using var _ = copy.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var db = copy.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await copy.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                (await db.Set<WhatsAppBroadcastRecipient>().AsTracking().SingleAsync(value => value.BroadcastId == id, ct)).ReturnToPending(nowUtc);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await OnPendingAsync(recipient => Assert.Equal((WhatsAppRecipientStatus.Pending, null), (recipient.Status, recipient.OutboxMessageId)));
+
+        async Task OnPendingAsync(Action<WhatsAppBroadcastRecipient> use) =>
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                use(Assert.Single(await repository.ListPendingAsync(id, 5, ct)));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

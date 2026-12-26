@@ -44,7 +44,7 @@ internal sealed class WhatsAppBroadcastTriggerService(
         OperationLog.RunAsync(logger, clock, "TriggerWhatsAppBroadcast", () =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            return AdvanceAsync(message, cancellationToken);
+            return AdvanceAsync(message, limitFailures: 0, cancellationToken);
         });
 
     public Task<Result> ConsumeAsync(CheckWhatsAppBroadcasts message, CancellationToken cancellationToken) =>
@@ -54,16 +54,16 @@ internal sealed class WhatsAppBroadcastTriggerService(
             if (message.Rearm) return await RearmAsync(cancellationToken);
             var started = await dispatch.StartReviewAsync(message, cancellationToken);
             if (started.IsFailure) return started.Error;
-            return started.Value ? await AdvanceAsync(null, cancellationToken) : Result.Success();
+            return started.Value ? await AdvanceAsync(null, message.LimitFailures, cancellationToken) : Result.Success();
         });
 
     public Task<Result> ConsumeAsync(RecheckWhatsAppBroadcasts message, CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "RecheckWhatsAppBroadcasts", () =>
+        OperationLog.RunAsync(logger, clock, "RecheckWhatsAppBroadcasts", async () =>
         {
             ArgumentNullException.ThrowIfNull(message);
-            return message.OrganizationId is { } organizationId
-                ? WakeAsync([organizationId], rearm: false, cancellationToken)
-                : ShareAsync(message, cancellationToken);
+            if (message.OrganizationId is not { } organizationId) return await ShareAsync(message, cancellationToken);
+            using var organization = organizations.Enter(organizationId);
+            return await SaveAsync(ct => message.Rearm ? triggers.RequestRearmAsync(ct) : triggers.ReviewAsync(ct), cancellationToken);
         });
 
     public Task<Result> RequestReviewAsync(CancellationToken cancellationToken) =>
@@ -77,53 +77,45 @@ internal sealed class WhatsAppBroadcastTriggerService(
             await queue.SendAsync(new RecheckWhatsAppBroadcasts(), PreviousVersionMargin, ct);
         }, cancellationToken));
 
-    private async Task<Result> AdvanceAsync(TriggerWhatsAppBroadcast? trigger, CancellationToken ct)
+    private async Task<Result> AdvanceAsync(TriggerWhatsAppBroadcast? trigger, int limitFailures, CancellationToken ct)
     {
         var startedAt = clock.GetTimestamp();
         var withdrawn = await RepeatAsync(() => dispatch.PauseNextAsync(ct, trigger), startedAt);
         if (withdrawn.IsFailure) return withdrawn.Error;
         // El cierre no manda nada: solo saca lo que ya no puede salir.
-        var sent = trigger is { Closing: true } ? false : await RepeatAsync(() => dispatch.DispatchNextAsync(ct, trigger), startedAt);
+        var sent = trigger is { Closing: true } ? false
+            : await RepeatAsync(() => dispatch.DispatchNextAsync(ct, trigger, limitFailures), startedAt);
         if (sent.IsFailure) return sent.Error;
         if (!withdrawn.Value && !sent.Value) return Result.Success();
+        // Sigue la misma revisión: Meta no contestó una vez más por haberla partido.
         return await SaveAsync(token => trigger is null
-            ? triggers.ReviewAsync(token)
-            : triggers.ScheduleAtAsync(trigger with { LimitFailures = 0 }, null, token), ct);
+            ? triggers.ReviewAsync(token, limitFailures: limitFailures)
+            : triggers.ScheduleAtAsync(trigger, null, token), ct);
     }
 
-    /// <summary>True si se terminó el tramo y puede quedar más.</summary>
-    private async Task<Result<bool>> RepeatAsync(Func<Task<Result<bool>>> step, long startedAt)
+    /// <summary>True si se terminó el tramo y puede quedar más. Mirar una sin nada para hacer no gasta una tanda.</summary>
+    private async Task<Result<bool>> RepeatAsync(Func<Task<Result<WhatsAppBroadcastStep>>> step, long startedAt)
     {
-        for (var batch = 0; batch < MaxBatchesPerRun && clock.GetElapsedTime(startedAt) < RunBudget; batch++)
+        for (var batch = 0; batch < MaxBatchesPerRun && clock.GetElapsedTime(startedAt) < RunBudget;)
         {
-            var advanced = await step();
-            if (advanced.IsFailure || !advanced.Value) return advanced;
+            var done = await step();
+            if (done.IsFailure) return done.Error;
+            if (done.Value == WhatsAppBroadcastStep.Idle) return false;
+            if (done.Value == WhatsAppBroadcastStep.Advanced) batch++;
         }
         return true;
     }
 
+    /// <summary>Le deja a cada organización con difusiones abiertas su propia señal: una que falla no frena ni repite a las demás.</summary>
     private async Task<Result> ShareAsync(RecheckWhatsAppBroadcasts message, CancellationToken ct)
     {
         var page = await channels.ListOrganizationsWithOpenBroadcastsAsync(message.After, PageSize, ct);
-        // Plataforma confirma la señal de la página siguiente antes de entrar en otra organización.
-        if (page.Count == PageSize)
+        if (page.Count == 0) return Result.Success();
+        return await SaveAsync(async token =>
         {
-            var next = await SaveAsync(token => queue.SendAsync(message with { After = page[^1] }, token), ct);
-            if (next.IsFailure) return next;
-        }
-        return await WakeAsync(page, rearm: true, ct);
-    }
-
-    /// <summary>Le deja a cada organización su señal, en su alcance y con su propia transacción. Repetirla solo la mira otra vez.</summary>
-    private async Task<Result> WakeAsync(IReadOnlyList<Guid> organizationIds, bool rearm, CancellationToken ct)
-    {
-        foreach (var organizationId in organizationIds)
-        {
-            using var organization = organizations.Enter(organizationId);
-            var requested = await dispatch.RequestReviewAsync(rearm, ct);
-            if (requested.IsFailure) return requested;
-        }
-        return Result.Success();
+            foreach (var organizationId in page) await queue.SendAsync(new RecheckWhatsAppBroadcasts(organizationId, Rearm: true), token);
+            if (page.Count == PageSize) await queue.SendAsync(message with { After = page[^1] }, token);
+        }, ct);
     }
 
     /// <summary>
@@ -136,7 +128,7 @@ internal sealed class WhatsAppBroadcastTriggerService(
         return await SaveAsync(async token =>
         {
             foreach (var broadcast in open) await triggers.RearmAsync(broadcast, token);
-            await triggers.ReviewAsync(token);
+            await triggers.RestartReviewAsync(token);
         }, ct);
     }
 

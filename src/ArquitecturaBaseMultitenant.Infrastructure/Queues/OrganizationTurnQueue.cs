@@ -34,6 +34,17 @@ internal sealed class OrganizationTurnQueue(IMessageQueue queue, QueuedMessageCa
         return SendAsync(create, lane, delay, ct);
     }
 
+    public async Task ReplaceAsync<TTurn>(Func<Guid, TTurn> create, CancellationToken ct)
+        where TTurn : class, IOrganizationTurnMessage
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        db.RequireTransaction();
+        var turnId = Guid.NewGuid();
+        var turn = create(turnId);
+        await ReserveAsync(turn, turnId, "replace", TimeSpan.Zero, MarkMargin, ct);
+        await queue.SendAsync(turn, ct);
+    }
+
     private async Task<TTurn?> SendAsync<TTurn>(Func<Guid, int, TTurn> create, int? currentLane, TimeSpan delay, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage
     {

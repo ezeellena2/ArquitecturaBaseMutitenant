@@ -22,10 +22,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// acepta promociones no recibe. Con el módulo apagado o la organización suspendida no encola nada y <see cref="PauseNextAsync"/>
 /// saca de la cola todo lo que no salió: la difusión no se pausa, sigue cuando vuelve.
 ///
-/// Lo que espera deja su propio aviso en la misma transacción (trabajo 12), y nadie tiene que recorrerlo por reloj. Con el tope de Meta por
-/// 24 horas lleno, para la hora en que se libera un lugar; si antes termina su plazo, queda en pausa para que alguien la reprograme. Si Meta
-/// no dice el tope, prueba de nuevo a los cinco minutos y las demás siguen; a la tercera vez seguida se pausa con <c>ChannelUnavailable</c>.
-/// Un token rechazado marca el número para reconectar y la pausa con <c>ChannelReconnectRequired</c>.
+/// Lo que espera deja su propio aviso en la misma transacción (trabajo 12), y nadie tiene que recorrerlo por reloj: uno solo por organización,
+/// porque el cupo es de toda la organización. Con el tope de Meta por 24 horas lleno, para la hora en que se libera un lugar; si antes termina su
+/// plazo, queda en pausa para que alguien la reprograme. Si Meta no dice el tope de un número, prueba de nuevo a los cinco minutos y las que
+/// salen por otro siguen; a la tercera revisión seguida, las de ese número se pausan con <c>ChannelUnavailable</c>. Un token rechazado marca el
+/// número para reconectar y la pausa con <c>ChannelReconnectRequired</c>.
 /// </summary>
 internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcastReader reader, IWhatsAppBroadcastRepository broadcasts,
     WhatsAppBroadcastChannelResolver channels, WhatsAppBroadcastBudgetResolver budgets, WhatsAppChannelUsageWriter usage,
@@ -51,12 +52,8 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
     private static readonly TimeSpan ClosingRetry = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ClosingMargin = TimeSpan.FromDays(1);
 
-    public Task<Result> RequestReviewAsync(bool rearm, CancellationToken cancellationToken) =>
-        OperationLog.RunQuietAsync(logger, clock, "WhatsAppBroadcastReviewRequest", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
-        {
-            await (rearm ? triggers.RequestRearmAsync(ct) : triggers.ReviewAsync(ct));
-            return Result.Success();
-        }, CommitPolicy.OnSuccess, cancellationToken));
+    // Las que este aviso ya miró buscando qué sacar de la cola. La que tiene todo tomado por otra copia no tapa a la que le sigue.
+    private readonly HashSet<Guid> _looked = [];
 
     public Task<Result<bool>> StartReviewAsync(CheckWhatsAppBroadcasts review, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<bool>(logger, clock, "WhatsAppBroadcastReviewStart", () =>
@@ -66,50 +63,69 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
                 CommitPolicy.OnSuccess, cancellationToken);
         });
 
-    public Task<Result<bool>> DispatchNextAsync(CancellationToken cancellationToken, TriggerWhatsAppBroadcast? trigger = null) =>
-        OperationLog.RunAsync<bool>(logger, clock, "WhatsAppBroadcastDispatch", async () =>
+    public Task<Result<WhatsAppBroadcastStep>> DispatchNextAsync(CancellationToken cancellationToken, TriggerWhatsAppBroadcast? trigger = null,
+        int limitFailures = 0) =>
+        OperationLog.RunAsync<WhatsAppBroadcastStep>(logger, clock, "WhatsAppBroadcastDispatch", async () =>
         {
-            if (!await policy.CanAdvanceAsync(cancellationToken)
-                || await FindNextPlanAsync(clock.GetUtcNow().UtcDateTime, trigger, cancellationToken) is not { } plan) return false;
-            var dispatched = await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(ct => ApplyAsync(plan, trigger, ct),
+            if (!await policy.CanAdvanceAsync(cancellationToken)) return WhatsAppBroadcastStep.Idle;
+            if (await FindNextPlanAsync(clock.GetUtcNow().UtcDateTime, trigger, limitFailures, cancellationToken) is not { } plan)
+                return budgets.IsWaiting ? await AskLaterAsync(limitFailures, cancellationToken) : WhatsAppBroadcastStep.Idle;
+            var dispatched = await unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppBroadcastStep>>(ct => ApplyAsync(plan, trigger, ct),
                 CommitPolicy.OnSuccess, cancellationToken);
-            if (plan.Budget.Kind == WhatsAppBroadcastBudgetKind.Unavailable && dispatched is { IsSuccess: true, Value: true })
+            if (plan.Budget.Kind == WhatsAppBroadcastBudgetKind.Unavailable
+                && dispatched is { IsSuccess: true, Value: WhatsAppBroadcastStep.Advanced })
                 LimitUnavailable(logger, plan.BroadcastId, WhatsAppBroadcastBudgetResolver.FailuresBeforePause);
             return dispatched;
         });
 
-    public Task<Result<bool>> PauseNextAsync(CancellationToken cancellationToken, TriggerWhatsAppBroadcast? trigger = null) =>
-        OperationLog.RunAsync<bool>(logger, clock, "WhatsAppBroadcastPause", async () =>
+    public Task<Result<WhatsAppBroadcastStep>> PauseNextAsync(CancellationToken cancellationToken, TriggerWhatsAppBroadcast? trigger = null) =>
+        OperationLog.RunAsync<WhatsAppBroadcastStep>(logger, clock, "WhatsAppBroadcastPause", async () =>
         {
             var enabled = await policy.CanAdvanceAsync(cancellationToken);
-            var stopped = trigger?.ScheduleRevision is not null ? trigger.BroadcastId
-                : enabled ? await FindNextStoppedAsync(cancellationToken) : await reader.FindNextQueuedAsync(cancellationToken);
-            if (stopped is not { } broadcastId) return false;
-            return await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(ct => WithdrawAsync(broadcastId, enabled, trigger, ct),
+            Guid? stopped;
+            if (trigger?.ScheduleRevision is not null) stopped = _looked.Contains(trigger.BroadcastId) ? null : trigger.BroadcastId;
+            else if (enabled) stopped = await FindNextStoppedAsync(cancellationToken);
+            else stopped = await reader.FindNextQueuedAsync(_looked, cancellationToken);
+            if (stopped is not { } broadcastId) return WhatsAppBroadcastStep.Idle;
+            return await unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppBroadcastStep>>(ct => WithdrawAsync(broadcastId, enabled, trigger, ct),
                 CommitPolicy.OnSuccess, cancellationToken);
         });
 
     /// <summary>
-    /// Antes de la transacción, la difusión que sale y qué hacer con ella: la regla elige el número y Meta dice su tope. Una cuyo tope Meta
-    /// no dijo deja su aviso para volver a probar, y sigue la que le sigue (KAN-109).
+    /// Ya no queda ninguna que pueda avanzar y a alguna Meta no le dijo el tope: un aviso para volver a preguntarlo, el mismo para todas.
     /// </summary>
-    private async Task<WhatsAppBroadcastPlan?> FindNextPlanAsync(DateTime nowUtc, TriggerWhatsAppBroadcast? trigger, CancellationToken ct)
+    private Task<Result<WhatsAppBroadcastStep>> AskLaterAsync(int limitFailures, CancellationToken cancellationToken) =>
+        unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppBroadcastStep>>(async ct =>
+        {
+            await triggers.ReviewAsync(ct, WhatsAppBroadcastBudgetResolver.RetryDelay, limitFailures + 1);
+            return WhatsAppBroadcastStep.Idle;
+        }, CommitPolicy.OnSuccess, cancellationToken);
+
+    /// <summary>
+    /// Antes de la transacción, la próxima difusión con algo para hacer y qué hacer con ella: la regla elige el número y Meta dice su tope. Una que
+    /// espera el tope o un lugar no se toca, y sigue la que le sigue (KAN-109).
+    /// </summary>
+    private async Task<WhatsAppBroadcastPlan?> FindNextPlanAsync(DateTime nowUtc, TriggerWhatsAppBroadcast? trigger, int limitFailures,
+        CancellationToken ct)
     {
         var target = trigger?.ScheduleRevision is null ? null : (Guid?)trigger.BroadcastId;
-        if (await reader.FindNextDueAsync(nowUtc, budgets.Skipped, ct, target) is not { } due) return null;
-        // Terminado su plazo solo falta cerrarla: no hace falta un número ni preguntarle el tope a Meta.
-        if (due.WindowEnded) return new(due.Id, default, new(WhatsAppBroadcastBudgetKind.WindowEnded), 0);
-        var failures = trigger?.BroadcastId == due.Id ? trigger.LimitFailures : 0;
-        var resolution = await channels.ResolveAsync(due.TemplateId, ct);
-        var budget = resolution.Channel is { } channel
-            ? await budgets.ResolveAsync(due.Id, channel, failures, ct)
-            : new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Known);
-        return new(due.Id, resolution, budget, failures);
+        while (await reader.FindNextDueAsync(nowUtc, budgets.Skipped, ct, target) is { } due)
+        {
+            // Terminado su plazo solo falta cerrarla: no hace falta un número ni preguntarle el tope a Meta.
+            if (due.WindowEnded) return new(due.Id, default, new(WhatsAppBroadcastBudgetKind.WindowEnded));
+            var resolution = await channels.ResolveAsync(due.TemplateId, ct);
+            var budget = resolution.Channel is { } channel
+                ? await budgets.ResolveAsync(channel, limitFailures, ct)
+                : new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Known);
+            if (budget.Kind is not (WhatsAppBroadcastBudgetKind.Waiting or WhatsAppBroadcastBudgetKind.Full)) return new(due.Id, resolution, budget);
+            budgets.Skip(due.Id);
+        }
+        return null;
     }
 
-    private async Task<Result<bool>> ApplyAsync(WhatsAppBroadcastPlan plan, TriggerWhatsAppBroadcast? trigger, CancellationToken ct)
+    private async Task<Result<WhatsAppBroadcastStep>> ApplyAsync(WhatsAppBroadcastPlan plan, TriggerWhatsAppBroadcast? trigger, CancellationToken ct)
     {
-        var (broadcastId, resolution, budget, failures) = plan;
+        var (broadcastId, resolution, budget) = plan;
         // Dos copias pueden haber preguntado el tope a la vez: la organización se serializa y el cupo se cuenta acá adentro (KAN-299). El
         // conteo es de toda la organización, así que el lock también, aunque salgan por números distintos (KAN-675).
         if (budget.Kind == WhatsAppBroadcastBudgetKind.Known && resolution.Channel is { } sending)
@@ -123,34 +139,39 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         if (broadcast.IsWindowExpired(nowUtc, validity))
         {
             broadcast.ExpireWindow(nowUtc);
-            return true;
+            return WhatsAppBroadcastStep.Advanced;
         }
         // Mientras se preguntaba el tope o se esperaba el lock, alguien la pausó, la canceló o la reprogramó: puede haber otra esperando.
         if (budget.Kind == WhatsAppBroadcastBudgetKind.WindowEnded || !broadcast.IsDue(nowUtc)) return Skip(broadcastId);
         // O Plataforma apagó el módulo o suspendió la organización.
-        if (!await policy.CanAdvanceAsync(ct)) return false;
-        if (budget.Kind == WhatsAppBroadcastBudgetKind.Waiting)
-        {
-            await triggers.ScheduleAtAsync(new TriggerWhatsAppBroadcast(broadcast.TenantId, broadcast.Id, broadcast.ScheduleRevision,
-                LimitFailures: failures + 1), nowUtc + WhatsAppBroadcastBudgetResolver.RetryDelay, ct);
-            return true;
-        }
+        if (!await policy.CanAdvanceAsync(ct)) return WhatsAppBroadcastStep.Idle;
         if (PauseOf(resolution, budget) is { } pause)
         {
             broadcast.Pause(pause.ChannelId, pause.Reason, nowUtc);
-            return true;
+            return WhatsAppBroadcastStep.Advanced;
         }
         var size = budget.Limit is { } max ? await ReservePlacesAsync(max, nowUtc, ct) : BatchSize;
-        if (size <= 0) return false;
+        if (size <= 0)
+        {
+            budgets.Fill();
+            return Skip(broadcastId);
+        }
         await SendBatchAsync(broadcast, resolution, size, nowUtc, validity, ct);
-        return true;
+        return WhatsAppBroadcastStep.Advanced;
     }
 
     /// <summary>Sigue con la que le sigue: este aviso puede ser el único que quedaba para las demás.</summary>
-    private bool Skip(Guid broadcastId)
+    private WhatsAppBroadcastStep Skip(Guid broadcastId)
     {
         budgets.Skip(broadcastId);
-        return true;
+        return WhatsAppBroadcastStep.Skipped;
+    }
+
+    /// <summary>Lo mismo, al buscar qué sacar de la cola: de esta ya no hay nada que se pueda retirar.</summary>
+    private WhatsAppBroadcastStep Looked(Guid broadcastId)
+    {
+        _looked.Add(broadcastId);
+        return WhatsAppBroadcastStep.Skipped;
     }
 
     /// <summary>La difusión, bloqueada; null si ya no está o si el aviso es de una programación anterior.</summary>
@@ -212,11 +233,12 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
     /// </summary>
     private async Task<Guid?> FindNextStoppedAsync(CancellationToken ct)
     {
-        if (await reader.FindExpiredQueuedAsync(clock.GetUtcNow().UtcDateTime, ct) is { } expired) return expired;
+        if (await reader.FindExpiredQueuedAsync(clock.GetUtcNow().UtcDateTime, _looked, ct) is { } expired) return expired;
         var onlyStopped = await channels.AllConnectedAsync(ct);
         var resolutions = new Dictionary<Guid, WhatsAppBroadcastResolution>();
         foreach (var queued in await reader.ListQueuedAsync(ct, onlyStopped))
         {
+            if (_looked.Contains(queued.BroadcastId)) continue;
             if (IsHalted(queued.Status)) return queued.BroadcastId;
             if (!resolutions.TryGetValue(queued.TemplateId, out var resolution))
                 resolutions[queued.TemplateId] = resolution = await channels.ResolveAsync(queued.TemplateId, ct);
@@ -226,10 +248,11 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
     }
 
     /// <summary>Concilia el cierre de la difusión, saca de la cola una tanda de lo que no puede salir y deja el aviso de lo que falte.</summary>
-    private async Task<Result<bool>> WithdrawAsync(Guid broadcastId, bool enabled, TriggerWhatsAppBroadcast? trigger, CancellationToken ct)
+    private async Task<Result<WhatsAppBroadcastStep>> WithdrawAsync(Guid broadcastId, bool enabled, TriggerWhatsAppBroadcast? trigger,
+        CancellationToken ct)
     {
         // El lock de la difusión no deja que una tanda la dé por enviada mientras le devuelve destinatarios.
-        if (await LockAsync(broadcastId, trigger, ct) is not { } broadcast) return false;
+        if (await LockAsync(broadcastId, trigger, ct) is not { } broadcast) return Looked(broadcastId);
         var validity = await channels.BroadcastValidityAsync(ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         broadcast.TightenWindow(validity);
@@ -238,21 +261,21 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         {
             // Llegó antes de hora porque un reloj está corrido: vuelve a esperar la suya.
             await triggers.ScheduleAtAsync(trigger, broadcast.WindowStartUtc, ct);
-            return false;
+            return Looked(broadcastId);
         }
-        if (await queue.ReconcileAsync(broadcast, BatchSize, nowUtc, validity, trigger, ct)) return true;
-        if (trigger is { Closing: true } && !broadcast.IsWindowExpired(nowUtc, validity)) return false;
+        if (await queue.ReconcileAsync(broadcast, BatchSize, nowUtc, validity, trigger, ct)) return WhatsAppBroadcastStep.Advanced;
+        if (trigger is { Closing: true } && !broadcast.IsWindowExpired(nowUtc, validity)) return Looked(broadcastId);
         if (await ReturnStoppedAsync(broadcast, enabled, trigger is { ScheduleRevision: not null }, nowUtc, ct))
         {
             // Los lugares que dejó son de toda la organización, y un aviso dirigido no mira a las demás.
             if (trigger is not null) await triggers.ReviewAsync(ct);
-            return true;
+            return WhatsAppBroadcastStep.Advanced;
         }
         // Lo que otra copia tiene reservado no se puede retirar ni sale: vuelve solo a la cola, que deja otro aviso, o lo mira de nuevo el cierre.
         if (trigger is { Closing: true } && nowUtc < broadcast.EffectiveSendUntilUtc + ClosingMargin
             && await broadcasts.HasQueuedAsync(broadcast.Id, ct))
             await triggers.ScheduleAtAsync(trigger, nowUtc + ClosingRetry, ct);
-        return false;
+        return Looked(broadcastId);
     }
 
     /// <summary>
@@ -288,6 +311,5 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
     private static bool IsHalted(WhatsAppBroadcastStatus status) =>
         status is WhatsAppBroadcastStatus.Paused or WhatsAppBroadcastStatus.Cancelled;
 
-    private sealed record WhatsAppBroadcastPlan(Guid BroadcastId, WhatsAppBroadcastResolution Resolution, WhatsAppBroadcastBudget Budget,
-        int LimitFailures);
+    private sealed record WhatsAppBroadcastPlan(Guid BroadcastId, WhatsAppBroadcastResolution Resolution, WhatsAppBroadcastBudget Budget);
 }
