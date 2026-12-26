@@ -27,13 +27,14 @@ internal sealed class WhatsAppAppOnlyFormReplyBuilder(IStructuredFormSource form
     {
         if (plan.Any(action => action.Candidate is not null)) return plan;
         if (plan.FirstOrDefault(action => action.Kind == ConversationActionKind.Handoff) is { } handoff)
-            return [handoff with { Text = Text(form, culture) }];
+            return [handoff with { Text = Text(form, culture), AppOnlyFormId = form.DefinitionId }];
         if (!ConversationCasePolicy.Allows(config, inbox, ConversationActionKind.AnswerFromKnowledge)) return plan;
         return
         [
             new(new(null, ConversationActionKind.AnswerFromKnowledge, null, null, null, [], []), WhatsAppConversationCharge.Reply)
             {
                 Text = Text(form, culture),
+                AppOnlyFormId = form.DefinitionId,
             },
         ];
     }

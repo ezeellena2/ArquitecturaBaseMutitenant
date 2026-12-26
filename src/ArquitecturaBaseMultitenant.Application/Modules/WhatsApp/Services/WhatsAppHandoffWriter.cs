@@ -7,13 +7,13 @@ internal readonly record struct WhatsAppAssistantOutgoingReceipt(Guid MessageId,
 
 /// <summary>
 /// El asistente deriva el chat a una persona: cambia el modo, avisa a la otra parte si puede y, con un equipo, empieza la espera que
-/// cuenta «Chats esperando».
+/// cuenta «Chats esperando». Con <c>tracked</c>, el texto vuelve a pasar por el control del asistente antes de salir.
 /// </summary>
 internal sealed class WhatsAppHandoffWriter(IWhatsAppChatRepository chats, WhatsAppReplyIssuer replies, WhatsAppConversationMessageWriter messages,
     WhatsAppWaitingNoticeTriggerIssuer waitingNotices)
 {
     internal async Task<WhatsAppAssistantOutgoingReceipt?> WriteAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,
-        CancellationToken ct, int? replyLimit = null)
+        CancellationToken ct, int? replyLimit = null, bool tracked = false)
     {
         if (chat.HandoffAttention(reason, nowUtc, replyLimit) is not { } changed) return null;
         chats.Add(changed);
@@ -26,7 +26,7 @@ internal sealed class WhatsAppHandoffWriter(IWhatsAppChatRepository chats, Whats
             return null;
         }
 
-        var outboxId = replies.IssueAssistant(chat, prepared.Value, text, buttons: null, tracked: false);
+        var outboxId = replies.IssueAssistant(chat, prepared.Value, text, buttons: null, tracked);
         var message = await messages.AddOutboundAsync(chat, WhatsAppChatMessageKind.Text, null, null, text, outboxId, null, nowUtc, ct);
         return new WhatsAppAssistantOutgoingReceipt(message.Id, outboxId);
     }

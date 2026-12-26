@@ -99,10 +99,17 @@ internal sealed partial class FormStructuredSource(
         // Un cliente no entra a la app de la organización: el enlace no le sirve.
         if (recipient.Kind != StructuredRecipientKind.Member || !await CanRecipientAnswerAsync(recipient, ct)) return null;
 
-        var names = await forms.ListAppOnlyNamesAsync(MemberAudiences, MaxAppOnlyNames + 1, ct);
+        var names = await forms.ListAppOnlyNamesAsync(MemberAudiences, formId: null, MaxAppOnlyNames + 1, ct);
         return names.Count <= MaxAppOnlyNames && FormAppOnlyMatchPolicy.Find(requestedName, names) is { } match
             ? new StructuredAppOnlyForm(match.DefinitionId, match.Name)
             : null;
+    }
+
+    public async Task<bool> CanLoadAppOnlyAsync(StructuredRecipient recipient, Guid definitionId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+        return recipient.Kind == StructuredRecipientKind.Member && await resend.CanRecipientAnswerAsync(recipient, ct)
+            && (await forms.ListAppOnlyNamesAsync(MemberAudiences, definitionId, 1, ct)).Count == 1;
     }
 
     private async Task<StructuredSendableForm?> FindActiveSendableAsync(StructuredRecipient recipient, Guid? definitionId,

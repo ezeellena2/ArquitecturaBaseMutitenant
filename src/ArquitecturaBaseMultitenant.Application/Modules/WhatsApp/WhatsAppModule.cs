@@ -256,6 +256,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppAuthoringButtonWriter>();
         services.AddScoped<WhatsAppAssistantTurnWriter>();
         services.AddScoped<WhatsAppAppOnlyFormReplyBuilder>();
+        services.AddScoped<WhatsAppAppOnlyFormGuard>();
         services.AddScoped<WhatsAppConversationTurnBuilder>();
         services.AddScoped<WhatsAppAssistantActionWriter>();
         services.AddScoped<WhatsAppAuthoringProposalWriter>();

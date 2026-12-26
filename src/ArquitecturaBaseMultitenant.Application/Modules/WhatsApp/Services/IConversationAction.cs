@@ -29,6 +29,8 @@ internal sealed record WhatsAppPlannedAction(ConversationProposedAction Proposal
     internal string? CaseName { get; init; }
     internal IReadOnlyList<SealedWhatsAppConversationButton> Buttons { get; init; } = [];
     internal StructuredFormOfferCandidate? Candidate { get; init; }
+    /// <summary>El formulario «Solo en la app» cuyo enlace lleva el texto: el envío vuelve a mirar si la persona puede cargarlo.</summary>
+    internal Guid? AppOnlyFormId { get; init; }
 
     public override string ToString() => nameof(WhatsAppPlannedAction);
 }

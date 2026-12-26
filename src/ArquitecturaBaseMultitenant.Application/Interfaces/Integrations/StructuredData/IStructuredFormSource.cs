@@ -39,6 +39,12 @@ public interface IStructuredFormSource
     Task<StructuredAppOnlyForm?> FindAppOnlyAsync(StructuredRecipient recipient, string requestedName, CancellationToken ct) =>
         Task.FromResult<StructuredAppOnlyForm?>(null);
 
+    /// <summary>
+    /// Si esa persona todavía puede cargar ese formulario «Solo en la app». Se lee de la base, sin caché: la pide el envío, justo antes
+    /// de entregar el enlace.
+    /// </summary>
+    Task<bool> CanLoadAppOnlyAsync(StructuredRecipient recipient, Guid definitionId, CancellationToken ct) => Task.FromResult(false);
+
     /// <summary>Las versiones de sugerencias que todavía se pueden mandar, sin leer preguntas ni valores.</summary>
     Task<IReadOnlyList<Guid>> ListAvailableSuggestionVersionsAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Guid>>([]);
