@@ -307,7 +307,7 @@ function pCopias(L, casos) {
   const traer = commits.back.length || commits.front.length
     ? `3. Los casos de la verificación ya están en main, después del corte: traelos con git -C <copia> cherry-pick <commits>, en orden y sin ramas (la copia sigue en detached HEAD). Back: ${commits.back.join(', ') || 'ninguno'}. Front: ${commits.front.join(', ') || 'ninguno'}. Si uno choca, git cherry-pick --abort, traé solo sus archivos con git -C <copia> checkout <commit> -- <archivos> y decilo en motivo.`
     : '3. No hay casos nuevos que traer de main.'
-  return `Sos el que arma las copias del corte para la verificación de la etapa «${L.etapa}» (clave ${CLAVE}). Sin worktrees ni ramas (AGENTS.md, «Todo en main, también la puerta»), y sin tocar main.
+  return `Sos el que arma las copias del corte para la verificación de la etapa «${L.etapa}» (clave ${CLAVE}). Sin worktrees ni ramas, y sin tocar main.
 
 1. Si ${RAIZ} ya existe, es de una verificación anterior: aspire stop desde su copia del back si algo quedó levantado, y borrala entera (solo esa carpeta).
 2. git clone --local del back (la carpeta actual, con la ruta absoluta que da pwd -W) en ${COPIAS.back}, y del front (${FRONT}) en ${COPIAS.front}. Después, git -C <copia> checkout -q --detach <corte>: back ${L.corte.back} y front ${L.corte.front}.
