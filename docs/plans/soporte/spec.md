@@ -22,13 +22,12 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 
 ## Qué está decidido y qué se propone
 
-**Decidido por Ezequiel.** 304 (un solo Jira del proveedor, SOP), 305 (los avisos salen del número de la plataforma) y D1 a D5, sin cambios. Del 26/12: Soporte no espera la etapa 10 ni a todo Notificaciones; tiene que andar por pantalla, Asistente, WhatsApp y MCP; lo simple se confirma con un botón en el chat; y todavía no se programa. El mismo día aprobó los cuatro tableros que faltaban y, con ellos, dos cosas que en ArquitecturaBase son distintas: quién pidió y las capturas no van pegados al ticket de Jira, que lleva un enlace; y un pedido que nadie movió en un año se borra, aunque siga abierto. También decidió que **puede pedir ayuda toda persona de la organización,** sin que nadie le dé un permiso ni haya que tocar un rol. No se le puede sacar a una en particular.
+**Decidido por Ezequiel.** 304 (un solo Jira del proveedor, SOP), 305 (los avisos salen del número de la plataforma) y D1 a D5, sin cambios. Del 26/12: Soporte no espera la etapa 10 ni a todo Notificaciones; tiene que andar por pantalla, Asistente, WhatsApp y MCP; lo simple se confirma con un botón en el chat; y todavía no se programa. El mismo día aprobó los cuatro tableros que faltaban y, con ellos, dos cosas que en ArquitecturaBase son distintas: quién pidió y las capturas no van pegados al ticket de Jira, que lleva un enlace; y un pedido que nadie movió en un año se borra, aunque siga abierto. También decidió que **puede pedir ayuda toda persona de la organización,** sin que nadie le dé un permiso ni haya que tocar un rol. No se le puede sacar a una en particular. Y, sumado a D3, **el pedido también se manda desde el WhatsApp de la organización:** es el mismo Asistente de la app. El número de la plataforma queda para quien no puede entrar o no tiene WhatsApp en su organización.
 
 **Propuesto, por preguntar.** Está escrito con lo recomendado y marcado con su número donde aplica.
 
 | # | Decisión | Ejemplo | Recomendado |
 |---|---|---|---|
-| 2 | ¿Un empleado puede mandar el pedido desde el WhatsApp de su organización? D3 fijó el número de la plataforma | Lucía le escribe al número de Delta «no me anda la planilla» | Sí: es el mismo Asistente de la app y ya sabe quién es. El de la plataforma queda para quien no puede entrar o no tiene WhatsApp en su organización |
 | 3 | ¿Un sistema externo conectado por MCP puede abrir pedidos? | El de stock de Delta deja de poder leer respuestas y abre un pedido como «Integración Stock» | Sí, si el Dueño le da ese permiso. Solo abrir, siempre a la vista de la organización y con su nombre. Lo sigue y lo contesta una persona que puede ver los de todos |
 
 ## Las entregas y qué espera cada una

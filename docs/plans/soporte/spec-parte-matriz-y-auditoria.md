@@ -18,7 +18,7 @@ Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edit
 | `platform_helpdesk_summary@1` | cuántos llegaron, siguen abiertos y falta pasar a Jira, por organización y fecha. Sin títulos ni personas | `platform.helpdesk.read` | el Asistente de Plataforma y, con E5, el operador por WhatsApp o desde su propio programa |
 | `platform_helpdesk_settings@1` | los topes con su versión, para prepararle un cambio al operador | `platform.settings.manage` | igual |
 | reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen, quién los pidió y fecha de alta | `helpdesk.readall` | todos |
-| `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp [2]; MCP guarda directo, si el rol de la integración trae el permiso [3] |
+| `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp; MCP guarda directo, si el rol de la integración trae el permiso [3] |
 
 **Qué recibe la IA.** Título, tipo, estado y fechas. **Nunca el detalle,** que se lee en la pantalla, y un privado de otra persona va como «Pedido privado», con su enlace, también en Plataforma. Quién lo pidió va declarado como persona, así una baja borra su nombre de lo guardado. Lo que queda en una conversación no se borra con el pedido ni al perder el permiso.
 
@@ -52,7 +52,7 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 | Ver uno · `GET requests/{id}` | la regla D1 | el panel | estado y enlace (e) | estado y enlace (e) | no (b) | no (c) | no (a). El de todos, en S2 | SP-02 |
 | Ver una captura · `GET …/captures/{fileId}` | igual que el pedido | el visor | enlace (e) | enlace (e) | no (b) | no (c) | no (e) | SP-02 y SP-09 |
 | Contar y agrupar · reporte `helpdesk_requests@1` | `helpdesk.readall` | «De todos», con fecha, estado y persona | tarjeta y planilla | resumen y enlace | no (b) | no (c) | hasta 50 filas | SP-13 |
-| Enviar un pedido · `POST requests` | toda persona de la organización; una integración, con `helpdesk.request` en su rol | «Nuevo pedido» | botón. Privado o muy largo, pantalla | botón, sin capturas (g) [2] | no (b) | no (c) | guarda directo, sin capturas y nunca privado [3] | SP-01, SP-10 y SP-14 |
+| Enviar un pedido · `POST requests` | toda persona de la organización; una integración, con `helpdesk.request` en su rol | «Nuevo pedido» | botón. Privado o muy largo, pantalla | botón, sin capturas (g) | no (b) | no (c) | guarda directo, sin capturas y nunca privado [3] | SP-01, SP-10 y SP-14 |
 | Reportar una falla · la misma ruta | igual | el aviso de error | explica cómo; el pedido lo prepara la fila de arriba | igual | no (b) | no (c) | igual que arriba | SP-12 |
 | Saber los topes · `GET limits` | igual | en «Nuevo pedido» | consulta | consulta | no (b) | no (c) | consulta | SP-13 |
 | Saber cómo se pide y quién lo lee · ayuda | quien ve la pantalla | manual | ayuda | ayuda | no (b) | su propia ayuda | `org_help_v1` | SP-13 |
