@@ -93,22 +93,36 @@ export function seleccionar(cambios, indice, duraciones) {
   const total = suma([...clases.keys()]);
   if (!motivoTodo && total && suma([...elegidas.keys()]) > total * CASI_TODO) motivoTodo = 'el cambio toca casi todas las áreas';
   if (motivoTodo) elegirDonde(() => true, CERCANIA.comun, 'corre todo');
-  return { todo: Boolean(motivoTodo), motivoTodo, clases: elegidas, segundos: suma([...elegidas.keys()]), destinos };
+  // `obligado`: un paquete o la solución. Lo demás que pide correr todo se puede recortar al subir.
+  return { todo: Boolean(motivoTodo), obligado: Boolean(completo), motivoTodo, clases: elegidas, segundos: suma([...elegidas.keys()]), destinos };
 }
 
 /**
  * Lo que corre en la PC: de lo más cercano al cambio a lo más lejano y, a igual cercanía, lo más corto primero, hasta
- * `presupuesto` segundos. Una prueba que se acaba de tocar entra siempre. Lo demás lo corre GitHub.
+ * `presupuesto` segundos. Una prueba que se acaba de tocar entra siempre, y también las `fijas`. Lo demás lo corre GitHub.
  */
-export function paraLaPc(seleccion, duraciones, { presupuesto = 300, porClase = 60 } = {}) {
+export function paraLaPc(seleccion, duraciones, { presupuesto = 300, porClase = 60, fijas = [] } = {}) {
   const orden = [...seleccion.clases].map(([nombre, m]) => ({ nombre, ...m, segundos: duraciones[nombre] ?? SEGUNDOS_SIN_MEDIR }))
     .sort((a, b) => a.cercania - b.cercania || a.segundos - b.segundos || (a.nombre < b.nombre ? -1 : 1));
   const corre = [];
   const quedan = [];
   let suma = 0;
   for (const clase of orden) {
-    const entra = clase.cercania === CERCANIA.cambiada || (clase.segundos <= porClase && suma + clase.segundos <= presupuesto);
+    const entra = clase.cercania === CERCANIA.cambiada || fijas.includes(clase.nombre) || (clase.segundos <= porClase && suma + clase.segundos <= presupuesto);
     if (entra) { suma += Math.max(clase.segundos, MINIMO_EN_LA_PC); corre.push(clase); } else quedan.push(clase);
   }
   return { corre, quedan, segundos: suma };
+}
+
+// Tres trabajos de unos tres minutos. Con esto un PR termina en unos diez, también el que toca todas las áreas.
+const SEGUNDOS_AL_SUBIR = 1800;
+
+/**
+ * Lo que corre GitHub en cada subida: lo más cercano al cambio, con más tiempo que en la PC, y siempre aislamiento, permisos y
+ * modelo. Lo que queda afuera lo corre la pasada completa, de noche o al cerrar un grupo de PR. Un paquete o la solución corren
+ * todo: pueden romper cualquier cosa.
+ */
+export function paraSubir(seleccion, duraciones, { presupuesto = SEGUNDOS_AL_SUBIR } = {}) {
+  const sinTope = seleccion.obligado ? Infinity : presupuesto;
+  return paraLaPc(seleccion, duraciones, { presupuesto: sinTope, porClase: sinTope, fijas: SIEMPRE });
 }

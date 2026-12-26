@@ -111,6 +111,9 @@
   <data name="Tenancy.Tenant.PendingApproval" xml:space="preserve"><value>The organization is awaiting approval.</value></data>
   <data name="Tenancy.Tenant.Provisioning" xml:space="preserve"><value>The organization is being provisioned.</value></data>
   <data name="Tenancy.Tenant.Closed" xml:space="preserve"><value>The organization is closed.</value></data>
+  <data name="Tenancy.Tenant.Maintenance" xml:space="preserve"><value>The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.</value></data>
+  <data name="Tenancy.Tenant.ReloadRequired" xml:space="preserve"><value>The organization went through maintenance. Open it again to continue.</value></data>
+  <data name="Tenancy.Tenant.DataUnavailable" xml:space="preserve"><value>We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.</value></data>
   <data name="Tenancy.TenantSlug.Invalid" xml:space="preserve"><value>Use lowercase letters, numbers, and hyphens; the address cannot have two characters.</value></data>
   <data name="Tenancy.TenantSlug.Reserved" xml:space="preserve"><value>This address is reserved.</value></data>
   <data name="Tenancy.TenantSlug.Taken" xml:space="preserve"><value>This address is already in use.</value></data>

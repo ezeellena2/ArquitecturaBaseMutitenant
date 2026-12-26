@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
+/// <summary>La cola de entrada en PostgreSQL: los bloqueos y las reservas evitan que dos copias procesen lo mismo.</summary>
 internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : IWhatsAppMessageRepository
 {
     public Task LockStreamAsync(string phoneNumberId, string wamid, CancellationToken ct) =>
@@ -19,12 +20,38 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
             && value.Wamid == wamid && value.EventType == eventType, ct);
     }
     public Task<DateTime?> FindNextPostponedAsync(Guid organizationId, DateTime afterUtc, DateTime untilUtc, CancellationToken ct) =>
-        (from message in context.Set<WhatsAppMessage>().AsNoTracking()
-         join channel in context.Set<WhatsAppChannel>() on message.ChannelId equals channel.Id
-         where channel.OrganizationId == organizationId && message.ProcessedAtUtc == null && message.LeaseId == null
-             && message.Status == WhatsAppMessageStatus.Pending && message.NextAttemptAtUtc > afterUtc
-             && message.NextAttemptAtUtc <= untilUtc
-         select message.NextAttemptAtUtc).MinAsync(ct);
+        Postponed(organizationId).Where(message => message.NextAttemptAtUtc > afterUtc && message.NextAttemptAtUtc <= untilUtc)
+            .MinAsync(message => message.NextAttemptAtUtc, ct);
+
+    public Task<bool> HasPostponedToAsync(Guid organizationId, DateTime resumeAtUtc, CancellationToken ct) =>
+        Postponed(organizationId).AnyAsync(message => message.NextAttemptAtUtc == resumeAtUtc, ct);
+
+    /// <summary>Lo que espera en la cola de los números de una organización, sin que lo tenga reservado una copia.</summary>
+    private IQueryable<WhatsAppMessage> Postponed(Guid organizationId) =>
+        from message in context.Set<WhatsAppMessage>().AsNoTracking()
+        join channel in context.Set<WhatsAppChannel>() on message.ChannelId equals channel.Id
+        where channel.OrganizationId == organizationId && message.ProcessedAtUtc == null && message.LeaseId == null
+            && message.Status == WhatsAppMessageStatus.Pending
+        select message;
+
+    public Task<bool> HasPostponedInboundAsync(DateTime nowUtc, CancellationToken ct) =>
+        PendingInbound(context.Set<WhatsAppMessage>().AsNoTracking()).AnyAsync(message => message.NextAttemptAtUtc > nowUtc, ct);
+
+    public Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        return context.Database.ExecuteSqlAsync($"""
+            WITH ready AS (
+                SELECT m."Id" FROM identity."WhatsAppMessages" m
+                JOIN identity."WhatsAppChannels" c ON c."Id" = m."ChannelId"
+                WHERE c."OrganizationId" = {organizationId} AND m."Id" <> {claimedId} AND m."ProcessedAtUtc" IS NULL
+                  AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
+                ORDER BY m."Id" LIMIT {limit} FOR UPDATE OF m SKIP LOCKED
+            )
+            UPDATE identity."WhatsAppMessages" SET "NextAttemptAtUtc" = {resumeAtUtc}
+            WHERE "Id" IN (SELECT "Id" FROM ready)
+            """, ct);
+    }
 
     public Task<DateTime?> FindInboundWakeupAsync(DateTime nowUtc, CancellationToken ct)
     {

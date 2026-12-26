@@ -58,7 +58,7 @@ test('de noche y a mano corre todo; de noche, solo si main cambió desde la últ
 
 test('un PR prueba lo que cambia contra la punta de main con la que se integra', async () => {
   const d = await decidir(pr, repo(cambio('src/a.cs')), github());
-  assert.deepEqual([d.tipo, d.base], ['cambio', pr.padre]);
+  assert.deepEqual([d.tipo, d.base, d.corto], ['cambio', pr.padre, true]);
   assert.equal(await tipo(pr, repo(cambio(mdx)), github()), 'manual');
   assert.equal(await tipo(pr, repo(cambio(mdx)), github({ main: 'failure' })), 'cambio');
 });
@@ -89,7 +89,7 @@ test('ante cualquier duda sobre esa corrida, main prueba el cambio', async () =>
 test('con main en rojo prueba todo desde el último verde y no saltea nada', async () => {
   const issues = rojo({ base: sha('f'), completo: false });
   const d = await decidir(push, repo(cambio(mdx)), github({ issues, artifacts: [verificado] }));
-  assert.deepEqual([d.tipo, d.base], ['cambio', sha('f')]);
+  assert.deepEqual([d.tipo, d.base, d.corto], ['cambio', sha('f'), false], 'lo que dejó main en rojo se vuelve a probar entero');
   assert.equal(await tipo(push, repo('', false), github({ issues })), 'completo');
   // Un aviso que abrió otra persona no cambia nada.
   const ajeno = issues.map((i) => ({ ...i, user: { login: 'alguien' } }));
@@ -116,6 +116,14 @@ test('el resumen dice qué se prueba y por qué', () => {
   const texto = resumenDe({ tipo: 'cambio', motivo: 'lo que cambia el PR' }, seleccion, [{ parte: 1, de: 1, clases: 1, segundos: 6 }]);
   assert.match(texto, /\| 1 de 1 \| 1 \| 6 \|/);
   assert.match(texto, /LegalCacheTests`: nombra LegalService/);
+  assert.doesNotMatch(texto, /pasada completa/);
+
+  // Con el recorte al subir, dice cuántas quedaron afuera y cuáles.
+  const corto = resumenDe({ tipo: 'cambio', motivo: 'lo que cambia el PR' }, { ...seleccion, todo: true, motivoTodo: 'el cambio toca casi todas las áreas' },
+    [{ parte: 1, de: 1, clases: 1, segundos: 6 }], [{ nombre: 'Organization.RolesTests', motivo: 'corre todo' }]);
+  assert.match(corto, /1 clases? quedan? para la pasada completa/);
+  assert.match(corto, /`Organization\.RolesTests`/);
+  assert.doesNotMatch(corto, /Corre toda la integración/);
 });
 
 test('el CI usa esta decisión en todos los trabajos', () => {

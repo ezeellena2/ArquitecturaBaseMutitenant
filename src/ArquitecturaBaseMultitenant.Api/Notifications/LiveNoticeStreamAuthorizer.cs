@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
@@ -8,6 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Api.Notifications;
 
+/// <summary>Qué hacer con un aviso: cerrar la conexión, saltearlo o entregarlo.</summary>
 internal enum LiveNoticeAuthorization
 {
     Closed,
@@ -52,6 +54,13 @@ internal sealed class LiveNoticeStreamAuthorizer(IServiceScopeFactory scopes, Ti
                 || !await services.GetRequiredService<ILiveNoticeTokenReader>().IsValidAsync(tokenId, ct)
                 || await services.GetRequiredService<ITenantStatusCache>().GetStatusAsync(tenantId, ct) != TenantStatus.Active
                 || await status.GetMemberStatusAsync(viewer.UserId, tenantId, tenantKind, ct) != MemberStatus.Active)
+            {
+                return LiveNoticeAuthorization.Closed;
+            }
+
+            // E10-H: la organización dejó de estar disponible o la sesión quedó vieja. La próxima conexión recibe el motivo.
+            if (viewer.Access == Access.Business && (await services.GetRequiredService<ITenantAvailability>().GetAsync(tenantId, ct))
+                .RejectionFor(viewer.TenantRevision) is not null)
             {
                 return LiveNoticeAuthorization.Closed;
             }

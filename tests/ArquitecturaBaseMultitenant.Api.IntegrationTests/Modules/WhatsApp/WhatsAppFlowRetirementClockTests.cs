@@ -96,7 +96,8 @@ public sealed class WhatsAppFlowRetirementClockTests
     private static Task ForgetSignalsAsync(FlowRetirementWorld world) =>
         world.ExecuteAsync($"DELETE FROM dispatch.dispatch_events WHERE contract = '{FlowRetirementWorld.Contract}'");
 
-    private static void Shift(IWebHostBuilder builder, TimeSpan by) => builder.ConfigureTestServices(services =>
+    /// <summary>Le adelanta o le atrasa el reloj a esa copia.</summary>
+    internal static void Shift(IWebHostBuilder builder, TimeSpan by) => builder.ConfigureTestServices(services =>
         services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new ShiftedClock(by))));
 
     private sealed class ShiftedClock(TimeSpan by) : TimeProvider

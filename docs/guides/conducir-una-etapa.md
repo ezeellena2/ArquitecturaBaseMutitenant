@@ -59,7 +59,7 @@ Cada revisor lee los commits de la etapa en los dos repos (los que llevan `Tarea
 | Arquitectura, clean code y SOLID | el diseño entero: capas, una responsabilidad, nada duplicado, una sola forma de guardar, `Result` y tamaño, con los criterios de los bloques 1 a 3 de [revisar la arquitectura](revisar-arquitectura.md) |
 | Lo que no está en la spec | corre `arnes.mjs conformidad --detectar --plan <plan>` de cada plan, compara lo nuevo contra la spec, el contrato y los tableros, y mira los commits que se pisan |
 | Adversarial · <tema> | uno por cada tema que tocan los archivos de la etapa, según sus rutas: datos, permisos, efectos o aislamiento. Intenta romper esas tareas con los escenarios de su tema. Si no se supo qué archivos cambió la etapa, van los temas que el plan marca con (R) |
-| Tests enteros | en copias de `HEAD` dentro de `.local/`, que se borran al terminar: `dotnet build` sin advertencias y `dotnet test` con Docker (los dos en la fila pesada de `carril.mjs`), `npm run build`, `lint`, `test` y `contracts:check`, y los detectores de documentación (`realinear-docs`, `estado-docs` y `conformidad`). Cada fallo vuelve como un hallazgo más |
+| Tests enteros | en copias de `HEAD` dentro de `.local/`, que se borran al terminar: `dotnet build` sin advertencias y `dotnet test` con Docker (los dos en la fila pesada de `carril.mjs`, el segundo con `--entera "cierre de la etapa"`), `npm run build`, `lint`, `test` y `contracts:check`, y los detectores de documentación (`realinear-docs`, `estado-docs` y `conformidad`). Cada fallo vuelve como un hallazgo más |
 
 Las pantallas contra el tablero, el E2E real, la galería y el recorrido no corren en el conductor: van en la verificación.
 
