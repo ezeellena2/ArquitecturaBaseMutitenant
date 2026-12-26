@@ -48,7 +48,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 |---|---|---|---|
 | Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo mensaje que no declara otra cola | 60 s |
 | Cola `outbox` | 1 (`Messaging:Outbox:DrainInBackground` la apaga) | el drenaje de correos y WhatsApp (`KAN-694`) | 60 s |
-| Cola `files` | 2 (`Queues:FileWorkerEnabled` la apaga) | el borrado de archivos liberados (`KAN-698`) | 60 s |
+| Cola `files` | 2 (`Queues:FileWorkerEnabled` la apaga) | el borrado de archivos liberados, los del núcleo y los del Asistente (`KAN-698`) | 60 s |
 | Cola `whatsapp` | 2 | adjuntos del chat, avisos de formularios, difusiones, sincronización de plantillas y retiro de Flows | 60 s |
 | Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
 | Cola `whatsappassistant` | 8 | el bot del chat de WhatsApp, con turno por organización en 4 carriles (`KAN-705`), y documentos que llegan por el chat | 60 s |
@@ -61,7 +61,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 - **Si la última fila está bloqueada**, el turno puede terminar sin tomar ningún ítem. Si al cerrar sigue viendo trabajo que ya vencía al intentar tomarlo, aborta el relevo. El transporte reintenta el mismo aviso con su límite de intentos. Para los turnos por organización se admite una última recuperación. Si tampoco puede concluir, el efecto queda en revisión. Así se evita crear un turno nuevo en cada vuelta. Si hubo avance o el próximo vencimiento es posterior, se mantiene el relevo habitual. Esto se aplica a descargas, transcripciones, ráfagas y copias de avisos de WhatsApp, y a acciones de Formularios.
 - **El reparto depende del mensaje.** Las descargas de archivos del chat ya se agrupan por turno de organización. El envío de correos y WhatsApp tiene su propio reparto dentro del drenaje. No supongas que todas las colas reparten igual ni que dos trabajos terminan en orden de llegada.
 - **Los turnos del Asistente tienen lugares (`KAN-708`):** hasta 10 consultas a la vez por organización y hasta 50 entre todas las que usan la clave de Plataforma, configurables en Plataforma › IA. El turno sin lugar queda pendiente y en espera (`QueuedAtUtc`), sin lease y sin ocupar un lugar de la cola; lo despierta la consulta que termina, o la que empieza con lugar de sobra, y el stream le manda `queue` con cuántas tiene antes. Por eso la cola tiene 25 lugares por copia: un turno casi solo espera al proveedor ([ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) §6). Los turnos del chat de WhatsApp no cuentan para estos lugares.
-- **Hangfire corre cada trabajo una vez entre copias,** con un lock de PostgreSQL por id; si la vuelta anterior sigue corriendo, saltea la nueva. Un trabajo que recorre organizaciones lo hace de a una, con `TenantJobRunner`.
+- **Hangfire corre cada trabajo una vez entre copias,** con un lock de PostgreSQL por id; si la vuelta anterior sigue corriendo, saltea la nueva. Un trabajo que recorre organizaciones lo hace de a una, con `TenantJobRunner`. La limpieza diaria del Asistente recorre cuatro a la vez.
 - **El cron es UTC.**
 
 ## 2. Mensajes
@@ -70,6 +70,9 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 |---|---|---|---|
 | `messaging.drain-outbox` | `outbox` | 60 s | altas, vencimientos de reservas y próximos intentos de `OutboxMessages` |
 | `identity.notify-account-recovery` | `work` | 60 s | un pedido de «Recuperar mi cuenta» |
+| `identity.process-account-deletion` | `work`, sin organización | 5 min | [con fecha](#avisos-con-fecha): pedir la baja de una cuenta, para el día en que se cumple, y retener una copia compartida, para el fin de su plazo. Tomar la cuenta deja uno para cuando venza la reserva, y una falla, uno para la hora siguiente |
+| `invitations.check-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): emitir o reenviar una invitación, para el minuto en que vence |
+| `integrations.check-credential-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): crear o rotar una credencial, para una semana antes de su vencimiento, y prender Integraciones |
 | `files.delete-stored-files` | `files` | 60 s | liberar archivos guardados |
 | `whatsapp.drain-inbound` | `whatsappinbound` | 3 min | webhook de Meta, reactivación del módulo y reintento confirmado |
 | `whatsapp.sync-templates` | `whatsapp` | 3 min | cambios de plantillas |
@@ -82,6 +85,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.check-waiting-notices` | `work` | 60 s | una espera, cambio de equipo o del Asistente, reactivación y recuperación del plazo |
 | `whatsapp.recheck-waiting-notices` | `work`, sin organización ni interruptor | 60 s | recuperación al arrancar y a la hora, vuelta de la organización, cuenta o integrante, y correo verificado o que pasa a ser el principal. Solo reparte `whatsapp.check-waiting-notices` |
 | `assistant.recheck-budget-alerts` | `work`, sin organización | 60 s | un aviso del tope sin quién lo reciba y cada cambio que le da a quién mandárselo (correo, cuenta, membresía, rol, organización, soporte o módulo). Una señal reparte de a 100, un mensaje por aviso |
+| `assistant.delete-released-files` | `files` | 2 min | borrar una conversación, un adjunto o una cuenta que tenía archivos en el Asistente, y la limpieza diaria, una vez por organización, por los que soltó o encontró sin borrar. Cada uno borra hasta 100 y deja otro si queda más |
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
@@ -99,26 +103,41 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `assistant.execute-turn` | `assistant` | 15 min 30 s: la duración máxima que se puede elegir para un turno, más dos cierres | cada mensaje al Asistente |
 | `assistant.transcribe-audio` | `assistant` | el mismo del turno | cada audio que recibe el Asistente |
 
+### Avisos con fecha
+
+Una baja que se cumple en 30 días o una invitación que vence en 7 no se buscan por reloj. Quien fija la fecha deja el aviso en la misma transacción.
+
+```mermaid
+flowchart LR
+  Cambio[Se pide la baja] --> Guardado[Aviso en PostgreSQL]
+  Guardado -->|un día antes| Cola[RabbitMQ lo retiene hasta su hora]
+  Cola --> Consumo[Se relee la cuenta y se cumple]
+  Arranque[Arranca una copia o vuelve RabbitMQ] -->|si falta el aviso| Guardado
+```
+
+- **El aviso no decide nada.** Al llegar se relee el estado. Cancelar la baja, aceptar la invitación o rotar la credencial no obliga a borrarlo: no encuentra nada que hacer.
+- **Lo que falta más de un día espera en PostgreSQL** (`dispatch.hold_distant_delivery`). Perder una cola de RabbitMQ pierde como mucho los avisos del día siguiente.
+- **Los que faltan se vuelven a dejar** al arrancar una copia, una hora después y 30 segundos después de que vuelva RabbitMQ. Cubre lo que creó la versión anterior y lo que se perdió con la cola. Si la base no contesta, esa vuelta se repite, con una espera que se duplica hasta 15 minutos, hasta que una termine. El mismo aviso para la misma fecha se guarda una sola vez.
+- **Una tanda por aviso.** El que encuentra más de 100 pendientes deja el siguiente en la misma transacción.
+
 ## 3. Trabajos por reloj
 
 | Trabajo | Cron (UTC) | Qué hace | Clase |
 |---|---|---|---|
 | `messaging.outbox-retention` | `30 3 * * *` | borra los envíos del outbox a los 30 días de terminados | `OutboxRetentionJob` |
-| `identity.account-deletion` | `5 * * * *` | borra las cuentas cuya baja venció y reemplaza las copias compartidas cuya retención terminó | `AccountDeletionJob` |
 | `identity.retention` | `10 3 * * *` | borra códigos, ingresos, tokens y comprobantes para cancelar una baja vencidos | `IdentityRetentionJob` |
-| `invitations.expiry` | `15 * * * *` | registra en la auditoría de cada organización, en cualquier estado, las invitaciones que vencieron | `InvitationExpiryJob` |
 | `invitations.retention` | `20 3 * * *` | borra las invitaciones cerradas y las que vencieron sin aceptarse, con el plazo cumplido, salvo la vencida de quien tiene datos cargados | `InvitationRetentionJob` |
 | `notifications.read-cleanup` | `25 3 * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
 | `rate-limit.counter-cleanup` | `0 3 * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
 | `idempotency.cleanup` | `35 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `15 4 * * *` | concilia el diario del almacén y vuelve a pedir los borrados que nadie está haciendo: los que fallaron un día entero, quedaron en revisión, tienen la reserva vencida o se perdieron con la cola. Ese pedido corre también al arrancar y una hora después. La conciliación del diario, no | `StoredFileSafetyNetJob` |
-| `integrations.expiry` | `30 3 * * *` | avisa sobre vencimientos de credenciales donde Integraciones está prendido y elimina devoluciones antiguas en todas | `IntegrationCredentialExpiryJob` |
+| `integrations.feedback-retention` | `30 3 * * *` | borra los comentarios de integraciones que pasaron su plazo, también donde el módulo está apagado | `IntegrationFeedbackRetentionJob` |
 | `whatsapp.broadcast` | `*/5 * * * *` | busca organizaciones con difusiones pendientes, concilia los cierres vencidos, devuelve lo que encoló un número que ya no manda y avanza por tandas | `WhatsAppBroadcastJob` |
 | `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 3 * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
 | `forms.document-retention` | `0 4 * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
-| `assistant.retention` | `2,17,32,47 * * * *` | borra conversaciones y adjuntos vencidos | `AssistantRetentionJob` |
+| `assistant.retention` | `20 4 * * *` | borra conversaciones y adjuntos vencidos, revisa los archivos sin confirmar y vuelve a pedir los borrados que quedaron | `AssistantRetentionJob` |
 | `assistant.snapshot-retention` | `7 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
 
 ## 4. Procesos de la Api
@@ -126,7 +145,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | Proceso | Cuándo | Qué hace |
 |---|---|---|
 | `DispatchHost` | al arrancar una copia con transporte habilitado | inicia el publicador y las suscripciones activas. Con las rutas listas revisa al inicio las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp. Las copias se turnan para revisar, incluyen reservas futuras y respetan las fechas y los turnos vigentes. |
-| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing y una hora después | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, las esperas de equipos, los avisos de cuenta, los turnos y los avisos del tope del Asistente, los borrados de archivos liberados, y las publicaciones y acciones de Formularios. La vuelta de la hora toma lo que haya dejado una copia de la versión anterior. Los avisos del tope, las esperas de equipos y los retiros de Flows la dejan guardada en la cola al arrancar. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
+| `BackgroundWakeupBootstrap` | al arrancar cada copia fuera de Testing, una hora después y 30 segundos después de que vuelva RabbitMQ. Insiste si la base la corta | una sola copia a la vez recupera el outbox, la entrada de WhatsApp, los retiros de Flows, las esperas de equipos, los avisos de cuenta, los [avisos con fecha](#avisos-con-fecha) de bajas, invitaciones y credenciales, los turnos y los avisos del tope del Asistente, los borrados de archivos liberados, y las publicaciones y acciones de Formularios. La vuelta de la hora toma lo que haya dejado una copia de la versión anterior. Los avisos del tope, las esperas de equipos y los retiros de Flows la dejan guardada en la cola al arrancar. Conserva el bloqueo `platform.background-safety-net` para convivir con la versión anterior. El calendario deja de incluirlo cuando ninguna copia activa lo declara y se sincroniza el catálogo. |
 | `ScheduledJobCatalogSync` | al arrancar y al apagar | sincroniza el catálogo de Hangfire; borra solo los trabajos que ninguna copia viva declara, así no se pisan las dos versiones, y un id que la copia no conoce se saltea |
 | `WhatsAppPlatformChannelBootstrap` | al arrancar | prepara el canal de WhatsApp de Plataforma |
 | `WhatsAppWebhookOffNotice` | al arrancar, si WhatsApp está configurado sin webhook | avisa en el log que el webhook está apagado |
@@ -144,4 +163,5 @@ Los avisos en vivo (SSE) no son trabajos de fondo: son pedidos largos ([ADR 0078
 - `BackgroundCatalogTests` y `QueuedMessageContractTests`: el catálogo de mensajes y trabajos.
 - `QueueDurationMixTests`: un mensaje de más de 5 min no comparte cola con los cortos (`KAN-699`).
 - `ExternalWaitQueueTests`: nada espera a un proveedor desde `work`; su línea base quedó vacía (`KAN-694` a `KAN-698`).
+- `DispatchOutboxMigrationTests` y `BackgroundWakeupBootstrapTests`: los avisos con fecha, su espera en PostgreSQL y la recuperación.
 - `ScheduledJobDiscoveryArchitectureTests` y `ScheduledJobFrequencyArchitectureTests`: la consulta previa y la frecuencia de los trabajos por reloj.

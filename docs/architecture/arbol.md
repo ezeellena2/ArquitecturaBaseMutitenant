@@ -144,6 +144,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Files/  plazo propio para cada operación del almacén
 │   │   │   ├── Formatting/  presentación unificada del lado del back (backend.md §18)
 │   │   │   ├── Logging/
+│   │   │   ├── Messaging/  avisos con fecha: a qué hora y con qué espera salen
 │   │   │   ├── Pagination/
 │   │   │   ├── Quotas/  contador de cuotas por ventana de tiempo
 │   │   │   ├── Tenancy/  la parte activa de un dato compartido, leída del contexto
@@ -490,6 +491,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Home/
 │   │   │   ├── Identity/
 │   │   │   ├── Invitations/
+│   │   │   ├── Legal/
 │   │   │   ├── Messaging/  los topes de correo (0063)
 │   │   │   ├── Notifications/  la campana
 │   │   │   ├── OrganizationUsers/

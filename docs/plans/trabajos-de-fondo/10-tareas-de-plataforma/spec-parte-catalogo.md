@@ -11,12 +11,12 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 | Clave | Nombre | Incluye | ¿Se nota? | Trabajos por horario | Mensajes |
 |---|---|---|---|---|---|
 | `deliveries` | Correos y mensajes | Códigos, invitaciones y avisos | Sí | 1 | `messaging.drain-outbox` |
-| `accounts` | Cuentas y bajas | Recuperar el acceso y borrar una cuenta | Sí | 3 | `identity.notify-account-recovery`, y `identity.process-account-deletion` cuando salga el 2 |
-| `invitations` | Invitaciones | El vencimiento de las invitaciones | No | 5 | `invitations.check-expiries`, cuando salga el 4 |
+| `accounts` | Cuentas y bajas | Recuperar el acceso y borrar una cuenta | Sí | 3 | `identity.notify-account-recovery` e `identity.process-account-deletion` |
+| `invitations` | Invitaciones | El vencimiento de las invitaciones | No | 5 | `invitations.check-expiries` |
 | `notifications` | Avisos de la campana | — | — | 6 | — |
 | `limits` | Límites de uso | — | — | 7, 8 | — |
-| `files` | Archivos | Fotos, audios y documentos que ya no se usan | No | 9 | `files.delete-stored-files`, y `assistant.delete-released-files` cuando el 19 borre por cola: lo manda el Asistente, pero frenado no lo nota nadie |
-| `integrations` | Integraciones | Credenciales por vencer | No | 10 | `integrations.check-credential-expiries`, cuando se parta el 10 |
+| `files` | Archivos | Fotos, audios y documentos que ya no se usan | No | 9 | `files.delete-stored-files` y `assistant.delete-released-files`: el segundo lo manda el Asistente, pero frenado no lo nota nadie |
+| `integrations` | Integraciones | Credenciales por vencer | No | 10 | `integrations.check-credential-expiries` |
 | `whatsapp.chats` | Chats de WhatsApp | Mensajes que llegan, sus fotos y audios, y los avisos de espera | Sí | 16 | `drain-inbound`, `download-chat-media`, `transcribe-chat-audios`, `transcribe-chat-audio`, `check-waiting-notices`, `recheck-waiting-notices` |
 | `whatsapp.assistant` | Asistente en WhatsApp | Lo que contesta el Asistente en un chat | Sí | — | `run-assistant-turns`, `run-assistant-turn` |
 | `whatsapp.broadcasts` | Difusiones | Promociones y envíos a muchos | Sí | — | `trigger-broadcast` |
@@ -67,16 +67,16 @@ Lo declara cada mensaje. La lista de avisos y turnos sale de lo que ya declara h
 | 6 · `notifications.read-cleanup` | Limpieza de avisos leídos (Lecturas de avisos) | Olvida qué avisos se abrieron hace más de 90 días. Uno muy viejo puede volver a verse sin leer | Nadie lo nota | Protegido. Es corto y no ahorra nada cambiarlo |
 | 7 · `rate-limit.counter-cleanup` | Limpieza de límites de uso (Contadores de cuotas) | Borra los contadores que ya no cuentan | Nadie lo nota. Los límites siguen andando | **Entrega 2** |
 | 8 · `idempotency.cleanup` | Limpieza de respuestas guardadas (Claves de idempotencia) | Borra las respuestas que se guardan un día para no hacer dos veces el mismo pedido | Nadie lo nota, pero quedan textos de chats sin cifrar | **Entrega 2**, con pausa de hasta 7 días |
-| 9 · `files.safety-net` | Limpieza de cargas sin confirmar (Cargas sin confirmar) | Borra los archivos que alguien empezó a subir y no terminó | Nadie lo nota. Ocupan lugar | Después, si quedó separado del borrado |
-| 10 · su ID nuevo | Limpieza de comentarios de integraciones (Comentarios de integraciones) | Borra los comentarios viejos de las integraciones. El plazo se elige en Configuración | Nadie lo nota | Después, si quedó separado del aviso de credenciales |
+| 9 · `files.safety-net` | Limpieza de cargas sin confirmar (Cargas sin confirmar) | Borra los archivos que alguien empezó a subir y no terminó | Nadie lo nota. Ocupan lugar | Después. Ya quedó separado del borrado |
+| 10 · `integrations.feedback-retention` | Limpieza de comentarios de integraciones (Comentarios de integraciones) | Borra los comentarios viejos de las integraciones. El plazo se elige en Configuración | Nadie lo nota | Después. Ya quedó separado del aviso de credenciales |
 | 14 · `whatsapp.flow-session-cleanup` | Limpieza de sesiones de formularios (Sesiones de formularios) | Borra las opciones y ubicaciones que quedaron de formularios ya contestados o vencidos | Nadie lo nota, pero quedan ubicaciones guardadas | **Entrega 2**, con pausa de hasta 7 días |
-| 15 · `whatsapp.template-sync` | Revisión de plantillas de WhatsApp (Plantillas de WhatsApp) | Compara nuestras plantillas con las de Meta | Una que Meta cambió se ve como antes | Después, cuando las altas y bajas se recuperen solas |
+| 15 · `whatsapp.template-sync` | Revisión de plantillas de WhatsApp (Plantillas de WhatsApp) | Compara nuestras plantillas con las de Meta | Una que Meta cambió se ve como antes | Después. Las altas y bajas ya se recuperan solas |
 | 16 · `whatsapp.message-retention` | Limpieza de mensajes de WhatsApp (Mensajes de WhatsApp) | Borra los chats que pasaron el plazo de cada organización | Quedan guardados más de lo prometido | Después. Pausa de hasta 7 días, nunca apagado |
 | 17 · `forms.document-retention` | Limpieza de documentos de Formularios (Documentos de Formularios) | Vence las propuestas y borra los documentos que pasaron el plazo de cada organización | Quedan guardados más de lo prometido | Después, con advertencia |
 | 19 · `assistant.retention` | Limpieza de conversaciones del Asistente (Conversaciones del Asistente) | Borra las conversaciones y adjuntos que pasaron el plazo de la configuración del Asistente | Quedan guardadas más de lo prometido | Después, con advertencia |
 | 20 · `assistant.snapshot-retention` | Limpieza de copias del Asistente (Copias temporales del Asistente) | Vacía las copias de trabajo de más de un día | Nadie lo nota | Después. Cada 1 a 24 horas |
 
-**Ya no tienen horario:** el 13 (retiro de formularios en WhatsApp) y el 18 (avisos del tope de IA), desde el 25/12, y el 11 (chats esperando), desde el 26/12. El 2 (baja de cuentas), el 4 (vencimiento de invitaciones) y el 12 (difusiones) salen con el punto 7. Cada uno se sigue por su función. Si alguno queda, aparece solo en Horarios, protegido.
+**Ya no tienen horario:** el 13 (retiro de formularios en WhatsApp) y el 18 (avisos del tope de IA), desde el 25/12, y el 2 (baja de cuentas), el 4 (vencimiento de invitaciones) y el 11 (chats esperando), desde el 26/12. El 12 (difusiones) sale con el punto 7. Cada uno se sigue por su función. Si alguno queda, aparece solo en Horarios, protegido.
 
 **Qué dice cada uno al terminar.** El detalle de quién se calla qué se levantó el 26/12 y va a cambiar con el punto 7. Lo que no cambia es la regla: cada falla que hoy se anota con `LogFailed`, `ExceptionLog.Write` o un `Result` ignorado suma una falla al resultado; un corte por tiempo de `CleanupDrain` marca trabajo pendiente; salir sin hacer nada dice por qué, y separa «no hacía falta» de «falta configurarlo». La cantidad lleva su unidad: «Borró 48 mensajes».
 
