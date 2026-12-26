@@ -1237,7 +1237,6 @@ src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppAssistantErrors.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppAttentionErrors.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppAttentionStates.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChat.AssistantTurns.cs
-src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChat.Attention.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChatFile.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChatFileBase.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChatModeChange.cs
