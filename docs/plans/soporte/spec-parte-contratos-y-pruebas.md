@@ -13,14 +13,16 @@ Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. To
 | Ruta | Quién | Entra | Sale |
 |---|---|---|---|
 | `GET requests/{id}/messages` | D1 | `after?`, `pageSize` | 200 · mensajes en orden: de quién, cuándo, si se editó y si ya salió. Cursor y comprobante de lectura (H5) |
-| `POST requests/{id}/replies` | autor o quien lo sigue, si no está eliminado | `text` (4.000) | 202 · el mensaje |
+| `POST requests/{id}/replies` | autor o quien lo sigue, si no está eliminado. Si lo abrió una integración o el autor ya no está, quien tiene `helpdesk.readall` | `text` (4.000) | 202 · el mensaje |
 | `PUT requests/{id}/seen` | participante | `seenRevision`, `receipt` | 204 |
 | `POST requests/{id}/confirmation` | el autor, un problema resuelto y en plazo | `fixed`, `resolution` y `text` si sigue pasando | 202 |
 | `POST requests/{id}/refresh` | D1 | — | 202 · se vuelve a leer el ticket |
 | `DELETE requests/{id}` | el autor o `helpdesk.delete`, si está cerrado | `version` | 204 · nunca borra en Jira |
 
 - `GET requests` suma `unseen` y marca cada fila con novedades.
-- **Solo se publica lo que Soporte marca con `#cliente`** al empezar un comentario. El resto es interno y no llega a ningún lado.
+- **Solo se publica lo que Soporte marca con `#cliente`** al empezar un comentario, y solo si no lo escribió nuestra cuenta de servicio. El resto es interno y no llega a ningún lado. Lo que escribe una persona sale a Jira detrás de una cabecera nuestra: si alguien empieza su respuesta con `#cliente`, sigue siendo suya y nunca pasa por Soporte.
+- **`helpdesk.delete` incluye `helpdesk.readall`,** y si puede verlo se mira antes que el estado y la versión: nadie se entera de un privado probando borrarlo.
+- La bandeja le recuerda al operador: «Empezá el comentario con #cliente para que le llegue».
 - **Datos:** `tenant.HelpdeskMessages`, `tenant.HelpdeskFacts` (respuesta, resolución o reapertura, con id propio, episodio y fecha), la revisión vista en cada participante, y el episodio, el plazo y el corte de lectura en el pedido. `HelpdeskSettings` suma los días para contestar «¿Se arregló?», 7 de entrada.
 - **Las novedades.** Con el historial de avisos ya en `main` ([N1](../notificaciones/etapas/n01-bandeja/spec.md)), quien guarda el hecho llama en la misma transacción a `INoticeHistoryWriter`, una vez por participante y con el id del hecho. Soporte implementa `INoticeHistorySource`: qué puede ver todavía esa persona, el enlace y el texto, sin el asunto de un privado. **Sin N1,** `HelpdeskNotificationSource` arma en la campana de hoy un aviso por pedido y episodio con algo sin ver. Se hace una de las dos, no las dos.
 
@@ -31,7 +33,7 @@ Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. To
 | `GET` y `PUT notice-preferences` | la propia persona, en su período | respuesta, resolución y reapertura, con `version` | 200 |
 | `PUT requests/{id}/mute` | participante | `untilUtc?` | 204 |
 
-- **Por dónde sale.** Un puerto nuevo del núcleo, `IServiceNoticeSender`: «avisale a esta cuenta por el número de la plataforma». WhatsApp lo implementa: busca el teléfono verificado, manda texto si la ventana de 24 horas está abierta y si no, la plantilla. Sin teléfono, plantilla o número, devuelve el motivo y queda la campana. Sin WhatsApp instalado, contesta «no disponible».
+- **Por dónde sale.** Un puerto nuevo del núcleo, `IServiceNoticeSender`. `IAccountNoticeChannel` ya manda por ese número, pero es de los avisos de la cuenta: va siempre con plantilla y no dice por qué no salió. El nuevo: «avisale a esta cuenta por el número de la plataforma». WhatsApp lo implementa: busca el teléfono verificado, manda texto si la ventana de 24 horas está abierta y si no, la plantilla. Sin teléfono, plantilla o número, devuelve el motivo y queda la campana. Sin WhatsApp instalado, contesta «no disponible».
 - **Quién decide.** Otro puerto, `IServiceNoticePreference`. Lo implementa Soporte con sus tres interruptores y el silencio por pedido. N8 y N11 lo reemplazan sin tocar quien manda.
 - **Plantilla `soporte_novedad`,** Utility. Es: «Hay novedades en un pedido de soporte de {{1}}.», botón «Ver pedido». En: «There’s an update on a support request from {{1}}.», botón «View request». `{{1}}` es la organización. Nunca lleva el asunto, el texto ni archivos.
 - **Si contestan el aviso,** esa respuesta no entra al pedido: se contesta con el enlace. Sumarla al pedido se decide cuando S2b esté andando.
@@ -49,13 +51,14 @@ Busca por palabras en título y detalle, sin acentos y desde el comienzo de cada
 ### Fallas automáticas · S6
 
 - Una falla del servidor o de un proceso crea un pedido de «Sistema», uno por huella y por ámbito, con un tope diario. Se repite, cuenta. Volvió después de resuelta, lo reabre una vez.
-- **D2.** En la organización, solo con `helpdesk.readall`: referencia, fecha, estado y «No se pudo procesar la solicitud». El diagnóstico queda en `platform.HelpdeskIncidents`, y lo que no es de ninguna organización también.
+- **D2.** En la organización, solo con `helpdesk.readall`: referencia, fecha, estado y «No se pudo procesar la solicitud». El diagnóstico queda en `platform.HelpdeskIncidents`, y lo que no es de ninguna organización también. Lleva tipo, lugar y código. **Nunca el mensaje de la excepción ni los valores del registro,** que pueden traer un correo o un nombre.
 - Rutas de Plataforma: `GET incidents` y `GET incidents/{id}`, con `platform.helpdesk.read`. `HelpdeskSettings` suma el tope diario, 20 de entrada.
 
 ### Por el número de la plataforma · S7
 
 - **D3.** El menú de «Respuestas automáticas» de Plataforma puede tener la opción «Soporte» (`WhatsAppBotAction.Support`). La persona la elige: nadie entra por escribir una palabra.
 - **Guiado y sin IA:** qué organización, si es problema o mejora, qué pasó, privado o no, y el resumen con «Enviar» y «Cambiar algo». Hasta cinco fotos.
+- **Lo que escribe en el recorrido no queda en Consultas:** ahí dice «Pedido de soporte», sin el texto. Si no, lo leería un operador que solo atiende chats, sin el permiso ni el registro.
 - La identidad sale del teléfono verificado de una cuenta activa. Con una sola organización habilitada no la pregunta, pero siempre la muestra. Sin ninguna, orienta sin decir en cuáles está.
 - **Datos:** `platform.HelpdeskChatDrafts`, central y cifrado, vence a las 24 horas. Al confirmar, entra a la organización como esa persona y llama al mismo servicio.
 
@@ -96,16 +99,16 @@ El plazo de «¿Se arregló?» dice si se puede contestar, no hasta cuándo se r
 
 1. **La señal (S1).** Una sola por instalación, firmada y filtrada en Jira por la etiqueta de esta instalación, porque SOP se comparte. Se verifica sobre los bytes originales, sin registrar el contenido. La organización sale de `HelpdeskTickets`, nunca de la señal. Si llega antes que el vínculo, crearlo pide releer.
 2. **La historia (S2).** Se leen el historial y los comentarios completos, en orden, sin repetir por id. El estado final solo no alcanza: entre dos lecturas pudo cerrarse y reabrirse. Si falta una página, se retoma desde el último corte completo.
-3. **La red (S2).** Al arrancar y una vez por día, antes de limpiar, se pide a Jira lo que cambió desde el último corte, por instalación y no por organización. Sin pedidos vinculados, cero llamadas.
+3. **La red (S1).** Una vez por día, antes de limpiar, se pide a Jira qué cambió en los últimos 35 días, por instalación y no por organización, y se relee solo lo distinto. S2 suma la historia. Sin pedidos vinculados, cero llamadas.
 4. **Los avisos (D4).** Lo que está por salir del mismo pedido, episodio y persona va junto. Lo que llega después es otro aviso. Reabrir empieza otro episodio. Una edición, un retiro o una nota interna no avisan.
 
 **Prueba.** Sin nadie con la app abierta: respuesta tardía, resolución y reapertura entre dos lecturas, con la señal repetida, desordenada y ausente. Un aviso por grupo, otro ante la respuesta siguiente y ninguna nota interna.
 
 ### H3 · Período de membresía · S1–S7
 
-El período es `Member.PeriodId`, de [N0](../notificaciones/etapas/n00-cimientos/spec.md). Soporte lo lee en el servidor con `IMemberReader.FindByUserIdAsync` y lo guarda en autoría, seguimiento, lectura, propuestas, permisos de video y avisos. No usa la fecha de ingreso, que se conserva al volver (`Member.Activate`), ni se lo pide al front. Es un valor sin clave foránea, porque la fila del miembro es central. Vacío quiere decir que no hay período abierto: no se hace nada. Suspender impide operar y no cierra el período. Un efecto que ya salió no se repite por haber vuelto.
+El período es `Member.PeriodId`, de [N0](../notificaciones/etapas/n00-cimientos/spec.md). Soporte lo lee en el servidor con `IMemberReader.FindByUserIdAsync` y lo guarda en autoría, seguimiento, lectura, propuestas, permisos de video y avisos. No usa la fecha de ingreso, que se conserva al volver (`Member.Activate`), ni se lo pide al front. Es un valor sin clave foránea, porque la fila del miembro es central. Vacío quiere decir que no hay período abierto: no se hace nada. Suspender impide operar y no cierra el período. Un efecto que ya salió no se repite por haber vuelto. **La conversación con el Asistente también es de su período:** al terminar la membresía se borra con sus propuestas. Lo hace la Base común de IA, porque vale para todas las áreas.
 
-**Prueba.** Quitar e invitar de nuevo a la misma cuenta con una propuesta, una subida y un aviso a medio camino. Ninguno revive. Con suspensión y vuelta, siguen.
+**Prueba.** Quitar e invitar de nuevo a la misma cuenta con una propuesta, una conversación, una subida y un aviso a medio camino. Ninguno revive. Con suspensión y vuelta, siguen.
 
 ### H4 · Proyección de Sistema · S6
 
@@ -123,6 +126,7 @@ Cada página de mensajes trae un comprobante de hasta dónde se mostró sin huec
 
 - **Permiso.** Nada se graba por abrir el pedido ni por haber dado permiso antes. Hace falta tocar «Grabar» y aceptar en el navegador. Cancelar o negar no deja nada prendido.
 - **Repetir y renovar.** La misma clave devuelve el mismo permiso, sin gastar otro. Vencido, se pide otro: si el archivo ya estaba completo se usa; si no, empieza de nuevo en otro lugar. Nunca se mezclan partes.
+- **Sin la ubicación.** Un video del teléfono trae dónde se grabó. Se guarda sin ese dato; si no se puede sacar, no se acepta.
 - **Ver.** Por rangos y sin bajar todo. Se vuelve a autorizar en cada rango. Si el archivo no se puede leer por partes, se resuelve en el puerto común, no cargándolo entero en memoria.
 
 **Prueba.** Cortar después de subir y antes de saberlo, renovar dos veces a la vez, vencer a mitad de una parte y perder el acceso entre dos rangos.
@@ -135,7 +139,7 @@ Con las consultas apagadas sigue el menú de ingreso. Con un operador atendiendo
 
 ### H8 · Matriz de acceso · S1–S7
 
-Es la de [canales](spec-parte-matriz-y-auditoria.md). Una credencial vale por sus permisos, no por quien la creó: sin `helpdesk.readall` no ve ningún pedido, tampoco los que abrió otra persona de su equipo.
+Es la de [canales](spec-parte-matriz-y-auditoria.md). Una credencial vale por sus permisos, no por quien la creó: sin `helpdesk.readall` no ve ningún pedido, tampoco el que abrió ella. Si se la revoca, lo ya pedido sigue su curso.
 
 ### H9 · Descubrimiento del plan · K0
 

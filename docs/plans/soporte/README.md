@@ -6,13 +6,14 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 |---|---|---|
 | Soporte · Pedidos al proveedor en siete fases | [Plan](plan.md) | [Spec](spec.md) |
 
-**Puesto al día el 26/12/2026, sin programar.** La primera entrega es cargar un pedido con capturas, ver los propios y su estado, y que Plataforma los vea, con Jira simulado. Espera el período de membresía de Notificaciones, la Base común de IA y Carpetas. No espera la etapa 10 ni todo Notificaciones. [Qué espera cada entrega](spec.md#las-entregas-y-qué-espera-cada-una).
+**Puesto al día el 26/12/2026, sin programar.** La primera entrega es cargar un pedido con capturas, ver los propios y su estado, y que Plataforma los vea, con Jira simulado. La pantalla espera el período de membresía y Carpetas; los canales, la Base común de IA. No espera la etapa 10 ni todo Notificaciones. [Qué espera cada entrega](spec.md#las-entregas-y-qué-espera-cada-una).
 
 ## Partes de la especificación
 
+- [Casos de la primera entrega](spec-parte-casos.md): qué se prueba y qué tiene que pasar.
 - [Canales y preguntas](spec-parte-matriz-y-auditoria.md): qué se puede hacer por pantalla, Asistente, WhatsApp y MCP, y las preguntas con su respuesta.
 - [Contratos y pruebas de lo que sigue](spec-parte-contratos-y-pruebas.md): S2 a S7, H1 a H9 y X1 a X5.
-- [Diseño](diseno-v3f.md#qué-tablero-manda-hoy): qué tablero sirve, cuál se ajusta y cuál falta aprobar. En las listas mandan las [tres compactas de la decisión 327](diseno-v3f.md#listas-compactas).
+- [Diseño](diseno-v3f.md): [qué tablero sirve, cuál se ajusta y cuál falta aprobar](diseno-v3f.md#qué-tablero-manda-hoy). En las listas mandan las [tres compactas de la decisión 327](diseno-v3f.md#listas-compactas).
 
 ## De dónde sale
 

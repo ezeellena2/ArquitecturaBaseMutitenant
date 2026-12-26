@@ -31,12 +31,22 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 
 | Tablero | Entrega | Qué cambia |
 |---|---|---|
-| `LC3-V3F-Pedidos` · `V3F-Pedidos` | S1 | Filtros y «Ordenar por» dentro de la tarjeta de la lista. «Míos / De todos» con `SegmentedControl`. El detalle abre en `SidePanel`, encima de la lista; en el teléfono, en su propia página. Sin «Enviando» ni «Envío incierto»: apenas se guarda, está recibido |
-| `V3F-Falla` | S1 | Es el aviso de error que ya existe, con «Reportar el problema» al lado de «Copiar código». El código no se muestra. Así quedó en `SO-Reporte` |
+| `LC3-V3F-Pedidos` · `V3F-Pedidos` | S1 | Filtros y «Ordenar por» dentro de la tarjeta de la lista. «Míos / De todos» con `SegmentedControl`. «Estado» suma «Abiertos» y «De todos» suma la fecha y la persona. El detalle abre en `SidePanel`, encima de la lista; en el teléfono, en su propia página. Sin «Enviando» ni «Envío incierto»: apenas se guarda, está recibido |
+| `V3F-Falla` | S1 | Es el aviso de error que ya existe, con «Reportar el problema» al lado de «Copiar código». El código no se muestra. El pedido se abre encima, sin salir, porque cambiar de pantalla perdería lo que se estaba cargando. Así quedó en `SO-Reporte` |
 | `V3F-Limites` | S1, S2, S3 y S6 | «Configuración de Soporte» en Administración, como la de Formularios. En S1, solo «Pedidos», «Capturas» y «Pedidos cerrados». Cada entrega suma su tarjeta |
 | `V3F-Avisos` · `LC3-V3F-Avisos` | S2, y después N1 | En S2 la novedad sale en la campana de hoy. El historial con cada entrega llega con la bandeja de Notificaciones |
 | `V3F-Preferencias` | S2b | Queda lo de Soporte: respuesta, resolución y reapertura. El resumen y los otros canales son de Notificaciones |
 | `V3F-WhatsApp` | S7 | El mismo guion, de a un paso y con botones, sin IA |
+
+**Textos que cambian.** Los dibujados cuentan otra cosa que la que pasa, o usan una palabra que confunde:
+
+| Dice el tablero | Va |
+|---|---|
+| «Enviando» y «Este pedido todavía no tiene número. Te avisaremos cuando se reciba» | «Recibido», con lo que la persona escribió, y «Ya lo tenemos. El número se agrega solo. No hace falta mandarlo de nuevo» |
+| «Lo que recibe el proveedor» | «Lo que recibe soporte». Para una organización, un proveedor es quien le vende |
+| «quienes tienen lectura total» | «quienes pueden ver los pedidos de todos» |
+| «esta nueva membresía» | «Acá ves lo que pediste desde que volviste a entrar» |
+| Nada, antes de enviar | «Después de enviarlo no se puede cambiar ni borrar» |
 
 **Dónde queda en el menú.** «Soporte» va al pie, sobre Administración; en el teléfono, en «Más». Rutas: `/org/soporte`, `/org/soporte/nuevo`, `/org/soporte/:id` y `/plataforma/soporte`, dentro de Gestión.
 
@@ -60,7 +70,7 @@ La [decisión 327](../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22) de
 
 ## Referencias y límites
 
-Se conserva el alcance de las decisiones [304, 305 y D1 a D5](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). La estructura parte de SO, la jerarquía de V1E y la edición por acceso de V2. Para conversación y propuesta se cotejan V3A y V2G. Para el regreso autorizado y la bandeja se coteja V3B. La gestión de audiencia se mantiene separada de los envíos comerciales de V3C. El seguimiento se inspira en 44 de V3D. Los motivos por destino y los resultados inciertos se contrastan con 54, 56 y 60 de V3E.
+Se conserva el alcance de las decisiones [304, 305 y D1 a D5](../formularios/hoja-de-ruta.md#decisiones-de-soporte-d1-a-d5). La estructura parte de SO, la jerarquía de V1E y la edición por acceso de V2.
 
 La muestra se limita al acceso Empresa de la organización activa y a las dos tareas propias del operador de Plataforma. En WhatsApp la selección explícita precede al envío. No se agrega un portal B2C de Soporte ni se ofrecen acciones privilegiadas a una credencial. Los canales posibles del Centro no se activan automáticamente para Soporte. Se conserva la bandeja y se aplica la política específica de WhatsApp de Plataforma. Un correo del solicitante en la ficha del proveedor no es un consentimiento para avisarlo por correo.
 
