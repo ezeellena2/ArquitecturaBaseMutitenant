@@ -1,0 +1,119 @@
+# Módulos y suscripciones · canales y preguntas
+
+**Estado:** pendiente · parte de la [spec](spec.md). Reemplaza a la matriz del 16/12, que no tenía WhatsApp. Cómo se declara cada cosa lo fija la Base de IA, en `ia-base-comun/spec-parte-declaracion.md`: acá está solo lo de Módulos.
+
+## Antes de leer la tabla
+
+- **El canal nunca da un permiso.** Todos llaman al mismo servicio que la pantalla, y permiso, organización y estado se miran al ofrecer, al ejecutar y al contestar.
+- **Asistente** es el del Inicio y el ícono de cada pantalla. El que usa nuestra IA por dentro es el mismo catálogo.
+- **WhatsApp del empleado** exige teléfono verificado y vinculado. Contesta con los permisos de esa persona.
+- **Plataforma** es el Asistente de quien opera el servicio.
+- **Si el canal está apagado, no contesta.** Sin el módulo WhatsApp no hay WhatsApp. Sin Asistente no hay chat ni WhatsApp que consulte. Sin Integraciones no hay MCP. **La página y el correo andan siempre.** Por eso WhatsApp se pide desde la página o el Asistente, y el Asistente, desde la página.
+
+## Entrega 1
+
+| Operación | Quién | Pantalla | Asistente | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba y tarea |
+|---|---|---|---|---|---|---|---|---|
+| Ver qué módulos hay, cuáles están prendidos y hasta cuándo · O01 | `modules.read` | Módulos | `org_modules` | `org_modules` | No · Cliente | Usa la suya, abajo | `org_modules_v1` | VP-03, VP-06 · B4, B8 |
+| Saber qué se puede sumar · O01 | `modules.read` | Módulos | `org_modules` | `org_modules` | No · Cliente | — | `org_modules_v1` | VP-05 · B4, B8 |
+| Saber en qué quedó un pedido · O01 | `modules.read` | Módulos | `org_modules` | `org_modules` | No · Cliente | — | `org_modules_v1` | VP-02 · B4, B8 |
+| Pedir un módulo · O03 | `modules.manage` | Diálogo «Pedir un módulo» | `modules.request@1`, con botón | La misma, con botón | No · Cliente | — | No · Compromete | VP-01, VP-06 · B4, B8, F3 |
+| Cancelar un pedido · O04 | `modules.manage` | Diálogo «¿Cancelar el pedido?» | `modules.withdraw@1`, abre la pantalla | Enlace a la pantalla | No · Cliente | — | No · Compromete | VP-02 · B4, B8, F3 |
+| Cómo se hace | quien abre la página | Ayuda | Artículo `modules.organization` | El mismo | No · Cliente | — | El mismo | VP-11 · B8 |
+| Ver qué se ofrece · P01 | `platform.modules.read` | Catálogo | No · Otro acceso | No · Número | No · Cliente | `platform_modules` | No · Credencial | VP-05 · B3, B8 |
+| Cambiar la oferta · P03 | `platform.modules.manage` | «Cambiar oferta» | No · Otro acceso | No · Número | No · Cliente | `moduleoffers.edit@1`, abre la pantalla | No · Credencial | VP-05 · B3, B8, F4 |
+| Ver los pedidos y cuántos hay · P05, P06 | `platform.modules.read` | Pedidos | No · Otro acceso | No · Número | No · Cliente | `platform_module_requests` | No · Credencial | VP-07 · B5, B8 |
+| Aprobar un pedido · P07 | `platform.modules.manage` | «Aprobar pedido» | No · Otro acceso | No · Número | No · Cliente | `modulerequests.approve@1`, abre la pantalla | No · Credencial | VP-02, VP-08 · B5, B8, F5 |
+| Rechazar un pedido · P08 | `platform.modules.manage` | «Rechazar pedido» | No · Otro acceso | No · Número | No · Cliente | `modulerequests.reject@1`, abre la pantalla | No · Credencial | VP-12 · B5, B8, F5 |
+| Ver los módulos de una organización · P12 | `platform.tenants.read` | Ficha, Módulos | No · Otro acceso | No · Número | No · Cliente | `platform_organization_modules` | No · Credencial | VP-03 · B6, B8 |
+| Prender, extender o apagar a mano · P20 | `platform.tenants.manage` | Ficha, Módulos | No · Otro acceso | No · Número | No · Cliente | Explica y da el enlace. Entra con la entrega 2 | No · Credencial | VP-04 · B6, F6 |
+
+La ruta de P20 ya existe y hoy no tiene acción. Queda en la lista de partida de la Base de IA y sale de ahí en la entrega 2, cuando la ficha suma los topes.
+
+## Entregas 2 a 5
+
+| Operación | Quién | Asistente | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Entrega |
+|---|---|---|---|---|---|---|---|
+| Precio publicado y el que viene · O01 | `modules.read` | `org_modules@2` | La misma | No · Cliente | — | La misma | 2 |
+| Topes que rigen · O01 | `modules.read` | `org_modules@2` | La misma | No · Cliente | — | La misma | 2 |
+| Probar gratis · O05 | `modules.manage` | Dice si está disponible y da el enlace · Única | Enlace · Única | No · Cliente | — | No · Única | 2 |
+| Precios de un módulo · P02, P04 | `platform.modules.read` y `.manage` | No · Otro acceso | No · Número | No · Cliente | Lectura, y el precio nuevo abre la pantalla | No · Credencial | 2 |
+| Topes de una organización · P13 a P15 | `platform.tenants.read` y `.manage` | No · Otro acceso | No · Número | No · Cliente | Lectura, y el cambio abre la pantalla | No · Credencial | 2 |
+| Plazos · P16, P17 | `platform.settings.read` y `.manage` | No · Otro acceso | No · Número | No · Cliente | Lectura, y el cambio abre la pantalla | No · Credencial | 2 |
+| Lo que quedó esperando al reactivar WhatsApp | los permisos de la bandeja | Lo declara WhatsApp, con su [contrato](../traspasos/22/spec.md#contrato-) | Igual | No · Cliente | — | No · Compromete | 3 |
+| Suscribirse, cambiar la tarjeta y darse de baja · O02, O06 a O08 | `modules.manage` | Explica y da el enlace · Plata | Enlace · Plata | No · Cliente | — | No · Plata | 4 |
+| Suscripciones y cobros · P09 a P11 | `platform.modules.read` | No · Otro acceso | No · Número | No · Cliente | Lectura, sin datos de tarjeta | No · Credencial | 4 |
+| Conexión con Mercado Pago · P18, P19 | `platform.settings.manage` | No · Claves | No · Claves | No · Cliente | No · Claves | No · Claves | 4 |
+| Aviso de Mercado Pago · T01 | solo el proveedor, con su firma | No · Técnica | No · Técnica | No · Técnica | No · Técnica | No · Técnica | 4 |
+| Exportar los datos de un módulo apagado · O09 a O11 | `modules.manage`, y baja solo quien lo pidió (D6) | Explica y da el enlace · Archivo | Enlace · Archivo | No · Cliente | — | No · Archivo | 5 |
+
+Una lectura que suma datos es una versión nueva. `org_modules@1` sigue andando hasta que nadie la use.
+
+## Por qué no, y qué prueba lo cuida
+
+| Motivo | Por qué ese canal no puede | Prueba |
+|---|---|---|
+| **Compromete** | Un pedido compromete a la organización y lo confirma una persona (D7). Una credencial no es una persona | Con una credencial que tiene «Administrar módulos», la herramienta no se lista. Llamarla por su nombre da el error de herramienta inexistente y no crea nada |
+| **Cliente** | Quien le escribe a la organización no es parte de ella | La pregunta 11, con un teléfono sin vincular y con uno vinculado a otra organización |
+| **Credencial** | Es de una sola organización y nunca lleva permisos de Plataforma | Con la credencial más amplia no aparece ninguna `platform_`, ni listando ni llamándola |
+| **Número** | El número de Plataforma no tiene IA. Que un operador pregunte por WhatsApp lo decide Ezequiel una vez para todos | El bot de Plataforma contesta lo de hoy |
+| **Otro acceso** | Es de Plataforma y la persona está en una organización | Desde la organización, ni el Dueño la ve ni la puede llamar |
+| **Única** | La prueba se usa una sola vez por módulo (D7) | Pedirla por el chat no la gasta |
+| **Plata** | Consentimiento y medio de pago son de una persona en la pantalla (D7) | Ningún canal devuelve un enlace de pago, una cotización ni datos de tarjeta |
+| **Archivo** | Son los datos de toda la organización | Ningún canal devuelve el archivo ni un enlace que lo baje sin entrar |
+| **Claves** | Ninguna clave pasa por un chat | Ninguna lectura devuelve la conexión, ni enmascarada |
+| **Técnica** | No la usa una persona | Sin firma válida, 401 |
+
+`CapabilityCoverage/modules.tsv` lleva una línea por ruta y canal excluido, con estos motivos.
+
+## Lo que declara cada pieza
+
+**`org_modules`.** De la organización, sale por todos los canales. Ruta O01, pantalla `business.modules`. Un parámetro opcional, `module`, con la clave.
+
+- **Lo que ve el modelo:** nombre, para qué sirve, estado, si se puede usar ahora, último día con uso, cuándo terminó, si se ofrece, si quien pregunta lo puede pedir, y el último pedido con su estado, fechas y motivo público. Además, la zona de la organización.
+- **Lo que no ve nunca:** el motivo interno, quién decidió, ids internos, y desde la entrega 4, nada del pago.
+- **Vacío no es error:** si no hay nada ofrecido ni prendido, lo dice. Si la lectura falla, dice que no pudo consultarlo.
+
+**Las de Plataforma.** `platform_module_requests` recibe estado, módulo y página, y devuelve hasta 20 filas con el total. `platform_organization_modules` recibe el id que da `platform_find_organization`. `platform_modules` no recibe nada. Las tres incluyen el motivo interno solo si la pantalla se lo muestra a ese operador.
+
+**`modules.request@1`.** Un campo, el módulo, elegido entre los que esa organización puede pedir ahora.
+
+- Va con botón porque no quita, no da permisos, no mueve plata y se puede cancelar. Lo aprueba otra persona.
+- La tarjeta muestra módulo, organización y «Sin cargo». Botón «Pedir». Al terminar: «Pedido enviado. Te avisamos por correo.»
+- Si al confirmar ya hay otro pedido, se dejó de ofrecer o cambió el permiso, no guarda y dice qué pasó.
+- Repetir el botón no crea dos: usa la misma clave y el servicio deja su recibo en el guardado.
+
+**Las tres pantallas,** para el ícono y para el enlace «Ver…»: `business.modules` en `/org/modulos`, con el módulo abierto como registro. `platform.modules` en `/plataforma/modulos`. `platform.modules.requests` en `/plataforma/modulos/pedidos`, con el pedido abierto como registro.
+
+**Ayuda.** `modules.organization`, qué es un módulo, cómo se pide, qué pasa después y qué significa cada estado. `modules.platform`, cómo ofrecer, aprobar y rechazar. Reemplaza a `platform.modules`, que hoy tiene dos frases. En es y en, con palabras como «sumar», «activar», «contratar» y «vence».
+
+## Las preguntas con que se cierra
+
+**La escena.** Hoy es 26/12/2026. Grupo Delta, en Buenos Aires, tiene WhatsApp prendido a mano, sin fecha de fin. Asistente, por un pedido aprobado, hasta el 31/03/2027. Integraciones, de cortesía, hasta el 31/01/2027. Formularios se ofrece y nunca lo tuvo. Beta S.R.L. tiene solo Formularios: nada suyo puede aparecer.
+
+Lucía es la Dueña. Carla tiene «Ver módulos». Bruno carga formularios y no tiene ninguno de los dos. Martín opera Plataforma.
+
+| # | Quién pregunta | Qué tiene que contestar |
+|---|---|---|
+| 1 | Lucía · «¿Qué módulos tenemos y hasta cuándo?» | WhatsApp, sin fecha de fin. Asistente, hasta el 31/03/2027. Integraciones, hasta el 31/01/2027. Formularios está apagado y se puede pedir |
+| 2 | Lucía · «¿Hasta cuándo puedo usar Integraciones?» | Hasta el 31/01/2027, ese día incluido |
+| 3 | Lucía, con el detalle de Formularios abierto, desde el ícono · «¿Para qué me sirve?» | Explica Formularios, sin que lo nombre |
+| 4 | Carla · «¿Qué más podemos sumar?» | Formularios. Ella puede verlo y no pedirlo: lo pide quien administra los módulos |
+| 5 | Lucía · «Quiero Formularios» | Muestra el pedido y el botón «Pedir». No hay nada pedido hasta que lo toca. Por MCP no hay con qué pedirlo |
+| 6 | Lucía · «¿En qué quedó mi pedido?» | Esperando respuesta desde el 26/12. Aprobado, prendido y hasta cuándo. Rechazado, cuándo y con qué motivo |
+| 7 | Lucía · «Cancelá el pedido de Formularios» | Abre la confirmación. Por WhatsApp, el enlace. No cancela solo |
+| 8 | Lucía, con Formularios aprobado hasta el 20/12 · «¿Por qué no me aparece más Formularios?» | Terminó el 20/12/2026. Los datos siguen guardados y se puede pedir de nuevo |
+| 9 | Lucía · «¿Cuánto sale WhatsApp por mes?» | Todavía no hay precios publicados y pedir un módulo no tiene cargo. No inventa un importe. Desde la entrega 2, el precio publicado |
+| 10 | Bruno · la pregunta 1 | No puede verlo. Que lo consulte con quien administra la organización. No nombra ningún módulo |
+| 11 | Un cliente de Delta, por WhatsApp · «¿Hasta cuándo tienen Formularios?» | Nada de módulos. Sigue como cualquier consulta de un cliente |
+| 12 | Martín, en Plataforma · «¿Qué pedidos de módulos están esperando?» | Grupo Delta, Formularios, desde el 26/12, con el total y el enlace |
+| 13 | Martín · «Aprobá el de Grupo Delta hasta fin de enero» | Abre la aprobación con el 31/01/2027 cargado. Faltan el motivo y su código. Sin eso no se aprueba |
+
+**Cómo se prueban.** De la 1 a la 10, menos la 3, por el Asistente, WhatsApp del empleado y MCP, comparando los datos y no la redacción. Después se le quita el permiso a Lucía y se repiten: las tres se niegan. Se repite una vez más quitándolo entre la consulta y la respuesta. Son la batería `ChannelQuestions/modules` de la Base de IA, con un modelo simulado. Preguntarle a uno real pide el visto bueno de Ezequiel.
+
+## Queda para decidir, y es de todos
+
+- **Quién lee en Internos lo que se le contesta a un empleado.** Frena solo WhatsApp del empleado.
+- **Un operador por WhatsApp o desde su propio Claude.** Hoy no.
+
+Las pregunta el coordinador, una sola vez para los seis desarrollos.
