@@ -13,10 +13,10 @@ flowchart TD
   A["Se revisa qué cambia"] -->|"Algo lo frena"| X["Se avisa y no se publica"]
   A -->|"Está bien"| B["Se sella una versión nueva"]
   B -->|"Solo en la app"| E["Publicado: ya se puede responder"]
-  B -->|"También por WhatsApp"| C["Meta la revisa"]
-  C -->|"Acepta en todas las cuentas"| E
+  B -->|"Con WhatsApp"| C["Meta la revisa"]
+  C -->|"La acepta"| E
   C -->|"La rechaza"| F["Falla, y avisa en la campana"]
-  C -->|"No contesta claro"| G["Se consulta de nuevo, sin repetir el envío"]
+  C -->|"No queda claro"| G["Se consulta de nuevo, sin repetir el envío"]
 ```
 
 - El borrador lo escribe `FormDraftEditor` con `PUT {id}/draft` y su versión (409 común). El contenido no tiene idioma. El prefijo (`FormPrefixResolver`) queda fijo al publicar la primera versión.
