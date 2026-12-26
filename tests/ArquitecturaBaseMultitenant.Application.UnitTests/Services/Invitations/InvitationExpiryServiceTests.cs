@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
@@ -67,6 +66,29 @@ public sealed class InvitationExpiryServiceTests
         Assert.InRange(delay, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
     }
 
+    /// <summary>
+    /// Al arrancar una copia vuelve el aviso de lo que todavía no venció, uno por minuto en que vence alguna, y uno solo, que sale enseguida, por
+    /// todo lo que ya venció: ese anota lo de toda la organización.
+    /// </summary>
+    [Fact]
+    public async Task Starting_a_copy_leaves_one_notice_per_minute_ahead_and_a_single_one_for_everything_overdue()
+    {
+        var now = Now.UtcDateTime;
+        var world = new World([], 0, [])
+        {
+            Dates = [now.AddDays(-2), now.AddDays(-1), now, now.AddDays(3).AddSeconds(5), now.AddDays(3).AddSeconds(40), now.AddDays(5)],
+        };
+
+        Assert.True((await world.Service.RequestPendingAsync(TestContext.Current.CancellationToken)).IsSuccess);
+
+        var sent = world.Sent.Select(notice => (Assert.IsType<CheckInvitationExpiries>(notice.Message), notice.Delay)).ToArray();
+        Assert.All(sent, notice => Assert.Equal(Notice.TenantId, notice.Item1.TenantId));
+        Assert.Equal([now.AddDays(3).AddMinutes(1), now.AddDays(5)], sent[..^1].Select(notice => notice.Item1.DueUtc));
+        Assert.All(sent[..^1], notice => Assert.InRange(notice.Delay, notice.Item1.DueUtc - now, notice.Item1.DueUtc - now + TimeSpan.FromSeconds(10)));
+        Assert.True(sent[^1].Item1.DueUtc <= now);
+        Assert.Equal(TimeSpan.Zero, sent[^1].Delay);
+    }
+
     [Fact]
     public async Task Each_entry_is_from_the_system_on_the_expiry_date_with_the_active_companies_of_the_person()
     {
@@ -103,6 +125,7 @@ public sealed class InvitationExpiryServiceTests
                 },
                 [nameof(IInvitationRepository.ClaimUnrecordedExpiriesAsync)] = arguments => Task.FromResult<IReadOnlyList<Guid>>(
                     [.. ((IReadOnlyCollection<Guid>)arguments[0]!).Take(claimed)]),
+                [nameof(IInvitationRepository.ListUnrecordedExpiryDatesAsync)] = _ => Task.FromResult(Dates),
             });
             var companies = InterfaceStub.Of<ICompanyMembershipRepository>(new()
             {
@@ -118,11 +141,13 @@ public sealed class InvitationExpiryServiceTests
                 },
             });
             Service = new InvitationExpiryService(invitations, new InvitationExpiryWriter(invitations, companies, audit), this,
-                InterfaceStub.Of<ITenantContext>(new()), new FakeUnitOfWork(), new FakeTimeProvider(Now), NullLogger<InvitationExpiryService>.Instance);
+                new FakeTenantContext { TenantId = Notice.TenantId }, new FakeUnitOfWork(), new FakeTimeProvider(Now),
+                NullLogger<InvitationExpiryService>.Instance);
         }
 
         internal InvitationExpiryService Service { get; }
         internal int Batches { get; private set; }
+        internal IReadOnlyList<DateTime> Dates { get; init; } = [];
         internal List<object?[]> Entries { get; } = [];
         internal List<(IQueuedMessage Message, TimeSpan Delay)> Sent { get; } = [];
 

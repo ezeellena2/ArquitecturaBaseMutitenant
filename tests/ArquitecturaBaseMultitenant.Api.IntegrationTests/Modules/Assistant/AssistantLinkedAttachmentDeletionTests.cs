@@ -39,6 +39,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         using var response = await client.DeleteAsync($"/api/organization/assistant/conversations/{deleted.Id}?version={deleted.Version}", Ct);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files[0]);
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
@@ -50,7 +51,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         Assert.False(await db.Set<AssistantConversation>().AnyAsync(row => conversations.Contains(row.Id), Ct));
         Assert.False(await db.Set<AssistantMessage>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
         Assert.False(await db.Set<AssistantAttachment>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
-        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files);
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files[1]);
     }
 
     [Fact]
@@ -68,6 +69,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         using var response = await client.DeleteAsync($"/api/platform/assistant/conversations/{deleted.Id}?version={deleted.Version}", Ct);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, deletedFile);
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         var candidate = Assert.Single(await services.GetRequiredService<IAssistantRetentionRepository>().ListExpiredAsync(cutoff, null, Ct),
@@ -78,7 +80,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         Assert.False(await db.Set<PlatformAssistantConversation>().AnyAsync(row => conversations.Contains(row.Id), Ct));
         Assert.False(await db.Set<PlatformAssistantMessage>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
         Assert.False(await db.Set<PlatformAssistantAttachment>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
-        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, deletedFile, expiredFile);
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, expiredFile);
     }
 
     /// <summary>Lo que hace la limpieza del día en un alcance: borra lo vencido y al final pide sacar los archivos.</summary>

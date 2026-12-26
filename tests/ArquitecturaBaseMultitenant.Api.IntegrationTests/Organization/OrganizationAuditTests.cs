@@ -27,6 +27,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 
@@ -607,6 +608,9 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         Assert.InRange(deliverAtUtc, notice.DueUtc, notice.DueUtc.AddMinutes(1));
         await RecoverAsync();
         Assert.Single(await NoticesAsync());
+        await LoseNoticesAsync();
+        await RecoverAsync();
+        Assert.Equal(notice, Assert.Single(await NoticesAsync()).Message);
 
         var expiredAtUtc = await ExpireInvitationAsync(company.TenantId, invitationId);
         var before = await EntryIdsAsync(client);
@@ -621,6 +625,14 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
 
         Task<IReadOnlyList<(CheckInvitationExpiries Message, DateTime DeliverAtUtc)>> NoticesAsync() =>
             ScheduledNotices.ListAsync<CheckInvitationExpiries>(factory, "invitations.check-expiries", row => row.TenantId == company.TenantId, Ct);
+
+        async Task LoseNoticesAsync()
+        {
+            await using var admin = NpgsqlDataSource.Create(factory.AdminConnectionString);
+            await using var lose = admin.CreateCommand("DELETE FROM dispatch.dispatch_events WHERE contract = 'invitations.check-expiries' AND tenant_id = $1");
+            lose.Parameters.AddWithValue(company.TenantId);
+            Assert.Equal(1, await lose.ExecuteNonQueryAsync(Ct));
+        }
 
         // Lo que hace en esta organización cada copia al arrancar, y cuando vuelve RabbitMQ.
         Task RecoverAsync() => InTenantAsync(company.TenantId, async services =>
