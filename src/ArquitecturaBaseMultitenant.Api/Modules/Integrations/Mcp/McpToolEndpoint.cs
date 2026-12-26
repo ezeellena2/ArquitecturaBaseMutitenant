@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
@@ -15,7 +17,8 @@ using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
 internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContextAccessor accessor,
-    IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller, McpFeedbackTool feedback)
+    IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller, McpFeedbackTool feedback,
+    ITenantAvailability availability, ITenantContext tenant)
 {
     private static readonly JsonSerializerOptions ArgumentsJson = new(JsonSerializerDefaults.Web)
     {
@@ -34,6 +37,10 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
             {
                 Data = { ["code"] = "Integrations.Tool.NotFound" },
             };
+
+        // En mantenimiento o sin sus datos no se ejecuta nada (E10-H, K1), y se dice antes de leer los argumentos. Una credencial no tiene una
+        // sesión que volver a abrir: alcanza con que la organización haya vuelto.
+        if ((await availability.GetAsync(tenant.RequiredTenantId, ct)).Rejection is { } paused) return Error(paused);
 
         // El tenant viene solamente del principal autenticado. Conservamos todos los demás campos para que los valide el núcleo.
         var arguments = JsonSerializer.SerializeToElement(request?.Arguments?
