@@ -22,7 +22,7 @@ Cada evento se guarda en la transacción del cambio y se entrega por [RabbitMQ](
 
 ```csharp
 QueuedMessageDefinition.For<DeleteStoredFiles>("files.delete-stored-files",
-    [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)]),
+    QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(10), TimeSpan.FromHours(1), TimeSpan.FromDays(1))),
 ```
 
 Se encola dentro de `ExecuteInTransactionAsync`, así el sobre se guarda con el commit o desaparece con el rollback, y el consumidor ya corre dentro de `ITenantScope.Enter(message.TenantId)`, con su `OperationLog` y su `IUnitOfWork`.
@@ -36,7 +36,7 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, ...) : ISch
 {
     public static string Id => "files.safety-net";
 
-    public static string Cron => "8 * * * *";
+    public static string Cron => "15 4 * * *";
 ```
 
 Hangfire guarda siempre la misma llamada, `ScheduledJobDispatcher.RunAsync(id, ct)`, sin reintentos y con `[SkipWhenRunning]`, que toma un advisory lock por id en una conexión sin pool y lo suelta al terminar o si la copia se cae. Al arrancar, el catálogo se sincroniza, y un id que una copia vieja no conoce se saltea.

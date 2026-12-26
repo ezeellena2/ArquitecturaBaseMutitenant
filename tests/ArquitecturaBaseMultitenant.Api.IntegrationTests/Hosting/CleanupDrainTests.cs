@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -109,7 +110,7 @@ public sealed class CleanupDrainTests
     public async Task The_notification_cleanup_logs_what_it_removed_even_if_a_later_batch_fails()
     {
         await using var services = new ServiceCollection()
-            .AddSingleton<INotificationService>(new FailsOnTheSecondBatch())
+            .AddSingleton<INotificationService>(new Reads(batch => batch == 1 ? 1000 : throw new IOException("second batch")))
             .BuildServiceProvider();
         var log = new FakeLogger<NotificationReadCleanupJob>();
         var job = new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), new FakeTimeProvider(), log);
@@ -119,12 +120,45 @@ public sealed class CleanupDrainTests
         Assert.Contains("1000", Assert.Single(log.Collector.GetSnapshot()).Message, StringComparison.Ordinal);
     }
 
-    private sealed class FailsOnTheSecondBatch : INotificationService
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(100, true)]
+    public async Task A_cleanup_that_runs_out_of_time_says_so_instead_of_looking_finished(int batches, bool warns)
+    {
+        var clock = new FakeTimeProvider();
+        await using var services = new ServiceCollection().AddSingleton<INotificationService>(new Reads(batch =>
+        {
+            clock.Advance(CleanupDrain.Budget / 2);
+            return batch > batches ? 0 : 1000;
+        })).BuildServiceProvider();
+        var log = new FakeLogger<NotificationReadCleanupJob>();
+
+        await new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), clock, log).RunAsync(Ct);
+
+        Assert.Equal(warns, log.Collector.GetSnapshot().Any(entry =>
+            entry.Level == LogLevel.Warning && entry.Message.Contains(NotificationReadCleanupJob.Id, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Running_all_the_lanes_tells_whether_work_was_left()
+    {
+        var clock = new FakeTimeProvider();
+        CleanupLane endless = _ =>
+        {
+            clock.Advance(CleanupDrain.Budget);
+            return Task.FromResult(true);
+        };
+
+        Assert.False(await CleanupDrain.RunAllAsync(clock, [endless], _ => { }, Ct));
+        Assert.True(await CleanupDrain.RunAllAsync(clock, [_ => Task.FromResult(false)], _ => { }, Ct));
+    }
+
+    private sealed class Reads(Func<int, int> removed) : INotificationService
     {
         private int _batches;
 
         public Task<Result<int>> CleanupExpiredReadsAsync(CancellationToken cancellationToken) =>
-            _batches++ == 0 ? Task.FromResult(Result.Success(1000)) : throw new IOException("second batch");
+            Task.FromResult(Result.Success(removed(++_batches)));
 
         public Task<Result<NotificationListResponse>> ListAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 

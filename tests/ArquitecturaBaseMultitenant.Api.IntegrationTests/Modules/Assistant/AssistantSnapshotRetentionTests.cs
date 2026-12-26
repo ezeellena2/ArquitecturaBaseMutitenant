@@ -2,8 +2,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -128,12 +127,11 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
                 CommitPolicy.OnSuccess, Ct);
             Assert.True(row.IsSuccess); operationId = row.Value.Id;
         }
-        var candidate = new AssistantSnapshotRetentionCandidate(operationId, scopeId);
-        Assert.Equal(0, await PurgeAsync(candidate, createdAtUtc.AddHours(24).AddTicks(-1), true));
-        Assert.Equal(1, await PurgeAsync(candidate, createdAtUtc.AddHours(24), false));
+        Assert.Equal(0, await PurgeAsync(scopeId, operationId, createdAtUtc.AddHours(24).AddTicks(-1), true));
+        Assert.Equal(1, await PurgeAsync(scopeId, operationId, createdAtUtc.AddHours(24), false));
         await AssertBindingAsync(true);
-        Assert.Equal(1, await PurgeAsync(candidate, createdAtUtc.AddHours(24), true));
-        Assert.Equal(0, await PurgeAsync(candidate, createdAtUtc.AddDays(90), true));
+        Assert.Equal(1, await PurgeAsync(scopeId, operationId, createdAtUtc.AddHours(24), true));
+        Assert.Equal(0, await PurgeAsync(scopeId, operationId, createdAtUtc.AddDays(90), true));
         await AssertBindingAsync(false);
 
         async Task AssertBindingAsync(bool content)
@@ -149,6 +147,80 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
             Assert.Equal(content ? new[] { subject } : [], row.SubjectUserIds);
             Assert.Equal(content, await provider.GetRequiredService<ApplicationDbContext>().Set<AssistantSnapshotRetentionIndex>()
                 .AnyAsync(value => value.OperationId == operationId, Ct));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_batch_leaves_each_expired_copy_as_the_domain_does_and_keeps_the_busy_the_current_and_the_foreign(bool platform)
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenantId = await AssistantTestData.ActiveTenantAsync(client);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        nowUtc = nowUtc.AddTicks(-(nowUtc.Ticks % TimeSpan.TicksPerSecond));
+        AssistantDurableOperationBase[] expired = [Copy(nowUtc.AddHours(-25)), Copy(nowUtc.AddHours(-24))];
+        var busy = Copy(nowUtc.AddHours(-25));
+        var current = Copy(nowUtc.AddHours(-1));
+        Guid orphan = Guid.CreateVersion7(), foreign = Guid.CreateVersion7(), document = Guid.CreateVersion7();
+        Guid[] expiredIndices = [.. expired.Select(copy => copy.Id), orphan, busy.Id, current.Id];
+        Guid[] cleaned = [.. expired.Select(copy => copy.Id), orphan];
+        if (!platform) cleaned = [.. cleaned, document];
+        Guid[] kept = [busy.Id, current.Id, foreign];
+        await InScopeAsync(services => services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(expired.Append(busy).Append(current));
+            db.AddRange(expiredIndices.Select(id => AssistantSnapshotRetentionIndex.Create(id, platform ? null : tenantId, nowUtc.AddHours(-25))));
+            db.Add(AssistantSnapshotRetentionIndex.Create(foreign, platform ? tenantId : null, nowUtc.AddHours(-25)));
+            if (!platform) services.GetRequiredService<IAssistantDocumentWorkResultRepository>().Add(document, "old", nowUtc.AddHours(-25));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct));
+        await using var session = new NpgsqlConnection(factory.RuntimeConnectionString);
+        await session.OpenAsync(Ct);
+        await using var hold = await session.BeginTransactionAsync(Ct);
+        await using (var take = new NpgsqlCommand($"""
+            SELECT set_config('app.tenant_id', '{tenantId}', true);
+            SELECT "Id" FROM {(platform ? "platform.\"PlatformAssistantDurableOperations\"" : "tenant.\"AssistantDurableOperations\"")}
+            WHERE "Id" = '{busy.Id}' FOR UPDATE
+            """, session, hold)) await take.ExecuteNonQueryAsync(Ct);
+
+        var purged = await InScopeAsync(services => services.GetRequiredService<IAssistantSnapshotRetentionService>()
+            .PurgeExpiredAsync([.. cleaned, .. kept], Ct));
+
+        Assert.Equal(cleaned.Length, purged.Value);
+        await InScopeAsync(async services =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var indexed = await db.Set<AssistantSnapshotRetentionIndex>()
+                .Where(row => cleaned.Contains(row.OperationId) || kept.Contains(row.OperationId)).Select(row => row.OperationId).ToArrayAsync(Ct);
+            Assert.Equal(kept.Order(), indexed.Order());
+            Assert.False(await db.Set<AssistantDocumentWorkResult>().AnyAsync(row => row.Id == document, Ct));
+            foreach (var copy in expired) copy.RemoveContent();
+            foreach (var copy in expired.Append(busy).Append(current))
+            {
+                AssistantDurableOperationBase stored = platform
+                    ? await db.Set<PlatformAssistantDurableOperation>().AsNoTracking().SingleAsync(row => row.Id == copy.Id, Ct)
+                    : await db.Set<AssistantDurableOperation>().AsNoTracking().SingleAsync(row => row.Id == copy.Id, Ct);
+                Assert.All(db.Model.FindEntityType(copy.GetType())!.GetProperties().Where(property => property.Name != nameof(copy.Version)),
+                    property => Assert.Equal(property.PropertyInfo!.GetValue(copy), property.PropertyInfo.GetValue(stored)));
+            }
+
+            return Result.Success();
+        });
+
+        AssistantDurableOperationBase Copy(DateTime createdAtUtc) => platform
+            ? PlatformAssistantDurableOperation.Create(account.UserId, Guid.CreateVersion7(), "hash", "/batch", Guid.CreateVersion7(),
+                "assistant.quick", 200, "/copy", "{}", "fixture", createdAtUtc, [account.UserId])
+            : AssistantDurableOperation.Create(account.UserId, Access.Consumer, Guid.CreateVersion7(), "hash", "/batch", Guid.CreateVersion7(),
+                "assistant.quick", 200, "/copy", "{}", "fixture", createdAtUtc, [account.UserId]);
+
+        async Task<TResult> InScopeAsync<TResult>(Func<IServiceProvider, Task<TResult>> work) where TResult : Result
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            using var tenant = platform ? null : scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            return await work(scope.ServiceProvider);
         }
     }
 
@@ -189,15 +261,15 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
         Assert.False(await db.Set<AssistantSnapshotRetentionIndex>().AnyAsync(row => row.OperationId == privateBinding.Id || row.OperationId == platformBinding.Id, Ct));
     }
 
-    private async Task<int> PurgeAsync(AssistantSnapshotRetentionCandidate candidate, DateTime nowUtc, bool commit)
+    private async Task<int> PurgeAsync(Guid? scopeId, Guid operationId, DateTime nowUtc, bool commit)
     {
         using var scope = factory.Services.CreateScope();
         var provider = scope.ServiceProvider;
-        using var tenant = candidate.ScopeTenantId is { } id ? provider.GetRequiredService<ITenantScope>().Enter(id) : null;
+        using var tenant = scopeId is { } id ? provider.GetRequiredService<ITenantScope>().Enter(id) : null;
         var count = 0;
         var result = await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
-            count = await provider.GetRequiredService<AssistantSnapshotRetentionWriter>().PurgeExpiredAsync(candidate, nowUtc, ct);
+            count = await provider.GetRequiredService<IAssistantSnapshotRetentionRepository>().PurgeExpiredAsync([operationId], nowUtc, ct);
             return commit ? Result.Success() : (Result)UserErrors.NotFound;
         }, CommitPolicy.OnSuccess, Ct);
         Assert.Equal(commit, result.IsSuccess);
@@ -288,12 +360,12 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
         using (var read = isolated.Services.CreateScope())
         {
             var repository = read.ServiceProvider.GetRequiredService<IAssistantSnapshotRetentionRepository>();
-            var first = await repository.ListExpiredAsync(nowUtc, ct);
+            var first = await repository.ListExpiredAsync(nowUtc, 100, ct);
             Assert.Equal(100, first.Count); Assert.All(first, candidate => Assert.Contains(candidate.OperationId, lockedIds));
-            var second = await repository.ListExpiredAsync(nowUtc, ct, first[^1]);
+            var second = await repository.ListExpiredAsync(nowUtc, 100, ct, first[^1]);
             Assert.Equal(100, second.Count); Assert.All(second, candidate => Assert.Equal(tenantId, candidate.ScopeTenantId));
-            var third = await repository.ListExpiredAsync(nowUtc, ct, second[^1]);
-            Assert.Equal(3, third.Count); Assert.Empty(await repository.ListExpiredAsync(nowUtc, ct, third[^1]));
+            var third = await repository.ListExpiredAsync(nowUtc, 100, ct, second[^1]);
+            Assert.Equal(3, third.Count); Assert.Empty(await repository.ListExpiredAsync(nowUtc, 100, ct, third[^1]));
             Assert.Equal(203, first.Concat(second).Concat(third).Select(candidate => candidate.OperationId).Distinct().Count());
         }
         var locked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -314,7 +386,7 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
             if (await Task.WhenAny(locked.Task, holding) == holding) await holding;
             await locked.Task.WaitAsync(ct);
             var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(isolated.Services);
-            Assert.Equal(103, await worker.RunOnceAsync(ct));
+            Assert.Equal(103, await worker.RunOnceAsync(ct, 100));
             using var read = isolated.Services.CreateScope();
             var provider = read.ServiceProvider; var db = provider.GetRequiredService<ApplicationDbContext>();
             Assert.Equal(100, await db.Set<AssistantSnapshotRetentionIndex>().CountAsync(ct));

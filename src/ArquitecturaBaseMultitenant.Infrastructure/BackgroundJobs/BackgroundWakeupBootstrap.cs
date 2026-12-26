@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Despertador de un solo paso al arrancar el host (enmienda 2026-12-08 a ADR 0076, KAN-472): reencola en RabbitMQ cualquier
 /// trabajo pendiente o con lease vencido que hubiera quedado sin sobre tras una caída abrupta o un reinicio de todas las réplicas,
-/// sin frenar el arranque. Un lock compartido evita que dos copias hagan la pasada al mismo tiempo.
+/// sin frenar el arranque. Hace lo mismo una hora después, por lo que dejó la versión anterior. Un lock compartido evita que dos copias hagan
+/// la pasada al mismo tiempo.
 /// </summary>
 internal sealed partial class BackgroundWakeupBootstrap(
     IServiceScopeFactory scopes,
@@ -18,6 +19,12 @@ internal sealed partial class BackgroundWakeupBootstrap(
     TimeProvider clock,
     ILogger<BackgroundWakeupBootstrap> logger) : IHostedService, IDisposable
 {
+    /// <summary>
+    /// Lo que puede seguir atendiendo la versión anterior durante un despliegue. Lo que ella deja no tiene señal, así que se mira una vez
+    /// más cuando ya no queda ninguna de sus copias (ADR 0060).
+    /// </summary>
+    internal static readonly TimeSpan PreviousVersionMargin = TimeSpan.FromHours(1);
+
     private readonly CancellationTokenSource _stopping = new();
     private Task _run = Task.CompletedTask;
 
@@ -25,7 +32,12 @@ internal sealed partial class BackgroundWakeupBootstrap(
     {
         // Antes de atender pedidos: lo que se cree desde acá lo atiende esta copia y el rescate no lo toca.
         var startedAtUtc = clock.GetUtcNow().UtcDateTime;
-        _run = Task.Run(() => RunOnceAsync(startedAtUtc, _stopping.Token), CancellationToken.None);
+        _run = Task.Run(async () =>
+        {
+            await RunOnceAsync(startedAtUtc, _stopping.Token);
+            await Task.Delay(PreviousVersionMargin, clock, _stopping.Token);
+            await RunOnceAsync(startedAtUtc: null, _stopping.Token);
+        }, CancellationToken.None);
         return Task.CompletedTask;
     }
 
@@ -37,7 +49,7 @@ internal sealed partial class BackgroundWakeupBootstrap(
 
     public void Dispose() => _stopping.Dispose();
 
-    private async Task RunOnceAsync(DateTime startedAtUtc, CancellationToken cancellationToken)
+    private async Task RunOnceAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
         try
         {
