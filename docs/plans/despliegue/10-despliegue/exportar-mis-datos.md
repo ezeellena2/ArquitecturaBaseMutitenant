@@ -1,90 +1,129 @@
 # Exportar mis datos · KAN-65
 
-**Estado:** insumo · se retira cuando el contrato y los casos de aceptación pasen al desarrollo posterior al lanzamiento de E10.
+**Estado:** pendiente · plan listo para programar, contrastado con el código el 26/12/2026.
 
-La [decisión del 29/11/2026](https://ezequielellena0003.atlassian.net/browse/KAN-65) difiere el autoservicio. En el lanzamiento rige el [procedimiento manual](../../../operations/runbook.md). Las claves originales B1, B2, F1 y F2 se conservan para retomar el trabajo. Quedan fuera de K1, ARCHIVOS e I1. B3 sigue en [E10](plan.md#archivos-y-privacidad).
+**Quién:** lo programa Antigravity. Lo revisa quien escribió el plan, contra este documento y la [condición de cierre](../../../guides/condicion-de-cierre.md), con la revisión adversarial en B3 y B5, y después el coordinador. Arranca con el [trabajo 12](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs) en `main` y el aviso del coordinador: hasta entonces `messaging.route_message` es de ese trabajo.
 
-**Por decidir antes de programarla:** si se entrega lo que una persona le respondió a una empresa. Acá figura que sí. La [regla](../../../rules/datos-personales.md) y la [atención manual](../../../operations/runbook.md) dicen que solo lo de su cuenta, su espacio personal y su lado de lo compartido. Conviene verlo con quien asesore en datos personales.
+**26/12/2026.** Ezequiel decidió tenerlo **antes de abrir el servicio**. Reemplaza lo del 29/11, que lo dejaba para después del lanzamiento. No espera el despliegue: se programa y se prueba en local. El [procedimiento manual](../../../operations/runbook.md) queda para quien no puede entrar a su cuenta.
 
-## Contrato previsto
+## Qué se construye
 
-### Exportar mis datos
+En **Mi cuenta › Privacidad**, la persona toca **Exportar**. Los datos se preparan aparte y le llega un correo con un enlace. Al abrirlo, entra con su cuenta y se descarga `mis-datos.json`. El enlace sirve 48 horas y se puede usar más de una vez.
 
-Base `D = /api/me/data-export`. `[Access(Consumer, Business)]`, sólo la cuenta autenticada: ni `userId` ni `tenantId` de entrada, sin permiso de empresa y sin roles nuevos. Como las demás acciones propias, no pide reautenticación (0045). Estar en Business no convierte sus datos empresariales en personales. Plataforma no solicita exportaciones de otra persona.
+- **Quién.** Cada persona, solo lo suyo, entrando como persona o como empresa: el archivo es el mismo. Un operador de Plataforma no, porque su cuenta es exclusiva de Plataforma y no tiene espacio personal. Nadie lo pide por otro.
+- **Sin correo verificado** no se puede pedir, y la pantalla dice cómo agregarlo.
+- **Un pedido a la vez.** Si ya hay uno preparándose, tocar de nuevo devuelve ese, sin otro archivo ni otro correo.
+- **Al pedir la baja de la cuenta,** el enlace deja de servir y el archivo se borra.
 
-| Método/ruta | Entrada | Éxito | Errores específicos |
+**Por ejemplo:** Ana lo pide a las 10:00. A las 10:01 le llega el correo. Lo abre a la noche, entra y lo descarga. A los tres días el mismo enlace dice «Este enlace venció. Volvé a pedir tus datos.».
+
+## Qué no entra en el archivo
+
+**Decidido por Ezequiel el 26/12/2026:** lo que la persona le respondió a una empresa, en un formulario o un chat, queda afuera. El archivo nombra las organizaciones con las que tuvo trato y dice que eso se le pide a cada una. Es lo mismo que dicen la [regla](../../../rules/datos-personales.md) y el procedimiento manual.
+
+**Por ejemplo:** Ana le respondió a una clínica un formulario con sus síntomas. Su archivo nombra a la clínica, sin las respuestas.
+
+Su copia de los chats que vinculó en «Mensajes» sí entra, porque es suya. Antes de abrir conviene confirmarlo con quien asesore en datos personales. Si cambia, se suma una fuente más, sin rehacer el resto.
+
+## Pantallas
+
+Rige [V5C-C02](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/V5C-Personal/README.md), pasos 34 a 45, con su par `M-V5C-C02`: son las situaciones 25 a 36 de E26. Los textos y el recorrido «Pedir mis datos» salen de los tableros `Cuenta` y `M-Cuenta`, aprobados el 20/10. No hay que dibujar nada nuevo. Al programarlo se saca el rótulo «diseño previsto».
+
+| Situación | Qué se ve |
+|---|---|
+| Pidiendo | El botón dice «Pidiendo…» y queda apagado |
+| Pedido | «Recibimos tu pedido. Te mandamos tus datos por correo cuando estén listos.» |
+| Sin conexión | «No pudimos conectarnos. Revisá tu conexión.», con **Reintentar** |
+| Muchos pedidos | El aviso de siempre, con cuánto esperar |
+| Sin correo verificado | El botón apagado y una ⓘ. Los dos abren «No podemos mandarte tus datos», con qué hacer |
+| Desde el correo | «Descargando tus datos…» y después «Descargamos tus datos.» |
+| Venció | «Este enlace venció. Volvé a pedir tus datos.» |
+| De otra cuenta | «No encontramos esos datos en tu cuenta. Si los pediste con otra, entrá con esa.» No dice si el pedido existe |
+| Falló la descarga | «No pudimos descargar tus datos. Probá de nuevo.», con **Reintentar** |
+
+## Contrato
+
+Base `/api/me/data-export`, con `[Access(Consumer, Business)]`. La cuenta sale de la sesión: ningún dato del pedido la elige. No pide segundo factor ni permiso de empresa.
+
+| Ruta | Entrada | Éxito | Errores propios |
 |---|---|---|---|
-| POST D | JSON `{}`; `Idempotency-Key: UUID` obligatorio | 202 `{id:uuid,state:"Queued",requestedAtUtc:datetime}`; Location con la ruta de descarga | 400 `Identity.DataExport.EmailRequired`; 409 `Identity.DataExport.AccountUnavailable` |
-| GET D/{id}/download | UUID propio; sin body ni token en URL | 200, archivo JSON UTF-8, `Content-Disposition: attachment; filename="mis-datos.json"` | 404 `Identity.DataExport.NotFound` / `Identity.DataExport.Expired`; 409 `Identity.DataExport.NotReady` / `Identity.DataExport.Failed`; 503 `Identity.DataExport.StorageUnavailable` |
+| `POST` | `{}` · `[Idempotent]` | 202 `{ id, state, requestedAtUtc }` | 400 `Identity.DataExport.EmailRequired` · 409 `Identity.DataExport.AccountUnavailable` |
+| `GET /{id}/download` | — | 200 JSON, adjunto `mis-datos.json`, `no-store` y `nosniff` | 404 `NotFound` y `Expired` · 409 `NotReady` y `Failed` · 503 `StorageUnavailable` |
 
-POST usa `[Idempotent]` con respuesta sólo técnica: mismo cuerpo/clave conserva id, fecha y 202 y no repite trabajo/correo; dos claves son dos solicitudes. GET no consume el archivo: se puede volver a descargar durante su vigencia. No hay historial ni polling nuevo.
+- Los códigos de la segunda fila llevan el mismo prefijo. Un pedido ajeno, inexistente o retirado da siempre `NotFound`. `Expired`, `NotReady` y `Failed` solo los ve su dueño.
+- Dos `POST` con claves distintas mientras uno se prepara devuelven el mismo `id`.
+- El límite es el general por persona. No suma un perfil a la [lista cerrada](../../../rules/cuotas.md).
+- El correo lleva `/cuenta?dataExport={id}`, sin token ni datos. Sale por correo y nunca por WhatsApp.
 
-El aviso se manda **sólo por correo**. Se elige el principal utilizable con correo verificado (`Email` o `Google.ContactEmail`); luego otro correo verificado utilizable, orden estable por id, sin duplicarlo. Sin destinatario, 400: «Agregá y verificá un correo para recibir tus datos.» No se elige un teléfono ni se usa directamente `AspNetUsers.Email`. Se revalida la propiedad/utilidad del método al preparar y enviar el aviso, siguiendo el outbox existente.
+## El archivo
 
-Al terminar el JSON se fija `readyAtUtc` y `expiresAtUtc = readyAtUtc + 48 horas`, con TimeProvider. En la misma UoW se marca Ready y se encola «Exportación de datos lista», con enlace al dominio principal `/cuenta?dataExport={id}` y vencimiento formateado por DisplayFormatter, cultura/zona explícitas. El enlace no contiene credenciales: al abrirlo exige iniciar sesión con la misma cuenta y descarga mediante httpClient autenticado. No entrega URL pública del bucket ni SAS/presigned URL. La demora del correo no amplía las 48 horas. El correo sigue el tablero Mensajes, variante «Exportación de datos lista».
+JSON con `schemaVersion: 1`, `requestedAtUtc`, `generatedAtUtc` y estas secciones. Fechas UTC con `Z`, `null` sin dato. Se escribe por partes: nunca se junta entero en memoria.
 
-Todos los errores son ProblemDetails con `code`, `traceId` y resources es/en. Además: 400 `Request.Invalid`/`Validation.Failed`; 401 `Http.Unauthorized`; 403 `Tenancy.Access.Wrong`, `Http.Forbidden` o `Legal.AcceptanceRequired`; 429 `Security.RateLimit.Exceeded` con `retryAfter` y Retry-After, heredado de E9. Idempotencia conserva 400 `Request.IdempotencyKeyRequired`, 409 `Request.InProgress`, 422 `Request.IdempotencyKeyReused`. POST declara 202/400/401/403/409/422/429; GET, 200/400/401/403/404/409/429/503. Recurso ajeno/revocado siempre 404 NotFound; vencimiento propio dice «Este enlace venció. Volvé a pedir tus datos.»; NotReady, «Todavía estamos preparando tus datos.»; Failed, «No pudimos preparar tus datos. Volvé a pedirlos.»; AccountUnavailable, «Tu cuenta no permite preparar una exportación ahora.»; StorageUnavailable, «No pudimos descargar tus datos. Probá de nuevo.» GET y correo nunca exponen el estado de otra cuenta. Respuestas de descarga, errores y navegación del enlace: `Cache-Control: no-store`, sin caché Redis.
+| Sección | Qué lleva | De dónde sale |
+|---|---|---|
+| `account` | Nombre, idioma, zona, contactos de ingreso, ingresos que siguen guardados y aceptaciones legales | `AspNetUsers`, `LoginMethods`, `LoginAudits`, `LegalAcceptances` |
+| `personal` | Preferencias del espacio Personal; `null` si no tiene | `TenantSettings` de su espacio |
+| `organizations` | Las organizaciones de sus membresías y de sus «Mensajes», con el nombre y la aclaración de que lo demás se le pide a cada una | membresías y `WhatsAppConversationLinks` |
+| `messages` | Su copia de los chats que vinculó | `WhatsAppLinkedMessages`, módulo WhatsApp |
+| `assistant` | Sus conversaciones del acceso Personal, con el nombre de los adjuntos y no su contenido | módulo Asistente |
 
-### Contenido y preparación
+Nunca salen: datos de la empresa o de otra persona, conversaciones del acceso Empresa, auditoría, huellas, claves, códigos ni enlaces de acceso. **Un módulo apagado también entrega lo que guarda.** Uno retirado se va con su parte.
 
-Archivo con `{schemaVersion:1,requestedAtUtc,generatedAtUtc,account,personal,shared,modules}`: contrato de archivo versionado, sin versionar la API (0005). `account`: nombre/apellido, preferencias, métodos propios sin credenciales, consentimientos y fechas; `personal`: preferencias y datos propios, null sin espacio Personal; `shared`: sólo copias del lado de la persona; `modules`: secciones aportadas por los módulos instalados. JSON invariante: instantes UTC Z, fechas civiles YYYY-MM-DD, null sin dato y Money con moneda. Se leen lotes/cursor y se escribe un stream temporal privado, sin cargar toda la exportación en memoria. `generatedAtUtc` identifica el cierre de la lectura; no se promete un snapshot histórico anterior a los cambios del usuario.
+La clasificación completa está en el [inventario](../../almacenamiento/10-almacenamiento-hibrido/inventario.md#datos-personales).
 
-- Asistente: conversaciones/mensajes propios del acceso Personal y metadatos de sus adjuntos; nunca conversaciones Business ni Plataforma, presupuestos empresariales o claves. No cambia las retenciones de 0048/0051.
-- WhatsApp: inventario personal de identidad/Personal de la feature vigente y B7 de E11: contactos y vínculos propios, mensajes propios por propietario original o copia personal autorizada, metadatos/estados y texto todavía retenido. No se infiere dueño por el titular actual de un teléfono ni se exporta la bandeja de la empresa. Reasignar un contacto no transfiere historia.
-- Formularios: las respuestas y documentos propios de la persona, con el mismo criterio de autoría que su participante de baja (`FormsAccountDeletionParticipant`). Integraciones: B1 comprueba si guarda datos personales (credenciales y comentarios son de la organización) y, si guarda, suma su sección.
-- No incluye datos privados empresariales, secretos, tokens, hashes, enlaces de acceso, payloads de outbox ni adjuntos binarios dentro del JSON. Un módulo apagado conserva su obligación de exportar datos personales retenidos; retirarlo elimina su contribuidor, sin referencias del núcleo a sus tipos.
+## Datos y proceso
 
-`platform.DataExports` es metadato global de cuenta: propietario, estado, fechas y deduplicación del aviso; nunca el JSON. **El archivo va en `StoredFiles` como un `PlatformStoredFile`** ([ADR 0075](../../../decisions/0075-archivos-en-el-nucleo.md), [archivos](../../../rules/archivos.md)): la exportación guarda solo el vínculo, y la confirmación, los huérfanos y el borrado son los de `StoredFileCleanupService` y `StoredFileSafetyNetJob`, sin limpieza propia. Se clasifica por tipo exacto en las guardas de persistencia; cada consulta filtra propietario. Estados internos Queued→Processing→Ready, con Failed/Revoked/Expired. La preparación usa `IMessageQueue`, outbox en la base de origen y señal a RabbitMQ según [ADR 0083](../../../decisions/0083-transporte-rabbitmq.md). Recuperar por identidad los estados Queued y Processing vencidos sin descubrimiento periódico. Opciones ValidateOnStart: máximo de intentos, lotes de 100 y plazo de rescate. El servicio público abre una UoW por fase y libera la transacción antes de leer o escribir almacenamiento. Cada fuente de datos entra únicamente al scope Personal derivado de la cuenta; no recorre Business para leerlo como datos personales.
+**`platform.DataExports`:** cuenta, estado (`Queued`, `Processing`, `Ready`, `Failed`, `Revoked`), pedido, listo, vence, intentos, reserva y `FileId`. Un índice único parcial por cuenta para `Queued` y `Processing`. Es central y no lleva datos exportados. El JSON va en `PlatformStoredFiles`.
 
-Decisiones técnicas: nuevo puerto neutral `IAccountDataExportSource` en Application para contribuciones del núcleo/módulos, siguiendo la composición de `IAccountDeletionParticipant`; sin helpers genéricos ni nuevos puertos de formularios. Cuenta, estado y propiedad se revalidan antes de publicar y antes de abrir el stream. Un participante de baja revoca exportaciones al pedir la baja y registra eliminación durable del archivo; la limpieza física va después del commit, con reintentos y Delete idempotente, sin IO externo dentro de la UoW. El vencimiento aplica aunque el borrado físico tarde; un corte entre subir y confirmar lo recoge la limpieza de `StoredFiles`. No se marca Ready ni se manda correo por archivo incompleto. Auditoría técnica sin JSON, contacto completo ni storageKey.
+1. El `POST` guarda el pedido y su mensaje en la misma transacción.
+2. El consumidor toma la reserva y suelta la transacción. Lee cada fuente dentro del alcance Personal de la cuenta, por tandas, y arma el archivo privado.
+3. En otra transacción, revalida la cuenta y el correo, agrega el archivo, marca `Ready`, fija el vencimiento a 48 horas, encola el correo y programa el vencimiento con un mensaje demorado.
+4. Al vencer se libera el archivo. **La ruta compara la fecha:** el enlace deja de servir a las 48 horas aunque el borrado tarde.
+5. Si se corta en el medio, retoma por la reserva vencida, sin otro correo. Agotados los intentos queda `Failed` y la persona puede pedirlo de nuevo.
 
-## Tareas posteriores al lanzamiento
+## Lo que cambió desde el plan de octubre
 
-### B1 · Recibir la solicitud de exportación
+| Antes | Hoy |
+|---|---|
+| Alcanzaba con declarar el mensaje | También va en `messaging.route_message`, con su migración desde la última de `main`, y en `recuperar-colas.sql` ([RabbitMQ](../../../rules/rabbitmq.md)). `MessagingSchemaDriftTests` lo exige |
+| El archivo se agregaba desde el espacio Personal | `StoredFileWriter` lo rechaza ahí: se agrega en el alcance global |
+| Limpieza propia | La del núcleo. El uso se declara con `IFileUseContributor` |
+| El JSON pasaba el control de contenido | `FileContentInspector` no lo reconoce. Se admite solo para este uso, que escribe el servidor |
+| Un aviso nuevo era solo una plantilla de correo | `AccountNotice` también lo recorren WhatsApp y la vigencia de envíos: ahí se excluye y se fija que vence con el enlace |
+| Tableros `Cuenta` | Manda la versión compacta, V5C-C02 |
 
-Domain/Legal/DataExport.cs y errores; Application/Services/Legal, modelos/validator/puertos; Infrastructure/Persistence, migración y Api/Controllers/Account/DataExportsController.cs. POST, ownership, estados, idempotencia y fuentes de cuenta/Personal
+## Matriz por operación
 
-- **Referencia.** `Application/Services/Roles/RoleService.cs` para validación/OperationLog/UoW; `Api/Controllers/Account/AccountDeletionController.cs` para acceso propio; `Application/Services/Legal/AccountDeletionProcessingService.cs` para fases/scopes; `Domain/Files/PlatformStoredFile.cs` para el archivo de cuenta; `Application/Modules/Forms/Services/FormsAccountDeletionParticipant.cs` para la sección de Formularios
-- **Prueba.** Nuevos DataExportContractTests y DataExportTests: dos cuentas, Consumer/Business, ajeno 404, no datos de empresa, correo Email/Google, sin correo, clave/replay/carrera; clasificación global, capas, acceso y resources
+| Operación y ruta | Acceso y dueño | Asistente | Lectura interna y reporte | WhatsApp | MCP | Prueba |
+|---|---|---|---|---|---|---|
+| Pedir · `POST` | Persona o Empresa, su propia cuenta | Explica qué es y abre Mi cuenta. No lo pide: junta todos los datos de una persona, así que se confirma en la pantalla | — | Empleado: el enlace a Mi cuenta. Cliente: excluido, su número no prueba quién es | Excluido: la credencial es de una organización | B1, B6 |
+| Descargar · `GET` | La misma cuenta | Excluido: el contenido nunca pasa por la IA | Sin reporte: es de una sola persona | Excluido en los dos: el archivo no sale por un chat | Excluido, mismo motivo | B5, F2 |
+| Preparar y vencer · mensajes | Proceso global, por cuenta | — | — | — | — | B2, B4, B5 |
 
-### B2 · Preparar el archivo, avisar y eliminarlo
+## Tareas del back
 
-Preparación por `IMessageQueue`, outbox y señal según [ADR 0083](../../../decisions/0083-transporte-rabbitmq.md). Recuperar por identidad. Fuentes neutrales de Asistente, WhatsApp y Formularios, `AccountNotice`, plantilla de correo, participante de baja y `StoredFiles`.
+| # | Qué hace | Archivos | Copia de | Prueba |
+|---|---|---|---|---|
+| B1 | Contrato, tabla y pedido, con sus errores y textos | `Domain/Legal/DataExport.cs`, `Application/Services/Legal/`, `Controllers/Account/DataExportsController.cs`, migración | `AccountDeletionController` | `DataExportTests`: dos cuentas, los dos accesos, Plataforma rechazada, sin correo, doble pedido con claves distintas y a la vez |
+| B2 | Mensajes `identity.prepare-data-export` e `identity.expire-data-export`, con su ruta | `LegalQueuedMessageContributor`, migración, `recuperar-colas.sql`, tabla de trabajos de fondo | `NotifyAccountRecovery` | `MessagingSchemaDriftTests`, prueba de la migración |
+| B3 | Fuentes: `IAccountDataExportSource` para el núcleo, WhatsApp y Asistente | `Application/Interfaces/Integrations/Legal/`, una por módulo | `IAccountDeletionParticipant` | Una por fuente: solo lo de esa cuenta, módulo apagado, teléfono que cambió de dueño, más de una tanda |
+| B4 | Preparar, guardar, avisar y retomar | `DataExportProcessingService`, `IFileUseContributor`, `AccountNotice` y plantilla de correo, participante de arranque | `AccountRecoverySafetyNetParticipant` | `DataExportProcessingTests`: dos copias, corte antes y después de guardar, un solo correo, correo quitado mientras se prepara |
+| B5 | Descargar, vencer y retirar con la baja | ruta de descarga, participante de baja | `StoredFileResults` | 48 horas exactas, otra cuenta, baja mientras se prepara y mientras se descarga, almacenamiento caído |
+| B6 | Asistente, ficha, manual, regla y guías de retiro | `identidad.md`, `datos-personales.md`, manual de Mi cuenta | — | `PersonalDataPurgeTests`, `ModuleRemovalGuideTests`, denegación por MCP y WhatsApp |
 
-- **Referencia.** `Application/Interfaces/Integrations/Legal/IAccountDeletionParticipant.cs` para composición; `Infrastructure/Messaging/Email/EmailAccountNoticeChannel.cs` para correo; `Infrastructure/Modules/Assistant/Retention/AssistantRetentionJob.cs` para borrado fuera de UoW; `Application/Models/Auth/NotifyAccountRecovery.cs` con `Application/Services/Auth/AccountRecoveryNoticeService.cs` para el mensaje, e `Infrastructure/BackgroundJobs/AccountRecoverySafetyNetParticipant.cs` con `StartupRecoveryCoordinator.cs` para su rescate
-- **Prueba.** Nuevos DataExportProcessingTests: dos copias, reinicio, archivo parcial, expiración exacta de 48 h, reintentos sin segundo aviso; baja durante preparación/descarga, limpieza fallida durable; módulos apagados, retiro por guardas, teléfono reciclado; SMTP sólo correo
+B1 va primero y publica el contrato. B2 y B3 pueden ir juntas; B4 espera a las dos, y B5, a B4. **La revisión adversarial es obligatoria en B3 y B5.**
 
-### F1 · Pedir los datos desde Cuenta
+## Tareas del front
 
-`src/areas/personal/account/pages/AccountPage.tsx`, API/estado de exportación y locales es/en. Botón Privacidad, key al abrir operación, 202 sin polling, estados de envío/error y falta de correo con motivo
+| # | Qué hace | Archivos | Copia de | Prueba |
+|---|---|---|---|---|
+| F1 | Exportar en Privacidad, con sus estados | `AccountPage.tsx`, `components/DataExportItem.tsx`, `api/dataExport.ts`, textos es/en | `AccountDeletionDialog`, `ImportantNotice` | doble clic, sin red, 429, sin correo, teclado y teléfono |
+| F2 | Descarga desde el enlace del correo | la misma pantalla, `saveBlobAs` | `privateDownload.ts`, sin importar el módulo | sin sesión, otra cuenta, vencido, cambiar de cuenta en el medio, quitar el parámetro de la dirección |
 
-- **Referencia.** `src/shared/api/useIdempotentMutation.ts`, `src/areas/personal/account/pages/AccountPage.tsx` y `src/shared/ui/ImportantNotice.tsx`
-- **Prueba.** AccountPage.test.tsx: doble clic/red/replay, sin correo/Google, desmontar, 429 sin reenvío automático, error por code, teclado/axe y móvil
+## Cómo se verifica
 
-### F2 · Descargar desde el enlace del correo
+Con dos cuentas y datos parecidos: pedir, abrir el correo, descargar y **leer el archivo entero** buscando algo de la otra cuenta o de una empresa. Repetir con el enlace vencido, con otra sesión abierta, con la baja pedida y con WhatsApp y Asistente apagados. En producción necesita [Azure Blob](plan.md#archivos-y-privacidad) (B3 de E10): se prueba en I1.
 
-Cuenta procesa query dataExport tras login, descarga autenticada y errores/expiración; limpia estado al cambiar cuenta/acceso
+## Fuera de esta entrega
 
-- **Referencia.** `src/shared/api/httpClient.ts` con api.response; patrones de `src/modules/assistant/api/export.ts` y `src/modules/assistant/lib/privateDownload.ts`, con contexto/errores de cuenta y sin importar el módulo; `src/auth/SessionRecovery.tsx` para vuelta a sesión
-- **Prueba.** Nuevos DataExportDownload tests: enlace de correo, sesión ausente/distinta, expired/notReady/503, no guardar tokens/JSON, cancelar stream y revocar object URL, sin descargar un error como archivo
-
-## Tableros (lienzo v135)
-
-Los aprobó el usuario el 2026-10-20 en `Cuenta` y `M-Cuenta` (front 6bf8ec65), con el recorrido «Pedir mis datos». El correo «Exportación de datos lista» de Mensajes no cambia. Aplicar sus estados y textos con la actualización de F5 para el 429.
-- **Pidiendo:** el botón dice «Pidiendo…» y queda apagado.
-- **202:** aviso verde, «Recibimos tu pedido. Te mandamos tus datos por correo cuando estén listos.».
-- **Sin red:** aviso rojo con «Reintentar» y ✕, «No pudimos conectarnos. Revisá tu conexión.».
-- **429:** aplicar la regla de espera vigente de la base de E12. Conservar el texto del botón deshabilitado y mostrar la espera en el aviso según `docs/rules/errores.md` del front.
-- **400 `EmailRequired`:**
-  - «Exportar» queda apagado, con un ⓘ junto al rótulo; los dos abren el motivo «No podemos mandarte tus datos»;
-  - el motivo dice «Agregá y verificá un correo para recibir tus datos.»;
-  - en qué hacer, ofrece «Agregá un correo en «Cómo entrás»» o «O vinculá tu cuenta de Google», con el botón «Entendido».
-- **Desde el enlace del correo:** el cartel «Descargando tus datos…» y después el aviso verde «Descargamos tus datos.».
-- **Avisos rojos:**
-  - `Expired`: «Este enlace venció. Volvé a pedir tus datos.»;
-  - `NotFound`: «No encontramos esos datos en tu cuenta. Si los pediste con otra, entrá con esa.» (no dice si el pedido existe);
-  - `StorageUnavailable` (503): «No pudimos descargar tus datos. Probá de nuevo.», con «Reintentar».
-
-## Verificación integrada
-
-Pedir la exportación, recibir el correo sin registrar el enlace, iniciar sesión y descargar el JSON. Comprobar otra cuenta (404), vencimiento a las 48 horas de estar listo, baja concurrente, módulo apagado, propiedad histórica y archivo privado. Contrastar cobertura por módulo con H01 y la retención de KAN-573.
+Elegir qué exportar, otros formatos, los adjuntos dentro del archivo, un historial de pedidos y exportar los datos de una organización, que es de [Módulos](../../modulos-y-suscripciones/plan.md).

@@ -33,6 +33,7 @@ _Fecha de origen · 2026-09-27_
 | 1 | **[Trabajos de Plataforma](trabajos-de-fondo/10-tareas-de-plataforma/plan.md):** los dos paneles, solo consulta. | Codex | La tanda 0 completa: toca los mismos trabajos |
 | 2 | **[Marca](marca/plan.md):** colores y letra. | Antigravity | La tanda 1 en `main` |
 | 2 | **[Notificaciones](notificaciones/plan.md),** N0: el período de membresía, solo y primero. Después, **[Módulos](modulos-y-suscripciones/plan.md):** ver y pedir, sin cobro. | Codex | La tanda 1 en `main`. N0 no espera a nadie más, y Módulos va detrás |
+| 2 | **[Exportar mis datos](despliegue/10-despliegue/exportar-mis-datos.md)** (KAN-65): cada persona pide los suyos desde Mi cuenta. Va antes de abrir el servicio. | Antigravity | El trabajo 12 en `main` |
 | 3 | **[Soporte](soporte/plan.md),** S1: pedir ayuda y ver en qué quedó. | Antigravity | N0 en `main` |
 | 3 | **[Notificaciones](notificaciones/plan.md),** N1: el historial de avisos. | Codex | N0 en `main` |
 | 4 | Las entregas que siguen de cada plan: catálogos, WhatsApp del empleado y hacer con un botón (E1b, E2 y E3 de la Base común), después Plataforma y operadores (E4 y E5); editar horarios; en Módulos, prueba gratis, topes y precios, y WhatsApp apagado y de vuelta; en Marca, el logo y después la página pública, los correos y los PDF; N2 y N3; S2 y S4. Encender las acciones de la IA, calificadas con un modelo real. | El dueño de cada plan | La primera entrega de su área en `main` |
@@ -125,7 +126,7 @@ Seguí el [orden aprobado del traspaso 22](#orden-aprobado-del-traspaso-22) y el
 - [Infraestructura](despliegue/10-despliegue/plan.md#infraestructura) incluye la imagen con `PublishContainer`, el migrador de la imagen, los contratos cruzados y el despliegue con GitHub Actions y OIDC.
 - [Archivos y privacidad](despliegue/10-despliegue/plan.md#archivos-y-privacidad) cubre Azure Blob y la [atención manual de solicitudes al lanzamiento](../operations/runbook.md) ([datos personales](../rules/datos-personales.md)).
 - [Operación y pruebas reales](despliegue/10-despliegue/plan.md#operación-y-pruebas-reales) reúne la preparación del entorno, la recuperación y el cierre.
-- **Después de E10 · KAN-65.** [Automatizar la exportación personal desde Cuenta](despliegue/10-despliegue/exportar-mis-datos.md). Se mantiene la baja de cuenta de E3.
+- **Antes de abrir el servicio · KAN-65.** [Exportar mis datos desde Mi cuenta](despliegue/10-despliegue/exportar-mis-datos.md), adelantado el 26/12/2026. No espera el despliegue. Se mantiene la baja de cuenta de E3.
 
 ## Etapas 12 a 25: formularios por WhatsApp
 

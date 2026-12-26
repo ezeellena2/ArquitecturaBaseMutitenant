@@ -99,7 +99,7 @@ Ya baja el back hermano y corre `contracts:check` con `persist-credentials: fals
 
 ## Archivos y privacidad
 
-Al lanzar, Soporte atiende los pedidos de datos propios con el [procedimiento manual](../../../operations/runbook.md). El [autoservicio de Cuenta](exportar-mis-datos.md) queda para después del lanzamiento según KAN-65. Se mantiene B3.
+Al lanzar, cada persona pide sus datos desde [Mi cuenta](exportar-mis-datos.md) (KAN-65, adelantado el 26/12/2026). Soporte atiende con el [procedimiento manual](../../../operations/runbook.md) a quien no puede entrar. Se mantiene B3.
 
 ### B3 · Guardar archivos privados en Azure Blob
 
