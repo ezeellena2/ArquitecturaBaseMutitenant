@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Claims;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -70,7 +71,7 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
             // Renovar conserva la guardada: lo que esa pantalla leyó sigue siendo de antes del traslado.
             var revision = storedTenantRevision
                 ?? (await availability.GetAsync(selected.Value.TenantId!.Value, cancellationToken)).Revision;
-            identity.SetClaim(TenantClaimTypes.TenantRevision, revision == 0 ? null : revision.ToString(CultureInfo.InvariantCulture));
+            identity.SetClaim(TenantClaimTypes.TenantRevision, revision == 0 ? null : VersionWireFormatter.Format(revision));
         }
         identity.SetScopes(scopes);
         var resources = new List<string>();
