@@ -62,6 +62,8 @@ public static class AssistantModule
         services.AddScoped<AssistantAuthoringModelPolicy>();
         services.AddScoped<AssistantReportSheetBuilder>();
         services.AddScoped<IAssistantRetentionService, AssistantRetentionService>();
+        services.AddScoped<IQueuedMessageConsumer<DeleteReleasedAssistantFiles>>(provider => provider.GetRequiredService<IAssistantRetentionService>());
+        services.AddScoped<AssistantFileReleaseIssuer>();
         services.AddScoped<AssistantRetentionWriter>();
         services.AddScoped<IAssistantDurableService, AssistantDurableService>();
         services.AddScoped<IAssistantSnapshotRetentionService, AssistantSnapshotRetentionService>();

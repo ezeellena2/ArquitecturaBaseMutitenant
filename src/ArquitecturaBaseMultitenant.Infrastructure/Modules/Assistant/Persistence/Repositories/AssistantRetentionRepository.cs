@@ -12,8 +12,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 
 internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITenantContext tenant) : IAssistantRetentionRepository
 {
-    public async Task<IReadOnlyList<Guid>> ListTenantIdsAsync(CancellationToken ct) => await db.Tenants.AsNoTracking().OrderBy(row => row.Id).Select(row => row.Id).ToArrayAsync(ct);
-
     public async Task<IReadOnlyList<Guid>> ListDueTenantIdsAsync(DateTime cutoffUtc, DateTime unboundBeforeUtc, CancellationToken ct) =>
         await db.Database.SqlQuery<Guid>(
             $"""SELECT id AS "Value" FROM tenant.list_assistant_tenants_with_due_retention({cutoffUtc}, {unboundBeforeUtc}) AS id""")
@@ -78,29 +76,25 @@ internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITen
     public async Task RemoveCleanupAsync(Guid id, CancellationToken ct)
     {
         db.RequireTransaction();
+        // Dos avisos del mismo alcance pueden coincidir: el segundo espera al primero, no encuentra la fila y sigue.
         if (tenant.TenantId is { } tenantId)
         {
-            var row = await db.Set<AssistantFileCleanup>().SingleOrDefaultAsync(value => value.Id == id && value.TenantId == tenantId, ct);
-            if (row is not null) db.Remove(row);
+            db.RemoveRange(await db.Set<AssistantFileCleanup>().FromSqlInterpolated($"""
+                SELECT * FROM tenant."AssistantFileCleanups" WHERE "TenantId" = {tenantId} AND "Id" = {id} FOR UPDATE
+                """).ToArrayAsync(ct));
         }
         else
         {
-            var row = await db.Set<PlatformAssistantFileCleanup>().SingleOrDefaultAsync(value => value.Id == id, ct);
-            if (row is not null) db.Remove(row);
+            db.RemoveRange(await db.Set<PlatformAssistantFileCleanup>().FromSqlInterpolated($"""
+                SELECT * FROM platform."PlatformAssistantFileCleanups" WHERE "Id" = {id} FOR UPDATE
+                """).ToArrayAsync(ct));
         }
     }
 
     public async Task<IReadOnlyList<string>> ListReferencedStorageKeysAsync(IReadOnlyCollection<string> storageKeys, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(storageKeys);
-        if (storageKeys.Count == 0) return [];
-        string[] keys = storageKeys as string[] ?? [.. storageKeys];
-        return tenant.TenantId is { } tenantId
-            ? await db.Set<AssistantAttachment>().AsNoTracking()
-                .Where(row => row.TenantId == tenantId && keys.Contains(row.StorageKey))
-                .Select(row => row.StorageKey).Distinct().ToArrayAsync(ct)
-            : await db.Set<PlatformAssistantAttachment>().AsNoTracking()
-                .Where(row => keys.Contains(row.StorageKey))
-                .Select(row => row.StorageKey).Distinct().ToArrayAsync(ct);
+        string[] keys = [.. storageKeys];
+        return keys.Length == 0 ? [] : await db.Database.SqlQuery<string>(
+            $"""SELECT key AS "Value" FROM tenant.list_referenced_assistant_files({keys}) AS key""").ToArrayAsync(ct);
     }
 }

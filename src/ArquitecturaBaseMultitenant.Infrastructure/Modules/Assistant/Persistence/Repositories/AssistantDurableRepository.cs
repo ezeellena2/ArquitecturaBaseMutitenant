@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 
 internal sealed class AssistantDurableRepository(ApplicationDbContext db, ITenantContext tenant, IAssistantTurnRepository turns) : IAssistantDurableRepository
 {
-    public Task StageFileCleanupAsync(Guid owner, Access access, Guid conversationId, DateTime nowUtc, CancellationToken ct) =>
+    public Task<bool> StageFileCleanupAsync(Guid owner, Access access, Guid conversationId, DateTime nowUtc, CancellationToken ct) =>
         AssistantFileCleanupWriter.StageAsync(db, owner, conversationId, access == Access.Platform, nowUtc, ct);
     public Task LockAsync(Guid owner, Access access, Guid key, Guid? conversationId, CancellationToken ct)
     {

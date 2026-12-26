@@ -12,7 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
-/// <summary>Un adjunto ligado a un mensaje no impide borrar ni vencer su conversación.</summary>
+/// <summary>
+/// Un adjunto ligado a un mensaje no impide borrar ni vencer su conversación, y su archivo sale del almacén apenas se borra, sin esperar a la
+/// limpieza diaria.
+/// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
 {
@@ -30,8 +33,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         var deleted = await AssistantTestData.ConversationAsync(factory, tenant, owner.UserId, Access.Business);
         var expired = await AssistantTestData.ConversationAsync(factory, tenant, owner.UserId, Access.Business);
         var cutoff = Now().AddDays(-30);
-        await LinkAsync(tenant, deleted.Id, expiresAtUtc: null);
-        await LinkAsync(tenant, expired.Id, cutoff);
+        string[] files = [await LinkAsync(tenant, deleted.Id, expiresAtUtc: null), await LinkAsync(tenant, expired.Id, cutoff)];
 
         using var response = await client.DeleteAsync($"/api/organization/assistant/conversations/{deleted.Id}?version={deleted.Version}", Ct);
 
@@ -47,7 +49,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         Assert.False(await db.Set<AssistantConversation>().AnyAsync(row => conversations.Contains(row.Id), Ct));
         Assert.False(await db.Set<AssistantMessage>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
         Assert.False(await db.Set<AssistantAttachment>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
-        Assert.Equal(2, await db.Set<AssistantFileCleanup>().CountAsync(row => row.OwnerUserId == owner.UserId, Ct));
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, files);
     }
 
     [Fact]
@@ -59,8 +61,8 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
         await AssistantExecutionActorTests.AcceptNoticeAsync(client, "/api/platform/assistant/notice");
         var cutoff = Now().AddDays(-30);
-        var deleted = await PlatformLinkAsync(account.UserId, expiresAtUtc: null);
-        var expired = await PlatformLinkAsync(account.UserId, cutoff);
+        var (deleted, deletedFile) = await PlatformLinkAsync(account.UserId, expiresAtUtc: null);
+        var (expired, expiredFile) = await PlatformLinkAsync(account.UserId, cutoff);
 
         using var response = await client.DeleteAsync($"/api/platform/assistant/conversations/{deleted.Id}?version={deleted.Version}", Ct);
 
@@ -75,13 +77,14 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         Assert.False(await db.Set<PlatformAssistantConversation>().AnyAsync(row => conversations.Contains(row.Id), Ct));
         Assert.False(await db.Set<PlatformAssistantMessage>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
         Assert.False(await db.Set<PlatformAssistantAttachment>().AnyAsync(row => conversations.Contains(row.ConversationId), Ct));
-        Assert.Equal(2, await db.Set<PlatformAssistantFileCleanup>().CountAsync(row => row.OwnerUserId == account.UserId, Ct));
+        await AssistantReleasedFiles.AssertGoneAsync(factory.Services, deletedFile, expiredFile);
     }
 
     private DateTime Now() => factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
 
-    private async Task LinkAsync(Guid tenant, Guid conversationId, DateTime? expiresAtUtc)
+    private async Task<string> LinkAsync(Guid tenant, Guid conversationId, DateTime? expiresAtUtc)
     {
+        var file = await AssistantReleasedFiles.StoreAsync(factory.Services);
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var entered = services.GetRequiredService<ITenantScope>().Enter(tenant);
@@ -89,7 +92,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
             var message = AssistantMessage.Create(conversationId, "User", "Complete", "Revisá la planilla.", Now());
-            var attachment = AssistantAttachment.Create(conversationId, "planilla.pdf", "application/pdf", Guid.NewGuid().ToString("N"), 12, Now());
+            var attachment = AssistantAttachment.Create(conversationId, "planilla.pdf", "application/pdf", file, 3, Now());
             attachment.Bind(message.Id);
             db.AddRange(message, attachment);
             if (expiresAtUtc is { } cutoff)
@@ -100,10 +103,12 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
             }
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
+        return file;
     }
 
-    private async Task<PlatformAssistantConversation> PlatformLinkAsync(Guid owner, DateTime? expiresAtUtc)
+    private async Task<(PlatformAssistantConversation Conversation, string File)> PlatformLinkAsync(Guid owner, DateTime? expiresAtUtc)
     {
+        var file = await AssistantReleasedFiles.StoreAsync(factory.Services);
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<ApplicationDbContext>();
@@ -111,7 +116,7 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             var message = PlatformAssistantMessage.Create(conversation.Id, "User", "Complete", "Revisá la planilla.", Now());
-            var attachment = PlatformAssistantAttachment.Create(conversation.Id, "planilla.pdf", "application/pdf", Guid.NewGuid().ToString("N"), 12, Now());
+            var attachment = PlatformAssistantAttachment.Create(conversation.Id, "planilla.pdf", "application/pdf", file, 3, Now());
             attachment.Bind(message.Id);
             db.AddRange(conversation, message, attachment);
             if (expiresAtUtc is { } cutoff)
@@ -121,6 +126,6 @@ public sealed class AssistantLinkedAttachmentDeletionTests(ApiFactory factory)
             }
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
-        return conversation;
+        return (conversation, file);
     }
 }

@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
-using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -13,7 +12,9 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 
 /// <summary>
-/// Purga periódica de conversaciones, adjuntos sin mensaje y archivos sin confirmar del Asistente (KAN-413, ADR 0076 §5).
+/// Una vez por día purga las conversaciones vencidas, los adjuntos y audios que quedaron sin mensaje y los archivos sin confirmar del
+/// Asistente (KAN-413, ADR 0076 §5). Un archivo que se soltó se borra por RabbitMQ apenas se confirma el borrado: acá solo se vuelve a
+/// pedir lo que quedó.
 /// </summary>
 internal sealed class AssistantRetentionJob(
     IServiceScopeFactory scopes,
@@ -24,7 +25,7 @@ internal sealed class AssistantRetentionJob(
 {
     public static string Id => "assistant.retention";
 
-    public static string Cron => "2,17,32,47 * * * *";
+    public static string Cron => "20 4 * * *";
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -54,71 +55,49 @@ internal sealed class AssistantRetentionJob(
         // the whole time budget. Whatever does not fit is picked up by the next pass.
         List<CleanupLane> lanes = [.. ScopeLanes(null, cutoffUtc, unboundBeforeUtc, progress)];
         foreach (var tenantId in tenantIds) lanes.AddRange(ScopeLanes(tenantId, cutoffUtc, unboundBeforeUtc, progress));
+        lanes.Add(JournalLane(progress));
         progress.Completed = await CleanupDrain.RunAsync(clock, lanes, ct, progress.Fail);
-
-        // A durable filesystem journal closes crashes between the atomic store write and database commit.
-        // The 24-hour grace excludes any live upload. Recheck every real RLS scope before deleting a key.
-        await using (var cleanupScope = scopes.CreateAsyncScope())
-        {
-            var maintenance = cleanupScope.ServiceProvider.GetRequiredService<IFileStoreMaintenance>();
-            var files = cleanupScope.ServiceProvider.GetRequiredService<IFileStore>();
-            var candidates = await maintenance.ListUnconfirmedAsync(
-                "assistant", clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
-            if (candidates.Count > 0)
-            {
-                var remaining = new HashSet<string>(candidates, StringComparer.Ordinal);
-                var referenced = new HashSet<string>(StringComparer.Ordinal);
-                var allScopesChecked = false;
-                try
-                {
-                    var currentTenantIds = await cleanupScope.ServiceProvider
-                        .GetRequiredService<IAssistantRetentionRepository>().ListTenantIdsAsync(ct);
-                    await using (var global = scopes.CreateAsyncScope())
-                        await CollectReferencedAsync(global.ServiceProvider, ct);
-                    foreach (var tenantId in currentTenantIds)
-                    {
-                        if (remaining.Count == 0) break;
-                        await jobs.RunForTenantAsync(tenantId, CollectReferencedAsync, ct);
-                    }
-
-                    allScopesChecked = true;
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                catch (Exception exception) { progress.Fail(exception); }
-
-                foreach (var key in candidates)
-                {
-                    try
-                    {
-                        if (referenced.Contains(key)) await maintenance.ConfirmAsync(key, "assistant", ct);
-                        else if (allScopesChecked) await files.DeleteAsync(key, ct);
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                    catch (Exception exception) { progress.Fail(exception); }
-                }
-
-                async Task CollectReferencedAsync(IServiceProvider services, CancellationToken token)
-                {
-                    if (remaining.Count == 0) return;
-                    string[] pending = [.. remaining];
-                    foreach (var found in await services.GetRequiredService<IAssistantRetentionRepository>()
-                        .ListReferencedStorageKeysAsync(pending, token))
-                    {
-                        if (remaining.Remove(found)) referenced.Add(found);
-                    }
-                }
-            }
-        }
 
         return progress.Finish();
     }
+
+    /// <summary>
+    /// Lo que se subió y no quedó en ninguna conversación porque algo se cortó en el medio. El margen de 24 horas deja afuera cualquier
+    /// subida en curso. Si no se puede saber de quién es, no se borra nada.
+    /// </summary>
+    private CleanupLane JournalLane(AssistantRetentionProgress progress) => async ct =>
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var maintenance = scope.ServiceProvider.GetRequiredService<IFileStoreMaintenance>();
+        var candidates = await maintenance.ListUnconfirmedAsync(
+            "assistant", clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
+        var referenced = (await scope.ServiceProvider.GetRequiredService<IAssistantRetentionRepository>()
+            .ListReferencedStorageKeysAsync(candidates, ct)).ToHashSet(StringComparer.Ordinal);
+        var files = scope.ServiceProvider.GetRequiredService<IFileStore>();
+        var resolved = 0;
+        foreach (var key in candidates)
+        {
+            try
+            {
+                if (referenced.Contains(key)) await maintenance.ConfirmAsync(key, "assistant", ct);
+                else await files.DeleteAsync(key, ct);
+                resolved++;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                progress.Fail(exception);
+            }
+        }
+
+        // Lo resuelto deja de estar en el diario. Si no se pudo con ninguno, la página siguiente sería la misma.
+        return resolved > 0;
+    };
 
     private CleanupLane[] ScopeLanes(Guid? tenantId, DateTime cutoffUtc, DateTime unboundBeforeUtc, AssistantRetentionProgress progress)
     {
         Guid? afterConversation = null;
         Guid? afterAttachment = null;
         Guid? afterAudio = null;
-        RetentionCursor? afterFile = null;
         CleanupLane conversations = Scoped(tenantId, async (services, token) =>
         {
             var rows = await services.GetRequiredService<IAssistantRetentionRepository>()
@@ -148,35 +127,17 @@ internal sealed class AssistantRetentionJob(
                 services.GetRequiredService<IAssistantRetentionService>(), unboundBeforeUtc, afterAudio, progress, token);
             return afterAudio is not null;
         });
-        // After the lanes above, so the files they released in the first pass are deleted in this same run.
+        // Los que dejó la versión anterior, los que se perdieron con la cola y los que agotaron sus intentos.
         CleanupLane files = Scoped(tenantId, async (services, token) =>
         {
-            afterFile = await DeleteReleasedFilesAsync(services, afterFile, progress, token);
-            return afterFile is not null;
+            await progress.TryAsync(() => services.GetRequiredService<IAssistantRetentionService>().RequestReleasedFilesAsync(token), token);
+            return false;
         });
         return tenantId is null ? [conversations, attachments, files] : [conversations, attachments, audios, files];
     }
 
     private CleanupLane Scoped(Guid? tenantId, Func<IServiceProvider, CancellationToken, Task<bool>> batch) =>
         ct => jobs.RunInScopeAsync(tenantId, batch, ct);
-
-    // Physical deletion is idempotent and outside UoW. Failed keys remain durable for the next pass.
-    private static async Task<RetentionCursor?> DeleteReleasedFilesAsync(IServiceProvider services, RetentionCursor? after,
-        AssistantRetentionProgress progress, CancellationToken ct)
-    {
-        var service = services.GetRequiredService<IAssistantRetentionService>();
-        var rows = await services.GetRequiredService<IAssistantRetentionRepository>().ListCleanupAsync(after, ct);
-        foreach (var row in rows)
-        {
-            await progress.TryAsync(async () =>
-            {
-                await services.GetRequiredService<IFileStore>().DeleteAsync(row.StorageKey, ct);
-                return await service.CompleteCleanupAsync(row.Id, ct);
-            }, ct);
-        }
-        // Avanzar por la última fila intentada aunque el almacenamiento haya rechazado toda la página.
-        return rows.Count < 100 ? null : new RetentionCursor(rows[^1].CreatedAtUtc, rows[^1].Id);
-    }
 
     private static async Task<Guid?> PurgeUnboundAudioAsync(IAssistantAudioRepository audio, IAssistantRetentionService service,
         DateTime beforeUtc, Guid? after, AssistantRetentionProgress progress, CancellationToken ct)

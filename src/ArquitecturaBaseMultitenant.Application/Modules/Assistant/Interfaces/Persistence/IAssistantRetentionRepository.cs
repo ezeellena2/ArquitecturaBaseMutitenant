@@ -5,7 +5,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.P
 
 public interface IAssistantRetentionRepository
 {
-    Task<IReadOnlyList<Guid>> ListTenantIdsAsync(CancellationToken ct);
     Task<IReadOnlyList<Guid>> ListDueTenantIdsAsync(DateTime cutoffUtc, DateTime unboundBeforeUtc, CancellationToken ct);
     Task<int> RetentionDaysAsync(CancellationToken ct);
     Task<IReadOnlyList<AssistantConversationRetentionRow>> ListExpiredAsync(DateTime cutoffUtc, Guid? after, CancellationToken ct);
@@ -16,5 +15,6 @@ public interface IAssistantRetentionRepository
     /// </summary>
     Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after, CancellationToken ct);
     Task RemoveCleanupAsync(Guid id, CancellationToken ct);
+    /// <summary>De esas claves, las que tienen un adjunto en cualquier organización o en Plataforma.</summary>
     Task<IReadOnlyList<string>> ListReferencedStorageKeysAsync(IReadOnlyCollection<string> storageKeys, CancellationToken ct);
 }

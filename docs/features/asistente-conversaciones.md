@@ -14,7 +14,7 @@ Los adjuntos y la exportación, la retención y las bajas de conversaciones y cu
 
 ## Conversaciones, retención y bajas
 
-- **La retención** (`AssistantRetentionJob`) borra las conversaciones sin actividad pasado el plazo global, también con el módulo apagado, salvo las guardadas. Toma el lock de la conversación y relee si se guardó; leer no renueva la actividad. La limpieza física de archivos va después del commit, con reintentos.
+- **La retención** (`AssistantRetentionJob`) borra las conversaciones sin actividad pasado el plazo global, también con el módulo apagado, salvo las guardadas. Toma el lock de la conversación y relee si se guardó; leer no renueva la actividad. Al cumplirse el plazo deja de aparecer y su lectura responde 404, aunque la limpieza todavía no haya pasado. Guardarla o escribirle desde una pestaña que quedó abierta la recupera, mientras no se borró. La limpieza física de archivos va después del commit, con reintentos.
 - **Borrar** una conversación cancela su turno y purga en la misma operación mensajes, adjuntos, audios y lecturas.
 - **El título automático y la actividad** van en una fila aparte, así completar un turno no le da un 409 a quien está renombrando.
 - **La repetición de un pedido** (idempotencia) permite recuperar la copia durante 24 horas desde su creación. Al retomar la entrega de un turno terminado se comprueban la vigencia y los permisos antes de devolver su contenido. Al cumplirse el plazo la copia deja de poder leerse, aunque la limpieza física siga pendiente. `AssistantSnapshotRetentionJob` vacía el contenido de la operación y conserva el vínculo técnico para que la misma clave no repita el efecto.

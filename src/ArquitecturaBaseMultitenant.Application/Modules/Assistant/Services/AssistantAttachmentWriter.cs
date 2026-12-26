@@ -15,7 +15,8 @@ internal sealed record AssistantAttachmentWrite(IdempotentReference Reference, A
 
 internal sealed class AssistantAttachmentWriter(ICurrentUser user, IAssistantConversationRepository privateConversations,
     IPlatformAssistantConversationRepository platformConversations, IAssistantDurableRepository durable, IAssistantAttachmentRepository attachments,
-    IIdempotentRequestContext requestContext, AssistantConversationPolicy policy, AssistantSnapshotPrivacyGuard privacy, TimeProvider clock)
+    IIdempotentRequestContext requestContext, AssistantConversationPolicy policy, AssistantSnapshotPrivacyGuard privacy,
+    AssistantFileReleaseIssuer releases, TimeProvider clock)
 {
     internal async Task<Result<AssistantAttachmentWrite>> UploadAsync(Guid conversationId, AssistantUploadRequest input, string storageKey, CancellationToken ct)
     {
@@ -65,7 +66,7 @@ internal sealed class AssistantAttachmentWriter(ICurrentUser user, IAssistantCon
         var visible = await policy.InspectConversationAsync(Owner, Access, conversationId, ct);
         if (visible.IsFailure) return visible.Error;
         if (row.MessageId is not null) return AssistantErrors.AttachmentAlreadyUsed;
-        await attachments.RemoveAsync(Owner, Access, row, version, clock.GetUtcNow().UtcDateTime, ct);
+        await releases.ReleaseAttachmentAsync(Owner, Access, row, version, ct);
         return Result.Success();
     }
 

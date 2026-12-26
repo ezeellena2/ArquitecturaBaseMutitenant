@@ -21,7 +21,7 @@ internal sealed record AssistantDurableWrite(IdempotentReference Reference, Assi
 
 internal sealed class AssistantConversationWriter(AssistantConversationWriteGuard scope, IAssistantConversationRepository repository,
     IPlatformAssistantConversationRepository platform, IAssistantDurableRepository durable, AssistantConversationPolicy policy,
-    AssistantSnapshotPrivacyGuard privacy, AssistantAudioCleanupWriter audio, TimeProvider clock)
+    AssistantSnapshotPrivacyGuard privacy, AssistantAudioCleanupWriter audio, AssistantFileReleaseIssuer releases, TimeProvider clock)
 {
     internal async Task<Result<AssistantDurableWrite>> CreateAsync(CancellationToken ct)
     {
@@ -117,7 +117,7 @@ internal sealed class AssistantConversationWriter(AssistantConversationWriteGuar
         if (allowed.IsFailure) return allowed;
         if (row is null) return AssistantErrors.ConversationNotFound;
         CheckVersion(row, version);
-        await durable.StageFileCleanupAsync(Owner, Access, id, clock.GetUtcNow().UtcDateTime, ct);
+        await releases.ReleaseConversationAsync(Owner, Access, id, ct);
         await durable.RemoveContentAsync(Owner, Access, id, ct);
         if (Access == Access.Business) await audio.RemoveConversationAsync(Owner, id, ct);
         // Global technical work survives this cascade long enough to settle accounting.

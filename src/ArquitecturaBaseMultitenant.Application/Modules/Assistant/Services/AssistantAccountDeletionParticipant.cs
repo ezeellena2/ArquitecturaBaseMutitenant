@@ -9,7 +9,8 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDeletionCleanupRepository cleanup, ITenantContext tenant,
-    AssistantSnapshotRetentionWriter retention, IAssistantUsageFinalizer usage, AssistantAudioCleanupWriter audio) : IAccountDeletionParticipant
+    AssistantSnapshotRetentionWriter retention, IAssistantUsageFinalizer usage, AssistantAudioCleanupWriter audio,
+    AssistantFileReleaseIssuer releases) : IAccountDeletionParticipant
 {
     public Task<IReadOnlyList<Error>> CheckAsync(AccountDeletionContext context, CancellationToken ct) => Task.FromResult<IReadOnlyList<Error>>([]);
     public async Task OnRequestedAsync(AccountDeletionContext context, CancellationToken ct)
@@ -36,16 +37,18 @@ internal sealed class AssistantAccountDeletionParticipant(IAssistantAccountDelet
             operation.Anonymize(accountingIdentity);
         }
         cleanup.RemoveWorks(works);
+        bool released;
         if (context.TenantId is { } tenantId)
         {
             if (tenant.RequiredTenantId != tenantId) throw new InvalidOperationException("Assistant deletion requires the caller's tenant scope.");
-            await cleanup.RemovePrivateContentAsync(context.UserId, tenantId, context.NowUtc, ct);
+            released = await cleanup.RemovePrivateContentAsync(context.UserId, tenantId, context.NowUtc, ct);
         }
         else
         {
             if (tenant.TenantId is not null) throw new InvalidOperationException("Global assistant deletion requires the caller's global scope.");
-            await cleanup.RemoveGlobalContentAsync(context.UserId, context.NowUtc, ct);
+            released = await cleanup.RemoveGlobalContentAsync(context.UserId, context.NowUtc, ct);
         }
+        if (released) await releases.RequestAsync(ct);
         await retention.PurgeAccountAsync(context.UserId, ct);
     }
 

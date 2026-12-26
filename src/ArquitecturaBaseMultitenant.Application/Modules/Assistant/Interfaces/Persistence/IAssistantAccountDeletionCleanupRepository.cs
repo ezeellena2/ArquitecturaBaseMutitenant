@@ -13,6 +13,8 @@ public interface IAssistantAccountDeletionCleanupRepository
     Task LockFinanceAsync(Guid userId, Guid? tenantId, CancellationToken ct);
     Task<IReadOnlyList<AssistantFinancialOperation>> ListFinancialOperationsAsync(Guid userId, Guid? tenantId, CancellationToken ct);
     void RemoveWorks(IEnumerable<AssistantTurnWork> works);
-    Task RemovePrivateContentAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct);
-    Task RemoveGlobalContentAsync(Guid userId, DateTime nowUtc, CancellationToken ct);
+    /// <summary>Verdadero si soltó archivos que hay que sacar del almacén.</summary>
+    Task<bool> RemovePrivateContentAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct);
+    /// <inheritdoc cref="RemovePrivateContentAsync"/>
+    Task<bool> RemoveGlobalContentAsync(Guid userId, DateTime nowUtc, CancellationToken ct);
 }

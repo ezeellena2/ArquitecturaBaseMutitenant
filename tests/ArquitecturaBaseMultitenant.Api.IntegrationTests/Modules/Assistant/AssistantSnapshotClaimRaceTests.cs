@@ -507,7 +507,7 @@ public sealed class AssistantSnapshotClaimRaceTests
             Inner.Add(owner, access, request, conversationId, reference, snapshot, quickKey, nowUtc, subjectUserIds);
         public Task RemoveContentAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) =>
             Inner.RemoveContentAsync(owner, access, conversationId, ct);
-        public Task StageFileCleanupAsync(Guid owner, Access access, Guid conversationId, DateTime nowUtc, CancellationToken ct) =>
+        public Task<bool> StageFileCleanupAsync(Guid owner, Access access, Guid conversationId, DateTime nowUtc, CancellationToken ct) =>
             Inner.StageFileCleanupAsync(owner, access, conversationId, nowUtc, ct);
         public async Task<AssistantDurableOperationRow?> GetByIdAsync(Guid owner, Access access, Guid id, CancellationToken ct)
         {
