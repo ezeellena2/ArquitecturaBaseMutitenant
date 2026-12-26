@@ -42,7 +42,7 @@ Se pregunta cada una cuando se trabaja esa parte. La única con fecha es la prim
 
 <a id="verificación-de-la-etapa-arreglos-revision"></a><a id="para-después-de-la-etapa-14-formularios"></a><a id="para-después-de-la-etapa-16-datos-de-las-personas"></a><a id="para-después-de-la-etapa-17-ciclo-de-vida"></a><a id="para-después-de-la-etapa-18-fotos-y-documentos"></a><a id="para-después-de-la-etapa-19-condiciones-calculos-y-lineas"></a><a id="para-después-de-la-etapa-20-cargar-desde-la-web"></a><a id="para-después-de-la-etapa-22-biblioteca"></a><a id="verificación-de-la-etapa-22-biblioteca"></a><a id="verificación-de-la-etapa-23-asistente"></a><a id="verificación-de-la-etapa-24-varios-asistentes"></a><a id="verificación-de-la-etapa-25-documentos"></a>
 
-Todo esto ya se probó con WhatsApp y la IA simulados. Falta con los de verdad.
+El recorrido completo ya se hizo en la PC con WhatsApp y la IA simulados. Esto es lo que falta mirar.
 
 ### Controles con Meta real pendientes
 
