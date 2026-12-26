@@ -6,8 +6,9 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 | Parte | Qué contiene |
 |---|---|
-| Esta página | el ícono en cada pantalla, «Qué podés pedirme», «Conectar por MCP», Plataforma, el control automático, datos y pasos |
+| Esta página | el ícono en cada pantalla, Plataforma, el control automático, datos, pasos y el cuadro de qué funciona hoy |
 | [Cómo declara un área lo suyo](spec-parte-declaracion.md) | el contrato que usan los demás desarrollos |
+| [Ver el catálogo y el MCP](spec-parte-catalogo.md) | las dos pantallas que pidió Ezequiel y lo que le falta a MCP para guardar |
 | [Hacer con un botón](spec-parte-acciones.md) | qué se confirma en el chat y qué en la pantalla, las acciones de hoy clasificadas y cuánto cuesta probarlas |
 | [WhatsApp del empleado](spec-parte-whatsapp.md) | quién puede preguntar, quién paga, el aviso, la empresa, qué se ve en Internos y el botón |
 | [Canales](spec-parte-canales.md) | la matriz por operación, qué se contesta cuando no se puede y las diez preguntas |
@@ -26,7 +27,8 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 - Todo desarrollo funciona desde la pantalla, el Asistente, WhatsApp y MCP.
 - Un ícono de IA donde esté parado: explica, contesta y hace.
 - Lo simple se confirma con un botón en el chat, también por WhatsApp. Lo delicado abre la pantalla completa. La IA nunca guarda sola.
-- Una pantalla con todo lo que se puede preguntar y hacer, y otra con la dirección para conectar por MCP y su lista.
+- **Ver el catálogo:** una pantalla con todo lo que se le puede preguntar y pedir a la IA, por área: explicar, consultar, reportar y hacer, con un ejemplo de cada cosa y por dónde anda. Cada persona ve lo suyo. El operador ve todo, también lo apagado y por qué. Sale del catálogo real, nunca de una lista escrita a mano.
+- **Ver el MCP:** la dirección para copiar, la configuración lista para pegar, qué herramientas tiene cada integración según sus roles y una prueba de conexión.
 - Un sistema externo con credencial guarda directo por MCP, como hoy.
 
 **Qué falta hoy,** comprobado en el código del 26/12: no hay ícono; la lista de acciones calificadas está vacía, así que el chat no ofrece ninguna; un empleado no puede consultar datos por WhatsApp; Plataforma lee seis cosas y no tiene reportes ni propuestas; y sumar una lectura obliga a tocar hasta ocho archivos compartidos.
@@ -74,43 +76,16 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 
 En las pantallas con claves (credenciales, métodos de ingreso, configuración de la IA) va sin registro: explica, y ninguna lectura devuelve un secreto. Con un diálogo abierto, el ícono queda atrás.
 
-**Fichas que ya se pueden releer:** rol, formulario y respuesta. Para que ande en las demás se suman lecturas por identificador: `org_user@1`, `org_company@1`, `platform_organization@1` y `platform_account@1`. Con las que le [faltan a MCP para guardar](#lo-que-le-falta-a-mcp-para-guardar) entran también catálogos, asistentes y equipos de WhatsApp. Donde falte la lectura, el ícono sabe la pantalla y no el registro. Difusiones, números y plantillas no tienen ninguna: van en una tarea propia, después del trabajo 12.
+**Fichas que ya se pueden releer:** rol, formulario y respuesta. Para que ande en las demás se suman lecturas por identificador: `org_user@1`, `org_company@1`, `platform_organization@1` y `platform_account@1`. Con las que le [faltan a MCP para guardar](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar) entran también catálogos, asistentes y equipos de WhatsApp. Donde falte la lectura, el ícono sabe la pantalla y no el registro. Difusiones, números y plantillas no tienen ninguna: van en una tarea propia, después del trabajo 12.
 
-## «Qué podés pedirme»
+## Ver el catálogo y el MCP
 
-Una pantalla con todo lo que se puede preguntar y hacer, agrupado por pantalla, con un ejemplo por renglón, por dónde anda (app, WhatsApp, MCP) y si se confirma con botón o en la pantalla. Tocar un ejemplo lo deja escrito en la caja, sin mandarlo. Tiene buscador.
+Dos pantallas, con su detalle en [su parte](spec-parte-catalogo.md):
 
-- **Cada persona** ve lo que puede usar ahora, con sus permisos y los módulos prendidos.
-- **Quien configura el Asistente** (`assistant.configure`) puede además ver todo lo de su organización, con el permiso que pide y lo que está apagado.
-- **Plataforma** (`platform.assistant.read`) ve el catálogo completo de los tres accesos. Sale de lo declarado en el código: no entra a ninguna organización.
+- **«Qué podés pedirme»:** todo lo que se le puede preguntar y pedir a la IA, por área, con un ejemplo y por dónde anda. Cada persona ve lo suyo; el operador, todo, con lo apagado y por qué.
+- **«Conectar por MCP»:** la dirección, la configuración lista para pegar, qué herramientas ve cada credencial y una prueba de conexión.
 
-Se llega desde el panel, desde el Asistente del Inicio y desde Asistente › Catálogo en Plataforma. No llama a la IA.
-
-## «Conectar por MCP»
-
-En Configuración › Integraciones, con `integrations.manage`:
-
-- **La dirección,** con «Copiar». La da el servidor (`IPublicOrigin`), terminada en `/mcp`.
-- **Tres pasos:** crear la credencial, pegar la dirección y el secreto en el programa, y probar. Con el detalle para Claude, Codex y otros, del [manual](../../../../manual/organizacion/conectar-un-cliente-mcp.mdx).
-- **Qué hace:** cada herramienta con su nombre, qué hace, si consulta o cambia, el permiso que pide y un ejemplo. Al elegir una credencial, marca cuáles ve esa hoy.
-
-El secreto no aparece nunca ahí: se muestra una vez al crear o rotar, como ahora.
-
-### Lo que le falta a MCP para guardar
-
-De las 17 herramientas que guardan, **siete andan solas y diez no**: piden el identificador y la versión de lo que van a cambiar, y ninguna consulta de MCP los da. Hoy hay que copiarlos de la pantalla. Se suman siete lecturas, con el permiso de su pantalla y para todos los canales:
-
-| Lectura | Le sirve a |
-|---|---|
-| `org_form_settings@1` | `forms.settings.edit` 1 y 2. El identificador es el de la organización: lo da ella |
-| `org_form_catalog@1`, con sus opciones | `catalogoptions.edit` y `formcatalogs.discard` |
-| `org_form_missing_topics@1` | `missingforms.dismiss` |
-| `org_whatsapp_assistants@1` | `assistant.agent.edit` y `assistants.remove` |
-| `org_whatsapp_teams@1` | `whatsappteams.assistant.edit` |
-| `org_whatsapp_attention@1` | `whatsappattention.edit` |
-| `org_whatsapp_unanswered_topics@1` | `unansweredtopics.dismiss` |
-
-De paso, el Asistente contesta «¿qué preguntas quedaron sin respuesta?» o «¿cuánto puede pesar un archivo?».
+Y las siete consultas que le faltan a MCP para que las [17 herramientas que guardan](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar) anden solas: hoy andan siete.
 
 ## Plataforma
 
@@ -134,7 +109,7 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 
 ## Pantallas ✓
 
-Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ninguno está aprobado:** los aprueba Ezequiel antes de programar su parte. Las 26 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
+Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ninguno está aprobado:** los aprueba Ezequiel antes de programar su parte. Las 28 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
 
 | Tablero | Qué muestra | Entrega |
 |---|---|---|
@@ -142,8 +117,8 @@ Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro par
 | `IA-CtxLista` · `M-IA-CtxLista` | el panel sobre un listado: cuenta todo, pregunta la empresa, falla, sin permiso | E1. Las filas elegidas quedan en P1 |
 | `IA-CtxCosto` · `M-IA-CtxCosto` | el panel en una pantalla de consumo, y en Plataforma | E1 |
 | `IA-CtxPersona` · `M-IA-CtxPersona` | el panel en el acceso personal | E1 |
-| `IA-CtxCatalogo` · `M-IA-CtxCatalogo` | «Qué podés pedirme» | E1, nuevo |
-| `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP» | E1, nuevo |
+| `IA-CtxCatalogo` · `M-IA-CtxCatalogo` | «Qué podés pedirme»: lo mío, toda la organización y el operador con lo apagado | E1, nuevo |
+| `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP»: dirección, configuración, lista por credencial y prueba | E1, nuevo |
 | `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos | E2 |
 | `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, lo guardado, lo vencido y lo que abre la pantalla | E3, nuevo |
 | `IA-CtxOperador` · `M-IA-CtxOperador` | el operador: reporte y cambio con segundo factor | E4, nuevo |
@@ -157,13 +132,14 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 |---|---|---|
 | `POST …/conversations/{id}/messages` | — | suma `context` optativo: `{ screen, record: { type, id, parentId? }? }` |
 | `GET …/conversations/{id}` | — | cada mensaje suma `context` y `sources`: `{ screen, label, path? }`. `path` va solo si todavía puede verla |
-| `GET …/capabilities?all=` | `all=true`: `assistant.configure` o `platform.assistant.read` | grupos por pantalla con sus renglones, canales, confirmación, permiso y estado |
-| `GET /api/platform/assistant/catalog` | `platform.assistant.read` | lo mismo, de los tres accesos |
-| `GET /api/organization/integrations/tools?credentialId=` | `integrations.manage` | `{ address, tools: [{ name, title, description, kind, permission, example, visible? }] }` |
+| `GET …/capabilities?all=` | `all=true`: `assistant.configure` | por área: `{ kind: explain\|read\|report\|action, example, description, confirmIn?, permission?, channels: [{ channel, on, reason? }] }` |
+| `GET /api/platform/assistant/catalog` | `platform.assistant.read` | lo mismo, de los tres accesos, con lo apagado |
+| `GET /api/organization/integrations/tools?credentialId=` | `integrations.manage` | `{ address, lastUsedAtUtc?, tools: [{ name, title, description, saves, permission, example, visible? }] }` |
 | `GET /api/platform/assistant/reports/{id}`, `POST …/export` | el del dataset | como en Organización |
 | `GET /api/platform/assistant/proposals/{id}`, `POST …/attempts`, `POST …/applied` | el de la acción | como en Organización |
 
 - El evento `tool` suma `label`, el texto en el idioma de quien pregunta. `labelKey` se sigue mandando un despliegue más.
+- **La prueba de conexión no suma rutas:** la pantalla llama a `/mcp` con el secreto que tiene a la vista.
 - **Errores nuevos:** `Assistant.Context.Invalid` (400). Los demás son los de hoy.
 - **Contratos generados:** `assistant-screens.json`, con las claves de pantalla, sus tipos y sus rutas. `assistant-actions.json` suma `confirmIn` y `channels`, y `screen` pasa a ser la clave declarada.
 - Los listados de capacidades no se paginan: salen del código y son menos de 500. Si se pasan, la prueba falla y se pagina.
@@ -185,7 +161,7 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 - `sources` va en una columna propia y no en `LinksJson`, porque una copia vieja leería una clave nueva como «Usuarios».
 - El front viejo ignora `label`, `context` y `sources`.
 
-**Volumen.** El ícono suma una lectura por mensaje y ninguna por pantalla: la barra usa lo que ya trae `/api/me`. El catálogo se arma una vez por proceso y se filtra con una sola lectura de permisos. No hay trabajos periódicos nuevos, ni Redis, ni tablas que crezcan solas.
+**Volumen.** El ícono suma una lectura por mensaje y ninguna por pantalla: la barra usa lo que ya trae `/api/me`. Lo que se precarga agrega entre 600 y 1.500 tokens por llamada: menos de un centavo de dólar por pregunta. El catálogo se arma una vez por proceso y se filtra con una sola lectura de permisos. No hay trabajos periódicos nuevos, ni Redis, ni tablas que crezcan solas.
 
 ## Pasos ✓
 
@@ -239,18 +215,24 @@ MCP personal, operadores por WhatsApp o MCP, datos propios de clientes, conexion
 
 ## Cómo se cierra ✓
 
-Cada fila de esta tabla termina en verde o con su exclusión escrita.
+### Qué funciona hoy y qué falta
 
-| Desde | Preguntar | Pedir que haga algo |
-|---|---|---|
-| Asistente en Inicio | ya anda; suma fuentes y ayuda por palabras | E3, con las acciones calificadas |
-| Ícono en cada pantalla | E1 | E3 |
-| WhatsApp de empleados | E2 | E3 |
-| WhatsApp de clientes | sin cambios: contesta lo público | sin cambios: el número no prueba quién es (P4) |
-| MCP externo | sin cambios; lo personal queda afuera | E1: las diez que hoy piden un dato que no se ve. Guarda directo, como ahora |
-| Operador de Plataforma | E1 consultas, E4 reportes | E4, con pantalla y segundo factor |
+Es el criterio de cierre. Cada fila termina en verde o con su exclusión escrita. Se actualiza con cada entrega de los seis desarrollos. La foto es del 26/12/2026, sobre `main` en `34a43b6ec`.
 
-Pruebas propias: las [diez preguntas](spec-parte-canales.md#diez-preguntas) en los tres canales y sin el permiso; dos organizaciones y dos empresas; permiso quitado entre preguntar y contestar; módulo apagado; Asistente retirado, sin ícono ni errores; dos copias con versiones distintas; y cero consultas periódicas nuevas. Al cerrar cada entrega se actualizan las fichas de Asistente, MCP y WhatsApp, la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md) y la de acciones, el manual con su «Para probar» y las guías para quitar el Asistente y WhatsApp.
+| Desde dónde | Preguntar, hoy | Cómo termina | Pedir que haga algo, hoy | Cómo termina |
+|---|---|---|---|---|
+| Asistente en Inicio | Sí: explica, consulta y reporta | suma fuentes, ayuda por palabras y las preguntas que hoy no contesta (E1) | 26 acciones programadas, apagadas. Solo crea formularios y catálogos | E3: cada acción se prende cuando pasa su calificación |
+| Ícono en cada pantalla | No: diseñado, sin programar | E1 | No | E3 |
+| WhatsApp de empleados | No contesta datos del sistema | E2 | Solo crea formularios y catálogos | E3, con botón o enlace |
+| WhatsApp de clientes | Sí, con lo que cargó la organización | igual | Sí: ofrece formularios o pasa a una persona | igual. Afuera lo demás: el número no prueba quién es (P4) |
+| MCP externo | Sí | igual; lo personal queda afuera | 7 de 17 andan solas. A 10 les falta un dato que MCP no muestra | E1: las 17 solas |
+| Operador de Plataforma | Seis consultas y la ayuda | E1 las consultas, E4 los reportes | No | E4, siempre en la pantalla y con segundo factor. Por WhatsApp y MCP, decisión abierta |
+
+### Las pruebas
+
+Las [diez preguntas](spec-parte-canales.md#diez-preguntas) en los tres canales y sin el permiso; dos organizaciones y dos empresas; permiso quitado entre preguntar y contestar; módulo apagado; Asistente retirado, sin ícono ni errores; dos copias con versiones distintas; y cero consultas periódicas nuevas.
+
+Al cerrar cada entrega se actualizan este cuadro, las fichas de Asistente, MCP y WhatsApp, la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md) y la de acciones, el manual con su «Para probar» y las guías para quitar el Asistente y WhatsApp.
 
 ## Requisitos previos
 
