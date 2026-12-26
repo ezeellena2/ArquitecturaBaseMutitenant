@@ -1,6 +1,6 @@
 # Exportar mis datos · KAN-65
 
-**Estado:** pendiente · plan listo para programar, contrastado con el código el 26/12/2026. Falta una decisión: [qué entra en el archivo](#la-decisión-que-falta).
+**Estado:** pendiente · plan listo para programar, contrastado con el código el 26/12/2026.
 
 **26/12/2026.** Ezequiel decidió tenerlo **antes de abrir el servicio**. Reemplaza lo del 29/11, que lo dejaba para después del lanzamiento. No espera el despliegue: se programa y se prueba en local. El [procedimiento manual](../../../operations/runbook.md) queda para quien no puede entrar a su cuenta.
 
@@ -15,16 +15,13 @@ En **Mi cuenta › Privacidad**, la persona toca **Exportar**. Los datos se prep
 
 **Por ejemplo:** Ana lo pide a las 10:00. A las 10:01 le llega el correo. Lo abre a la noche, entra y lo descarga. A los tres días el mismo enlace dice «Este enlace venció. Volvé a pedir tus datos.».
 
-## La decisión que falta
+## Qué no entra en el archivo
 
-Si el archivo incluye **lo que Ana le respondió a una empresa** en un formulario o un chat.
+**Decidido por Ezequiel el 26/12/2026:** lo que la persona le respondió a una empresa, en un formulario o un chat, queda afuera. El archivo nombra las organizaciones con las que tuvo trato y dice que eso se le pide a cada una. Es lo mismo que dicen la [regla](../../../rules/datos-personales.md) y el procedimiento manual.
 
-| Opción | Qué recibe Ana | Consecuencia |
-|---|---|---|
-| **A · No (recomendada)** | Su cuenta, su espacio personal y sus «Mensajes». El archivo nombra las organizaciones con las que tuvo trato y dice que lo demás se le pide a cada una | Es lo que ya dicen la [regla](../../../rules/datos-personales.md) y el procedimiento manual. Se arma con pocas lecturas |
-| B · Sí | También sus respuestas y adjuntos | Hay que recorrer cada organización y separar lo suyo de lo ajeno. Suma B7 y cambia la regla. Una organización que no responde deja el pedido pendiente |
+**Por ejemplo:** Ana le respondió a una clínica un formulario con sus síntomas. Su archivo nombra a la clínica, sin las respuestas.
 
-Conviene confirmarla con quien asesore en datos personales. **Este plan está escrito para la A.** Con la B, B1 a B6 y el front no cambian.
+Su copia de los chats que vinculó en «Mensajes» sí entra, porque es suya. Antes de abrir conviene confirmarlo con quien asesore en datos personales. Si cambia, se suma una fuente más, sin rehacer el resto.
 
 ## Pantallas
 
@@ -64,7 +61,7 @@ JSON con `schemaVersion: 1`, `requestedAtUtc`, `generatedAtUtc` y estas seccione
 |---|---|---|
 | `account` | Nombre, idioma, zona, contactos de ingreso, ingresos que siguen guardados y aceptaciones legales | `AspNetUsers`, `LoginMethods`, `LoginAudits`, `LegalAcceptances` |
 | `personal` | Preferencias del espacio Personal; `null` si no tiene | `TenantSettings` de su espacio |
-| `organizations` | Las organizaciones de sus membresías y de sus «Mensajes», con el nombre y la aclaración de la opción A | membresías y `WhatsAppConversationLinks` |
+| `organizations` | Las organizaciones de sus membresías y de sus «Mensajes», con el nombre y la aclaración de que lo demás se le pide a cada una | membresías y `WhatsAppConversationLinks` |
 | `messages` | Su copia de los chats que vinculó | `WhatsAppLinkedMessages`, módulo WhatsApp |
 | `assistant` | Sus conversaciones del acceso Personal, con el nombre de los adjuntos y no su contenido | módulo Asistente |
 
