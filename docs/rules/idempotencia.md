@@ -7,12 +7,12 @@
 ```mermaid
 flowchart TD
   A["Llega un pedido que crea o envía, con su clave"] --> B["¿La clave ya se usó?"]
-  B -->|"No"| C["Se ejecuta y se guarda la respuesta, salvo un 5xx"]
+  B -->|"No"| C["Se ejecuta y se recuerda el resultado, salvo un 5xx"]
   B -->|"Sí"| D["¿Es el mismo contenido y la misma ruta?"]
   D -->|"No"| E["422: la clave ya se usó para otro pedido"]
   D -->|"Sí"| F["¿El primero ya terminó?"]
   F -->|"Todavía no"| G["409: la pantalla espera y reintenta"]
-  F -->|"Sí"| H["Devuelve lo ya respondido, sin repetir nada"]
+  F -->|"Sí"| H["Devuelve lo ya hecho sin repetirlo, si todavía puede verlo"]
 ```
 
 ## Cómo se hace

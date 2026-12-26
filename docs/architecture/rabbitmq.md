@@ -12,10 +12,10 @@ flowchart TD
   B --> C["Una copia lo recibe y lo reserva"]
   C -->|"Ya estaba resuelto"| D["Se da por recibido"]
   C -->|"Falta hacerlo"| E["El servicio hace el trabajo"]
-  E -->|"Sale bien"| D
-  E -->|"Error y quedan intentos"| F["Se entrega de nuevo más tarde"]
+  E -->|"Termina"| D
+  E -->|"Falla y se puede repetir"| F["Se entrega de nuevo más tarde"]
   F --> C
-  E -->|"Sin más intentos"| G["Queda fallido o en revisión"]
+  E -->|"Falla y no se puede más"| G["Queda fallido o en revisión"]
 ```
 
 1. `DispatchMessageQueue` comprueba el alcance y la definición del catálogo. Las funciones en `messaging` deciden la ruta en la base titular. Una ruta pausada impide confirmar nuevas entregas.

@@ -9,7 +9,7 @@ flowchart TD
   A["La persona, o Plataforma, pide la baja"]
   A -->|"Hay un impedimento"| B["No se acepta, p. ej. si es la única Dueña"]
   A -->|"Se puede"| C["Se programa la baja y se cierran sus sesiones"]
-  C -->|"Cancela antes de la fecha"| D["Vuelve a estar activa"]
+  C -->|"La cancela, si no está suspendida"| D["Vuelve a estar activa"]
   C -->|"Vence el plazo"| E["Se limpian sus datos en cada organización"]
   E --> F["Se anonimiza la cuenta; la auditoría queda"]
 ```

@@ -24,7 +24,7 @@ Parte de la [arquitectura del backend](backend.md). Cómo es un módulo que se p
 flowchart TD
   A["Llega un PR o una subida a main"] --> B["Se elige qué probar según lo que cambió"]
   B -->|"Hay que probar"| C["Formato, compilación y pruebas elegidas"]
-  B -->|"Ya pasó en su PR"| D["No se repite"]
+  B -->|"Ya pasó, o es solo del manual"| D["No se compila ni se prueba otra vez"]
   H["De noche si main cambió, o a mano"] --> I["Se prueba todo, con cobertura"]
   C --> E["Un solo resultado"]
   I --> E

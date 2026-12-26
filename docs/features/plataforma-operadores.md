@@ -40,7 +40,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["Un operador invita, con los permisos que da"] --> B["Invitación pendiente"]
+  A["Un operador invita, con los permisos que da"] -->|"Si el correo no tiene cuenta"| B["Invitación pendiente"]
   B -->|"Pasa el plazo"| C["Invitación vencida"]
   C -->|"Se reenvía"| B
   B -->|"Entra con dos factores"| D["Operador activo"]

@@ -9,7 +9,7 @@ flowchart TD
   A["Declarás el permiso y su alcance"] --> B["Decidís si incluye el «Ver» de su área"]
   B --> C["Lo traducís en español e inglés"]
   C --> D["Lo pedís en la ruta"]
-  D -->|"Organización o empresa"| E["Migración: lo suma a los roles ya guardados"]
+  D -->|"Organización o empresa"| E["Migración: lo suma a los roles de sistema ya guardados"]
   D -->|"Plataforma"| F["Actualizás y corrés las pruebas"]
   E --> F
 ```

@@ -8,10 +8,10 @@
 flowchart TD
   A["El cambio y su mensaje se guardan juntos"] --> B["Se publica en RabbitMQ"]
   B --> C["Una copia lo toma y mira cómo está todo ahora"]
-  C -->|"Termina o una regla dice no"| D["Queda hecho"]
-  C -->|"Error y quedan intentos"| E["Espera y se vuelve a entregar"]
+  C -->|"Termina"| D["Queda hecho"]
+  C -->|"Falla y se puede repetir"| E["Espera y se vuelve a entregar"]
   E --> C
-  C -->|"Error en el último intento"| F["Queda en la cola de fallidos"]
+  C -->|"Falla y no se puede más"| F["Queda en la cola de fallidos, para revisar"]
 ```
 
 ## Cómo se hace

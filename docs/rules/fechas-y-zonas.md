@@ -11,7 +11,7 @@ flowchart TD
   B --> D["Se guarda en la base"]
   C --> D
   D --> E["La API la devuelve; con Z si tiene hora"]
-  E --> F["Se muestra en números, según la cultura y la zona"]
+  E --> F["Se muestra según la cultura y, si tiene hora, la zona"]
 ```
 
 ## Cómo se hace

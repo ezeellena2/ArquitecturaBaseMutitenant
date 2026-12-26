@@ -28,6 +28,8 @@ flowchart TD
   E --> F["Se miran términos, módulo encendido y permisos"]
   F -->|"Todo bien"| G["Llega al controller"]
   F -->|"Algo no se cumple"| H["Se corta con un error"]
+  D -->|"Superó la cuota"| H
+  E -->|"No es válida, o superó la suya"| H
 ```
 
 El orden es el de `Program.cs`:

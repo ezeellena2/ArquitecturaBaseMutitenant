@@ -8,8 +8,8 @@
 flowchart TD
   A["Vence un dato, por ejemplo una invitación"] --> B["Deja de valer, pero sigue en la base"]
   B --> C["Se conserva durante su plazo"]
-  C -->|"Llega la pasada de limpieza"| D["Se borra un lote"]
-  D -->|"Queda por borrar"| E["Sigue en otra pasada"]
+  C -->|"Llega la pasada de limpieza"| D["Se borran lotes, uno tras otro"]
+  D -->|"Queda algo al llegar al tope"| E["Sigue en la próxima pasada"]
   E --> D
 ```
 
@@ -57,8 +57,8 @@ flowchart TD
   C -->|"Sale bien"| D["Se elimina su registro"]
   C -->|"Falla"| E["El mensaje se reintenta"]
   E -->|"Sigue sin borrarse"| F["El rescate de cada hora lo vuelve a pedir"]
-  F --> C
-  F -->|"Es el décimo rescate"| G["Queda una advertencia para revisar"]
+  F -->|"Hasta diez veces"| B
+  F -->|"El décimo tampoco alcanza"| G["No se rescata más: se revisa a mano"]
 ```
 
 1. El módulo libera su referencia. Mientras el archivo conserve un uso válido, hay que preservarlo.

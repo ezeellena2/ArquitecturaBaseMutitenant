@@ -8,8 +8,8 @@
 flowchart TD
   A["Se decide qué módulos lleva la aplicación"] -->|"Está instalado"| B["Se registra y se enchufa por puertos del núcleo"]
   A -->|"Se retira con su guía"| C["El núcleo compila y anda sin él"]
-  B -->|"Le falta configuración"| D["Figura como no disponible"]
-  B -->|"Está listo"| E["Suma sus rutas, canales, mensajes y avisos"]
+  B --> D["Suma sus rutas, canales, mensajes y avisos"]
+  D -->|"Si le falta configuración"| E["Su canal figura como no disponible"]
 ```
 
 ## Cómo se hace
@@ -36,7 +36,7 @@ flowchart TD
 ### Cuándo cambia algo
 - **Apagar y retirar son operaciones distintas.** Al apagar para una organización se conservan tablas, datos y permisos. Al retirar se eliminan carpetas, registros y tablas según la guía. Probá el retiro una vez en la etapa del módulo, con base vacía, compilando y corriendo los tests sin él.
 - Lo que la migración del módulo creó por SQL a mano (una clave diferida) EF no lo ve: la migración que lo quita lo suelta en su `Up` y lo recrea en su `Down` ([migración](../guides/migracion.md)).
-- **Instalado pero no disponible:** sin número de Plataforma conectado, el canal de WhatsApp dice «no disponible» y no publica sus capacidades; su modelo EF conserva las tablas y el webhook responde 404.
+- **Instalado pero no disponible:** sin número de Plataforma conectado, el canal de WhatsApp dice «no disponible» y no publica sus capacidades; su modelo EF conserva las tablas. El webhook responde 404 si faltan sus dos secretos (`AppSecret` y `VerifyToken`).
 - Una ruta global declara `[InstalledModuleRoute]` y su disponibilidad depende de `IInstalledModuleRouteAvailability`. Una ruta por organización declara `[FeatureGate]`. Ver [módulos habilitados](modulos-habilitados.md).
 - **WhatsApp:** envía siempre por el outbox, cifrado, nunca en línea con el pedido. Los países admitidos, el bot y sus reglas están en [WhatsApp](../features/whatsapp.md).
 - **Plantillas de WhatsApp:** un mensaje que inicia la plataforma (fuera de las 24 horas desde que la persona escribió) usa una plantilla aprobada por Meta, registrada en `WhatsApp:Templates:<Nombre>` con el orden de sus variables ([whatsapp-plantillas](../operations/whatsapp-plantillas.md)).

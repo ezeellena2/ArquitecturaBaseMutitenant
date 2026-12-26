@@ -23,11 +23,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["Meta avisa un problema o rechaza un pedido"] --> B{"¿Rechazó el permiso de la app?"}
-  B -->|"Sí"| C["«Para reconectar»: no responde ni manda"]
-  B -->|"No"| D{"¿Restringió la cuenta?"}
-  D -->|"Sí"| E["«Restringido por Meta»: responde, sin plantillas"]
-  D -->|"Falta el pago"| F["«Falta medio de pago»: responde hasta el cupo gratis"]
+  A["Meta avisa un problema o rechaza un pedido"] --> B{"¿Qué pasó?"}
+  B -->|"Rechazó el permiso"| C["«Para reconectar»: no responde ni manda"]
+  B -->|"Restringió la cuenta"| E["«Restringido por Meta»: responde, sin plantillas"]
+  B -->|"Falta el pago"| F["«Falta medio de pago»: responde hasta el cupo gratis"]
   C -->|"«Reconectar»"| G["«Conectado»"]
   E -->|"Vence o Meta la levanta"| G
   F -->|"«Comprobar» halla el pago"| G

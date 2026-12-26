@@ -6,15 +6,16 @@ Cubre los contactos de una organización, su importación y «Cargar teléfonos�
 
 ## Contactos
 
-**Cómo un contacto acepta o rechaza promociones:**
+**Cómo un contacto acepta o rechaza promociones (la baja la puede pedir siempre):**
 
 ```mermaid
 flowchart TD
-  A["«Sin respuesta»"] -->|"Bot, importación o a mano"| B["«Acepta»"]
-  A -->|"Bot o a mano"| C["«No acepta»"]
-  B -->|"«No recibir más» o «baja»"| D["«Se dio de baja»"]
-  C -->|"«No recibir más» o «baja»"| D
-  D -->|"La persona toca «Sí» al bot"| B
+  A["«Sin respuesta»"] -->|"Se lo dice al bot, o se carga"| B["«Acepta»"]
+  A -->|"Se lo dice al bot, o a mano"| C["«No acepta»"]
+  B -->|"Se cambia a mano"| C
+  C -->|"A mano, o al importar"| B
+  B -->|"Pide la baja"| D["«Se dio de baja»"]
+  D -->|"Toca «Sí» en un mensaje del bot"| B
 ```
 
 - Cada contacto guarda nombre, etiquetas (hasta `WhatsAppFeature.MaxContactTags`), número y consentimiento de promociones con su origen (`Bot`, `Import`, `Manual`, `Unsubscribe`) y fecha. «Atender clientes» los ve, los edita con versión y cambia el consentimiento a mano; una baja solo la deshace la persona.
@@ -31,10 +32,10 @@ flowchart TD
 ```mermaid
 flowchart TD
   A["Se pegan o se suben los teléfonos"] --> B["Se revisa fila por fila, sin guardar"]
-  B --> C["Cada uno: se invita, se vincula o no se carga"]
+  B --> C["Cada uno: se invita, ya es miembro o no se carga"]
   C -->|"Se confirma el permiso"| D{"¿Las invitaciones entran en el tope?"}
   D -->|"No"| E["No se guarda ni se manda nada"]
-  D -->|"Sí"| F["Sale una invitación por WhatsApp a cada uno"]
+  D -->|"Sí"| F["Sale la invitación por WhatsApp a quienes corresponde"]
 ```
 
 - `phone-imports/preview` decide por fila, sin guardar: un teléfono verificado de un miembro activo «ya es miembro»; uno inactivo, inválido, repetido o de un país no habilitado no se carga; cualquier otro se invita. Un número con cuenta que no es miembro se ve igual que uno sin cuenta.

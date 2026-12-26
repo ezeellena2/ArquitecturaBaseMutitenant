@@ -8,7 +8,7 @@ El controller traduce HTTP a una operación. El servicio coordina validaciones, 
 
 ## Crear, editar y borrar
 
-Es igual en todas las áreas. Lo propio de cada una está en su ficha.
+Es el recorrido de casi todas las áreas. Lo propio de cada una está en su ficha.
 
 **Cómo se crea algo, con un rol de ejemplo:**
 

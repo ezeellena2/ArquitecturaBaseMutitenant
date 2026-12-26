@@ -10,7 +10,8 @@ flowchart TD
   B -->|"Hay errores"| C["Se responde el error sin tocar la base"]
   B -->|"Está bien"| D["Se abre una sola transacción"]
   D --> E["Adentro: bloqueos, lecturas, reglas y escrituras"]
-  E -->|"Algo falla"| F["Se deshace, salvo que se pida guardar igual"]
+  E -->|"Una regla dice que no"| F["Se deshace, salvo que se pida guardar igual"]
+  E -->|"Se rompe algo"| I["Se deshace siempre"]
   E -->|"Sale bien"| G["Se confirma todo junto"]
   G -->|"Recién después"| H["Se limpia la caché y se anota en el log"]
 ```

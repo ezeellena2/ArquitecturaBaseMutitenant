@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart TD
-  A["Llega un pedido a una ruta de un módulo"] -->|"Apagado de emergencia"| F["Responde 404"]
+  A["Una organización pide una ruta de un módulo"] -->|"Apagado de emergencia"| F["Responde 404"]
   A -->|"Se mira la organización"| B["¿Tiene algún registro de ese módulo?"]
   B -->|"No tiene"| C["Vale el valor de entrada del módulo"]
   B -->|"Tiene"| D["Se busca alguno prendido y sin vencer"]

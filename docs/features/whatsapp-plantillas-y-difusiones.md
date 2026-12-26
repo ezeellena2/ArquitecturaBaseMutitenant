@@ -6,7 +6,7 @@ Cubre las plantillas de Meta de cada organización y de Plataforma y las difusio
 
 ## Plantillas
 
-**La vida de una plantilla de la organización:**
+**La vida de una plantilla de la organización (se puede borrar en cualquier estado):**
 
 ```mermaid
 flowchart TD
@@ -15,8 +15,7 @@ flowchart TD
   B -->|"Alguna cuenta la rechaza"| D["«Rechazada»"]
   C -->|"Meta la pausa"| E["«Pausada»"]
   E -->|"Meta la vuelve a aprobar"| C
-  C -->|"«Borrar»"| F["Se quita de la app y de Meta"]
-  D -->|"«Borrar»"| F
+  C -->|"Se conecta otra cuenta de Meta"| B
 ```
 
 - La organización crea Utility o Marketing y se mandan a Meta en la cuenta de cada número vigente; sin uno, 409 `WhatsApp.Template.NumberRequired`. El nombre de Meta sale del visible (minúsculas, sin acentos, con guiones bajos) y es único por organización (`WhatsApp.Template.NameTaken`).
@@ -34,12 +33,12 @@ flowchart TD
 ```mermaid
 flowchart TD
   A["«Programada»"] -->|"Llega la hora"| B["«Enviando»"]
-  B -->|"No quedan envíos"| C["«Enviada»"]
-  B -->|"No se puede mandar"| D["«Pausada»"]
+  B -->|"No quedan envíos"| C["«Enviada»; lo que falló queda anotado"]
+  B -->|"No hay con qué número mandar"| D["«Pausada»; si venció, se reprograma"]
+  A -->|"No se puede mandar"| D
   D -->|"«Reanudar»"| B
-  D -->|"Vencido: se reprograma"| A
-  A -->|"«Cancelar difusión»"| E["«Cancelada»"]
-  D -->|"«Cancelar difusión»"| E
+  A -->|"Se cancela"| E["«Cancelada»"]
+  D -->|"Se cancela"| E
 ```
 
 - **Crear y estimar:** solo con una Marketing aprobada creada con el botón (si no, 409 `WhatsApp.Broadcast.TemplateWithoutUnsubscribe`) que algún número conectado pueda mandar, y solo a los contactos que aceptan promociones, todos o los de una etiqueta (`WhatsApp.Broadcast.NoRecipients`). La estimación usa la tarifa vigente del país de cada número (`WhatsAppCostResolver`, redondeado a la moneda); sin tarifa, la de respaldo. Los destinatarios se fijan al crearla.

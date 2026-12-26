@@ -19,7 +19,7 @@ flowchart TD
 
 ## Consulta y acciones en pantalla
 
-En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre la consulta breve. Alcance y empresa permiten distinguir nombres repetidos. Consultar los permisos incluidos requiere lectura. Editar y borrar siguen sujetos a gestión, delegación y protección de roles de sistema. El regreso conserva la lista y la pestaña de origen. Una entrada directa sin contexto vuelve a la lista del área.
+En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre la consulta breve. Alcance y empresa permiten distinguir nombres repetidos. Consultar los permisos incluidos requiere lectura. Editar sigue sujeto a gestión, delegación y protección de roles de sistema. Borrar no pide delegación, porque solo se borra un rol sin personas. El regreso conserva la lista y la pestaña de origen. Una entrada directa sin contexto vuelve a la lista del área.
 
 ## Catálogo y roles de sistema
 
@@ -62,7 +62,7 @@ En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre
 flowchart TD
   A["Se guarda un rol"]
   A -->|"Es de sistema"| X["403: no se cambia"]
-  A -->|"Es propio"| B["¿Cambia dónde vale y tiene personas?"]
+  A -->|"Es propio"| B["¿Cambia dónde vale y lo usa alguien o una integración?"]
   B -->|"Sí"| Y["409: no puede cambiar dónde vale"]
   B -->|"No"| C["¿Quien pide tiene cada permiso que suma o saca?"]
   C -->|"No"| Z["403: nadie da lo que no tiene"]

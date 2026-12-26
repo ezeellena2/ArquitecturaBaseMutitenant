@@ -37,6 +37,7 @@ flowchart TD
   B -->|"Registro abierto"| D["Activa"]
   B -->|"Registro con aprobación"| E["Espera aprobación"]
   E -->|"Plataforma la aprueba"| D
+  E -->|"Plataforma la rechaza"| F["Cerrada, y se le avisa al Dueño"]
 ```
 
 - El registro (`POST /api/auth/business-signup`) es de [Identidad](identidad.md). `BusinessOrganizationCreator` crea la organización, su primera empresa (CUIT opcional) y su dirección; `TenantSpaceProvisioner` crea la configuración, los roles de sistema y la membresía del creador como Dueño (`TenantAdmin`) y Administrador (`CompanyAdmin`) de esa empresa.
@@ -108,7 +109,7 @@ flowchart TD
   A["Se carga el nombre y, si hay, el CUIT"]
   A -->|"CUIT ya usado"| X["409: no se crea"]
   A -->|"Está libre"| B["Activa, con quien la creó de Administrador"]
-  B -->|"Dar de baja"| C["De baja: conserva datos y miembros"]
+  B -->|"Dar de baja"| C["De baja: conserva datos y miembros, sin poder cambiarlos"]
   C -->|"Reactivar"| B
 ```
 

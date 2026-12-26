@@ -8,7 +8,7 @@
 flowchart TD
   A["Clasificás el dato y lo anotás en el inventario"] --> B["Escribís la entidad y su configuración"]
   B --> C["Generás la migración"]
-  C --> D["Le sumás la seguridad por fila y los permisos"]
+  C --> D["Le sumás los permisos y, si no es global, la seguridad por fila"]
   D --> E["Revisás el SQL generado"]
   E --> F["Decís cómo se limpia o por qué se conserva"]
 ```

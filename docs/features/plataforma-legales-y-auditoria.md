@@ -14,7 +14,7 @@ flowchart TD
   B -->|"Antes de la fecha"| C["Todavía no obliga a nadie"]
   B -->|"Desde la fecha"| D["Cada cuenta tiene una versión por aceptar"]
   C -->|"Llega la fecha"| D
-  D --> E["Hasta aceptarla, la API responde 403"]
+  D --> E["Hasta aceptarla, solo puede leerla y aceptarla"]
   E -->|"La persona acepta"| F["Sigue usando la aplicación"]
 ```
 

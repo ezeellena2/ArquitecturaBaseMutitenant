@@ -21,19 +21,18 @@ El nombre abre el resumen y el menú permite entrar a la ficha. En Historial y D
 
 ### Estados y rutas
 
-**Cómo cambia de estado una organización:**
+**Cómo cambia de estado una organización (suspender, reactivar y cerrar no avisan):**
 
 ```mermaid
 flowchart TD
-  A["Alguien registra su organización"] -->|"Si requiere aprobación"| B["Espera aprobación"]
-  A -->|"Si el alta es abierta"| C["Activa"]
-  H["Plataforma crea una"] --> C
-  B -->|"Plataforma aprueba y avisa"| C
-  B -->|"Rechaza (avisa) o cierra"| E["Cerrada"]
-  G["Falló el alta"] -->|"Plataforma reintenta"| C
-  C -->|"Suspende, sin avisar"| D["Suspendida"]
-  D -->|"Reactiva, sin avisar"| C
-  D -->|"Cierra, sin avisar"| E
+  A["Se registra una organización"] -->|"Si pide aprobación"| B["Espera aprobación"]
+  A -->|"Alta abierta, o la crea Plataforma"| C["Activa"]
+  G["Falló el alta"] -->|"Reintenta"| C
+  B -->|"Aprueba y avisa"| C
+  B -->|"Rechaza y avisa, o cierra"| E["Cerrada"]
+  C -->|"Suspende"| D["Suspendida"]
+  D -->|"Reactiva"| C
+  D -->|"Cierra"| E
 ```
 
 | Acción | Ruta (`/api/platform/tenants`) | Desde → hasta | Aviso |
@@ -66,7 +65,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["El operador pide una acción sobre una organización"] --> B["Se comprueba su permiso y que haya un motivo"]
+  A["El operador pide algo que toca los datos de la organización"] --> B["Se comprueba su permiso y que haya un motivo"]
   B -->|"No cumple"| C["Se rechaza y no entra"]
   B -->|"Cumple"| D["Primero se anota la entrada en la auditoría"]
   D --> E["Se abre el acceso a esa organización"]

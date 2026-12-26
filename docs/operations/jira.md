@@ -96,6 +96,8 @@ flowchart TD
   A -->|"Una persona se lo da al bot"| C["Para el bot"]
   C -->|"El bot comenta el plan"| D["Plan por aprobar"]
   D -->|"Se aprueba"| B
+  C -->|"Falta algo o es muy grande"| A
+  B -->|"Se deja para más adelante"| A
   B -->|"PR abiertos"| E["En revisión"]
   E -->|"Piden correcciones"| B
   E -->|"Integrado, con visto bueno"| F["Finalizada"]

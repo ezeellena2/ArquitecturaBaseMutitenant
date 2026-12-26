@@ -11,6 +11,7 @@ flowchart TD
   B -->|"No, o Redis no responde"| D["Se lee de la base y se intenta guardar la copia"]
   E["Alguien cambia ese dato"] --> F["El mismo guardado lo marca como cambiado"]
   F -->|"Ya confirmado"| G["La copia vieja se borra o se deja de usar"]
+  G -->|"Si Redis falla justo ahí"| H["Un dato común puede verse viejo hasta que vence"]
 ```
 
 ## Cómo se hace

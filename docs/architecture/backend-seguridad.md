@@ -12,7 +12,7 @@ flowchart TD
   A -->|"Con sesión abierta"| C["La aplicación canjea un código por sus tokens"]
   B --> C
   C --> D["Usa un token de acceso de corta duración"]
-  D -->|"Antes de que venza"| E["Lo renueva y recibe tokens nuevos"]
+  D -->|"Vence, y la API responde 401"| E["Lo renueva y recibe tokens nuevos"]
   E -->|"Sale bien"| D
   E -->|"Falla"| F["Se le pide ingresar de nuevo"]
 ```

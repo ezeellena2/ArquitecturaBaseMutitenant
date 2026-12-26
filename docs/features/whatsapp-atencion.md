@@ -13,9 +13,8 @@ flowchart TD
   A["La otra parte escribe: responde el bot o el Asistente"] -->|"Pasa a un equipo"| B["«Sin tomar» en el equipo"]
   B -->|"Alguien la toma o responde"| C["Tomada por una persona"]
   C -->|"«Marcar como resuelta»"| D["Resuelta (con el módulo Asistente)"]
-  C -->|"Escribe tras 24 horas"| E["Vuelve a empezar, sin equipo ni quien la tome"]
-  D -->|"Escribe tras 24 horas"| E
-  E --> A
+  D -->|"Vuelve a escribir"| C
+  C -->|"Escribe tras 24 horas"| E["Vuelve a empezar; con el Asistente configurado, sigue tomada"]
 ```
 
 - Hay uno por número (`tenant.WhatsAppBots`, auditado) y uno de Plataforma (`platform.PlatformWhatsAppBots`). Sin configurar responde con los valores iniciales (textos en la cultura de la organización, de lunes a viernes de 9 a 18 en su zona, sin menú); el primer cambio lo guarda.
@@ -56,7 +55,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   A["Un chat espera a una persona en un equipo con plazo"] --> B["Corre el plazo del chat que hace más espera"]
-  B -->|"Se atiende antes"| C["No sale aviso"]
+  B -->|"Se atienden todos antes"| C["No sale aviso"]
   B -->|"Se cumple el plazo"| D["Un correo a cada integrante activo del equipo"]
   D --> E["No se repite mientras quede alguien esperando"]
   E -->|"No queda ninguno"| F["El próximo chat empieza otro período"]
@@ -85,13 +84,12 @@ Requiere el módulo Asistente; la configuración de los casos, los topes y los a
 
 ```mermaid
 flowchart TD
-  S["Chat nuevo: toma el modo de su bandeja"] -->|"Bandeja en Asistente"| A["Modo Asistente"]
-  S -->|"Bandeja manual"| B["«Atención manual»"]
-  A -->|"Alguien toma o responde"| B
-  A -->|"El Asistente lo deriva"| C["Manual, con «Necesita una persona»"]
-  C -->|"Alguien toma o responde"| B
-  B -->|"«Pasar a modo Asistente»"| A
-  B -->|"Regla de retorno al escribir"| A
+  S["Un chat nuevo toma el modo de su bandeja"] --> A["Modo Asistente"]
+  S --> B["«Atención manual»"]
+  A -->|"El Asistente lo deriva"| C["Queda marcado «Necesita una persona»"]
+  A -->|"Alguien lo toma"| B
+  C --> B
+  B -->|"A mano, o por retorno"| A
 ```
 
 - Cada bandeja de organización tiene su modo inicial y su regla de retorno (`WhatsAppInboxAttention`; «por inactividad», de 5 a 1440 minutos). Una conversación fijada conserva su modo.

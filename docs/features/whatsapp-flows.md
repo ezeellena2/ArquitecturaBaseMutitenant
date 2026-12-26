@@ -14,6 +14,7 @@ Formularios y WhatsApp se hablan solo por los puertos de `Application/Interfaces
 flowchart TD
   A["En el chat se toca «Enviar formulario»"] --> B["Se comprueba que se pueda y sale el envío"]
   B -->|"Vence sin respuesta"| C["«Venció sin respuesta»"]
+  C -->|"Contesta tarde"| G["«Vencida»: no se guarda"]
   B -->|"La persona lo completa"| D["Se verifica contra lo que se ofreció"]
   D -->|"Coincide"| E["«Guardada»"]
   D -->|"No se puede guardar"| F["«No se pudo guardar»"]
@@ -25,7 +26,7 @@ flowchart TD
 flowchart TD
   A["Versión dada de baja, borrada o reemplazada"] --> B["Se espera que no queden envíos abiertos"]
   B --> C["Se pide a Meta retirar el Flow"]
-  C -->|"Meta lo confirma"| D["Retirado"]
+  C -->|"Meta lo confirma"| D["«Deprecado»"]
   C -->|"No se confirma"| E["Se consulta o reintenta con espera"]
   E --> C
   E -->|"4 rechazos o unos 3 días"| F["«No se pudo deprecar»"]
@@ -53,10 +54,11 @@ Lo arma `WhatsAppFlowBuilder` (partes `.Screens`, `.Logic`, `.LogicPlan`, `.Cond
 flowchart TD
   A["Se publica una versión, con un número conectado"] --> B["Por cada cuenta de Meta se crea y publica el Flow"]
   B -->|"No se sabe si salió"| C["Solo se consulta: no se repite"]
-  B -->|"Meta contesta"| D["Se verifica el Flow publicado"]
+  B -->|"Meta lo acepta"| D["Se verifica el Flow publicado"]
+  B -->|"Meta rechaza un paso"| F["La publicación falla"]
   C -->|"Si Meta dio su id"| D
-  D -->|"Publicado y coincide"| E["Queda publicado en esa cuenta"]
-  D -->|"Rechazado o bloqueado"| F["La publicación falla"]
+  D -->|"Coincide"| E["Queda publicado en esa cuenta"]
+  D -->|"No coincide"| G["Queda para revisar"]
 ```
 
 **Perfiles** (`WhatsAppFlowBinding`). Cada binding guarda el suyo y la respuesta se verifica con él; se aceptan respuestas de r9 a r14, y una de un perfil desconocido se deja para otra copia y, pasado un día, se rechaza.

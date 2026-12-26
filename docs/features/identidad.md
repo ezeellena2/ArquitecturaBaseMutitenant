@@ -43,8 +43,8 @@ flowchart TD
   A -->|"Hay algo sin guardar"| B["La pantalla queda: «Tu sesión se cerró»"]
   B -->|"Salir sin guardar"| X
   B -->|"Ingresa en otra pestaña"| C["¿Es la misma cuenta?"]
-  C -->|"No"| B
-  C -->|"Sí"| D["Sigue donde estaba; lo pendiente se envía una vez"]
+  C -->|"No, o ya no puede entrar ahí"| B
+  C -->|"Sí"| D["Sigue donde estaba; si un guardado esperaba, se envía"]
 ```
 
 - **Dos cookies** ([ADR 0044](../decisions/0044-sesion-de-plataforma-aparte.md)): `Identity.Application` para persona y empresa, `Identity.Platform` para Plataforma. Las dos son HttpOnly, Secure, SameSite Lax, con duración de `SessionLifetimeOptions` y renovación deslizante, y validan el security stamp. Permiten usar Plataforma con una cuenta y persona o empresa con otra en el mismo navegador. `/connect/authorize` lee solo la del acceso pedido.
@@ -105,8 +105,8 @@ flowchart TD
 ```mermaid
 flowchart TD
   A["Elige quitar un método"]
-  A -->|"Sería el último"| X["409: no se quita el último, ni el último propio"]
-  A -->|"Queda otro que sirve"| B["Se quita; si era el principal, pasa a otro"]
+  A -->|"Es el último, o el último propio"| X["409: no se quita"]
+  A -->|"Si no es ninguno de esos"| B["Se quita; si era el principal, pasa a otro"]
   B --> C["Se avisa a los otros métodos"]
 ```
 
@@ -153,10 +153,12 @@ flowchart TD
 ```mermaid
 flowchart TD
   S["Abre el enlace de la invitación"]
-  S -->|"Vencida o ya usada"| X["No se puede aceptar"]
+  S -->|"Vencida, anulada o ya usada"| X["No se puede aceptar"]
   S -->|"Vigente"| A["Ve quién invita y qué le da"]
   A -->|"Con cuenta o por teléfono"| B["Ingresa para aceptar"]
   A -->|"Sin cuenta, por correo"| C["Con «Aceptar» crea la cuenta y acepta los términos"]
+  A -->|"Con otra cuenta abierta"| W["Cierra esa sesión para aceptar"]
+  W --> A
   B --> D["Queda activa y recién ahí tiene sus roles"]
   C --> D
 ```
@@ -198,10 +200,10 @@ flowchart TD
 flowchart TD
   A["Cuenta activa"]
   A -->|"Es la única Dueña"| X["409: no la puede pedir"]
-  A -->|"Pide la baja"| B["Por borrar: se cierran sus sesiones"]
+  A -->|"Pide la baja"| B["Por borrar: se cierran sus sesiones y se le avisa"]
   B -->|"Ingresa y la cancela"| A
   B -->|"Pasa el plazo"| C["Se limpian sus datos en cada organización"]
-  C --> D["La cuenta queda borrada y sin datos personales"]
+  C --> D["Queda borrada, sin datos personales, y se le avisa"]
 ```
 
 - **Pedirla** (`POST /api/me/deletion`, `AccountDeletionService`): con la sesión iniciada y un motivo, sin otro código. `AccountDeletionPolicy` frena a un operador (`Legal.AccountDeletion.PlatformOperator`), una baja ya pedida (`AlreadyPending`) y lo que informe un módulo (`Blocked`).

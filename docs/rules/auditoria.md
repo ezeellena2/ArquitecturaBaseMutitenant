@@ -9,7 +9,7 @@ flowchart TD
   A["Se guarda un cambio en un dato auditado"] --> B["Se completa solo quién lo hizo y cuándo"]
   B --> C["¿El dato es de una organización o global?"]
   C -->|"De una organización"| D["Se agrega la entrada con lo que cambió"]
-  C -->|"Global"| E["Exige un evento de seguridad con motivo"]
+  C -->|"Global, o prender un módulo"| E["Exige un evento de seguridad con motivo"]
   D --> F["Se confirma junto con el cambio"]
   E --> F
 ```

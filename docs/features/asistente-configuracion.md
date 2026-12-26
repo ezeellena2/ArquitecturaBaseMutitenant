@@ -11,7 +11,7 @@ Cuándo el asistente está configurado, las dos claves, el catálogo de modelos,
 ```mermaid
 flowchart TD
   A["La organización guarda la configuración"] -->|"Clave de Plataforma"| B["Usa la clave y los topes de Plataforma"]
-  A -->|"Clave propia"| C["Plataforma lo permite y hay un Dueño con correo"]
+  A -->|"Clave propia"| C["Plataforma lo permite y hay un Dueño con correo verificado"]
   C -->|"Se cumple"| D["Se prueba la clave nueva y se guarda cifrada"]
   B --> E["Queda configurado si hay clave y un modelo que sirva"]
   D --> E
@@ -43,7 +43,7 @@ flowchart TD
   A["Una persona manda una consulta"] --> B["Se mira su cupo del día"]
   B -->|"Se agotó"| C["Se rechaza (429) hasta que se libere cupo"]
   B -->|"Queda cupo"| D["Se mira el tope del mes"]
-  D -->|"No alcanza"| E["Se rechaza (429) hasta que cambie el mes"]
+  D -->|"No alcanza"| E["Se rechaza (429) hasta que cambie el mes o suba el tope"]
   D -->|"Alcanza"| F["Se reserva y la consulta sigue"]
 ```
 

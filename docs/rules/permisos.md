@@ -7,7 +7,8 @@
 ```mermaid
 flowchart TD
   A["Sesión de una cuenta activa; si no, 401"] -->|"Pasa"| B["Organización, membresía y acceso válidos; si no, 403"]
-  B -->|"Pasa"| C["Módulo prendido, si la ruta es de uno; si no, 404"]
+  B -->|"Pasa"| L["Términos vigentes aceptados; si no, 403"]
+  L -->|"Pasa"| C["Módulo prendido, si la ruta es de uno; si no, 404"]
   C -->|"Pasa"| D["Permiso; si falta, 403 (empresa ajena, 404)"]
   D -->|"Pasa"| E["Se ejecuta la operación"]
 ```
