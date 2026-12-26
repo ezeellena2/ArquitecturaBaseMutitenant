@@ -207,11 +207,11 @@ function homeBody(source, tab) {
 function writeThemes(outDir, tab) {
   for (const theme of decisionThemes()) {
     const [, about] = tab.themes[theme.group] ?? [];
-    const items = theme.rows.map(([id, decision, state, done]) => {
+    const items = theme.rows.map(({ Nº: id, Decisión: decision, Estado: state, Programada: done }) => {
       const [, number, file] = id.match(/^\[(\d+)\]\((.+)\)$/) ?? [null, id];
       const name = file && (lookOf.get(`decisions/${file.slice(0, -3)}`)?.name
         ?? fs.readFileSync(path.join(docsRoot, 'decisions', file), 'utf8').match(/^# ADR \d+ · (.+)$/m)?.[1].trim());
-      const notes = [name ? number : '', state === 'vigente' ? '' : state, done === 'sí' ? '' : `programada: ${done}`].filter(Boolean);
+      const notes = [name ? number : '', state === 'vigente' ? '' : state, !done || done === 'sí' ? '' : `programada: ${done}`].filter(Boolean);
       return `- **${file ? `[${name}](${file})` : number}**${notes.length ? ` (${notes.join(', ')})` : ''}. ${decision}`;
     });
     const body = convert(`# ${theme.group}\n\n${items.join('\n')}\n`, 'decisions/tema.md').replace(/^---[\s\S]*?---\n/, '');
@@ -229,6 +229,17 @@ export function indexGroups(dir, root = docsRoot) {
   return groups;
 }
 
+/** Las filas de todas las tablas de una sección, cada valor con el nombre de su columna: una sección puede tener dos tablas distintas. */
+function tableRows(lines) {
+  let columns;
+  return lines.flatMap(line => {
+    if (!line.startsWith('|')) { columns = undefined; return []; }
+    const cells = line.split(/(?<!\\)\|/).slice(1, -1).map(value => value.trim());
+    if (!columns) { columns = cells; return []; }
+    return cells.every(cell => /^:?-+:?$/.test(cell)) ? [] : [Object.fromEntries(columns.map((column, i) => [column, cells[i]]))];
+  });
+}
+
 /** Cada «## Tema» del README que tiene una tabla: sus filas, las páginas que enlaza y los números de decisión que nombra. */
 function readThemes(dir, root = docsRoot) {
   const index = fs.readFileSync(path.join(root, dir, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
@@ -240,8 +251,7 @@ function readThemes(dir, root = docsRoot) {
     // La primera celda identifica la decisión. Las demás pueden citar decisiones de otros temas.
     const cells = rows.map(line => (dir === 'decisions' ? line.split('|')[1] : line)).join('\n');
     const pages = [...new Set([...cells.matchAll(/\]\(([\w-]+)\.md\)/g)].map(m => `${dir}/${webName(m[1])}`))];
-    const table = rows.slice(2).map(line => line.split(/(?<!\\)\|/).slice(1, -1).map(value => value.trim()));
-    return [{ group: heading.trim(), rows: table, pages, numbers: cells.match(/\d{4}/g) ?? [] }];
+    return [{ group: heading.trim(), rows: tableRows(rest), pages, numbers: cells.match(/\d{4}/g) ?? [] }];
   });
 }
 

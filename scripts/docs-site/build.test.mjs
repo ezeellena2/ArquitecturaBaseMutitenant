@@ -223,6 +223,9 @@ test('cada pestaña abre con una tarjeta por grupo, y cada página se presenta c
   }
   // Una decisión sin archivo propio vive en la página de su tema, y los enlaces llevan ahí.
   assert.match(read('decisions/tema-identidad-y-cuentas'), /\*\*0030\*\*/);
+  // El tema tiene dos tablas con columnas distintas: ni los encabezados ni una columna que falta son decisiones.
+  assert.match(read('decisions/tema-identidad-y-cuentas'), /^- \*\*0009\*\* \(reemplazada por 0030\)\. /m);
+  for (const group of tabs.at(-1).groups.slice(1)) assert.doesNotMatch(read(flat(group.pages)[0]), /undefined|\*\*(?:Nº|---)\*\*/, group.group);
   assert.equal(rewriteLink('../decisions/README.md', 'features/identidad.md', 'ADR 0030'), '/decisions/tema-identidad-y-cuentas');
   assert.equal(rewriteLink('../decisions/README.md', 'features/identidad.md', 'decisiones'), '/decisions/index');
 });
