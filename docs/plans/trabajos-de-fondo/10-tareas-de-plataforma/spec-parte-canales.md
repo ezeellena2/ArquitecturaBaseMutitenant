@@ -24,14 +24,14 @@ Una fila por operación. El MCP interno es el mismo catálogo que usa el Asisten
 **Por qué no:**
 
 - **① Es infraestructura de todo el servicio.** Un trabajo limpia lo de todas las organizaciones a la vez. A un empleado o a un cliente se le contesta con lo suyo, con las lecturas de cada módulo. Nunca se nombra un trabajo.
-- **② Preparado** quiere decir que la lectura ya queda declarada una vez para todos los canales. Falta reconocer al operador fuera de la web, una pieza común a toda Plataforma. Ezequiel dijo que sí el 26/12, solo para preguntar, y la hace la Base de IA. Hoy el número de Plataforma le contesta «Para entrar, usá la web.», y este desarrollo no lo cambia.
+- **② Preparado** quiere decir que la lectura ya queda declarada una vez para todos los canales. Falta reconocer al operador fuera de la web, una pieza común a toda Plataforma. Ezequiel dijo que sí el 26/12, solo para preguntar, y la hace la Base de IA en su E5. Hoy el número de Plataforma le contesta «Para entrar, usá la web.», y este desarrollo no lo cambia.
 - **③ Pide el segundo factor,** que se pone en la pantalla. La IA prepara y la persona guarda. Por MCP no hay cómo pedirlo.
 - **④ No hay nada para preparar.** La confirmación solo pide el motivo, que escribe el operador, y su segundo factor. Como borra o tiene un efecto que no se deshace, la IA explica qué va a pasar y deja el enlace con el trabajo o el caso elegido.
 - **⑤ Entrar a una organización pide un motivo y deja un evento** antes de leer. El catálogo de la IA lee en una transacción de solo lectura y no puede escribirlo ([0068](../../../decisions/0068-acciones-del-asistente.md), punto 11).
 - **⑥ El motivo lo escribió una persona** y puede nombrar a otra. No sale al proveedor de IA ni por otro canal.
 
 **Qué lo cuida.** Dos reglas en una prueba de arquitectura, y TR-04:
-- todo lo que declara esta área es `Access.Platform` con `CapabilityExposure.Platform`. Si alguien le abre otro canal, falla;
+- las lecturas y el reporte de esta área son `Access.Platform` con `CapabilityExposure.PlatformWithoutPeople`, porque no nombran a nadie. Con otro valor falla, y también si una respuesta trae un nombre o un correo;
 - una ruta con una exclusión en `CapabilityCoverage/jobs.tsv` no puede estar a la vez declarada para ese canal. Ahí van ③ a ⑥, con su motivo.
 
 **Cuando la Base de IA habilite WhatsApp y MCP para operadores,** acá no cambia nada: las filas ② se prenden juntas desde un solo lugar. Se contesta con la función, la cantidad, desde cuándo y el enlace.
