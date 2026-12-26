@@ -56,7 +56,11 @@ Técnico, salvo donde dice. Se cambia con una línea.
 | N0 pasa a ser el período de membresía, solo | es lo único de N0 que faltaba de verdad. Los controles ya reconocen estas etapas, la clasificación por canal la hace la base común de IA, y los puertos nacen con quien los usa |
 | El período es una columna y no una tabla | hay uno vigente por miembro. La fila ya lo garantiza |
 | El historial empieza por Empresa | en Personal y en Plataforma nadie produce una novedad hoy |
-| «Avisame» es una regla para uno, en N2 | es lo que la persona quiso decir. La regla personal estaba aprobada para N8 |
+| Quien se va pierde también sus conversaciones del Asistente en esa organización, guardadas incluidas. Va en N0 | si no, al volver las encuentra con todo lo de antes, y «empieza de cero» no sería cierto |
+| A quien volvió se le avisa si recién ahora le deciden una solicitud de antes | pasó ahora, y en Formularios la sigue viendo |
+| Un despertador por organización y no un mensaje por recordatorio | si la cola se pierde, lo pendiente está en la tabla. Y es una sola ruta para recordatorios, demoras y correo |
+| Lo propio de cada uno, en tablas aparte de lo de la organización | es la forma más segura de que nunca se cuele en una vista, un reporte o MCP |
+| «Avisame» es una regla para uno, en N2, y vive en Mis recordatorios | es lo que la persona quiso decir. La regla personal estaba aprobada para N8, y quien no administra no entra al editor |
 | Preferencias y abrir desde afuera pasan de N1 a N3 | hacen falta cuando hay más de un tipo de novedad y correos |
 | N9 queda en dejar que un sistema dispare una regla | sus lecturas, borradores y ayuda se reparten: cada etapa sale con sus canales |
 | Sin `DeliveryAcceptances` ni contratos de H07 | con una sola base, el envío y la cola se guardan juntos |
@@ -166,6 +170,6 @@ Eran controles del repositorio, no del producto.
 | AV-00A · Descubrir las etapas | hecho: `planes.test.mjs` y `alinear-etapas` leen las trece parejas y los tableros NT, V3 y NA |
 | AV-00B · Cerrar sin confundir N1 con E1 | no hace falta: cada ruta entra con su servicio, sin 501 temporales |
 | AV-00C · Clasificar cada operación | base común de IA: `Exposure` y el control de cobertura por área |
-| AV-00D · Dueño de cada origen | N1: `INoticeHistorySource`, y `partial` si una fuente falla |
+| AV-00D · Dueño de cada origen | N1: `INoticeHistorySource`, y se nombra la fuente que falla |
 | AV-00E · Autoridad y canales | N1 a N3, con la batería de preguntas |
 | AV-01C · Historial de bajas de cuenta | N3, cuando termine el trabajo 2 |

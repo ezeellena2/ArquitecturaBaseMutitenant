@@ -4,31 +4,31 @@
 
 **Spec:** [Notificaciones](spec.md) · [Canales](spec-parte-canales.md) · [Decisiones](spec-parte-decisiones.md)
 
-Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otros. Las tareas, con sus archivos y pruebas, están en el plan de cada una: juntos, los cuatro primeros no llegan a 3.000 palabras.
+Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otros. Las tareas, con sus archivos y pruebas, están en el plan de cada una: juntos, los cuatro primeros tienen unas 3.700 palabras.
 
 ## Qué se entrega primero
 
 | # | Entrega | Qué queda andando | Espera | Migración |
 |---|---|---|---|---|
-| 1 | [N0 · Período de membresía](etapas/n00-cimientos/plan.md) | quien vuelve a una organización empieza de cero. Lo usan Soporte y la separación de bases | nada | sí, chica |
-| 2 | [N1 · Preguntar](etapas/n01-bandeja/plan.md) (B1 y B2) | «¿qué avisos tengo?» y «¿qué quedó sin aprobar?» | la primera entrega de la base común de IA | no |
-| 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B9, F1 a F3) | «se aprobó tu solicitud», y encontrarla después | 1, Carpetas y K1 en `main`, y el tablero aprobado | sí |
+| 1 | [N0 · Período de membresía](etapas/n00-cimientos/plan.md) | quien vuelve a una organización empieza de cero, también en su chat del Asistente. Lo usan Soporte y la separación de bases | nada | sí, chica |
+| 2 | [N1 · Preguntar](etapas/n01-bandeja/plan.md) (B1 y B2) | «¿qué avisos tengo?», «¿qué quedó sin aprobar?» y «¿me aprobaron la 82?» | 1 y, para B2, la primera entrega de la base común de IA | no |
+| 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B10, F1 a F4) | «se aprobó tu solicitud», y encontrarla después | 1, Carpetas y K1 en `main`, y el tablero aprobado | sí |
 | 4 | [N2 A · Recordatorios](etapas/n02-escalamientos/plan.md) | «recordame mañana a las 9» | 3 | sí |
-| 5 | [N2 B · Demoras](etapas/n02-escalamientos/plan.md) | «avisame si una aprobación se demora dos horas» | 3 | sí |
+| 5 | [N2 B · Demoras](etapas/n02-escalamientos/plan.md) | «avisame si una aprobación se demora dos horas» | 3, el despertador de 4 y su tablero aprobado | sí |
 | 6 | [N3 A · Cómo lo recibo](etapas/n03-correo/plan.md) | un correo por día y «¿por qué no me llegó?» | 5 | sí |
 | 7 | [N3 B · Qué salió](etapas/n03-correo/plan.md) | entregas, revisión y remitentes | 6 | sí |
 
-**La primera entrega es 1 y 3,** con 2 apenas esté la base. La 1 puede salir ya y no choca con nadie. La 4 y la 5 van a la par, con dos chats. Con eso se contestan las tres preguntas que pidió Ezequiel.
+**La primera entrega es 1 y 3,** con 2 apenas esté la base. La 1 puede salir ya y no choca con nadie. La 4 y la 5 van a la par, con dos chats, desde que está el despertador, que es la primera tarea de la 4. Con eso se contestan las tres preguntas que pidió Ezequiel.
 
 ## Qué espera de verdad cada etapa
 
 | Etapa | Estaba escrito | Espera de verdad | Por qué |
 |---|---|---|---|
 | **N0** Período | etapa 10 y Módulos | **nada** | es una columna en una tabla que existe. No manda nada ni usa la nube |
-| **N1** Historial | N0 entera y H01 a H07 | N0 | cada novedad se guarda con su período. H01 ya está hecho; H02 a H09 son para tener dos bases y hoy hay una |
-| **N2 A** Recordatorios | N1 y el catálogo de Módulos | N1 | un recordatorio vencido es una novedad. Los mensajes con fecha futura ya funcionan |
-| **N2 B** Demoras | ídem | N1 | prender un módulo por organización ya existe. El precio y el cobro no hacen falta para usarlo |
-| **N3** Correo | N2 y H07 | N2 B, por el módulo | H07 es el comprobante entre dos bases. Con una, el correo y su registro se guardan juntos |
+| **N1** Historial | N0 entera y H01 a H07 | N0 | cada novedad se guarda con su período. Mientras no haya producción alcanza con N0 en `main`. H01 ya está hecho; H02 a H09 son para tener dos bases y hoy hay una |
+| **N2 A** Recordatorios | N1 y el catálogo de Módulos | N1 | un recordatorio vencido es una novedad. Lo que [Mensajería](../trabajos-de-fondo/10-mensajeria/plan.md) pide para demoras largas, reponerlas si se pierde la cola, lo resuelve la etapa: un despertador por organización, con lo pendiente en su tabla |
+| **N2 B** Demoras | ídem | N1 y el despertador | prender un módulo por organización ya existe. El precio y el cobro no hacen falta para usarlo |
+| **N3** Correo | N2 y H07 | N2: el despertador de A y el módulo de B | H07 es el comprobante entre dos bases. Con una, el correo y su registro se guardan juntos |
 | **N4** Plantillas, aprobación y aviso al equipo | N3 | N2 B. Solo la parte de correo, N3 | el aviso puntual sale por la campana. Escribir y aprobar no usa correo |
 | **N5** Comunicados de Plataforma | N4 y mantenimiento de la etapa 10 | N4, y N3 para el correo | usa sus plantillas y su aprobación. Un comunicado lo escribe una persona: no espera el despliegue |
 | **N6** Clientes y campañas | N5 y H09 | N4 y N3 | no usa nada de N5. H09 es compatibilidad entre dos bases |
@@ -51,19 +51,43 @@ Vale para todas las etapas, así no se repite en cada una:
 
 - **Contrato, back y front a la par.** La ruta entra con su servicio, sin respuestas 501.
 - **Cada tarea** termina con su prueba dirigida y el build. Las suites, una vez, en la revisión de «Código listo». El E2E, la galería y el recorrido, una vez, en «Verificada».
-- **Cada tabla:** filtro, RLS, retención, inventario de almacenamiento, guarda de datos personales y una sola migración por entrega.
-- **Cada entrega sale con sus canales,** su ayuda en es y en, y sus preguntas. Sin eso no se da por terminada.
+- **Cada entrega sale con sus canales,** su ayuda en es y en, su manual y sus preguntas. Sin eso no se da por terminada.
 - **Se prueba romperla:** permiso quitado a mitad de camino, otra organización, el período anterior, dos copias, dos versiones, doble toque, dos pestañas, módulo apagado y organización suspendida.
 - **Cada etapa de N4 en adelante se rehace** contra el código cuando le toca, como se hizo con las primeras cuatro. Hasta entonces, sus archivos y nombres son una previsión.
 - **Al cerrar,** lo que quedó andando pasa a la [ficha](../../features/notificaciones.md) y al manual, y la carpeta de la etapa se borra.
+
+## Qué regla cumple cada tarea
+
+Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en Notificaciones. Al cerrar una entrega se recorre la tabla, y otro agente la recorre sin leer esa conclusión.
+
+| Regla | Dónde se cumple |
+|---|---|
+| Arquitectura y capas | la regla vive en Domain o en el servicio: N0 B1 · N1 B3 · N2 B2, B7 y B8 · N3 B1 y B2. El controller solo traduce |
+| SOLID y tamaños | `NotificationService` está en su tope, así que la lista sale a un `Builder` (N1 B1). Decidir una aprobación no crece: la novedad y las esperas van en `FormApprovalNoticeIssuer` (N1 B7, N2 B9) |
+| Patrones y piezas compartidas | cada tarea dice de qué archivo copia. Solo sufijos de la lista cerrada. Los puertos nuevos, en `Interfaces/Integrations/Notifications/` |
+| Guardado, errores y validación | una transacción por método. Editar lleva `version` y crear, su clave. Dos copias, doble toque y corte a la mitad: AV-01D, AV-02A, AV-02B, AV-03A |
+| Organizaciones, permisos y datos personales | AV-00I, AV-00J, AV-01B, AV-02C, AV-02F, AV-03E y AV-03F. N0 B4 y B5, N1 B8 |
+| Paginado y volumen | toda lista va por cursor o por páginas (N1 B5 · N2 B4, B7 y B8 · N3 B5), y una corta declara su tope. Lo vencido, de a tandas (N2 B1) |
+| Textos y traducciones | es y en, en los recursos de cada área, desde N1 B1. El núcleo no nombra módulos. La palabra de Automatizaciones, en N2 B6 |
+| Fechas y formatos | la zona se elige o es la de la organización, con la hora que no existe y la repetida (N2 B2). El correo, con `DisplayFormatter` (N3 B3). No hay montos ni teléfonos |
+| Asistente, WhatsApp y MCP | [la matriz](spec-parte-canales.md), y N1 B1, B2 y B10 · N2 B5 y B12 · N3 B8 |
+| Pantallas y diseño | las F de cada etapa contra su tablero: 1440 y 390, las cuatro marcas y teclado |
+| Módulos que se apagan o se quitan | Formularios apagado, N1 B5 y F2. Automatizaciones, N2 B6 y B13, con AV-02E |
+| Trabajos de fondo, caché y cuotas | el despertador (N2 B1) y el resumen (N3 B2): dos copias, dos versiones, cola borrada y RabbitMQ caído. Sin caché nueva. Las rutas cuentan en las cuotas generales |
+| Base de datos y migraciones | N0 B2 · N1 B4 · N2 B1, B2 y B6 · N3 B1, B2 y B5. Se agrega y nunca se quita. Volver atrás no pide nada |
+| Registros | cada método público va en `OperationLog`. Una fuente rota deja rastro (N1 B1), sin asuntos, nombres ni correos |
+| Carpetas con su `AGENTS.md` y `CLAUDE.md` | las nuevas de Automatizaciones, en el código y en las pruebas, y su fila en el mapa: N2 B6 y F4 |
+| Resumen en cada archivo | todas: una o dos líneas arriba que dicen para qué existe y por qué |
+| Documentación | «Manual», en la verificación de cada etapa, con su «Para probar», y la ficha |
+| Pruebas | cada tarea nombra la suya. No sube ninguna línea base |
 
 ## Qué necesito de otros
 
 | De quién | Qué | Para |
 |---|---|---|
-| Base de IA | un requisito para acciones **de la propia persona en Empresa, sin permiso**. Hoy `AssistantActionRequirement` tiene Personal, Organización, Empresa y Plataforma, y ninguna sirve para «mi recordatorio» | los botones de N2 y N3 |
-| Base de IA | que una lectura que vale en los tres accesos pueda nombrar una pantalla por acceso | `my_notices` |
-| Quien arregle errores sueltos | [el Asistente no contesta los pendientes](spec-parte-canales.md#un-error-de-hoy) si hay una aprobación esperando | ya |
+| Base de IA | sus entregas E1a (declarar y preguntar), E1b (el control), E2 (WhatsApp) y E3 (el botón). Mis dos pedidos ya están en su plan: el requisito `Self`, para «mi recordatorio», y una pantalla por acceso, para «mis avisos» | los canales de cada entrega |
+| Base de IA | saber que toco lo suyo en dos lugares: N0 borra las conversaciones de quien se va, que también pidió Soporte, y N1 suma el punto de retorno por fuente, que sirve a toda lectura que junte áreas | 1 y 2 |
+| Quien arregle errores sueltos | [el Asistente no contesta los pendientes](spec-parte-canales.md#un-error-de-hoy) si hay una aprobación esperando. La base no lo arregla del todo | ya |
 | Carpetas y K1 | estar en `main`: tocan el menú, el marco y los avisos en vivo | entrega 3 |
 | Módulos | cómo se declara un módulo para poder venderlo. No frena | entrega 5 |
 | Coordinador | `etapas.mjs`: **N0 es el período de membresía,** así que la fila `MEMBRESIA` sobra; N1 y Soporte S1 esperan N0, y lo demás, lo de la tabla de arriba. `plan-de-desarrollo.md` y los enlaces a lo que se retiró | que el conductor acepte los planes |
@@ -74,18 +98,19 @@ Vale para todas las etapas, así no se repite en cada una:
 
 | Archivos | Con quién | Cómo se evita |
 |---|---|---|
-| `Member.cs` y sus altas | nadie hoy | va primero y solo |
+| `Member.cs` y sus altas; el repositorio de conversaciones del Asistente | nadie hoy; la base de IA, en E1a | N0 va primero y solo |
 | `NotificationService.cs`, `LiveNotice.cs` | K1, Módulos y Soporte, que suman su tipo | los valores nuevos, al final. K1 antes |
-| `FormApprovalService.cs` y el reporte de respuestas | Carpetas | después de Carpetas |
+| `FormApprovalService.cs`, las lecturas y el reporte de respuestas | Carpetas y la Base de IA (E1b suma lecturas de Formularios) | después de Carpetas; avisarse con la base |
+| Las dos funciones de la cola (`messaging.route_message` y `hold_turn`) | los trabajos en curso | una migración, en N2 A, que parte de la última |
 | Menú: `navigation/business.ts`, «Más» | todos | una entrada: «Avisos» |
-| `PlatformSettings` | Módulos primero | los 90 días pasan ahí después |
+| `PlatformSettings` | Módulos (su segunda entrega), Paneles, Marca y Soporte | un dueño por vez. El plazo entra con N1 y los topes, con N2 A |
 | Migraciones y su foto del modelo | todos | dos abiertas como mucho. La segunda se rehace |
 
 ## Riesgos
 
 - **Que el historial quede vacío** donde no se usan aprobaciones. Se mira a la semana de usarlo, y se suman las novedades que ya están dibujadas.
 - **Que las reglas aburran.** Un aviso por solicitud y persona, y pausar a mano.
-- **Que la demora máxima de RabbitMQ no llegue a un año.** Se prueba en N2 antes de escribir.
+- **Que se pierda la cola con algo pendiente.** Lo cubre el despertador. Se prueba borrándola.
 - **Tickets de otras áreas sobre lo mismo.** Mirarlos al arrancar N3 y N7: KAN-81 (telemetría), 531 (aviso al equipo), 760 y 761 (relectura), 764 (vaciado), 825 (reactivación), 826 (presupuesto), 830 y 849 (aprobación y demora) y 860 (carga de WhatsApp).
 
 ## Decisiones para Ezequiel
@@ -93,8 +118,8 @@ Vale para todas las etapas, así no se repite en cada una:
 Las pregunta el coordinador, de a una. Ninguna frena.
 
 1. **¿La pantalla de Avisos queda así?** Es la aprobada en diciembre, con el menú de hoy y solo lo que va a existir en la primera entrega. Hay que mirar [`NT1-Avisos`](diseno.md#lo-que-hay-que-aprobar) y su par de celular. **Recomiendo que sí.**
-2. **¿Cada uno puede pedir «avisame si se demora» para sí?** Martín lo pide desde Mis recordatorios o por el chat, sin pasar por quien administra. Avisarle a un equipo sigue siendo de quien administra. Hay que mirar [`NT2-Demora`](diseno.md#lo-que-hay-que-aprobar). **Recomiendo que sí.** Es para la segunda etapa.
-3. **¿Cuánto se guarda el historial?** Lucía busca en mayo una aprobación de diciembre. Con 90 días ya no está en Avisos, aunque la solicitud sigue en Formularios. **Recomiendo 90 días,** que es lo que dura hoy la marca de leído. Después se cambia desde Plataforma.
+2. **¿Quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí?** Martín lo pide desde Mis recordatorios o por el chat, sin pasar por quien administra, y nadie más lo ve. Lucía, que solo carga, no: a ella le llega la decisión. Avisarle a un equipo sigue siendo de quien administra. Hay que mirar [`NT2-Demora`](diseno.md#lo-que-hay-que-aprobar). **Recomiendo que sí.** Es para la segunda etapa.
+3. **¿Cuánto se guarda el historial?** Lucía busca en mayo una aprobación de diciembre. Con 90 días ya no está en Avisos, aunque la solicitud sigue en Formularios. **Recomiendo 90 días,** que es lo que dura hoy la marca de leído. Plataforma lo puede cambiar, de 30 a 365.
 
 ## Qué pasó con los 41 documentos
 
