@@ -637,7 +637,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         // Lo que hace en esta organización cada copia al arrancar, y cuando vuelve RabbitMQ.
         Task RecoverAsync() => InTenantAsync(company.TenantId, async services =>
         {
-            var requested = await services.GetRequiredService<IInvitationExpiryService>().RequestPendingAsync(Ct);
+            var requested = await services.GetRequiredService<IInvitationExpiryService>().RequestPendingAsync(after: null, Ct);
             Assert.True(requested.IsSuccess);
             return requested;
         });

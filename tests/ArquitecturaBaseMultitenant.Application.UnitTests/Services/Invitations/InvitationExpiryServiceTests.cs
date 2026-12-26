@@ -79,14 +79,34 @@ public sealed class InvitationExpiryServiceTests
             Dates = [now.AddDays(-2), now.AddDays(-1), now, now.AddDays(3).AddSeconds(5), now.AddDays(3).AddSeconds(40), now.AddDays(5)],
         };
 
-        Assert.True((await world.Service.RequestPendingAsync(TestContext.Current.CancellationToken)).IsSuccess);
+        var next = await world.Service.RequestPendingAsync(after: null, TestContext.Current.CancellationToken);
 
+        Assert.Null(next.Value);
         var sent = world.Sent.Select(notice => (Assert.IsType<CheckInvitationExpiries>(notice.Message), notice.Delay)).ToArray();
         Assert.All(sent, notice => Assert.Equal(Notice.TenantId, notice.Item1.TenantId));
-        Assert.Equal([now.AddDays(3).AddMinutes(1), now.AddDays(5)], sent[..^1].Select(notice => notice.Item1.DueUtc));
-        Assert.All(sent[..^1], notice => Assert.InRange(notice.Delay, notice.Item1.DueUtc - now, notice.Item1.DueUtc - now + TimeSpan.FromSeconds(10)));
-        Assert.True(sent[^1].Item1.DueUtc <= now);
-        Assert.Equal(TimeSpan.Zero, sent[^1].Delay);
+        Assert.True(sent[0].Item1.DueUtc <= now);
+        Assert.Equal(TimeSpan.Zero, sent[0].Delay);
+        Assert.Equal([now.AddDays(3).AddMinutes(1), now.AddDays(5)], sent[1..].Select(notice => notice.Item1.DueUtc));
+        Assert.All(sent[1..], notice => Assert.InRange(notice.Delay, notice.Item1.DueUtc - now, notice.Item1.DueUtc - now + TimeSpan.FromSeconds(10)));
+    }
+
+    /// <summary>Con miles de invitaciones va por páginas: cada una sigue donde quedó la anterior, y lo vencido no se vuelve a pedir.</summary>
+    [Fact]
+    public async Task Starting_a_copy_goes_through_the_dates_page_by_page()
+    {
+        var now = Now.UtcDateTime;
+        var world = new World([], 0, [])
+        {
+            Dates = [now.AddDays(-1), .. Enumerable.Range(1, InvitationExpiryService.DatesPageSize + 1).Select(minute => now.AddMinutes(minute))],
+        };
+
+        var next = await world.Service.RequestPendingAsync(after: null, TestContext.Current.CancellationToken);
+        Assert.Equal(now.AddMinutes(InvitationExpiryService.DatesPageSize), next.Value);
+        Assert.Equal(1 + InvitationExpiryService.DatesPageSize, world.Sent.Count);
+        world.Sent.Clear();
+
+        Assert.Null((await world.Service.RequestPendingAsync(next.Value, TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(now.AddMinutes(InvitationExpiryService.DatesPageSize + 1), Assert.IsType<CheckInvitationExpiries>(Assert.Single(world.Sent).Message).DueUtc);
     }
 
     [Fact]
@@ -125,7 +145,8 @@ public sealed class InvitationExpiryServiceTests
                 },
                 [nameof(IInvitationRepository.ClaimUnrecordedExpiriesAsync)] = arguments => Task.FromResult<IReadOnlyList<Guid>>(
                     [.. ((IReadOnlyCollection<Guid>)arguments[0]!).Take(claimed)]),
-                [nameof(IInvitationRepository.ListUnrecordedExpiryDatesAsync)] = _ => Task.FromResult(Dates),
+                [nameof(IInvitationRepository.ListUnrecordedExpiryDatesAsync)] = arguments => Task.FromResult<IReadOnlyList<DateTime>>(
+                    [.. Dates.Where(date => arguments[0] is not DateTime after || date > after).Order().Take((int)arguments[1]!)]),
             });
             var companies = InterfaceStub.Of<ICompanyMembershipRepository>(new()
             {

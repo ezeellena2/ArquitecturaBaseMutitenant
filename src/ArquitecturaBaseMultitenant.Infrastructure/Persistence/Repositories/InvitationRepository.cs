@@ -84,11 +84,13 @@ internal sealed class InvitationRepository(ApplicationDbContext context, ITenant
             .Take(limit).ToArrayAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<DateTime>> ListUnrecordedExpiryDatesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DateTime>> ListUnrecordedExpiryDatesAsync(DateTime? after, int limit, CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         context.RequireTransaction();
         _ = tenantContext.RequiredTenantId;
-        return await UnrecordedExpiries().Select(invitation => invitation.ExpiresAtUtc).Distinct().ToArrayAsync(cancellationToken);
+        return await UnrecordedExpiries().Where(invitation => after == null || invitation.ExpiresAtUtc > after)
+            .Select(invitation => invitation.ExpiresAtUtc).Distinct().OrderBy(date => date).Take(limit).ToArrayAsync(cancellationToken);
     }
 
     // La regla de Invitation.HasUnrecordedExpiry sin la fecha, la misma de IX_Invitations_ExpiryToRecord: pendiente al vencer, aunque

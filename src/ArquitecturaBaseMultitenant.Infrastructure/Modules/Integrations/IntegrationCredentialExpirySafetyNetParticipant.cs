@@ -8,10 +8,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations;
 
 /// <summary>
 /// Al arrancar una copia, o cuando vuelve RabbitMQ, deja otra vez el aviso de las credenciales vigentes que todavía no se avisaron (trabajo
-/// 10): las que creó la versión anterior y las que se perdieron con la cola. Nunca corre por reloj.
+/// 10): las que creó la versión anterior y las que se perdieron con la cola. Una falla no frena a las demás organizaciones, y al final se
+/// propaga: si fue la base, hay que repetir la vuelta. Nunca corre por reloj.
 /// </summary>
 internal sealed partial class IntegrationCredentialExpirySafetyNetParticipant(
-    IServiceScopeFactory scopes,
     TenantJobRunner runner,
     TimeProvider clock,
     ILogger<IntegrationCredentialExpirySafetyNetParticipant> logger) : IBackgroundSafetyNetParticipant
@@ -21,15 +21,17 @@ internal sealed partial class IntegrationCredentialExpirySafetyNetParticipant(
 
     public async Task RunAsync(DateTime? startedAtUtc, CancellationToken cancellationToken)
     {
-        IReadOnlyList<Guid> organizationIds;
-        await using (var discovery = scopes.CreateAsyncScope())
-            organizationIds = await discovery.ServiceProvider.GetRequiredService<IIntegrationCredentialExpiryRepository>()
-                .ListOrganizationsAsync(clock.GetUtcNow().UtcDateTime, EveryDateUtc, cancellationToken);
-        await runner.RunAsync(organizationIds, async (services, ct) =>
+        var organizationIds = await runner.RunInScopeAsync(null, (services, ct) => services.GetRequiredService<IIntegrationCredentialExpiryRepository>()
+            .ListOrganizationsAsync(clock.GetUtcNow().UtcDateTime, EveryDateUtc, ct), cancellationToken);
+        var lanes = organizationIds.Select(organizationId => runner.Lane(organizationId, async (services, ct) =>
         {
             var requested = await services.GetRequiredService<IIntegrationCredentialExpiryService>().RequestPendingAsync(ct);
             if (requested.IsFailure) LogFailed(logger, requested.Error.Code);
-        }, cancellationToken);
+            return false;
+        }, rethrow: true));
+        // Cada carril ya deja su falla en el registro, con su organización.
+        if (!await CleanupDrain.RunAllAsync(clock, [.. lanes], _ => { }, cancellationToken))
+            CleanupDrain.LogUnfinished(logger, nameof(IntegrationCredentialExpirySafetyNetParticipant));
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Integration credential expiry recovery failed: {Failure}")]

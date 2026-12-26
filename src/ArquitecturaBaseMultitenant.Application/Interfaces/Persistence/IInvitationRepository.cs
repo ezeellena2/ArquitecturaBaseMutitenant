@@ -32,8 +32,11 @@ public interface IInvitationRepository
     Task<IReadOnlyList<Invitation>> ListUnrecordedExpiriesAsync(DateTime nowUtc, int limit,
         CancellationToken cancellationToken);
 
-    /// <summary>Las fechas en que vencen o vencieron las que todavía no quedaron en la auditoría, sin repetir.</summary>
-    Task<IReadOnlyList<DateTime>> ListUnrecordedExpiryDatesAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Una página de las fechas en que vencen o vencieron las que todavía no quedaron en la auditoría, sin repetir y en orden, después de
+    /// <paramref name="after"/>.
+    /// </summary>
+    Task<IReadOnlyList<DateTime>> ListUnrecordedExpiryDatesAsync(DateTime? after, int limit, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reserva hasta el commit, sin esperar, el registro del vencimiento de esas invitaciones y devuelve las que le tocan a esta

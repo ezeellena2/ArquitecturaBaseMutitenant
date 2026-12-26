@@ -13,7 +13,8 @@ public interface IInvitationExpiryService : IQueuedMessageConsumer<CheckInvitati
 {
     /// <summary>
     /// Vuelve a dejar, en la organización del alcance, el aviso de cada vencimiento sin registrar, también de los que todavía no llegaron:
-    /// los de las invitaciones que emitió la versión anterior, que no dejaba aviso, y los que se perdieron con la cola.
+    /// los de las invitaciones que emitió la versión anterior, que no dejaba aviso, y los que se perdieron con la cola. Va por páginas, después
+    /// de <paramref name="after"/>, y devuelve desde dónde sigue la próxima, o null si no queda.
     /// </summary>
-    Task<Result> RequestPendingAsync(CancellationToken cancellationToken);
+    Task<Result<DateTime?>> RequestPendingAsync(DateTime? after, CancellationToken cancellationToken);
 }

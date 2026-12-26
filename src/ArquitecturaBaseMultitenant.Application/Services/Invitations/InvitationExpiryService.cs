@@ -25,6 +25,9 @@ internal sealed class InvitationExpiryService(
 {
     internal const int BatchSize = 100;
 
+    /// <summary>Cuántas fechas mira de una vez al arrancar: cargar miles de personas deja una distinta por cada una.</summary>
+    internal const int DatesPageSize = 1_000;
+
     /// <summary>Lo que tarda en volver a mirarse una invitación que otra transacción está cerrando.</summary>
     internal static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(30);
 
@@ -49,16 +52,21 @@ internal sealed class InvitationExpiryService(
             return Result.Success();
         }, CommitPolicy.OnSuccess, cancellationToken));
 
-    public Task<Result> RequestPendingAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, timeProvider, "RequestPendingInvitationExpiries", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
+    public Task<Result<DateTime?>> RequestPendingAsync(DateTime? after, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<DateTime?>(logger, timeProvider, "RequestPendingInvitationExpiries", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-            var dates = await invitations.ListUnrecordedExpiryDatesAsync(ct);
             // Para todo lo que ya venció alcanza con un aviso, que sale enseguida.
-            var overdue = dates.Where(date => date <= nowUtc).Order().Take(1);
-            foreach (var expiry in dates.Where(date => date > nowUtc).Concat(overdue)
-                .Select(date => CheckInvitationExpiries.For(tenant.RequiredTenantId, date)).Distinct())
-                await queue.SendAtAsync(expiry, expiry.DueUtc, nowUtc, ct);
-            return Result.Success();
+            if (after is null && await invitations.ListUnrecordedExpiryDatesAsync(after: null, limit: 1, ct) is [var first] && first <= nowUtc)
+                await SendAsync(first);
+            var dates = await invitations.ListUnrecordedExpiryDatesAsync(after ?? nowUtc, DatesPageSize, ct);
+            foreach (var date in dates.DistinctBy(date => CheckInvitationExpiries.For(tenant.RequiredTenantId, date))) await SendAsync(date);
+            return Result.Success<DateTime?>(dates.Count < DatesPageSize ? null : dates[^1]);
+
+            Task SendAsync(DateTime expiresAtUtc)
+            {
+                var expiry = CheckInvitationExpiries.For(tenant.RequiredTenantId, expiresAtUtc);
+                return queue.SendAtAsync(expiry, expiry.DueUtc, nowUtc, ct);
+            }
         }, CommitPolicy.OnSuccess, cancellationToken));
 }

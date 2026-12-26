@@ -7,7 +7,7 @@
 - **`messaging.route_message` la cambia uno por vez.** Cada migración la reescribe entera, así que la tuya parte de la última de `main`. Si dos se cruzan, la segunda borra el mensaje de la primera y Git no marca ningún choque. Por eso la ruta puede entrar sola, antes que su mensaje: admite un aviso que todavía nadie manda. Lo demás llega con el código que lo usa.
 - **Una cola nueva tiene que existir también fuera de tu PC.** En Development y Testing se crea sola. En los demás ambientes no, y la copia que la busca deja de escuchar `work` sin decir nada. Un mensaje que solo reparte trabajo no lleva `AddQueuedMessageCopySwitch`, que agrega una.
 - **Todo lo que puede soltar un pendiente deja su señal:** un alta, un permiso, un correo que pasa a ser el principal, un módulo que se prende, se apaga o vence, una organización o una cuenta que vuelve. Se listan antes de programar, comparando con lo que hacía el recorrido.
-- **Al arrancar una copia se retoma lo que quedó sin señal,** y otra vez una hora después, por lo que haya dejado la versión anterior. `BackgroundWakeupBootstrap` hace las dos vueltas de cada `IBackgroundSafetyNetParticipant`. El que además deja en la cola su señal para esa hora la guarda antes de leer, así una falla no se lleva las dos, y saltea la segunda vuelta. Incluye lo que espera una fecha futura, aunque falten meses.
+- **Al arrancar una copia se retoma lo que quedó sin señal,** y otra vez una hora después, por lo que haya dejado la versión anterior. `BackgroundWakeupBootstrap` hace las dos vueltas de cada `IBackgroundSafetyNetParticipant`. El que además deja en la cola su señal para esa hora la guarda antes de leer, así una falla no se lleva las dos, y saltea la segunda vuelta. Incluye lo que espera una fecha futura, aunque falten meses. Si algo falla sigue con lo demás y lo dice al final (`CleanupDrain.RunAllAsync`): con la base cortada la vuelta se repite, y una falla callada dejaría avisos sin reponer.
 - **Se mira la base y no la caché** para saber si un módulo está prendido o una organización activa: la señal puede llegar antes de que esta copia se entere del cambio.
 - **Los reintentos de una señal duran un día** (`QueuedMessageDefinition.DoublingDelays`). Al agotarlos queda en la cola de fallidos y en el registro.
 - **Una sola señal por fecha.** Un cambio que no mueve el vencimiento no agenda otra.
@@ -34,7 +34,7 @@
 
 ## Lo verifica
 - `QueuedMessageRegistrationTests` (E10): cada mensaje figura en la tabla de trabajos de fondo, y `recuperar-colas.sql` repone justo los que se pueden repetir.
-- `BackgroundWakeupBootstrapTests` (E10): la vuelta de una hora después, que no repite quien ya guardó la suya, y la que se repite si la base la corta.
+- `BackgroundWakeupBootstrapTests` (E10) y `SafetyNetParticipantTests` (E10): la vuelta de una hora después, que no repite quien ya guardó la suya, y la que se repite si la base la corta.
 - `AccountDeletionProcessingTests` (E10): un solo intento por hora, por más avisos que lleguen.
 - `MessagingSchemaDriftTests` (E17, KAN-439), `DispatchMessageReaderTests` (E10) y `QueuedMessageShapeTests` (E17, KAN-439): la ruta, la lectura y la forma de cada mensaje.
 - `AssistantBudgetRaceTests`, `WhatsAppFlowRetirementRaceTests` y `WhatsAppFlowRetirementRecoveryTests` (E10): dos órdenes de guardado, dos copias y la cola perdida.
