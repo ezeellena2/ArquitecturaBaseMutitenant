@@ -1,4 +1,4 @@
-# Cuotas: límites de pedidos compartidos entre réplicas
+# Límites de uso
 
 **Regla:** las rutas de `/api` cuentan en las **cuotas generales compartidas** que les corresponden. El perfil específico se suma en `/api` y también puede aplicarse fuera, por ejemplo en `/mcp`. Los perfiles de `RateLimitProfile` se configuran en Plataforma con versión y motivo. Un rechazo devuelve 429 con `retryAfter` y `Retry-After`. El código por defecto es `Security.RateLimit.Exceeded` y una ruta puede conservar el suyo.
 

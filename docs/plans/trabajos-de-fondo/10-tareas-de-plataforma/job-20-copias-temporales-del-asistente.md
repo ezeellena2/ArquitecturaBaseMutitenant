@@ -11,7 +11,7 @@ _Fecha de origen · 2026-12-20_
 1. **Mira de una vez hasta 50.000 copias vencidas.** Son ids y fechas, con un corte fijo y un cursor por vencimiento. Vencen mezcladas entre organizaciones y cada una necesita su propia transacción: de a 100, casi no se juntaban.
 2. **Vacía por organización, hasta 100 en cada transacción,** con Plataforma aparte. Reserva los índices y las operaciones con `FOR UPDATE SKIP LOCKED`, vuelve a comprobar dueño y vencimiento, y vacía los campos de `RemoveContent` sin leer el contenido. Conserva el vínculo que impide repetir o cobrar otra vez el pedido.
 3. **Lo ocupado espera la vuelta siguiente** con su índice. Un documento ocupado revierte su lote, que se repite de a una copia: solo esa espera. Las demás organizaciones siguen.
-4. **Los cinco minutos se miran entre lotes.** Lo que no entra queda para la hora siguiente y la vuelta se informa como parcial.
+4. **Los cinco minutos se miran entre lotes.** Lo que no entra queda para la hora siguiente y la vuelta se informa como parcial. Una vuelta limpia unas trece veces lo que vence en una hora con diez mil personas y cuarenta consultas por día (`CleanupCapacityTests`, medido el 26/12/2026).
 
 ## Queda para el panel
 
