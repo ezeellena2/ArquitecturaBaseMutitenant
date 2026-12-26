@@ -70,7 +70,7 @@ test('la clave no depende del separador ni del nombre genérico del archivo', ()
   const t22 = 'docs/plans/traspasos/22/spec.md';
   assert.equal(porSpec(t22)?.id, 'T22');
   const jp = 'docs/plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md';
-  assert.ok(declaraciones(readFileSync(jp,'utf8'),'ampliaciones-traspaso-22',jp).propias);
+  assert.ok(declaraciones(readFileSync(jp,'utf8'),'10-tareas-de-plataforma',jp).propias);
 });
 
 test('una revisión junto a la spec no sustituye ni invalida la declaración', () => {

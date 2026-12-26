@@ -4,9 +4,9 @@ _Fecha de origen · 2026-12-18 · rehecho el 2026-12-26_
 
 **Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. **No se programa hasta que lo avise el coordinador.** [Hoja de ruta](../../plan-de-desarrollo.md).
 
-**Spec:** [Traspaso 22, decisión 319](../../traspasos/22/spec.md) · [Matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) · [Calendario](../10-mensajeria/plan.md).
+**Spec:** [principal](spec.md) · [catálogo](spec-parte-catalogo.md) · [canales y preguntas](spec-parte-canales.md) · [contrato y datos](spec-parte-contrato.md) · [casos de una organización](spec-parte-casos.md).
 
-**Especificación completa:** [spec.md](spec.md), [catálogo](spec-parte-catalogo.md), [canales y preguntas](spec-parte-canales.md), [contrato y datos](spec-parte-contrato.md) y [casos de una organización](spec-parte-casos.md).
+**De dónde viene:** [Traspaso 22, decisión 319](../../traspasos/22/spec.md) · [Matriz por tarea](../../despliegue/10-contrato/plan.md#matriz-por-tarea) · [Calendario](../10-mensajeria/plan.md).
 
 ## Forma de trabajo
 

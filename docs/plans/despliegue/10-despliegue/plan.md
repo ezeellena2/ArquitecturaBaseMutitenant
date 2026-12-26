@@ -251,7 +251,7 @@ Leer el plan y sus cuatro anexos, respetar las reglas y los [dos hitos](../../..
 
 ## Relación con otras etapas
 
-- **[Módulos y suscripciones](../../modulos-y-suscripciones/plan.md).** Preparar contratos en paralelo. Acreditar ubicación, aislamiento y entrega durable antes del código comercial dependiente. E10 y MS preceden a N0. Cobro real tras facturación de Plataforma.
+- **[Módulos y suscripciones](../../modulos-y-suscripciones/plan.md).** Preparar contratos en paralelo. Acreditar ubicación, aislamiento y entrega durable antes del código comercial dependiente. Módulos y Notificaciones no esperan E10 ni se esperan entre sí. Cobro real tras facturación de Plataforma.
 - **319.** B13 y F8 reutilizan el [calendario J1–J3](../../trabajos-de-fondo/10-mensajeria/plan.md#escala-revisión-y-verificación). B5 documenta y F4 verifica.
 
 - **E9:** recibe TOTP, opciones, cuotas y telemetría; conserva 0052, el Redis dentro de ACA sin TLS de la decisión 297 (con `Cache:AllowInsecureInternalConnection`) y el anillo compartido, con la adaptación de generaciones prevista en H06.

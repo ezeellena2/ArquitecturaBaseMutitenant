@@ -95,7 +95,7 @@ test('el cierre de E12 no oculta N12 y los anexos de soporte solo completan su p
     'docs/plans/formularios/soporte-parte-matriz-y-auditoria.md':'## Datos',
     'docs/plans/formularios/modulos-y-suscripciones.md':'# MS',
   }});
-  assert.deepEqual((await leerEtapas(ctx)).map(e=>e.id).sort(),['MS-K0','N12','S1','S1']);
+  assert.deepEqual((await leerEtapas(ctx)).map(e=>e.id).sort(),['MS-PEDIDO','N12','S1','S1']);
   const faltas=await secciones.detectar(ctx);
   assert.equal(faltas.length,3);
   assert.match(faltas.find(f=>f.clave==='N12').real,/Datos/);
@@ -168,7 +168,7 @@ test('tableros: detecta la fuente ausente en su colección aunque otra tenga el 
 });
 
 test('tableros: exige manifiesto válido y controla una referencia moderna del índice sin fuente', async () => {
-  const ctx = contexto({ archivos: indice('| MS-K0 · Base | spec | Aprobados: `LC2-MS-Modulos`. |') });
+  const ctx = contexto({ archivos: indice('| MS-PEDIDO · Base | spec | Aprobados: `LC2-MS-Modulos`. |') });
   ctx.hermano.archivos = ['docs/design/estudio/MS-Modulos/canvas.json'];
   for (const json of ['{', '{}', '{"boards":[]}']) {
     const salida = await tableros.detectar(ctx, async () => json);

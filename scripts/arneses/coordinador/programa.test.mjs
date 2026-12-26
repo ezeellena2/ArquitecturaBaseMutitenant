@@ -70,6 +70,19 @@ test('Módulos, Avisos, Soporte, Carpetas, Marca y la consulta de trabajos no es
     assert.ok(previos(id).includes(previo), id);
 });
 
+test('Soporte se abre en ramas, ARCA las espera a todas y nadie espera a la Base de IA', () => {
+  const porId = new Map(programa.map(f => [f.id, f]));
+  const requiere = id => porId.get(id).requiere;
+  for (const [id, previo] of [['S2','S1'],['S2B','S2'],['S4','S2'],['S6','S2'],['S3','S1'],['S5','S1']])
+    assert.deepEqual(requiere(id), [previo], id);
+  const soporte = programa.filter(f => f.grupo === 'Soporte');
+  const ultimas = soporte.filter(f => !soporte.some(otra => otra.requiere.includes(f.id))).map(f => f.id);
+  assert.deepEqual(ultimas.filter(id => !requiere('ARCA1').includes(id)), []);
+  // Las pantallas salen sin ella. Lo que se pregunta y se hace por chat entra con cada una de sus entregas.
+  assert.deepEqual(requiere('IA-BASE'), ['K1','E26']);
+  assert.deepEqual(programa.filter(f => f.requiere.includes('IA-BASE')), []);
+});
+
 test('ni código listo ni diseño aprobado habilitan la entrega siguiente', () => {
   const a={id:'A',estado:'código listo',requiere:[]};
   const b={id:'B',estado:'pendiente',requiere:['A']};
@@ -149,7 +162,7 @@ for (const falta of ['REV-AUD','RABBIT','ARNESES']) {
   });
 }
 
-test('319 permite consultar sin K1, guardar y ejecutar tras K1 y probar en destino solo en I1',()=>{
+test('los paneles arman sus pantallas sin K1, cuentan y guardan tras K1, y solo probar en destino es de la E10',()=>{
   const porId=new Map(evaluar(programa).map(f=>[f.id,f]));
   const requiere=id=>porId.get(id).requiere;
   assert.deepEqual(requiere('JP0'),['T22','J3']);
@@ -158,25 +171,23 @@ test('319 permite consultar sin K1, guardar y ejecutar tras K1 y probar en desti
   assert.deepEqual(requiere('JP2'),['JP1']);
   assert.ok(requiere('K1').includes('H01'));
   assert.deepEqual(requiere('JP3'),['JP2','K1']);
-  assert.deepEqual(requiere('JP4'),['JP3']);
+  assert.deepEqual(requiere('JP4'),['JP2','K1']);
   assert.deepEqual(requiere('JP5'),['JP2']);
   assert.deepEqual(requiere('JP6'),['JP4','JP5']);
   assert.deepEqual(requiere('JP7'),['JP6']);
-  assert.deepEqual(requiere('319'),['JP7','CONTINUIDAD']);
+  assert.deepEqual(requiere('319'),['JP7']);
   assert.ok(requiere('I1').includes('319') && requiere('I1').includes('AZURE'));
   assert.ok(!requiere('ASIGNAR').includes('319'));
 });
 
-test('el plan de jobs usa la spec compartida de T22 y no adelanta la implementación',()=>{
+test('el plan de los paneles declara su spec completa y nombra todos sus pasos',()=>{
   const ruta='docs/plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md';
   assert.equal(porPlan(ruta)?.id,'JP2');
-  const spec=programa.find(f=>f.id==='T22').spec;
-  const leer=nombre=>readFileSync(new URL('../../../'+nombre,import.meta.url),'utf8');
-  const plan=leer(ruta);
-  assert.ok(declaraciones(plan,spec,ruta).propias);
-  assert.match(leer('docs/plans/traspasos/22/spec.md'),/319 · E10/);
+  assert.equal(porSpec(ruta.replace('plan.md','spec-parte-contrato.md'))?.id,'JP2');
+  const plan=readFileSync(new URL('../../../'+ruta,import.meta.url),'utf8');
+  assert.ok(declaraciones(plan,porPlan(ruta).spec,ruta).propias);
   for(const id of programa.filter(f=>/^JP\d+$/.test(f.id)).map(f=>f.id)) assert.ok(plan.includes(id),id);
-  assert.throws(()=>comprobarPlan(ruta),/JP2 espera JP1$/);
+  assert.equal(comprobarPlan(ruta),'JP2');
 });
 
 test('la integral cerró con E12 y la revisión externa verificadas (decisión 313) y soltó lo que la esperaba',()=>{
@@ -187,7 +198,7 @@ test('la integral cerró con E12 y la revisión externa verificadas (decisión 3
   assert.deepEqual(inicio.requiere,['E25','RABBIT','REV-AUD']);
   assert.deepEqual(cierre.requiere,[inicio.id,'E12','ACCIONES','COSTURAS','EXTERNA','TRABAJOS']);
   assert.equal(cierre.estado,'verificada');
-  for (const id of ['H01','MS-K0','MARCA']) {
+  for (const id of ['H01','E26-K1','MARCA']) {
     assert.deepEqual(filas.find(f=>f.id===id).faltan,[],id);
     for (const parte of ['E12','EXTERNA'])
       assert.deepEqual(evaluar(reabrir(parte)).find(f=>f.id===id).faltan,[cierre.id],parte+' frena '+id);

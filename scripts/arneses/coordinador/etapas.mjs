@@ -104,34 +104,31 @@ op('H07','Trabajo durable por origen','H05 H06');
 op('H08','Herramienta de traslado y recuperación','H03 H06 H07');
 op('H09','Compatibilidad integral','H05 H06 H07 H08');
 op('H10','Operación híbrida','H03 H04 H05 H06 H07 H08 H09');
-// JP desglosa la decisión 319 de E10. J1–J3 pertenecen al calendario de mensajería.
-const jobs = pasos('E10 · Jobs de Plataforma');
+// JP desglosa la decisión 319. No espera la E10. J1–J3 pertenecen al calendario de mensajería.
+const jobs = pasos('Trabajos de Plataforma');
 jobs('JP0','Inventario estático por módulo, frecuencia y efecto','T22 J3',verificada);
-jobs('JP1','Acordar operaciones por tarea y validar los cambios de diseño','JP0');
-jobs('JP2','Cerrar el contrato de tareas, permisos y persistencia','JP1',pendiente,[],'10-tareas-de-plataforma');
-// Consultar las tareas (JP5) no espera K1. Guardar un horario y ejecutar, sí.
+jobs('JP1','Acordar operaciones por tarea y validar los cambios de diseño','JP0',verificada);
+jobs('JP2','Cerrar el contrato de los dos paneles, trabajos y colas','JP1',pendiente,[],'10-tareas-de-plataforma','10-tareas-de-plataforma');
+// Las pantallas (JP5) se arman con respuestas de prueba y no esperan K1. Lo que guarda o cuenta en la base, sí.
 jobs('JP3','Aplicar políticas al calendario por evento · B13','JP2 K1');
-jobs('JP4','Ejecución manual, historial y auditoría · B13','JP3');
+jobs('JP4','Historial, lo que está trabado y correr ahora','JP2 K1');
 jobs('JP5','Listado, horario e historial de Plataforma · F8','JP2');
 jobs('JP6','Probar concurrencia, recuperación y consumo local','JP4 JP5');
 jobs('JP7','Documentación, QA y cierre local · B5 y F4','JP6');
-jobs('319','Tareas de Plataforma · validar convivencia con B6 antes de I1','JP7 CONTINUIDAD');
+jobs('319','Trabajos de Plataforma, los dos paneles','JP7');
 op('I1','Operación y pruebas en destino','H10 BORDE 319 META AZURE',externa,[654,854]);
 op('I2','Reversión y verificación en destino','I1',externa);
 op('E10','Cierre de operación','I2 E10-PLAN');
 const ms = pasos('Módulos y suscripciones');
-ms('MS-K0','Comprobaciones técnicas por operación','INTEGRAL',pendiente,[],'ms-modulos-y-suscripciones','modulos-y-suscripciones');
-ms('MS-K1','Preparación contractual','INTEGRAL');
-ms('MP','Ciclo con cuenta de prueba autorizada','MS-K1',externa,[789]);
-ms('MS-BASE','Derechos y precios sobre datos estables','MS-K0 MS-K1 RABBIT',pendiente,[786]);
-ms('MS-PEDIDO','Pedido y prueba única','MS-BASE',pendiente,[787]);
-ms('MS-TOPES','Topes y excepciones','MS-BASE',pendiente,[788]);
-ms('MS-PRUEBA','Suscripción y conciliación en Prueba','MP MS-PEDIDO MS-TOPES',pendiente,[790]);
+ms('MS-PEDIDO','Entrega 1 · Ver y pedir, sin cobrar','',pendiente,[787],'ms-modulos-y-suscripciones','modulos-y-suscripciones');
+ms('MS-TOPES','Entrega 2 · Prueba, precios y topes','MS-PEDIDO',pendiente,[786,788]);
+ms('WA-EMERGENCIA','Entrega 3 · Apagado de emergencia en trabajos sin sesión','',pendiente,[497]);
+ms('323','Entrega 3 · Reactivación y revisión de mensajes','MS-PEDIDO WA-EMERGENCIA',pendiente,[825]);
+ms('MP','Cuenta de prueba de Mercado Pago autorizada','',externa,[789]);
+ms('MS-PRUEBA','Entrega 4 · Mercado Pago en Prueba','MP MS-TOPES',pendiente,[790]);
 ms('RETENCION','Definición de retención','',pendiente,[573]);
-ms('MS-BAJA','Exportación y conservación','MS-BASE RETENCION',pendiente,[791]);
-ms('WA-EMERGENCIA','Apagado de emergencia en trabajos sin sesión','',pendiente,[497]);
-ms('323','Reactivación y revisión de mensajes','MS-BAJA MS-PRUEBA WA-EMERGENCIA',pendiente,[825]);
-ms('MS','Verificación de Módulos sin cobro real','323');
+ms('MS-BAJA','Entrega 5 · Exportación y conservación','MS-TOPES RETENCION',pendiente,[791]);
+ms('MS','Verificación de Módulos sin cobro real','323 MS-PRUEBA MS-BAJA');
 
 const avisos = pasos('Centro de avisos');
 const fases = [
@@ -157,20 +154,22 @@ fases.forEach(([tema,nombre,antes],i)=>{
 });
 
 const soporte = pasos('Soporte');
-soporte('S1','Alta y visibilidad','N0',pendiente,[811],'soporte','soporte');
-soporte('S2','Conversación y recepción de novedades','S1',pendiente,[812]);
-soporte('S3','Video y consentimiento','S2',pendiente,[813]);
-soporte('S4','Similares y adhesiones','S3',pendiente,[814]);
-soporte('S5','Clasificación interna','S4',pendiente,[815]);
-soporte('S6','Resolución e incidentes','S5',pendiente,[816]);
-soporte('S7','Canal y verificación integral','S6');
+soporte('S1','Pedir y ver','N0',pendiente,[811],'soporte','soporte');
+soporte('S2','Conversar, confirmar y borrar','S1',pendiente,[812]);
+soporte('S2B','Avisos por WhatsApp','S2');
+soporte('S4','Parecidos y sumarse','S2',pendiente,[814]);
+soporte('S6','Fallas automáticas','S2',pendiente,[816]);
+soporte('S7','Por el número de la plataforma','S1 S2B');
+soporte('S3','Video','S1',pendiente,[813]);
+soporte('S5','Clasificación','S1',pendiente,[815]);
 
 const fiscal = pasos('E26 e integraciones');
 fiscal('E26-K1','Contrato y plan de carpetas','INTEGRAL');
 fiscal('E26','Carpetas de formularios y catálogos','E26-K1',pendiente,[785],'26-carpetas','26-carpetas');
 fiscal('191','Selección previa de catálogo','E10 MS',pendiente,[793]);
 fiscal('253','Selección por inicial en WhatsApp','191',pendiente,[794]);
-fiscal('ARCA1','Conexión de cada empresa','S7 E26',pendiente,[795]);
+// Soporte ya no termina en S7: ARCA espera a todas sus ramas.
+fiscal('ARCA1','Conexión de cada empresa','S3 S4 S5 S6 S7 E26',pendiente,[795]);
 fiscal('ARCA2','Motor de documentos','E19 E21 E22 E26 191',pendiente,[796]);
 fiscal('ARCA3','Factura C y nota de crédito','ARCA1 ARCA2',pendiente,[797]);
 fiscal('ARCA4','Facturas A y B','ARCA3',pendiente,[798]);
@@ -181,7 +180,9 @@ fiscal('FACTURA','Facturación de Plataforma','MS-PRUEBA ARCA3 ARCA5',pendiente,
 fiscal('COBRO','Cobros reales autorizados','MS FACTURA',externa);
 fiscal('INTEGRACIONES','Integraciones de la decisión 76','E26',pendiente,[805]);
 const otros = pasos('Otros desarrollos');
-otros('MARCA','Marca por organización','INTEGRAL',pendiente,[806]);
+otros('MARCA','Marca por organización','INTEGRAL',pendiente,[806],'marca','marca');
+// Los demás declaran con ella lo que se pregunta y se hace por chat. Sus pantallas no la esperan.
+otros('IA-BASE','Base común de IA','K1 E26',pendiente,[],'ia-base-comun','ia-base-comun');
 otros('CONSUMO','Consumo de WhatsApp','E10',pendiente,[807]);
 otros('PASE','Migración de clientes y módulos en uso','E10 MS MARCA',pendiente,[808]);
 otros('BOT','Bot de desarrollo','',curso,[809]);

@@ -1,6 +1,8 @@
 # Base común de IA · Plan
 
-**Estado:** pendiente · [spec](spec.md). Nada programado. Arranca con el aviso del coordinador, cuando K1 y Carpetas estén en `main`.
+**Estado:** pendiente · nada programado. Arranca con el aviso del coordinador, cuando K1 y Carpetas estén en `main`.
+
+**Spec:** [principal](spec.md) · [cómo declara un área lo suyo](spec-parte-declaracion.md) · [canales](spec-parte-canales.md) · [ícono](spec-parte-icono.md) · [catálogo y MCP](spec-parte-catalogo.md) · [WhatsApp](spec-parte-whatsapp.md) · [hacer con un botón](spec-parte-acciones.md) · [operadores](spec-parte-operadores.md).
 
 ## Forma de trabajo
 

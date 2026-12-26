@@ -130,9 +130,9 @@ const plataforma = trabajos+'10-tareas-de-plataforma/plan.md';
 
 async function revisarJobs(ctx, plan, texto, avisar) {
   if (plan===plataforma) {
-    const contrato = 'docs/plans/traspasos/22/spec.md';
+    const contrato = trabajos+'10-tareas-de-plataforma/spec.md';
     if (!referencias(texto,plan).includes(contrato) || !ctx.archivos.existe(contrato))
-      avisar(plan,1,'JP2 · falta el contrato compartido de T22');
+      avisar(plan,1,'JP2 · falta su especificación');
     const pasos = new Set(ctx.markdown.filasDeTabla(texto).map(f=>f.celdas[0].split(' · ')[0]));
     if (!pasos.has('JP6')) avisar(plan,1,'JP6 · falta la fila de pruebas');
   }

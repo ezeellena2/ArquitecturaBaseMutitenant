@@ -39,18 +39,18 @@ test('ninguna omisión convierte un área sin formato en cobertura comprobada', 
   assert.doesNotMatch(await revisar({'docs/plans/legacy/plan.md':'Solo texto'}), /sin casos/);
 });
 
-test('Jobs conserva T22, el enlace a JP4 y los criterios de JP6 sin imponer una spec propia', async () => {
+test('los paneles exigen su especificación, el enlace a JP4 y los criterios de JP6', async () => {
   const raiz = 'docs/plans/trabajos-de-fondo/';
   const ruta = raiz+'10-tareas-de-plataforma/plan.md';
-  const tareas = '**Spec:** [T22](../../traspasos/22/spec.md)\n| Paso | Espera | Salida comprobable | Esfuerzo |\n|---|---|---|---|\n| JP6 · Pruebas | JP4 | Relevo | 1 |\n### JP4 · Job 15 · Plantillas';
-  const datos = {[ruta]:tareas,'docs/plans/traspasos/22/spec.md':'# T22',
+  const tareas = '**Spec:** [principal](spec.md)\n| Paso | Espera | Salida comprobable | Esfuerzo |\n|---|---|---|---|\n| JP6 · Pruebas | JP4 | Relevo | 1 |\n### JP4 · Job 15 · Plantillas';
+  const datos = {[ruta]:tareas,[raiz+'10-tareas-de-plataforma/spec.md']:'# Paneles',
     [raiz+'10-mensajeria/plan.md']:'[Job 15](../10-tareas-de-plataforma/plan.md#jp4--job-15--plantillas)'};
   assert.match(await revisar(datos), /0 avisos/);
-  datos[ruta]=tareas.replace('Relevo',' ').replace('Job 15','Job 16').replace('22/spec','21/spec');
+  datos[ruta]=tareas.replace('Relevo',' ').replace('Job 15','Job 16').replace('(spec.md)','(otra.md)');
   const salida = await revisar(datos);
   assert.match(salida,/JP6.*salida/i);
   assert.match(salida,/jp4--job-15/);
-  assert.match(salida,/T22/);
+  assert.match(salida,/JP2.*especificación/);
 });
 
 test('controla el anexo real de Soporte y admite tareas desglosadas por letra', async () => {
