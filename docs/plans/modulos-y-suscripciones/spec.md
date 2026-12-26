@@ -28,14 +28,10 @@ La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma 
 |---|---|---|
 | P1 | Un permiso aparte, «Ver módulos», que de entrada tiene el Dueño y se lo da a quien quiera. Desde la entrega 2 incluye el precio publicado | Preguntar hasta cuándo se tiene algo no obliga a poder pedirlo, y una integración que solo mira no recibe gestión |
 | P2 | Un módulo con fecha de fin se puede volver a pedir antes de que venza | Que no haya un corte en el medio |
-| P4 | Un correo una semana antes de que un módulo se termine, y otro ese día. Entra con la entrega 2 | Que no se enteren cuando ya no pueden entrar |
-| — | Las dos listas sin precio, `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`, en Genérico | — |
-
-**Lo agregué yo. No salió de sus respuestas y puede cambiarlo:**
-
-- **P3 ·** «Apagar» y «Cambiar la fecha», en la ficha de Plataforma, valen también sobre lo que se prendió al aprobar un pedido. Hoy la ficha solo edita la fila de Plataforma: el módulo seguiría prendido después de tocar «Apagar», y una fecha mal puesta no se podría corregir.
-- **El correo de P4 sale también si lo apaga Plataforma.** Es el mismo aviso, y sin él nadie sabría por qué se cortó.
-- **Once frases de pantallas ya aprobadas cambian,** porque confundían al leerlas ([cuáles](diseno.md#frases-que-cambian)).
+| P3 | «Apagar» y «Cambiar la fecha», en la ficha de Plataforma, valen también sobre lo que se prendió al aprobar un pedido | Hoy la ficha solo edita la fila de Plataforma: el módulo seguiría prendido después de tocar «Apagar», y una fecha mal puesta no se podría corregir |
+| P4 | Un correo una semana antes de que un módulo se termine, y otro ese día o cuando lo apaga Plataforma. Entra con la entrega 2 | Que no se enteren cuando ya no pueden entrar, y que sepan por qué se cortó |
+| — | Las dos listas sin precio, `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`, en Genérico | En la entrega 1 no hay precio que mostrar |
+| — | Once frases de pantallas ya aprobadas cambian ([cuáles](diseno.md#frases-que-cambian)) | Confundían al leerlas |
 
 Las técnicas están en [Decisiones tomadas](#decisiones-tomadas).
 

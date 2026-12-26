@@ -48,7 +48,7 @@ Están en `docs/design/estudio/MS-Entrega1/` del front, con 26 y 10 situaciones.
 
 ### Frases que cambian
 
-Los tableros aprobados siguen mandando en todo lo demás. Estas frases confundían al leerlas como una persona:
+**Aprobadas por Ezequiel el 26/12.** Confundían al leerlas como una persona. En todo lo demás siguen mandando los tableros aprobados.
 
 | Dónde | Hoy dice | Pasa a decir |
 | --- | --- | --- |
