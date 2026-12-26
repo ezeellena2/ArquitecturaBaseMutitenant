@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml;
@@ -15,6 +16,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Spreadsheets;
 /// El lector y escritor tabular común en <see cref="TabularSpreadsheet"/>: modos tipado vs texto, omisión o conservación
 /// de filas vacías, corte o falla por tope de filas, cálculo opcional de SHA-256, CSV estricto y protección contra fórmulas.
 /// </summary>
+[Collection(IsolatedMemoryTestGroup.Name)]
 public sealed class TabularSpreadsheetTests
 {
     private static readonly TabularReadLimits BaseLimits = new(
@@ -269,9 +271,9 @@ public sealed class TabularSpreadsheetTests
             .. Enumerable.Range(1, columnCount - 6).Select(index => new TabularHeader($"Pregunta {index}")),
         ];
 
-        GC.Collect();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
-        GC.Collect();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         var baseline = GC.GetTotalMemory(forceFullCollection: true);
         long peakRetained = 0;
         long peakRaw = 0;
@@ -370,9 +372,9 @@ public sealed class TabularSpreadsheetTests
         const long maxPeakBytes = 50L * 1024 * 1024;
         TabularHeader[] headers = [new("N°"), new("Ítem"), new("Detalle"), new("Total (ARS)"), new("Fecha")];
 
-        GC.Collect();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
-        GC.Collect();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         var baseline = GC.GetTotalMemory(forceFullCollection: true);
         long peakRetained = 0;
 
