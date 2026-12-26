@@ -1,5 +1,6 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -260,7 +261,12 @@ public sealed class ApplicationUser : IdentityUser<Guid>, IVersioned
     public Result RequestDeletion(string reason, DateTime requestedAtUtc, int graceDays, Guid? operatorId = null) =>
         ApplyLifecycle(Lifecycle.RequestDeletion(reason, requestedAtUtc, graceDays, operatorId));
 
-    public Result CancelDeletion(DateTime cancelledAtUtc) => ApplyLifecycle(Lifecycle.CancelDeletion(cancelledAtUtc));
+    /// <summary>
+    /// Con la reserva tomada, la baja ya empezó en alguna copia y pudo limpiar una parte: no se cancela, aunque el reloj de esta atrase y
+    /// todavía no haya llegado a la fecha.
+    /// </summary>
+    public Result CancelDeletion(DateTime cancelledAtUtc) =>
+        DeletionLeaseId is null ? ApplyLifecycle(Lifecycle.CancelDeletion(cancelledAtUtc)) : AccountDeletionErrors.GraceExpired;
 
     public Result CompleteDeletion(DateTime deletedAtUtc)
     {
