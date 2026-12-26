@@ -34,7 +34,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 |---|---|---|---|
 | Cola `work` | 4 (`Queues:WorkParallelMessages`) | todo mensaje que no declara otra cola | 60 s |
 | Cola `outbox` | 1 (`Messaging:Outbox:DrainInBackground` la apaga) | el drenaje de correos y WhatsApp (`KAN-694`) | 60 s |
-| Cola `files` | 2 (`Queues:FileWorkerEnabled` la apaga) | el borrado de archivos liberados (`KAN-698`) | 60 s |
+| Cola `files` | 2 (`Queues:FileWorkerEnabled` la apaga) | el borrado de archivos liberados, los del núcleo y los del Asistente (`KAN-698`) | 60 s |
 | Cola `whatsapp` | 2 | adjuntos del chat, avisos de formularios, difusiones, sincronización de plantillas y retiro de Flows | 60 s |
 | Cola `whatsappinbound` | 1 (`WhatsApp:ProcessInboundInBackground` la apaga) | el drenaje de la entrada de WhatsApp, con los archivos de Flow (`KAN-695`) | 60 s |
 | Cola `whatsappassistant` | 8 | el bot del chat de WhatsApp, con turno por organización en 4 carriles (`KAN-705`), y documentos que llegan por el chat | 60 s |
@@ -56,7 +56,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 |---|---|---|---|
 | `messaging.drain-outbox` | `outbox` | 60 s | altas, vencimientos de reservas y próximos intentos de `OutboxMessages` |
 | `identity.notify-account-recovery` | `work` | 60 s | un pedido de «Recuperar mi cuenta» |
-| `identity.process-account-deletion` | `work`, sin organización | 10 min | [con fecha](#avisos-con-fecha): pedir la baja de una cuenta, para el día en que se cumple, y retener una copia compartida, para el fin de su plazo. Si la tiene otra copia o algo falla, se vuelve a dejar para más tarde |
+| `identity.process-account-deletion` | `work`, sin organización | 5 min | [con fecha](#avisos-con-fecha): pedir la baja de una cuenta, para el día en que se cumple, y retener una copia compartida, para el fin de su plazo. Si la tiene otra copia o algo falla, se vuelve a dejar para más tarde |
 | `invitations.check-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): emitir o reenviar una invitación, para el minuto en que vence |
 | `integrations.check-credential-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): crear o rotar una credencial, para una semana antes de su vencimiento, y prender Integraciones |
 | `files.delete-stored-files` | `files` | 60 s | liberar archivos guardados |
@@ -70,7 +70,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.resend-lost-flow-reply` | `work` | 60 s | Meta avisa que perdió una respuesta de Flow |
 | `whatsapp.check-waiting-notices` | `work` | 60 s | un chat que empieza a esperar a una persona, un equipo editado y chats que se sueltan |
 | `assistant.recheck-budget-alerts` | `work`, sin organización | 60 s | un aviso del tope sin quién lo reciba y cada cambio que le da a quién mandárselo (correo, cuenta, membresía, rol, organización, soporte o módulo). Una señal reparte de a 100, un mensaje por aviso |
-| `assistant.delete-released-files` | `work` | 2 min | borrar una conversación, un adjunto o una cuenta que tenía archivos en el Asistente, y la limpieza diaria si encuentra alguno sin borrar |
+| `assistant.delete-released-files` | `files` | 2 min | borrar una conversación, un adjunto o una cuenta que tenía archivos en el Asistente, y la limpieza diaria si encuentra alguno sin borrar |
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |

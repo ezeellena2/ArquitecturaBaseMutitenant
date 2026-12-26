@@ -36,8 +36,9 @@ BEGIN
           AND e.published_by<=o.generation AND e.attempts>0
           AND NOT EXISTS (SELECT FROM dispatch.dispatch_events other
               WHERE other.origin=e.origin AND other.effect_key=e.effect_key AND other.revision<>e.revision)
-          AND e.queue IN ('forms','formpublications','whatsapp','whatsappassistant','whatsapptranscription',
+          AND (e.queue IN ('forms','formpublications','whatsapp','whatsappassistant','whatsapptranscription',
                           'work','assistant','outbox','whatsappinbound')
+               OR (e.queue='files' AND e.contract='assistant.delete-released-files'))
           AND e.contract <> 'files.delete-stored-files'
           AND (e.contract <> 'whatsapp.trigger-broadcast' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
           AND (e.contract NOT IN ('whatsapp.sync-templates','whatsapp.check-flow-deprecation') OR e.queue='whatsapp')

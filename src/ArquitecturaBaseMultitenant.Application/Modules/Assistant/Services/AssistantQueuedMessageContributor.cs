@@ -48,13 +48,14 @@ internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOption
                 runsAsPlatform: true,
                 fairness: QueuedMessageFairness.Bounded("Una señal por cambio que puede darle destinatario a un aviso, y una por aviso: hasta cuatro por organización y mes.")) with
             { OnInterruption = QueuedMessageInterruption.Retry };
-            // También va en la cola común: borrar un archivo es repetible y no usa las claves. Agotados los reintentos, lo pide otra vez la
-            // limpieza diaria.
+            // Espera al almacén, como el borrado del núcleo: va en su cola. Borrar un archivo es repetible y no usa las claves. Agotados los
+            // reintentos, lo pide otra vez la limpieza diaria.
             yield return QueuedMessageDefinition.For<DeleteReleasedAssistantFiles>(
                 DeleteReleasedFilesIdentity,
                 QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
                 requiresKeyRing: false,
                 runsAsPlatform: false,
+                queue: CoreQueueNames.Files,
                 executionTimeout: TimeSpan.FromMinutes(2),
                 fairness: QueuedMessageFairness.Bounded("Una por conversación o adjunto con archivos que borra una persona, una por baja de cuenta y una por organización en la limpieza diaria. Cada una borra todo lo soltado: las que llegan juntas no encuentran nada.")) with
             { OnInterruption = QueuedMessageInterruption.Retry };

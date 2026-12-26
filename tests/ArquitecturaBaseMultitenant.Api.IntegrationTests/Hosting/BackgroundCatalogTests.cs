@@ -44,7 +44,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         ExpectedQueuedMessage.For<ProcessAccountDeletion>(
             "identity.process-account-deletion",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            requiresKeyRing: false, executionTimeout: TimeSpan.FromMinutes(10)),
+            requiresKeyRing: false, executionTimeout: TimeSpan.FromMinutes(5)),
         ExpectedQueuedMessage.For<CheckInvitationExpiries>(
             "invitations.check-expiries",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),

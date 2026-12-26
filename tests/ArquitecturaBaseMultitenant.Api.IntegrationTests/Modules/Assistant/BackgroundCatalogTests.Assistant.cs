@@ -38,7 +38,7 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<DeleteReleasedAssistantFiles>(
             "assistant.delete-released-files",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
-            requiresKeyRing: false, runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2)));
+            queue: "files", requiresKeyRing: false, runsAsPlatform: false, executionTimeout: TimeSpan.FromMinutes(2)));
     }
 
     /// <summary>

@@ -5,15 +5,16 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// Los avisos con fecha de los trabajos 2, 4 y 10 y el borrado de archivos liberados del 19 entran a la cola común. El de las bajas va
-    /// siempre sin organización. Conserva la firma, los permisos y los demás contratos para las dos versiones. Volver atrás no espera a que
+    /// Los avisos con fecha de los trabajos 2, 4 y 10 entran a la cola común, y el borrado de archivos liberados del 19, a la de archivos. El de
+    /// las bajas va siempre sin organización. Conserva la firma, los permisos y los demás contratos para las dos versiones. Volver atrás no espera a que
     /// se consuman: lo pendiente está en sus tablas, y la versión anterior lo recorre por reloj.
     /// </summary>
     public partial class ScheduledNoticeRoutes : Migration
     {
         private const string Previous = ",'assistant.recheck-budget-alerts'";
         private const string Accounts = ",'identity.process-account-deletion'";
-        private const string Organizations = ",'invitations.check-expiries','integrations.check-credential-expiries','assistant.delete-released-files'";
+        private const string Organizations = ",'invitations.check-expiries','integrations.check-credential-expiries'";
+        private const string Files = "    WHEN 'files' THEN identity_name IN ('assistant.delete-released-files') ";
 
         private const string UntilWorkContracts = "CREATE OR REPLACE FUNCTION messaging.route_message(family_name text, identity_name text, scope_id uuid, body bytea, delay interval) " +
             "RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$ " +
@@ -29,7 +30,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             "    WHEN 'whatsapptranscription' THEN identity_name IN ('whatsapp.transcribe-chat-audios') " +
             "    WHEN 'work' THEN identity_name IN ('identity.notify-account-recovery','whatsapp.resend-lost-flow-reply','whatsapp.check-waiting-notices'";
 
-        private const string UntilPlatformContracts = ") " +
+        private const string AfterWork = ") ";
+
+        private const string UntilPlatformContracts =
             "    WHEN 'assistant' THEN identity_name IN ('assistant.execute-turn','assistant.transcribe-audio') " +
             "    WHEN 'outbox' THEN identity_name IN ('messaging.drain-outbox') " +
             "    WHEN 'whatsappinbound' THEN identity_name IN ('whatsapp.drain-inbound') " +
@@ -57,14 +60,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
-            migrationBuilder.Sql(UntilWorkContracts + Previous + Accounts + Organizations + UntilPlatformContracts + Previous + Accounts + UntilTheEnd);
+            migrationBuilder.Sql(UntilWorkContracts + Previous + Accounts + Organizations + AfterWork + Files + UntilPlatformContracts
+                + Previous + Accounts + UntilTheEnd);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
-            migrationBuilder.Sql(UntilWorkContracts + Previous + UntilPlatformContracts + Previous + UntilTheEnd);
+            migrationBuilder.Sql(UntilWorkContracts + Previous + AfterWork + UntilPlatformContracts + Previous + UntilTheEnd);
         }
     }
 }
