@@ -26,7 +26,7 @@ const pocos = (texto, n = 600) => (texto.length > n ? `…${texto.slice(-n)}` : 
 
 /**
  * Corrida completa de un arnés sobre un repo (plan §6, paso 3): copia de HEAD → detectar → auto → modelo → guardia →
- * volver a detectar → verificar → commitear en la copia → informe. Sin worktrees ni ramas (AGENTS.md, «Todo en `main`»):
+ * volver a detectar → verificar → commitear en la copia → informe. Sin worktrees ni ramas:
  * la copia es un `git clone --local` en `.local/`, como `/puerta`. `detectar` se inyecta para no depender de arnes.mjs.
  */
 export async function corridaDeRepo({ detectar, arnes, repo, dirArneses, raices, opciones, dirInformes, historial, bins, escribir, raizBackArneses }) {

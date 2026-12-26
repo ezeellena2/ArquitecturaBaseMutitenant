@@ -5,7 +5,7 @@ import { git } from './git.mjs';
 
 /**
  * Carpeta de la copia del corte, dentro del repo y fuera del control de versiones:
- * `.local/arneses/copias/<arnés>-<fecha>`. Sin worktrees ni ramas (AGENTS.md, «Todo en `main`»).
+ * `.local/arneses/copias/<arnés>-<fecha>`. Sin worktrees ni ramas en el repo de trabajo.
  */
 export function carpetaDeLaCopia(raiz, arnes, fecha) {
   return join(resolve(raiz), '.local', 'arneses', 'copias', `${arnes}-${fecha}`);

@@ -36,3 +36,5 @@ La documentación se realinea con un costo acotado (solo los hallazgos `modelo`,
 ## Enmiendas
 
 **2026-11-07.** Cambia la D8: todo va en `main`, sin worktrees ni ramas, ni siquiera temporales. La corrida completa trabaja sobre una copia de `HEAD` en `.local/arneses/copias/`, commitea ahí, y `--fusionar` trae ese commit con `--ff-only`; si `main` avanzó, no fusiona. Cómo se arma la copia: [`scripts/arneses/README.md`](../../scripts/arneses/README.md).
+
+**2026-12-24.** Los cambios del proyecto pasan a entrar por rama y PR ([regla](../../AGENTS.md#forma-de-trabajo)). El arnés trabaja igual: `--fusionar` trae su commit a la rama desde la que se corre.
