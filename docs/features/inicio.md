@@ -1,10 +1,23 @@
 # Inicio de la organización
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-26
 
 Lo primero que ve un miembro al entrar a `/org`: arriba, una tarjeta por área con un dato real; abajo, «Para resolver», lo que pide una acción y quien mira puede resolver. La decisión está en la [ADR 0040](../decisions/0040-para-resolver.md). Cómo se usa: [Tu inicio](../manual/identidad/inicio.mdx).
 
 ## Conducta
+
+**Cómo se arma «Para resolver»:**
+
+```mermaid
+flowchart TD
+  A["La persona entra al Inicio"]
+  A -->|"Con roles de organización"| B["Ve las tarjetas de sus áreas"]
+  A -->|"Sin esos roles"| C["Ve «Tus empresas»"]
+  B --> D["Cada área aporta lo que está pendiente"]
+  C --> D
+  D --> E["Se releen los permisos y sale lo que ya no puede"]
+  E --> F["Se ordena: primero lo urgente, después lo más viejo"]
+```
 
 - `GET /api/home` (`HomeController`, `[Access(Business)]`, sin permiso propio) lo arma `HomeService` en un solo pedido de lectura. No hay tabla: nada se guarda ni se descarta, y una fila se va sola cuando cambia su estado.
 - **Dos vistas,** elegidas con los permisos de los roles de la organización asignados (`BusinessPermissions.Assigned`, en la misma lectura de `GetBusinessPermissionsAsync`):

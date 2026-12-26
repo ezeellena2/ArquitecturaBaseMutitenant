@@ -8,8 +8,9 @@ Para ver qué va primero y qué depende de otra etapa, abrí la [hoja de ruta ge
 | [Trabajos de fondo](trabajos-de-fondo/README.md) | Mensajería con RabbitMQ, recuperación, limpiezas y tareas programadas de Plataforma. |
 | [Auditoría](auditoria/README.md) | Alcance de la revisión técnica, datos y controles. |
 | [Soporte](soporte/README.md) | Atención de pedidos, permisos, contratos y pruebas. |
+| [Marca de cada organización](marca/README.md) | Colores, letra, logo e ícono de cada organización, y dónde se ven. |
 | [Módulos y suscripciones](modulos-y-suscripciones/README.md) | Disponibilidad, contratación, matriz de operaciones y verificaciones. |
-| [Inteligencia artificial](inteligencia-artificial/README.md) | Asistente, atención, gestiones y MCP. Las propuestas de P0 a P7 conservan su estado. |
+| [Inteligencia artificial](inteligencia-artificial/README.md) | Base común de IA, atención, gestiones y MCP. Las propuestas de P0 a P7 conservan su estado. |
 | [Formularios](formularios/README.md) | Hoja de ruta, lectura de documentos y carpetas. |
 | [Modernización visual](modernizacion-visual/README.md) | Diseños transversales, navegación y adopción por pantalla. |
 | [Despliegue](despliegue/README.md) | Contrato de E10, arranque, copias y protección del acceso. |
@@ -24,6 +25,8 @@ Para ver qué va primero y qué depende de otra etapa, abrí la [hoja de ruta ge
 
 **Modernización visual.** V7B a V7H ya están en la aplicación ([resultado](modernizacion-visual/README.md#resultado-del-cierre)). [V7A](modernizacion-visual/etapas/v7a-modernizacion-visual/spec.md) y su [plan de adopción](modernizacion-visual/etapas/v7a-modernizacion-visual/plan.md) siguen como referencia de diseño para lo que falta programar: suscripciones, notificaciones, soporte y carpetas.
 
+**Base común de IA · clave `ia-base-comun`.** [Plan](inteligencia-artificial/etapas/ia-base-comun/plan.md) y [spec](inteligencia-artificial/etapas/ia-base-comun/spec.md) para programar cuando K1 y Carpetas estén en `main`. Los demás desarrollos declaran con ella [lo que se pregunta y se hace por chat](inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md).
+
 **IA, atención y MCP.** El [plan maestro](inteligencia-artificial/plan-maestro.md) distribuye el trabajo en ocho planes y ocho specs pendientes, de P0 a P7. Conserva el [diseño y la matriz originales](inteligencia-artificial/ia-empresas/spec.md), los [ensayos](inteligencia-artificial/ia-empresas/plan.md) y las dependencias del traspaso 22. No habilita la ejecución.
 
 Las especificaciones siguen el mismo [formato](plantilla.md): qué leer, pantallas, contrato, datos, pasos, qué verificar al arrancar y cómo se cierra. Las decisiones de producto están en la [§5 de la hoja de ruta](formularios/hoja-de-ruta.md#5-decisiones-de-producto), y el alcance de cada etapa, en su §3. Se escriben antes de programar, para que al programar no haya que pensar de nuevo.
@@ -32,7 +35,7 @@ La [spec complementaria del traspaso 22](traspasos/22/spec.md) distribuye las de
 
 **Documentos · lectura genérica con IA.** [Spec aprobada, pendiente de programar](formularios/documentos-lectura-generica/spec.md): la IA lee la planilla entera y el servidor solo verifica contra el original. Reemplaza KAN-774, KAN-775 y los totales en código de KAN-773.
 
-**Soporte · clave `soporte`.** Una etapa independiente después de N0–N12, antes de ARCA. [Spec](soporte/spec.md) · [36 tableros V3F y listas de la decisión 327](soporte/diseno-v3f.md#listas-compactas) · [H1–H9 y X1–X5](soporte/spec-parte-contratos-y-pruebas.md) · [Matriz y auditoría](soporte/spec-parte-matriz-y-auditoria.md) · [Plan S1–S7](soporte/plan.md). El [programa de entregas](../../scripts/arneses/README.md#programa-de-entregas) comprueba la dependencia de N12 y reconoce la spec y sus dos partes. En K0 comprobar los siete recorridos funcionales y la cobertura visual de V3F y LC3 según [H9](soporte/spec-parte-contratos-y-pruebas.md#h9--descubrimiento-del-plan--k0). Las 28 guías SO se conservan para comparar.
+**Soporte · clave `soporte`.** Una etapa independiente, antes de ARCA. Arranca con N0, el período de membresía, entregado, sin esperar el resto del Centro. [Spec](soporte/spec.md) · [36 tableros V3F y listas de la decisión 327](soporte/diseno-v3f.md#listas-compactas) · [H1–H9 y X1–X5](soporte/spec-parte-contratos-y-pruebas.md) · [Matriz y auditoría](soporte/spec-parte-matriz-y-auditoria.md) · [Plan S1–S7](soporte/plan.md). El [programa de entregas](../../scripts/arneses/README.md#programa-de-entregas) comprueba esa dependencia y reconoce la spec y todas sus partes. En K0 comprobar los siete recorridos funcionales y la cobertura visual de V3F y LC3 según [H9](soporte/spec-parte-contratos-y-pruebas.md#h9--descubrimiento-del-plan--k0). Las 28 guías SO se conservan para comparar.
 
 **Cómo se sabe qué falta.** `node scripts/arneses/arnes.mjs alinear-etapas --detectar` no gasta tokens y dice qué etapa no está lista: secciones que le faltan, tableros que no coinciden con el lienzo, y permisos, decisiones, enlaces y estados que no cierran. No reemplaza leer las specs de punta a punta: una contradicción de sentido no la ve ningún script.
 
@@ -65,7 +68,7 @@ Las etapas van en el orden de la decisión 78, y **el número es el orden**. Las
 - la [ADR 0082](../decisions/0082-decisiones-tecnicas-de-formularios.md), con las decisiones técnicas `C1`–`C14` y `T1`–`T27` que cita el código;
 - el [backlog](../backlog.md), con lo que espera a la prueba integral y a Meta real.
 
-[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) está programada y revisada desde el 26/12, según su [spec](formularios/etapas/26-carpetas/spec.md); falta la verificación de la etapa. La 191 queda en listas dependientes para los casos de ARCA de la 253. La preparación de [Módulos y suscripciones](modulos-y-suscripciones/spec.md) se coordina con E10 según el [orden aprobado](plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).
+[E26](formularios/hoja-de-ruta.md#e26--carpetas-de-formularios-y-catálogos-ab-cm1-a-cm6) (KAN-785, 231 y 265) está programada y revisada desde el 26/12, según su [spec](formularios/etapas/26-carpetas/spec.md); falta la verificación de la etapa. La 191 queda en listas dependientes para los casos de ARCA de la 253. [Módulos y suscripciones](modulos-y-suscripciones/spec.md) no espera la E10: va en cinco entregas y la primera es ver y pedir, sin cobrar.
 
 **En la columna «Tableros»** de una spec abierta, cada estado va con su etiqueta, y `alinear-etapas` la compara con el lienzo:
 - **Aprobados:** listos y al día.

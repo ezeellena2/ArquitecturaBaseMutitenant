@@ -145,6 +145,7 @@ internal static class InvitationCommand
         }, CommitPolicy.OnSuccess, ct);
 }
 
+/// <summary>El origen de los enlaces en el entorno aislado. Sin el emisor configurado no arranca, para no armar enlaces a otro lado.</summary>
 internal sealed class E2EPublicOrigin(IConfiguration configuration) : IPublicOrigin
 {
     public Uri Value { get; } = new(configuration["Authentication:Issuer"]

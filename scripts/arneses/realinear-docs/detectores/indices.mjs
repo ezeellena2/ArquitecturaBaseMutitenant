@@ -21,7 +21,8 @@ function planeada(texto, linea, cerradas) {
 /** Una fila cuyos enlaces apuntan todos a archivos que no existen y sin reemplazo: se borra. */
 function filaHuerfana(ctx, archivo, texto, fila) {
   if (!fila.enlaces.length || planeada(texto, fila.linea, ctx.etapasCerradas)) return null;
-  const faltan = fila.enlaces.every((e) => e.ruta && !ctx.archivos.existe(e.destino) && ctx.archivos.porNombre(posix.basename(e.destino)).length === 0);
+  // Lo que apunta al otro repo lo comprueba `referencias`, que sí lo mira.
+  const faltan = fila.enlaces.every((e) => e.ruta && !e.destino.startsWith('..') && !ctx.archivos.existe(e.destino) && ctx.archivos.porNombre(posix.basename(e.destino)).length === 0);
   if (!faltan) return null;
   const linea = texto.split(/\r?\n/)[fila.linea - 1];
   const rotos = fila.enlaces.map((e) => e.ruta).join(', ');

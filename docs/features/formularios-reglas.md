@@ -6,6 +6,17 @@ Lo que pasa después de una respuesta: las reglas y sus ejecuciones, la aprobaci
 
 ## Reglas, aprobaciones y comprobantes
 
+**Cómo se aprueba una respuesta:**
+
+```mermaid
+flowchart TD
+  A["Llega una respuesta que pide aprobación"] -->|"Nadie del rol puede decidir"| E["Queda por resolver, y se reintenta"]
+  A -->|"Hay quién"| B["Queda «Por aprobar»"]
+  B -->|"Aprueba"| C["Aprobada"]
+  B -->|"Rechaza"| D["Rechazada, con motivo si se pide"]
+  B -->|"Otro decidió antes"| X["409: vale la primera decisión"]
+```
+
 - Las reglas se guardan por revisión, aparte del diseño, y se aplican sin volver a publicar; una respuesta conserva la revisión con la que se creó. Los topes son de `FormRuleSet` y `FormPdfDesignPolicy`.
 - Las ejecuciones se guardan con la respuesta y las toma el turno de la organización (mensaje `ExecuteFormAction` en la cola `forms`, [ADR 0080](../decisions/0080-turno-por-organizacion-en-las-colas.md)); `FormActionSafetyNetParticipant` rescata turnos perdidos. Lo incierto se reconsulta y una acción trabada avisa.
 - Un rol sin personas que puedan decidir deja la acción `RoleWithoutMembers`, por resolver y con reintento; quien dejó el rol queda `NoLongerInRole` sin frenar a los demás.

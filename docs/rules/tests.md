@@ -2,6 +2,16 @@
 
 **Regla:** TDD donde hay lógica. Cada conducta con reglas propias tiene un test en el proyecto y la carpeta equivalentes; los DTO, la documentación y las delegaciones simples no necesitan un test que repita su implementación. Antes de subir, `node scripts/tocado.mjs` corre las que toca el cambio; cuándo corre cada suite lo dice la «Forma de trabajo» del [AGENTS.md raíz](../../AGENTS.md).
 
+**Cómo se elige qué prueba escribir:**
+
+```mermaid
+flowchart TD
+  A["Vas a cambiar algo"] -->|"No tiene lógica propia"| B["Usás la comprobación que corresponda"]
+  A -->|"Tiene lógica"| C["Elegís dónde: regla, servicio, ruta o arquitectura"]
+  C --> D["Escribís la prueba y la ves fallar"]
+  D --> E["Programás y la repetís hasta verla en verde"]
+```
+
 ## Cómo se hace
 **Al crear o modificar una regla**, revisá qué test fallaría si se incumple. Reutilizalo o completá la cobertura que falte. En el mismo cambio, creá o actualizá el arnés y sus pruebas para que actúe solo sobre lo tocado. En «Lo verifica» indicá qué se comprueba y qué requiere revisión manual.
 

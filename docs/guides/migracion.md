@@ -6,6 +6,17 @@ Para cambios de esquema, revisá la [ubicación de cada entidad](../rules/persis
 
 ## Crear una migración
 
+**Cómo se crea una migración:**
+
+```mermaid
+flowchart TD
+  A["Definís la entidad y su configuración"] --> B["Compilás y generás la migración"]
+  B --> C["Revisás la subida, la bajada y el SQL"]
+  C --> D["Comprobás que el modelo coincida con ella"]
+  D -->|"No coincide"| B
+  D -->|"Coincide"| E["Commiteás los tres archivos juntos"]
+```
+
 1. Definí la entidad y su `IEntityTypeConfiguration` en el esquema correcto. Una entidad `ITenantOwned` usa `tenant`, una `IPublishedByBusiness` usa `public_site` y una `IConsumerBusinessShared` usa `engagement`. Las tablas globales explícitas van en `platform` o `identity`.
 2. Compilá el backend. Instalá la herramienta una vez, en la versión de `Microsoft.EntityFrameworkCore.Design` que fija `Directory.Packages.props`: `dotnet tool install --global dotnet-ef --version <versión>`. No hace falta una cadena de conexión: `migrations add` no se conecta a la base.
 3. Desde la raíz del repo, generá la migración:
@@ -103,6 +114,16 @@ Una excepción nueva se anota acá y en `MigrationSqlTests`, con su motivo y el 
 ## Convivencia de versiones
 
 En cada despliegue, la migración corre antes que la imagen nueva, y la imagen vieja atiende contra el esquema nuevo hasta que la nueva pasa readiness. Al volver a la imagen anterior, la vieja lee lo que escribió la nueva. Lo que escribe la nueva lo tiene que poder leer y escribir la vieja. Se resuelve en dos despliegues: el primero deja que las dos versiones toleren el cambio, y el siguiente lo empieza a usar ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
+
+**Cómo se cambia una tabla con dos versiones conviviendo:**
+
+```mermaid
+flowchart TD
+  A["Primer despliegue: se agrega lo nuevo, sin borrar"] --> B["Corre la migración y la versión vieja sigue atendiendo"]
+  B --> C["La versión nueva queda lista y la reemplaza"]
+  C -->|"En el siguiente despliegue"| D["La aplicación empieza a usar el cambio"]
+  C -->|"En el siguiente despliegue"| E["Se borra lo viejo, si había reemplazo"]
+```
 
 - **Un CHECK nuevo sobre una tabla que ya existía va en el despliegue siguiente.** Rechazaría lo que guarda la versión vieja, que no conoce la columna nueva. En la misma migración solo va un CHECK sobre una tabla nueva o que mencione únicamente columnas nuevas.
 - **Una columna que pasa a aceptar nulos** se tolera primero: una versión que lee el nulo sin romper, y después la que lo escribe.

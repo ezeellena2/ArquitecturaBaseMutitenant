@@ -188,6 +188,18 @@ el sistema; hay que confirmar que alcanza al desarrollo y que este no lo esquiva
 
 ## Recorrido
 
+**Cómo se revisa la arquitectura de un desarrollo:**
+
+```mermaid
+flowchart TD
+  A["Se prepara una copia de cada commit"] --> B["Se arma la ficha del desarrollo"]
+  B --> C["Un revisor por bloque contesta los criterios"]
+  C --> D["Otro intenta refutar lo que no cumple o da dudas"]
+  D --> E["Un revisor lee el informe contra el código"]
+  E --> F["Se arma la matriz con los hallazgos"]
+  F --> G["Se registra y el usuario elige los arreglos"]
+```
+
 1. **Preparar.** Leer los `AGENTS.md` del desarrollo y su ficha en `docs/features`. Anotar el commit de cada repositorio y su
    `git status --short`: la revisión vale para esos commits. Los revisores leen una copia de cada commit (`git archive`
    extraído dentro de `.local/`), para no ver lo que otras sesiones tienen a medias; se borra al terminar.

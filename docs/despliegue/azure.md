@@ -4,6 +4,18 @@
 
 El objetivo es una sola imagen con la Api y el front en Azure Container Apps, con Cloudflare delante. El código no usa nada propio de Azure: mudarse a otra nube es escribir otros scripts y un adaptador de archivos.
 
+## Cómo va a quedar
+
+```mermaid
+flowchart TD
+  A["El navegador"] --> B["Cloudflare: dominio, certificado y filtro"]
+  B --> C["La Api y el front, en una sola imagen de Azure Container Apps"]
+  C --> D["En la misma nube: PostgreSQL, Redis, RabbitMQ y los archivos"]
+  C --> E["Afuera: Meta, el correo y la IA"]
+```
+
+**Por ejemplo:** para publicar una versión, primero un comando aparte cambia la base y después entra la Api nueva. La anterior sigue atendiendo mientras tanto, así que cada cambio de la base tiene que servirles a las dos.
+
 ## Lo decidido
 
 | Pieza | Decisión |

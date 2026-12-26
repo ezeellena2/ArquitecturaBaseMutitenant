@@ -14,7 +14,7 @@ const ETIQUETAS = /(Aprobados|A revisar|Se redibujan|Por dibujar):/g;
 
 /** Una spec que no entra en 4.000 palabras sigue en `spec-parte-<tema>.md`: es la misma etapa y se controla igual. */
 export const esParte = (archivo) => archivo.startsWith('docs/plans/') && archivo.includes('-parte-');
-export const esTablero = (nombre) => /^(?:M-)?(?:Plat-)?(?:FRM|WA|V\d+[A-Z]|LC\d+|MS|T22R?|NA|IA|NT|SO|E26|ARQ|AS)-[\w-]+$/.test(nombre);
+export const esTablero = (nombre) => /^(?:M-)?(?:Plat-)?(?:FRM|WA|V\d+[A-Z]|LC\d+|MS|T22R?|NA|IA|NT|SO|E26|ARQ|AS|JP\d+|MO)-[\w-]+$/.test(nombre);
 export const esCodigoDeAlla = (nombre) => /^[A-Z]{2,3}\d+(?:-[A-Z])?$/.test(nombre);
 
 /** «a, b y c». */
