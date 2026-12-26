@@ -19,7 +19,7 @@
 | qué se va a hacer en una etapa | de paso | `docs/plans/<área>/` | [etapa en paralelo](../guides/etapa-en-paralelo.md), 4.000 palabras como mucho |
 | la spec de una etapa | de paso | `spec.md` junto al plan | [plantilla](../plans/plantilla.md), 4.000 palabras como mucho |
 | material para escribir otra cosa | de paso | `docs/plans/<área>/` | libre, con su condición de salida |
-| lo que una revisión dejó para después | de paso | `docs/backlog.md` | una sección por origen |
+| lo que una revisión dejó para después | de paso | [`docs/backlog.md`](../backlog.md) | en la sección de su área: primero lo que notaría una persona, después la causa y el archivo. Quien lo resuelve lo borra en el mismo PR |
 
 2. **Un documento de paso** lleva debajo del título `**Estado:** <palabra> · <detalle>`. Hay cuatro palabras: `pendiente`, `en curso`, `cerrado` e `insumo`, que además dice `se retira cuando …`.
 3. **Planes y specs.** Buscá el [área](../plans/README.md) y enlazá el trabajo desde su índice. En la raíz solo van el índice, la hoja de ruta y la plantilla. Para una serie usá `etapas/<clave>/plan.md` y `spec.md` en la misma carpeta. Conservá la clave de tarea y la fecha en el documento. Si varias áreas usan un contrato, enlazá una sola fuente. Apuntá a 4.000 palabras por archivo. El detector de formato admite hasta 4.500 en los planes de etapa y las specs abiertas. Si hace falta dividir una spec, continuá en `spec-parte-<tema>.md` con secciones enteras y su numeración. La principal indica qué contiene cada parte.
