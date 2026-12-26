@@ -6,9 +6,10 @@ ordenArea: 5
 orden: 0
 icon: "compass"
 iconoArea: "sparkles"
+keywords: ["IA", "inteligencia artificial", "qué le puedo pedir", "pedirle por WhatsApp", "la IA cambia cosas sola"]
 ---
 
-El **Asistente** es un chat con IA que está en tu **Inicio**. Trabaja en el acceso desde el que lo abriste (como persona, en una organización o en Plataforma) y **lee solo lo que vos podés ver**: usa tus permisos, los módulos que tiene prendidos tu organización y su configuración. No guarda nada por su cuenta: si algo se tiene que cambiar, lo confirmás vos en la pantalla de siempre.
+El **Asistente** es un chat con IA que está en tu **Inicio**. Trabaja en el perfil desde el que lo abriste (como persona, en una organización o en Plataforma) y **lee solo lo que vos podés ver**: usa tus permisos, los módulos que tiene prendidos tu organización y su configuración. No guarda nada por su cuenta: lo que prepara lo confirmás vos.
 
 <Frame caption="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación.">
   <img src="/manual/asistente/img/index.jpg" alt="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación." />
@@ -21,7 +22,7 @@ El **Asistente** es un chat con IA que está en tu **Inicio**. Trabaja en el acc
 flowchart TD
   A["Preguntá"] --> B["Lee con tus permisos"]
   B --> C["Responde en el chat"]
-  B --> D["Prepara una propuesta que confirmás vos"]
+  B --> D["Prepara un formulario o un catálogo que confirmás vos"]
   B --> E["Arma un reporte para descargar"]
 ```
 
@@ -33,7 +34,7 @@ flowchart TD
     Consulta los datos de tu organización que vos podés ver y te responde en la conversación.
   </Step>
   <Step title="Revisá lo que preparó">
-    Si pediste un cambio, te deja una propuesta que confirmás en la pantalla de siempre: [revisar una propuesta](/manual/asistente/acciones). Si pediste contar o agrupar datos, te arma un reporte que podés descargar: [pedir un reporte](/manual/asistente/reportes).
+    Si pediste un formulario o un catálogo, te lo muestra en una tarjeta y lo creás vos con un botón: [pedírselo al Asistente](/manual/formularios/publicar#pedírselo-al-asistente). Si pediste contar o agrupar datos, te arma un reporte que podés descargar: [pedir un reporte](/manual/asistente/reportes).
   </Step>
   <Step title="Volvé cuando quieras">
     Las conversaciones quedan en **Conversaciones**: podés guardarlas, renombrarlas, exportarlas o borrarlas. [Tus conversaciones](/manual/asistente/conversaciones).
@@ -45,18 +46,36 @@ flowchart TD
 | Pedido de ejemplo | Qué hace | Dónde se sigue |
 |---|---|---|
 | «Mostrame las invitaciones pendientes» | Lee y responde en el chat. | [Hacer una consulta](/manual/asistente/preguntar) |
-| «Prepará una invitación para esta persona» | Prepara una propuesta que confirmás vos. | [Revisar una propuesta](/manual/asistente/acciones) |
+| «Armame un formulario para los pedidos» | Prepara el borrador. Lo revisás y lo publicás vos. | [Crear y publicar](/manual/formularios/publicar#pedírselo-al-asistente) |
 | «Contá los miembros por estado» | Arma un reporte con descarga en Excel o CSV. | [Pedir un reporte](/manual/asistente/reportes) |
 
-Las propuestas y los reportes están disponibles **como empresa**, dentro de una organización.
+Los formularios y los reportes se piden **como empresa**, dentro de una organización. **Como persona** contesta sobre tu cuenta, tus organizaciones y tus conversaciones. **En Plataforma**, sobre organizaciones, cuentas, recuperaciones, seguridad y uso de la IA.
+
+Invitar a alguien, cambiarle los roles o anular una respuesta **todavía no se le puede pedir**: se hace en su pantalla. Cuando la plataforma lo habilite, va a funcionar así: [Propuestas y cambios](/manual/asistente/acciones).
+
+## Desde dónde podés pedirlo
+
+Todo se hace en su pantalla, con tus permisos. Algunas cosas, además, se pueden pedir escribiendo o hablando. Esto es lo que anda hoy; por los demás lados, todavía no:
+
+| Querés… | También desde |
+|---|---|
+| preguntar por personas, roles, formularios o respuestas | el Asistente y Claude |
+| un reporte con totales | el Asistente y Claude |
+| armar un formulario o un catálogo | el Asistente y WhatsApp |
+| completar un formulario | WhatsApp |
+| invitar, cambiar un rol u otro cambio | Claude |
+
+- **En el Asistente,** el reporte se descarga y el formulario lo creás vos con un botón.
+- **Por WhatsApp,** un formulario lo completa [quien lo recibe](/manual/formularios/por-whatsapp). Armar uno nuevo es para empleados con su número vinculado. Qué más se puede pedir está en [este cuadro](/manual/whatsapp/index#qué-se-le-puede-pedir-por-whatsapp).
+- **Desde Claude u otro programa,** alguien de tu organización crea antes una [integración](/manual/organizacion/integraciones). Ve y cambia solo lo que permiten los roles que le den. Lo que cambia se guarda en el momento y queda en la auditoría: [qué cambios puede hacer](/manual/organizacion/conectar-un-cliente-mcp#qué-herramientas-expone).
 
 ## Todas las tareas
 
 <Columns cols={3}>
-  <Card title="Propuestas y cambios" icon="wand" color="#C026D3" href="/manual/asistente/acciones">Comprobá el destino de una acción y verificá el efecto en la pantalla de origen.</Card>
+  <Card title="Propuestas y cambios" icon="wand" color="#C026D3" href="/manual/asistente/acciones">Cómo va a preparar un cambio para que lo confirmes vos. Todavía no está prendido.</Card>
   <Card title="Reportes y descargas" icon="chart-column" color="#C026D3" href="/manual/asistente/reportes">Verificá agrupaciones, filtros y permisos antes de interpretar los totales.</Card>
   <Card title="Hacer una consulta" icon="message-square" color="#C026D3" href="/manual/asistente/preguntar">Escribí una consulta, adjuntá archivos, detené una respuesta y entendé la espera.</Card>
-  <Card title="Tus conversaciones" icon="history" color="#C026D3" href="/manual/asistente/conversaciones">Encontrá una conversación, guardala para que no venza, exportala en Markdown o PDF, o borrala.</Card>
+  <Card title="Tus conversaciones" icon="history" color="#C026D3" href="/manual/asistente/conversaciones">Encontrá una conversación, guardala para que no venza, descargala o borrala.</Card>
   <Card title="Topes y uso" icon="gauge" color="#C026D3" href="/manual/asistente/topes-y-uso">Cuántas consultas te quedan, qué pasa al llegar al tope y cómo ver el gasto de la organización.</Card>
   <Card title="Configurar" icon="settings" color="#C026D3" href="/manual/asistente/configurar">Elegí qué clave paga las consultas de tu organización, el modelo y los topes; y, en Plataforma, los valores para todas.</Card>
 </Columns>
@@ -69,7 +88,9 @@ Cada persona tiene un cupo de consultas por día y la organización tiene un top
 
 <AccordionGroup>
   <Accordion title="¿El Asistente puede cambiar datos solo?">
-    No. Prepara la propuesta y vos la confirmás en la pantalla de siempre, con las mismas reglas que si lo hicieras a mano.
+    No. Lo que prepara lo confirmás vos, con las mismas reglas que si lo hicieras a mano.
+
+    Dos cosas sí pasan solas, si tu organización las prende: un [asistente de WhatsApp](/manual/whatsapp/asistentes) contesta chats, y un formulario con **Cargar solo si es seguro** guarda lo que leyó de un [documento](/manual/formularios/documentos). Y lo que se pide desde Claude u otro programa se guarda en el momento.
   </Accordion>
   <Accordion title="¿Dos personas ven lo mismo?">
     No necesariamente. Cada una ve lo que le permiten sus roles. La misma pregunta puede dar datos distintos a dos cuentas.
@@ -87,5 +108,5 @@ Usá una cuenta de consulta y otra con permisos de gestión en la misma organiza
 
 <CardGroup cols={2}>
   <Card title="Hacer una consulta" href="/manual/asistente/preguntar">El chat, los adjuntos y la espera.</Card>
-  <Card title="Conectar un sistema externo" href="/manual/organizacion/integraciones">Para que otro sistema use los mismos datos por MCP.</Card>
+  <Card title="Conectar Claude u otro programa" href="/manual/organizacion/conectar-un-cliente-mcp">Para preguntarle por los datos de tu organización.</Card>
 </CardGroup>

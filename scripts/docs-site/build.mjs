@@ -292,7 +292,9 @@ export function build(outDir) {
     icons: { library: 'lucide' },
     navigation: {
       tabs: [
-        { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] }, ...manual] },
+        // Quien usa el producto busca con sus palabras: el manual sale antes que la documentación técnica; los recorridos de QA, no.
+        { tab: 'Cómo funciona', groups: [{ group: 'Inicio', pages: ['index'] },
+          ...manual.map(group => (group.pages[0].startsWith(`${manualDir}/pruebas/`) ? group : { ...group, boost: 2 }))] },
         ...sections.map(({ tab, groups }) => ({ tab, groups: groups.flatMap(g => g.byIndex
           ? [{ group: g.group, pages: [`${g.dir}/index`] }, ...indexGroups(g.dir)]
           : [{ group: g.group, pages: pagesOf(g) }]) })),
