@@ -36,8 +36,7 @@ internal sealed class AssistantToolDataBuilder(IOrganizationUserReader users, Ti
     internal async Task<Result<AssistantToolData>> BuildAsync(string key, CapabilityData data, CancellationToken ct) => data switch
     {
         AssistantToolData tool => tool,
-        { AssistantProjection: { } projection } => new AssistantCapabilityProjectionToolData(projection.Data)
-        { SubjectUserIds = projection.SubjectUserIds },
+        { AssistantProjection: { } projection } => new AssistantCapabilityProjectionToolData(projection.Data, projection.SubjectUserIds),
         _ => key switch
         {
             OrganizationUserReadSource.Users or OrganizationUserReadSource.FindPerson or RoleReadSource.Members =>
