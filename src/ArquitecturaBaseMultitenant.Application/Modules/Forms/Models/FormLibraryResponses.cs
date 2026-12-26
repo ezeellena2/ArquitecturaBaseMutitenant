@@ -65,4 +65,8 @@ public sealed record FormLibraryDetailResponse(Guid Id, int VersionNumber, strin
     public FormReadingResponse? Reading { get; init; }
 }
 
-public sealed record FormTemplateUseProposalResponse(string Name, string Prefix);
+public sealed record FormTemplateUseProposalResponse(string Name, string Prefix)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormTemplateSystemFolderResponse? SystemFolder { get; init; }
+}

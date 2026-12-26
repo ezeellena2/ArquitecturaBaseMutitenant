@@ -8,6 +8,12 @@ public static class FormDefinitionErrors
     public const string NotFoundCode = "Forms.Definition.NotFound";
     public static readonly Error NotFound = Error.NotFound(NotFoundCode, "We couldn't find the form.");
 
+    public const string MissingFormIdsKey = "formIds";
+    /// <summary>El mismo 404 para un pedido que nombra varios, con los que faltan: la pantalla los saca de lo elegido sin buscarlos de a uno.</summary>
+    public static Error NotFoundAmong(IEnumerable<Guid> missingFormIds) =>
+        Error.NotFound(NotFoundCode, NotFound.Description,
+            new Dictionary<string, object?> { [MissingFormIdsKey] = missingFormIds.ToArray() });
+
     public const string PrefixTakenCode = "Forms.Definition.PrefixTaken";
     public static readonly Error PrefixTaken = Field(PrefixTakenCode, "Another form already uses this prefix.", "prefix", ErrorType.Conflict);
 

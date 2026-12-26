@@ -2,16 +2,22 @@
 
 _Fecha de origen · 2026-12-20_
 
-**Estado:** pendiente · Parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
+**Estado:** pendiente · La limpieza y el horario están hechos desde el 26/12/2026. Queda lo del panel, parte de JP4 del [plan de tareas de Plataforma](plan.md#jobs). La forma de trabajo, el contrato JP2, el front y las pruebas comunes están en el plan.
 
-**Decisión aprobada, pendiente de implementación.** Mantener `assistant.snapshot-retention` en Hangfire para limpiar por lotes. Pasar de los minutos 07, 22, 37 y 52 a una ejecución por hora, [configurable desde Plataforma con simulación de impacto](../../despliegue/10-contrato/plan.md#copias-temporales-del-asistente-y-simulador-de-impacto). Sin mensajes por copia ni consultas adicionales de recuperación. Intervalo de 1 a 24 horas enteras, una hora inicial. Permitir apagar con advertencia de acumulación, reactivar y ejecutar manualmente con confirmación. Ningún modo amplía las 24 horas de lectura.
+**Decisión aprobada.** `assistant.snapshot-retention` corre en Hangfire **una vez por hora**, al minuto 07. Sin mensajes por copia ni consultas adicionales de recuperación. Queda que sea [configurable desde Plataforma con simulación de impacto](../../despliegue/10-contrato/plan.md#copias-temporales-del-asistente-y-simulador-de-impacto). Intervalo de 1 a 24 horas enteras, una hora inicial. Permitir apagar con advertencia de acumulación, reactivar y ejecutar manualmente con confirmación. Ningún modo amplía las 24 horas de lectura.
 
-## Orden de implementación
+## Cómo limpia
 
-1. **J20.1 · Drenaje.** Al desplegar, medir el atraso acumulado de resultados de documentos vencidos y comprobar que las pasadas lo drenan.
-2. **J20.2 · Una transacción por ámbito y página.** En `AssistantSnapshotRetentionJob` mantener el corte UTC fijo, el cursor por vencimiento e ID y el presupuesto de `CleanupDrain`. Agrupar cada página de hasta 100 por `ScopeTenantId`. Abrir el ámbito antes de la unidad de trabajo, con Plataforma aparte. En el servicio y repositorio reservar índices y operaciones en orden estable con `FOR UPDATE SKIP LOCKED`. Revalidar pertenencia, existencia y vencimiento al escribir. Vaciar por conjunto los campos de `RemoveContent` sin cargar contenido privado. Conservar el vínculo técnico que impide volver a ejecutar o cobrar el mismo pedido. Eliminar solo índices resueltos o comprobados como huérfanos. Preservar las reglas propias de baja de cuenta.
-3. **J20.3 · Recuperación por grupo.** Al agrupar, una fila ocupada conserva su índice y un fallo revierte solo el grupo afectado. Las demás organizaciones siguen y el resultado queda como parcial. Conservar la exclusión entre réplicas.
-4. **J20.4 · Calendario.** Aplicar JP3 antes de activar el horario nuevo. Probar que otra versión no lo sobrescribe al arrancar o detenerse. Mantener la limpieza mientras el módulo esté instalado, aunque esté deshabilitado. Mover el horario cambia solo la demora del borrado físico, nunca la vigencia lógica. Con la frecuencia inicial, el borrado físico puede demorar casi otra hora y más ante fallos. Mantener independientes las [conversaciones y los archivos del job 19](job-19-retencion-del-asistente.md).
+1. **Mira de una vez hasta 50.000 copias vencidas.** Son ids y fechas, con un corte fijo y un cursor por vencimiento. Vencen mezcladas entre organizaciones y cada una necesita su propia transacción: de a 100, casi no se juntaban.
+2. **Vacía por organización, hasta 100 en cada transacción,** con Plataforma aparte. Reserva los índices y las operaciones con `FOR UPDATE SKIP LOCKED`, vuelve a comprobar dueño y vencimiento, y vacía los campos de `RemoveContent` sin leer el contenido. Conserva el vínculo que impide repetir o cobrar otra vez el pedido.
+3. **Lo ocupado espera la vuelta siguiente** con su índice. Un documento ocupado revierte su lote, que se repite de a una copia: solo esa espera. Las demás organizaciones siguen.
+4. **Los cinco minutos se miran entre lotes.** Lo que no entra queda para la hora siguiente y la vuelta se informa como parcial. Una vuelta limpia unas trece veces lo que vence en una hora con diez mil personas y cuarenta consultas por día (`CleanupCapacityTests`, medido el 26/12/2026).
+
+## Queda para el panel
+
+- Medir al desplegar el atraso acumulado de resultados de documentos vencidos y comprobar que las pasadas lo drenan.
+- Con JP3, que otra versión no sobrescriba el horario elegido al arrancar o detenerse.
+- Mantener la limpieza mientras el módulo esté instalado, aunque esté deshabilitado. Mover el horario cambia solo la demora del borrado físico, nunca la vigencia. Mantener independientes las [conversaciones y los archivos del job 19](job-19-retencion-del-asistente.md).
 
 ## Evidencia contra repeticiones
 
@@ -23,4 +29,4 @@ Probar intervalos de 1, 5 y 24 horas, rechazar 0, 25 y fracciones. Cruzar median
 
 Ampliar `AssistantSnapshotRetentionTests`, `AssistantSnapshotReplayRetentionTests`, `AssistantSnapshotConcurrentDeletionTests` y `ScheduledJobClusterTests`. Probar el instante exacto del vencimiento, copias vigentes, bajas simultáneas, Personal, dos organizaciones, Plataforma, dos réplicas, índices inconsistentes y reversión a una versión compatible. Bloquear un documento y comprobar que otra organización termina, que se informa el fallo y que la siguiente pasada recupera el grupo sin duplicar efectos. Comparar simulación y ejecución al mismo corte. Probar cambios de horario, permisos y conflicto de revisión.
 
-Antes del cambio de frecuencia medir la capacidad tras una hora omitida. El ensayo local del 2026-12-20 fue un prototipo fuera del job, sin `CleanupDrain`, registro ni aislamiento de fallos. Con 1.000 copias de una sola organización pasó de 1.000 a 10 transacciones y de 12.033 a 113 operaciones SQL. Con 100 copias repartidas en 100 organizaciones, las transacciones siguieron en 100 y el tiempo bajó menos del 10 %, porque la seguridad por filas exige una transacción por ámbito. El volumen escrito fue similar en todos los casos. Su caso de documentos no medía el mismo trabajo. Volver a medir por el punto real (`RunOnceAsync` con su bloqueo), comparando el job actual contra el procesamiento por lotes con 1, 10 y 100 organizaciones. Usar vencimientos intercalados, mezcla de operaciones, documentos, Plataforma y Personal, tamaños reales con TOAST, base sin calentar y al menos cinco repeticiones con mediana y p95. Separar operaciones SQL por tipo, transacciones confirmadas y revertidas, tiempo de la base y total, volumen escrito y tuplas muertas. En reposo comprobar una búsqueda por pasada: 3 operaciones por pasada, de 288 a 72 por día con el horario inicial. Separar los costos internos de Hangfire. Retirar el recorrido individual de esta limpieza tras demostrar equivalencia y recuperación.
+Al cambiar la forma de limpiar, volver a medir con `CleanupCapacityTests`, que siembra copias con tamaño real repartidas entre mil organizaciones y corre el trabajo entero con el rol de la app.

@@ -101,8 +101,18 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
     private bool Matches(ReadCapability capability) =>
         capability.Requires?.Invoke() != false && (capability.Access is null || capability.Access == caller.Access);
 
-    private async Task<bool> IsAllowedAsync(ReadCapability capability, Guid? companyId, CancellationToken ct) =>
-        Matches(capability) && await caller.CanInvokeAsync(capability.Access, capability.Permissions, capability.Module, companyId, ct);
+    private async Task<bool> IsAllowedAsync(ReadCapability capability, Guid? companyId, CancellationToken ct)
+    {
+        if (!Matches(capability)
+            || !await caller.CanInvokeAsync(capability.Access, capability.Permissions, capability.Module, companyId, ct))
+            return false;
+
+        if (capability.AnyOfPermissions is not { Count: > 0 } anyOf) return true;
+        foreach (var permission in anyOf)
+            if (await caller.CanInvokeAsync(capability.Access, [permission], capability.Module, companyId, ct))
+                return true;
+        return false;
+    }
 
     private static IReadCapabilitySource SourceOf(IEnumerable<IReadCapabilitySource> sources, ReadCapability capability) =>
         sources.SingleOrDefault(source => source.Capabilities.Any(item => item.Key == capability.Key && item.Version == capability.Version))

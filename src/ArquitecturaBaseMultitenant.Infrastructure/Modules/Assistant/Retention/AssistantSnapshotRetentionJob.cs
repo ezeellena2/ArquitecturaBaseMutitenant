@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,52 +11,94 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention
 
 /// <summary>Installed module maintenance continues with emergency, personal and organization feature gates disabled (KAN-414, ADR 0076 §5).</summary>
 internal sealed partial class AssistantSnapshotRetentionJob(
-    IServiceScopeFactory scopes,
     TenantJobRunner jobs,
     TimeProvider clock,
     ILogger<AssistantSnapshotRetentionJob> logger) : IScheduledJob
 {
     public static string Id => "assistant.snapshot-retention";
 
-    public static string Cron => "7,22,37,52 * * * *";
+    public static string Cron => "7 * * * *";
+
+    /// <summary>
+    /// Cuántas copias se miran de una vez: lo que vence en una hora intensa. Vencen mezcladas entre organizaciones, así que cuantas
+    /// más se miran, más se juntan en la transacción de cada una. Son ids y fechas, unos pocos megas.
+    /// </summary>
+    private const int PageSize = 50_000;
+
+    /// <summary>Cuántas de una misma organización se vacían en una transacción.</summary>
+    private const int BatchSize = 100;
 
     public async Task RunAsync(CancellationToken ct) => await RunOnceAsync(ct);
 
-    internal async Task<int> RunOnceAsync(CancellationToken ct)
+    internal async Task<int> RunOnceAsync(CancellationToken ct, int pageSize = PageSize)
     {
         // A fixed cutoff makes the pass finite. Cursor advancement also skips busy rows so the oldest locked
         // page cannot starve the rest; every later pass starts at the beginning and retries those rows.
         var cutoffUtc = clock.GetUtcNow().UtcDateTime;
         AssistantSnapshotRetentionCandidate? after = null;
+        var lastPage = false;
+        var batches = new Queue<AssistantSnapshotRetentionCandidate[]>();
         var progress = new AssistantRetentionProgress(logger, Id);
-        CleanupLane page = async token =>
+        CleanupLane next = async token =>
         {
-            IReadOnlyList<AssistantSnapshotRetentionCandidate> candidates;
-            await using (var readScope = scopes.CreateAsyncScope())
+            if (batches.Count == 0)
             {
-                candidates = await readScope.ServiceProvider.GetRequiredService<IAssistantSnapshotRetentionRepository>()
-                    .ListExpiredAsync(cutoffUtc, token, after);
+                var page = await jobs.RunInScopeAsync(null, (services, c) => services.GetRequiredService<IAssistantSnapshotRetentionRepository>()
+                    .ListExpiredAsync(cutoffUtc, pageSize, c, after), token);
+                if (page.Count == 0) return false;
+                lastPage = page.Count < pageSize;
+                after = page[^1];
+                foreach (var batch in page.GroupBy(candidate => candidate.ScopeTenantId).SelectMany(scope => scope.Chunk(BatchSize)))
+                    batches.Enqueue(batch);
             }
 
-            foreach (var candidate in candidates)
-            {
-                var result = await progress.TryAsync(() => jobs.RunInScopeAsync(candidate.ScopeTenantId, (services, ct) =>
-                    services.GetRequiredService<IAssistantSnapshotRetentionService>().PurgeExpiredAsync(candidate, ct), token), token);
-                if (result is null) continue;
-                if (result.Value == 0) progress.Skipped++;
-                else progress.Cleared += result.Value;
-            }
-
-            if (candidates.Count < 100) return false;
-            after = candidates[^1];
-            return true;
+            await PurgeAsync(batches.Dequeue(), progress, token);
+            return batches.Count > 0 || !lastPage;
         };
-        progress.Completed = await CleanupDrain.RunAsync(clock, [page], ct);
+        progress.Completed = await CleanupDrain.RunAsync(clock, [next], ct);
 
         if (progress.Cleared != 0) LogCleared(logger, progress.Cleared);
         return progress.Finish();
     }
 
+    private async Task PurgeAsync(AssistantSnapshotRetentionCandidate[] batch, AssistantRetentionProgress progress, CancellationToken ct)
+    {
+        if (batch.Length > 1 && await TryTogetherAsync(batch, progress, ct)) return;
+
+        // Una ocupada o dañada revirtió el lote. De a una, las demás salen igual y solo esa espera la pasada siguiente.
+        foreach (var candidate in batch)
+            if (await progress.TryAsync(() => PurgeInScopeAsync([candidate], ct), ct) is { } result) Count(progress, result.Value, 1);
+    }
+
+    private async Task<bool> TryTogetherAsync(AssistantSnapshotRetentionCandidate[] batch, AssistantRetentionProgress progress, CancellationToken ct)
+    {
+        try
+        {
+            var result = await PurgeInScopeAsync(batch, ct);
+            if (result.IsFailure) return false;
+            Count(progress, result.Value, batch.Length);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LogSplit(logger, batch.Length, exception.GetType().Name);
+            return false;
+        }
+    }
+
+    private Task<Result<int>> PurgeInScopeAsync(AssistantSnapshotRetentionCandidate[] batch, CancellationToken ct) =>
+        jobs.RunInScopeAsync(batch[0].ScopeTenantId, (services, token) => services.GetRequiredService<IAssistantSnapshotRetentionService>()
+            .PurgeExpiredAsync([.. batch.Select(candidate => candidate.OperationId)], token), ct);
+
+    private static void Count(AssistantRetentionProgress progress, int cleared, int attempted)
+    {
+        progress.Cleared += cleared;
+        progress.Skipped += attempted - cleared;
+    }
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Assistant retention cleared {Count} expired snapshots")]
     private static partial void LogCleared(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Assistant retention split a batch of {Count} snapshots after {ExceptionType}")]
+    private static partial void LogSplit(ILogger logger, int count, string exceptionType);
 }

@@ -219,7 +219,7 @@ internal sealed partial class FormsContractContributor
             if (path == DocumentPath + "/form-drafts")
             {
                 Add(400, "Forms.Proposal.Invalid");
-                Add(403, "Forms.Template.CatalogPermissionRequired");
+                AddTemplateCopyErrors(errors);
                 Add(404, "Forms.Template.NotFound");
             }
         }

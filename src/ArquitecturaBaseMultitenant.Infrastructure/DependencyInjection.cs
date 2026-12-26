@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Notifications;
@@ -106,8 +107,7 @@ public static class DependencyInjection
         services.AddEmail(configuration, environment);
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);
-        services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
-        services.AddScoped<StartupRecoveryCoordinator>();
+        AddStartupRecovery(services);
         AddCoreScheduledJobs(services);
         // El borrado de archivos liberados espera al almacén externo: va en su cola, fuera de work (KAN-698).
         services.AddQueuedMessageListener(Application.Models.Messaging.CoreQueueNames.Files, maxParallelMessages: 2);
@@ -149,6 +149,14 @@ public static class DependencyInjection
         }
 
         return services;
+    }
+
+    // Lo que cada copia retoma al arrancar. Un módulo suma el suyo.
+    private static void AddStartupRecovery(IServiceCollection services)
+    {
+        services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, Files.StoredFileSafetyNetParticipant>();
+        services.AddScoped<StartupRecoveryCoordinator>();
     }
 
     // Los trabajos programados del núcleo que borran o vencen datos (cada uno corre una vez entre copias).
@@ -217,7 +225,7 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>Versiones apagadas de los puertos neutrales usados en un turno de canal.</summary>
+    /// <summary>Versiones apagadas de los puertos neutrales usados en un turno de canal y de la ayuda.</summary>
     public static IServiceCollection AddConversationPorts(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -227,6 +235,7 @@ public static class DependencyInjection
         services.TryAddScoped<IConversationAgentReader, DisabledConversationAgent>();
         services.TryAddScoped<IConversationAgentSettings, DisabledConversationAgent>();
         services.TryAddScoped<ISpeechTranscriber, DisabledSpeechTranscriber>();
+        services.TryAddScoped<IHelpArticleReader, DisabledHelpArticleReader>();
         return services;
     }
 }

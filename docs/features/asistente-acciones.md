@@ -7,7 +7,7 @@ Lo que el chat del Inicio puede leer, las propuestas de crear, editar y eliminar
 ## Lecturas y reportes
 
 - **Las lecturas** salen del catálogo de capacidades ([Reportes](reportes.md#catálogo-de-capacidades)): cada `ReadSource` de área declara las suyas y `AssistantToolCatalog` arma una herramienta por lectura, todas con la misma clase adaptadora (`AssistantCapabilityTool`). `CapabilityInvoker` autoriza antes y después de leer, en una transacción de solo lectura. El módulo aporta `help_article` y las lecturas de uso e interacciones; WhatsApp aporta su fuente de interacciones de personas (`WhatsAppConsumerInteractionSource`).
-- **Un rechazo vuelve como dato:** un error de validación o de algo que no existe, con quien pregunta todavía autorizado, vuelve al modelo como `{code, outcome: "rejected"}` y el turno sigue; perder el acceso, el permiso o el turno lo corta.
+- **Un rechazo vuelve como dato:** un error de validación o de algo que no existe, con quien pregunta todavía autorizado, vuelve al modelo como `{code, outcome: "rejected"}`, con `errors` y el motivo de cada argumento si el problema está en uno, y el turno sigue; perder el acceso, el permiso o el turno lo corta.
 - **Los reportes:** la lista precargada `report_datasets`, la herramienta `report` (uno por turno, `Assistant.Report.OnePerTurn`), la tarjeta y la descarga están en [Reportes](reportes.md).
 
 ## Acciones: crear, editar y eliminar

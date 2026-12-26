@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 internal sealed class AssistantSnapshotRetentionRepository(ApplicationDbContext db, ITenantContext tenant)
     : IAssistantSnapshotRetentionRepository
 {
-    public async Task<IReadOnlyList<AssistantSnapshotRetentionCandidate>> ListExpiredAsync(DateTime nowUtc, CancellationToken ct,
+    public async Task<IReadOnlyList<AssistantSnapshotRetentionCandidate>> ListExpiredAsync(DateTime nowUtc, int limit, CancellationToken ct,
         AssistantSnapshotRetentionCandidate? after = null)
     {
         if (after is { IndexId: var indexId } && indexId == Guid.Empty)
@@ -22,54 +22,68 @@ internal sealed class AssistantSnapshotRetentionRepository(ApplicationDbContext 
                 WHERE ("ExpiresAtUtc", "Id") > ({after.ExpiresAtUtc}, {after.IndexId})
                 """).AsNoTracking();
         return await query.Where(row => row.ExpiresAtUtc <= nowUtc)
-            .OrderBy(row => row.ExpiresAtUtc).ThenBy(row => row.Id).Take(100)
+            .OrderBy(row => row.ExpiresAtUtc).ThenBy(row => row.Id).Take(limit)
             .Select(row => new AssistantSnapshotRetentionCandidate(row.OperationId, row.ScopeTenantId)
             { IndexId = row.Id, ExpiresAtUtc = row.ExpiresAtUtc }).ToArrayAsync(ct);
     }
 
-    public async Task<AssistantSnapshotCleanupRow> LockExpiredAsync(AssistantSnapshotRetentionCandidate candidate, DateTime nowUtc, CancellationToken ct)
+    public async Task<int> PurgeExpiredAsync(IReadOnlyCollection<Guid> operationIds, DateTime nowUtc, CancellationToken ct)
     {
         db.RequireTransaction();
-        if (tenant.TenantId != candidate.ScopeTenantId) throw new InvalidOperationException("Retention requires the candidate's tenant scope before the transaction.");
-        var indices = await db.Set<AssistantSnapshotRetentionIndex>().FromSqlInterpolated($"""
-            SELECT * FROM platform."AssistantSnapshotRetentionIndices"
-            WHERE "OperationId" = {candidate.OperationId} AND "ScopeTenantId" IS NOT DISTINCT FROM {candidate.ScopeTenantId}
-              AND "ExpiresAtUtc" <= {nowUtc} FOR UPDATE SKIP LOCKED
+        Guid[] requested = [.. operationIds];
+        // Primero los índices y después el contenido, como todo lo que lo cambia.
+        var ids = await db.Database.SqlQuery<Guid>($"""
+            SELECT "OperationId" AS "Value" FROM platform."AssistantSnapshotRetentionIndices"
+            WHERE "OperationId" = ANY({requested}) AND "ScopeTenantId" IS NOT DISTINCT FROM {tenant.TenantId} AND "ExpiresAtUtc" <= {nowUtc}
+            ORDER BY "OperationId" FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);
-        if (indices.Length == 0) return new(false, null);
-        if (candidate.ScopeTenantId is { } tenantId)
-        {
-            var rows = await db.Set<AssistantDurableOperation>().FromSqlInterpolated($"""
-                SELECT *, xmin FROM tenant."AssistantDurableOperations"
-                WHERE "Id" = {candidate.OperationId} AND "TenantId" = {tenantId} FOR UPDATE SKIP LOCKED
-                """).ToArrayAsync(ct);
-            var busy = rows.Length == 0 && await db.Set<AssistantDurableOperation>().AsNoTracking()
-                .AnyAsync(row => row.Id == candidate.OperationId && row.TenantId == tenantId, ct);
-            if (!busy && rows.Length == 0)
-            {
-                // The index serializes cleanup. Documents are immutable and mt_app has no UPDATE grant.
-                // A busy document can only roll back this candidate, including its index.
-                var deleted = await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    SET LOCAL lock_timeout = '250ms';
-                    DELETE FROM tenant."AssistantDocumentWorkResults"
-                    WHERE "Id" = {candidate.OperationId} AND "TenantId" = {tenantId} AND "ExpiresAtUtc" <= {nowUtc}
-                    """, ct);
-                if (deleted == 0 && await db.Set<AssistantDocumentWorkResult>().AsNoTracking()
-                    .AnyAsync(row => row.Id == candidate.OperationId && row.TenantId == tenantId, ct))
-                    return new(false, null);
-            }
-            return new(!busy, rows.FirstOrDefault());
-        }
-        else
-        {
-            var rows = await db.Set<PlatformAssistantDurableOperation>().FromSqlInterpolated($"""
-                SELECT *, xmin FROM platform."PlatformAssistantDurableOperations"
-                WHERE "Id" = {candidate.OperationId} FOR UPDATE SKIP LOCKED
-                """).ToArrayAsync(ct);
-            var busy = rows.Length == 0 && await db.Set<PlatformAssistantDurableOperation>().AsNoTracking()
-                .AnyAsync(row => row.Id == candidate.OperationId, ct);
-            return new(!busy, rows.FirstOrDefault());
-        }
+        if (ids.Length == 0) return 0;
+        var createdBeforeUtc = AssistantSnapshotRetentionIndex.ContentCutoffUtc(nowUtc);
+        var resolved = tenant.TenantId is { } tenantId
+            ? await EmptyOrganizationAsync(tenantId, ids, createdBeforeUtc, nowUtc, ct)
+            : await EmptyPlatformAsync(ids, createdBeforeUtc, ct);
+        return await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM platform."AssistantSnapshotRetentionIndices" WHERE "OperationId" = ANY({resolved})
+            """, ct);
+    }
+
+    private async Task<Guid[]> EmptyOrganizationAsync(Guid tenantId, Guid[] ids, DateTime createdBeforeUtc, DateTime nowUtc, CancellationToken ct)
+    {
+        var emptied = await db.Database.SqlQuery<Guid>($$"""
+            WITH locked AS MATERIALIZED (
+                SELECT "Id" FROM tenant."AssistantDurableOperations"
+                WHERE "TenantId" = {{tenantId}} AND "Id" = ANY({{ids}}) AND "CreatedAtUtc" <= {{createdBeforeUtc}}
+                ORDER BY "Id" FOR UPDATE SKIP LOCKED)
+            UPDATE tenant."AssistantDurableOperations" AS operation SET "SnapshotJson" = NULL, "QuickKey" = NULL, "SubjectUserIds" = '{}'
+            FROM locked WHERE operation."TenantId" = {{tenantId}} AND operation."Id" = locked."Id" RETURNING operation."Id" AS "Value"
+            """).ToArrayAsync(ct);
+        var operations = await db.Set<AssistantDurableOperation>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && ids.Contains(row.Id)).Select(row => row.Id).ToArrayAsync(ct);
+        Guid[] others = [.. ids.Except(operations)];
+        if (others.Length == 0) return emptied;
+        // Sin permiso de edición, un documento no se puede saltear: si otro lo tiene, el borrado se rinde enseguida y revierte el lote.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            SET LOCAL lock_timeout = '250ms';
+            DELETE FROM tenant."AssistantDocumentWorkResults"
+            WHERE "Id" = ANY({others}) AND "TenantId" = {tenantId} AND "ExpiresAtUtc" <= {nowUtc}
+            """, ct);
+        var current = await db.Set<AssistantDocumentWorkResult>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && others.Contains(row.Id)).Select(row => row.Id).ToArrayAsync(ct);
+        return [.. emptied, .. others.Except(current)];
+    }
+
+    private async Task<Guid[]> EmptyPlatformAsync(Guid[] ids, DateTime createdBeforeUtc, CancellationToken ct)
+    {
+        var emptied = await db.Database.SqlQuery<Guid>($$"""
+            WITH locked AS MATERIALIZED (
+                SELECT "Id" FROM platform."PlatformAssistantDurableOperations"
+                WHERE "Id" = ANY({{ids}}) AND "CreatedAtUtc" <= {{createdBeforeUtc}} ORDER BY "Id" FOR UPDATE SKIP LOCKED)
+            UPDATE platform."PlatformAssistantDurableOperations" AS operation SET "SnapshotJson" = NULL, "QuickKey" = NULL, "SubjectUserIds" = '{}'
+            FROM locked WHERE operation."Id" = locked."Id" RETURNING operation."Id" AS "Value"
+            """).ToArrayAsync(ct);
+        var operations = await db.Set<PlatformAssistantDurableOperation>().AsNoTracking()
+            .Where(row => ids.Contains(row.Id)).Select(row => row.Id).ToArrayAsync(ct);
+        return [.. emptied, .. ids.Except(operations)];
     }
 
     public Task RemoveIndicesAsync(IReadOnlyList<Guid> operationIds, CancellationToken ct) =>

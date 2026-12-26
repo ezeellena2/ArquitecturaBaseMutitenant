@@ -25,13 +25,7 @@ public sealed class ScheduledJobFrequencyArchitectureTests
     [Fact]
     public void Every_scheduled_job_maintains_at_least_five_minutes_between_runs()
     {
-        var jobTypes = ProductionAssemblies
-            .SelectMany(static assembly => assembly.GetTypes())
-            .Where(static type => type is { IsClass: true, IsAbstract: false }
-                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
-                && typeof(IScheduledJob).IsAssignableFrom(type))
-            .OrderBy(static type => type.FullName, StringComparer.Ordinal)
-            .ToArray();
+        var jobTypes = JobTypes();
 
         Assert.NotEmpty(jobTypes);
 
@@ -41,6 +35,24 @@ public sealed class ScheduledJobFrequencyArchitectureTests
             .ToArray();
 
         Assert.Empty(violations);
+    }
+
+    /// <summary>
+    /// Mover un horario cambia cuánto queda guardado lo vencido o cuánto tarda un aviso: se cambia a la vez en el código y en la tabla que
+    /// lo explica.
+    /// </summary>
+    [Fact]
+    public void The_documented_calendar_is_the_one_in_the_code()
+    {
+        var documented = File.ReadLines(Path.Combine(SolutionRoot.FullPath, "docs", "architecture", "trabajos-de-fondo.md"))
+            .SkipWhile(static line => !line.StartsWith("## 3. ", StringComparison.Ordinal)).Skip(1)
+            .TakeWhile(static line => !line.StartsWith("## ", StringComparison.Ordinal))
+            .Select(static line => line.Split('|', StringSplitOptions.TrimEntries))
+            .Where(static cells => cells.Length > 3 && cells[1].StartsWith('`'))
+            .Select(static cells => $"{cells[1].Trim('`')} · {cells[2].Trim('`')}");
+        var coded = JobTypes().Select(static type => $"{ReadStatic(type, nameof(IScheduledJob.Id))} · {ReadStatic(type, nameof(IScheduledJob.Cron))}");
+
+        Assert.Equal(coded.Order(StringComparer.Ordinal), documented.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -59,13 +71,23 @@ public sealed class ScheduledJobFrequencyArchitectureTests
         Assert.Null(InspectCron("probe.daily", "30 3 * * *"));
     }
 
+    private static Type[] JobTypes() =>
+    [
+        .. ProductionAssemblies
+            .SelectMany(static assembly => assembly.GetTypes())
+            .Where(static type => type is { IsClass: true, IsAbstract: false }
+                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
+                && typeof(IScheduledJob).IsAssignableFrom(type))
+            .OrderBy(static type => type.FullName, StringComparer.Ordinal),
+    ];
+
+    private static string? ReadStatic(Type jobType, string property) =>
+        jobType.GetProperty(property, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as string;
+
     private static string? InspectJobType(Type jobType)
     {
-        var idProperty = jobType.GetProperty(nameof(IScheduledJob.Id), BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-        var cronProperty = jobType.GetProperty(nameof(IScheduledJob.Cron), BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-
-        var id = idProperty?.GetValue(null) as string ?? jobType.FullName ?? jobType.Name;
-        if (cronProperty?.GetValue(null) is not string cron || string.IsNullOrWhiteSpace(cron))
+        var id = ReadStatic(jobType, nameof(IScheduledJob.Id)) ?? jobType.FullName ?? jobType.Name;
+        if (ReadStatic(jobType, nameof(IScheduledJob.Cron)) is not { } cron || string.IsNullOrWhiteSpace(cron))
         {
             return $"{jobType.FullName} ({id}): missing static Cron expression.";
         }

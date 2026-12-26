@@ -35,8 +35,8 @@ public interface IWhatsAppChannelReader : IWhatsAppAccountReader
     /// <summary>Credenciales cifradas para enviar: por canal o, en pedidos viejos, por el identificador de Meta.</summary>
     Task<WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
     /// <summary>
-    /// Todos los números vigentes de la organización del claim en esa cuenta de WhatsApp, los conectados primero y después los más viejos:
-    /// con qué tokens se le puede pedir algo a Meta por esa cuenta, en orden (E17, deprecar un Flow).
+    /// Todos los números vigentes de la organización del claim en esa cuenta de WhatsApp, los conectados primero, después los más viejos y
+    /// al final los que hay que reconectar: con qué tokens se le puede pedir algo a Meta por esa cuenta, en orden (E17, deprecar un Flow).
     /// </summary>
     Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct);
     /// <summary>

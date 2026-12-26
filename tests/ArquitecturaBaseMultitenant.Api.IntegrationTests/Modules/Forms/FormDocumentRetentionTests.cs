@@ -135,6 +135,79 @@ public sealed class FormDocumentRetentionTests(ManualJobsFixture fixture)
         Assert.Equal(2, notices.Count);
     }
 
+    /// <summary>
+    /// La limpieza pasa una vez por día: hasta entonces lo vencido sigue en la base, sin que nadie pueda abrirlo. Quien manda de nuevo
+    /// el mismo archivo, o la misma fila de una planilla, no puede recibir que está repetido con algo que ya no existe para nadie.
+    /// </summary>
+    [Fact]
+    public async Task An_expired_document_waiting_for_the_daily_run_never_makes_another_one_a_repeat()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = new DateTime(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
+        var clock = new FakeTimeProvider(new DateTimeOffset(now));
+        var organization = Tenant.CreateBusiness("Repetidos vencidos", requiresApproval: false);
+        Assert.True(organization.Activate().IsSuccess);
+        await using var host = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock))));
+        await using var scoped = host.Services.CreateAsyncScope();
+        var services = scoped.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(organization.Id, TenantKind.Business);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var transactions = services.GetRequiredService<IUnitOfWork>();
+        var repository = services.GetRequiredService<IFormDocumentRepository>();
+        var definition = FormDefinition.Create("Pago", "PAG", FormAudience.Both, "Enviar",
+            [new(null, FormQuestionType.ShortText, "Cliente", null, false, 80, null, null, null, null, null, [])], []).Value;
+        var version = FormVersion.Seal(definition, 1, Guid.NewGuid(), now).Value;
+        var file = await transactions.ExecuteInTransactionAsync(_ =>
+        {
+            db.Tenants.Add(organization);
+            db.AddRange(definition, version);
+            return Task.FromResult(Result.Success(services.GetRequiredService<StoredFileWriter>().Add(new VerifiedFile("whatsapp:chat",
+                Guid.NewGuid().ToString("N"), null, "origen.pdf", FileMediaTypes.Pdf, 10, new string('a', TextLimits.FileSha256), null, null, organization.Id)).Id));
+        }, CommitPolicy.OnSuccess, ct);
+
+        var limits = FormDocumentLimits.Defaults;
+        var sender = Guid.NewGuid();
+        var hidden = await AddAsync('1', FormDocumentState.Discarded, deleteAtUtc: now);
+        var visible = await AddAsync('2', FormDocumentState.Discarded, deleteAtUtc: now.AddSeconds(1));
+        var forgotten = await AddAsync('3', FormDocumentState.Proposed, expiresAtUtc: now.AddDays(-limits.DiscardedRetentionDays));
+        var expiredProposal = await AddAsync('4', FormDocumentState.Proposed, expiresAtUtc: now.AddDays(-limits.DiscardedRetentionDays).AddSeconds(1));
+
+        Assert.Null(await repository.FindDuplicateAsync(Guid.NewGuid(), null, Mark('1'), ct));
+        Assert.Equal(visible, await repository.FindDuplicateAsync(Guid.NewGuid(), null, Mark('2'), ct));
+        Assert.Null(await repository.FindDuplicateAsync(Guid.NewGuid(), null, Mark('3'), ct));
+        Assert.Equal(expiredProposal, await repository.FindDuplicateAsync(Guid.NewGuid(), null, Mark('4'), ct));
+        var signatures = await repository.ListSignaturesAsync(definition.Id, null, Guid.NewGuid(), [.. "1234".Select(Mark)], ct);
+        Assert.Equal([visible, expiredProposal], signatures.OrderBy(row => row.Key, StringComparer.Ordinal).Select(row => row.Value));
+        // De una propuesta vencida no se le dice a quien la mandó que todavía tiene que completarla.
+        var waiting = await AddAsync('5', FormDocumentState.Proposed, expiresAtUtc: now.AddSeconds(1));
+        Assert.Equal(FormDocumentState.Proposed, (await repository.FindOwnDuplicateNoticeAsync(waiting, sender, null, ct))?.State);
+        Assert.Equal(FormDocumentState.Discarded, (await repository.FindOwnDuplicateNoticeAsync(expiredProposal, sender, null, ct))?.State);
+        Assert.Equal(4, await db.Set<FormDocument>().CountAsync(row => new[] { hidden, visible, forgotten, expiredProposal }.Contains(row.Id), ct));
+
+        static string Mark(char digit) => new(digit, TextLimits.FileSha256);
+
+        async Task<Guid> AddAsync(char mark, FormDocumentState state, DateTime? expiresAtUtc = null, DateTime? deleteAtUtc = null)
+        {
+            var document = FormDocument.Receive(file.Value, Guid.NewGuid(), Guid.NewGuid(), FormDocumentInbox.Internal, sender, null, now.AddDays(-60));
+            Assert.True((await transactions.ExecuteInTransactionAsync(_ =>
+            {
+                repository.Add(document);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+            Assert.True((await transactions.ExecuteInTransactionAsync(async token =>
+            {
+                Assert.Equal(1, await db.Database.ExecuteSqlAsync($"""
+                    UPDATE tenant."FormDocuments" SET "State" = {state.ToString()}, "ExpiresAtUtc" = {expiresAtUtc}, "DeleteAtUtc" = {deleteAtUtc},
+                        "Sha256" = {Mark(mark)}, "DuplicateSignature" = {Mark(mark)}, "DefinitionId" = {definition.Id}, "VersionId" = {version.Id}
+                    WHERE "TenantId" = {organization.Id} AND "Id" = {document.Id}
+                    """, token));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+            return document.Id;
+        }
+    }
+
     private sealed class CommittedNotices(IAfterCommit afterCommit, List<(LiveNoticeAddress Address, LiveNotice Notice)> items) : ILiveNoticeOutbox
     {
         public void Add(LiveNoticeAddress address, LiveNotice notice) => afterCommit.Add(() => items.Add((address, notice)));

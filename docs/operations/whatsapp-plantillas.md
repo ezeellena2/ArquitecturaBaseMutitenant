@@ -80,7 +80,7 @@ En `pagina_publica_moderada`, cuando la plataforma permite volver a publicar, {{
 
 ## Plantillas de las organizaciones
 
-Cada organización crea las suyas, Utility o Marketing, desde WhatsApp › Plantillas; la app las manda a Meta en la cuenta de cada número vigente, les agrega el botón «No recibir más» si son Marketing y las sincroniza cada hora. Plataforma crea las suyas «Para consultas», solo Utility. Cómo funcionan: [WhatsApp](../features/whatsapp.md#plantillas); cómo se usan: [manual](../manual/whatsapp/plantillas.mdx).
+Cada organización crea las suyas, Utility o Marketing, desde WhatsApp › Plantillas; la app las manda a Meta en la cuenta de cada número vigente, les agrega el botón «No recibir más» si son Marketing y guarda el estado que informa Meta. Cuándo lo consulta: [Plantillas y difusiones](../features/whatsapp-plantillas-y-difusiones.md#plantillas). Plataforma crea las suyas «Para consultas», solo Utility. Cómo funcionan: [WhatsApp](../features/whatsapp.md#plantillas); cómo se usan: [manual](../manual/whatsapp/plantillas.mdx).
 
 ## Plantillas con documento
 

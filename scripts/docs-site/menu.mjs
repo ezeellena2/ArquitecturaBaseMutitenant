@@ -72,6 +72,7 @@ export const tabs = [
         sub('Formularios', 'clipboard-list', [
           ['features/formularios', 'Resumen', 'compass', 'Qué guarda el módulo y cómo se conectan sus partes.'],
           ['features/formularios-catalogos', 'Catálogos', 'list', 'Las listas de opciones que comparten varios formularios.'],
+          ['features/formularios-carpetas', 'Carpetas', 'folder', 'Cómo se ordenan formularios y catálogos, y qué ve cada permiso.'],
           ['features/formularios-personas', 'Datos de las personas', 'contact', 'Qué se guarda de quien responde.'],
           ['features/formularios-diseno', 'Diseño y publicación', 'pencil-ruler', 'Del borrador a la versión publicada.'],
           ['features/formularios-respuestas', 'Respuestas', 'inbox', 'Cómo se guarda, se corrige y se exporta una respuesta.'],

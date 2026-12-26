@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormDocumentDraftWriter(IFormDocumentRepository documents, IFormAuthoringOutcomeRepository outcomes,
     FormDocumentAuthoringPolicy policy, FormProposalCreator creator, FormTemplateCopyCreator templates,
-    IRequestValidator validator, IDurableIdempotencyWriter idempotency)
+    FormTemplateFolderWriter folders, IRequestValidator validator, IDurableIdempotencyWriter idempotency)
 {
     internal async Task<Result<Guid>> SaveAsync(Guid documentId, CreateFormDocumentDraft request, CancellationToken ct)
     {
@@ -50,9 +50,12 @@ internal sealed class FormDocumentDraftWriter(IFormDocumentRepository documents,
         if (await validator.ValidateAsync(use, ct) is { } invalid) return invalid;
         var copy = await templates.CopyAsync(use, owner, await policy.CanCopyCatalogsAsync(owner, ct), ct, expectedVersion: similar.VersionNumber);
         if (copy.IsFailure) return copy.Error;
+        var formId = copy.Value.Definition.Id;
+        var attached = await folders.AttachCopiedFormAsync(formId, copy.Value.SystemFolderKey, request.FolderId, owner, ct);
+        if (attached.IsFailure) return attached.Error;
         var proposal = sealedProposal.Proposal;
-        outcomes.Add(FormAuthoringOutcome.Record(proposal.Id, proposal.TurnId, owner, FormAuthoringKind.Form, copy.Value.Definition.Id,
+        outcomes.Add(FormAuthoringOutcome.Record(proposal.Id, proposal.TurnId, owner, FormAuthoringKind.Form, formId,
             FormCatalogProposalChannel.Home, proposal.RequestedAtUtc));
-        return copy.Value.Definition.Id;
+        return formId;
     }
 }

@@ -19,6 +19,9 @@ public interface IFormReader
 
     Task<FormStoredDetailRow?> FindAsync(Guid formId, CancellationToken ct);
 
+    /// <summary>El nombre de cada formulario no borrado de la organización, en una sola consulta; el que no existe no viene.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct);
+
     Task<bool> PrefixExistsAsync(string prefix, Guid? excludedFormId, CancellationToken ct);
 
     Task<IReadOnlySet<string>> ListPrefixesAsync(CancellationToken ct);

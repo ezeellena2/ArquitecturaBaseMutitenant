@@ -78,7 +78,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         ArgumentNullException.ThrowIfNull(request);
         var tenantId = tenantContext.RequiredTenantId;
 
-        var page = await ListRows(tenantId, request.Search, request.Status, request.ApprovalViewer, overview: false)
+        var page = await ListRows(tenantId, request.Search, request.Status, request.ApprovalViewer, overview: false,
+                request.FolderId, request.WithoutFolder)
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.Id)
             .ToPagedResultAsync(request, ct);
         if (page.Items.Count == 0)
@@ -131,7 +132,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             FormOverviewStatusFilter.PendingApproval => FormStatusFilter.PendingApproval,
             _ => FormStatusFilter.Published,
         };
-        var page = await ListRows(tenantContext.RequiredTenantId, request.Search, status, request.ApprovalViewer, overview: true)
+        var page = await ListRows(tenantContext.RequiredTenantId, request.Search, status, request.ApprovalViewer, overview: true,
+                request.FolderId, request.WithoutFolder)
             .ApplySort(SortDescriptor.Parse(request.Sort), OverviewSort, DefaultSort, row => row.Id)
             .ToPagedResultAsync(request, ct);
         return page.Map(row => new FormOverviewResponse(row.Id, row.ActiveName!, row.Prefix, row.RecordCount ?? 0,
@@ -194,6 +196,18 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             OfferWhen = row.OfferWhen,
             AutoLoad = row.AutoLoad,
         };
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(formIds);
+        Guid[] ids = [.. formIds.Distinct()];
+        if (ids.Length == 0) return new Dictionary<Guid, string>();
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<FormDefinition>().AsNoTracking()
+            .Where(form => form.TenantId == tenantId && ids.Contains(form.Id))
+            .Select(form => new { form.Id, form.Name })
+            .ToDictionaryAsync(form => form.Id, form => form.Name, ct);
     }
 
     // El prefijo de un formulario borrado sigue reservado (E17): las dos lecturas del prefijo ven también los borrados, como el
@@ -694,9 +708,12 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     // vigente. La lista busca por el nombre del borrador; overview, por el de
     // la versión activa, y trae solo los publicados: con su búsqueda, la versión activa queda solo si su nombre coincide. Ese nombre
     // no tiene índice trigram: una organización tiene pocos formularios, como dice la precisión 3 de sus órdenes.
-    private IQueryable<FormSortRow> ListRows(Guid tenantId, string? search, FormStatusFilter? status, FormApprovalViewer? viewer, bool overview)
+    private IQueryable<FormSortRow> ListRows(Guid tenantId, string? search, FormStatusFilter? status, FormApprovalViewer? viewer,
+        bool overview, Guid? folderId = null, bool withoutFolder = false)
     {
-        var definitions = context.Set<FormDefinition>().AsNoTracking().Where(form => form.TenantId == tenantId);
+        var definitions = FormFolderQueryFilters.FilterForms(
+            context, tenantId, context.Set<FormDefinition>().AsNoTracking().Where(form => form.TenantId == tenantId),
+            folderId, withoutFolder);
         var versions = context.Set<FormVersion>().AsNoTracking().Where(version => version.TenantId == tenantId);
         if (overview) versions = versions.ApplySearch(search, version => version.Name);
         else definitions = definitions.ApplySearch(search, form => form.Name);
@@ -745,7 +762,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
         // «Todos» son los activos: publicados y borradores; los dados de baja tienen su propio filtro (E17).
         if (overview) rows = rows.Where(row => row.ActiveName != null);
-        return status switch
+        return ApplyStatusFilter(rows, status);
+    }
+
+    private static IQueryable<FormSortRow> ApplyStatusFilter(IQueryable<FormSortRow> rows, FormStatusFilter? status) =>
+        status switch
         {
             FormStatusFilter.Published => rows.Where(row => row.DeactivatedAtUtc == null && row.ActiveVersionId != null),
             FormStatusFilter.Drafts => rows.Where(row => row.DeactivatedAtUtc == null && row.ActiveVersionId == null),
@@ -753,7 +774,6 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             FormStatusFilter.PendingApproval => rows.Where(row => row.Pending > 0),
             _ => rows.Where(row => row.DeactivatedAtUtc == null),
         };
-    }
 
     private static FormLastRecordSummaryResponse? LastRecordOf(FormSortRow row) =>
         row is { LastRecordId: { } id, LastRecordNumber: { } number, LastRecordAtUtc: { } submittedAtUtc }

@@ -1,9 +1,12 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,6 +35,7 @@ public sealed class DisabledConversationPortsTests
         var speech = services.GetRequiredService<ISpeechTranscriber>();
         var source = services.GetRequiredService<IStructuredFormSource>();
         var topics = services.GetRequiredService<IStructuredMissingFormSink>();
+        var help = services.GetRequiredService<IHelpArticleReader>();
 
         Assert.Equal(ConversationAgentErrors.Unavailable, (await agent.ProposeAsync(turn, ct)).Error);
         Assert.Equal(ConversationAgentErrors.Unavailable, (await agent.SuggestReplyAsync(turn, ct)).Error);
@@ -41,6 +45,9 @@ public sealed class DisabledConversationPortsTests
         Assert.Equal(ConversationAgentErrors.Unavailable, (await drafter.DraftAsync(request, ct)).Error);
         Assert.Equal(ConversationAgentErrors.Unavailable, (await speech.TranscribeAsync(Stream.Null, "audio/ogg", ct)).Error);
         Assert.Empty(await source.ListOfferCandidatesAsync(recipient, ct));
+        Assert.Empty(help.Catalog);
+        Assert.Empty(await help.SearchAsync(new HelpArticleRequest("business.home", null),
+            new HelpArticleContext(Access.Business, "es", ["business.home"], [], []), ct));
         await topics.RecordAsync(new(turn.TurnId, turn.ChannelConversationId, "Envíos", "Estado de envíos"), ct);
     }
 
@@ -56,5 +63,6 @@ public sealed class DisabledConversationPortsTests
         Assert.Single(services, service => service.ServiceType == typeof(IConversationAgent));
         Assert.Single(services, service => service.ServiceType == typeof(IConversationAgentSettings));
         Assert.Single(services, service => service.ServiceType == typeof(ISpeechTranscriber));
+        Assert.Single(services, service => service.ServiceType == typeof(IHelpArticleReader));
     }
 }
