@@ -12,9 +12,9 @@ Esta página dice el orden, qué espera de verdad cada etapa y qué falta de otr
 |---|---|---|---|---|
 | 1 | [N0 · Período de membresía](etapas/n00-cimientos/plan.md) | quien vuelve a una organización empieza de cero, también en su chat del Asistente. Lo usan Soporte y la separación de bases | nada | sí, chica |
 | 2 | [N1 · Preguntar](etapas/n01-bandeja/plan.md) (B1 y B2) | «¿qué avisos tengo?», «¿qué quedó sin aprobar?» y «¿me aprobaron la 82?» | 1 y, para B2, la primera entrega de la base común de IA | no |
-| 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B10, F1 a F4) | «se aprobó tu solicitud», y encontrarla después | 1, Carpetas y K1 en `main`, y el tablero aprobado | sí |
+| 3 | [N1 · Historial](etapas/n01-bandeja/plan.md) (B3 a B10, F1 a F4) | «se aprobó tu solicitud», y encontrarla después | 1, y Carpetas y K1 en `main` | sí |
 | 4 | [N2 A · Recordatorios](etapas/n02-escalamientos/plan.md) | «recordame mañana a las 9» | 3 | sí |
-| 5 | [N2 B · Demoras](etapas/n02-escalamientos/plan.md) | «avisame si una aprobación se demora dos horas» | 3 y su tablero aprobado | sí |
+| 5 | [N2 B · Demoras](etapas/n02-escalamientos/plan.md) | «avisame si una aprobación se demora dos horas» | 3 | sí |
 | 6 | [N3 A · Cómo lo recibo](etapas/n03-correo/plan.md) | un correo por día y «¿por qué no me llegó?» | 5 | sí |
 | 7 | [N3 B · Qué salió](etapas/n03-correo/plan.md) | entregas, revisión y remitentes | 6 | sí |
 
@@ -114,13 +114,13 @@ Son las del proyecto, con la prueba que ya las cuida. Acá va dónde pesan en No
 - **Que se pierda la cola con algo pendiente.** Se repone al arrancar una copia. Se prueba borrándola sin tocar la base.
 - **Tickets de otras áreas sobre lo mismo.** Mirarlos al arrancar N3 y N7: KAN-81 (telemetría), 531 (aviso al equipo), 760 y 761 (relectura), 764 (vaciado), 825 (reactivación), 826 (presupuesto), 830 y 849 (aprobación y demora) y 860 (carga de WhatsApp).
 
-## Decisiones para Ezequiel
+## Decisiones de Ezequiel
 
-Las pregunta el coordinador, de a una. Ninguna frena.
+**Contestó las tres el 26/12: «sí a las tres, como lo recomendás».** No queda ninguna por preguntar para N0, N1 ni N2. Están en [decisiones](spec-parte-decisiones.md#26-de-diciembre).
 
-1. **¿La pantalla de Avisos queda así?** Es la aprobada en diciembre, con el menú de hoy, el selector de dos vistas, las fechas completas y solo lo que va a existir en la primera entrega. Hay que mirar [`NT1-Avisos`](diseno.md#lo-que-hay-que-aprobar) y su par de celular. **Recomiendo que sí.**
-2. **¿Quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí?** Martín lo pide desde Mis recordatorios o por el chat, sin pasar por quien administra, y nadie más lo ve. Lucía, que solo carga, no: a ella le llega la decisión. Avisarle a un equipo sigue siendo de quien administra. Hay que mirar [`NT2-Demora`](diseno.md#lo-que-hay-que-aprobar). **Recomiendo que sí.** Es para la segunda etapa.
-3. **¿Cuánto se guarda el historial?** Lucía busca en mayo una aprobación de diciembre. Con 90 días ya no está en Avisos, aunque la solicitud sigue en Formularios. **Recomiendo 90 días,** que es lo que dura hoy la marca de leído. Plataforma lo puede cambiar, de 30 a 365.
+1. La pantalla de Avisos queda como en [`NT1-Avisos`](diseno.md#lo-que-aprobó-el-2612).
+2. Quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí ([`NT2-Demora`](diseno.md#lo-que-aprobó-el-2612)).
+3. El historial se guarda 90 días, y Plataforma lo puede cambiar, de 30 a 365.
 
 ## Qué pasó con los 41 documentos
 

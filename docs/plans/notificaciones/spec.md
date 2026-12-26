@@ -9,7 +9,7 @@ Que una persona se entere de lo que le importa, lo encuentre después, elija có
 | Esta página | qué se construye, las reglas que valen siempre y dónde va cada dato |
 | [Canales](spec-parte-canales.md) | la matriz por operación, qué se contesta si algo falla y las preguntas que cierran |
 | [Decisiones](spec-parte-decisiones.md) | qué decidió Ezequiel, qué propongo y dónde se aplica cada cosa |
-| [Diseño](diseno.md) | qué pantallas sirven, cuáles faltan y cuál hay que aprobar |
+| [Diseño](diseno.md) | qué pantallas sirven y qué se ajusta |
 | [N0](etapas/n00-cimientos/spec.md) · [N1](etapas/n01-bandeja/spec.md) · [N2](etapas/n02-escalamientos/spec.md) · [N3](etapas/n03-correo/spec.md) | lo primero que se programa, con sus rutas, tablas y casos |
 | [N4](etapas/n04-politicas/spec.md) a [N12](etapas/n12-operacion/spec.md) | lo que sigue. Cada una se rehace cuando le toca |
 
@@ -78,7 +78,7 @@ Los puertos son del núcleo y nacen con la primera etapa que los usa. Ningún m�
 
 ## Pantallas
 
-Están en [diseño](diseno.md), con lo que falta aprobar. Lo personal va en **Avisos**, arriba en el menú. Lo que administra la organización, en Administración → Automatizaciones. Lo de Plataforma, en su Administración.
+Están en [diseño](diseno.md), todas aprobadas. Lo personal va en **Avisos**, arriba en el menú. Lo que administra la organización, en Administración → Automatizaciones. Lo de Plataforma, en su Administración.
 
 ## Contrato
 

@@ -8,7 +8,7 @@ Lo que ya funciona está en la [ficha](../../features/notificaciones.md): la cam
 | saber qué se entrega primero y qué espera cada etapa | [Plan](plan.md) |
 | ver qué se puede preguntar y pedir desde cada canal | [Canales](spec-parte-canales.md) |
 | no volver a decidir algo | [Decisiones](spec-parte-decisiones.md) |
-| ver las pantallas, y las que falta aprobar | [Diseño](diseno.md) |
+| ver las pantallas | [Diseño](diseno.md) |
 
 ## Etapas
 

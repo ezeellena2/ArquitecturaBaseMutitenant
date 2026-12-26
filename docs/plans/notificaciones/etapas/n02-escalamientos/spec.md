@@ -78,13 +78,13 @@ Al llegar, 409 y «Llegaste a 20. Quitá una para agregar otra.» Bajarlo no bor
 
 ## Pantallas
 
-Aprobadas, menos `NT2-Demora`. La lista compacta manda sobre la fila y V3B, sobre lo demás. Las fechas van completas, como en todo el sistema.
+Todas aprobadas. La lista compacta manda sobre la fila y V3B, sobre lo demás. Las fechas van completas, como en todo el sistema.
 
 | Tablero | Entrega |
 |---|---|
 | `LC2-V3B-Recordatorios` · `V3B-Recordatorios` | A |
 | `V3B-Recordatorio` | A. Es un diálogo |
-| `NT2-Demora` · `M-NT2-Demora` | B, la regla para uno mismo: pedirla, cambiarla, quitarla, el tope y cuando dejó de andar. **Falta que la apruebe Ezequiel** |
+| `NT2-Demora` · `M-NT2-Demora` | B, la regla para uno mismo: pedirla, cambiarla, quitarla, el tope y cuando dejó de andar. Aprobada el 26/12 |
 | `LC3-V3B-Reglas` · `V3B-Reglas` | B |
 | `V3B-Regla` | B, la de un rol. Dice «Borrar borrador» y no «Eliminar», que ya no se usa |
 | `V3B-Simulacion` · `V3B-Agenda` (`LC2-V3B-Agenda`) | B |

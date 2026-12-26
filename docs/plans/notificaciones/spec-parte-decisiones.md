@@ -10,6 +10,12 @@
 - Funciona desde la pantalla, el Asistente, WhatsApp y MCP.
 - Lo simple se confirma con un botón en el chat. Lo que quita, borra, da permisos o mueve plata abre la pantalla. La IA nunca guarda sola.
 
+Y contestó «sí a las tres, como lo recomendás»:
+
+- **La pantalla de Avisos queda como en `NT1-Avisos`:** la lista de diciembre, con el menú de hoy, el selector de dos vistas, las fechas completas y solo lo que existe en la primera entrega.
+- **Quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí,** desde Mis recordatorios o por el chat (`NT2-Demora`), y nadie más lo ve. Quien solo carga, no: le llega la decisión. Avisarle a un equipo sigue siendo de quien administra. Se adelanta de N8 a N2.
+- **El historial se guarda 90 días.** Plataforma lo puede cambiar, de 30 a 365.
+
 ### 20 de diciembre: siete ampliaciones
 
 | | Qué | Dónde |
@@ -61,13 +67,10 @@ Técnico, salvo donde dice. Se cambia con una línea.
 | Un turno por organización y no un mensaje por recordatorio, nunca a más de un día | si la cola se pierde, lo pendiente está en la tabla y se repone al arrancar. Uno por dueño, como ya hacen Formularios y WhatsApp |
 | Todo lo de Automatizaciones pide también el permiso del área | con la hora de un aviso alcanza para saber cuándo entró una solicitud y cuándo se resolvió |
 | Entregas muestra cuatro resultados: Salió, Falló, Dudoso y Quedó en la campana | lo aprobado decía «En espera» hasta una hora, y eso cuenta el silencio que puso cada uno |
-| Atención y Novedades van con el selector de dos vistas, y las fechas, completas | es la regla de pantallas y la decisión del 25/10. Los tableros de diciembre usaban pestañas y «15 dic» |
 | Lo propio de cada uno, en tablas aparte de lo de la organización | es la forma más segura de que nunca se cuele en una vista, un reporte o MCP |
-| «Avisame» es una regla para uno, en N2, y vive en Mis recordatorios | es lo que la persona quiso decir. La regla personal estaba aprobada para N8, y quien no administra no entra al editor |
 | Preferencias y abrir desde afuera pasan de N1 a N3 | hacen falta cuando hay más de un tipo de novedad y correos |
 | N9 queda en dejar que un sistema dispare una regla | sus lecturas, borradores y ayuda se reparten: cada etapa sale con sus canales |
 | Sin `DeliveryAcceptances` ni contratos de H07 | con una sola base, el envío y la cola se guardan juntos |
-| **De producto: 90 días de historial** | es lo que dura hoy la marca de leído. [Para Ezequiel](plan.md#decisiones-para-ezequiel) |
 
 ## D4 · De quién es la regla
 

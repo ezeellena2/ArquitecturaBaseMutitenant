@@ -1,15 +1,15 @@
 # Notificaciones · Diseño
 
-**Estado:** pendiente · parte de la [spec](spec.md). Dice qué pantallas sirven, cuáles hay que ajustar y cuáles faltan aprobar.
+**Estado:** pendiente · parte de la [spec](spec.md). Dice qué pantallas sirven y cuáles hay que ajustar.
 
-**En una línea:** las 61 aprobadas el 17/12 y las 25 del 20/12 sirven. Ya tienen el aspecto de hoy y no hay que volver a dibujarlas. Faltan aprobar dos, chicas, que ya están dibujadas.
+**En una línea:** las 61 aprobadas el 17/12 y las 25 del 20/12 sirven. Ya tienen el aspecto de hoy y no hay que volver a dibujarlas. Las dos nuevas, chicas, las aprobó Ezequiel el 26/12. **No falta aprobar ninguna para N1 ni N2.**
 
-## Lo que hay que aprobar
+## Lo que aprobó el 26/12
 
-| Pantalla | Qué se decide | Para | Capturas |
+| Pantalla | Qué quedó decidido | Para | Capturas |
 |---|---|---|---|
-| **`NT1-Avisos`** | si Avisos queda así: la lista aprobada, con el menú de hoy, el selector de dos vistas, las fechas completas y solo lo que va a existir | la primera entrega ([N1](etapas/n01-bandeja/spec.md)) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades-celular.jpg) · [todas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/README.md) |
-| **`NT2-Demora`** | si quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí, desde Mis recordatorios | la segunda etapa ([N2](etapas/n02-escalamientos/spec.md) B) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora-celular.jpg) |
+| **`NT1-Avisos`** | Avisos queda así: la lista de diciembre, con el menú de hoy, el selector de dos vistas, las fechas completas y solo lo que va a existir | la primera entrega ([N1](etapas/n01-bandeja/spec.md)) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt1-1-novedades-celular.jpg) · [todas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/README.md) |
+| **`NT2-Demora`** | quien aprueba o ve las respuestas puede pedir «avisame si se demora» para sí, desde Mis recordatorios | la segunda etapa ([N2](etapas/n02-escalamientos/spec.md) B) | [compu](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora.jpg) · [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/NT1-Avisos/capturas/nt2-1-avisarme-si-se-demora-celular.jpg) |
 
 En el chat y por WhatsApp se confirma con la tarjeta de la base común de IA, que se aprueba con ella.
 

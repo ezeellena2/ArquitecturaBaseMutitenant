@@ -59,7 +59,7 @@ Los modelos, las rutas y sus tipos, en un contrato por entrega. La acción que s
 | F3 · Los topes | K1 | A: dos campos en `areas/platform/settings/`. B: `platformSettings` en `modules/automations/registration.ts` | el plazo del historial, y `PlatformSettingsPart` de WhatsApp | mínimo, máximo y conflicto |
 | F4 · B · Reglas y agenda | K1 | `src/modules/automations/`, con su `AGENTS.md` y su `CLAUDE.md`, sus textos y su entrada en Administración | `FormRulesPage.tsx` | pausar dice qué cancela; sin permiso de Formularios, la entrada no está |
 | F5 · B · La regla de un rol | F4 | `AutomationRulePage.tsx` y «Probar sin enviar» | `FormRulesPage.tsx` | rol sin nadie; duplicada; borrador y activa a la vez |
-| F6 · B · Avisarme si se demora | F1, tablero aprobado | `DelayAlertDialog.tsx` en el módulo, y el grupo «Si algo se demora» que aporta a Mis recordatorios por su registro | `userDetailTabs`, con el que Formularios se suma a la ficha de una persona | sin módulo, o sin ver ningún formulario, el grupo no está; una igual no se repite; cambiarla, el tope, reanudarla y quitarla |
+| F6 · B · Avisarme si se demora | F1 | `DelayAlertDialog.tsx` en el módulo, y el grupo «Si algo se demora» que aporta a Mis recordatorios por su registro | `userDetailTabs`, con el que Formularios se suma a la ficha de una persona | sin módulo, o sin ver ningún formulario, el grupo no está; una igual no se repite; cambiarla, el tope, reanudarla y quitarla |
 | F7 · Botón y pantalla desde el chat | B5, B12 | los adaptadores en `assistantActions.ts` de cada carpeta | `roles/assistantActions.ts` | la tarjeta muestra todo lo que se guarda y dónde llega |
 
 ## Verificación

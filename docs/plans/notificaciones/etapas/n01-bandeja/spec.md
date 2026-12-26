@@ -46,7 +46,7 @@ Quien no tiene nada para decidir no escucha «no hay»: «A vos no te toca decid
 
 | Tablero | Qué muestra |
 |---|---|
-| `NT1-Avisos` · `M-NT1-Avisos` | lo que se programa: la lista compacta aprobada, con el menú de hoy y solo lo que existe en N1. **Falta que la apruebe Ezequiel** |
+| `NT1-Avisos` · `M-NT1-Avisos` | lo que se programa: la lista compacta aprobada, con el menú de hoy y solo lo que existe en N1. Aprobada el 26/12 |
 | `V3B-Bandeja` · `M-V3B-Bandeja` | las demás situaciones, aprobadas: cargando, sin conexión, límite de solicitudes y mantenimiento |
 | `LC3-V3B-Bandeja` · `M-LC3-V3B-Bandeja` | la densidad de la fila, aprobada el 19/12. Las fechas van completas |
 | `LC3-V5C-C09` · `M-LC3-V5C-C09` | Avisos en Personal, aprobado. Plataforma usa el mismo, con su marco |
