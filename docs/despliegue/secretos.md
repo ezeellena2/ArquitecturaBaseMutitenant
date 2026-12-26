@@ -9,13 +9,14 @@ Un secreto es un valor que no puede quedar en el repo: contraseñas, claves de f
 - `Authentication:LoginCode:HashKey` y `Authentication:PlatformRecovery:HashKey`;
 - `Authentication:Google:ClientId` y `ClientSecret`;
 - `Email:Smtp:UserName`, `FromAddress` y `Password`;
+- `Seed:PlatformOwner:Email`, obligatoria mientras no haya un operador;
 - `DataProtection:Certificate:Base64`;
 - `Assistant:Platform:ApiKey`;
 - `WhatsApp:PhoneNumberId`, `AppId`, `EmbeddedSignupConfigId`, `AccessToken`, `AppSecret` y `VerifyToken`.
 
 **Le falta**, comparada con lo que lee el código:
 
-- `Seed:PlatformOwner:Email`, obligatoria mientras no haya un operador, y las opcionales `Seed:PlatformOwner:FirstName`, `LastName` y `Phone`;
+- las opcionales `Seed:PlatformOwner:FirstName`, `LastName` y `Phone`;
 - `DataProtection:Certificate:Password`, si el PFX tiene contraseña;
 - `Speech:OpenAI:ApiKey`, la de la transcripción de audios;
 - todo lo que solo existe en producción: `ConnectionStrings:appdb`, `ConnectionStrings:cache`, `Authentication:Issuer`, `Authentication:Clients:Web:*` y los certificados de OpenIddict `Authentication:Certificates:Signing:*` y `Authentication:Certificates:Encryption:*`.

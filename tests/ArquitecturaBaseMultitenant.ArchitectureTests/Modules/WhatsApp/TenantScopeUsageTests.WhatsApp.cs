@@ -10,6 +10,8 @@ public sealed partial class TenantScopeUsageTests
     {
         // B17: el teléfono de un chat con vínculo propio y membresía activa se lee desde otro scope, sin mover el de la cuenta.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.PersonalWhatsAppChatReader");
+        // Trabajo 11: la recuperación de Plataforma deja una señal en cada organización, sin transacciones compartidas.
+        declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppWaitingNoticeTriggerService");
         // Trabajo 13: al arrancar, la señal de Plataforma le deja una a cada organización con un retiro de Flows abierto. Entra a una por
         // vez, sin transacción abierta, y solo para guardar esa señal.
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFlowDeprecationTriggerService");
@@ -35,6 +37,5 @@ public sealed partial class TenantScopeUsageTests
         // KAN-705 y KAN-706 (ADR 0080 §4): reencola los turnos perdidos del asistente, de las transcripciones y de las copias
         // de avisos, solo en las organizaciones que descubre con vencidos.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppTurnRescueJob");
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppWaitingNoticeJob");
     }
 }

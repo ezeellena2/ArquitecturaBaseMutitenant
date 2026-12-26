@@ -1,6 +1,6 @@
 # Workers y consumo de recursos
 
-Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **18 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
+Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **17 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
 
 ## 1. Qué estamos contando
 
@@ -11,7 +11,7 @@ Un **job** es una tarea, por ejemplo eliminar invitaciones antiguas. Un **worker
 | [Hangfire](hangfire.md) | El calendario compartido dispara limpiezas, avisos y recuperaciones. | Cada copia aporta dos workers. Un bloqueo evita que el mismo trabajo corra simultáneamente en dos copias. |
 | [RabbitMQ](rabbitmq.md) | La transacción guarda un evento y avisa al publicador por PostgreSQL. El broker distribuye las entregas. | Cada réplica escucha sus colas habilitadas. Una sola publica por origen. Las demás esperan el bloqueo de PostgreSQL para tomar el relevo. |
 
-El [inventario](trabajos-de-fondo.md#2-mensajes) reúne 29 tipos de mensaje, incluidos cinco de compatibilidad. De los 48 lugares, 25 corresponden al Asistente y 23 a las otras nueve colas. Un lugar puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
+El [inventario](trabajos-de-fondo.md#2-mensajes) reúne 30 tipos de mensaje, incluidos cinco de compatibilidad. De los 48 lugares, 25 corresponden al Asistente y 23 a las otras nueve colas. Un lugar puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
 
 Cada suscripción habilitada abre una conexión AMQP. La copia que publica abre otra al enviar. Las suscripciones comparten un único pool de recepción de PostgreSQL por copia. Para registrar y ejecutar encargos se consulta la ruta, se reservan los efectos y se guardan los resultados. El costo varía según el tipo de mensaje, los lotes y los reintentos. Un aviso de recuperación puede llegar cuando el trabajo ya terminó.
 
@@ -23,17 +23,17 @@ Las cifras son estimaciones para 24 horas sin reinicios, con todos los módulos 
 
 | Actividad en 24 horas | Una copia | Tres copias |
 |---|---:|---:|
-| Horarios previstos entre todas las copias | 587 | 587 |
+| Horarios previstos entre todas las copias | 491 | 491 |
 | Pasadas de difusiones incluidas en esos horarios | 288 | 288 |
 | Pasadas de recuperación general incluidas en esos horarios | 0 | 0 |
 | Pasadas programadas para rescatar turnos de WhatsApp o descargas de chat | 0 | 0 |
 | Búsquedas SQL periódicas del transporte en colas vacías | 0 | 0 |
 
-El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo cada cinco minutos, dos cada quince, cuatro por hora y once diarios. Suman 587 horarios por día o 17.610 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
+El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo cada cinco minutos, uno cada quince, cuatro por hora y once diarios. Suman 491 horarios por día o 14.730 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
 
-El retiro del barrido global de 15 minutos evita **96 ejecuciones programadas por día** entre todas las copias. Al arrancar, una copia recupera los pendientes de salida, entrada de WhatsApp, avisos de cuenta, Asistente y Formularios. Cada lote continúa por evento o por la fecha del trabajo pendiente.
+El retiro del barrido global de 15 minutos evita **96 ejecuciones programadas por día** entre todas las copias. Al arrancar, una copia recupera los pendientes de salida, entrada y chats en espera de WhatsApp, avisos de cuenta, Asistente y Formularios. Cada lote continúa por evento o por la fecha del trabajo pendiente.
 
-El retiro del recorrido de los avisos del tope del Asistente evita otras **144 por día**. El aviso que no tiene quién lo reciba espera sin consultar la base hasta el [cambio que lo despierta](../features/asistente-configuracion.md#cupos-topes-y-uso). El del retiro de formularios en WhatsApp evita **96 más**, que volvían a preguntar por cada formulario publicado aunque siguiera en uso. Ahora se mira cuando [cambia, vence un envío o se cierra una respuesta](../features/whatsapp-flows.md#formularios-por-whatsapp).
+El retiro del recorrido de los avisos del tope del Asistente evita otras **144 por día**. El aviso que no tiene quién lo reciba espera sin consultar la base hasta el [cambio que lo despierta](../features/asistente-configuracion.md#cupos-topes-y-uso). El del retiro de formularios en WhatsApp evita **96 más**, que volvían a preguntar por cada formulario publicado aunque siguiera en uso. Ahora se mira cuando [cambia, vence un envío o se cierra una respuesta](../features/whatsapp-flows.md#formularios-por-whatsapp). El de los chats en espera evita otras **96**: cada equipo se mira [cuando vence su plazo o cambia algo que lo afecta](../features/whatsapp-atencion.md#equipos-y-atención).
 
 Cinco limpiezas pasaron a correr **una vez por día** y la de copias temporales del Asistente, una vez por hora. Son **259 ejecuciones menos por día**. Lo vencido deja de usarse en el momento y queda guardado hasta la pasada siguiente.
 
