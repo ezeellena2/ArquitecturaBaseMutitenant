@@ -144,7 +144,7 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 
 - `state`: `Off`, `Requested`, `Rejected` u `On`. Prendido gana siempre. Es la única cuenta del estado y la usan todos los canales.
 - `available`: falso si está prendido pero cortado por emergencia. La pantalla dice «No disponible por ahora», nunca «Apagado».
-- `endsOn` es el último día con uso. Sin valor y prendido, no vence. `endedOn`, solo si está apagado y antes lo tuvo.
+- `endsOn` es el último día con uso. Sin valor y prendido, no vence. `endedOn`, solo si está apagado y antes lo tuvo: el último día de la vía que duró más, o el día en que se apagó a mano.
 - `sources[]`: `{source, endsOn?}`, con `Platform`, `Courtesy` o `Request`.
 - `request`: el último de ese módulo, `{id, state, requestedAtUtc, decidedAtUtc?, publicReason?, version}`. Nunca lleva el motivo interno ni quién decidió.
 - `can`: `request` y `cancelRequest`. Vacío para quien solo puede ver.

@@ -115,5 +115,6 @@ Lucía es la Dueña. Carla tiene «Ver módulos». Bruno carga formularios y no 
 
 - **Quién lee en Internos lo que se le contesta a un empleado.** Frena solo WhatsApp del empleado.
 - **Un operador por WhatsApp o desde su propio Claude.** Hoy no.
+- **Cambios de Plataforma preparados por chat,** que se confirman en la pantalla con segundo factor. Está escrito así. Si dice que no, el Asistente de Plataforma explica y da el enlace.
 
 Las pregunta el coordinador, una sola vez para los seis desarrollos.
