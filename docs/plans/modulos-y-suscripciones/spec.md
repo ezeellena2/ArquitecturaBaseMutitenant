@@ -121,12 +121,12 @@ Mandan las 13 parejas MS y las cinco listas compactas LC2-MS aprobadas ([diseño
 
 | Tablero aprobado | Qué se programa ahora | Qué no aparece |
 |---|---|---|
-| `LC2-MS-Modulos` y `MS-Modulos` | Lista, detalle, menú ⋮, pedido enviado, rechazado y prendido hasta una fecha. Carga, vacío, error y sin permiso | Precio, prueba, suscripción, tarjeta y exportar |
+| `LC2-MS-Modulos` y `MS-Modulos` | Lista, detalle, menú ⋮, pedido enviado, rechazado y cancelado, prendido hasta una fecha, terminado y apagado por Plataforma. Carga, vacío, error y sin permiso | Precio, prueba, suscripción, tarjeta y exportar |
 | `MS-Pedir` | Entero: pedir, cancelar, motivo, ya lo pidió otra persona y propuesta del Asistente | — |
 | `LC2-MS-Catalogo` y `MS-Catalogo` | Lista, detalle y «Cambiar oferta» con motivo | Precios, pedir aparte, probar, suscribirse y suscripciones activas |
 | `MS-Ficha` | Quién cambió la oferta, cuándo y por qué, en el detalle del catálogo | El historial de precios |
-| `LC2-MS-Pedidos` y `MS-Pedidos` | Entero, con organización suspendida y cerrada, y pedido ya resuelto por otra persona | — |
-| `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes | Topes |
+| `LC2-MS-Pedidos` y `MS-Pedidos` | Entero, con organización suspendida y cerrada, oferta retirada y pedido ya resuelto por otra persona | — |
+| `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes, con «Apagar» y «Cambiar la fecha» | Topes |
 | `MS-Mensajes` | Pedido aprobado y rechazado, por correo | Los otros seis avisos y WhatsApp |
 
 **Dos listas cambian su segunda columna,** porque mostraban el precio: en la organización va hasta cuándo y en el catálogo, cuántas la usan. Las dibujé en `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. **Necesitan la aprobación de Ezequiel.** Unas pocas frases de las otras cambian, y están en [diseño](diseno.md#frases-que-cambian).
@@ -155,7 +155,7 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 - `available`: falso si está prendido pero cortado por emergencia. La pantalla dice «No disponible por ahora», nunca «Apagado».
 - `endsOn` es el último día con uso. Sin valor y prendido, no vence. `endedOn`, solo si está apagado y antes lo tuvo, con `endedBy`: `Date` si llegó su fecha, o `Platform` si lo apagaron antes.
 - `sources[]`: `{source, endsOn?}`, con `Platform`, `Courtesy` o `Request`.
-- `request`: el último de ese módulo, `{id, state, requestedAtUtc, decidedAtUtc?, publicReason?, version}`, también si se canceló. Nunca lleva el motivo interno ni quién lo pidió o decidió: eso está en la Auditoría.
+- `request`: el último de ese módulo, `{id, state, requestedAtUtc, decidedAtUtc?, publicReason?, version}`, también si se canceló. Nunca lleva el motivo interno ni quién decidió. Quién lo pidió está en la Auditoría.
 - `can`: `request` y `cancelRequest`. Vacío para quien solo puede ver y para una credencial, aunque tenga «Administrar módulos».
 
 **`PlatformModuleResponse`:** `{key, name, offered, organizationsOn, pendingRequests, version, lastChange?: {atUtc, by, reason}}`. Versión 0 si nunca se tocó.
