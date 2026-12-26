@@ -133,7 +133,7 @@ Salieron de la revisión del 16/12. Cada uno se prueba en su etapa.
 | NOT-005 | La IA no recibe claves, actores ni listas anidadas. Lo complejo se abre en el editor | N2, N4, N6 a N11 |
 | NOT-006 | Lo pago y lo básico van en carpetas y rutas distintas. La baja y el acuse andan sin módulo | todas |
 | NOT-007 | Cada tabla declara dueño, base, RLS y limpieza | todas |
-| NOT-008 | Si se corta después de aceptar, se recupera el mismo comprobante. Con dos bases, por H07 | N3 |
+| NOT-008 | Si se corta después de aceptar, se recupera el mismo comprobante | N3 |
 | NOT-009 | Se miden las conexiones con dos versiones a la vez | N3, N5, N12 |
 | NOT-010 | El turno es de la organización o del espacio personal, y no lleva el dueño en el mensaje | N2 |
 | NOT-011 | El permiso de un cliente tiene un solo dueño por emisor, motivo y canal. La baja gana siempre | N6, N7 |
