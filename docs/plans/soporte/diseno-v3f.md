@@ -47,6 +47,7 @@ Es el mismo contenido con las piezas que la app usa ahora. Lo resuelve quien pro
 | «quienes tienen lectura total» | «quienes pueden ver los pedidos de todos» |
 | «esta nueva membresía» | «Acá ves lo que pediste desde que volviste a entrar» |
 | «Eliminar» y «Eliminado» | «Borrar» y «Borrado», como en toda la app |
+| En `Plat-SO-Pedidos` y `SO-Reporte`, el correo debajo del nombre | Cada dato en su renglón: «Lo pidió» y «Correo» (263) |
 | Nada, antes de enviar | «Después de enviarlo no se puede cambiar ni borrar» |
 | Nada, junto a las capturas y al video | «Revisá que no muestren datos de otras personas» |
 

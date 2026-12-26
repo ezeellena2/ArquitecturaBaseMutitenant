@@ -1,3 +1,4 @@
+// Que el registro de etapas no deje empezar algo antes de lo que necesita, ni frene lo que ya no espera a nadie.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';

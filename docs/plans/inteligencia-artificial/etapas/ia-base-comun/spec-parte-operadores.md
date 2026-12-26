@@ -17,7 +17,7 @@ A Plataforma se entra con segundo factor. Ni un teléfono ni un programa lo pide
 | Qué lo identifica | el teléfono verificado de su cuenta. Si no tiene, lo agrega ahí con el código de siempre | una credencial propia. Se ve una sola vez, con la configuración para pegar |
 | Dónde escribe | solo en el número de Plataforma, nunca en el de una organización | la misma dirección `/mcp` |
 | Cuánto dura | 30 días. Se renueva en la misma página | 30 días |
-| Quién lo corta | él, o quien tiene `platform.operators.manage`. **Cortar no pide el segundo factor:** quien perdió el autenticador también tiene que poder | lo mismo |
+| Quién lo corta | él, o quien tiene `platform.operators.manage`, cada uno por [su ruta](spec.md#contrato-). **Cortar no pide el segundo factor:** quien perdió el autenticador también tiene que poder | lo mismo |
 
 **Se corta solo cuando se le cierran las sesiones:** al suspenderlo o quitarlo, al restablecerle el autenticador y con «Cerrar sesiones». Para no depender de que cada lugar avise, se guarda el sello de la cuenta (`SecurityStamp`) con que se permitió, y en cada uso se comparan el sello y el vencimiento. Por WhatsApp se compara también el teléfono.
 
@@ -46,6 +46,8 @@ Gasta su cupo y el presupuesto de Plataforma, como el chat de hoy. Una consulta 
 - Sin permitirlo, vencido o cortado no contesta nada, y la frase es la misma en los tres casos.
 - Restablecerle el autenticador, cerrar sus sesiones o suspenderlo corta los dos canales en el uso siguiente, también con una pregunta en curso.
 - Un teléfono que cambió de dueño, y un permiso quitado entre la pregunta y la respuesta.
+- Quien administra operadores corta el acceso de otro aunque no tenga `platform.assistant.use`, y sin ese permiso nadie corta el ajeno.
+- El secreto se muestra una sola vez: repetir el alta no lo devuelve, y no aparece en la base, en los registros ni en `platform.IdempotencyKeys`.
 - La credencial de un operador no ve nada de una organización, y la de una organización no ve nada de Plataforma: ni en la lista ni llamándola por su nombre.
 - Ninguna respuesta por estos canales lleva el nombre ni el correo de una persona, y buscar un correo no devuelve su organización.
 - Permitirlo sin el segundo factor reciente se rechaza. Cortarlo sin él, no.

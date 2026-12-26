@@ -15,6 +15,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 **En todas las tareas:**
 - cada clase nueva, y cada archivo del front con lógica, dice arriba, en una o dos líneas, para qué existe y por qué;
 - cada carpeta nueva lleva `AGENTS.md`, `CLAUDE.md` y su fila en `docs/architecture/arbol.md`;
+- cada tabla nueva lleva su `GRANT` a `mt_app` y deja en verde `RuntimeRoleTableGrantsTests` y `DataClassificationTests`; cada método público de un servicio nuevo, `OperationLog`. Ninguna línea base sube;
 - cada pantalla se prueba con axe y con teclado;
 - **la entrega se cierra contra las reglas del proyecto, fila por fila.** La recorre quien la hizo y después un agente que no la hizo. Lo que no se cumple no se cierra.
 
@@ -81,7 +82,7 @@ Rutas desde `src/ArquitecturaBaseMultitenant.`. (R) lleva revisión adversarial.
 
 | Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
 |---|---|---|---|
-| F1 · Horarios | «Trabajos» en `src/layouts/navigation/platform.ts`. En `src/areas/platform/jobs`, `/plataforma/trabajos`: el selector de dos vistas, la lista, la ficha rápida y el historial en `?trabajo=`. La ficha le dice al ícono qué trabajo es. En `PlatformToResolve.tsx`, el grupo Trabajos: si su consulta falla, los otros dos siguen. `platformJobs.json` en es y en | `JP1-Tareas` y `JP1-Historial` en «Solo consulta», `ARQ-Horarios` y `ARQ-Inicio`. `SecurityAuditPage.tsx` y el `SegmentedControl` de Chats | `JobsPage.test.tsx`: cada palabra de estado, buscar, filtrar, volver al mismo lugar, recargar la ficha, una cuenta en otra zona donde cambia el día, sin permiso, sin datos y una entrada de menú que aparece solo con el permiso |
+| F1 · Horarios | «Trabajos» en `src/layouts/navigation/platform.ts`. En `src/areas/platform/jobs`, `/plataforma/trabajos`: el selector de dos vistas, la lista, la ficha rápida y el historial en `?trabajo=`. La ficha le dice al ícono qué trabajo es. En `PlatformToResolve.tsx`, el grupo Trabajos, primero ([orden](../../plan-de-desarrollo.md#seis-desarrollos-en-tandas)): si su consulta falla, los otros siguen. `platformJobs.json` en es y en | `JP1-Tareas` y `JP1-Historial` en «Solo consulta», `ARQ-Horarios` y `ARQ-Inicio`. `SecurityAuditPage.tsx` y el `SegmentedControl` de Chats | `JobsPage.test.tsx`: cada palabra de estado, buscar, filtrar, volver al mismo lugar, recargar la ficha, una cuenta en otra zona donde cambia el día, sin permiso, sin datos y una entrada de menú que aparece solo con el permiso |
 | F2 · Qué está trabado | `/plataforma/trabajos/trabados`, el detalle de una función y `/plataforma/trabajos/tecnico` | `ARQ-Resumen` y `ARQ-Diagnostico`. `QuickDetail.tsx` y `DetailGrid.tsx` | `StuckWorkPage.test.tsx`: orden, los dos filtros, buscar «código» desde el filtro de atención y encontrarlo, todo al día, error que no dice «al día», y 20 idas y vueltas sin pedidos en reposo |
 
 Buscar mira todas las funciones y también lo que incluyen, aunque el filtro esté puesto. «Ver por organización» no va en la 1: aparece con la 3 y su permiso.

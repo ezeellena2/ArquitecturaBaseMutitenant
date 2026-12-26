@@ -41,6 +41,8 @@ Dice en qué etapa llega. Las letras llevan a [lo que queda afuera](#lo-que-qued
 | Adónde lleva el enlace de un correo: `links/{ref}` | la persona | N3 | no (i) | no (i) | no (b) | no (c) | no (i) | `NoticeLinkTests` |
 | Cómo se usa: artículo «Avisos» y uno por pantalla nueva | quien la puede ver | manual | N1 | N1 | no (b) | N1 | base común | `HelpArticleCatalogTests` |
 
+**Toda acción con botón deja su recibo,** como pide la [Base común](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md#una-acción-botón-o-pantalla): dos toques, o el mensaje repetido por la cola, guardan una vez, y el segundo contesta «Eso ya está hecho». Vale desde N2 y también al editar.
+
 **Lo propio nunca aparece en lo de la organización:** ni en sus lecturas, sus reportes, su auditoría ni por MCP. Va en tablas aparte. **Ningún permiso de Automatizaciones alcanza solo:** lo que es de Formularios pide además el de Formularios, también para una credencial.
 
 ### Las que siguen

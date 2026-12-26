@@ -1,3 +1,4 @@
+// Que dos chats no tomen el mismo ticket ni los mismos archivos, y que una entrega no se dé por buena sin su prueba.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';

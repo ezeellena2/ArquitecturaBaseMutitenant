@@ -33,7 +33,7 @@ El trabajo en reposo espera una señal o el próximo vencimiento de calendario. 
 
 ## Relación con el Centro de avisos
 
-El núcleo emite ocho hechos. Pedido decidido, prueba terminada, rechazo de pago, suspensión, riesgo de borrado y cambio de precio admiten correo y plantilla de WhatsApp si hay autorización. Baja y archivo listo son de correo. Solo recibe el archivo quien lo solicitó y sigue autorizado.
+El núcleo emite diez hechos. Los dos últimos, que un módulo está por terminar y que terminó, son solo de correo. Pedido decidido, prueba terminada, rechazo de pago, suspensión, riesgo de borrado y cambio de precio admiten correo y plantilla de WhatsApp si hay autorización. Baja y archivo listo son de correo. Solo recibe el archivo quien lo solicitó y sigue autorizado.
 
 Un hecho puede tener varias personas y canales. Se identifica cada entrega por separado. Si el correo de Lucía ya fue aceptado y WhatsApp queda sin confirmación, se concilia solo WhatsApp. Si hay dos métodos de ingreso para el mismo correo, se resuelve un destino. Cambiar los permisos, el contacto o la organización obliga a revalidar antes de entregar. El modo de suspensión aplica la lista efectiva de avisos esenciales.
 

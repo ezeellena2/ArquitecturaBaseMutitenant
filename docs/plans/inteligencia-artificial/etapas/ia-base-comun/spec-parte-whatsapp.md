@@ -54,7 +54,7 @@ Si la organización usa el mismo número en la app WhatsApp Business de un celul
    | lo demás, o si no está claro | quien contesta hoy |
 
    **Si lo último que recibió fue de su Asistente, hace menos de una hora,** lo que no está claro va a su Asistente: «Norte», «1», «dale» o lo que sigue a «Cambiar algo».
-2. **La pregunta entra en su conversación,** una por día y solo con lo que se habló por WhatsApp. En la app aparece como «Por WhatsApp · 26/12». Si la sigue en la app o se llena, por WhatsApp empieza otra. Si la anterior todavía se está contestando, la nueva espera y la despierta el cierre de la otra.
+2. **La pregunta entra en su conversación,** una por día y solo con lo que se habló por WhatsApp. En la app aparece como «Por WhatsApp · 26/12/2026». Si la sigue en la app o se llena, por WhatsApp empieza otra. Si la anterior todavía se está contestando, la nueva espera y la despierta el cierre de la otra.
 3. **Corre igual que en el Inicio,** con el mismo modelo y el mismo catálogo. Lo que un área excluyó de WhatsApp no se ofrece ni se ejecuta: el canal viaja sellado con el turno hasta cada herramienta.
 4. **Vuelve en texto corto:** hasta cinco filas y el total («Te muestro 5 de 34»), y el enlace a esa conversación en la app, donde están la tabla, la planilla y las fuentes. Si hay que elegir, van botones, hasta tres, o una lista, hasta diez. Un audio usa la transcripción que ya se hace.
 5. **Justo antes de mandar** se vuelve a autorizar cada consulta que se usó, con su empresa. Si algo se quitó, no sale: «Ya no puedo mostrarte eso».
@@ -128,7 +128,7 @@ Al tocar «Invitar»:
 | Qué chat, qué propuesta y qué botón | `WhatsAppAssistantActions`, con tipos nuevos y sin el contenido | — |
 | El texto por mandar | el envío pendiente, cifrado, que se vacía al terminar | — |
 
-- **La cola.** `messaging.route_message` tiene la lista cerrada de mensajes: cada uno nuevo lleva su migración. Se declaran en el núcleo, porque Asistente y WhatsApp no se conocen. Van uno por pregunta, uno por respuesta y uno por botón, con el cupo de la persona como tope.
+- **La cola.** `messaging.route_message` tiene la lista cerrada de mensajes: cada uno nuevo lleva su migración. **Cada mensaje lo declara el módulo que lo consume,** WhatsApp, en `WhatsAppQueuedMessageContributor`, con su función y sus textos. Asistente y WhatsApp no se conocen: en el núcleo queda solo el tipo neutral que comparten, en `Application/Models/Conversations/`. Si se quita WhatsApp, sus declaraciones se van con él y no queda ninguna sin quien la reciba. Van uno por pregunta, uno por respuesta y uno por botón, con el cupo de la persona como tope.
 - **Datos personales:** la exportación, la baja de la cuenta y el borrado son los del Asistente. Al dejar la organización, las conversaciones se borran: lo trae el [período de membresía](../../../notificaciones/etapas/n00-cimientos/spec.md) de Notificaciones, que va antes. Borrar la conversación en la app no borra lo que ya llegó al teléfono, y se avisa ahí.
 - **Dos versiones:** `Assistant:Channel:PersonQuestionsEnabled` se prende un despliegue después. Hasta entonces la configuración no muestra la opción y nadie clasifica como consulta, así que una copia vieja nunca recibe un botón que no conoce.
 - **Ubicación (H01):** la organización guarda sus conversaciones. El vínculo, los teléfonos y la aceptación del aviso siguen donde están.

@@ -1,3 +1,4 @@
+// Que cada plan tenga una sola clave, declare su especificación y se encuentre desde el índice de su área.
 import { carpeta as carpetaDe } from '../comun/planes.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -68,9 +68,9 @@ La baja es definitiva y conserva el período pagado, sin reembolso. Si la contra
 
 Al vencer la última habilitación comercial comienza la guarda de datos. Durante ese tiempo el administrador puede pedir un archivo. Solo la persona solicitante con permiso vigente puede descargarlo. Otro administrador puede generar uno nuevo. El archivo anterior permanece hasta que el nuevo esté listo. Si no hay un destino autorizado para el aviso previo al borrado se bloquea el borrado y se escala la incidencia.
 
-En el diseño aprobado de **Exportar datos**, el solicitante ve el progreso, el tamaño y el vencimiento del ZIP. La acción de descarga aparece cuando el archivo está preparado. Para otra persona autorizada, la acción disponible es generar su propio archivo. La eliminación en curso informa los lotes ya procesados.
+En el diseño aprobado de **Exportar datos**, el solicitante ve el progreso, el tamaño y el vencimiento del ZIP. La acción de descarga aparece cuando el archivo está preparado. Para otra persona autorizada, la acción disponible es generar su propio archivo. El borrado en curso informa los lotes ya procesados.
 
-Reactivar antes de borrar conserva los datos. Una vez confirmado el primer lote, se informa «Eliminación en curso». Al terminar se permite una nueva alta sin los datos anteriores. Los comprobantes conservan su tratamiento propio.
+Reactivar antes de borrar conserva los datos. Una vez confirmado el primer lote, se informa «Borrado en curso». Al terminar se permite una nueva alta sin los datos anteriores. Los comprobantes conservan su tratamiento propio.
 
 ## Qué administra Plataforma
 
@@ -106,7 +106,7 @@ En **Mercado Pago** distinguí el ambiente, la cuenta y la recepción de eventos
 | Prueba comercial | 14 días | 1–90 |
 | Gracia | 10 días | 1–30 |
 | Conservación | 90 días | 30–365 |
-| Aviso de eliminación | 7 días | 1–30 |
+| Aviso de borrado | 7 días | 1–30 |
 | Aviso de aumento | 30 días | 1–90 |
 
 Cada cambio requiere autorización, versión y motivo. Se conserva lo prometido a cada organización. Si la cuota del 5 de enero ya está preparada o no recibió el aviso con tiempo, conserva el precio anterior. Se vuelve a programar el aumento respetando todo el preaviso.
@@ -123,7 +123,7 @@ Los ejemplos aprobados cubren ocho hechos. El 26/12 se sumaron dos, sobre un mó
 | Fin de prueba | Fecha y continuidad por otro acceso, por ejemplo una cortesía | Correo y WhatsApp autorizado |
 | Cobro rechazado | Cuota afectada y cómo regularizarla | Correo y WhatsApp autorizado |
 | Suspensión | Alcance y qué gestión sigue disponible | Correo y WhatsApp autorizado |
-| Riesgo de eliminación | Plazo y acción antes de perder los datos, si corresponde | Correo y WhatsApp autorizado |
+| Riesgo de borrado | Plazo y acción antes de perder los datos, si corresponde | Correo y WhatsApp autorizado |
 | Precio nuevo | Importe y primera cuota afectada. La vigencia publicada puede diferir de la fecha efectiva | Correo y WhatsApp autorizado |
 | Baja | Fin del período y conservación de datos son fechas distintas | Solo correo |
 | Archivo disponible | Solo para quien lo solicitó y sigue autorizado. El enlace abre Módulos y allí se verifica la descarga | Solo correo |

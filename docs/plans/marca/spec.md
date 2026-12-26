@@ -35,6 +35,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | sí |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | sí |
 | Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase más la que pidió un cliente | aprobado el 26/12 con la lámina 1 |
+| **Por WhatsApp y MCP, cómo queda se cuenta por escrito y con el enlace.** La lámina 7 lo dibuja como una foto | sí: [las dos opciones](spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp) |
 | Viene incluida para todas: no es un módulo ni se cobra | no hace falta |
 
 ## Qué se puede cambiar y qué no
@@ -77,7 +78,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 
 ### El editor
 
-En **Administración › Marca**, entre Configuración y Página pública. Tiene cuatro partes: Colores, Letra, Volver atrás y Vista previa. En la segunda entrega se suma Logo e ícono, arriba de todo.
+En **Administración › Marca**, justo antes de Página pública ([el orden del menú](../plan-de-desarrollo.md#seis-desarrollos-en-tandas)). Tiene cuatro partes: Colores, Letra, Volver atrás y Vista previa. En la segunda entrega se suma Logo e ícono, arriba de todo.
 
 - **Empezar de un ejemplo.** Cinco combinaciones: Petróleo (la de fábrica), Lima, Noche, Cielo y Terracota. Se cargan en la vista previa y se ajustan. Si tapan algo que la persona había elegido, aparece «Volver a lo que tenías».
 - **Cada color** se elige con la muestra o se escribe con su código. Uno propio trae ↺ para volverlo a «Automático» o al de fábrica. Un código mal escrito se marca en su campo y dice cómo elegirlo.
@@ -127,7 +128,7 @@ La 294. La lista de «Más colores» crece a unas 45 piezas en grupos, cada una 
 
 ## Pantallas ✓
 
-**Ezequiel aprobó el 26/12/2026 los de la primera entrega:** MO1 a MO4 y MO7. MO5 y MO6 se aprueban antes de la suya. Siete pares, con sus láminas en `docs/design/estudio/MO-Marca/capturas/` del front. [Guía](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
+**Ezequiel aprobó el 26/12/2026 los de la primera entrega:** MO1 a MO4 y MO7. MO5 y MO6 se aprueban antes de la suya. Siete pares, que se abren desde su [guía](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md).
 
 | Tablero | Qué muestra | Entrega |
 | --- | --- | --- |
@@ -158,7 +159,7 @@ Todo bajo `[Access(Business)]`. La organización sale de la sesión, nunca del p
 - **`revisions`** trae hasta diez, la primera es la que está en uso. Volver a una es un `PUT` con sus valores: no hay otra ruta para escribir.
 - **`savedBy`** es una persona, una integración o el sistema: «Lucía Fernández» o «Integración · Diseño». Nunca un correo. `id` es el de la organización.
 - **Errores:** `Branding.Brand.ColorInvalid` y `Branding.Brand.FontUnknown` (400, en su campo), y el 409 de siempre.
-- **Versión:** la primera vez es 0. Dos primeros guardados a la vez dan 409, como en Página pública. Ningún `PUT` necesita clave de repetición: el segundo con la misma versión no pisa nada.
+- **Versión:** la primera vez es 0. Dos primeros guardados a la vez dan 409, como en Página pública. Ningún `PUT` necesita clave de repetición: el segundo con la misma versión no pisa nada. Por WhatsApp y MCP, el escritor deja además su recibo, como pide la [Base común](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md#una-acción-botón-o-pantalla): un segundo toque contesta «Eso ya está hecho» y no un conflicto.
 - **Cuotas:** las generales. Ningún perfil nuevo.
 - **Un color que no se lee nunca es un error.** Un sistema por MCP lo manda, se guarda y recibe el aviso.
 

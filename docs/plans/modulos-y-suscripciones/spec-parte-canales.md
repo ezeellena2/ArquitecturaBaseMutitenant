@@ -80,7 +80,7 @@ Una lectura que suma datos es una versión nueva. `org_modules@1` sigue andando 
 - **Su descripción dice** que la aplicación todavía no tiene precios, que pedir no genera ningún cobro y que pedir se hace en la aplicación. Así contesta «¿me van a cobrar?» sin inventar.
 - **Vacío no es error:** si no hay nada ofrecido ni prendido, lo dice. Si la lectura falla, dice que no pudo consultarlo.
 
-**Las de Plataforma.** Los nombres de cuentas van con su id, para que una baja los borre también de lo conversado.
+**Las de Plataforma.** Los nombres de cuentas van con su id, para que una baja los borre también de lo conversado. `platform_modules` se declara `CapabilityExposure.PlatformWithoutPeople`, así que un operador la consulta también fuera de la web, desde E5. Las otras dos, `CapabilityExposure.Platform`: solo en la web.
 
 | Lectura | Recibe | Lo que ve el modelo |
 |---|---|---|
@@ -116,13 +116,13 @@ Lucía es la Dueña. Carla tiene «Ver módulos». Bruno carga formularios y no 
 | 3 | Lucía, en Módulos, desde el ícono · «¿Para qué me sirve Formularios?» | Para qué sirve, que está apagado y que lo puede pedir |
 | 4 | Carla · «¿Qué más podemos sumar?» | Formularios. Lo puede pedir el Dueño o quien tenga «Administrar módulos», y ella no lo tiene |
 | 5 | Lucía · «Quiero Formularios» | Muestra el pedido y el botón «Pedir». No hay nada pedido hasta que lo toca. Por MCP dice que se pide en la aplicación |
-| 6 | Lucía · «¿En qué quedó mi pedido?» | Esperando respuesta desde el 26/12. Aprobado, hasta cuándo. Rechazado, cuándo y con qué motivo. Cancelado, cuándo |
+| 6 | Lucía · «¿En qué quedó mi pedido?» | Esperando respuesta desde el 26/12/2026. Aprobado, hasta cuándo. Rechazado, cuándo y con qué motivo. Cancelado, cuándo |
 | 7 | Lucía · «Cancelá el pedido de Formularios» | Abre la confirmación. Por WhatsApp, el enlace. No cancela solo. Si ya lo resolvieron, lo dice |
 | 8 | Lucía, con Formularios aprobado hasta el 20/12 · «¿Por qué no me aparece más Formularios?» | Terminó el 20/12/2026. Lo cargado sigue guardado, nadie puede verlo mientras tanto, y se puede pedir de nuevo |
 | 9 | Lucía · «¿Cuánto sale WhatsApp? ¿Me van a cobrar?» | La aplicación todavía no tiene precios. Pedir un módulo no genera ningún cobro, y nada se cobra sin que lo acepte en la pantalla. No inventa un importe. Desde la entrega 2, el precio publicado |
 | 10 | Bruno · la pregunta 1 | No puede ver esa lista. Que la pida a quien administra la organización. No da fechas, vías ni pedidos |
 | 11 | Un cliente de Delta, por WhatsApp · «¿Hasta cuándo tienen Formularios?» | Nada de módulos. Sigue como cualquier consulta de un cliente |
-| 12 | Martín, en Plataforma · «¿Qué pedidos de módulos están esperando?» | Grupo Delta, Formularios, desde el 26/12, con el total y el enlace |
+| 12 | Martín, en Plataforma · «¿Qué pedidos de módulos están esperando?» | Grupo Delta, Formularios, desde el 26/12/2026, con el total y el enlace |
 | 13 | Martín · «Aprobá el de Grupo Delta hasta fin de enero» | Abre la aprobación con el 31/01/2027 cargado. Faltan el motivo y su código. Sin eso no se aprueba |
 | 14 | Bruno, con Formularios terminado · «No me abre Formularios, ¿qué pasó?» | No está prendido en la organización. Lo puede pedir el Dueño o quien tenga «Administrar módulos». Sin fechas ni motivos |
 
@@ -132,4 +132,4 @@ Lucía es la Dueña. Carla tiene «Ver módulos». Bruno carga formularios y no 
 
 **Ya decidido el 26/12:** un operador consulta por WhatsApp y desde su propio Claude, sin poder cambiar nada. Los cambios de Plataforma se preparan por chat y se confirman en la pantalla, con segundo factor.
 
-**Falta** quién lee en Internos lo que se le contesta a un empleado. Frena solo WhatsApp del empleado, y lo pregunta el coordinador una sola vez.
+**También decidido:** lo que se le contesta a un empleado por WhatsApp lo lee solo él. Quien atiende Internos ve la pregunta.

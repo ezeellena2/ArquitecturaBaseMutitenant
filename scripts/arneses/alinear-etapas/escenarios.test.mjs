@@ -25,6 +25,14 @@ test('lee las dos variantes, ignora ejemplos y comprueba tareas intermedias', as
   assert.match(await bandeja(caso,plan.replace('B1–B3','B3–B1')), /rango/);
 });
 
+test('un plan puede separar sus tareas por entrega, y sus letras no se leen en los demás', async () => {
+  const porEntrega = plan.replace('B1–B3, F1','A1, W5, F1')+'\n| A1 · El contrato (R) | K1 |\n| W5 · Ida y vuelta | A1 |';
+  assert.match(await bandeja(caso,porEntrega), /1 caso.*0 avisos/);
+  assert.match(await bandeja(caso,porEntrega.replace('A1, W5','A1, W6')), /AV-01A.*W6\b/);
+  // En un plan sin tareas H, «H6» es un hallazgo.
+  assert.match(await bandeja(caso,plan.replace('B1–B3, F1','B1–B3, F1 (H6)')), /1 caso.*0 avisos/);
+});
+
 test('ubica resultados vacíos, casos duplicados y asociaciones ausentes en ambos sentidos', async () => {
   assert.match(await bandeja(caso.split('Muestra')[0]), /spec.md:2.*AV-01A.*resultado/);
   assert.match(await bandeja(caso+'\n'+caso), /AV-01A.*repetido/);

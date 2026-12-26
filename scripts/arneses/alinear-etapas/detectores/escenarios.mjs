@@ -6,10 +6,18 @@ export const nombre = 'escenarios';
 const vacio = valor=>!valor || /^(?:—|-|pendiente)$/i.test(valor);
 const claveCaso = /^([A-Z][A-Z0-9]*-\d+[A-Z]*)\b/;
 
+// B del back, F del front, K del contrato y S del cierre. Un plan puede separar además por entrega, con A, H, O, P o W: esas
+// letras cuentan solo si el plan las usa, porque en otro nombran hallazgos o decisiones.
+const SIEMPRE = ['B','F','K','S'];
+const LETRAS = '[ABFHKOPSW]';
+const tareaEnFila = new RegExp(`^(?:\\p{L}+\\s*·\\s*)?(${LETRAS}\\d+[a-z]?)\\b`,'u');
+const tareaEnTitulo = new RegExp(`^#{2,4} (${LETRAS}\\d+[a-z]?)\\b`);
+const tareasCitadas = new RegExp(`\\b(${LETRAS})(\\d+)([a-z]?)(?:\\s*[–-]\\s*(${LETRAS})?(\\d+))?\\b`,'g');
+
 function tareasDelPlan(markdown, texto) {
   const tareas = new Set();
   for (const {celdas} of markdown.filasDeTabla(texto)) {
-    const id = celdas[0].match(/^(?:\p{L}+\s*·\s*)?([BFKS]\d+[a-z]?)\b/u)?.[1];
+    const id = celdas[0].match(tareaEnFila)?.[1];
     const grupo = celdas[0].match(/^S(\d+)–S(\d+)$/);
     if (grupo && Number(grupo[2]) <= 999) {
       for (let n=Number(grupo[1]); n<=Number(grupo[2]); n++) tareas.add('S'+n);
@@ -20,14 +28,15 @@ function tareasDelPlan(markdown, texto) {
     }
   }
   for (const l of markdown.lineas(texto)) {
-    const id = !l.codigo && l.contenido.match(/^#{2,4} ([BFKS]\d+[a-z]?)\b/)?.[1];
+    const id = !l.codigo && l.contenido.match(tareaEnTitulo)?.[1];
     if (id) tareas.add(id);
   }
   return tareas;
 }
 
 function comprobarTareas(texto, tareas, avisar) {
-  const grupos = [...texto.matchAll(/\b([BFKS])(\d+)([a-z]?)(?:\s*[–-]\s*([BFKS])?(\d+))?\b/g)];
+  const letras = new Set([...SIEMPRE, ...[...tareas].map(id=>id[0])]);
+  const grupos = [...texto.matchAll(tareasCitadas)].filter(([,letra])=>letras.has(letra));
   if (!grupos.length) avisar('sin tareas responsables');
   for (const [grupo, letra, inicio, sufijo, finLetra, fin] of grupos) {
     const desde = Number(inicio), hasta = Number(fin ?? inicio);

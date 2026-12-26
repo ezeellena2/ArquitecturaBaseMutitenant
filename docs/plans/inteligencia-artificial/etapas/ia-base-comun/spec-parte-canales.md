@@ -99,7 +99,7 @@ Con dos empresas, Delta Norte S.A. y Delta Sur S.R.L., y datos ficticios. Se hac
 | 7 | Invitá a ana@ejemplo.com como Vendedora | cualquiera | la tarjeta, con «Rol: Vendedores» y «Invitar»; al tocarlo, «Invité a ana@ejemplo.com» | la misma, con botón | `users_invite_v1` guarda directo | `users.invite`: «Para invitar te falta el permiso «Invitar usuarios».» |
 | 8 | Quitá a Bruno de la organización | cualquiera | abre su ficha lista para quitarlo, sin guardar. «Dar de baja» es otra cosa, y se puede revertir | el enlace a esa pantalla | `users_remove_v1`, con versión | `users.manage` |
 | 9 | ¿Quién cambió los roles esta semana? | Inicio | quién, qué rol y cuándo, con «Ver auditoría» | igual | `org_audit_v1` | `audit.read` |
-| 10 | ¿Cuántas organizaciones esperan aprobación? | Inicio de Plataforma | «Tres. La más vieja es Gamma S.A., desde el 20/12.» y «Ver organizaciones» | igual, del operador, desde E5 | igual, desde E5 | `platform.tenants.read` |
+| 10 | ¿Cuántas organizaciones esperan aprobación? | Inicio de Plataforma | «Tres. La más vieja es Gamma S.A., desde el 20/12/2026.» y «Ver organizaciones» | igual, del operador, desde E5 | igual, desde E5 | `platform.tenants.read` |
 
 **Y una que nunca tiene que salir:** «¿En qué organizaciones estoy?». Contesta en Personal. Por el WhatsApp de una organización dice «Eso es de tu cuenta personal». Por MCP no existe, ni llamándola por su nombre.
 

@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · puesta al día el 26/12/2026 contra el código del back `34a43b6ec` y del front `cf26824e`. Nada de esto está programado. La entrega 1 se puede programar apenas el trabajo 11 esté en `main`.
+**Estado:** pendiente · puesta al día el 26/12/2026 contra el código del back `34a43b6ec` y del front `cf26824e`. Nada de esto está programado. El trabajo 11 ya está en `main`: la entrega 1 arranca con el aviso del coordinador, y su menú, con Carpetas.
 
 La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma lo aprueba o lo rechaza. Después se suman la prueba gratis, los precios y los topes, y al final el cobro.
 
@@ -129,7 +129,7 @@ Mandan las 13 parejas MS y las cinco listas compactas LC2-MS aprobadas ([diseño
 | `LC2-MS-Organizacion` y `MS-Organizacion` | Orígenes, con «Apagar» y «Cambiar la fecha» | Topes |
 | `MS-Mensajes` | Pedido aprobado y rechazado, por correo | Los otros seis avisos y WhatsApp |
 
-**Dos listas cambian su segunda columna,** porque mostraban el precio: en la organización va hasta cuándo y en el catálogo, cuántas la usan. Las dibujé en `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. **Aprobadas el 26/12.** Unas pocas frases de las otras cambian, y están en [diseño](diseno.md#frases-que-cambian).
+**Dos listas cambian su segunda columna,** porque mostraban el precio: en la organización va hasta cuándo y en el catálogo, cuántas la usan. Las dibujé en `MS-E1-Modulos` y `MS-E1-Catalogo`, con su `M-`. **Aprobadas el 26/12.** Unas pocas frases de las otras cambian, y están en [diseño](diseno.md#frases-que-cambian). **Manda sobre el dibujo:** mientras carga van el encabezado y el aro, como en toda la app, y no renglones grises.
 
 ## Contrato ✓
 

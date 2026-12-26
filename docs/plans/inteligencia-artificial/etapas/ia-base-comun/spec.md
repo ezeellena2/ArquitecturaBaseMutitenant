@@ -85,7 +85,7 @@ Hoy se controla que cada escritura de Empresa tenga escritor de MCP o un motivo.
 
 ## Pantallas ✓
 
-Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ezequiel aprobó el 26/12 los de las entregas E1 a E5.** Los tres pares de P4, P5 y P6 siguen sin aprobar. Las 42 capturas, en compu y celular, están en `docs/design/estudio/IA-Empresas/capturas/README.md` del front.
+Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cuatro pares. **Ezequiel aprobó el 26/12 los de las entregas E1 a E5.** Los tres pares de P4, P5 y P6 siguen sin aprobar. Se abren desde su [guía](../../../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/IA-Empresas/README.md#asistente-en-contexto). **Manda sobre el dibujo:** donde hay pestañas va el selector que toca, porque las pestañas son solo de una ficha ([F4 y F5](plan.md#front)).
 
 | Tablero | Qué muestra | Entrega |
 |---|---|---|
@@ -117,7 +117,8 @@ Las rutas se repiten en los tres lados, como hoy. Todas exigen el uso del Asiste
 | `GET` y `PUT /api/organization/assistant/settings` | `assistant.configure` | suma `employeeWhatsAppEnabled` (E2) |
 | `GET /api/platform/assistant/reports/{id}`, `POST …/export` | el del dataset | como en Organización |
 | `GET /api/platform/assistant/proposals/{id}`, `POST …/attempts`, `POST …/applied` | el de la acción | como en Organización |
-| `GET` y `POST /api/platform/assistant/channels`, `PUT` y `DELETE …/{id}` | la propia persona, con segundo factor reciente para permitir y renovar; cortar el de otra, `platform.operators.manage` | permitir, renovar y cortar WhatsApp o una credencial (E5) |
+| `GET` y `POST /api/platform/assistant/channels`, `PUT` y `DELETE …/{id}` | lo propio, con segundo factor reciente para permitir y renovar. Cortar no lo pide | permitir, renovar, con su `version`, y cortar WhatsApp o una credencial (E5). **El secreto se ve una sola vez y no queda guardado:** el alta va con `DurableReference`, `[IdempotencyDurable]` y sin caché, como `PlatformIntegrationsController` |
+| `GET /api/platform/operators/{id}/channels` y `DELETE …/{channelId}` | `platform.operators.manage` | ver y cortar los de otro operador (E5), sin el teléfono entero ni el secreto. Va aparte porque una ruta exige un solo permiso, y quien administra operadores puede no usar el Asistente |
 
 - La auditoría suma `channel` a cada fila y a sus filtros (E3).
 - El evento `tool` suma `label`, el texto en el idioma de quien pregunta. `labelKey` se sigue mandando un despliegue más.
@@ -205,7 +206,7 @@ Técnicas, para no volver a preguntarlas:
 
 ## Fuera de esta etapa
 
-MCP personal de los empleados, fotos y documentos para el Asistente por WhatsApp, vista previa en imagen por WhatsApp o MCP, datos propios de clientes, conexiones salientes, otros proveedores de IA, filtros y selección como contexto, y varias acciones encadenadas.
+MCP personal de los empleados, fotos y documentos para el Asistente por WhatsApp, vista previa en imagen por WhatsApp o MCP (Marca la dibujó; [lo decide Ezequiel](../../../marca/spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp)), datos propios de clientes, conexiones salientes, otros proveedores de IA, filtros y selección como contexto, y varias acciones encadenadas.
 
 ## Cómo se cierra ✓
 
@@ -224,7 +225,7 @@ Es el criterio de cierre. Cada fila termina en verde o con su exclusión escrita
 
 ### Las pruebas
 
-Las [diez preguntas](spec-parte-canales.md#diez-preguntas) en los tres canales y sin el permiso; dos organizaciones y dos empresas; permiso quitado entre preguntar y contestar; módulo apagado; Asistente retirado, sin ícono ni errores; dos copias con versiones distintas; y cero consultas periódicas nuevas.
+Los [casos de aceptación](spec-parte-casos.md#aceptación-de-contrato), cada uno con sus tareas en el [plan](plan.md#casos-y-tareas). Las [diez preguntas](spec-parte-canales.md#diez-preguntas) en los tres canales y sin el permiso; dos organizaciones y dos empresas; permiso quitado entre preguntar y contestar; módulo apagado; Asistente retirado, sin ícono ni errores; dos copias con versiones distintas; y cero consultas periódicas nuevas.
 
 Al cerrar cada entrega se actualizan este cuadro, las fichas de Asistente, MCP y WhatsApp, la [guía de lecturas](../../../../guides/agregar-una-herramienta-al-asistente.md) y la de acciones, el manual con su «Para probar» y las guías para quitar el Asistente y WhatsApp.
 

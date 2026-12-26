@@ -116,7 +116,7 @@ El 16/12/2026 el usuario aprobó [las cuatro fuentes de V1D](https://github.com/
 
 | Paso | Qué revisar | Condición de aceptación |
 | --- | --- | --- |
-| 36 · Martín, Plataforma | Plazos de prueba, gracia, guarda, aviso de eliminación y precio. Alternar las ayudas, revisar mínimos y máximos, probar borrador, motivo y versión vencida. | Ayuda de Guardar bajo la cabecera. Expandir cada plazo sin cubrir el siguiente. Los compromisos existentes se respetan. Descartar, confirmar y volver sin perder contexto. |
+| 36 · Martín, Plataforma | Plazos de prueba, gracia, guarda, aviso de borrado y precio. Alternar las ayudas, revisar mínimos y máximos, probar borrador, motivo y versión vencida. | Ayuda de Guardar bajo la cabecera. Expandir cada plazo sin cubrir el siguiente. Los compromisos existentes se respetan. Descartar, confirmar y volver sin perder contexto. |
 | 37 · Conexión | Sufijos de las tres credenciales de ejemplo, modo y URL del webhook. Diferenciar reemplazo y retiro. | Nunca revelar ni precargar claves. Con cobros pendientes no quitar la conexión. Revalidar permiso, motivo y versión. |
 | 38 · Real | Revisar el bloqueo por facturación pendiente. | Prueba sigue seleccionada. El operador no puede habilitar cobros reales mientras Plataforma no pueda facturar a las organizaciones. |
 | 39–41 · Lucía, Grupo Delta | Comparar la vigencia publicada con la cuota, el diferimiento y una cortesía que mantiene el acceso. | No prometer el precio nuevo antes de cumplir D4 ni anunciar borrado si sigue otro derecho. |

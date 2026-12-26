@@ -7,7 +7,7 @@
 | | En la pantalla | Asistente e ícono | WhatsApp del empleado | MCP externo |
 |---|---|---|---|---|
 | **«¿Qué colores tenemos?»** | Marca los muestra | los dice, con su muestra y «Ver Marca» | los dice en un renglón, con su nombre y su código | `org_brand_v1` |
-| **«Cambiá el color principal a azul y mostrame cómo queda»** | se elige y se ve al lado | tarjeta con antes y después, la vista previa y el botón «Guardar para todos» | lo mismo, con una imagen de cómo queda y el botón | `org_brand_preview_v1` muestra; `brand_edit_v1` guarda |
+| **«Cambiá el color principal a azul y mostrame cómo queda»** | se elige y se ve al lado | tarjeta con antes y después, la vista previa y el botón «Guardar para todos» | lo mismo, con el antes y el después escritos, el enlace para verlo en la app y el botón | `org_brand_preview_v1` muestra; `brand_edit_v1` guarda |
 | **«¿Cómo cambio el logo?»** | — | explica los pasos y lleva a la pantalla | explica y manda el enlace | explica |
 
 **Con la primera entrega el logo se sigue cambiando en Página pública,** y eso es lo que contesta. El artículo de ayuda cambia con la segunda.
@@ -19,7 +19,7 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 | Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|---|---|---|
 | Ver qué marca hay (`GET /brand`) | `settings.read` | 1 | `org_brand@1`, 1 | 1 | no (a) | no (b) | `org_brand_v1`, 1 | `OrganizationBrandReadSourceTests` · B4 |
-| Ver cómo quedaría, sin guardar | `settings.manage` | 1 | `org_brand_preview@1`, 1 | 1, con imagen | no (a) | no (b) | `org_brand_preview_v1`, 1 | `BrandPreviewTests` · B4 y B6 |
+| Ver cómo quedaría, sin guardar | `settings.manage` | 1 | `org_brand_preview@1`, 1 | 1, por escrito | no (a) | no (b) | `org_brand_preview_v1`, 1 | `BrandPreviewTests` · B4 y B6 |
 | Cambiar colores o letra (`PUT /brand`) | `settings.manage` | 1 | `brand.edit@1`: con botón, 1; abre la pantalla, 3 | con botón, 1; el enlace, 3 | no (a) | no (b) | `brand_edit_v1`, guarda directo con versión, 1 | `BrandActionSourceTests` · B3 y B5 |
 | Volver a una anterior o a la de fábrica (`PUT /brand`) | `settings.manage` | 1 | `brand.restore@1`: igual | igual | no (a) | no (b) | `brand_restore_v1`, 1 | `BrandActionSourceTests` · B5 |
 | Saber cómo se hace o por qué cambió un color | cualquier miembro | la (i) y el aviso, 1 | ayuda `business.brand`, 1 | 1 | no (a) | no (b) | `org_help_v1`, 1 | `HelpArticleCatalogTests` · B4 |
@@ -57,7 +57,14 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 - **Un color por su nombre.** La persona dice «azul» y la IA propone un código. Se ve en la tarjeta, con la muestra, antes de confirmar.
 - **Si pide un color que no se lee,** la tarjeta lo dice con el mismo texto que la pantalla. No se rechaza.
 - **Si pide algo que no existe** («poné la letra Comic Sans», «cambiá el color de los errores»), contesta qué se puede elegir.
-- **La vista previa** siempre muestra un botón y un enlace. En la app usa la misma pieza que el editor. Por WhatsApp y MCP es una imagen que arma el servidor con esa marca, el nombre de la organización y personas inventadas, y lleva una sola letra: si el cambio es de letra, dice «La letra la ves en la app», con el enlace. **Es lo único que Marca le pide de más a la base común:** que una acción pueda traer su vista previa. Si al programar todavía no está, la tarjeta sale con el antes y el después, y «Abrir en la pantalla» muestra cómo queda.
+- **La vista previa** siempre muestra un botón y un enlace. En la app usa la misma pieza que el editor, dentro de la tarjeta. Por WhatsApp y MCP, [lo que sigue](#la-vista-previa-por-whatsapp-y-mcp).
+
+### La vista previa por WhatsApp y MCP
+
+**Lo decide Ezequiel.** La lámina 7 la dibuja como una foto y la Base común la deja afuera. El plan está escrito con lo recomendado.
+
+- **Recomendado: por escrito.** Llega «Color principal: #00695E → #1D5FBF», qué se corrigió, el botón y el enlace que la abre en la app, donde se ve como va a quedar de verdad. Por MCP, lo mismo en datos. No le pide nada de más a la Base común.
+- **La otra: una foto.** La arma el servidor con esa marca, el nombre de la organización y personas inventadas. Lleva una sola letra: si el cambio es de letra, dice «La letra la ves en la app». Suma la tarea B6 y, en la Base común, mandar una imagen con el botón. Es un tercer dibujo que hay que mantener igual a la app.
 
 ## Diez preguntas
 

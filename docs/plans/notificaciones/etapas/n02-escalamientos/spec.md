@@ -55,7 +55,7 @@ Una regla dice: **si una solicitud de [formulario] sigue sin decidirse después 
 - **Se corta sola** si la deciden, la corrigen o la anulan antes. Corregida, empieza otra espera.
 - **Un aviso por solicitud y persona** (D5). Si otra regla salta después, ese aviso se actualiza, suma el motivo y vuelve a figurar sin leer.
 - **Al pausar,** se cancelan los avisos pendientes que todavía pueden detenerse. Al reanudar, solo se consideran solicitudes nuevas. Es el texto aprobado de la 06.
-- **La propia que dejó de andar se ve,** con su motivo: «En pausa: estos avisos se apagaron en tu organización el 03/01/2027», con «Reanudar», o «No te podemos avisar: ya no ves esas solicitudes».
+- **La propia que dejó de andar se ve,** con su motivo: «En pausa: estos avisos se apagaron en tu organización el 03/01/2027», con «Reanudar», o «No te podemos avisar: ya no ves esas solicitudes». **«Reanudar» va en el ⋮,** como «Reactivar» en toda la app (261). `NT2-Demora` lo dibuja a la vista: antes de programarlo se le pregunta a Ezequiel cuál va.
 - **Probar sin enviar** toma una solicitud real y dice qué pasaría y a cuántos les llegaría, nunca a quiénes ni sus preferencias. No guarda ni avisa.
 - Son horas corridas: cuentan la noche y el fin de semana, y se dice. Las hábiles llegan con el calendario de [N8](../n08-secuencias/spec.md).
 
@@ -161,10 +161,10 @@ La matriz completa, en [canales](../../spec-parte-canales.md). Toda tarjeta que 
 | Clave | Confirma con | MCP externo |
 |---|---|---|
 | `my_reminders@1`, `my_delay_alerts@1` | es una lectura. La segunda dice desde cuándo vale cada una y si dejó de andar: así se contesta «¿por qué no me avisaste de la 91?» | no: es de la persona |
-| `reminders.create@1`, `reminders.edit@1`, `delayalerts.create@1`, `delayalerts.edit@1`, `delayalerts.resume@1`, `notices.save@1` | botón: es propio y se deshace | no |
+| `reminders.create@1`, `reminders.edit@1`, `delayalerts.create@1`, `delayalerts.edit@1`, `delayalerts.resume@1`, `notices.save@1` | botón: es propio y se deshace. Cada una deja su recibo (`BindReceipt`) | no |
 | `reminders.cancel@1`, `delayalerts.remove@1` | pantalla: quita algo | no |
 | `org_automation_rules@1`, `org_automation_schedule@1`, `org_automation_preview@1` y el reporte `automation_waits@1` | es una lectura, solo de lo de la organización, con los mismos permisos que su pantalla | sí |
-| `automations.rules.create@1`, `automations.rules.edit@1` | botón. Queda en borrador, sin avisar a nadie, y la descripción lo dice | sí, el borrador |
+| `automations.rules.create@1`, `automations.rules.edit@1` | botón, con su recibo. Queda en borrador, sin avisar a nadie, y la descripción lo dice | sí, el borrador |
 | `automations.rules.remove@1`, activar, pausar y reanudar | pantalla: avisa a muchos o quita | no: lo decide una persona |
 
 ## Aceptación de contrato

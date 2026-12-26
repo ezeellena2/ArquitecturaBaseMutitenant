@@ -11,7 +11,7 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 | Clave | Nombre | Incluye | ¿Se nota? | Trabajos por horario | Mensajes |
 |---|---|---|---|---|---|
 | `deliveries` | Correos y mensajes | Códigos, invitaciones y avisos | Sí | 1 | `messaging.drain-outbox` |
-| `accounts` | Cuentas y bajas | Recuperar el acceso y dar de baja una cuenta | Sí | 3 | `identity.notify-account-recovery` y los de las bajas cuando salga el 2 |
+| `accounts` | Cuentas y bajas | Recuperar el acceso y borrar una cuenta | Sí | 3 | `identity.notify-account-recovery` y los de las bajas cuando salga el 2 |
 | `invitations` | Invitaciones | El vencimiento de las invitaciones | No | 5 | los del vencimiento cuando salga el 4 |
 | `notifications` | Avisos de la campana | — | — | 6 | — |
 | `limits` | Límites de uso | — | — | 7, 8 | — |
