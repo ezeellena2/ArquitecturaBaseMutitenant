@@ -1,6 +1,6 @@
 # Identidad e ingreso
 
-**Revisado:** 2026-12-16
+**Revisado:** 2026-12-26
 
 Una persona tiene una sola cuenta global, sin contraseña: entra con un código por correo o por WhatsApp, o con Google. Con ella usa dos accesos que no se mezclan, como persona (`consumer`, su espacio Personal) y como empresa (`business`, cada organización), más `platform` para los operadores. Esta ficha cuenta el ingreso, el registro, la cuenta, las invitaciones, la recuperación y la baja. Cómo se usa: [manual de Identidad](../manual/identidad/index.mdx). El modelo de accesos está en [multitenancy.md §2–§3](../architecture/multitenancy.md#2-quiénes-entran).
 
@@ -68,7 +68,7 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 
 - **Errores de métodos** (`LoginMethodErrors`): un destino verificado de otra cuenta, 400 `Identity.LoginMethod.AlreadyUsed` / `PhoneAlreadyUsed`, sin pendiente, código ni aviso al dueño; uno propio ya verificado, `AlreadyVerified`; quitar el último disponible, 409 `LastMethod`; quitar el último propio cuando quedan solo administrados, 409 `LastPersonalMethod`; un Google ajeno, 409 `Identity.Google.AlreadyUsed`.
 - **Pendientes ajenos:** pedir un código no saca la reserva pendiente de otra cuenta. Al probar la posesión se retiran todos los pendientes ajenos del mismo tipo y valor, en la misma transacción.
-- **Avisos:** agregar, quitar o cambiar el principal avisa a los otros destinos disponibles, sin repetir (`LoginMethodNotifier`, `AccountNoticeIssuer`, por el outbox).
+- **Avisos:** agregar, quitar o cambiar el principal avisa a los otros destinos disponibles, sin repetir (`LoginMethodNotifier`, `AccountNoticeIssuer`, por el outbox). Si una cuenta verifica un correo o pasa a tener uno principal, el núcleo lo señala en el mismo guardado (`INoticeRecipientObserver`), y el módulo que tenía un aviso esperándola lo retoma.
 - **Perfil:** nombre y apellido opcionales y separados (`TextLimits.FirstName`, `LastName`); `ApplicationUser` deriva `DisplayName` en un solo lugar ([ADR 0046](../decisions/0046-nombre-y-apellido.md)). `PUT /api/me` recibe nombre, apellido, cultura, zona y `version`.
 - **Versión del perfil:** el perfil lleva su propia columna `ProfileVersion`, porque la fila de la cuenta cambia por otras escrituras y su `xmin` daría un 409 falso. La sube cada guardado del perfil y Google cuando completa una parte vacía. Una versión vieja da 409 ([concurrencia](../rules/concurrencia.md)).
 - **Lo que trae `/api/me`:** el `email` del perfil activo (en una organización, su correo administrado y si no el principal), `maskedPrimaryPhone` (solo el teléfono principal verificado, tapado con `PersonalDataMask.Phone`), los accesos, los documentos legales pendientes y `effectivePermissions` con `organization`, `companies` y `platform` (este último solo con `access=platform`). Lo arma `ProfileSnapshotBuilder`, con los permisos en `ProfileEffectivePermissionsBuilder`. Leerlo no crea Personal.

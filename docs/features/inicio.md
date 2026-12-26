@@ -1,6 +1,6 @@
 # Inicio de la organización
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-26
 
 Lo primero que ve un miembro al entrar a `/org`: arriba, una tarjeta por área con un dato real; abajo, «Para resolver», lo que pide una acción y quien mira puede resolver. La decisión está en la [ADR 0040](../decisions/0040-para-resolver.md). Cómo se usa: [Tu inicio](../manual/identidad/inicio.mdx).
 

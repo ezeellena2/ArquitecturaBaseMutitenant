@@ -1,6 +1,6 @@
 # WhatsApp
 
-**Revisado:** 2026-12-22
+**Revisado:** 2026-12-26
 
 Una propuesta en cola vuelve a comprobar el vínculo y los permisos al entregar. La publicación interna de formularios para empleados no requiere conectar un número. Consultá [Publicar un formulario](../manual/formularios/publicar.mdx).
 
@@ -69,14 +69,15 @@ Ver [Privacidad](whatsapp-privacidad.md#vínculos-y-privacidad).
 | Puerto | Para qué lo usa WhatsApp |
 |---|---|
 | `ILoginCodeChannel`, `ILoginCodeAdmission` | mandar códigos de ingreso y publicar sus países |
-| `IInvitationChannel`, `IInvitationAdmission`, `IAccountNoticeChannel`, `IChannelSender` | invitaciones y avisos de la cuenta por el número de Plataforma |
+| `IInvitationChannel`, `IInvitationAdmission`, `IAccountNoticeChannel`, `IChannelSender`, `IChannelReceiptSender` | invitaciones y avisos de la cuenta por el número de Plataforma, con la constancia de si Meta los aceptó |
 | `IOutboxDeliveryObserver`, `IOutboxAcceptanceContinuation`, `IOutboxRetentionParticipant` | anotar entrega y pasar el estado final antes de borrar |
 | `IPhoneLinkObserver`, `IActiveMemberPhoneReader` | vincular por teléfono verificado y reconocer a los empleados |
 | `IMemberAccessObserver`, `IPlatformOperatorAccessObserver`, `IAccountSuspensionObserver`, `IAccountDeletionParticipant` | soltar chats y borrar datos ante cambios de la cuenta |
-| `IConsumerInteractionSource`, `INotificationSource`, `IPendingItemSource`, `ILiveNoticeTopicGuard` | «Mensajes», avisos, «Para resolver» y avisos en vivo |
+| `INoticeRecipientObserver`, `IModuleActivationObserver` | retomar un aviso que esperaba, cuando alguien ya lo puede recibir o cambia el módulo |
+| `IConsumerInteractionSource`, `INotificationSource`, `IPendingGroupSource`, `IModuleHomeCardSource`, `ILiveNoticeTopicGuard` | «Mensajes», avisos, «Para resolver», la tarjeta del inicio y avisos en vivo |
 | `IStructured*` | Formularios ([Formularios y Flows](whatsapp-flows.md#formularios-por-whatsapp)) |
-| `ISpeechTranscriber`, `IAssistantActionSource`, `IConversationTopicActionReader` | Asistente en los chats |
-| `IFeatureDefinitionContributor`, `IPersistenceModelContributor`, `IQueuedMessageContributor`, `IBackgroundSafetyNetParticipant`, `IFileUseContributor`, `IContentSecurityPolicySource`, `IErrorTextSource`, `IAuditTextSource` | enchufar la feature, el modelo EF, las colas, la red de seguridad, los archivos, la CSP y los textos |
+| `ISpeechTranscriber`, `IAssistantActionPreparationSource`, `IConversationTopicActionReader`, `IReportDatasetSource` | el Asistente en los chats, sus acciones y sus reportes |
+| `IFeatureDefinitionContributor`, `IFeatureAvailabilityPolicy`, `IModuleLimitContributor`, `IModuleDataSeedContributor`, `IDurableIdempotencyContributor`, `IPersistenceModelContributor`, `IQueuedMessageContributor`, `IBackgroundSafetyNetParticipant`, `IFileUseContributor`, `IStoredFileReadPolicy`, `IContentSecurityPolicySource`, `IErrorTextSource`, `IAuditTextSource` | enchufar la feature con sus topes y sus datos iniciales, los reintentos sin duplicar, el modelo EF, las colas, la red de seguridad, los archivos, la CSP y los textos |
 
 Sin el módulo, cada puerto tiene su versión vacía o apagada y el ingreso ofrece solo correo y Google.
 
