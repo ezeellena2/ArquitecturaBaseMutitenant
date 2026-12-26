@@ -398,4 +398,54 @@
   <data name="Action.formdocuments.discard@1.Description" xml:space="preserve"><value>Opens the confirmation for discarding the document in Received documents.</value></data>
   <data name="Action.formdocuments.record@1.Name" xml:space="preserve"><value>Submit to the form</value></data>
   <data name="Action.formdocuments.record@1.Description" xml:space="preserve"><value>Opens the document for review and confirmation. Confirming runs the form rules, which may send email or WhatsApp messages.</value></data>
+  <data name="Forms.Folder.NotFound" xml:space="preserve"><value>We couldn't find that folder.</value></data>
+  <data name="Forms.Folder.NameTaken" xml:space="preserve"><value>A folder with that name already exists at this level.</value></data>
+  <data name="Forms.Folder.LimitReached" xml:space="preserve"><value>The organization reached the limit of 500 folders.</value></data>
+  <data name="Forms.Folder.MaxDepthExceeded" xml:space="preserve"><value>Folders support at most two levels.</value></data>
+  <data name="Forms.Folder.HasSubfolders" xml:space="preserve"><value>A folder with subfolders cannot move inside another folder.</value></data>
+  <data name="Forms.Folder.CannotMoveIntoSelf" xml:space="preserve"><value>A folder cannot move inside itself.</value></data>
+  <data name="Forms.Folder.SystemProtected" xml:space="preserve"><value>This is a system folder and cannot be moved or deleted.</value></data>
+  <data name="Forms.Folder.SystemDestinationRequired" xml:space="preserve"><value>A copy of a standard template must be saved in its system folder.</value></data>
+  <data name="Forms.Folder.IconInvalid" xml:space="preserve"><value>Choose a single valid emoji for the folder.</value></data>
+  <data name="Forms.Folder.InvalidFilter" xml:space="preserve"><value>Choose either a folder or “Without folder”, not both.</value></data>
+  <data name="Forms.Folder.Ambiguous" xml:space="preserve"><value>More than one folder matches that name.</value></data>
+  <data name="Entity.FormFolder" xml:space="preserve"><value>a folder</value></data>
+  <data name="AuditSummary.FormFolder.Created" xml:space="preserve"><value>Created a folder</value></data>
+  <data name="AuditSummary.FormFolder.Updated" xml:space="preserve"><value>Edited a folder</value></data>
+  <data name="AuditSummary.FormFolder.Deleted" xml:space="preserve"><value>Deleted a folder</value></data>
+  <data name="AuditSummary.FormFolder.FormsAssigned" xml:space="preserve"><value>Changed the forms in a folder</value></data>
+  <data name="AuditSummary.FormDefinition.FoldersAssigned" xml:space="preserve"><value>Changed a form's folders</value></data>
+  <data name="AuditSummary.FormCatalog.FoldersAssigned" xml:space="preserve"><value>Changed a catalog's folders</value></data>
+  <data name="Action.formfolders.create@1.Name" xml:space="preserve"><value>Create a folder</value></data>
+  <data name="Action.formfolders.create@1.Description" xml:space="preserve"><value>Creates a top-level folder or subfolder to organize forms and catalogs.</value></data>
+  <data name="Action.formfolders.create@1.Field.name" xml:space="preserve"><value>Name</value></data>
+  <data name="Action.formfolders.create@1.Field.parentFolder" xml:space="preserve"><value>Parent folder</value></data>
+  <data name="Action.formfolders.create@1.Field.icon" xml:space="preserve"><value>Icon (emoji)</value></data>
+  <data name="Action.formfolders.edit@1.Name" xml:space="preserve"><value>Edit a folder</value></data>
+  <data name="Action.formfolders.edit@1.Description" xml:space="preserve"><value>Changes the name or emoji of an existing folder. Whatever you leave out stays as it is.</value></data>
+  <data name="Action.formfolders.edit@1.Field.name" xml:space="preserve"><value>Name</value></data>
+  <data name="Action.formfolders.edit@1.Field.icon" xml:space="preserve"><value>Icon (emoji)</value></data>
+  <data name="Action.formfolders.move@1.Name" xml:space="preserve"><value>Move a folder</value></data>
+  <data name="Action.formfolders.move@1.Description" xml:space="preserve"><value>Moves a folder to the top level or inside another top-level folder. Always give the destination.</value></data>
+  <data name="Action.formfolders.move@1.Field.parentFolder" xml:space="preserve"><value>Destination folder. Always required: empty means top level</value></data>
+  <data name="Action.formfolders.move@1.Field.icon" xml:space="preserve"><value>Icon (emoji)</value></data>
+  <data name="Action.formfolders.TopLevel" xml:space="preserve"><value>Top level</value></data>
+  <data name="Action.formfolders.remove@1.Name" xml:space="preserve"><value>Delete a folder</value></data>
+  <data name="Action.formfolders.remove@1.Description" xml:space="preserve"><value>Deletes the folder and its subfolders without deleting any forms or catalogs. First check in org_form_folder how many subfolders, forms, and catalogs it has.</value></data>
+  <data name="Action.formfolders.remove@1.Detail" xml:space="preserve"><value>{0}, {1}, and {2}. Forms and catalogs are kept.</value></data>
+  <data name="Action.formfolders.remove@1.Subfolders.Singular" xml:space="preserve"><value>{0} subfolder</value></data>
+  <data name="Action.formfolders.remove@1.Subfolders.Plural" xml:space="preserve"><value>{0} subfolders</value></data>
+  <data name="Action.formfolders.remove@1.Forms.Singular" xml:space="preserve"><value>{0} form</value></data>
+  <data name="Action.formfolders.remove@1.Forms.Plural" xml:space="preserve"><value>{0} forms</value></data>
+  <data name="Action.formfolders.remove@1.Catalogs.Singular" xml:space="preserve"><value>{0} catalog</value></data>
+  <data name="Action.formfolders.remove@1.Catalogs.Plural" xml:space="preserve"><value>{0} catalogs</value></data>
+  <data name="Action.formfolders.forms.assign@1.Name" xml:space="preserve"><value>Assign forms to a folder</value></data>
+  <data name="Action.formfolders.forms.assign@1.Description" xml:space="preserve"><value>Adds or removes forms in an existing folder. Do not add and remove the same one in a single request.</value></data>
+  <data name="Action.formfolders.forms.assign@1.Field.forms" xml:space="preserve"><value>Forms</value></data>
+  <data name="Action.forms.folders.assign@1.Name" xml:space="preserve"><value>Assign folders to a form</value></data>
+  <data name="Action.forms.folders.assign@1.Description" xml:space="preserve"><value>Adds or removes folders assigned to a form. Do not add and remove the same one in a single request. Over MCP, version is the foldersVersion from org_forms or the version returned by the last assignment.</value></data>
+  <data name="Action.forms.folders.assign@1.Field.folders" xml:space="preserve"><value>Folders</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Name" xml:space="preserve"><value>Assign folders to a catalog</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Description" xml:space="preserve"><value>Adds or removes folders assigned to a catalog. Do not add and remove the same one in a single request. Over MCP, version is the foldersVersion from org_form_catalogs or the version returned by the last assignment.</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Field.folders" xml:space="preserve"><value>Folders</value></data>
 </root>

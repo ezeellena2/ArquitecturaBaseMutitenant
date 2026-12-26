@@ -45,13 +45,17 @@
   <data name="Tool.read_action" xml:space="preserve"><value>Leer una acción</value></data>
   <data name="Tool.propose_action" xml:space="preserve"><value>Preparar una acción</value></data>
   <data name="Tool.report" xml:space="preserve"><value>Armar un reporte</value></data>
-  <data name="Tool.org_forms" xml:space="preserve"><value>Listar formularios</value></data>
+  <data name="Tool.org_forms" xml:space="preserve"><value>Listar formularios y en qué carpetas está cada uno: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta.</value></data>
   <data name="Tool.org_form" xml:space="preserve"><value>Consultar la definición de un formulario y sus reglas</value></data>
   <data name="Tool.org_form_lifecycle" xml:space="preserve"><value>Consultar el ciclo de vida de un formulario</value></data>
   <data name="Tool.org_form_records_overview" xml:space="preserve"><value>Listar formularios publicados con respuestas</value></data>
   <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Consultar preguntas y columnas de respuestas</value></data>
   <data name="Tool.org_form_record_search" xml:space="preserve"><value>Buscar respuestas de un formulario</value></data>
   <data name="Tool.org_form_record" xml:space="preserve"><value>Consultar una respuesta sellada</value></data>
+  <data name="Tool.org_form_folders" xml:space="preserve"><value>Listar y buscar carpetas de formularios y catálogos. Si varias tienen el mismo nombre, nombrá la que corresponda con su id. rootsOnly es solo para quien administra formularios.</value></data>
+  <data name="Tool.org_form_folder" xml:space="preserve"><value>Consultar una carpeta y cuántas subcarpetas, formularios y catálogos tiene.</value></data>
+  <data name="Tool.org_form_folder_menu" xml:space="preserve"><value>Decir dónde se abre un formulario: con search, en qué carpeta está cada uno que coincide. Sin search, las carpetas del menú o, con folderId, los formularios de una carpeta de primer nivel, de a una página con el total.</value></data>
+  <data name="Tool.org_form_catalogs" xml:space="preserve"><value>Listar catálogos y en qué carpetas está cada uno: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta.</value></data>
   <data name="Tool.read_forms" xml:space="preserve"><value>Leé el nombre y las preguntas de los formularios disponibles, sin respuestas.</value></data>
   <data name="Tool.read_catalogs" xml:space="preserve"><value>Leé los nombres y los campos de los catálogos activos, sin opciones.</value></data>
   <data name="Tool.propose_form" xml:space="preserve"><value>Prepará un borrador de formulario para que la persona lo revise.</value></data>

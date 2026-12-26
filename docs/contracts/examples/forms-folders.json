@@ -1,0 +1,1109 @@
+{
+  "examples": [
+    {
+      "name": "Crear carpeta raíz",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "parentFolderId": null,
+        "name": "Ventas",
+        "icon": "\uD83D\uDCBC",
+        "systemKey": null,
+        "version": 1
+      }
+    },
+    {
+      "name": "Crear carpeta sin nombre",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear carpeta con emoji inválido",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí un único emoji válido para la carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.IconInvalid",
+        "errors": {
+          "icon": [
+            "Elegí un único emoji válido para la carpeta."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear carpeta con nombre repetido",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya existe una carpeta con ese nombre en este nivel.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NameTaken",
+        "errors": {
+          "name": [
+            "Ya existe una carpeta con ese nombre en este nivel."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear subcarpeta con padre inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Crear carpeta con formulario inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound",
+        "formIds": [
+          "00000000-0000-4000-8000-000000000002"
+        ]
+      }
+    },
+    {
+      "name": "Crear carpeta en tercer nivel",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Las carpetas admiten hasta dos niveles.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.MaxDepthExceeded",
+        "errors": {
+          "parentFolderId": [
+            "Las carpetas admiten hasta dos niveles."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Menú de carpetas",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/menu",
+      "status": 200,
+      "body": {
+        "canManageFolders": true,
+        "folders": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Operaciones",
+            "icon": "\uD83D\uDCC1",
+            "systemKey": null,
+            "version": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Ventas",
+            "icon": "\uD83D\uDCBC",
+            "systemKey": null,
+            "version": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "Panel de carpeta raíz",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/{id}/panel",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ventas",
+        "icon": "\uD83D\uDCBC",
+        "systemKey": null,
+        "version": 3,
+        "canManage": true,
+        "catalogCount": 0,
+        "forms": [],
+        "totalFormCount": 0,
+        "hasMoreForms": false,
+        "subfolders": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "Presupuestos",
+            "icon": "\uD83E\uDDFE",
+            "systemKey": null,
+            "version": 3,
+            "forms": [],
+            "totalFormCount": 0,
+            "hasMoreForms": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "Panel de subcarpeta o carpeta inexistente",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/{id}/panel",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Opciones de carpetas",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "parentFolderId": null,
+            "parentName": null,
+            "name": "Operaciones",
+            "icon": "\uD83D\uDCC1",
+            "systemKey": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "parentFolderId": null,
+            "parentName": null,
+            "name": "Ventas",
+            "icon": "\uD83D\uDCBC",
+            "systemKey": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "parentFolderId": "00000000-0000-4000-8000-000000000001",
+            "parentName": "Ventas",
+            "name": "Presupuestos",
+            "icon": "\uD83E\uDDFE",
+            "systemKey": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "totalCount": 3,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Opciones con alcance inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "scope": [
+            "Elegí un filtro de la lista."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Detalle de carpeta",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "parentFolderId": null,
+        "parentName": null,
+        "name": "Ventas",
+        "icon": "\uD83D\uDCBC",
+        "systemKey": null,
+        "version": 3,
+        "subfolderCount": 1,
+        "formCount": 0,
+        "catalogCount": 0,
+        "directFormCount": 0,
+        "directCatalogCount": 0,
+        "canMove": false,
+        "canDelete": true
+      }
+    },
+    {
+      "name": "Detalle de carpeta ajena",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Editar carpeta",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 200,
+      "body": {
+        "version": 4
+      }
+    },
+    {
+      "name": "Editar carpeta sin nombre",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Editar carpeta con emoji inválido",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí un único emoji válido para la carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.IconInvalid",
+        "errors": {
+          "icon": [
+            "Elegí un único emoji válido para la carpeta."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Editar carpeta inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Editar carpeta con versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Editar carpeta a nombre repetido",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya existe una carpeta con ese nombre en este nivel.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NameTaken",
+        "errors": {
+          "name": [
+            "Ya existe una carpeta con ese nombre en este nivel."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mover carpeta con padre vacío inválido",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "parentFolderId": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mover carpeta con emoji inválido",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí un único emoji válido para la carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.IconInvalid",
+        "errors": {
+          "icon": [
+            "Elegí un único emoji válido para la carpeta."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mover carpeta inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Mover carpeta con versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Mover carpeta adentro de sí misma",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Una carpeta no se puede mover adentro de sí misma.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.CannotMoveIntoSelf",
+        "errors": {
+          "parentFolderId": [
+            "Una carpeta no se puede mover adentro de sí misma."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mover carpeta adentro de una subcarpeta",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Las carpetas admiten hasta dos niveles.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.MaxDepthExceeded",
+        "errors": {
+          "parentFolderId": [
+            "Las carpetas admiten hasta dos niveles."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mover carpeta con subcarpetas",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Una carpeta con subcarpetas no se puede mover adentro de otra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.HasSubfolders"
+      }
+    },
+    {
+      "name": "Mover subcarpeta a otra raíz",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 200,
+      "body": {
+        "version": 5
+      }
+    },
+    {
+      "name": "Mover carpeta con nombre repetido en destino",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya existe una carpeta con ese nombre en este nivel.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NameTaken",
+        "errors": {
+          "name": [
+            "Ya existe una carpeta con ese nombre en este nivel."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Formularios asignables de carpeta",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Pedido comercial",
+            "status": "Draft",
+            "assigned": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Formularios asignables con paginado inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Formularios asignables de carpeta inexistente",
+      "method": "GET",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Asignar formularios desde carpeta",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 200,
+      "body": {
+        "version": 6
+      }
+    },
+    {
+      "name": "Asignar formularios sin versión",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Asignar formularios en carpeta inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Asignar formulario inexistente desde carpeta",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound",
+        "formIds": [
+          "00000000-0000-4000-8000-000000000006"
+        ]
+      }
+    },
+    {
+      "name": "Asignar formularios con versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/forms",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Leer carpetas de un formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/folders",
+      "status": 200,
+      "body": {
+        "revision": "rev-0001",
+        "folderIds": [
+          "00000000-0000-4000-8000-000000000003"
+        ],
+        "version": 7
+      }
+    },
+    {
+      "name": "Leer carpetas de formulario inexistente",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Asignar carpetas a formulario",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/folders",
+      "status": 200,
+      "body": {
+        "revision": "rev-0002",
+        "folderIds": [
+          "00000000-0000-4000-8000-000000000004",
+          "00000000-0000-4000-8000-000000000003"
+        ],
+        "version": 8
+      }
+    },
+    {
+      "name": "Asignar carpetas a formulario sin revisión",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/folders",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "revision": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Asignar carpeta inexistente a formulario",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Asignar carpetas a formulario inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Asignar carpetas a formulario con revisión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/folders",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "Leer carpetas de un catálogo",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/folders",
+      "status": 200,
+      "body": {
+        "revision": "rev-0003",
+        "folderIds": [],
+        "version": 9
+      }
+    },
+    {
+      "name": "Leer carpetas de catálogo inexistente",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos este catálogo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotFound"
+      }
+    },
+    {
+      "name": "Asignar carpetas a catálogo",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/folders",
+      "status": 200,
+      "body": {
+        "revision": "rev-0002",
+        "folderIds": [
+          "00000000-0000-4000-8000-000000000004",
+          "00000000-0000-4000-8000-000000000003"
+        ],
+        "version": 8
+      }
+    },
+    {
+      "name": "Asignar carpetas a catálogo sin revisión",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/folders",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "revision": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Asignar carpeta inexistente a catálogo",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Asignar carpetas a catálogo inexistente",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/folders",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos este catálogo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotFound"
+      }
+    },
+    {
+      "name": "Asignar carpetas a catálogo con revisión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/folders",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "General.ConcurrencyConflict"
+      }
+    },
+    {
+      "name": "Listado forms filtro inválido",
+      "method": "GET",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí una carpeta o «Sin carpeta», no ambos a la vez.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.InvalidFilter",
+        "errors": {
+          "folderId": [
+            "Elegí una carpeta o «Sin carpeta», no ambos a la vez."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Listado overview filtro inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/overview",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí una carpeta o «Sin carpeta», no ambos a la vez.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.InvalidFilter",
+        "errors": {
+          "folderId": [
+            "Elegí una carpeta o «Sin carpeta», no ambos a la vez."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Listado entry filtro inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/entry",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí una carpeta o «Sin carpeta», no ambos a la vez.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.InvalidFilter",
+        "errors": {
+          "folderId": [
+            "Elegí una carpeta o «Sin carpeta», no ambos a la vez."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Listado pending filtro inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/pending",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí una carpeta o «Sin carpeta», no ambos a la vez.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.InvalidFilter",
+        "errors": {
+          "folderId": [
+            "Elegí una carpeta o «Sin carpeta», no ambos a la vez."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Listado catalogs filtro inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí una carpeta o «Sin carpeta», no ambos a la vez.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.InvalidFilter",
+        "errors": {
+          "folderId": [
+            "Elegí una carpeta o «Sin carpeta», no ambos a la vez."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mover carpeta del sistema",
+      "method": "PUT",
+      "path": "/api/organization/forms/folders/{id}/parent",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta carpeta es del sistema y no se puede mover ni borrar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.SystemProtected"
+      }
+    },
+    {
+      "name": "Borrar carpeta del sistema",
+      "method": "DELETE",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta carpeta es del sistema y no se puede mover ni borrar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.SystemProtected"
+      }
+    },
+    {
+      "name": "Borrar carpeta sin versión",
+      "method": "DELETE",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Borrar carpeta inexistente",
+      "method": "DELETE",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Borrar carpeta con versión vieja",
+      "method": "DELETE",
+      "path": "/api/organization/forms/folders/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Usar plantilla con carpeta inexistente",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa carpeta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NotFound"
+      }
+    },
+    {
+      "name": "Usar plantilla estándar en carpeta ajena al sistema",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La copia de una plantilla estándar debe guardarse en su carpeta del sistema.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.SystemDestinationRequired",
+        "errors": {
+          "folderId": [
+            "La copia de una plantilla estándar debe guardarse en su carpeta del sistema."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Usar plantilla estándar con el nombre de su carpeta tomado por otra del sistema",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya existe una carpeta con ese nombre en este nivel.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.NameTaken",
+        "errors": {
+          "folderId": [
+            "Ya existe una carpeta con ese nombre en este nivel."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear carpeta superando el tope de 500",
+      "method": "POST",
+      "path": "/api/organization/forms/folders",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La organización alcanzó el límite de 500 carpetas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.LimitReached"
+      }
+    },
+    {
+      "name": "Usar plantilla estándar al tope de 500 carpetas",
+      "method": "POST",
+      "path": "/api/organization/forms/templates/{id}/use",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "La organización alcanzó el límite de 500 carpetas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Folder.LimitReached"
+      }
+    }
+  ]
+}

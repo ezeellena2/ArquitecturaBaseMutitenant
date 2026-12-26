@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -31,8 +32,9 @@ internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Vers
     {
         if (arguments.ValueKind != JsonValueKind.Object) return Invalid(string.Empty);
         var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        // Los textos se limpian al entrar, como en un pedido HTTP y en una propuesta del Asistente: el largo se mide ya normalizado.
         foreach (var property in arguments.EnumerateObject())
-            if (!fields.TryAdd(property.Name, property.Value)) return Invalid(property.Name);
+            if (!fields.TryAdd(property.Name, TextNormalizer.CleanJson(property.Value))) return Invalid(property.Name);
 
         if (!ReadId(fields, TargetField, action.Target is not null, out var target)) return Invalid(TargetField);
         if (!ReadVersion(fields, action, out var version)) return Invalid(VersionField);

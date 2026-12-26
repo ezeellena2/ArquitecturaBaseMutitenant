@@ -61,7 +61,7 @@ internal sealed class FormApprovalReader(ApplicationDbContext context, ITenantCo
 
     public Task<PagedResult<FormApprovalGroupRow>> ListPendingAsync(FormApprovalViewer viewer, FormApprovalPageRequest request,
         CancellationToken ct) =>
-        Groups(viewer, request.Search).OrderByDescending(group => group.Count).ThenBy(group => group.Name)
+        Groups(viewer, request.Search, request.FolderId, request.WithoutFolder).OrderByDescending(group => group.Count).ThenBy(group => group.Name)
             .ThenBy(group => group.DefinitionId).ToPagedResultAsync(request, ct);
 
     public Task<PagedResult<FormApprovalGroupRow>> ListHomePendingAsync(FormApprovalViewer viewer, FormApprovalPageRequest request,
@@ -95,10 +95,13 @@ internal sealed class FormApprovalReader(ApplicationDbContext context, ITenantCo
                    task.Version, task.RejectReasonRequired);
     }
 
-    private IQueryable<FormApprovalGroupRow> Groups(FormApprovalViewer viewer, string? search)
+    private IQueryable<FormApprovalGroupRow> Groups(FormApprovalViewer viewer, string? search,
+        Guid? folderId = null, bool withoutFolder = false)
     {
         var tenantId = tenant.RequiredTenantId;
-        var forms = context.Set<FormDefinition>().AsNoTracking().Where(form => form.TenantId == tenantId)
+        var forms = FormFolderQueryFilters.FilterForms(
+                context, tenantId, context.Set<FormDefinition>().AsNoTracking().Where(form => form.TenantId == tenantId),
+                folderId, withoutFolder)
             .ApplySearch(search, form => form.Name);
         var tasks = Pending(viewer);
         var counts = tasks.GroupBy(task => task.DefinitionId).Select(group => new

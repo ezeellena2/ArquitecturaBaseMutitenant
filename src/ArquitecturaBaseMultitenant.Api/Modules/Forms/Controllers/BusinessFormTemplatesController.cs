@@ -84,6 +84,6 @@ public sealed class BusinessFormTemplatesController(IFormTemplateLibraryService 
     [ProducesProblem(422)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Use([FromRoute] Guid id, [FromBody] UseFormTemplateHttpRequest request, CancellationToken ct) =>
-        (await usage.UseAsync(new UseFormTemplateRequest(id, request.Name, request.Prefix), ct))
+        (await usage.UseAsync(new UseFormTemplateRequest(id, request.Name, request.Prefix, request.FolderId), ct))
         .ToReferencedResult(this);
 }

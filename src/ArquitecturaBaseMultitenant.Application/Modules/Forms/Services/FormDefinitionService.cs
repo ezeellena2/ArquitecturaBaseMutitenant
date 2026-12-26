@@ -38,6 +38,7 @@ internal sealed partial class FormDefinitionService(
         return OperationLog.RunAsync<PagedResult<FormSummaryResponse>>(logger, clock, "ListForms", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (request.FolderId is not null && request.WithoutFolder) return FormFolderErrors.InvalidFilter;
             return await lists.BuildAsync(request, cancellationToken);
         });
     }
@@ -49,6 +50,7 @@ internal sealed partial class FormDefinitionService(
         return OperationLog.RunAsync<PagedResult<FormOverviewResponse>>(logger, clock, "ListFormOverview", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (request.FolderId is not null && request.WithoutFolder) return FormFolderErrors.InvalidFilter;
             return await lists.BuildOverviewAsync(request, cancellationToken);
         });
     }

@@ -15,6 +15,7 @@ public sealed class CapabilityArguments(JsonElement json)
     public int PageSize => Number("pageSize", CapabilityLimits.PageRows);
     public int Number(string key, int fallback) => Json.TryGetProperty(key, out var value) ? value.GetInt32() : fallback;
     public string? Text(string key) => Json.TryGetProperty(key, out var value) ? value.GetString()?.Trim() : null;
+    public bool? Flag(string key) => Json.TryGetProperty(key, out var value) ? value.GetBoolean() : null;
     public Guid? Id(string key) => Text(key) is { } value ? Guid.Parse(value) : null;
     public T? EnumValue<T>(string key) where T : struct, Enum => Text(key) is { } value ? Enum.Parse<T>(value) : null;
     public DateTime? Instant(string key) => Text(key) is { } value
@@ -58,6 +59,13 @@ public sealed class CapabilityArguments(JsonElement json)
         if (parameter.Type == "integer")
             return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number >= 1
                 && (parameter.Name == "pageSize" ? number is CapabilityLimits.SmallPageRows or CapabilityLimits.PageRows : number <= CapabilitySchema.MaxInteger(parameter));
+        if (parameter.Type == "boolean")
+            return value.ValueKind is JsonValueKind.True or JsonValueKind.False;
+        return IsValidStringValue(parameter, value);
+    }
+
+    private static bool IsValidStringValue(CapabilityParameter parameter, JsonElement value)
+    {
         if (value.ValueKind != JsonValueKind.String) return false;
         var text = value.GetString()!;
         if (parameter.Required && string.IsNullOrWhiteSpace(text)) return false;

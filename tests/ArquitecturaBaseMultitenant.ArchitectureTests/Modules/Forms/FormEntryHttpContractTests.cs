@@ -83,7 +83,7 @@ public sealed class FormEntryHttpContractTests
     {
         using var document = ReadContract();
         var list = Operation(document, Forms + "/entry", "get").GetProperty("parameters").EnumerateArray();
-        Assert.Equal(new[] { "page", "pageSize", "search", "sort", "status" },
+        Assert.Equal(new[] { "folderId", "page", "pageSize", "search", "sort", "status", "withoutFolder" },
             list.Select(item => item.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         var options = Operation(document, Forms + "/{id}/entry/questions/{fieldId}/options", "get").GetProperty("parameters").EnumerateArray();
         var pageSize = Assert.Single(options, item => item.GetProperty("name").GetString() == "pageSize");
