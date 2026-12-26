@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,15 +67,7 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
         {
             Guid? organization = definition.RunsAsPlatform ? null : Guid.NewGuid();
             await tx.SaveAsync("message", ct);
-            await using var send = new NpgsqlCommand("""
-                WITH caller AS MATERIALIZED (SELECT set_config('app.tenant_id', coalesce($3::text, ''), true))
-                SELECT messaging.route_message($1, $2, $3,
-                    convert_to(jsonb_build_object('TenantId', $3, 'BroadcastId', gen_random_uuid())::text, 'UTF8'), interval '0')
-                FROM caller WHERE caller IS NOT NULL
-                """, connection, tx);
-            send.Parameters.AddWithValue(definition.Queue);
-            send.Parameters.AddWithValue(definition.Identity);
-            send.Parameters.Add(new NpgsqlParameter { Value = (object?)organization ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid });
+            await using var send = definition.MessageType == typeof(DeleteStoredFiles) ? ReleasedFile() : Message(definition, organization);
             try
             {
                 if (await send.ExecuteScalarAsync(ct) is not true) rejected.Add($"{definition.Identity} ({definition.Queue}): inactive route");
@@ -87,5 +80,30 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
         }
 
         Assert.Empty(rejected);
+
+        NpgsqlCommand Message(QueuedMessageDefinition definition, Guid? organization)
+        {
+            var send = new NpgsqlCommand("""
+                WITH caller AS MATERIALIZED (SELECT set_config('app.tenant_id', coalesce($3::text, ''), true))
+                SELECT messaging.route_message($1, $2, $3,
+                    convert_to(jsonb_build_object('TenantId', $3, 'BroadcastId', gen_random_uuid())::text, 'UTF8'), interval '0')
+                FROM caller WHERE caller IS NOT NULL
+                """, connection, tx);
+            send.Parameters.AddWithValue(definition.Queue);
+            send.Parameters.AddWithValue(definition.Identity);
+            send.Parameters.Add(new NpgsqlParameter { Value = (object?)organization ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid });
+            return send;
+        }
+
+        // El borrado de archivos sale por su función, que arma los lotes y exige que el archivo ya esté liberado. Lo que devuelve es
+        // lo que no pudo mandar por RabbitMQ.
+        NpgsqlCommand ReleasedFile() => new("""
+            SET LOCAL app.tenant_id = '';
+            INSERT INTO platform."PlatformStoredFiles"
+                ("Id", "Use", "StorageKey", "FileName", "MediaType", "ByteLength", "Sha256", "CreatedAtUtc", "ReleasedAtUtc", "CleanupAttempts")
+            VALUES ('0193f000-0000-7000-8000-000000000102', 'probe', repeat('a', 32), '\x00', 'application/octet-stream', 1, repeat('a', 64),
+                now(), now(), 0);
+            SELECT cardinality(messaging.route_files(ARRAY['0193f000-0000-7000-8000-000000000102'::uuid], NULL, interval '0')) = 0;
+            """, connection, tx);
     }
 }
