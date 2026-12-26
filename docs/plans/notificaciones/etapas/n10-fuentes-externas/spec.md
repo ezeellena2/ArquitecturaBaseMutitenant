@@ -1,17 +1,14 @@
 # N10 · MCP saliente y bases externas (spec)
 
-_Consolidación · 2026-12-20 · Clave `n10-fuentes-externas`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** [N8](../n08-secuencias/plan.md), para recibir hechos firmados. KAN-476 y KAN-477, solo para ir a buscarlos.
 
 ## Qué leer
 
-1. [N9 · Asistente y servidor MCP](../n09-asistente-mcp/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [datos-personales](../../../../rules/datos-personales.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [permisos](../../../../rules/permisos.md), [logs](../../../../rules/logs.md), [rendimiento](../../../../rules/rendimiento.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Modules/Integrations/Services/IntegrationCredentialService.cs`, `Application/Services/Capabilities/CapabilityInvoker.cs`, `src/modules/integrations/components/IntegrationCredentialEditor.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N10 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [datos-personales](../../../../rules/datos-personales.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [permisos](../../../../rules/permisos.md), [logs](../../../../rules/logs.md), [rendimiento](../../../../rules/rendimiento.md).
+3. **Código:** `Application/Modules/Integrations/Services/IntegrationCredentialService.cs`, `Application/Services/Capabilities/CapabilityInvoker.cs`, `src/modules/integrations/components/IntegrationCredentialEditor.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,13 @@ Un sistema externo observa un vencimiento. La regla se dispara después de confi
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-10C](#aceptación-de-contrato) · F2–F4.** 49–51. Relacionar la cobertura del origen con 39–42. En 50 un hueco, demora o cambio de esquema impide afirmar ausencia. Una lectura vacía válida sí permite evaluar la ventana. Mostrar último corte verificable y recuperación sin exponer datos de otras empresas. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+**Alcance visual del 20/12 · [AV-10C](#aceptación-de-contrato) · F2–F4.** 49–51. Relacionar la cobertura del origen con 39–42. En 50 un hueco, demora o cambio de esquema impide afirmar ausencia. Una lectura vacía válida sí permite evaluar la ventana. Mostrar último corte verificable y recuperación sin exponer datos de otras empresas.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Condiciones`, `NA-Entrega`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Cotejar la cobertura desconocida. La conexión y el mapeo conservan V3E.
+El caso 43 conserva la posición ante un cambio de esquema.
 
-**Presentación de base.** [V3E](../../diseno/n10-n12.md) aprobada el 17/12/2026 para 48–51 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 1–4 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Usar `V3E-Conexion`, `V3E-Mapeo`, `V3E-Sincronizacion`, `V3E-Entrada` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 43 conserva la posición ante cambio de esquema.
+**Ajustes aprobados el 20/12/2026.** `variantes` con `NA-Condiciones`, `NA-Entrega`. Cotejar la cobertura desconocida. La conexión y el mapeo conservan V3E.
 
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n10-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n10-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 48–51 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-Fuente-Externa` / `M-NT-Fuente-Externa` · `NT-Mapeo` / `M-NT-Mapeo` · `NT-Sincronizacion` / `M-NT-Sincronizacion` · `NT-Entrada` / `M-NT-Entrada`.
+**Base aprobada el 17/12/2026:** `V3E-Conexion`, `V3E-Mapeo`, `V3E-Sincronizacion`, `V3E-Entrada` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md).
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -51,11 +44,7 @@ Pares aprobados en orden de recorrido · `NT-Fuente-Externa` / `M-NT-Fuente-Exte
 | `NT-Sincronizacion` | `/automatizaciones/fuentes/{id}/corridas` | `F3` · `ObservationRunsPage.tsx` |
 | `NT-Entrada` | `/automatizaciones/entradas/{id}` | `F4` · `InboundSourcePage.tsx` |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -90,8 +79,6 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
-
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | T | `AutomationObservations` | `ReadRef:g, SchemaRevision:i, Mapping:j, ScopeRef:g, CalendarId:g, NextDueAtUtc:t, MaxAge:i, State:k, ApprovedRevision:i?` | Índice por estado y próxima lectura. Proteger referencias |
@@ -112,15 +99,9 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 3. Primera lectura establece línea base sin envío histórico. Observar por páginas ordenadas con cursor estable de versión e ID. Releer la ventana de solapamiento con deduplicación. Avanzar posición y eventos juntos por página válida. Una baja exige tombstone explícita o fotografía completa verificada. Si falta orden fiable, aceptar solo instantáneas completas acotadas. Ante corte, resultado truncado, esquema cambiado o datos vencidos, frenar la automatización afectada y requerir resincronización. Nunca interpretar un vacío técnico como recuperación del caso.
 
-### Orden de implementación
-
-El [plan de N10](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/ObservationCheckpoint.cs` y termina la parte específica en `Infrastructure/Modules/Automations/ObservationRecoveryJob.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
 NT-Fuente-Externa trabaja con una referencia de lectura previamente autorizada. org_automation_source_health y dataset automation_source_runs por estado, ventana y cobertura sin parámetros, secretos ni filas. MCP propio no obtiene una herramienta para invocar MCP ajeno. La línea base, mapeo y altas de emisor requieren persona.
-
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
 
 ## Aceptación de contrato
 
@@ -152,13 +133,13 @@ D3. Solo un origen registrado y completo puede afirmar una ausencia. El corte au
 
 ## Qué verificar al arrancar
 
-N9 para identidad y credenciales. Verificar por separado KAN-476 más autorización explícita de observación automática, y KAN-477 con su K0, ADR definitiva, lectura declarada y ambos modos de túnel. Para recepción entrante exigir emisor registrado y contrato sellado. Se ensaya con dobles hasta que cada familia esté autorizada.
+Por separado: KAN-476 con permiso para leer sin una persona, y KAN-477 con su K0, su ADR y los dos túneles. Para recibir, el emisor registrado y su contrato. Se ensaya con dobles.
 
 ## Decisiones tomadas
 
 Lectura externa declarada, entrada de hechos registrada y reanudación segura por posición y versión.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-005, NOT-021, NOT-024, NOT-025, NOT-030, NOT-047, NOT-054.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-005, NOT-021, NOT-024, NOT-025, NOT-030, NOT-047, NOT-054.
 
 ## Fuera de esta etapa
 
@@ -174,7 +155,3 @@ Simular herramientas que cambian esquema y devuelven instrucciones. Cortar cada 
 | Respuesta de MCP contiene instrucciones | Guardar el estado y pedir después una explicación por IA | Solo se proyectan valores tipados admisibles, nunca texto accionable |
 | Dos copias observan una fuente | Cambiar empresa mientras esperan | La generación anterior no avanza ni agenda avisos |
 | Emisor entrega mismo evento con otra carga | Comparar huellas | Conflicto aislado y sin segundo efecto |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

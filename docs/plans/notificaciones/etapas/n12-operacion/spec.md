@@ -1,17 +1,14 @@
 # N12 · Resultados, operación y cierre integral (spec)
 
-_Consolidación · 2026-12-20 · Clave `n12-operacion`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** cada parte, lo suyo: incidencias, [N2](../n02-escalamientos/plan.md) B; resultados, [N3](../n03-correo/plan.md) B; guardia ante una caída total, el monitor de la etapa 10. El cierre, todas.
 
 ## Qué leer
 
-1. [N9 · Asistente y servidor MCP](../n09-asistente-mcp/spec.md), [N10 · MCP saliente y bases externas](../n10-fuentes-externas/spec.md), [N11 · Push, SMS, avisos internos, webhooks y chat](../n11-canales/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [logs](../../../../rules/logs.md), [archivos](../../../../rules/archivos.md), [auditoria](../../../../rules/auditoria.md), [rendimiento](../../../../rules/rendimiento.md), [cache](../../../../rules/cache.md), [datos-personales](../../../../rules/datos-personales.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Services/Messaging/MessageQuotaGuard.cs`, `Infrastructure/Persistence/Readers/AuditEntryDatasetSource.cs`, `src/modules/assistant/components/AssistantReportCard.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N12 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [logs](../../../../rules/logs.md), [archivos](../../../../rules/archivos.md), [auditoria](../../../../rules/auditoria.md), [rendimiento](../../../../rules/rendimiento.md), [cache](../../../../rules/cache.md), [datos-personales](../../../../rules/datos-personales.md).
+3. **Código:** `Application/Services/Messaging/MessageQuotaGuard.cs`, `Infrastructure/Persistence/Readers/AuditEntryDatasetSource.cs`, `src/modules/assistant/components/AssistantReportCard.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,13 @@ Un operador investiga un deterioro de entrega usando la referencia compartida po
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-12C](#aceptación-de-contrato) · F1–F6.** Cuatro vistas nuevas. En F5, desde 59, «Reglas de guardia» y «Editor de alertas de Plataforma» con simulación, D7 y aprobación en 21. En F6, «Centro de incidencias» y «Detalle de incidencia» con entrada por 58 o 59 y dos proyecciones sin selector de acceso. Integrar la salida informativa o incidencia en el constructor. Diferenciar acuse, toma, asignación y resolución. La 60 aporta evidencia de ejecución y 61 conserva la recuperación por fases. La alerta opcional ante error de baja no expone métodos de contacto. [Criterio de Diseño](../../diseno/general.md#centro-de-incidencias). Ver también [guardia](../../diseno/general.md#reglas-de-guardia-de-plataforma).
+**Alcance visual del 20/12 · [AV-12C](#aceptación-de-contrato) · F1–F6.** Cuatro vistas nuevas. En F5, desde 59, «Reglas de guardia» y «Editor de alertas de Plataforma» con simulación, D7 y aprobación en 21. En F6, «Centro de incidencias» y «Detalle de incidencia» con entrada por 58 o 59 y dos proyecciones sin selector de acceso. Integrar la salida informativa o incidencia en el constructor. Diferenciar acuse, toma, asignación y resolución. La 60 aporta evidencia de ejecución y 61 conserva la recuperación por fases. La alerta opcional ante error de baja no expone métodos de contacto. Ver también [guardia](spec-parte-guardia-e-incidencias.md).
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `guardia` con `NA-Guardia`, `NA-Alerta`. `incidencias` con `NA-Incidencias`, `NA-Detalle`, `NA-Operacion`, `NA-Operativa`. `variantes` con `NA-CampanaP`, `NA-AprobacionP`, `NA-ImpactoP`, `NA-Entrega`, `NA-Comunicado`, `NA-Baja`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. En incidencias, el primer par de lista y detalle corresponde a B2B y el segundo a Plataforma.
+Comprobar que se oculta el grupo pequeño en 234, la evidencia tardía en 282 y la recuperación con la cola vacía en 325.
 
-**Presentación de base.** [V3E](../../diseno/n10-n12.md) aprobada el 17/12/2026 para 58–61 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 11–14 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Usar `V3E-Resultados`, `V3E-Operacion`, `V3E-Detalle`, `V3E-Recuperacion` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. Comprobar supresión del grupo pequeño en 234, evidencia tardía en 282 y recuperación con cola vacía en 325.
+**Ajustes aprobados el 20/12/2026.** `guardia` con `NA-Guardia`, `NA-Alerta`. `incidencias` con `NA-Incidencias`, `NA-Detalle`, `NA-Operacion`, `NA-Operativa`. `variantes` con `NA-CampanaP`, `NA-AprobacionP`, `NA-ImpactoP`, `NA-Entrega`, `NA-Comunicado`, `NA-Baja`. En incidencias, el primer par de lista y detalle corresponde a B2B y el segundo a Plataforma.
 
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n12-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n12-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 58–61 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `NT-Resultados` / `M-NT-Resultados` · `Plat-NT-Operacion` / `M-Plat-NT-Operacion` · `NT-Detalle-Ejecucion` / `M-NT-Detalle-Ejecucion` · `Plat-NT-Recuperacion` / `M-Plat-NT-Recuperacion`.
+**Base aprobada el 17/12/2026:** `V3E-Resultados`, `V3E-Operacion`, `V3E-Detalle`, `V3E-Recuperacion` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md).
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -41,6 +34,10 @@ Pares aprobados en orden de recorrido · `NT-Resultados` / `M-NT-Resultados` · 
 | `Plat-NT-Operacion` | Plataforma → Operación. Comparar demora por fase, organización habilitada, familia, proveedor, presión de conexiones y pendientes. Congelar, conciliar o reabrir con motivo y prueba reciente. | En teléfono separar consulta de cambio operativo. Mostrar alcance antes de confirmar y límites aún activos. El freno comercial no desactiva Identidad. |
 | `NT-Detalle-Ejecucion` | Desde resultados abrir cronología por referencia opaca, obligación, intento, recibo y motivo seguro. Vincular al origen solo con permiso. Contrastar demora prevista y real. | En teléfono un hecho por fila. Diferenciar falta de confirmación, entrega y lectura. La evidencia tardía se agrega sin borrar la incertidumbre anterior. |
 | `Plat-NT-Recuperacion` | Desde incidente revisar aislamiento, linaje, posiciones, supresiones, conciliación y orden de apertura. Mostrar responsables y verificaciones pendientes, habilitar el siguiente tramo autorizado. | En móvil solo controles cuyo alcance se puede revisar completo. Evidencia faltante mantiene el bloqueo. El panel no restaura bases ni ejecuta comandos. |
+| `NA-Guardia` · Reglas de guardia | Desde Operación, buscar por estado. Ver señal, guardia, revisión activa y borrador. Pausar, y reanudar solo para hechos nuevos. Mostrar guardia ausente o señal retirada. | En celular, las acciones autorizadas van por fila, con revisión y estado siempre a la vista. Sin permiso de gestión, solo lectura. Estar de guardia no habilita editar ni aprobar. |
+| `NA-Alerta` · Editor de alertas | Elegir señal certificada, condiciones, duración, calendario, recuperación, guardia y reemplazo, campana, correo institucional y escalamiento. Simular un pico breve, uno sostenido, falta de muestras y recuperación. Comparar versiones y pasar a aprobación en la 21. | En celular, secuencia vertical y comparación del impacto antes de publicar. Sin datos de clientes. Si hay que avisarles, abre solo un borrador de N5, con su aprobación. |
+| `NA-Incidencias` (organización) · `NA-Operacion` (Plataforma) | Filtrar por período, prioridad, origen, empresa, estado, responsable, confirmación y canal. Distinguir «Sin acuse», «Sin responsable» y «Sin resolver». Los totales respetan el mismo alcance. | En celular, filtros que vuelven al caso y estado escrito, además del color. Son dos vistas separadas, sin selector de acceso. Gestionar pide `automations.incidents.manage` o `platform.notifications.operate`. |
+| `NA-Detalle` (organización) · `NA-Operativa` (Plataforma) | Cronología, causas y versiones, entrega, confirmación, responsable, escalamiento y recurso. Reconocer, tomar, asignar o reasignar con la versión vigente. Se cierra en su origen; a mano, solo si es puramente operativa, con motivo y evidencia. | En celular, línea de tiempo y una decisión por vez. Dos que la toman a la vez: la segunda ve quién la tiene. Si quien mira pierde el permiso, se van los datos y el foco vuelve a un lugar seguro. Leer no confirma ni asigna. |
 
 ### Navegación propuesta
 
@@ -54,11 +51,7 @@ Pares aprobados en orden de recorrido · `NT-Resultados` / `M-NT-Resultados` · 
 | `NA-Incidencias`, `NA-Detalle` | `/automatizaciones/incidencias` y `/automatizaciones/incidencias/{id}` | `F6` · `IncidentCenter.tsx` |
 | `NA-Operacion`, `NA-Operativa` | `/plataforma/comunicaciones/incidencias` y `/plataforma/comunicaciones/incidencias/{id}` | `F6` · `IncidentCenter.tsx` |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -98,7 +91,7 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ### Reglas de guardia y gestión de incidencias
 
-Aplicar [D1 y D2](../../reglas-y-avisos.md#centro-de-incidencias). Plataforma usa el evaluador común y su propio registro de señales y guardias sin depender de la instalación de Automations de un cliente. La simulación devuelve impacto D7. Aplicar el sello de N4 antes de activar. Proyectar en la campana exclusiva del operador los avisos vigentes de su guardia a través de la consulta de operaciones, con enlace al detalle autorizado, incluso si son informativos. Una invalidación SSE solo solicita relectura. La señal de error de eliminación de E10 solo origina la alerta opcional autorizada. Las incidencias se consultan desde el Centro por período, origen, prioridad, responsable, acuse, canal y estado. En B2B filtrar por organización, empresa y permiso del origen incluso al totalizar. En Plataforma limitar al perímetro del operador, sin abrir datos de la organización.
+Aplicar [D1 y D2](spec-parte-guardia-e-incidencias.md#centro-de-incidencias). Plataforma usa el evaluador común y su propio registro de señales y guardias sin depender de la instalación de Automations de un cliente. La simulación devuelve impacto D7. Aplicar el sello de N4 antes de activar. Proyectar en la campana exclusiva del operador los avisos vigentes de su guardia a través de la consulta de operaciones, con enlace al detalle autorizado, incluso si son informativos. Una invalidación SSE solo solicita relectura. La señal de error de eliminación de E10 solo origina la alerta opcional autorizada. Las incidencias se consultan desde el Centro por período, origen, prioridad, responsable, acuse, canal y estado. En B2B filtrar por organización, empresa y permiso del origen incluso al totalizar. En Plataforma limitar al perímetro del operador, sin abrir datos de la organización.
 
 Registrar permisos individuales de operación de Plataforma y de gestión B2B en sus catálogos y recursos. Tomar equivale a asignarse. Revalidar al responsable, exigir permiso de reasignación y rechazar una carrera de versión con 409. Leer no acusa. Cerrar exige evidencia y nueva consulta al origen. No resolver el objeto del negocio por cerrar el seguimiento. Ante pérdida de acceso liberar la asignación y ocultar detalle, vínculos y cronología.
 
@@ -115,8 +108,6 @@ En K1 separar la facultad de reasignar de la toma propia. Probar ausencia de esa
 **Results y Recovery.** Devolver rango y zona aplicados, fecha de corte, cobertura, numerador, denominador y gastos agrupados por moneda. Una exportación informa referencia y vencimiento. La solicitud de freno identifica el alcance registrado. La respuesta incluye generación y referencia de operación. La recuperación expone fase, prerrequisitos comprobados y motivos seguros de bloqueo.
 
 ## Datos
-
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
 
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
@@ -144,15 +135,9 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 3. Validar restauración, migración en ambas direcciones, duplicados, corte de transporte, doble versión, cambios de identidad y bajas. Generar el manual de operación, la matriz de adaptadores certificados y el orden de recuperación. Mantener cerrada cualquier familia sin recibos reconciliados.
 
-### Orden de implementación
-
-El [plan de N12](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/NoticeOperationOrder.cs` y termina la parte específica en `Infrastructure/Notifications/NoticeHealthReader.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
 org_automation_results y datasets automation_channel_performance y automation_costs por período, canal, propósito y moneda. Consultas autorizadas en MCP sin exportación directa del panel. El Asistente del operador puede preparar, simular y crear el borrador D1 confirmado, sin asumir las órdenes de operación. Las órdenes de emergencia y la recuperación son de operadores.
-
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
 
 ## Aceptación de contrato
 
@@ -182,13 +167,13 @@ D1 y D2. Reutilizar D3–D7 donde corresponda. Separar señal técnica, aviso in
 
 ## Qué verificar al arrancar
 
-N11 y matriz de certificación de canales. Reunir versiones habilitadas, cuotas, dependencias reales, telemetría y condiciones de recuperación de cada entrega.
+Qué canales están certificados, versiones, cupos, señales disponibles y cómo se recupera cada entrega.
 
 ## Decisiones tomadas
 
 Matriz de certificación, métricas explicables, frenos mínimos y recuperación con resultados de los tres accesos.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-006, NOT-009, NOT-018, NOT-019, NOT-025, NOT-029, NOT-032, NOT-037, NOT-039, NOT-054.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-006, NOT-009, NOT-018, NOT-019, NOT-025, NOT-029, NOT-032, NOT-037, NOT-039, NOT-054.
 
 ## Fuera de esta etapa
 
@@ -206,7 +191,3 @@ Comparar totales con efectos únicos y recibos tardíos. Consultar cohortes pequ
 | Descarga preparada | Retirar permiso entre generación y clic | Negar descarga y retirar vínculo |
 | Dos frenos superpuestos | Levantar solo el del proveedor | La organización sigue bloqueada y la identidad operativa |
 | Recuperación desde respaldo | Cambiar linaje con un efecto incierto | No abrir hasta resolver o aislar su alcance y reconstituir retiros |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

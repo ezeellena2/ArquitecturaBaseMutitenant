@@ -1,8 +1,8 @@
 # Orígenes e integraciones
 
-Una aprobación pendiente, una respuesta aprobada y un aviso por demora tienen dueños distintos. El primer paso para sumar comunicaciones a un área es decidir quién puede afirmar cada hecho. Esta página separa las extensiones disponibles hoy del diseño [N0–N12](../plans/notificaciones/plan-maestro.md).
+Una aprobación pendiente, una respuesta aprobada y un aviso por demora tienen dueños distintos. El primer paso para sumar comunicaciones a un área es decidir quién puede afirmar cada hecho. Esta página separa las extensiones disponibles hoy del diseño de [N1 a N12](../plans/notificaciones/README.md). Lo mínimo para sumar un área está en la [especificación](../plans/notificaciones/spec.md#cómo-suma-lo-suyo-un-área-nueva), que manda si algo no coincide.
 
-Para contrastar el diseño aprobado con cada autoridad, consultá los [siete circuitos de integración](../plans/notificaciones/revision-transversal.md). Las propuestas de IA por empresa y las pantallas de Notificaciones tienen aprobaciones independientes.
+Para contrastar el diseño aprobado con cada autoridad, consultá los [siete recorridos entre áreas](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/notificaciones.md#siete-recorridos-entre-áreas) del Estudio. Las propuestas de IA por empresa y las pantallas de Notificaciones tienen aprobaciones independientes.
 
 ## Qué reutilizar hoy
 
@@ -102,7 +102,7 @@ Una lectura sellada devuelve contrato externo, revisión, fecha de vencimiento y
 
 Los conectores externos se ejecutan fuera de la transacción local y de `CapabilityReadOnlyScope`. Tienen tiempo y concurrencia acotados, credenciales protegidas y diagnóstico sin datos crudos. El modelo no recibe el conjunto de filas ni mezcla herramientas externas con lecturas internas sensibles. Una respuesta remota nunca cambia permisos, plantillas, instrucciones ni públicos.
 
-Ver [comunicaciones](notificaciones-comunicaciones.md), [entrega y operación](notificaciones-entrega.md) y el [contrato de extensión](../plans/notificaciones/contratos.md).
+Ver [comunicaciones](notificaciones-comunicaciones.md), [entrega y operación](notificaciones-entrega.md) y la [especificación](../plans/notificaciones/spec.md).
 
 ## Qué aporta cada desarrollo nuevo (N0–N12)
 

@@ -1,17 +1,14 @@
 # N5 · Plataforma comunica a organizaciones (spec)
 
-_Consolidación · 2026-12-20 · Clave `n5-plataforma`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** [N4](../n04-politicas/plan.md), por sus plantillas y su aprobación, y [N3](../n03-correo/plan.md), para el correo. No espera el despliegue: un comunicado lo escribe una persona.
 
 ## Qué leer
 
-1. [N4 · Políticas, plantillas y aprobaciones](../n04-politicas/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [permisos](../../../../rules/permisos.md), [multitenancy](../../../../rules/multitenancy.md), [auditoria](../../../../rules/auditoria.md), [emails](../../../../rules/emails.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Services/Platform/PlatformActionGuard.cs`, `Application/Services/Notifications/OrganizationPendingNotificationSource.cs`, `src/areas/business/settings/pages/SettingsPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N5 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [permisos](../../../../rules/permisos.md), [multitenancy](../../../../rules/multitenancy.md), [auditoria](../../../../rules/auditoria.md), [emails](../../../../rules/emails.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md).
+3. **Código:** `Application/Services/Platform/PlatformActionGuard.cs`, `Application/Services/Notifications/OrganizationPendingNotificationSource.cs`, `src/areas/business/settings/pages/SettingsPage.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,11 @@ Un incidente institucional mantiene su identidad al cambiar el texto y se resuel
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-05C](#aceptación-de-contrato) · F1–F5.** 23–27. Conservar el circuito institucional. Una propuesta por incidencia, cuando N12 la habilite, solo abre un borrador separado en 24. Audiencia externa y aprobación se resuelven en N5. En 27 distinguir acuse institucional de lectura propia y del acuse operativo. [Criterio de Diseño](../../diseno/general.md#reglas-de-guardia-de-plataforma).
+**Alcance visual del 20/12 · [AV-05C](#aceptación-de-contrato) · F1–F5.** 23–27. Conservar el circuito institucional. Una propuesta por incidencia, cuando N12 la habilite, solo abre un borrador separado en 24. Audiencia externa y aprobación se resuelven en N5. En 27 distinguir acuse institucional de lectura propia y del acuse operativo.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Comunicado`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. El paso a comunicado sigue siendo un borrador independiente.
+**Ajustes aprobados el 20/12/2026.** `variantes` con `NA-Comunicado`. El paso a comunicado sigue siendo un borrador independiente.
 
-**Presentación de base.** [V3C](../../diseno/n4-n6.md) aprobada el 17/12/2026 para 23–27 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 9–13 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/recorridos/v3c-telefono.json). Usar `V3C-Comunicados`, `V3C-Editor`, `V3C-Cobertura`, `V3C-Responsables`, `V3C-Acuse` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/2fbb7b6065d546d8952217965c9a2be0b0ae2e56/docs/design/estudio/V3C-Notificaciones/canvas.json). Los identificadores originales de abajo conservan la trazabilidad funcional.
-
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/estudio/NT-Bandeja/canvas.json) (front `f94dcf70`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n05-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f94dcf70d804b29254cb0837c0d89e5c6d950047/docs/design/recorridos/avisos-n05-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 23–27 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `Plat-NT-Comunicados` / `M-Plat-NT-Comunicados` · `Plat-NT-Editor` / `M-Plat-NT-Editor` · `Plat-NT-Resultado` / `M-Plat-NT-Resultado` · `NT-Responsables` / `M-NT-Responsables` · `NT-Comunicado-Lectura` / `M-NT-Comunicado-Lectura`.
+**Base aprobada el 17/12/2026:** `V3C-Comunicados`, `V3C-Editor`, `V3C-Cobertura`, `V3C-Responsables`, `V3C-Acuse` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md).
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -53,11 +44,7 @@ Pares aprobados en orden de recorrido · `Plat-NT-Comunicados` / `M-Plat-NT-Comu
 | `NT-Responsables` | `/comunicados/responsables` | `F4` · `BulletinTopicsPage.tsx` |
 | `NT-Comunicado-Lectura` | `/comunicados/{id}` | `F5` · `BulletinReceiptPage.tsx` |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -96,8 +83,6 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
-
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | G | `PlatformBulletins` | `IncidentId:g, Revision:i, Topic:k, Severity:k, Selection:j, TemplateRevision:i, StartsAtUtc:t, EndsAtUtc:t, AckRequired:b, State:k` | Única incidente y revisión. Índice estado y vigencia |
@@ -118,15 +103,9 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 3. Incidente abierto → actualización → resolución. Los mensajes se vinculan por incidente y revisión. El acuse institucional lo realiza una persona autorizada en su acceso de Organización. Registrar el primero válido y devolver el mismo resultado en repeticiones. Cerrar el incidente suprime recordatorios. Un responsable saliente no conserva acceso.
 
-### Orden de implementación
-
-El [plan de N5](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Notifications/PlatformBulletin.cs` y termina la parte específica en `Infrastructure/Notifications/BulletinTargetReader.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
 org_service_bulletins y dataset service_bulletin_coverage limitados al tema propio con resultados por estado. Los cambios de responsables y de canal institucional afectan autorización, por eso se confirma en la pantalla humana. Sin writers sobre identidad, acuse ni Plataforma.
-
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
 
 ## Aceptación de contrato
 
@@ -156,13 +135,13 @@ Toda comunicación de Plataforma a organizaciones usa el circuito de boletines. 
 
 ## Qué verificar al arrancar
 
-N4, canal institucional verificable, contactos temáticos y reglas de mantenimiento de E10. Separar la capacidad de recibir avisos de servicio del módulo pago.
+N4, canal institucional que se pueda verificar y contactos por tema. Recibir avisos de servicio no depende del módulo pago.
 
 ## Decisiones tomadas
 
 Comunicación institucional, acuse por organización y control de cobertura independientes de la compra del módulo.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-006, NOT-009, NOT-012, NOT-016, NOT-028, NOT-036, NOT-040, NOT-052, NOT-053.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-006, NOT-009, NOT-012, NOT-016, NOT-028, NOT-036, NOT-040, NOT-052, NOT-053.
 
 ## Fuera de esta etapa
 
@@ -178,7 +157,3 @@ Comunicar mantenimiento a Delta y Bosque. Probar Delta sin suscripción, Bosque 
 | Cuenta suspendida | Probar novedad y aviso esencial al destino verificado | Solo se admite el tema esencial sin habilitar sesión suspendida |
 | Dos responsables | Acusar a la vez desde copias distintas | Mismo acuse y una sola confirmación central |
 | Incidente con recordatorio pendiente | Resolver antes del plazo | Los mensajes siguientes se suprimen y la historia sigue vinculada |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.

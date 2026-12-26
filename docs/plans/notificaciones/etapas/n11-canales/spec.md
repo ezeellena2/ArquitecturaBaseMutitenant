@@ -1,17 +1,14 @@
 # N11 · Push, SMS, avisos internos, webhooks y chat (spec)
 
-_Consolidación · 2026-12-20 · Clave `n11-canales`_
+**Estado:** pendiente · escrita el 20/12/2026. Se rehace contra el código cuando le toque · [plan](plan.md) · [spec del área](../../spec.md)
 
-**Estado:** pendiente · [Plan de ejecución](plan.md) · [Programa de notificaciones](../../plan-maestro.md)
+**Espera de verdad:** [N3](../n03-correo/plan.md) y [N4](../n04-politicas/plan.md), para el navegador y la app. SMS, teléfono y chat esperan proveedor, cuenta y costo. El orden entre canales, [N8](../n08-secuencias/plan.md).
 
 ## Qué leer
 
-1. [N4 · Políticas, plantillas y aprobaciones](../n04-politicas/spec.md), [N6 · Clientes, consentimientos y campañas](../n06-clientes/spec.md), [N8 · Catálogo de eventos, empresas y secuencias](../n08-secuencias/spec.md). Confirmar las capacidades usadas en K0.
-2. Leer el [contrato común](../../contratos.md), las [decisiones aprobadas](../../plan-maestro.md#decisiones-y-alcance) y [orígenes e integraciones](../../../../features/notificaciones-integracion.md).
-3. Fichas específicas para las tareas de esta etapa. [telefonos](../../../../rules/telefonos.md), [datos-personales](../../../../rules/datos-personales.md), [cuotas](../../../../rules/cuotas.md), [modulos](../../../../rules/modulos.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [numeros-y-moneda](../../../../rules/numeros-y-moneda.md). Aplicar además las [reglas por frontera](../../verificacion.md).
-4. Referencias verificadas en el árbol del proyecto. `Application/Modules/WhatsApp/Services/WhatsAppTemplateService.cs`, `Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs`, `src/modules/whatsapp/templates/pages/TemplatesPage.tsx`. Las rutas de destino del plan se crean o adaptan durante la implementación.
-
-5. [Reglas y avisos](../../reglas-y-avisos.md), [creación asistida](../../creacion-asistida.md) y [entrega programada](../../entrega-programada.md). Aplicar al alcance de N11 y a las funciones ya disponibles.
+1. [Spec del área](../../spec.md), [canales](../../spec-parte-canales.md) y [decisiones](../../spec-parte-decisiones.md).
+2. **Fichas:** [telefonos](../../../../rules/telefonos.md), [datos-personales](../../../../rules/datos-personales.md), [cuotas](../../../../rules/cuotas.md), [modulos](../../../../rules/modulos.md), [trabajos-de-fondo](../../../../rules/trabajos-de-fondo.md), [numeros-y-moneda](../../../../rules/numeros-y-moneda.md).
+3. **Código:** `Application/Modules/WhatsApp/Services/WhatsAppTemplateService.cs`, `Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs`, `src/modules/whatsapp/templates/pages/TemplatesPage.tsx`.
 
 ## Qué se construye
 
@@ -23,17 +20,13 @@ Una organización habilita canales por finalidad y el destinatario elige entre o
 
 ## Pantallas
 
-**Alcance visual del 20/12 · [AV-11C](#aceptación-de-contrato) · F5–F6.** 56–57. Mostrar preferencias por finalidad, abrir la copia personal del aviso puntual y pedir acuse solo cuando corresponda. Descartar la banda conserva el formulario en edición. No marca la campana como leída ni genera acuse. [Criterio de Diseño](../../diseno/general.md#variantes-compartidas).
+**Alcance visual del 20/12 · [AV-11C](#aceptación-de-contrato) · F5–F6.** 56–57. Mostrar preferencias por finalidad, abrir la copia personal del aviso puntual y pedir acuse solo cuando corresponda. Descartar la banda conserva el formulario en edición. No marca la campana como leída ni genera acuse.
 
-**[NA-Revision aprobada el 20/12/2026](../../diseno/general.md#inventario-visual-aprobado).** `variantes` con `NA-Forms`, `NA-Sesion`. Cada ID incluye su par `M-` en las cuatro marcas del inventario. Verificar el retorno sin descartar el formulario.
+El caso 135 detiene las alternativas ante un resultado incierto. Los casos 211 y 212 distinguen descartar de confirmar.
 
-**Presentación de base.** [V3E](../../diseno/n10-n12.md) aprobada el 17/12/2026 para 52–57 en Genérico, Nexobyte, Tower Travel y Del Sud. Pasos 5–10 de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-escritorio.json) y [celular](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/recorridos/v3e-telefono.json). Usar `V3E-Catalogo`, `V3E-Canales`, `V3E-SMS`, `V3E-Dispositivos`, `V3E-Preferencias`, `V3E-Aviso` y sus pares con prefijo `M-` en el [manifiesto](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/9d73224b5e68d1e47ff35614c670f85aae7cb7f2/docs/design/estudio/V3E-Notificaciones/canvas.json). Las parejas originales conservan la trazabilidad funcional. El caso 135 detiene las alternativas ante un resultado incierto. Los casos 211 y 212 distinguen descarte de acuse.
+**Ajustes aprobados el 20/12/2026.** `variantes` con `NA-Forms`, `NA-Sesion`. Verificar el retorno sin descartar el formulario.
 
-[Seguimiento de Diseño](../../diseno/general.md). [Versión aprobada del lienzo](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/estudio/NT-Bandeja/canvas.json) (front `6cbe1dc2`). Recorridos de [escritorio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n11-escritorio.json) y [teléfono](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/6cbe1dc2b8893e86cc227e0f7927fb86b45ea7e3/docs/design/recorridos/avisos-n11-telefono.json).
-
-**Aprobación de producto del 16/12/2026.** Pantallas 52–57 en Genérico, Nexobyte, Tower Travel y Del Sud. Escritorio de 1440 × 900 y teléfono de 390 × 844. Incluye la vista principal y los casos alternativos del recorrido vinculado en cada tamaño. Quedan fuera las copias, otras marcas y revisiones posteriores. La implementación y las pruebas de aplicación siguen pendientes.
-
-Pares aprobados en orden de recorrido · `Plat-NT-Canales` / `M-Plat-NT-Canales` · `NT-Canales` / `M-NT-Canales` · `NT-Canal` / `M-NT-Canal` · `NT-Dispositivos` / `M-NT-Dispositivos` · `NT-Preferencia-Canal` / `M-NT-Preferencia-Canal` · `NT-Aviso-Interno` / `M-NT-Aviso-Interno`.
+**Base aprobada el 17/12/2026:** `V3E-Catalogo`, `V3E-Canales`, `V3E-SMS`, `V3E-Dispositivos`, `V3E-Preferencias`, `V3E-Aviso` y sus pares `M-`. Pasos y versión compacta, en [diseño](../../diseno.md).
 
 | Escena | Entrada, campos y acción | Estado alternativo y móvil |
 |---|---|---|
@@ -55,11 +48,7 @@ Pares aprobados en orden de recorrido · `Plat-NT-Canales` / `M-Plat-NT-Canales`
 | `NT-Preferencia-Canal` | `/avisos/canales` | `F5` · `ChannelChoices.tsx` |
 | `NT-Aviso-Interno` | Banda en el acceso activo | `F6` · `InAppBanner.tsx` |
 
-Para crear desde una ficha con ID, el alta se abre desde su listado o editor y recibe la referencia al confirmar. En ningún caso se obtiene el acceso de la URL. Validar enlaces de retorno registrados. Si se pierde el permiso, salir sin conservar la carga en caché de otro perfil.
-
 ## Contrato
-
-Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrencia y control de integración con el [contrato común](../../contratos.md). Los campos seguidos de ? son opcionales. En una lectura, la tercera columna enumera filtros. En una escritura enumera el cuerpo. El permiso efectivo incluye siempre el del origen.
 
 | Método y ruta | Acceso y permiso | Entrada | Respuesta | Borde |
 |---|---|---|---|---|
@@ -104,8 +93,6 @@ Cada fila define una operación. Leer acceso, tipos, cuota, 201, 202, concurrenc
 
 ## Datos
 
-Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora los campos comunes de su clase y los campos particulares indicados. Las referencias entre destinos son escalares y carecen de FK física.
-
 | Clase | Tabla | Columnas específicas y tipos | Restricción y acceso principal |
 |---|---|---|---|
 | G | `PlatformChannelPolicies` | `Kind:k, ProfileRef:g, Environment:k, Capabilities:j, CertifiedAtUtc:t?, Limits:j, Enabled:b` | Única familia, perfil y entorno |
@@ -132,15 +119,9 @@ Diccionario del [contrato común](../../contratos.md). Cada fila nueva incorpora
 
 4. Certificar por separado interno, web, móvil, SMS, webhook y chat. La falta de receptor o proveedor deja el adaptador deshabilitado y su certificación pendiente. Las demás familias conservan su propio estado.
 
-### Orden de implementación
-
-El [plan de N11](plan.md#back) asigna archivos y pruebas por tarea. Después de K1, el orden del back comienza en `Domain/Automations/DeliveryRoute.cs` y termina la parte específica en `Application/Modules/Automations/Services/ChannelReceiptService.cs`. El front trabaja sobre el contrato aprobado y sus datos de prueba, con los estados de la tabla de pantallas. El registro y la verificación de cada escena figuran en [Front](plan.md#front).
-
 ## Acciones del asistente
 
 NT-Canal permite preparar una selección de referencias preexistentes. org_automation_channel_health y dimensión adaptador en automation_deliveries. Sin activación, secretos, dispositivos o destinos arbitrarios en herramientas. Las preferencias sensibles y el orden de alternativas se revisan en pantalla.
-
-El código de la última columna enlaza cada guardado con su propio contrato. `A` permite propuesta de la aplicación. `W` suma writer sólo para el recurso y el estado autorizados. `H` reserva la acción a una persona, `P` a Plataforma, `L` indica consulta sin efectos y `T` un borde técnico. Los GET no se publican automáticamente como herramientas. Aplicar la [matriz de exposición](../../contratos.md#asistente-reportes-y-mcp).
 
 ## Aceptación de contrato
 
@@ -170,13 +151,13 @@ Extender D6 a avisos en sesión. Revalidar canal, finalidad, acceso y período p
 
 ## Qué verificar al arrancar
 
-N4 políticas, N6 supresión, N7 transporte por puerto y N8 secuencias. N10 aporta hechos opcionales y no condiciona la instalación de canales. Identificar para cada adaptador proveedor, costo, propietario, receptor, entorno de prueba y permiso de uso real.
+Por cada canal: proveedor, costo, dueño, quién recibe, entorno de prueba y permiso para usarlo de verdad.
 
 ## Decisiones tomadas
 
 Seis familias adicionales certificables por separado. Configuración y salida diferenciadas por proveedor, canal, finalidad y contexto.
 
-Trazabilidad de los criterios en la [matriz de correcciones](../../trazabilidad.md). NOT-005, NOT-006, NOT-026, NOT-034, NOT-036, NOT-041, NOT-042, NOT-044, NOT-053.
+Puntos de las [revisiones](../../spec-parte-decisiones.md): NOT-005, NOT-006, NOT-026, NOT-034, NOT-036, NOT-041, NOT-042, NOT-044, NOT-053.
 
 ## Fuera de esta etapa
 
@@ -192,7 +173,3 @@ Probar seis adaptadores con dobles y su contrato de rechazo, duplicado, demora, 
 | SMS requiere más segmentos | Superar presupuesto antes del envío | No hay llamada ni salto de canal fuera de política |
 | Primer proveedor rechaza sin aceptar | Segundo proveedor devuelve duda | La cadena se detiene antes del próximo canal |
 | Webhook repetido y baja del espacio de chat | Recibir señal tardía | Un recibo y ninguna nueva entrega a espacio revocado |
-
-## Requisitos previos
-
-K0 confirma el inventario de fuentes, destino y módulos. Diseño coteja las escenas con la versión aprobada. K1 publica el contrato y sus ejemplos. En [verificación](../../verificacion.md) se distingue lo que requiere proveedor o dispositivo real.
