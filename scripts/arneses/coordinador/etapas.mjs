@@ -107,8 +107,9 @@ op('H10','Operación híbrida','H03 H04 H05 H06 H07 H08 H09');
 const jobs = pasos('E10 · Jobs de Plataforma');
 jobs('JP0','Inventario estático por módulo, frecuencia y efecto','T22 J3',verificada);
 jobs('JP1','Acordar operaciones por tarea y validar los cambios de diseño','JP0');
-jobs('JP2','Cerrar el contrato de tareas, permisos y persistencia · K1','JP1 K1',pendiente,[],'10-tareas-de-plataforma');
-jobs('JP3','Aplicar políticas al calendario por evento · B13','JP2');
+jobs('JP2','Cerrar el contrato de tareas, permisos y persistencia','JP1',pendiente,[],'10-tareas-de-plataforma');
+// Consultar las tareas (JP5) no espera K1. Guardar un horario y ejecutar, sí.
+jobs('JP3','Aplicar políticas al calendario por evento · B13','JP2 K1');
 jobs('JP4','Ejecución manual, historial y auditoría · B13','JP3');
 jobs('JP5','Listado, horario e historial de Plataforma · F8','JP2');
 jobs('JP6','Probar concurrencia, recuperación y consumo local','JP4 JP5');
@@ -121,7 +122,7 @@ const ms = pasos('Módulos y suscripciones');
 ms('MS-K0','Comprobaciones técnicas por operación','INTEGRAL',pendiente,[],'ms-modulos-y-suscripciones','modulos-y-suscripciones');
 ms('MS-K1','Preparación contractual','INTEGRAL');
 ms('MP','Ciclo con cuenta de prueba autorizada','MS-K1',externa,[789]);
-ms('MS-BASE','Derechos y precios sobre datos estables','MS-K0 MS-K1 H07 RABBIT',pendiente,[786]);
+ms('MS-BASE','Derechos y precios sobre datos estables','MS-K0 MS-K1 RABBIT',pendiente,[786]);
 ms('MS-PEDIDO','Pedido y prueba única','MS-BASE',pendiente,[787]);
 ms('MS-TOPES','Topes y excepciones','MS-BASE',pendiente,[788]);
 ms('MS-PRUEBA','Suscripción y conciliación en Prueba','MP MS-PEDIDO MS-TOPES',pendiente,[790]);
@@ -132,9 +133,11 @@ ms('323','Reactivación y revisión de mensajes','MS-BAJA MS-PRUEBA WA-EMERGENCI
 ms('MS','Verificación de Módulos sin cobro real','323');
 
 const avisos = pasos('Centro de avisos');
+// Quien vuelve a una organización no recupera avisos ni pedidos de antes. Se entrega solo: lo usan N1 y Soporte.
+avisos('MEMBRESIA','Período de membresía');
 const fases = [
-  ['cimientos','Preparación, identidad y contratos','E10 MS'],
-  ['bandeja','Bandeja e historial','N0'],
+  ['cimientos','Preparación, identidad y contratos',''],
+  ['bandeja','Bandeja e historial','N0 MEMBRESIA'],
   ['escalamientos','Recordatorios y escalamientos','N1'],
   ['correo','Correo y resúmenes','N2'],
   ['politicas','Políticas y aprobaciones','N3'],
@@ -153,7 +156,7 @@ fases.forEach(([tema,nombre,antes],i)=>{
 });
 
 const soporte = pasos('Soporte');
-soporte('S1','Alta y visibilidad','N12',pendiente,[811],'soporte','soporte');
+soporte('S1','Alta y visibilidad','MEMBRESIA',pendiente,[811],'soporte','soporte');
 soporte('S2','Conversación y recepción de novedades','S1',pendiente,[812]);
 soporte('S3','Video y consentimiento','S2',pendiente,[813]);
 soporte('S4','Similares y adhesiones','S3',pendiente,[814]);
@@ -163,7 +166,7 @@ soporte('S7','Canal y verificación integral','S6');
 
 const fiscal = pasos('E26 e integraciones');
 fiscal('E26-K1','Contrato y plan de carpetas','INTEGRAL');
-fiscal('E26','Carpetas de formularios y catálogos','E26-K1 E10 MS',pendiente,[785],'26-carpetas','26-carpetas');
+fiscal('E26','Carpetas de formularios y catálogos','E26-K1',pendiente,[785],'26-carpetas','26-carpetas');
 fiscal('191','Selección previa de catálogo','E10 MS',pendiente,[793]);
 fiscal('253','Selección por inicial en WhatsApp','191',pendiente,[794]);
 fiscal('ARCA1','Conexión de cada empresa','S7 E26',pendiente,[795]);
