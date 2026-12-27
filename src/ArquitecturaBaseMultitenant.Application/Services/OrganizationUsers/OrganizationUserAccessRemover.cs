@@ -55,10 +55,10 @@ internal sealed class OrganizationUserAccessRemover(
     /// <summary>
     /// Al revocar o purgar, la membresía termina si el miembro queda invitado sin otra invitación pendiente: sin cuenta, se quita;
     /// con cuenta, queda invitado. En los dos casos pierde sus roles y sus empresas, porque ya no figura en ninguna lista desde donde
-    /// quitárselos, y se avisa el fin.
+    /// quitárselos, y se avisa el fin. <paramref name="reason"/> lo trae la baja de la cuenta: revocar o purgar no es una baja.
     /// </summary>
     internal async Task<Result> RemoveUnacceptedMemberIfOrphanedAsync(Guid invitationId, Guid memberId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, MemberRemovalReason? reason = null)
     {
         var member = await members.GetByIdAsync(memberId, cancellationToken);
         if (member is not { Status: MemberStatus.Invited }) return Result.Success();
@@ -70,7 +70,7 @@ internal sealed class OrganizationUserAccessRemover(
         var periodId = member.PeriodId;
         if (member.UserId is null)
         {
-            var removed = member.Remove();
+            var removed = member.Remove(reason);
             if (removed.IsFailure) return removed;
         }
         // Con cuenta cambia solo la versión: una ficha que quedó abierta choca al guardar, en vez de devolverle los roles.

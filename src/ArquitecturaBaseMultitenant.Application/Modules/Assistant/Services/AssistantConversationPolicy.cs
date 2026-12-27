@@ -13,6 +13,10 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// La puerta de una conversación: si quien pregunta puede usar el Asistente, si sigue pudiendo ver lo que la respuesta consultó y si lo
+/// que la conversación nombra todavía se puede mostrar.
+/// </summary>
 internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices, AssistantToolResolver tools,
     IProfileService profiles, ICurrentUser user, AssistantAccessPolicy access, ICompanyReader companies,
     IAssistantConversationReader conversations, AssistantConversationReadPolicy reads)
@@ -37,11 +41,7 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
     internal Task<AssistantConversationSubjectsRow> ListConversationAllSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
         conversations.ListConversationAllSubjectsAsync(owner, currentAccess, id, ct);
 
-    internal Task<Result<IReadOnlySet<Guid>>> InspectDeletedSubjectsAsync(
-        Guid ownerUserId, bool isSaved, IReadOnlyCollection<Guid> subjects, CancellationToken ct) =>
-        reads.InspectSubjectsAsync(ownerUserId, isSaved, subjects, ct);
-
-    internal Task<Result<IReadOnlySet<Guid>>> InspectAllSubjectsAsync(
+    internal Task<Result<AssistantConversationPrivacy>> InspectAllSubjectsAsync(
         Guid ownerUserId, Access currentAccess, bool isSaved, AssistantConversationSubjectsRow subjects, CancellationToken ct) =>
         reads.InspectAllSubjectsAsync(ownerUserId, currentAccess, isSaved, subjects, ct);
 
@@ -64,9 +64,9 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
 
     /// <summary>
     /// KAN-51: la misma regla para lo que cuelga de una conversación por su id (un adjunto, una valoración): sin ella, o sin
-    /// guardar con una cuenta citada que empezó la baja, no existe; guardada, devuelve esas cuentas.
+    /// guardar con una cuenta citada que empezó la baja, no existe; guardada, devuelve a quién ya no se puede nombrar.
     /// </summary>
-    internal Task<Result<IReadOnlySet<Guid>>> InspectConversationAsync(Guid ownerUserId, Access currentAccess, Guid id,
+    internal Task<Result<AssistantConversationPrivacy>> InspectConversationAsync(Guid ownerUserId, Access currentAccess, Guid id,
         CancellationToken ct) => reads.InspectConversationAsync(ownerUserId, currentAccess, id, ct);
 
     internal Task<Result<IReadOnlyList<AssistantConversationSummaryResponse>>> FilterDeletedListAsync(

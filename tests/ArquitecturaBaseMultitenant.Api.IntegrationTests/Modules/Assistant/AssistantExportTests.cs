@@ -69,6 +69,30 @@ public sealed class AssistantExportTests(ApiFactory factory)
         Assert.DoesNotContain("<img", markdown, StringComparison.Ordinal);
     }
 
+    /// <summary>Cada grupo lleva su marca, el nombre largo no queda por la mitad y el mismo texto en los dos es de la baja.</summary>
+    [Fact]
+    public void A_deleted_account_and_an_invited_person_are_covered_with_their_own_mark()
+    {
+        var now = new DateTime(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
+        var conversation = new AssistantConversationSummaryResponse(Guid.NewGuid(), "Lo de ana.gomez@example.test", false, 1, now, now);
+        AssistantMessageResponse[] messages =
+        [
+            new(Guid.NewGuid(), AssistantMessageRole.Assistant, "Ana administra. Ana Gómez espera desde ana.gomez@example.test. Leo Paz ya no está. Anabel sigue.",
+                AssistantMessageStatus.Complete, now, 1, [], [], null),
+        ];
+        var redaction = new AssistantExportRedaction(["Ana", "Leo Paz"], ["Ana Gómez", "ana.gomez@example.test", "leo paz"]);
+
+        var rendered = new AssistantExportRenderer().Render(conversation, messages, AssistantExportFormat.Markdown, redaction);
+        using var reader = new StreamReader(rendered.Content);
+        var markdown = reader.ReadToEnd();
+
+        Assert.Contains("# Lo de [Persona invitada]", markdown, StringComparison.Ordinal);
+        Assert.Contains("[Cuenta borrada] administra. [Persona invitada] espera desde [Persona invitada]. [Cuenta borrada] ya no está. Anabel sigue.",
+            markdown, StringComparison.Ordinal);
+        // Sin una cuenta borrada, el aviso de arriba no va.
+        Assert.DoesNotContain("datos de una cuenta borrada", markdown, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Export_reads_only_owned_history_without_provider_or_quota_and_is_a_private_download()
     {

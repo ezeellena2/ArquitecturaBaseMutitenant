@@ -115,9 +115,9 @@ internal sealed class SecurityEventReader(ApplicationDbContext context) : ISecur
                 item.MaskedIpAddress,
                 item.Changes,
                 Actor = context.Users.Where(user => user.Id == item.ActorId)
-                    .Select(user => new AccountData(user.DisplayName, user.Email, user.Status, user.IsPlatformOperator)).FirstOrDefault(),
+                    .Select(user => new AccountData(user.DisplayName, user.Email, user.Status, user.IsPlatformOperator, user.DeletionLeaseId)).FirstOrDefault(),
                 Target = context.Users.Where(user => user.Id == item.TargetAccountId)
-                    .Select(user => new AccountData(user.DisplayName, user.Email, user.Status, user.IsPlatformOperator)).FirstOrDefault(),
+                    .Select(user => new AccountData(user.DisplayName, user.Email, user.Status, user.IsPlatformOperator, user.DeletionLeaseId)).FirstOrDefault(),
                 TenantName = context.Tenants.Where(tenant => tenant.Id == item.TargetTenantId).Select(tenant => tenant.Name).FirstOrDefault(),
             }).ToArrayAsync(ct);
         var signIns = signInIds.Length == 0 ? [] : await (
@@ -132,7 +132,7 @@ internal sealed class SecurityEventReader(ApplicationDbContext context) : ISecur
                 item.FailureCode,
                 item.UserId,
                 Account = context.Users.Where(user => user.Id == item.UserId)
-                    .Select(user => new AccountData(user.DisplayName, user.Email, user.Status, user.IsPlatformOperator)).FirstOrDefault(),
+                    .Select(user => new AccountData(user.DisplayName, user.Email, user.Status, user.IsPlatformOperator, user.DeletionLeaseId)).FirstOrDefault(),
             }).ToArrayAsync(ct);
 
         var rows = new Dictionary<Guid, PlatformAuditRow>();
@@ -152,9 +152,10 @@ internal sealed class SecurityEventReader(ApplicationDbContext context) : ISecur
     private static PlatformAuditAccount? ToAccount(AccountData? account) => account is null ? null
         : new PlatformAuditAccount(account.DisplayName,
             account.Email is { } email && Email.Create(email) is { IsSuccess: true } valid ? valid.Value : null,
-            account.Status == UserStatus.Deleted, account.IsPlatformOperator);
+            account.Status == UserStatus.Deleted, account.IsPlatformOperator,
+            account.Status == UserStatus.Deleted || account.DeletionLeaseId is not null);
 
-    private sealed record AccountData(string? DisplayName, string? Email, UserStatus Status, bool IsPlatformOperator);
+    private sealed record AccountData(string? DisplayName, string? Email, UserStatus Status, bool IsPlatformOperator, Guid? DeletionLeaseId);
 
     private sealed class AuditKey
     {

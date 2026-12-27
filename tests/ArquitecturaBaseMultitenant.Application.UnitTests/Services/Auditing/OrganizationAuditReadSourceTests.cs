@@ -12,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Auditing;
 
 /// <summary>
 /// Qué le llega a la IA de la auditoría según a quién nombra la fila: un nombre o un correo se conservan y anotan a la persona; un
-/// teléfono, enmascarado o entero, sale sin nombre, sin el cambio de correo y con el texto de la fila sin persona.
+/// teléfono, enmascarado o entero, sale sin nombre, sin el cambio de correo y con el texto de la fila sin persona. A quien se dio de baja no
+/// se lo nombra ni se lo anota, porque el turno se cortaría.
 /// </summary>
 public sealed class OrganizationAuditReadSourceTests
 {
@@ -59,6 +60,51 @@ public sealed class OrganizationAuditReadSourceTests
         Assert.Equal(AuditTexts.Summary(Enum.Parse<AuditAction>(action), entityType, null, null, []),
             item.GetProperty("actionText").GetString());
         Assert.Empty(item.GetProperty("changes").EnumerateArray());
+        Assert.Empty(projection.Subjects);
+    }
+
+    /// <summary>La invitación que cerró una baja: la pantalla la sigue nombrando con el correo a medias.</summary>
+    [Fact]
+    public async Task Someone_invited_who_deleted_the_account_reaches_the_model_without_a_name_and_is_not_noted()
+    {
+        var row = Row("Invitation", "Created", "an•••@example.test", "Invitó a an•••@example.test") with
+        {
+            AffectedMemberId = Guid.NewGuid(),
+            AffectedDeletionStarted = true,
+        };
+
+        var (item, projection) = await ReadAsync(row);
+
+        Assert.DoesNotContain("example.test", item.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("affectedDisplayName").ValueKind);
+        Assert.Empty(projection.Subjects);
+    }
+
+    /// <summary>Con la baja terminada la pantalla ya dice «Cuenta borrada» y el texto de la fila queda igual; mientras corre, todavía trae el nombre.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_deleted_account_is_named_as_deleted_and_is_not_noted(bool finished)
+    {
+        var name = finished ? FormattingTexts.DeletedAccount : "Bruno Díaz";
+        var row = Row("Member", "Updated", name, $"Quitó a {name}") with
+        {
+            ActorKind = nameof(AuditActorKind.User),
+            ActorId = Guid.NewGuid(),
+            ActorDisplayName = name,
+            ActorDeletionStarted = true,
+            AffectedUserId = Guid.NewGuid(),
+            AffectedMemberId = Guid.NewGuid(),
+            AffectedDeletionStarted = true,
+        };
+
+        var (item, projection) = await ReadAsync(row);
+
+        Assert.Equal(FormattingTexts.DeletedAccount, item.GetProperty("affectedDisplayName").GetString());
+        Assert.Equal(FormattingTexts.DeletedAccount, item.GetProperty("actorDisplayName").GetString());
+        Assert.Contains(FormattingTexts.DeletedAccount, item.GetProperty("actionText").GetString(), StringComparison.Ordinal);
+        if (finished) Assert.Equal(row.ActionText, item.GetProperty("actionText").GetString());
+        Assert.DoesNotContain("Bruno", item.GetRawText(), StringComparison.Ordinal);
         Assert.Empty(projection.Subjects);
     }
 

@@ -112,7 +112,7 @@ internal sealed class AssistantConversationWriter(AssistantConversationWriteGuar
         var memberDeleted = await policy.InspectAllSubjectsAsync(Owner, Access, row.IsSaved,
             new AssistantConversationSubjectsRow([], latestSubjects.MemberIds), ct);
         if (memberDeleted.IsFailure) return memberDeleted.Error;
-        var hasDeleted = deleted.Value.Count > 0 || memberDeleted.Value.Count > 0;
+        var hasDeleted = deleted.Value.Count > 0 || memberDeleted.Value.Deleted.Count > 0;
         // Guardada, es de solo lectura, como para un turno o una subida: dejar de guardarla la haría desaparecer sin aviso.
         if (hasDeleted && input.IsSaved == false) return AssistantErrors.ConversationNotFound;
         row.Update(input.Title, input.IsSaved!.Value, clock.GetUtcNow().UtcDateTime);

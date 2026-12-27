@@ -78,6 +78,11 @@ public sealed record AssistantConversationSubjectsRow(Guid[] UserIds, Guid[] Mem
     public bool IsEmpty => UserIds.Length == 0 && MemberIds.Length == 0;
 }
 /// <summary>
+/// De lo citado en una conversación, a quién ya no se puede nombrar. Una baja la esconde o, guardada, la deja de solo lectura. Una
+/// invitación que terminó sin aceptarse no le hace nada: solo la exportación deja de nombrar a esa persona.
+/// </summary>
+public sealed record AssistantConversationPrivacy(IReadOnlySet<Guid> Deleted, IReadOnlySet<Guid> EndedInvitations);
+/// <summary>
 /// <c>KnownEngine</c>: false si lo selló un motor más nuevo; solo llega vencido, para cerrarlo y devolver el cupo (0064 §6).
 /// <c>TraceParent</c>: la traza de quien lo pidió, que continúa el worker (0064 §11).
 /// </summary>

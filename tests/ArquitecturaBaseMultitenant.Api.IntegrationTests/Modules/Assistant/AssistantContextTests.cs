@@ -31,7 +31,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 /// <summary>
 /// E1a · A4: el contexto de pantalla en los tres accesos (IA-01, IA-02, IA-05, IA-13), validación 400 del tipo de registro,
-/// fuentes «Ver…» con verificación viva de permisos, exportación con pantalla, baja de invitación sin cuenta, fin de membresía
+/// fuentes «Ver…» con verificación viva de permisos, exportación con pantalla, invitación cancelada, fin de membresía
 /// y migración aditiva con guarda de pérdida de datos.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
@@ -415,12 +415,12 @@ public sealed class AssistantContextTests
     }
 
     /// <summary>
-    /// Baja de una invitación sin cuenta (<c>SubjectMemberIds</c>): oculta la conversación sin guardar, marca y anonimiza la
-    /// exportación de la guardada. Fin de membresía (<c>AssistantMembershipEndParticipant</c>): borra las conversaciones de
-    /// Empresa de quien deja la organización.
+    /// Cancelar la invitación de quien no tiene cuenta (<c>SubjectMemberIds</c>) no toca las conversaciones que la nombran, guardadas o
+    /// no: solo la exportación deja de nombrarla. Fin de membresía (<c>AssistantMembershipEndParticipant</c>): borra las conversaciones
+    /// de Empresa de quien deja la organización.
     /// </summary>
     [Fact]
-    public async Task Revoked_invitation_hides_unsaved_conversation_redacts_saved_export_and_membership_end_removes_member_chats()
+    public async Task Revoked_invitation_keeps_both_conversations_out_of_the_export_and_membership_end_removes_member_chats()
     {
         await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false);
         var tenantId = session.TenantId!.Value;
@@ -463,22 +463,20 @@ public sealed class AssistantContextTests
         using (var revoke = await session.Client.DeleteAsync($"/api/users/invitations/{invitationId:D}", Ct))
             Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
 
-        // Sin guardar -> 404 y oculta del listado.
-        using (var hiddenGet = await session.Client.GetAsync(session.Path + $"/conversations/{unsavedConv.Id:D}", Ct))
-            Assert.Equal(HttpStatusCode.NotFound, hiddenGet.StatusCode);
+        // Cancelar no es una baja: las dos se siguen leyendo, sin el aviso de una cuenta borrada.
         using (var recentList = await session.Client.GetFromJsonAsync<JsonDocument>(session.Path + "/conversations?saved=false", Ct))
-            Assert.DoesNotContain(recentList!.RootElement.GetProperty("items").EnumerateArray(),
+            Assert.Contains(recentList!.RootElement.GetProperty("items").EnumerateArray(),
                 row => row.GetProperty("id").GetGuid() == unsavedConv.Id);
-
-        // Guardada -> legible con hasDeletedAccount=true, bloquea turnos nuevos y anonimiza la exportación.
-        var savedHistory = await session.HistoryAsync(savedConv.Id, Ct);
-        Assert.NotNull(savedHistory);
-        Assert.True(savedHistory.Conversation.HasDeletedAccount);
-        using var exportResponse = await session.Client.GetAsync(session.Path + $"/conversations/{savedConv.Id:D}/export?format=markdown", Ct);
-        Assert.Equal(HttpStatusCode.OK, exportResponse.StatusCode);
-        var markdown = await exportResponse.Content.ReadAsStringAsync(Ct);
-        Assert.Contains("[Cuenta borrada]", markdown, StringComparison.Ordinal);
-        Assert.DoesNotContain(invitedEmail, markdown, StringComparison.Ordinal);
+        foreach (var conversation in new[] { unsavedConv, savedConv })
+        {
+            Assert.False((await session.HistoryAsync(conversation.Id, Ct))!.Conversation.HasDeletedAccount);
+            using var exportResponse = await session.Client.GetAsync(session.Path + $"/conversations/{conversation.Id:D}/export?format=markdown", Ct);
+            Assert.Equal(HttpStatusCode.OK, exportResponse.StatusCode);
+            var markdown = await exportResponse.Content.ReadAsStringAsync(Ct);
+            Assert.Contains("[Persona invitada]", markdown, StringComparison.Ordinal);
+            Assert.DoesNotContain("[Cuenta borrada]", markdown, StringComparison.Ordinal);
+            Assert.DoesNotContain(invitedEmail, markdown, StringComparison.Ordinal);
+        }
 
         // 2. Fin de membresía: un miembro con conversaciones de Empresa deja la organización -> sus chats se borran.
         using var leavingClient = AssistantTurnTestSession.NewClient(session.Host);

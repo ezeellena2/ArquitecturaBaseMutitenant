@@ -25,20 +25,21 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
             ? await formatter.CreateForCurrentCultureAsync(TimeZoneInfo.Utc.Id, cancellationToken) : null;
         var items = page.Rows.Items.Select(value =>
         {
+            var person = value is { Kind: AssistantUsageRowKind.Person, CanShowPersonName: true, PersonId: { } id } ? displayNames.GetValueOrDefault(id) : null;
             var displayName = value.Kind switch
             {
                 AssistantUsageRowKind.Organization => value.OrganizationName ?? AssistantTexts.Get("Assistant.Usage.OrganizationUnavailable"),
-                AssistantUsageRowKind.Person when value.CanShowPersonName && value.PersonId is { } id && displayNames.TryGetValue(id, out var name) => name,
-                AssistantUsageRowKind.Person => AssistantTexts.Get("Assistant.Usage.PersonUnavailable"),
+                AssistantUsageRowKind.Person => person ?? AssistantTexts.Get("Assistant.Usage.PersonUnavailable"),
                 AssistantUsageRowKind.Day => formatter.FormatDate(value.Day!.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), format!),
                 AssistantUsageRowKind.Personal => AssistantTexts.Get("Assistant.Usage.Personal"),
                 _ => AssistantTexts.Get("Assistant.Usage.Operators")
             };
-            var quota = value.PersonId is { } person ? daily?.Invoke(person) : null;
+            var quota = value.PersonId is { } personId ? daily?.Invoke(personId) : null;
             return new AssistantUsageRowResponse(value.Kind, value.OrganizationId, value.PersonId, value.Day,
                 displayName, value.Queries, value.InputTokens, value.OutputTokens, value.CacheWriteTokens,
                 value.CacheReadTokens, value.Cost, quota?.Limit ?? value.DailyLimit, value.MonthlyBudget, quota,
-                value.PeopleCount, value.FundingMode, business ? null : Progress(value.Cost, value.MonthlyBudget));
+                value.PeopleCount, value.FundingMode, business ? null : Progress(value.Cost, value.MonthlyBudget))
+            { NamesPerson = person is not null };
         }).ToArray();
         return new(month, page.Cost, page.PlatformKeyCost, page.Budget, page.TotalQueries, page.PeopleCount,
             page.Rows.WithItems<AssistantUsageRowResponse>(items),

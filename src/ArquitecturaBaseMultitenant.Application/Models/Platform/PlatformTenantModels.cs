@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -36,6 +37,10 @@ public sealed record PlatformTenantOwnerResponse(Guid Id, string? DisplayName, E
     UserStatus IdentityStatus, MemberStatus MembershipStatus, DateTime? LastSignInAtUtc,
     LoginAuditMethod? LastSignInMethod)
 {
+    /// <summary>Se dio de baja o su baja ya empezó: a la IA no le llegan su nombre ni su correo, ni queda anotado.</summary>
+    [JsonIgnore]
+    public bool DeletionStarted { get; init; }
+
     public override string ToString() => nameof(PlatformTenantOwnerResponse);
 }
 

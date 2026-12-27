@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persi
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -30,11 +29,7 @@ internal sealed class AssistantConversationReadPolicy(IUserStatusReader users, I
     internal string? ScreenDisplayName(Access access, string screenKey, CultureInfo culture) =>
         screenContext.ScreenDisplayName(access, screenKey, culture);
 
-    internal Task<Result<IReadOnlySet<Guid>>> InspectSubjectsAsync(Guid owner, bool isSaved, IReadOnlyCollection<Guid> subjects,
-        CancellationToken ct) =>
-        InspectAllSubjectsAsync(owner, Access.Consumer, isSaved, new AssistantConversationSubjectsRow([.. subjects], []), ct);
-
-    internal async Task<Result<IReadOnlySet<Guid>>> InspectAllSubjectsAsync(Guid owner, Access access, bool isSaved,
+    internal async Task<Result<AssistantConversationPrivacy>> InspectAllSubjectsAsync(Guid owner, Access access, bool isSaved,
         AssistantConversationSubjectsRow subjects, CancellationToken ct)
     {
         var memberIds = access == Access.Business
@@ -55,6 +50,7 @@ internal sealed class AssistantConversationReadPolicy(IUserStatusReader users, I
         var deleted = subjects.UserIds
             .Where(id => id != Guid.Empty && (!map.TryGetValue(id, out var started) || started))
             .ToHashSet();
+        var endedInvitations = new HashSet<Guid>();
         foreach (var memberId in memberIds)
         {
             if (IsMemberGone(memberId, memberRows, map, out var deletedLinkedUser))
@@ -62,11 +58,12 @@ internal sealed class AssistantConversationReadPolicy(IUserStatusReader users, I
                 deleted.Add(memberId);
                 if (deletedLinkedUser is { } uid) deleted.Add(uid);
             }
+            else if (memberRows[memberId].IsEndedInvitation) endedInvitations.Add(memberId);
         }
 
         if (deleted.Count > 0 && !isSaved)
             return AssistantErrors.ConversationNotFound;
-        return Result.Success<IReadOnlySet<Guid>>(deleted);
+        return Result.Success(new AssistantConversationPrivacy(deleted, endedInvitations));
     }
 
     internal async Task<Result> CheckMemberSubjectsAsync(Access access, IReadOnlyCollection<Guid> memberIds, CancellationToken ct)
@@ -149,7 +146,7 @@ internal sealed class AssistantConversationReadPolicy(IUserStatusReader users, I
         return Result.Success<IReadOnlyList<AssistantConversationSummaryResponse>>(updated);
     }
 
-    internal async Task<Result<IReadOnlySet<Guid>>> InspectConversationAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct)
+    internal async Task<Result<AssistantConversationPrivacy>> InspectConversationAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct)
     {
         if (await conversations.FindByIdAsync(owner, currentAccess, id, ct) is not { } conversation)
             return AssistantErrors.ConversationNotFound;
@@ -157,20 +154,14 @@ internal sealed class AssistantConversationReadPolicy(IUserStatusReader users, I
             await conversations.ListConversationAllSubjectsAsync(owner, currentAccess, id, ct), ct);
     }
 
+    // Quien se dio de baja o ya no está en la base. Una invitación cancelada o purgada no es ninguna de las dos.
     private static bool IsMemberGone(Guid memberId, Dictionary<Guid, MemberSubjectStateRow> rows,
         Dictionary<Guid, bool> userDeletionMap, out Guid? deletedLinkedUser)
     {
         deletedLinkedUser = null;
         if (!rows.TryGetValue(memberId, out var row)) return true;
-        if (row.UserId is { } userId)
-        {
-            if (!userDeletionMap.TryGetValue(userId, out var started) || started)
-            {
-                deletedLinkedUser = userId;
-                return true;
-            }
-            return false;
-        }
-        return row.Status == MemberStatus.Removed;
+        if (!row.IsDeleted(userId => !userDeletionMap.TryGetValue(userId, out var started) || started)) return false;
+        deletedLinkedUser = row.UserId;
+        return true;
     }
 }

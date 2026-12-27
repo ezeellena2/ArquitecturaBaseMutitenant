@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Las conversaciones de una persona con el Asistente: crearlas, leerlas, escribirles, guardarlas y borrarlas.</summary>
 internal sealed class AssistantConversationService(IAssistantConversationReader reader, ICurrentUser user, AssistantNoticeWriter notice,
     AssistantConversationWriter writer, AssistantConversationPolicy policy, AssistantQuickPreparationBuilder preparation,
     AssistantStateBuilder state, AssistantTurnRequester turns, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock, ILogger<AssistantConversationService> logger) : IAssistantConversationService
@@ -77,7 +78,7 @@ internal sealed class AssistantConversationService(IAssistantConversationReader 
             var subjects = await reader.ListConversationAllSubjectsAsync(ownerId, access, id, cancellationToken);
             var privacyResult = await policy.InspectAllSubjectsAsync(ownerId, access, conversation.IsSaved, subjects, cancellationToken);
             if (privacyResult.IsFailure) return privacyResult.Error;
-            if (privacyResult.Value.Count > 0) conversation = conversation with { HasDeletedAccount = true };
+            if (privacyResult.Value.Deleted.Count > 0) conversation = conversation with { HasDeletedAccount = true };
             var messages = await reader.ListMessagesAsync(ownerId, access, id, request, cancellationToken);
             var filtered = await policy.FilterHistoryLinksAsync(messages.Items, cancellationToken);
             if (filtered.IsFailure) return filtered.Error;

@@ -67,6 +67,7 @@
   <data name="Export.User" xml:space="preserve"><value>Vos</value></data>
   <data name="Export.Assistant" xml:space="preserve"><value>Asistente</value></data>
   <data name="Export.DeletedAccountMarker" xml:space="preserve"><value>[Cuenta borrada]</value></data>
+  <data name="Export.InvitedPersonMarker" xml:space="preserve"><value>[Persona invitada]</value></data>
   <data name="Export.DeletedAccountNotice" xml:space="preserve"><value>Esta conversación contiene datos de una cuenta borrada. Cuando el sistema conoce los nombres guardados, los reemplaza por [Cuenta borrada].</value></data>
   <data name="Export.FromScreen" xml:space="preserve"><value>Desde {0}</value></data>
   <data name="Context.Unavailable" xml:space="preserve"><value>Ya no puedo ver eso.</value></data>

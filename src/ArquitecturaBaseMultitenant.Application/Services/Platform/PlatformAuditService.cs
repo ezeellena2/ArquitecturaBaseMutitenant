@@ -103,7 +103,7 @@ internal sealed class PlatformAuditService(ISecurityEventReader reader, IUserRep
                 null, row.TargetAccountId, Name(row.Actor),
                 AuditTexts.ActorRole(row.Actor?.IsOperator == true ? AuditActorKind.PlatformOperator : AuditActorKind.User),
                 null, null)
-            { AuditActorId = row.AuditActorId };
+            { AuditActorId = row.AuditActorId, ActorDeletionStarted = DeletionStarted(row.Actor), TargetDeletionStarted = DeletionStarted(row.TargetAccount) };
         }
 
         var target = row.TargetTenantName ?? (row.TargetAccountId is not null ? Name(row.TargetAccount) : AuditTexts.PlatformTarget());
@@ -111,8 +111,11 @@ internal sealed class PlatformAuditService(ISecurityEventReader reader, IUserRep
         return new PlatformAuditEventResponse(row.Id, row.OccurredAtUtc, PlatformAuditCategories.Of(type), type.ToString(),
             AuditTexts.SecurityEvent(type), target, row.TargetTenantId, row.TargetAccountId, actor,
             AuditTexts.ActorRole(row.ActorKind), PlatformAuditCategories.ShowsReason(type) ? row.Reason : null, row.MaskedIpAddress)
-        { AuditActorId = row.AuditActorId };
+        { AuditActorId = row.AuditActorId, ActorDeletionStarted = DeletionStarted(row.Actor), TargetDeletionStarted = DeletionStarted(row.TargetAccount) };
     }
+
+    // La que falta no está más en la base.
+    private static bool DeletionStarted(PlatformAuditAccount? account) => account is not { DeletionStarted: false };
 
     private static string Name(PlatformAuditAccount? account) => account switch
     {

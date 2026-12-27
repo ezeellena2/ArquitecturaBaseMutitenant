@@ -27,7 +27,8 @@ public sealed record ListOrganizationAuditRequest : CursorRequest
 public sealed record OrganizationAuditRow(Guid Id, DateTime OccurredAtUtc, AuditAction Action, string EntityType,
     Guid EntityId, Guid? ActorId, AuditActorKind ActorKind, string? ActorDisplayName,
     string? AffectedDisplayName, string? CompanyName, string Changes, Email? ActorEmail = null,
-    Guid? AffectedUserId = null, Guid? AffectedMemberId = null);
+    Guid? AffectedUserId = null, Guid? AffectedMemberId = null, bool ActorDeletionStarted = false,
+    bool AffectedDeletionStarted = false);
 
 public sealed record OrganizationAuditChangeResponse(string Field, string? OldValue, string? NewValue);
 
@@ -48,4 +49,12 @@ public sealed record OrganizationAuditEntryResponse(Guid Id, DateTime OccurredAt
     /// <summary>Referencia interna al miembro o invitación afectada por el cambio (si aplica), para privacidad de instantáneas.</summary>
     [JsonIgnore]
     public Guid? AffectedMemberId { get; init; }
+
+    /// <summary>Quien hizo el cambio se dio de baja, su baja ya empezó o no está más en la base: a la IA no le llega su nombre ni queda anotado.</summary>
+    [JsonIgnore]
+    public bool ActorDeletionStarted { get; init; }
+
+    /// <summary>Lo mismo para la persona afectada, también si era una invitada sin cuenta y la suya la cerró una baja.</summary>
+    [JsonIgnore]
+    public bool AffectedDeletionStarted { get; init; }
 }

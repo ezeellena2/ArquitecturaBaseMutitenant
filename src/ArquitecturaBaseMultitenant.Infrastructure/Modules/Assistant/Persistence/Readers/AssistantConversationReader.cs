@@ -232,12 +232,12 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
                 group.SelectMany(row => row.SubjectMemberIds ?? []).Where(id => id != Guid.Empty).Distinct().Order().ToArray()));
     }
 
-    public async Task<IReadOnlyList<string>> ListDeletedSubjectLabelsAsync(Guid ownerUserId, Access access, Guid conversationId,
-        IReadOnlyCollection<Guid> deletedSubjectIds, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> ListSubjectLabelsAsync(Guid ownerUserId, Access access, Guid conversationId,
+        IReadOnlyCollection<Guid> subjectIds, CancellationToken ct)
     {
         Validate(ownerUserId, access);
-        if (deletedSubjectIds.Count == 0) return [];
-        var deleted = deletedSubjectIds.ToHashSet();
+        if (subjectIds.Count == 0) return [];
+        var wanted = subjectIds.ToHashSet();
         var payloads = access == Access.Platform
             ? await context.Set<PlatformAssistantMessage>().AsNoTracking()
                 .Where(m => m.ConversationId == conversationId && m.SubjectLabelsJson != null
@@ -252,9 +252,9 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         var collected = new HashSet<string>(StringComparer.Ordinal);
         foreach (var json in payloads)
         {
-            foreach (var (userId, labels) in Domain.Assistant.AssistantMessageBase.ParseSubjectLabels(json))
+            foreach (var (subjectId, labels) in Domain.Assistant.AssistantMessageBase.ParseSubjectLabels(json))
             {
-                if (!deleted.Contains(userId)) continue;
+                if (!wanted.Contains(subjectId)) continue;
                 foreach (var label in labels) collected.Add(label);
             }
         }

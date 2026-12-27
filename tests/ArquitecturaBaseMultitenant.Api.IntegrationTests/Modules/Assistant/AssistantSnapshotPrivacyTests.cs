@@ -22,8 +22,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 /// <summary>
-/// E1a · A5: privacidad de las proyecciones enviadas al modelo y de las instantáneas guardadas: baja de cuenta y revocación de
-/// invitación anonimizan nombre y correo en conversación guardada y exportación; ninguna proyección incluye teléfonos ni
+/// E1a · A5: privacidad de las proyecciones enviadas al modelo y de las instantáneas guardadas: la baja de una cuenta y la
+/// invitación cancelada dejan de nombrarse en la exportación, cada una con su marca; ninguna proyección incluye teléfonos ni
 /// identificación fiscal; y las preguntas 1, 3, 4 y 9 devuelven al modelo los datos completos de su pantalla con <c>partial</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
@@ -90,11 +90,11 @@ public sealed class AssistantSnapshotPrivacyTests
     }
 
     /// <summary>
-    /// Después de revocar una invitación sin cuenta citada por <c>org_invitations</c>, la conversación guardada se marca y su
-    /// exportación ya no nombra el correo revocado.
+    /// Después de revocar una invitación sin cuenta citada por <c>org_invitations</c>, la conversación guardada sigue igual y solo su
+    /// exportación deja de nombrar el correo revocado.
     /// </summary>
     [Fact]
-    public async Task Invitation_revocation_redacts_email_from_saved_conversation_and_export()
+    public async Task Invitation_revocation_redacts_the_email_only_from_the_export()
     {
         await using var session = await AssistantTurnTestSession.CreateAsync("business");
         session.Provider.Release();
@@ -115,13 +115,14 @@ public sealed class AssistantSnapshotPrivacyTests
         var loaded = await session.Client.GetFromJsonAsync<AssistantConversationResponse>(
             session.Path + $"/conversations/{created.Id:D}", AssistantTurnTestSession.Json, Ct);
         Assert.NotNull(loaded);
-        Assert.True(loaded.Conversation.HasDeletedAccount);
+        Assert.False(loaded.Conversation.HasDeletedAccount);
 
         using var export = await session.Client.GetAsync(
             session.Path + $"/conversations/{created.Id:D}/export?format=markdown", Ct);
         Assert.Equal(HttpStatusCode.OK, export.StatusCode);
         var markdown = await export.Content.ReadAsStringAsync(Ct);
-        Assert.Contains("[Cuenta borrada]", markdown, StringComparison.Ordinal);
+        Assert.Contains("[Persona invitada]", markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Cuenta borrada]", markdown, StringComparison.Ordinal);
         Assert.DoesNotContain(invitedEmail, markdown, StringComparison.Ordinal);
     }
 

@@ -64,7 +64,7 @@ internal sealed class PlatformAccountReadSource(IPlatformAccountService accounts
         var page = result.Value;
         var rows = page.Items.Take(CapabilityLimits.PageRows).ToArray();
         var subjects = rows
-            .Where(row => row.Id != Guid.Empty)
+            .Where(row => row.Id != Guid.Empty && !row.DeletionStarted)
             .Select(row => CapabilitySubject.Account(row.Id, row.DisplayName, row.PrimaryEmail?.DisplayValue))
             .ToArray();
         return CapabilityValue.Of(page, new CapabilityAssistantProjection(new
@@ -72,8 +72,8 @@ internal sealed class PlatformAccountReadSource(IPlatformAccountService accounts
             Items = rows.Select(row => new
             {
                 row.Id,
-                row.DisplayName,
-                PrimaryEmail = row.PrimaryEmail?.DisplayValue,
+                DisplayName = row.DeletionStarted ? FormattingTexts.DeletedAccount : row.DisplayName,
+                PrimaryEmail = row.DeletionStarted ? null : row.PrimaryEmail?.DisplayValue,
                 Kind = row.Kind.ToString(),
                 State = row.State.ToString(),
                 row.HasPersonalSpace,
@@ -92,14 +92,14 @@ internal sealed class PlatformAccountReadSource(IPlatformAccountService accounts
         var result = await accounts.FindAsync(accountId, ct);
         if (result.IsFailure) return result.Error;
         var detail = result.Value;
-        CapabilitySubject[] subjects = detail.Id != Guid.Empty
+        CapabilitySubject[] subjects = detail.Id != Guid.Empty && !detail.DeletionStarted
             ? [CapabilitySubject.Account(detail.Id, detail.DisplayName, detail.PrimaryEmail?.DisplayValue)]
             : [];
         return CapabilityValue.Of(detail, new CapabilityAssistantProjection(new
         {
             detail.Id,
-            detail.DisplayName,
-            PrimaryEmail = detail.PrimaryEmail?.DisplayValue,
+            DisplayName = detail.DeletionStarted ? FormattingTexts.DeletedAccount : detail.DisplayName,
+            PrimaryEmail = detail.DeletionStarted ? null : detail.PrimaryEmail?.DisplayValue,
             Kind = detail.Kind.ToString(),
             State = detail.State.ToString(),
             detail.CreatedAtUtc,

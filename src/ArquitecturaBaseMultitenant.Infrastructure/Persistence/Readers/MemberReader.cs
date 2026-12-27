@@ -40,7 +40,7 @@ internal sealed class MemberReader(ApplicationDbContext context, ITenantContext 
     {
         if (memberIds.Count == 0) return [];
         return await CurrentMembers().Where(member => memberIds.Contains(member.Id))
-            .Select(member => new MemberSubjectStateRow(member.Id, member.Status, member.UserId))
+            .Select(member => new MemberSubjectStateRow(member.Id, member.Status, member.UserId, member.RemovalReason))
             .ToArrayAsync(cancellationToken);
     }
 

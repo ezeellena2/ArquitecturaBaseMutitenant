@@ -78,7 +78,8 @@ internal sealed class PlatformReader(ApplicationDbContext context) : IPlatformRe
                                     .Select(audit => (DateTime?)audit.OccurredAtUtc).FirstOrDefault(),
                                 context.LoginAudits.Where(audit => audit.UserId == user.Id && audit.Succeeded)
                                     .OrderByDescending(audit => audit.OccurredAtUtc).ThenByDescending(audit => audit.Id)
-                                    .Select(audit => (LoginAuditMethod?)audit.Method).FirstOrDefault())).ToArrayAsync(ct);
+                                    .Select(audit => (LoginAuditMethod?)audit.Method).FirstOrDefault())
+                            { DeletionStarted = user.Status == UserStatus.Deleted || user.DeletionLeaseId != null }).ToArrayAsync(ct);
         // El jsonb conserva evidencia técnica. Una entrada, un cambio de módulos o un replay sin transición
         // no reemplazan el último cambio de estado; las filas históricas sin evidencia quedan fuera.
         var state = await context.SecurityEvents.FromSql($"""

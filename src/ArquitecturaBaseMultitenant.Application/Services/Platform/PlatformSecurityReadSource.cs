@@ -46,9 +46,9 @@ internal sealed class PlatformSecurityReadSource(IPlatformAuditService audit) : 
         var subjects = new List<CapabilitySubject>();
         foreach (var row in rows)
         {
-            if (row.AuditActorId is { } actorId && actorId != Guid.Empty)
+            if (row.AuditActorId is { } actorId && actorId != Guid.Empty && !row.ActorDeletionStarted)
                 subjects.Add(CapabilitySubject.Account(actorId, row.Actor));
-            if (row.TargetAccountId is { } targetId && targetId != Guid.Empty)
+            if (row.TargetAccountId is { } targetId && targetId != Guid.Empty && !row.TargetDeletionStarted)
                 subjects.Add(CapabilitySubject.Account(targetId, row.Target));
         }
         return CapabilityValue.Of(page, new CapabilityAssistantProjection(new
@@ -60,8 +60,9 @@ internal sealed class PlatformSecurityReadSource(IPlatformAuditService audit) : 
                 row.Type,
                 row.Action,
                 row.Summary,
-                row.Target,
-                row.Actor,
+                // Con una organización, «sobre qué» la nombra a ella y no a la cuenta.
+                Target = row is { TargetAccountId: not null, TargetTenantId: null, TargetDeletionStarted: true } ? FormattingTexts.DeletedAccount : row.Target,
+                Actor = row is { AuditActorId: not null, ActorDeletionStarted: true } ? FormattingTexts.DeletedAccount : row.Actor,
                 row.ActorRole,
             }).ToArray(),
             page.NextCursor,

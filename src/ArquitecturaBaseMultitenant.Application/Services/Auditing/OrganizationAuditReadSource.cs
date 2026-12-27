@@ -16,7 +16,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auditing;
 /// <summary>
 /// La lectura de la auditoría de la organización (ADR 0074), con el mismo <see cref="IOrganizationAuditService"/> de su
 /// pantalla. Expone los filtros de categoría, actor y búsqueda, y proyecta qué registro cambió anotando actores y personas
-/// afectadas sin teléfonos ni identificaciones fiscales.
+/// afectadas sin teléfonos ni identificaciones fiscales. A quien ya se dio de baja no lo nombra ni lo anota: la charla quedaría atada a
+/// alguien que no está, y el turno se cortaría.
 /// </summary>
 internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audit) : IReadCapabilitySource
 {
@@ -72,14 +73,14 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
 
     private static object ProjectRow(OrganizationAuditEntryResponse row, HashSet<string> hiddenFields)
     {
-        var hidePhone = NamesAPhone(row);
-        var affected = hidePhone ? null : row.AffectedDisplayName;
-        // El texto de la fila nombra a la persona: sin nombre, se vuelve a armar sin ella.
-        var actionText = hidePhone
-            ? AuditTexts.Summary(Enum.Parse<AuditAction>(row.Action), row.EntityType, null, null, [])
-            : row.ActionText;
+        var affected = VisibleName(row);
+        // El texto de la fila nombra a la persona: si ese nombre no puede ir, se vuelve a armar con el que sí, o sin ninguno.
+        var actionText = string.Equals(affected, row.AffectedDisplayName, StringComparison.Ordinal)
+            ? row.ActionText
+            : AuditTexts.Summary(Enum.Parse<AuditAction>(row.Action), row.EntityType, affected, null, []);
+        var hideEmail = HidesAffected(row);
         var changes = row.Changes
-            .Where(change => !hiddenFields.Contains(change.Field) && !(hidePhone && IsEmailField(change.Field)))
+            .Where(change => !hiddenFields.Contains(change.Field) && !(hideEmail && IsEmailField(change.Field)))
             .Select(change => new { change.Field, change.OldValue, change.NewValue })
             .ToArray();
         return new
@@ -94,17 +95,17 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
             row.WhereText,
             row.ActorKind,
             row.ActorText,
-            row.ActorDisplayName,
+            ActorDisplayName = row.ActorDeletionStarted ? FormattingTexts.DeletedAccount : row.ActorDisplayName,
             Changes = changes,
         };
     }
 
     private static IEnumerable<CapabilitySubject> SubjectsOf(OrganizationAuditEntryResponse row, HashSet<string> hiddenFields)
     {
-        if (row.ActorKind == nameof(AuditActorKind.User) && row.ActorId is { } actorId)
+        if (row.ActorKind == nameof(AuditActorKind.User) && row.ActorId is { } actorId && !row.ActorDeletionStarted)
             yield return CapabilitySubject.Account(actorId, row.ActorDisplayName, row.ActorEmail?.DisplayValue);
 
-        if (NamesAPhone(row)) yield break;
+        if (HidesAffected(row)) yield break;
 
         var emailChange = row.EntityType == nameof(Invitation)
             ? row.Changes.FirstOrDefault(change => !hiddenFields.Contains(change.Field) && IsEmailField(change.Field))?.NewValue
@@ -115,6 +116,13 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
             && (row.AffectedUserId is null || row.EntityType == nameof(Invitation)))
             yield return CapabilitySubject.Member(affectedMemberId, row.AffectedDisplayName, emailChange);
     }
+
+    // De una cuenta borrada se dice lo mismo que en la pantalla; quien nunca tuvo cuenta acá queda sin nombre.
+    private static string? VisibleName(OrganizationAuditEntryResponse row) =>
+        !HidesAffected(row) ? row.AffectedDisplayName
+        : row.AffectedDeletionStarted && row.AffectedUserId is not null ? FormattingTexts.DeletedAccount : null;
+
+    private static bool HidesAffected(OrganizationAuditEntryResponse row) => row.AffectedDeletionStarted || NamesAPhone(row);
 
     private static bool NamesAPhone(OrganizationAuditEntryResponse row) =>
         PersonalDataMask.IsMaskedPhone(row.AffectedDisplayName) || PhoneNamePolicy.IsPhone(row.AffectedDisplayName);

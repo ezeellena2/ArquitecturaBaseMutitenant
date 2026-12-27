@@ -62,6 +62,8 @@ internal sealed class OrganizationAuditEntryBuilder(DisplayFormatter formatter, 
         {
             AffectedUserId = row.AffectedUserId,
             AffectedMemberId = row.AffectedMemberId,
+            ActorDeletionStarted = row.ActorDeletionStarted,
+            AffectedDeletionStarted = row.AffectedDeletionStarted,
         };
     }
 

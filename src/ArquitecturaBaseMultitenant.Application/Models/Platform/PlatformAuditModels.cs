@@ -31,6 +31,14 @@ public sealed record PlatformAuditEventResponse(Guid Id, DateTime OccurredAtUtc,
     /// <summary>Referencia interna de la identidad autora; no es la cuenta destinataria del evento.</summary>
     [JsonIgnore]
     public Guid? AuditActorId { get; init; }
+
+    /// <summary>Quien lo hizo se dio de baja, su baja ya empezó o no está más en la base: a la IA no le llega su nombre ni queda anotado.</summary>
+    [JsonIgnore]
+    public bool ActorDeletionStarted { get; init; }
+
+    /// <summary>Lo mismo para la cuenta sobre la que se hizo.</summary>
+    [JsonIgnore]
+    public bool TargetDeletionStarted { get; init; }
 }
 
 /// <summary>
@@ -56,7 +64,7 @@ public sealed record PlatformAuditRow(Guid Id, DateTime OccurredAtUtc, SecurityE
 }
 
 /// <summary>Una cuenta nombrada en la auditoría: su nombre o, si no tiene, su correo para enmascarar.</summary>
-public sealed record PlatformAuditAccount(string? DisplayName, Email? PrimaryEmail, bool IsDeleted, bool IsOperator)
+public sealed record PlatformAuditAccount(string? DisplayName, Email? PrimaryEmail, bool IsDeleted, bool IsOperator, bool DeletionStarted)
 {
     public override string ToString() => nameof(PlatformAuditAccount);
 }

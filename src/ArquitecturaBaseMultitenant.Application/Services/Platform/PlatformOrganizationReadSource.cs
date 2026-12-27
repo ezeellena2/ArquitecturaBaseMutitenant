@@ -72,7 +72,7 @@ internal sealed class PlatformOrganizationReadSource(ITenantAdministrationServic
         if (result.IsFailure) return result.Error;
         var detail = result.Value;
         var subjects = detail.Owners
-            .Where(owner => owner.Id != Guid.Empty)
+            .Where(owner => owner.Id != Guid.Empty && !owner.DeletionStarted)
             .Select(owner => CapabilitySubject.Account(owner.Id, owner.DisplayName, owner.Email?.DisplayValue))
             .ToArray();
         return CapabilityValue.Of(detail, new CapabilityAssistantProjection(new
@@ -88,8 +88,8 @@ internal sealed class PlatformOrganizationReadSource(ITenantAdministrationServic
             Owners = detail.Owners.Select(owner => new
             {
                 owner.Id,
-                owner.DisplayName,
-                Email = owner.Email?.DisplayValue,
+                DisplayName = owner.DeletionStarted ? FormattingTexts.DeletedAccount : owner.DisplayName,
+                Email = owner.DeletionStarted ? null : owner.Email?.DisplayValue,
                 IdentityStatus = owner.IdentityStatus.ToString(),
                 MembershipStatus = owner.MembershipStatus.ToString(),
                 owner.LastSignInAtUtc,

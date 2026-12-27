@@ -61,7 +61,7 @@ internal sealed class AssistantUsageReadSource(IAssistantUsageService usage) : I
     {
         var rows = page.Rows.Items.Take(CapabilityLimits.PageRows).ToArray();
         var subjects = rows
-            .Where(row => row.PersonId is { } personId && personId != Guid.Empty)
+            .Where(row => row.NamesPerson && row.PersonId is { } personId && personId != Guid.Empty)
             .Select(row => CapabilitySubject.Account(row.PersonId!.Value, row.DisplayName))
             .ToArray();
         return new CapabilityAssistantProjection(new
