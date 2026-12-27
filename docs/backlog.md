@@ -95,7 +95,7 @@ Van con el despliegue (I1 de la E10), con el número de una organización de pru
 
 - **Con TalkBack o VoiceOver y el zoom del teléfono,** las pantallas de V7B a V7G. La emulación del navegador no lo reemplaza.
 - **Cargar un formulario desde un Android:** una foto con la cámara, dos ítems en sus recuadros y la ubicación. Cómo conectarlo: [probar en el celular](guides/e2e-whatsapp.md#desde-el-celular).
-- **Abrir en Microsoft Excel** lo que baja «Exportar a Excel», la planilla filtrada y la completa: sin pedir reparación, con «Proveedor · CUIT» al lado de «Proveedor», las varias separadas por «; » y las vacías en blanco. En WPS ya abrió bien.
+- **Abrir en Microsoft Excel** lo que baja «Exportar a Excel», la planilla filtrada y la completa: sin pedir reparación, con «Proveedor · CUIT» al lado de «Proveedor», las varias separadas por «; » y las vacías en blanco. En WPS abrió bien antes de KAN-839, que cambió cómo se escribe el archivo: falta volver a abrirlo ahí.
 
 ### En el navegador, con WhatsApp y la IA simulados
 
