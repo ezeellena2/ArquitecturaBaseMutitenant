@@ -34,7 +34,7 @@ Va sola, en su propia entrega, antes que la bandeja. No agrega pantallas. La usa
 
 ## Pantallas
 
-Sin pantallas.
+La confirmación de **Quitar de la organización** y la descripción de `users.remove@1` en el Asistente y MCP avisan que los datos privados, como las conversaciones, se borran y no se pueden recuperar. Vale también con correos administrados o baja de cuenta pendiente. **Dar de baja** conserva el historial y no muestra ese aviso.
 
 ## Contrato
 

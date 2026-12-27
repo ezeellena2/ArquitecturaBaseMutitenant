@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,20 @@ public sealed class AssistantHelpTests
         services.AddSingleton<ICultureCatalog>(cultures ?? new JsonReferenceDataCatalog());
         ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantModule.AddAssistantModule(services);
         return services.BuildServiceProvider();
+    }
+
+    [Theory]
+    [InlineData("es", "no se pueden recuperar", "Dar de baja")]
+    [InlineData("en", "cannot be recovered", "Deactivating")]
+    public async Task Users_help_distinguishes_removal_from_deactivation(string language, string loss, string suspension)
+    {
+        using var provider = Provider();
+        var reader = provider.GetRequiredService<IHelpArticleReader>();
+        const string topic = "business.users";
+        var context = new HelpArticleContext(Access.Business, language, [topic], [Permissions.Users.Read], []);
+        var article = Assert.Single(await reader.SearchAsync(new(topic, null), context, Ct));
+        Assert.Contains(loss, article.Text, StringComparison.Ordinal);
+        Assert.Contains(suspension, article.Text, StringComparison.Ordinal);
     }
 
     [Fact]

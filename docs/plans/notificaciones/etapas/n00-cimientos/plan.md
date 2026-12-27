@@ -6,7 +6,7 @@
 
 **Spec:** [Período de membresía](spec.md)
 
-**Al terminar:** quien vuelve a una organización empieza de cero, también en el chat del Asistente, y cualquier área puede preguntarlo. Una entrega chica: un PR, tres migraciones y solo back.
+**Al terminar:** quien vuelve a una organización empieza de cero, también en el chat del Asistente, y cualquier área puede preguntarlo. El back lleva tres migraciones y el aviso de `users.remove@1`. El front advierte del borrado en las tres variantes de la confirmación de quita de Usuarios.
 
 ## Contrato
 
@@ -38,11 +38,11 @@ Sin rutas, el contrato es el de la [spec](spec.md#contrato). Se pasa directo a B
 
 ## Front
 
-No tiene.
+En `src/locales/{es,en}/users.json`, las tres descripciones de la confirmación de quita advierten que se borra lo privado. Probá los tres casos y una baja sin borrado en `UserDetailPage.test.tsx`.
 
 ## Verificación
 
-El build, las cinco pruebas nuevas y las de invitaciones, usuarios, baja de cuenta y fin de membresía de Formularios. Sin recorrido: no hay pantalla nueva. El manual de [Usuarios](../../../../manual/organizacion/usuarios.mdx) y el de [conversaciones](../../../../manual/asistente/conversaciones.mdx) dicen qué pierde quien se va, y también la [ficha](../../../../features/asistente-conversaciones.md) del chat. La regla queda en [multitenancy](../../../../rules/multitenancy.md). Al aceptar el cierre se retira esta carpeta junto con la actualización del coordinador, que exige las trece parejas de plan y especificación y mantiene a N1 a la espera de N0.
+El build, las cinco pruebas nuevas y las de invitaciones, usuarios, baja de cuenta y fin de membresía de Formularios. Verificá la confirmación con teclado en escritorio y celular. El manual de [Usuarios](../../../../manual/organizacion/usuarios.mdx) y el de [conversaciones](../../../../manual/asistente/conversaciones.mdx) dicen qué pierde quien se va, y también la [ficha](../../../../features/asistente-conversaciones.md) del chat. La regla queda en [multitenancy](../../../../rules/multitenancy.md). Al aceptar el cierre se retira esta carpeta junto con la actualización del coordinador, que exige las trece parejas de plan y especificación y mantiene a N1 a la espera de N0.
 
 ## Relación con otras etapas
 
@@ -50,5 +50,7 @@ El build, las cinco pruebas nuevas y las de invitaciones, usuarios, baja de cuen
 - **Deja:** el período a [N1](../n01-bandeja/plan.md) y a Soporte S1.
 
 ## Cambios al contrato
+
+Al confirmar la quita, `UserDetailPage.test.tsx` comprueba el aviso de pérdida irreversible y lo distingue de una baja temporal. `AssistantActionDeclarationTests` comprueba la descripción en ambos idiomas.
 
 El aviso interno incluye la cuenta desvinculada y el motivo de salida. El Asistente deja la baja de cuenta a su participante específico para no cerrar dos veces la misma reserva. No cambia el contrato HTTP.

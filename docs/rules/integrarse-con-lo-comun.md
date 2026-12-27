@@ -22,7 +22,7 @@ Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la
 | pedir datos con un formulario que arma la organización | `formularios` | `IStructuredFormSource` e `IStructuredRecordSink`; prevé que esté apagado | `WhatsAppFormSendService.cs` |
 | subir o bajar un archivo | `archivos` | `IFileUseContributor` ([archivos](archivos.md)) | `FormsFileUseContributor.cs` |
 | cerrar su cuenta sin dejar datos suyos | `baja-de-cuenta` | `IAccountDeletionParticipant` ([datos personales](datos-personales.md)) | `WhatsAppAccountDeletionParticipant.cs` |
-| irse de una organización sin dejar lo privado | `fin-de-membresia` | `IMembershipEndParticipant` | `FormsMembershipEndParticipant.cs` |
+| irse y volver sin recuperar lo privado de la organización | `fin-de-membresia` | Guardá lo privado con el [período vigente](../guides/agregar-un-area.md#cuando-el-área-guarda-datos-privados-de-una-membresía) de `IMemberReader` y limpiá con `IMembershipEndParticipant` | `MemberReader.cs` y `AssistantMembershipEndParticipant.cs` |
 | prenderlo solo para algunas organizaciones | `modulo` | `IFeatureDefinitionContributor` y `[FeatureGate]` ([módulos](modulos-habilitados.md)) | `AssistantFeatureDefinitionContributor.cs` |
 | que se haga después, sin esperar mirando | `trabajos` | `IQueuedMessageContributor` ([colas](rabbitmq.md)) | `InvitationQueuedMessageContributor.cs` |
 | saber quién lo cambió y cuándo | `auditoria` | `IAuditable` y sus palabras, con `IAuditTextSource` en un módulo ([auditoría](auditoria.md)) | `FormsTexts.cs` |
@@ -35,7 +35,7 @@ En el mismo PR: sumá su fila acá, declarala en `CommonPieceIntegrationTests` y
 
 | Pieza | Para qué | Plan |
 |---|---|---|
-| Novedades y período de membresía | encontrar después lo que ya pasó; quien se va y vuelve empieza de cero | [N1](../plans/notificaciones/etapas/n01-bandeja/plan.md) y [N0](../plans/notificaciones/etapas/n00-cimientos/plan.md) |
+| Novedades | encontrar después lo que ya pasó | [N1](../plans/notificaciones/etapas/n01-bandeja/plan.md) |
 | Recordatorios y demoras | «recordame esto» y «avisame si se demora» | [N2](../plans/notificaciones/etapas/n02-escalamientos/plan.md) |
 | Soporte | pedir ayuda o reportar una falla desde donde estás | [Soporte](../plans/soporte/plan.md) |
 | Marca | los colores y el logo de cada organización | [Marca](../plans/marca/plan.md) |
