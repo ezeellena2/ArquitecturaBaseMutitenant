@@ -109,6 +109,7 @@ Antes del stream son ProblemDetails con `code` y `traceId`; después, el evento 
 | 400 | `Assistant.Notice.AcceptanceRequired` | «Leé el aviso antes de tu primera consulta.» |
 | 429 | `Assistant.Limit.DailyReached`, `MonthlyReached`, `PersonalMonthlyReached` | «Usaste tus consultas de hoy.», «La organización llegó al tope del mes del asistente.», «El asistente llegó al cupo de uso de este mes.» |
 | 409 | `Assistant.Turn.InProgress` | «Esperá o detené la respuesta actual.» |
+| 403, al cerrar la respuesta | `Assistant.Turn.AccessRevoked` | «Ya no tenés permiso para ver eso.» |
 | 400 / 413 | `Assistant.Attachment.UnsupportedType`, `TooLarge`, `TooMany`, `TooManyPending` | «Adjuntá una imagen o un PDF.», «El archivo pesa más de 10 MB.», … |
 | 409 | `Assistant.Attachment.AlreadyUsed` | «Ese adjunto ya es de un mensaje.» |
 | 429 / 400 | `Assistant.Attachment.UploadBusy`, `UploadQueueFull` / `UploadTimedOut` | «Ya estás subiendo un archivo. Esperá a que termine.», … |
