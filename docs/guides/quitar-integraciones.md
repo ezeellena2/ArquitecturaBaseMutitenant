@@ -25,6 +25,7 @@ En `Domain/Authorization/Permissions.cs`, sacá `Integrations`, su entrada en `O
 | `Api.IntegrationTests/Tenancy/IntegrationCredentialIsolationTests.cs`, `Api.IntegrationTests/Organization/IntegrationCredentialManagementTests.cs`, `Api.IntegrationTests/Organization/IntegrationRolePermissionTests.cs` y `Api.IntegrationTests/Organization/IntegrationRolePermissionTests.CompanyMembers.cs` | Retirá los tests de gestión y aislamiento y ayudantes exclusivos del módulo. |
 | `Api.IntegrationTests/Tenancy/InvitationsTests.cs` | Retirá los escenarios que crean una credencial o invitan por MCP y conservá los escenarios de invitación por una persona. |
 | `Api.IntegrationTests/Modules/Forms/FormRecordsTests.McpOrigin.cs` y `Api.IntegrationTests/Modules/Forms/FormRecordsTests.McpSearch.cs` | Retirá las pruebas de lectura del origen y de búsqueda de respuestas mediante una credencial MCP. |
+| `Api.IntegrationTests/Modules/Assistant/AssistantUsageFinanceTests.cs` | Retirá `A_credential_reads_the_usage_of_its_own_organization_with_its_permission_and_the_module_on`, que lee el uso con una credencial MCP, y el `using` de `Api.IntegrationTests.Modules.Integrations`. Conservá los demás casos del uso. |
 | `ArchitectureTests/McpDocumentationTests.cs` | Se borra junto con la ficha `docs/features/mcp.md`, que es lo que comprueba. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
 
