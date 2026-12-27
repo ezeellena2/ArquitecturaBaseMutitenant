@@ -38,6 +38,9 @@ public sealed class MembershipPeriodMigrationTests
         var migrator = db.GetService<IMigrator>();
         var migrations = db.Database.GetMigrations().ToArray();
         var position = Array.FindIndex(migrations, id => id.EndsWith("_MembershipPeriod", StringComparison.Ordinal));
+        Assert.InRange(position, 1, migrations.Length - 3);
+        Assert.EndsWith("_MembershipPeriodBackfill", migrations[position + 1], StringComparison.Ordinal);
+        Assert.EndsWith("_MembershipPeriodIndex", migrations[position + 2], StringComparison.Ordinal);
         var previous = migrations[position - 1];
         var column = migrations[position];
         var index = migrations[position + 2];

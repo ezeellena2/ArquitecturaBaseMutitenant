@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261226215303_MembershipPeriod")]
+    [Migration("20261227200435_MembershipPeriod")]
     partial class MembershipPeriod
     {
         /// <inheritdoc />
@@ -7935,6 +7935,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id");
 
                     b.HasIndex("OutboxMessageId");
+
+                    b.HasIndex("TenantId", "QueuedAtUtc")
+                        .HasDatabaseName("IX_WhatsAppBroadcastRecipients_Queued")
+                        .HasFilter("\"QueuedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SentAtUtc")
+                        .HasDatabaseName("IX_WhatsAppBroadcastRecipients_Sent")
+                        .HasFilter("\"SentAtUtc\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "BroadcastId", "Status");
 
