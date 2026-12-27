@@ -20,6 +20,7 @@ Se pregunta cada una cuando se trabaja esa parte. La única con fecha es la prim
 | Qué hay que decidir | Qué pasa hoy | Dónde |
 |---|---|---|
 | **Cuánto tiempo se guardan las respuestas de formularios.** Antes de salir a producción | Se guardan para siempre | [Formularios](features/formularios.md) |
+| Si las fotos que alguien sube en un formulario pierden el lugar y el equipo con que se sacaron | Se guardan como llegaron, y quien ve la respuesta puede bajarlas con esos datos. En una inspección pueden servir de prueba | `FormsFileUseContributor.cs`, con `ImageSanitization` ([archivos](rules/archivos.md)) |
 | Si alguien bloqueado por códigos mal puestos, que entró con Google, puede aceptar una invitación o vincular Google | No, hasta que termina el bloqueo | `InvitationAcceptanceGuard.cs`, `InvitationFlowContext.cs` y `GoogleMethodLinker.cs` |
 | Si se puede entrar con la huella o la cara del teléfono (passkeys) | Solo con código o con Google | [Identidad](features/identidad.md), [ADR 0033](decisions/0033-metodos-de-ingreso.md) |
 | Si quien administra una organización puede sumar un segundo paso al ingresar | Solo lo tiene Plataforma | [Identidad](features/identidad.md) |
