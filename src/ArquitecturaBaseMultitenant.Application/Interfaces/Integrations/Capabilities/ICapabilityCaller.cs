@@ -14,7 +14,7 @@ public interface ICapabilityCaller
     Access? Access { get; }
 
     /// <summary>El canal desde el que llama, que <c>CapabilityInvoker</c> aplica contra el <see cref="CapabilityExposure"/>.</summary>
-    CapabilityChannel Channel => CapabilityChannel.Assistant;
+    CapabilityChannel Channel { get; }
 
     /// <summary>
     /// Si quien llama puede usar una capacidad con ese acceso, todos esos permisos y ese módulo prendido; con
@@ -27,7 +27,7 @@ public interface ICapabilityCaller
     /// toda la organización o la capacidad no exige permisos de empresa.
     /// </summary>
     Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
-        CancellationToken cancellationToken) => Task.FromResult<IReadOnlySet<Guid>?>(null);
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Filtra un listado de empresa sin autorizar la ejecución de ninguna de sus capacidades.</summary>
