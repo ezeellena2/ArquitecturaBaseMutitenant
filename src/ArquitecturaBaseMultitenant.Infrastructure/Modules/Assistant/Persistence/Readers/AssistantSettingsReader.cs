@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
+/// <summary>Consulta la configuración del Asistente en Plataforma y por organización con sus valores predeterminados.</summary>
 internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITenantContext tenant, IOptions<AssistantOptions> options) : IAssistantSettingsReader, IAssistantAgentLimitsReader,
     IAssistantTurnPlacesReader
 {
@@ -50,20 +51,24 @@ internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITen
             }).SingleOrDefaultAsync(ct);
         // B13: la falla del proveedor va en su propia fila, así anotarla no cambia la versión de la configuración.
         var issue = await context.Set<AssistantPlatformProviderIssue>().AsNoTracking().Select(value => value.Code).SingleOrDefaultAsync(ct);
-        var personalBudget = stored?.MonthlyPersonalBudget ?? new Money(AssistantFeature.DefaultMonthlyPersonalBudget, billingCurrency);
+        var defaults = stored is null ? AssistantPlatformSettings.CreateDefaults(billingCurrency) : null;
+        var personalBudget = stored?.MonthlyPersonalBudget ?? defaults?.MonthlyPersonalBudget
+            ?? new Money(AssistantFeature.DefaultMonthlyPersonalBudget, billingCurrency);
         var row = stored is null
-            ? new PlatformAssistantSettingsResponse(Guid.Empty, [], AssistantEffort.Low, AssistantFeature.DefaultDailyMessageLimit,
-                new Money(100m, billingCurrency), personalBudget, false, AssistantFeature.DefaultRetentionDays, false, null, 0)
+            ? new PlatformAssistantSettingsResponse(defaults!.DefaultModelId, defaults.AllowedModelIds,
+                Enum.Parse<AssistantEffort>(defaults.Effort), defaults.DailyMessageLimit,
+                defaults.MonthlyOrganizationBudget, personalBudget, defaults.PersonalEnabled,
+                defaults.RetentionDays, false, null, 0)
             : new PlatformAssistantSettingsResponse(stored.DefaultModelId, stored.AllowedModelIds, Enum.Parse<AssistantEffort>(stored.Effort), stored.DailyMessageLimit,
                 stored.MonthlyOrganizationBudget, personalBudget, stored.PersonalEnabled, stored.RetentionDays, stored.HasKey, stored.MaskedKeySuffix, stored.Version);
         row = row with
         {
             ProviderIssue = issue,
-            MaxReplyLength = stored?.MaxReplyLength ?? AssistantAgentLimits.PlatformReplyLength,
-            MaxRepliesPerDay = stored?.MaxRepliesPerDay ?? AssistantAgentLimits.PlatformRepliesPerDay,
-            MaxFormOffersPerDay = stored?.MaxFormOffersPerDay ?? AssistantAgentLimits.MaxCount,
-            MaxConcurrentTurnsPerOrganization = stored?.MaxConcurrentTurnsPerOrganization ?? AssistantTurnPlaces.DefaultPerOrganization,
-            MaxConcurrentPlatformKeyTurns = stored?.MaxConcurrentPlatformKeyTurns ?? AssistantTurnPlaces.DefaultPlatformKey,
+            MaxReplyLength = stored?.MaxReplyLength ?? defaults!.MaxReplyLength,
+            MaxRepliesPerDay = stored?.MaxRepliesPerDay ?? defaults!.MaxRepliesPerDay,
+            MaxFormOffersPerDay = stored?.MaxFormOffersPerDay ?? defaults!.MaxFormOffersPerDay,
+            MaxConcurrentTurnsPerOrganization = stored?.MaxConcurrentTurnsPerOrganization ?? defaults!.MaxConcurrentTurnsPerOrganization,
+            MaxConcurrentPlatformKeyTurns = stored?.MaxConcurrentPlatformKeyTurns ?? defaults!.MaxConcurrentPlatformKeyTurns,
         };
         var overridden = stored?.HasKeyOverride ?? false;
         var fallback = !overridden && !row.HasKey && !string.IsNullOrWhiteSpace(options.Value.Platform.ApiKey);

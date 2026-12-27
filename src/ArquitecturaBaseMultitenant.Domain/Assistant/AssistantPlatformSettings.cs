@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
+/// <summary>Configuración global del Asistente en Plataforma: modelos, presupuestos, límites, claves y política de funcionamiento.</summary>
 public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, IVersioned
 {
     private AssistantPlatformSettings() : base(SingletonId) { }
@@ -19,7 +20,7 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
     public bool PersonalEnabled { get; private set; }
     public Guid DefaultModelId { get; private set; }
     public Guid[] AllowedModelIds { get; private set; } = [];
-    public string Effort { get; private set; } = "Medium";
+    public string Effort { get; private set; } = AssistantFeature.DefaultEffort;
     public int DailyMessageLimit { get; private set; } = AssistantFeature.DefaultDailyMessageLimit;
     public int MaxReplyLength { get; private set; } = AssistantAgentLimits.PlatformReplyLength;
     public int MaxRepliesPerDay { get; private set; } = AssistantAgentLimits.PlatformRepliesPerDay;
@@ -104,5 +105,13 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
             MonthlyOrganizationBudget = new Money(monthlyOrganizationBudget.Amount, monthlyOrganizationBudget.Currency),
             MonthlyPersonalBudget = new Money(personalBudget.Amount, personalBudget.Currency),
         };
+    }
+
+    /// <summary>Crea la fila inicial con los mismos valores predeterminados que muestra «General» antes del primer guardado.</summary>
+    public static AssistantPlatformSettings CreateDefaults(CurrencyCode billingCurrency)
+    {
+        ArgumentNullException.ThrowIfNull(billingCurrency);
+        return Create(false, new Money(AssistantFeature.DefaultMonthlyOrganizationBudget, billingCurrency),
+            new Money(AssistantFeature.DefaultMonthlyPersonalBudget, billingCurrency));
     }
 }
