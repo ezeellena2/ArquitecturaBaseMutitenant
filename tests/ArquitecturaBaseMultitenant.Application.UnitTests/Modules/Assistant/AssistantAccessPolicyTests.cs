@@ -152,6 +152,23 @@ public sealed class AssistantAccessPolicyTests
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
     }
 
+    [Fact]
+    public void AssistantCapabilityCaller_preserves_channel_from_execution_actor_context()
+    {
+        var actor = new ExecutionActor(Guid.CreateVersion7(), Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires")
+        {
+            Channel = CapabilityChannel.WhatsApp,
+        };
+        var whatsappContext = Stub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => actor });
+        var caller = new AssistantCapabilityCaller(null!, null!, whatsappContext);
+
+        Assert.Equal(CapabilityChannel.WhatsApp, caller.Channel);
+
+        var emptyContext = Stub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => null });
+        var defaultCaller = new AssistantCapabilityCaller(null!, null!, emptyContext);
+        Assert.Equal(CapabilityChannel.Assistant, defaultCaller.Channel);
+    }
+
     [Theory]
     [InlineData(true, true, true)]
     [InlineData(true, false, false)]

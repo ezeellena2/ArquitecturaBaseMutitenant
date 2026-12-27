@@ -61,4 +61,12 @@ internal static class AssistantActionContractWriter
                 throw new InvalidOperationException($"The action source {source.GetType().Name} must declare its actions statically.");
         File.WriteAllText(Path.Combine(directory, FileName), Render(sources));
     }
+
+    /// <summary>Publica en un solo paso acciones, pantallas y matriz de capacidades junto al ensamblado.</summary>
+    internal static void WriteAll(IServiceCollection services, string directory)
+    {
+        Write(services, directory);
+        AssistantScreenContractWriter.Write(services, directory);
+        AssistantCapabilityContractWriter.Write(services, directory);
+    }
 }

@@ -21,7 +21,7 @@ internal sealed class AssistantInteractionReadSource(AssistantInteractionsBuilde
         {
             Exposure = CapabilityExposure.Person,
             Routes = [],
-            Screen = "personal.home",
+            Screen = null,
         },
     ];
 

@@ -1,9 +1,6 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
-using ArquitecturaBaseMultitenant.Application.Models.Request;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
@@ -195,22 +192,6 @@ public sealed class CapabilityInvokerTests
         Assert.Equal(CapabilityErrors.NotAvailableCode, revoked.Error.Code);
     }
 
-    [Fact]
-    public void AssistantCapabilityCaller_preserves_channel_from_execution_actor_context()
-    {
-        var actor = new ExecutionActor(PersonId, Access.Business, Guid.CreateVersion7(), "es-AR", "America/Argentina/Buenos_Aires")
-        {
-            Channel = CapabilityChannel.WhatsApp,
-        };
-        var context = new FakeActorContext(actor);
-        var caller = new AssistantCapabilityCaller(null!, null!, context);
-
-        Assert.Equal(CapabilityChannel.WhatsApp, caller.Channel);
-
-        var defaultCaller = new AssistantCapabilityCaller(null!, null!, new FakeActorContext(null));
-        Assert.Equal(CapabilityChannel.Assistant, defaultCaller.Channel);
-    }
-
     private sealed class FakeCaller(Access access, CapabilityChannel channel) : ICapabilityCaller
     {
         public HashSet<Guid>? PermittedCompanies { get; set; }
@@ -242,10 +223,5 @@ public sealed class CapabilityInvokerTests
             throw new NotSupportedException();
 
         public bool IsStatementTimeout(Exception exception) => false;
-    }
-
-    private sealed class FakeActorContext(ExecutionActor? actor) : IExecutionActorContext
-    {
-        public ExecutionActor? Actor => actor;
     }
 }

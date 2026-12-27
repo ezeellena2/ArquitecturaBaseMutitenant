@@ -34,9 +34,13 @@
   <Target Name="CopyVersionedOpenApi" AfterTargets="GenerateOpenApiDocuments">
     <Copy SourceFiles="$(OpenApiDocumentsDirectory)/$(MSBuildProjectName).json"
           DestinationFiles="$(MSBuildProjectDirectory)/../../docs/contracts/openapi.json" />
-    <!-- El exportador escribe las acciones declaradas junto al ensamblado (ADR 0068, AssistantActionContractWriter). -->
+    <!-- El exportador escribe los contratos del Asistente junto al ensamblado (ADR 0068 y Base común de IA). -->
     <Copy SourceFiles="$(TargetDir)assistant-actions.json" Condition="Exists('$(TargetDir)assistant-actions.json')"
           DestinationFiles="$(MSBuildProjectDirectory)/../../docs/contracts/assistant-actions.json" />
+    <Copy SourceFiles="$(TargetDir)assistant-screens.json" Condition="Exists('$(TargetDir)assistant-screens.json')"
+          DestinationFiles="$(MSBuildProjectDirectory)/../../docs/contracts/assistant-screens.json" />
+    <Copy SourceFiles="$(TargetDir)assistant-capabilities.json" Condition="Exists('$(TargetDir)assistant-capabilities.json')"
+          DestinationFiles="$(MSBuildProjectDirectory)/../../docs/contracts/assistant-capabilities.json" />
   </Target>
   <ItemGroup>
     <EmbeddedResource Include="../../docs/contracts/examples/identity.json" LogicalName="Api.OpenApi.IdentityExamples.json" />

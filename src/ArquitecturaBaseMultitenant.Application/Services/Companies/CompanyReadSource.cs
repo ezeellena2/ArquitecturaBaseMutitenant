@@ -32,7 +32,7 @@ internal sealed class CompanyReadSource(ICompanyService companies, ICompanyMembe
         {
             Exposure = CapabilityExposure.Organization,
             Routes = ["GET api/companies/{companyId}/members/paged"],
-            Screen = "business.companies.members",
+            Screen = "business.companies.detail",
         },
     ];
 

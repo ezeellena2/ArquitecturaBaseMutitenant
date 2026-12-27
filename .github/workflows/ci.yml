@@ -179,6 +179,10 @@ jobs:
           git diff --exit-code -- docs/contracts/openapi.json
           test -f docs/contracts/assistant-actions.json
           git diff --exit-code -- docs/contracts/assistant-actions.json
+          test -f docs/contracts/assistant-screens.json
+          git diff --exit-code -- docs/contracts/assistant-screens.json
+          test -f docs/contracts/assistant-capabilities.json
+          git diff --exit-code -- docs/contracts/assistant-capabilities.json
 
       # Si ningún test avanza en 10 minutos, el hangdump corta la corrida y deja la lista de los que seguían corriendo.
       # KAN-686: en la pasada completa, Domain y Application miden además la cobertura, que lee la auditoría.

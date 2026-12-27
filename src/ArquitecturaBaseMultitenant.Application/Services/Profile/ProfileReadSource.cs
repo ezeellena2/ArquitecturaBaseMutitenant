@@ -34,7 +34,7 @@ internal sealed class ProfileReadSource(IProfileService profiles, IAccountLoginM
         {
             Exposure = CapabilityExposure.Person,
             Routes = ["GET api/me"],
-            Screen = "personal.home",
+            Screen = "personal.account",
         },
     ];
 

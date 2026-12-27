@@ -51,7 +51,7 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
         {
             Exposure = CapabilityExposure.Organization,
             Routes = ["GET api/home"],
-            Screen = "business.home",
+            Screen = null,
         },
     ];
 

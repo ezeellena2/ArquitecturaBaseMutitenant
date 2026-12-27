@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
-/// <summary>Las rutas de navegación del front se escriben sólo en el catálogo ReturnUrls.</summary>
+/// <summary>Las rutas de navegación del front se escriben sólo en ReturnUrls y en los catálogos *ScreenSource.</summary>
 public sealed class FrontendReturnUrlTests
 {
     // Inventario generado del router real, incluidos módulos; el front verifica igualdad exacta.
@@ -29,7 +29,8 @@ public sealed class FrontendReturnUrlTests
         var violations = Directory.EnumerateFiles(Path.Combine(SolutionRoot.FullPath, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 && !path.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-                && Path.GetFileName(path) != "ReturnUrls.cs")
+                && Path.GetFileName(path) != "ReturnUrls.cs"
+                && !Path.GetFileName(path).EndsWith("ScreenSource.cs", StringComparison.Ordinal))
             .SelectMany(path => FrontendRoutes.Matches(File.ReadAllText(path))
                 .Select(match => $"{Path.GetRelativePath(SolutionRoot.FullPath, path)}: {match.Value}"))
             .ToArray();

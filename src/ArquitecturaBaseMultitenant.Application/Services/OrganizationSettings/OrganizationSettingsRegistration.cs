@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ internal static class OrganizationSettingsRegistration
 {
     internal static IServiceCollection AddOrganizationSettings(this IServiceCollection services)
     {
+        services.AddScoped<IAssistantScreenSource, OrganizationSettingsScreenSource>();
         services.AddScoped<IPendingItemSource, OrganizationDomainPendingItems>();
         services.AddScoped<IOrganizationSettingsService, OrganizationSettingsService>();
         services.AddScoped<IOrganizationDomainService, OrganizationDomainService>();
