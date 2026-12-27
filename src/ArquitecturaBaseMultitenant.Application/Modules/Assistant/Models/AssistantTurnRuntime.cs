@@ -22,6 +22,8 @@ public sealed record AssistantTurnExecution(Guid TurnId, Guid LeaseId, IReadOnly
     public bool CanContinueAuthoring { get; init; }
     public int StartCallSequence { get; init; } = 1;
     public int MaxOutputTokens { get; init; } = AssistantTechnicalLimits.MaxOutputTokens;
+    /// <summary>Contexto de pantalla del último mensaje de la persona, pendiente de precargarse antes de llamar al modelo.</summary>
+    public AssistantMessageContextResponse? PendingScreenContext { get; init; }
 }
 /// <summary>La cultura y la zona del perfil de quien pidió el turno, con las que va la hora del pedido (0064 §9).</summary>
 public sealed record AssistantRequestPlace(string Culture, string TimeZoneId);
@@ -66,9 +68,9 @@ public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, stri
 public sealed record AssistantHistoryMessageRow(Guid Id, string Role, bool PrivacySubjectsKnown, Guid[] SubjectUserIds, bool Readable,
     Guid[]? SubjectMemberIds = null);
 /// <summary>Sujetos citados en una conversación: cuentas globales y membresías/invitaciones sin cuenta.</summary>
-public sealed record AssistantConversationSubjects(Guid[] UserIds, Guid[] MemberIds)
+public sealed record AssistantConversationSubjectsRow(Guid[] UserIds, Guid[] MemberIds)
 {
-    public static AssistantConversationSubjects Empty { get; } = new([], []);
+    public static AssistantConversationSubjectsRow Empty { get; } = new([], []);
     public bool IsEmpty => UserIds.Length == 0 && MemberIds.Length == 0;
 }
 /// <summary>

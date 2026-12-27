@@ -128,7 +128,8 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
             entry.Action, entry.EntityType, entry.EntityId, entry.ActorId, entry.ActorKind,
             entry.ActorId is { } id ? actors.GetValueOrDefault(id) : null,
             displayData[entry.Id].AffectedDisplayName, displayData[entry.Id].CompanyName,
-            entry.Changes, entry.ActorId is { } emailOwner ? actorEmails.GetValueOrDefault(emailOwner) : null));
+            entry.Changes, entry.ActorId is { } emailOwner ? actorEmails.GetValueOrDefault(emailOwner) : null,
+            displayData[entry.Id].AffectedUserId, displayData[entry.Id].AffectedMemberId));
     }
 
     // Sin búsqueda ni persona: la búsqueda mira los cambios y quién actuó, y una acción de Plataforma no muestra ninguno
@@ -201,6 +202,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
                 .Select(user => new { user.Id, user.DisplayName, user.Status })
                 .ToDictionaryAsync(user => user.Id, user => user.Status == UserStatus.Deleted
                     ? FormattingTexts.DeletedAccount : user.DisplayName, cancellationToken);
+        var memberUsers = members.ToDictionary(member => member.Id, member => member.UserId);
         var memberNames = members.ToDictionary(member => member.Id,
             member => member.UserId is { } userId ? userNames.GetValueOrDefault(userId) : null);
         var unnamed = members.Where(member => string.IsNullOrWhiteSpace(memberNames[member.Id]))
@@ -235,7 +237,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
         var roles = roleIds.Length == 0
             ? []
             : await context.Roles.AsNoTracking().Where(role => roleIds.Contains(role.Id))
-                .Select(role => new { role.Id, role.Name, role.CompanyId }).ToArrayAsync(cancellationToken);
+                .Select(role => new RoleDisplayRow(role.Id, role.Name, role.CompanyId)).ToArrayAsync(cancellationToken);
         var roleDetails = roles.ToDictionary(role => role.Id);
 
         var invitationCompanies = entries.Where(entry => entry.EntityType == nameof(Invitation))
@@ -258,45 +260,59 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
 
         var result = new Dictionary<Guid, AuditDisplayData>(entries.Length);
         foreach (var entry in entries)
-        {
-            var memberId = entry.EntityType switch
-            {
-                nameof(Member) => entry.EntityId,
-                nameof(CompanyMembership) or nameof(RoleAssignment) => ReadGuid(entry.Changes, "MemberId"),
-                nameof(Invitation) => InvitedMember(entry),
-                _ => null,
-            };
-            var role = entry.EntityType == nameof(Role)
-                ? roleDetails.GetValueOrDefault(entry.EntityId)
-                : null;
-            var companyId = entry.EntityType switch
-            {
-                nameof(Company) => entry.EntityId,
-                nameof(CompanyMembership) or nameof(RoleAssignment) => ReadGuid(entry.Changes, "CompanyId"),
-                nameof(Role) => role?.CompanyId,
-                _ => null,
-            };
-            var affectedName = memberId is { } id ? memberNames.GetValueOrDefault(id) : null;
-            if (string.IsNullOrWhiteSpace(affectedName) && entry.EntityType == nameof(Company))
-                affectedName = companyNames.GetValueOrDefault(entry.EntityId);
-            if (string.IsNullOrWhiteSpace(affectedName) && entry.EntityType == nameof(Role))
-                affectedName = role?.Name;
-            if (string.IsNullOrWhiteSpace(affectedName) && entry.EntityType == nameof(Invitation) &&
-                invitations.TryGetValue(entry.EntityId, out var invitation))
-                affectedName = PersonalDataMask.Invitation(invitation.Destination);
-
-            // Una invitación a empresas va en esas empresas, por nombre y en orden.
-            var companyName = companyId is { } companyGuid
-                ? companyNames.GetValueOrDefault(companyGuid)
-                : invitationCompanies.GetValueOrDefault(entry.Id) is { Length: > 0 } invited
-                    ? string.Join(", ", invited.Select(id => companyNames.GetValueOrDefault(id)).OfType<string>()
-                        .Order(StringComparer.CurrentCulture))
-                    : null;
-            result[entry.Id] = new AuditDisplayData(affectedName, string.IsNullOrEmpty(companyName) ? null : companyName);
-        }
+            result[entry.Id] = BuildDisplayData(entry, InvitedMember, memberNames, memberUsers, roleDetails,
+                companyNames, invitations, invitationCompanies);
 
         return result;
     }
+
+    private static AuditDisplayData BuildDisplayData(
+        AuditEntry entry,
+        Func<AuditEntry, Guid?> invitedMember,
+        Dictionary<Guid, string?> memberNames,
+        Dictionary<Guid, Guid?> memberUsers,
+        Dictionary<Guid, RoleDisplayRow> roleDetails,
+        Dictionary<Guid, string> companyNames,
+        Dictionary<Guid, Invitation> invitations,
+        Dictionary<Guid, Guid[]> invitationCompanies)
+    {
+        var memberId = entry.EntityType switch
+        {
+            nameof(Member) => entry.EntityId,
+            nameof(CompanyMembership) or nameof(RoleAssignment) => ReadGuid(entry.Changes, "MemberId"),
+            nameof(Invitation) => invitedMember(entry),
+            _ => null,
+        };
+        var role = entry.EntityType == nameof(Role) ? roleDetails.GetValueOrDefault(entry.EntityId) : null;
+        var companyId = entry.EntityType switch
+        {
+            nameof(Company) => entry.EntityId,
+            nameof(CompanyMembership) or nameof(RoleAssignment) => ReadGuid(entry.Changes, "CompanyId"),
+            nameof(Role) => role?.CompanyId,
+            _ => null,
+        };
+        var affectedName = memberId is { } id ? memberNames.GetValueOrDefault(id) : null;
+        if (string.IsNullOrWhiteSpace(affectedName) && entry.EntityType == nameof(Company))
+            affectedName = companyNames.GetValueOrDefault(entry.EntityId);
+        if (string.IsNullOrWhiteSpace(affectedName) && entry.EntityType == nameof(Role))
+            affectedName = role?.Name;
+        if (string.IsNullOrWhiteSpace(affectedName) && entry.EntityType == nameof(Invitation)
+            && invitations.TryGetValue(entry.EntityId, out var invitation))
+            affectedName = PersonalDataMask.Invitation(invitation.Destination);
+
+        // Una invitación a empresas va en esas empresas, por nombre y en orden.
+        var companyName = companyId is { } companyGuid
+            ? companyNames.GetValueOrDefault(companyGuid)
+            : invitationCompanies.GetValueOrDefault(entry.Id) is { Length: > 0 } invited
+                ? string.Join(", ", invited.Select(id => companyNames.GetValueOrDefault(id)).OfType<string>()
+                    .Order(StringComparer.CurrentCulture))
+                : null;
+        var affectedUserId = memberId is { } mid ? memberUsers.GetValueOrDefault(mid) : null;
+        return new AuditDisplayData(affectedName, string.IsNullOrEmpty(companyName) ? null : companyName,
+            affectedUserId, memberId);
+    }
+
+    private sealed record RoleDisplayRow(Guid Id, string Name, Guid? CompanyId);
 
     /// <summary>
     /// Nombra a quien todavía no tiene cuenta ni nombre por el correo o el teléfono de su última invitación, enmascarado. Si ya se
@@ -473,7 +489,8 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
         }
     }
 
-    private sealed record AuditDisplayData(string? AffectedDisplayName, string? CompanyName);
+    private sealed record AuditDisplayData(string? AffectedDisplayName, string? CompanyName,
+        Guid? AffectedUserId = null, Guid? AffectedMemberId = null);
 
     /// <summary>Una entrada o una acción de Plataforma en el cursor de la auditoría.</summary>
     private sealed class FeedKey

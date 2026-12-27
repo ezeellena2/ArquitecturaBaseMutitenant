@@ -90,6 +90,7 @@ función | tenant.list_whatsapp_organizations_with_open_waits -> platform.Tenant
 
 # Transacciones que escriben en las dos bases, con cada tabla del lado que no manda: otra de ese lado es un cruce nuevo.
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantAudios | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantConversations | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantDurableOperations | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantFileCleanups | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.AssistantOwnKeyDailyQuotas | aparente
@@ -109,6 +110,7 @@ transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsApp
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppFlowSessions | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppInboxAttention | aparente
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantAudios | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantConversations | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantDurableOperations | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantFileCleanups | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.AssistantOwnKeyDailyQuotas | baja-de-cuenta
@@ -142,13 +144,33 @@ transacción | FormDocumentReadStateService.SaveSpreadsheetAsync -> engagement.W
 transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | FormDocumentReadStateService.StopAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | FormTemplateUseService.UseAsync -> platform.FormTemplateUsages | usar-plantilla
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.AssistantFileCleanups | fin-de-membresia
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.ChangeStatusAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OrganizationUserService.InviteAsync -> tenant.WhatsAppChats | aparente
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantFileCleanups | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.WhatsAppChats | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantFileCleanups | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.StoredFiles | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantAudios | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantConversations | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantDurableOperations | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantFileCleanups | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.FormPersonDataValues | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.UpdateAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppChannels | acuse-de-envio
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppMessages | acuse-de-envio
@@ -226,6 +248,7 @@ bloqueo | AssistantTurnService.BeginTitleAsync -> identity.AspNetUsers | guarda-
 bloqueo | AssistantTurnService.CheckpointAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantTurnService.CompleteAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantTurnService.ExecuteToolCoreAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantTurnService.PreloadScreenContextAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormActionRetryService.RetryRecipientAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormActionService.CommitAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormApprovalService.DecideAsync -> identity.AspNetUsers | aprobar

@@ -134,7 +134,6 @@ src/ArquitecturaBaseMultitenant.Application/Services/Messaging/OutboxValidityPol
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationSettings/OrganizationDomainRemover.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationSettings/OrganizationDomainVerifier.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserStatePolicy.cs | 1
-src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformAccountReadSource.cs | 1
 src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformAuditWriter.cs | 4
 src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformOperatorInvitationNotifier.cs | 2
 src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformOperatorProvisioner.cs | 3

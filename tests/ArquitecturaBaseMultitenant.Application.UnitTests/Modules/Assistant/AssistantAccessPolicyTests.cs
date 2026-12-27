@@ -66,7 +66,7 @@ public sealed class AssistantAccessPolicyTests
             new("off", 1, Access.Business, [], null, [], () => false) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
         ];
         var source = Stub.Of<IReadCapabilitySource>(new() { ["get_Capabilities"] = _ => capabilities });
-        var catalog = new AssistantToolCatalog([source], invoker, null!);
+        var catalog = new AssistantToolCatalog([source], invoker);
 
         Assert.Equal(["any", "role", "company"], (await catalog.ListAsync(Ct)).Select(tool => tool.Key));
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));

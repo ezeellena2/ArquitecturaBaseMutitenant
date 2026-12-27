@@ -95,6 +95,21 @@ internal sealed partial class AssistantTurnRunner(
             return;
         }
 
+        if (turn.PendingScreenContext is { } screenContext)
+        {
+            var preloaded = await service.PreloadScreenContextAsync(turn.TurnId, lease, screenContext, hostToken);
+            if (preloaded.IsFailure)
+            {
+                if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code) await RecoverAsync(candidate, lease, activity);
+                return;
+            }
+            turn = turn with
+            {
+                Messages = preloaded.Value.Count > 0 ? [.. turn.Messages, .. preloaded.Value] : turn.Messages,
+                PendingScreenContext = null,
+            };
+        }
+
         var run = new TurnRun(scope.ServiceProvider, service, candidate, turn, lease);
         var outcome = await RunTurnAsync(run, hostToken);
         AssistantTracing.MarkOutcome(activity, outcome.Terminal, outcome.Code);

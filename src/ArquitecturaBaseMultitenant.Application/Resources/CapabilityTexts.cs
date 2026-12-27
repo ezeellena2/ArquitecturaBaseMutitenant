@@ -20,16 +20,16 @@ public static class CapabilityTexts
         ?? throw new InvalidOperationException($"Capability resource {key} is missing.");
 
     public static string ReadDescriptionKey(ReadCapability capability) =>
-        $"Read.{capability.Key}@{capability.Version.ToString(CultureInfo.InvariantCulture)}.Description";
+        $"Read.{capability.Key}@{capability.Version}.Description";
 
     public static string ReadSubjectKey(ReadCapability capability) =>
-        $"Read.{capability.Key}@{capability.Version.ToString(CultureInfo.InvariantCulture)}.Subject";
+        $"Read.{capability.Key}@{capability.Version}.Subject";
 
     public static string ReadExampleKey(ReadCapability capability) =>
-        $"Read.{capability.Key}@{capability.Version.ToString(CultureInfo.InvariantCulture)}.Example";
+        $"Read.{capability.Key}@{capability.Version}.Example";
 
     public static string ReadParameterKey(ReadCapability capability, string parameter) =>
-        $"Read.{capability.Key}@{capability.Version.ToString(CultureInfo.InvariantCulture)}.Param.{parameter}";
+        $"Read.{capability.Key}@{capability.Version}.Param.{parameter}";
 
     public static string ReadDescription(IReadCapabilitySource source, ReadCapability capability, CultureInfo culture) =>
         Required(source.Texts, ReadDescriptionKey(capability), culture);

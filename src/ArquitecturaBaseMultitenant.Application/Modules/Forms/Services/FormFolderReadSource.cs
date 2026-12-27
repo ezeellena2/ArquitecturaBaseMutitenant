@@ -106,7 +106,13 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
             Scope = arguments.Text(ScopeParameter),
             RootsOnly = rootsOnly,
         }, ct);
-        if (page.IsSuccess) return CapabilityValue.Of(page.Value, new(page.Value, []));
+        if (page.IsSuccess) return CapabilityValue.Of(page.Value, new(new
+        {
+            Items = page.Value.Items.Take(CapabilityLimits.PageRows).ToArray(),
+            page.Value.TotalCount,
+            page.Value.HasNext,
+            Partial = false,
+        }, []));
 
         // Quien llega hasta acá puede usar la lectura; lo que no puede es ese filtro. Vuelve como un argumento para corregir, porque
         // un «sin permiso» corta la respuesta del Asistente.
@@ -121,7 +127,11 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
     private async Task<Result<CapabilityData>> ExecuteGetFolderAsync(CapabilityArguments arguments, CancellationToken ct)
     {
         var detail = await folders.GetDetailAsync(arguments.Id("folderId")!.Value, ct);
-        return detail.IsFailure ? detail.Error : CapabilityValue.Of(detail.Value, new(detail.Value, []));
+        return detail.IsFailure ? detail.Error : CapabilityValue.Of(detail.Value, new(new
+        {
+            Folder = detail.Value,
+            Partial = false,
+        }, []));
     }
 
     // Con búsqueda contesta «¿dónde abro Remito?» con una fila por carpeta. Sin búsqueda da el menú o el panel de la pantalla, que
@@ -137,7 +147,13 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
                 Search = search,
                 FolderId = arguments.Id("folderId"),
             }, ct);
-            return found.IsFailure ? found.Error : CapabilityValue.Of(found.Value, new(found.Value, []));
+            return found.IsFailure ? found.Error : CapabilityValue.Of(found.Value, new(new
+            {
+                Items = found.Value.Items.Take(CapabilityLimits.PageRows).ToArray(),
+                found.Value.TotalCount,
+                found.Value.HasNext,
+                Partial = false,
+            }, []));
         }
 
         if (arguments.Id("folderId") is { } folderId)
@@ -152,6 +168,7 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
             menu.Value.CanManageFolders,
             Folders = PagedResult.Slice(menu.Value.Folders, arguments.Page, arguments.PageSize)
                 .Map(folder => new { folder.Id, folder.Name, folder.Icon }),
+            Partial = false,
         }, []));
     }
 
@@ -174,6 +191,7 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
             Forms = PagedResult.Slice(forms, arguments.Page, arguments.PageSize),
             Subfolders = PagedResult.Slice(panel.Subfolders, arguments.Page, arguments.PageSize)
                 .Map(folder => new { folder.Id, folder.Name, folder.Icon, folder.TotalFormCount }),
+            Partial = false,
         };
 
         static object Row(FormFolderMenuFormItem form, string? subfolder) =>
@@ -213,6 +231,12 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
             Folders = placed.GetValueOrDefault(row.Id)?.Badges ?? [],
             row.FolderCount,
             FoldersVersion = versions[row.Id],
-        }), new(list.Value, []));
+        }), new(new
+        {
+            Items = list.Value.Items.Take(CapabilityLimits.PageRows).ToArray(),
+            list.Value.TotalCount,
+            list.Value.HasNext,
+            Partial = false,
+        }, []));
     }
 }

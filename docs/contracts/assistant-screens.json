@@ -151,6 +151,9 @@
         "companies.read",
         "company.members.read"
       ],
+      "record": {
+        "type": "company"
+      },
       "helpTopics": [
         "business.companies"
       ],
@@ -1116,6 +1119,9 @@
       "permissions": [
         "users.read"
       ],
+      "record": {
+        "type": "user"
+      },
       "helpTopics": [
         "business.users"
       ],
@@ -1766,6 +1772,9 @@
       "permissions": [
         "platform.accounts.read"
       ],
+      "record": {
+        "type": "account"
+      },
       "helpTopics": [
         "platform.accounts"
       ],
@@ -2154,6 +2163,9 @@
       "permissions": [
         "platform.tenants.read"
       ],
+      "record": {
+        "type": "organization"
+      },
       "helpTopics": [
         "platform.organizations"
       ],

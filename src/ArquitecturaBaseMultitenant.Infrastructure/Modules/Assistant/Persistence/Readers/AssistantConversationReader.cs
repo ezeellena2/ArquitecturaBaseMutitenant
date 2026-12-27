@@ -186,7 +186,7 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         return rows.SelectMany(list => list).Where(id => id != Guid.Empty).Distinct().Order().ToArray();
     }
 
-    public async Task<AssistantConversationSubjects> ListConversationAllSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct)
+    public async Task<AssistantConversationSubjectsRow> ListConversationAllSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct)
     {
         Validate(ownerUserId, access);
         if (access == Access.Platform)
@@ -209,10 +209,10 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         return all.Where(pair => pair.Value.UserIds.Length > 0).ToDictionary(pair => pair.Key, pair => pair.Value.UserIds);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, AssistantConversationSubjects>> ListPageAllSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, AssistantConversationSubjectsRow>> ListPageAllSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
     {
         Validate(ownerUserId, access);
-        if (conversationIds.Count == 0) return new Dictionary<Guid, AssistantConversationSubjects>();
+        if (conversationIds.Count == 0) return new Dictionary<Guid, AssistantConversationSubjectsRow>();
         var rows = access == Access.Platform
             ? await context.Set<PlatformAssistantMessage>().AsNoTracking()
                 .Where(m => conversationIds.Contains(m.ConversationId) && m.SubjectUserIds.Length > 0
@@ -227,7 +227,7 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
                 .ToArrayAsync(ct);
         return rows.GroupBy(row => row.ConversationId).ToDictionary(
             group => group.Key,
-            group => new AssistantConversationSubjects(
+            group => new AssistantConversationSubjectsRow(
                 group.SelectMany(row => row.SubjectUserIds).Where(id => id != Guid.Empty).Distinct().Order().ToArray(),
                 group.SelectMany(row => row.SubjectMemberIds ?? []).Where(id => id != Guid.Empty).Distinct().Order().ToArray()));
     }

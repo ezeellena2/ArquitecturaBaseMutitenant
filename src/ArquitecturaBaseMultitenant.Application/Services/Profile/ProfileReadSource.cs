@@ -50,7 +50,7 @@ internal sealed class ProfileReadSource(IProfileService profiles, IAccountLoginM
         return capability.Key switch
         {
             Account => await AccountAsync(profile.Value, cancellationToken),
-            Organizations => CapabilityValue.Of(profile.Value.Organizations),
+            Organizations => ProjectOrganizations(profile.Value.Organizations),
             _ => throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a Profile capability."),
         };
     }
@@ -68,6 +68,40 @@ internal sealed class ProfileReadSource(IProfileService profiles, IAccountLoginM
                 PersonalDataMask.LoginMethod(method.Type, method.Value ?? string.Empty, method.Type == LoginMethodType.Google ? method.Value : null),
                 method.IsVerified, source is not null && await availability.IsAvailableAsync(me.Id, source, ct)));
         }
-        return CapabilityValue.Of(new AccountLoginOverview(me.DisplayName, rows));
+        var overview = new AccountLoginOverview(me.DisplayName, rows);
+        var projection = new CapabilityAssistantProjection(new
+        {
+            overview.DisplayName,
+            LoginMethods = overview.Methods.Select(method => new
+            {
+                method.Type,
+                MaskedValue = method.Type == nameof(LoginMethodType.Phone) ? null : method.MaskedValue,
+                method.IsVerified,
+                method.IsAvailable,
+            }).ToArray(),
+            Partial = false,
+        }, Array.Empty<CapabilitySubject>());
+        return CapabilityValue.Of(overview, projection);
+    }
+
+    private static CapabilityValue<IReadOnlyList<OrganizationSummary>> ProjectOrganizations(IReadOnlyList<OrganizationSummary> organizations)
+    {
+        var ordered = organizations.OrderBy(row => row.Name, StringComparer.Ordinal).ThenBy(row => row.Id).ToArray();
+        var projection = new CapabilityAssistantProjection(new
+        {
+            Items = ordered.Take(CapabilityLimits.PageRows).Select(row => new
+            {
+                row.Id,
+                row.Name,
+                Status = row.Status.ToString(),
+                row.RoleName,
+                MemberStatus = row.MemberStatus.ToString(),
+                row.IsSelectable,
+            }).ToArray(),
+            TotalCount = ordered.Length,
+            HasNext = ordered.Length > CapabilityLimits.PageRows,
+            Partial = false,
+        }, Array.Empty<CapabilitySubject>());
+        return CapabilityValue.Of(organizations, projection);
     }
 }

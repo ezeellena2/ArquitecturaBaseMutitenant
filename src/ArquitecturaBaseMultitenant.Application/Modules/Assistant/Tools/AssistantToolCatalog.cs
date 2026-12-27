@@ -7,10 +7,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 /// Las herramientas de lectura del turno: una por cada lectura de cada <see cref="IReadCapabilitySource"/> registrada (ADR 0074).
 /// Discovery is filtered; it never replaces execution authorization.
 /// </summary>
-internal sealed class AssistantToolCatalog(IEnumerable<IReadCapabilitySource> sources, CapabilityInvoker invoker, AssistantToolDataBuilder builder)
+internal sealed class AssistantToolCatalog(IEnumerable<IReadCapabilitySource> sources, CapabilityInvoker invoker)
 {
     private readonly IReadOnlyList<AssistantCapabilityTool> _tools =
-        [.. sources.SelectMany(source => source.Capabilities.Select(capability => new AssistantCapabilityTool(capability, source, invoker, builder)))];
+        [.. sources.SelectMany(source => source.Capabilities.Select(capability => new AssistantCapabilityTool(capability, source, invoker)))];
     /// <summary>Todas, sin filtrar por quien pregunta: para ejecutar una por su clave, que igual autoriza.</summary>
     internal IReadOnlyList<AssistantCapabilityTool> All => _tools;
     internal AssistantCapabilityTool? Find(string key) => _tools.SingleOrDefault(tool => tool.Key == key);

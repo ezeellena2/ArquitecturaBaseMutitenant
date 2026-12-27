@@ -245,7 +245,8 @@ public sealed partial class CapabilityDeclarationTests
                 yield return $"{key}: una lectura platform_* debe usar exposición de Plataforma";
         }
 
-        if (read.Permissions.Any(Permissions.CompanyScoped.Contains)
+        if ((read.Permissions.Any(Permissions.CompanyScoped.Contains)
+                || (read.AnyOfPermissions?.Any(Permissions.CompanyScoped.Contains) ?? false))
             && !read.Parameters.Any(p => p is { Name: "companyId", Type: "uuid", Required: true }))
         {
             yield return $"{key}: una lectura con permiso company.* exige parámetro obligatorio companyId (uuid)";
@@ -342,8 +343,7 @@ public sealed partial class CapabilityDeclarationTests
 
             foreach (var attr in Declared<HasCompanyPermissionAttribute>(route))
             {
-                var ok = Covers(effectivePermissions, effectiveAnyOf, attr.Permission)
-                    || (attr.OrganizationPermission is { } alt && Covers(effectivePermissions, effectiveAnyOf, alt));
+                var ok = CoversAny(effectivePermissions, effectiveAnyOf, attr.Permission, attr.OrganizationPermission);
                 if (!ok)
                     yield return $"{key}: la ruta {declared} exige el permiso de empresa {attr.Permission}";
             }
@@ -357,6 +357,12 @@ public sealed partial class CapabilityDeclarationTests
     private static bool Covers(HashSet<string> effectivePermissions, HashSet<string>[]? effectiveAnyOf, string required) =>
         effectivePermissions.Contains(required)
         || (effectiveAnyOf is { Length: > 0 } && effectiveAnyOf.All(choice => choice.Contains(required)));
+
+    private static bool CoversAny(HashSet<string> effectivePermissions, HashSet<string>[]? effectiveAnyOf, string required, string? alternative) =>
+        effectivePermissions.Contains(required)
+        || (alternative is not null && effectivePermissions.Contains(alternative))
+        || (effectiveAnyOf is { Length: > 0 } && effectiveAnyOf.All(choice =>
+            choice.Contains(required) || (alternative is not null && choice.Contains(alternative))));
 
     private static HashSet<string> EffectiveOf(IEnumerable<string> permissions)
     {

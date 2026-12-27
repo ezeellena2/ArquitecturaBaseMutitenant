@@ -90,7 +90,8 @@ public sealed partial class FormsMembershipEndTests(ApiFactory factory)
         // El participante de Forms corre en el alcance de la organización del llamador, y en ningún otro.
         await RunInTenantAsync(tenantId, commit: true, async (services, ct) =>
         {
-            var forms = Assert.Single(services.GetServices<IMembershipEndParticipant>());
+            var forms = Assert.Single(services.GetServices<IMembershipEndParticipant>(),
+                candidate => candidate.GetType().Name == "FormsMembershipEndParticipant");
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 forms.OnEndedAsync(new MembershipEndContext(Guid.CreateVersion7(), memberId), ct));
         });

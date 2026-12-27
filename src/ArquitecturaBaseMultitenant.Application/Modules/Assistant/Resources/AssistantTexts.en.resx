@@ -161,6 +161,9 @@
   <data name="Read.platform_assistant_usage@1.Description" xml:space="preserve"><value>Reads monthly Assistant usage across Platform, grouped by organization or scope.</value></data>
   <data name="Read.platform_assistant_usage@1.Subject" xml:space="preserve"><value>Assistant usage</value></data>
   <data name="Read.platform_assistant_usage@1.Example" xml:space="preserve"><value>What was this month's Assistant usage?</value></data>
+  <data name="Read.org_assistant_usage@1.Description" xml:space="preserve"><value>Reads the organization's monthly Assistant usage, including spend, budget, and breakdown by person or day.</value></data>
+  <data name="Read.org_assistant_usage@1.Subject" xml:space="preserve"><value>Assistant usage</value></data>
+  <data name="Read.org_assistant_usage@1.Example" xml:space="preserve"><value>How much Assistant usage happened this month?</value></data>
   <data name="Read.help_article@1.Description" xml:space="preserve"><value>Reads product help guides visible for the caller's access, permissions, and enabled modules.</value></data>
   <data name="Read.help_article@1.Subject" xml:space="preserve"><value>help guides</value></data>
   <data name="Read.help_article@1.Example" xml:space="preserve"><value>How do I invite a new person?</value></data>

@@ -40,6 +40,7 @@ internal sealed class AssistantTurnTestProvider
     internal ConcurrentQueue<string[]> OfferedTools { get; } = new();
     internal ConcurrentQueue<string> Contexts { get; } = new();
     internal bool FailAfterPartial { get; set; }
+    internal string? ReplyText { get; set; }
     internal bool OmitUsage { get; set; }
     internal const string SensitiveProviderError = "isolated-sensitive-provider-payload";
     internal AssistantTurnTestLogCapture Logs { get; } = new();
@@ -146,11 +147,20 @@ internal sealed class AssistantTurnTestProvider
                 foreach (var result in results)
                     probe.ToolResults.Enqueue(result.Result is string text ? text : JsonSerializer.Serialize(result.Result));
             }
-            yield return new ChatResponseUpdate(ChatRole.Assistant, Prefix);
-            // La primera lectura debe verse antes de liberar al proveedor; no medimos milisegundos.
-            await probe._release.Task.WaitAsync(cancellationToken);
-            if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
-            yield return new ChatResponseUpdate(ChatRole.Assistant, Suffix);
+            if (probe.ReplyText is { } customReply)
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, customReply);
+                await probe._release.Task.WaitAsync(cancellationToken);
+                if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
+            }
+            else
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, Prefix);
+                // La primera lectura debe verse antes de liberar al proveedor; no medimos milisegundos.
+                await probe._release.Task.WaitAsync(cancellationToken);
+                if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
+                yield return new ChatResponseUpdate(ChatRole.Assistant, Suffix);
+            }
             if (probe.OmitUsage)
             {
                 yield return new ChatResponseUpdate { FinishReason = ChatFinishReason.Stop };

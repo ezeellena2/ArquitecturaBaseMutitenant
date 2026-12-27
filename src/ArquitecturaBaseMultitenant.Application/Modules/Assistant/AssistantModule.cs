@@ -135,7 +135,6 @@ public static class AssistantModule
         services.AddScoped<AssistantQuickResponseBuilder>();
         services.AddScoped<IAssistantQuickService, AssistantQuickService>();
         services.AddScoped<Tools.AssistantToolCatalog>();
-        services.AddScoped<Tools.AssistantToolDataBuilder>();
         AddCapabilities(services);
         // ADR 0068 §6 y §7: el registro de las acciones, sus tres herramientas y la lista de calificadas del módulo.
         services.AddSingleton(_ => Actions.AssistantActionQualifications.Load());

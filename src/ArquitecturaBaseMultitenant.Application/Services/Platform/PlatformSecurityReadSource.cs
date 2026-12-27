@@ -40,6 +40,33 @@ internal sealed class PlatformSecurityReadSource(IPlatformAuditService audit) : 
             FromUtc = arguments.Instant("fromUtc"),
             ToUtc = arguments.Instant("toUtc"),
         }, cancellationToken);
-        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
+        if (result.IsFailure) return result.Error;
+        var page = result.Value;
+        var rows = page.Items.Take(CapabilityLimits.PageRows).ToArray();
+        var subjects = new List<CapabilitySubject>();
+        foreach (var row in rows)
+        {
+            if (row.AuditActorId is { } actorId && actorId != Guid.Empty)
+                subjects.Add(CapabilitySubject.Account(actorId, row.Actor));
+            if (row.TargetAccountId is { } targetId && targetId != Guid.Empty)
+                subjects.Add(CapabilitySubject.Account(targetId, row.Target));
+        }
+        return CapabilityValue.Of(page, new CapabilityAssistantProjection(new
+        {
+            Items = rows.Select(row => new
+            {
+                row.Id,
+                row.OccurredAtUtc,
+                row.Type,
+                row.Action,
+                row.Summary,
+                row.Target,
+                row.Actor,
+                row.ActorRole,
+            }).ToArray(),
+            page.NextCursor,
+            page.HasMore,
+            Partial = false,
+        }, subjects));
     }
 }

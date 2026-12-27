@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
@@ -68,8 +69,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var culture = Culture();
         if (AssistantActionTools.Handles(key) || AssistantAuthoringTools.Handles(key) || key == AssistantReportBuilder.ToolKey)
             return Resources.AssistantToolTexts.ResourceManager.GetString("Tool." + key, culture)
-                ?? throw new InvalidOperationException("The tool resource is missing.");
-        var tool = catalog.Find(key) ?? throw new InvalidOperationException("The tool is not in the server catalog.");
+                ?? throw Invariant.Broken("The tool resource is missing.");
+        var tool = catalog.Find(key) ?? throw Invariant.Broken("The tool is not in the server catalog.");
         return Resources.AssistantTexts.GetIn("Tool.Checking", culture)
             .Replace("{0}", tool.Subject(culture), StringComparison.Ordinal);
     }
@@ -185,10 +186,9 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     {
         // Quick's typed projection protocol carries account copies explicitly, including a proven empty set.
         AssistantQuickToolData quick => quick.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray(),
-        AssistantPendingToolData { PrivacySubjectsKnown: true } pending => pending.SubjectUserIds.Distinct().ToArray(),
         AssistantCapabilityProjectionToolData projection => projection.SubjectUserIds.Distinct().ToArray(),
-        // Closed projections of organization/role names and authored help; no account-name copies.
-        AssistantRolesToolData or AssistantCompaniesToolData or AssistantHelpToolData or AssistantToolRejectionData => [],
+        // Authored help and validation rejections: no account-name copies.
+        AssistantHelpToolData or AssistantToolRejectionData => [],
         // 0068 §7 y §8: al proveedor van tipos de acción, campos y nombres de definiciones, nunca registros ni personas. Las
         // personas que nombra una propuesta aceptada (el destino y los Record de una persona) quedan como sujetos de su mensaje.
         AssistantActionToolData action => action.Resolution?.SubjectUserIds.Distinct().ToArray() ?? [],

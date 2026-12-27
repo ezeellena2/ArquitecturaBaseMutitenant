@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -23,7 +24,7 @@ internal sealed class AssistantMembershipEndParticipant(
     {
         ArgumentNullException.ThrowIfNull(context);
         if (tenant.RequiredTenantId != context.TenantId)
-            throw new InvalidOperationException("The membership end needs the caller's tenant scope.");
+            throw Invariant.Broken("The membership end needs the caller's tenant scope.");
 
         var userId = await members.FindUserIdAsync(context.MemberId, ct);
         if (userId is not { } ownerUserId) return;

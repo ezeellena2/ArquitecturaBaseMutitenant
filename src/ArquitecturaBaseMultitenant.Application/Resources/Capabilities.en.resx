@@ -100,6 +100,9 @@
   <data name="Read.org_users@1.Description" xml:space="preserve"><value>Lists people in the organization with their status, email, and roles. Filter by status to see only active, invited, expired, or deactivated people.</value></data>
   <data name="Read.org_users@1.Subject" xml:space="preserve"><value>users</value></data>
   <data name="Read.org_users@1.Example" xml:space="preserve"><value>How many active people are in the organization?</value></data>
+  <data name="Read.org_user@1.Description" xml:space="preserve"><value>Reads a single organization user's details by memberId, including email, status, roles, and companies.</value></data>
+  <data name="Read.org_user@1.Subject" xml:space="preserve"><value>person details</value></data>
+  <data name="Read.org_user@1.Example" xml:space="preserve"><value>Which roles and companies does this person have?</value></data>
   <data name="Read.org_find_person@1.Description" xml:space="preserve"><value>Finds people in the organization by name or email, returning their identifier, status, and roles.</value></data>
   <data name="Read.org_find_person@1.Subject" xml:space="preserve"><value>people in the organization</value></data>
   <data name="Read.org_find_person@1.Example" xml:space="preserve"><value>Which roles does Bruno Diaz have?</value></data>
@@ -118,6 +121,9 @@
   <data name="Read.org_companies@1.Description" xml:space="preserve"><value>Lists the organization's companies with their status and member count, filterable by status or search.</value></data>
   <data name="Read.org_companies@1.Subject" xml:space="preserve"><value>companies</value></data>
   <data name="Read.org_companies@1.Example" xml:space="preserve"><value>Which active companies does the organization have?</value></data>
+  <data name="Read.org_company@1.Description" xml:space="preserve"><value>Reads a single company's details by companyId, including status, time zone, and member count.</value></data>
+  <data name="Read.org_company@1.Subject" xml:space="preserve"><value>company details</value></data>
+  <data name="Read.org_company@1.Example" xml:space="preserve"><value>What is the status and member count of this company?</value></data>
   <data name="Read.org_company_members@1.Description" xml:space="preserve"><value>Lists people in a specific company by companyId, with their status, email, and roles in that company.</value></data>
   <data name="Read.org_company_members@1.Subject" xml:space="preserve"><value>company members</value></data>
   <data name="Read.org_company_members@1.Example" xml:space="preserve"><value>Who works in Delta North Inc.?</value></data>
@@ -133,12 +139,18 @@
   <data name="Read.platform_organizations@1.Description" xml:space="preserve"><value>Lists organizations registered on Platform, filterable by status, with creation date and status.</value></data>
   <data name="Read.platform_organizations@1.Subject" xml:space="preserve"><value>organizations</value></data>
   <data name="Read.platform_organizations@1.Example" xml:space="preserve"><value>Which organizations are waiting for approval?</value></data>
+  <data name="Read.platform_organization@1.Description" xml:space="preserve"><value>Reads a single organization's details on Platform by organizationId, including status, creation date, and owners.</value></data>
+  <data name="Read.platform_organization@1.Subject" xml:space="preserve"><value>organization details</value></data>
+  <data name="Read.platform_organization@1.Example" xml:space="preserve"><value>What is the status and who owns this organization?</value></data>
   <data name="Read.platform_find_organization@1.Description" xml:space="preserve"><value>Searches organizations on Platform by name or identifier.</value></data>
   <data name="Read.platform_find_organization@1.Subject" xml:space="preserve"><value>organizations</value></data>
   <data name="Read.platform_find_organization@1.Example" xml:space="preserve"><value>Find the organization Delta Group</value></data>
   <data name="Read.platform_accounts@1.Description" xml:space="preserve"><value>Lists accounts registered on Platform with their status, filterable by status or search.</value></data>
   <data name="Read.platform_accounts@1.Subject" xml:space="preserve"><value>accounts</value></data>
   <data name="Read.platform_accounts@1.Example" xml:space="preserve"><value>Which accounts are suspended?</value></data>
+  <data name="Read.platform_account@1.Description" xml:space="preserve"><value>Reads a single account's details on Platform by accountId, including status, primary email, organizations, and operator permissions.</value></data>
+  <data name="Read.platform_account@1.Subject" xml:space="preserve"><value>account details</value></data>
+  <data name="Read.platform_account@1.Example" xml:space="preserve"><value>What is this account's status and which organizations does it belong to?</value></data>
   <data name="Read.platform_recoveries@1.Description" xml:space="preserve"><value>Lists pending account recovery requests on Platform.</value></data>
   <data name="Read.platform_recoveries@1.Subject" xml:space="preserve"><value>pending recoveries</value></data>
   <data name="Read.platform_recoveries@1.Example" xml:space="preserve"><value>Which account recoveries are pending?</value></data>

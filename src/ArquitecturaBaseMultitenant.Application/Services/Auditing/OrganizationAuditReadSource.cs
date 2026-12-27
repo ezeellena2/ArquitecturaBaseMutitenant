@@ -4,13 +4,19 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Auditing;
 
-/// <summary>La lectura de la auditoría de la organización (ADR 0074), con el mismo <see cref="IOrganizationAuditService"/> de su pantalla.</summary>
+/// <summary>
+/// La lectura de la auditoría de la organización (ADR 0074), con el mismo <see cref="IOrganizationAuditService"/> de su
+/// pantalla. Expone los filtros de categoría, actor y búsqueda, y proyecta qué registro cambió anotando actores y personas
+/// afectadas sin teléfonos ni identificaciones fiscales.
+/// </summary>
 internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audit) : IReadCapabilitySource
 {
     internal const string Audit = "org_audit";
@@ -19,7 +25,16 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
-        new(Audit, 1, Access.Business, [Permissions.Audit.Read], null, [new("cursor", "string"), new("fromUtc", "utc"), new("toUtc", "utc")])
+        new(Audit, 1, Access.Business, [Permissions.Audit.Read], null,
+            [
+                new("cursor", "string"),
+                new("fromUtc", "utc"),
+                new("toUtc", "utc"),
+                new("category", "string", Values: [.. OrganizationAuditCategories.EntityTypes.Keys]),
+                new("actorId", "uuid"),
+                new("actorKind", "string", Values: Enum.GetNames<AuditActorKind>()),
+                new("search", "string"),
+            ])
         {
             Exposure = CapabilityExposure.Organization,
             Routes = ["GET api/organization/audit"],
@@ -39,7 +54,75 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
             Period = "all",
             FromUtc = arguments.Instant("fromUtc"),
             ToUtc = arguments.Instant("toUtc"),
+            Category = arguments.Text("category"),
+            ActorId = arguments.Id("actorId"),
+            ActorKind = arguments.Text("actorKind"),
+            Search = arguments.Text("search"),
         }, cancellationToken);
-        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
+        if (result.IsFailure) return result.Error;
+        var page = result.Value;
+        var rows = page.Items.Take(CapabilityLimits.PageRows).ToArray();
+        var hiddenFields = HiddenFieldLabels();
+        var items = rows.Select(row => ProjectRow(row, hiddenFields)).ToArray();
+        var subjects = rows.SelectMany(row => SubjectsOf(row, hiddenFields)).ToArray();
+        return CapabilityValue.Of(page, new CapabilityAssistantProjection(
+            new { Items = items, page.NextCursor, page.HasMore, Partial = false }, subjects));
     }
+
+    private static object ProjectRow(OrganizationAuditEntryResponse row, HashSet<string> hiddenFields)
+    {
+        var hidePhoneInvitation = IsPhoneInvitation(row);
+        var affected = hidePhoneInvitation ? null : row.AffectedDisplayName;
+        var actionText = hidePhoneInvitation ? row.Action + " " + row.EntityText : row.ActionText;
+        var changes = row.Changes
+            .Where(change => !hiddenFields.Contains(change.Field))
+            .Select(change => new { change.Field, change.OldValue, change.NewValue })
+            .ToArray();
+        return new
+        {
+            row.Id,
+            row.OccurredAtUtc,
+            row.Action,
+            ActionText = actionText,
+            row.EntityType,
+            row.EntityText,
+            AffectedDisplayName = affected,
+            row.WhereText,
+            row.ActorKind,
+            row.ActorText,
+            row.ActorDisplayName,
+            Changes = changes,
+        };
+    }
+
+    private static IEnumerable<CapabilitySubject> SubjectsOf(OrganizationAuditEntryResponse row, HashSet<string> hiddenFields)
+    {
+        if (row.ActorKind == nameof(AuditActorKind.User) && row.ActorId is { } actorId)
+            yield return CapabilitySubject.Account(actorId, row.ActorDisplayName, row.ActorEmail?.DisplayValue);
+
+        if (IsPhoneInvitation(row)) yield break;
+
+        var emailChange = row.EntityType == nameof(Invitation)
+            ? row.Changes.FirstOrDefault(change => !hiddenFields.Contains(change.Field)
+                && string.Equals(change.Field, AuditTexts.Field("Email"), StringComparison.OrdinalIgnoreCase))?.NewValue
+            : null;
+        if (row.AffectedUserId is { } affectedUserId)
+            yield return CapabilitySubject.Account(affectedUserId, row.AffectedDisplayName, emailChange);
+        if (row.AffectedMemberId is { } affectedMemberId
+            && (row.AffectedUserId is null || row.EntityType == nameof(Invitation)))
+            yield return CapabilitySubject.Member(affectedMemberId, row.AffectedDisplayName, emailChange);
+    }
+
+    private static bool IsPhoneInvitation(OrganizationAuditEntryResponse row) =>
+        row.EntityType == nameof(Invitation)
+        && !string.IsNullOrWhiteSpace(row.AffectedDisplayName)
+        && !row.AffectedDisplayName.Contains('@', StringComparison.Ordinal);
+
+    private static HashSet<string> HiddenFieldLabels() => new(StringComparer.OrdinalIgnoreCase)
+    {
+        AuditTexts.Field("Phone"),
+        AuditTexts.Field("ContactPhone"),
+        AuditTexts.Field("TaxId"),
+        AuditTexts.Field("TaxNumber"),
+    };
 }

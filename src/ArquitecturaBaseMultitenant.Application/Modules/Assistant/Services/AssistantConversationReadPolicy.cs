@@ -32,10 +32,10 @@ internal sealed class AssistantConversationReadPolicy(IUserStatusReader users, I
 
     internal Task<Result<IReadOnlySet<Guid>>> InspectSubjectsAsync(Guid owner, bool isSaved, IReadOnlyCollection<Guid> subjects,
         CancellationToken ct) =>
-        InspectAllSubjectsAsync(owner, Access.Consumer, isSaved, new AssistantConversationSubjects([.. subjects], []), ct);
+        InspectAllSubjectsAsync(owner, Access.Consumer, isSaved, new AssistantConversationSubjectsRow([.. subjects], []), ct);
 
     internal async Task<Result<IReadOnlySet<Guid>>> InspectAllSubjectsAsync(Guid owner, Access access, bool isSaved,
-        AssistantConversationSubjects subjects, CancellationToken ct)
+        AssistantConversationSubjectsRow subjects, CancellationToken ct)
     {
         var memberIds = access == Access.Business
             ? subjects.MemberIds.Where(id => id != Guid.Empty).Distinct().ToArray()

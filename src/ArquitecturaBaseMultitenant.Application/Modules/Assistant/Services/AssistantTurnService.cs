@@ -95,14 +95,14 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                 messages[asked + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(
                     await requestTime.BuildAsync(context[asked].CreatedAtUtc, requester, ct)));
             var handoffAuthoringOnly = result.Value.StartCallSequence > 1;
-            var preloaded = await PreloadTurnCapabilitiesAsync(id, lease, result.Value, context, asked, handoffAuthoringOnly, messages, ct);
-            if (preloaded.IsFailure) return preloaded.Error;
+            var (offersActions, offersReports) = await PreloadTurnCapabilitiesAsync(result.Value, handoffAuthoringOnly, messages, ct);
             return result.Value with
             {
-                Tools = await tools.BuildAsync(preloaded.Value.OffersActions, preloaded.Value.OffersReports, ct, result.Value.OfferedAuthoring,
+                Tools = await tools.BuildAsync(offersActions, offersReports, ct, result.Value.OfferedAuthoring,
                     result.Value.OfferedHomeHandoff, result.Value.CanContinueAuthoring, handoffAuthoringOnly),
                 Messages = messages,
                 ContextMessages = null,
+                PendingScreenContext = PendingScreenContextOf(handoffAuthoringOnly, context, asked),
                 DocumentAuthoringExample = exampleOffer,
                 DocumentAuthoringPermissions = exampleOffer?.TemplateIds.Count switch
                 {
@@ -113,9 +113,8 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             };
         });
 
-    private async Task<Result<(bool OffersActions, bool OffersReports)>> PreloadTurnCapabilitiesAsync(Guid id, Guid lease,
-        AssistantTurnExecution claimed, IReadOnlyList<AssistantMessageResponse> context, int asked, bool handoffAuthoringOnly,
-        List<Microsoft.Extensions.AI.ChatMessage> messages, CancellationToken ct)
+    private async Task<(bool OffersActions, bool OffersReports)> PreloadTurnCapabilitiesAsync(
+        AssistantTurnExecution claimed, bool handoffAuthoringOnly, List<Microsoft.Extensions.AI.ChatMessage> messages, CancellationToken ct)
     {
         // 0068 §7: la lista precargada de lo sellado que se sigue ofreciendo, al final del pedido y como resultado de una
         // herramienta: es un dato, nunca una instrucción. Sin nada que ofrecer, el turno va sin las herramientas de acciones.
@@ -140,13 +139,12 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             messages.Add(new(Microsoft.Extensions.AI.ChatRole.Tool,
                 [new Microsoft.Extensions.AI.FunctionResultContent(AssistantReportBuilder.PreloadCallId, datasets.Data)]));
         }
-        if (!handoffAuthoringOnly && asked >= 0 && context[asked].Context is { } screenContext)
-        {
-            var preloadedContext = await PreloadScreenContextAsync(id, lease, screenContext, messages, ct);
-            if (preloadedContext.IsFailure) return preloadedContext.Error;
-        }
         return (preloaded is not null, datasets is not null);
     }
+
+    private static AssistantMessageContextResponse? PendingScreenContextOf(
+        bool handoffAuthoringOnly, IReadOnlyList<AssistantMessageResponse> context, int asked) =>
+        !handoffAuthoringOnly && asked >= 0 ? context[asked].Context : null;
     public Task<Result> StartHomeAuthoringAsync(Guid id, Guid lease, int sequence, AssistantHomeAuthoringKind kind, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantStartHomeAuthoring", () => unitOfWork.ExecuteInTransactionAsync(
             c => writer.StartHomeAuthoringAsync(id, lease, sequence, kind, c), CommitPolicy.OnSuccess, ct));
@@ -214,26 +212,35 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             return bound.IsFailure ? bound.Error : result;
         });
 
-    private async Task<Result> PreloadScreenContextAsync(Guid turnId, Guid lease, AssistantMessageContextResponse screenContext,
-        List<Microsoft.Extensions.AI.ChatMessage> messages, CancellationToken ct)
-    {
-        var resolved = await readOnly.RunAsync<AssistantScreenContextResolver, AssistantScreenContextResolution?>(
-            (resolver, c) => resolver.ResolveAsync(screenContext, c), ct);
-        if (resolved is null) return Result.Success();
-        if (resolved.SubjectUserIds.Count > 0 || resolved.SubjectMemberIds.Count > 0 || resolved.SubjectLabels.Count > 0
-            || resolved.Source is not null || resolved.QueryKey is not null)
+    public Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(
+        Guid turnId, Guid lease, AssistantMessageContextResponse screenContext, CancellationToken ct) =>
+        OperationLog.RunAsync<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>(logger, clock, "AssistantTurnScreenContext", async () =>
         {
-            var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(turnId, lease,
-                resolved.SubjectUserIds, resolved.SubjectLabels, null, c,
-                resolved.SubjectMemberIds, resolved.Source, resolved.QueryKey), CommitPolicy.OnSuccess, ct);
-            if (bound.IsFailure) return bound;
-        }
-        messages.Add(new(Microsoft.Extensions.AI.ChatRole.Assistant,
-            [new Microsoft.Extensions.AI.FunctionCallContent(AssistantScreenContextResolver.PreloadCallId, AssistantScreenContextResolver.PreloadKey)]));
-        messages.Add(new(Microsoft.Extensions.AI.ChatRole.Tool,
-            [new Microsoft.Extensions.AI.FunctionResultContent(AssistantScreenContextResolver.PreloadCallId, resolved.DataJson)]));
-        return Result.Success();
-    }
+            var allowed = await builder.CheckAsync(turnId, lease, ct);
+            if (allowed.IsFailure) return allowed.Error;
+            if (!allowed.Value) return AssistantErrors.TurnInProgress;
+
+            var resolved = await readOnly.RunAsync<AssistantScreenContextResolver, AssistantScreenContextResolution?>(
+                (resolver, c) => resolver.ResolveAsync(screenContext, c), ct);
+            if (resolved is null) return Result.Success<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>([]);
+            if (resolved.SubjectUserIds.Count > 0 || resolved.SubjectMemberIds.Count > 0 || resolved.SubjectLabels.Count > 0
+                || resolved.Source is not null || resolved.QueryKey is not null)
+            {
+                var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(turnId, lease,
+                    resolved.SubjectUserIds, resolved.SubjectLabels, null, c,
+                    resolved.SubjectMemberIds, resolved.Source, resolved.QueryKey), CommitPolicy.OnSuccess, ct);
+                if (bound.IsFailure) return bound.Error;
+            }
+
+            IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> preloaded =
+            [
+                new(Microsoft.Extensions.AI.ChatRole.Assistant,
+                    [new Microsoft.Extensions.AI.FunctionCallContent(AssistantScreenContextResolver.PreloadCallId, AssistantScreenContextResolver.PreloadKey)]),
+                new(Microsoft.Extensions.AI.ChatRole.Tool,
+                    [new Microsoft.Extensions.AI.FunctionResultContent(AssistantScreenContextResolver.PreloadCallId, resolved.DataJson)]),
+            ];
+            return Result.Success(preloaded);
+        });
     public Task<Result> CompleteAsync(Guid id, Guid lease, string status, string? code, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnComplete", async () =>
         {

@@ -161,6 +161,9 @@
   <data name="Read.platform_assistant_usage@1.Description" xml:space="preserve"><value>Consulta el consumo mensual del Asistente en Plataforma, por organización o ámbito.</value></data>
   <data name="Read.platform_assistant_usage@1.Subject" xml:space="preserve"><value>uso del Asistente</value></data>
   <data name="Read.platform_assistant_usage@1.Example" xml:space="preserve"><value>¿Cuál fue el consumo del Asistente este mes?</value></data>
+  <data name="Read.org_assistant_usage@1.Description" xml:space="preserve"><value>Consulta el consumo mensual del Asistente de la organización, con el gasto, presupuesto y desglose por persona o día.</value></data>
+  <data name="Read.org_assistant_usage@1.Subject" xml:space="preserve"><value>uso del Asistente</value></data>
+  <data name="Read.org_assistant_usage@1.Example" xml:space="preserve"><value>¿Cuánto se consumió del Asistente este mes?</value></data>
   <data name="Read.help_article@1.Description" xml:space="preserve"><value>Lee guías de ayuda del producto visibles para el acceso, los permisos y los módulos de quien pregunta.</value></data>
   <data name="Read.help_article@1.Subject" xml:space="preserve"><value>ayuda</value></data>
   <data name="Read.help_article@1.Example" xml:space="preserve"><value>¿Cómo invito a una persona nueva?</value></data>

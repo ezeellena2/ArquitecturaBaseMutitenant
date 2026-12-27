@@ -22,7 +22,7 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
     internal Task<Guid[]> ListConversationSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
         conversations.ListConversationSubjectsAsync(owner, currentAccess, id, ct);
 
-    internal Task<AssistantConversationSubjects> ListConversationAllSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
+    internal Task<AssistantConversationSubjectsRow> ListConversationAllSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
         conversations.ListConversationAllSubjectsAsync(owner, currentAccess, id, ct);
 
     internal Task<Result<IReadOnlySet<Guid>>> InspectDeletedSubjectsAsync(
@@ -30,7 +30,7 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
         reads.InspectSubjectsAsync(ownerUserId, isSaved, subjects, ct);
 
     internal Task<Result<IReadOnlySet<Guid>>> InspectAllSubjectsAsync(
-        Guid ownerUserId, Access currentAccess, bool isSaved, AssistantConversationSubjects subjects, CancellationToken ct) =>
+        Guid ownerUserId, Access currentAccess, bool isSaved, AssistantConversationSubjectsRow subjects, CancellationToken ct) =>
         reads.InspectAllSubjectsAsync(ownerUserId, currentAccess, isSaved, subjects, ct);
 
     internal Task<Result> CheckMemberSubjectsAsync(Access currentAccess, IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>

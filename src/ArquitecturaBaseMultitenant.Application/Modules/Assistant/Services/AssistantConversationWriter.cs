@@ -110,7 +110,7 @@ internal sealed class AssistantConversationWriter(AssistantConversationWriteGuar
         var deleted = AssistantConversationReadPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
         if (deleted.IsFailure) return deleted.Error;
         var memberDeleted = await policy.InspectAllSubjectsAsync(Owner, Access, row.IsSaved,
-            new AssistantConversationSubjects([], latestSubjects.MemberIds), ct);
+            new AssistantConversationSubjectsRow([], latestSubjects.MemberIds), ct);
         if (memberDeleted.IsFailure) return memberDeleted.Error;
         var hasDeleted = deleted.Value.Count > 0 || memberDeleted.Value.Count > 0;
         // Guardada, es de solo lectura, como para un turno o una subida: dejar de guardarla la haría desaparecer sin aviso.

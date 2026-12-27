@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -49,7 +50,7 @@ internal sealed class AssistantScreenContextResolver(
 
     internal async Task<AssistantScreenContextResolution?> ResolveAsync(AssistantMessageContextResponse context, CancellationToken ct)
     {
-        var actor = actors.Actor ?? throw new InvalidOperationException("A worker actor is required.");
+        var actor = actors.Actor ?? throw Invariant.Broken("A worker actor is required.");
         var culture = CultureInfo.GetCultureInfo(actor.Culture);
         var entry = screens.FindByKey(actor.Access, context.Screen);
         if (entry is null) return null;
