@@ -98,8 +98,21 @@ public sealed class WhatsAppOutboxValidityTests
             IsPlatformOperator: true,
             Email.Create("ana@example.test").Value,
             LastBusinessTenantId: null);
+        var waitingPolicy = new WhatsAppWaitingNoticePolicy(EnabledModulePolicy(clock, Guid.CreateVersion7()), InterfaceStub.Of<ITenantReader>([]),
+            new FakeTenantContext(), null!, null!, InterfaceStub.Of<IWhatsAppTeamReader>([]),
+            new WhatsAppAttendancePolicy(
+                InterfaceStub.Of<IUserStatusReader>(new()
+                {
+                    [nameof(IUserStatusReader.ListActiveAsync)] = _ => Task.FromResult<IReadOnlyCollection<Guid>>([agentId]),
+                }),
+                InterfaceStub.Of<IRoleReader>([]),
+                InterfaceStub.Of<IPlatformPermissionService>(new()
+                {
+                    [nameof(IPlatformPermissionService.HasPermissionAsync)] = _ => Task.FromResult(true),
+                })),
+            clock);
         var waitingNotifier = new WhatsAppWaitingNotifier(
-            InterfaceStub.Of<IWhatsAppTeamReader>([]),
+            waitingPolicy,
             InterfaceStub.Of<IUserRepository>(new()
             {
                 [nameof(IUserRepository.GetByIdAsync)] = _ => Task.FromResult<UserAccountRow?>(activeUser),
@@ -139,8 +152,7 @@ public sealed class WhatsAppOutboxValidityTests
                     [new WhatsAppWaitingRow(teamId, 2, NowUtc.AddMinutes(-20))]),
             }),
             waitingNotifier,
-            new WhatsAppWaitingNoticePolicy(EnabledModulePolicy(clock, Guid.CreateVersion7()), InterfaceStub.Of<ITenantReader>([]),
-                new FakeTenantContext(), null!, null!, clock),
+            waitingPolicy,
             triggers: null!,
             OutboxValidityPolicy.Default,
             new FakeUnitOfWork(),

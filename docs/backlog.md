@@ -217,7 +217,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 **Chats y atención**
 
 - **El ofrecimiento de vincular la cuenta puede salir antes que la bienvenida** (3 de 150 veces, simulado). `WhatsAppAttentionBotWriter.cs`.
-- **«Chats esperando» le llega también a quien ya no puede atender,** incluso a un ex operador: mira que la cuenta esté activa y no sus permisos. `WhatsAppWaitingNotifier.cs`.
 - **Si al suspender a alguien falla la liberación de sus chats, no se reintenta** y hay que pasarlos a mano. `WhatsAppAccountSuspensionObserver.cs` (KAN-82).
 - **En la ficha de un contacto no se puede ordenar por quién atendió.** El módulo no lee identidad: hace falta un puerto del núcleo o guardar el nombre en el chat. `WhatsAppContactReader.cs`.
 - **Un caso puede decir «No se pudo leer el nombre» si hay muchos formularios.** El servidor manda solo su identificador. `AgentCaseFields.tsx`.
