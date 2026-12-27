@@ -90,7 +90,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
         var desk = await world.OrganizationAsync(Ct);
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
         await SetCustomersAttentionAsync(world, desk, WhatsAppAttentionMode.Assistant);
-        await desk.WaitAsync(await desk.TeamAsync(10, Ct), minutesAgo: 3, Ct);
+        await desk.RouteToTeamAsync(await desk.TeamAsync(10, Ct), minutesAgo: 3, Ct);
         world.FreezeClock();
         await ChangeOrganizationAsync(world.Host, desk.TenantId, organization => organization.Suspend());
         await ChangeAssistantAsync(world, desk, enabled: false);

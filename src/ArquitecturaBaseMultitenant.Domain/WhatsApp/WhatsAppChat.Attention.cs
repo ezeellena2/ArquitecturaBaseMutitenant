@@ -1,5 +1,6 @@
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
+/// <summary>Gestiona el modo de atención (Asistente o persona), derivaciones, retorno automático y turnos de atención del chat.</summary>
 public sealed partial class WhatsAppChat
 {
     public WhatsAppAttentionMode AttentionMode { get; private set; } = WhatsAppAttentionMode.Person;
@@ -61,6 +62,25 @@ public sealed partial class WhatsAppChat
         InvalidateAssistantDraft();
         ClearNeedsPerson();
         ResolvedAtUtc = null;
+        return change;
+    }
+
+    /// <summary>
+    /// Pasa el chat a un equipo o a una persona: a una persona entra en atención manual igual que «Tomar»; a un equipo, si
+    /// venía del Asistente, también cambia a atención manual y empieza la espera de una persona desde este momento.
+    /// </summary>
+    public WhatsAppChatModeChange? TransferToManualAttention(Guid? teamId, Guid? userId, Guid changedBy, DateTime nowUtc)
+    {
+        if (changedBy == Guid.Empty) throw new ArgumentException("A user is required.", nameof(changedBy));
+        var wasAssistant = AttentionMode == WhatsAppAttentionMode.Assistant;
+        Transfer(teamId, userId, nowUtc);
+        if (userId is not null)
+            return BeginManualAttention(changedBy, nowUtc);
+        if (!wasAssistant)
+            return null;
+        var change = ChangeAttention(WhatsAppAttentionMode.Person, Pinned, changedBy, nowUtc);
+        InvalidateAssistantDraft();
+        WaitForPerson(nowUtc);
         return change;
     }
 

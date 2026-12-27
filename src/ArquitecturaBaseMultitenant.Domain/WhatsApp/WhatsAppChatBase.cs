@@ -203,10 +203,12 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     {
         if (teamId == Guid.Empty || userId == Guid.Empty) throw new ArgumentException("Empty identifiers are invalid.");
         RequireUtc(nowUtc);
+        var previousWaitingSinceUtc = IsTaken ? null : WaitingSinceUtc;
         if (teamId is not null) TeamId = teamId;
         AssigneeUserId = userId;
         TakenAtUtc = userId is null ? null : nowUtc;
-        WaitingSinceUtc = userId is not null || IsResolved ? null : AwaitingReply ? LastInboundAtUtc ?? nowUtc : DerivedAtUtc;
+        WaitingSinceUtc = userId is not null || IsResolved ? null
+            : AwaitingReply ? LastInboundAtUtc ?? nowUtc : DerivedAtUtc ?? previousWaitingSinceUtc;
     }
 
     /// <summary>El bot la deriva a un equipo; no cambia a quién la tomó.</summary>
