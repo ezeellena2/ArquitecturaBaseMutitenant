@@ -282,6 +282,52 @@ public sealed class FileIntakeTests : IDisposable
     }
 
     [Fact]
+    public async Task Shrinking_a_logo_with_a_color_marked_as_transparent_leaves_no_light_edge()
+    {
+        var store = Store();
+        var intake = Intake(store, Guid.CreateVersion7());
+
+        using var input = new MemoryStream(ColorKeyedLogoPng(1_000));
+        var result = await intake.IntakeAsync(ResizedWebpUse, input, new DeclaredFile("logo.png", FileMediaTypes.Png), 5 * 1024 * 1024, Ct);
+        var file = Assert.IsType<VerifiedFile>(result.File);
+        Assert.Equal((400, 400), (file.Width, file.Height));
+
+        using var bitmap = DecodeUnpremul(await ReadStoredBytesAsync(store, file.StorageKey));
+        Assert.Equal(0, bitmap.GetPixel(2, 2).Alpha);
+        Assert.Equal(255, bitmap.GetPixel(200, 200).Alpha);
+        var edge = Enumerable.Range(0, 400 * 400).Select(index => bitmap.GetPixel(index % 400, index / 400))
+            .Where(color => color.Alpha is >= 32 and < 255).ToList();
+        Assert.True(edge.Count > 100, $"El borde suavizado tiene {edge.Count} píxeles.");
+        // El borde tiene que ser del color del logo, sin nada del blanco que lo rodeaba.
+        var logo = bitmap.GetPixel(200, 200);
+        var light = edge.Where(color => Math.Abs(color.Red - logo.Red) > 15 || Math.Abs(color.Green - logo.Green) > 15
+            || Math.Abs(color.Blue - logo.Blue) > 15).ToList();
+        Assert.True(light.Count == 0, $"{light.Count} de {edge.Count} píxeles del borde no son del color del logo, {logo}, como {light.FirstOrDefault()}.");
+    }
+
+    [Fact]
+    public async Task Sanitizing_a_png_drops_what_was_erased_but_is_still_hidden_under_the_transparency()
+    {
+        var store = Store();
+        var intake = Intake(store, Guid.CreateVersion7());
+        var visible = new SKColor(220, 40, 30, 255);
+        var erased = new SKColor(12, 34, 56, 0);
+        using var drawing = new SKBitmap(new SKImageInfo(40, 20, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+        for (var y = 0; y < drawing.Height; y++)
+            for (var x = 0; x < drawing.Width; x++) drawing.SetPixel(x, y, x < 20 ? visible : erased);
+        using var encoded = drawing.Encode(SKEncodedImageFormat.Png, 100);
+        var original = encoded.ToArray();
+        using (var before = DecodeUnpremul(original)) Assert.Equal(erased, before.GetPixel(30, 10));
+
+        using var input = new MemoryStream(original);
+        var result = await intake.IntakeAsync(SanitizedUse, input, new DeclaredFile("borrado.png", FileMediaTypes.Png), 1024 * 1024, Ct);
+        var file = Assert.IsType<VerifiedFile>(result.File);
+        using var bitmap = DecodeUnpremul(await ReadStoredBytesAsync(store, file.StorageKey));
+        Assert.Equal(visible, bitmap.GetPixel(10, 10));
+        Assert.Equal(new SKColor(0, 0, 0, 0), bitmap.GetPixel(30, 10));
+    }
+
+    [Fact]
     public async Task Sanitizing_converts_non_srgb_colors_to_srgb_before_stripping_the_profile()
     {
         var store = Store();
@@ -801,6 +847,29 @@ public sealed class FileIntakeTests : IDisposable
         }
         using var data = bitmap.Encode(SKEncodedImageFormat.Webp, 80);
         return data.ToArray();
+    }
+
+    // 24 bits, con el blanco anotado como transparente y un gamma que obliga a convertir los colores.
+    private static byte[] ColorKeyedLogoPng(int side)
+    {
+        byte[] gamma = [0, 0, 0xd9, 0x04]; // 1/1,8, el de las Mac viejas
+        byte[] white = [0, 255, 0, 255, 0, 255];
+        return PngTestFactory.Create(side, side, bitDepth: 8, colorType: 2, interlaced: false, pixels =>
+        {
+            var center = side / 2;
+            var radius = side * 9L / 20;
+            var row = new byte[1 + side * 3];
+            for (var y = 0; y < side; y++)
+            {
+                for (var x = 0; x < side; x++)
+                {
+                    var inside = (x - center) * (long)(x - center) + (y - center) * (long)(y - center) < radius * radius;
+                    ReadOnlySpan<byte> color = inside ? [180, 20, 40] : [255, 255, 255];
+                    color.CopyTo(row.AsSpan(1 + x * 3));
+                }
+                pixels.Write(row);
+            }
+        }, ("gAMA", gamma), ("tRNS", white));
     }
 
     private sealed class FileUse : IFileUseContributor

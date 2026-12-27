@@ -83,20 +83,19 @@ internal static class FileImageSanitizer
 
             var opaque = output.Format == SKEncodedImageFormat.Jpeg || codec.Info.AlphaType == SKAlphaType.Opaque;
             var needsTransform = origin != SKEncodedOrigin.TopLeft || targetWidth != orientedWidth || targetHeight != orientedHeight;
-            var alphaType = opaque ? SKAlphaType.Opaque : needsTransform ? SKAlphaType.Premul : SKAlphaType.Unpremul;
             var (decodeWidth, decodeHeight) = DecodeDimensions(codec, drawWidth, drawHeight);
 
             ct.ThrowIfCancellationRequested();
             using var srgb = SKColorSpace.CreateSrgb();
-            var decodeInfo = new SKImageInfo(decodeWidth, decodeHeight, SKImageInfo.PlatformColorType, alphaType, srgb);
-            using var decoded = new SKBitmap(decodeInfo);
-            if (codec.GetPixels(decodeInfo, decoded.GetPixels()) != SKCodecResult.Success) return null;
+            using var decoded = new SKBitmap(new SKImageInfo(decodeWidth, decodeHeight, SKImageInfo.PlatformColorType,
+                opaque ? SKAlphaType.Opaque : SKAlphaType.Premul, srgb));
+            if (!Decode(codec, decoded)) return null;
 
             if (!needsTransform)
                 return Encode(decoded, output.Format, output.MediaType, writer, ct);
 
             ct.ThrowIfCancellationRequested();
-            using var transformed = Transform(decoded, targetWidth, targetHeight, drawWidth, drawHeight, origin, opaque, alphaType, srgb);
+            using var transformed = Transform(decoded, targetWidth, targetHeight, drawWidth, drawHeight, origin);
             // Liberar la imagen decodificada antes de codificar evita mantener ambos buffers al mismo tiempo.
             decoded.Dispose();
             return Encode(transformed, output.Format, output.MediaType, writer, ct);
@@ -143,25 +142,35 @@ internal static class FileImageSanitizer
         return scaled.Width >= drawWidth && scaled.Height >= drawHeight ? (scaled.Width, scaled.Height) : (width, height);
     }
 
+    // Si un PNG anota un color como transparente (tRNS) y hay que convertir los demás, Skia deja ese color debajo de lo transparente y al
+    // achicar asoma como un borde claro. Por eso primero se decodifica tal cual y después se aplica la transparencia, en el mismo búfer.
+    // Así tampoco se guarda lo que alguien borró con goma, que sigue escondido ahí abajo.
+    private static bool Decode(SKCodec codec, SKBitmap target)
+    {
+        if (target.AlphaType == SKAlphaType.Opaque)
+            return codec.GetPixels(target.Info, target.GetPixels()) == SKCodecResult.Success;
+
+        using var raw = new SKPixmap(target.Info.WithAlphaType(SKAlphaType.Unpremul), target.GetPixels(), target.RowBytes);
+        return codec.GetPixels(raw.Info, raw.GetPixels()) == SKCodecResult.Success
+            && raw.ReadPixels(target.Info, target.GetPixels(), target.RowBytes);
+    }
+
     private static SKBitmap Transform(
         SKBitmap source,
         int targetWidth,
         int targetHeight,
         int drawWidth,
         int drawHeight,
-        SKEncodedOrigin origin,
-        bool opaque,
-        SKAlphaType alphaType,
-        SKColorSpace srgb)
+        SKEncodedOrigin origin)
     {
-        var targetInfo = new SKImageInfo(targetWidth, targetHeight, SKImageInfo.PlatformColorType, alphaType, srgb);
-        var target = new SKBitmap(targetInfo);
+        var target = new SKBitmap(source.Info.WithSize(targetWidth, targetHeight));
         try
         {
             using var canvas = new SKCanvas(target);
-            canvas.Clear(opaque ? SKColors.White : SKColors.Transparent);
+            canvas.Clear(source.AlphaType == SKAlphaType.Opaque ? SKColors.White : SKColors.Transparent);
             Orient(canvas, drawWidth, drawHeight, origin);
-            using var image = SKImage.FromPixels(source.PeekPixels());
+            using var pixels = source.PeekPixels();
+            using var image = SKImage.FromPixels(pixels);
             using var paint = new SKPaint { BlendMode = SKBlendMode.Src };
             var sampling = drawWidth < source.Width || drawHeight < source.Height
                 ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
