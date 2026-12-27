@@ -249961,7 +249961,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "time"
           },
           "timeZoneId": {
             "type": "string"

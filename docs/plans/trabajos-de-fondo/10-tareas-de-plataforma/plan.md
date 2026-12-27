@@ -219,4 +219,4 @@ Cada ficha `job-*.md` de esta carpeta tiene su decisión, sus defectos y sus pru
 
 ## Cambios al contrato
 
-Vacía al empezar.
+La lista y la ficha suman `lastExecutionAtUtc` para la fecha que dejó otra versión. La hora diaria usa `HH:mm:ss`. Personas, organizaciones y fallas tienen su propio indicador de tope ([contrato](spec-parte-contrato.md)).

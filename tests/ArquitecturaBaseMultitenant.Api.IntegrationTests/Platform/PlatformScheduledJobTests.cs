@@ -153,6 +153,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
             Assert.NotNull(registered.NextExecution);
             Assert.Equal(registered.NextExecution, job.NextRunAtUtc);
             Assert.Equal(registered.TimeZoneId, job.Schedule.TimeZoneId);
+            if (job.Id == Cleanup) Assert.Equal(new TimeOnly(3, 0), job.Schedule.TimeOfDay);
             Assert.Equal(WorkState.NoData, job.State);
         }
 

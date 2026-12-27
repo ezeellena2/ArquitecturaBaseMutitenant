@@ -133,7 +133,7 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
             {
                 if (hours == "*") return new(JobScheduleKind.Hourly, null, minute, null, zone);
                 if (int.TryParse(hours, NumberStyles.None, CultureInfo.InvariantCulture, out var hour) && hour is >= 0 and <= 23)
-                    return new(JobScheduleKind.Daily, null, null, new TimeOnly(hour, minute).ToString("HH:mm", CultureInfo.InvariantCulture), zone);
+                    return new(JobScheduleKind.Daily, null, null, new TimeOnly(hour, minute), zone);
             }
         }
         return new(JobScheduleKind.Custom, null, null, null, zone);

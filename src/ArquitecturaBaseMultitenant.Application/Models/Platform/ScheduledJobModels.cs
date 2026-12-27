@@ -29,7 +29,7 @@ public enum JobScheduleKind
 }
 
 public sealed record JobScheduleResponse(JobScheduleKind Kind, int? IntervalMinutes, int? MinuteOfHour,
-    string? TimeOfDay, string TimeZoneId);
+    TimeOnly? TimeOfDay, string TimeZoneId);
 
 public sealed record JobFunctionResponse(string Key, string Name);
 

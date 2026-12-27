@@ -11,13 +11,13 @@
   "jobs": [{
     "id": "rate-limit.counter-cleanup", "name": "Limpieza de límites de uso", "purpose": "Borra los contadores que ya no cuentan.",
     "function": { "key": "limits", "name": "Límites de uso" },
-    "schedule": { "kind": "daily", "timeOfDay": "03:35", "timeZoneId": "UTC" },
+    "schedule": { "kind": "daily", "timeOfDay": "03:00:00", "timeZoneId": "UTC" },
     "state": "partial", "needsAttention": true,
     "nextStep": "Nada por ahora. A la próxima vuelve a probar. Si mañana sigue igual, avisale a quien mantiene el servicio.",
-    "lastExecutionAtUtc": "2026-12-26T03:35:00Z",
-    "lastRun": { "number": 481, "startedAtUtc": "2026-12-26T03:35:00Z", "finishedAtUtc": "2026-12-26T03:35:09Z",
+    "lastExecutionAtUtc": "2026-12-26T03:00:00Z",
+    "lastRun": { "number": 481, "startedAtUtc": "2026-12-26T03:00:00Z", "finishedAtUtc": "2026-12-26T03:00:09Z",
       "outcome": "partial", "reason": "scopesFailed", "failedScopes": 1, "affected": 1000, "limitReached": true, "unit": "contadores" },
-    "lastCompletedAtUtc": "2026-12-25T03:35:09Z", "failuresLast30Days": 2, "nextRunAtUtc": "2026-12-27T03:35:00Z",
+    "lastCompletedAtUtc": "2026-12-25T03:00:09Z", "failuresLast30Days": 2, "nextRunAtUtc": "2026-12-27T03:00:00Z",
     "editable": false, "notEditableReason": "Todavía no se puede cambiar desde acá." }] }
 ```
 
