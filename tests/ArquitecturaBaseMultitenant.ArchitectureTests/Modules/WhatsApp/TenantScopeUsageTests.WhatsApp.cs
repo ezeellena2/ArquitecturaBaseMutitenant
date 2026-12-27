@@ -12,6 +12,9 @@ public sealed partial class TenantScopeUsageTests
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.PersonalWhatsAppChatReader");
         // Trabajo 11: la recuperación de Plataforma deja una señal en cada organización, sin transacciones compartidas.
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppWaitingNoticeTriggerService");
+        // Trabajo 11: el canal de correo revisa sin organización. El control de «Chats esperando» entra a la del mensaje, sin transacción
+        // abierta, y solo lee si sigue activa, si WhatsApp está prendido y si esa persona puede atender.
+        declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppWaitingDeliveryPolicy");
         // Trabajo 13: al arrancar, la señal de Plataforma le deja una a cada organización con un retiro de Flows abierto. Entra a una por
         // vez, sin transacción abierta, y solo para guardar esa señal.
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFlowDeprecationTriggerService");
