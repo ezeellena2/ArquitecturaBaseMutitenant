@@ -1,7 +1,9 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -17,6 +19,8 @@ internal sealed class CompanyReadSource(ICompanyService companies, ICompanyMembe
 {
     internal const string Companies = "org_companies";
     internal const string Members = "org_company_members";
+
+    public ResourceManager Texts => CapabilityTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [

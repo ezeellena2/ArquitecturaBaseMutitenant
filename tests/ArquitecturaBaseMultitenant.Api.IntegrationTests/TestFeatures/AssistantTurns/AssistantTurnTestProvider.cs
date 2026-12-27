@@ -37,6 +37,7 @@ internal sealed class AssistantTurnTestProvider
     internal int ToolCallIdSize { get; set; }
     internal ConcurrentQueue<string> ToolResults { get; } = new();
     internal ConcurrentQueue<string> PreloadedScreenContexts { get; } = new();
+    internal ConcurrentQueue<string[]> OfferedTools { get; } = new();
     internal ConcurrentQueue<string> Contexts { get; } = new();
     internal bool FailAfterPartial { get; set; }
     internal bool OmitUsage { get; set; }
@@ -108,6 +109,7 @@ internal sealed class AssistantTurnTestProvider
                 yield break;
             }
             probe.Record(services, title: false);
+            probe.OfferedTools.Enqueue(options?.Tools?.Select(tool => tool.Name).ToArray() ?? []);
             probe.Contexts.Enqueue(string.Join("\n", messages.Select(message => message.Text)));
             foreach (var preloaded in messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>()
                 .Where(result => result.CallId == Application.Modules.Assistant.Services.AssistantScreenContextResolver.PreloadCallId))

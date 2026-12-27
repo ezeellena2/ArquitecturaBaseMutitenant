@@ -1,9 +1,11 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Profile;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -21,6 +23,8 @@ internal sealed class ProfileReadSource(IProfileService profiles, IAccountLoginM
 {
     internal const string Account = "my_account";
     internal const string Organizations = "my_organizations";
+
+    public ResourceManager Texts => CapabilityTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [

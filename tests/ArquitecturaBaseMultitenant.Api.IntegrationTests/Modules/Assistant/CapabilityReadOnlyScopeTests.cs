@@ -339,6 +339,7 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
     private sealed class ProbeSource(IReadCapabilitySource inner, IServiceProvider services, ProbeLog log) : IReadCapabilitySource
     {
         public IReadOnlyList<ReadCapability> Capabilities => inner.Capabilities;
+        public System.Resources.ResourceManager Texts => inner.Texts;
 
         public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
         {

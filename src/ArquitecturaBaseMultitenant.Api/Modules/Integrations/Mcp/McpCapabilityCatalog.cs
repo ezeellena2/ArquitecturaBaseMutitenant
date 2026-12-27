@@ -46,8 +46,9 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
     private async Task AddReadsAsync(List<McpCapability> list, string? toolName, CapabilityInvoker available,
         CapabilityInvoker availableForCompany, CapabilityInvoker liveInvoker, CapabilityInvoker liveCompanyInvoker, CancellationToken ct)
     {
-        foreach (var read in reads.SelectMany(source => source.Capabilities)
-            .Where(read => read.Access is null or Access.Business && read.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)))
+        var culture = CultureInfo.CurrentUICulture;
+        foreach (var (source, read) in reads.SelectMany(source => source.Capabilities.Select(read => (source, read)))
+            .Where(pair => pair.read.Access is null or Access.Business && pair.read.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)))
         {
             var name = Name(read.Key, read.Version);
             if (toolName is not null && toolName != name) continue;
@@ -57,8 +58,8 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 list.Add(new McpCapability(new Tool
                 {
                     Name = name,
-                    Description = McpTexts.Get("Read." + read.Key),
-                    InputSchema = CapabilitySchema.Of(read.Parameters),
+                    Description = CapabilityTexts.ReadDescription(source, read, culture),
+                    InputSchema = CapabilitySchema.ForRead(read, source.Texts, culture),
                 }, needsCompany ? liveCompanyInvoker : liveInvoker, Read: read));
         }
     }

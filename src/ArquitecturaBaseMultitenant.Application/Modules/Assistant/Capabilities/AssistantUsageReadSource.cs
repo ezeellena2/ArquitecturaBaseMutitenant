@@ -1,7 +1,9 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -12,6 +14,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities
 internal sealed class AssistantUsageReadSource(IAssistantUsageService usage) : IReadCapabilitySource
 {
     internal const string Usage = "platform_assistant_usage";
+
+    public ResourceManager Texts => AssistantTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [

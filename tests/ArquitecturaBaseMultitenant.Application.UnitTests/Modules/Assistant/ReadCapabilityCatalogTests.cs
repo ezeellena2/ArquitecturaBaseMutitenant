@@ -83,17 +83,28 @@ public sealed class ReadCapabilityCatalogTests
             Assert.Null(capability.AnyOfPermissions));
     }
 
-    /// <summary>El Asistente arma todas las herramientas de un turno juntas: una sola sin su texto lo deja sin contestar nada.</summary>
+    /// <summary>Cada fuente aporta descripción, tema y ejemplo en ambos idiomas, y Assistant.resx ya no duplica lecturas.</summary>
     [Fact]
     public void Every_read_has_the_text_that_describes_it_to_the_assistant_in_both_languages()
     {
-        var keys = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities)
-            .Select(capability => "Tool." + capability.Key).ToArray();
+        var sources = Registered().Select(descriptor => Instance(descriptor.ImplementationType!)).ToArray();
 
         foreach (var culture in new[] { CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("en") })
         {
-            var texts = AssistantToolTexts.ResourceManager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)!;
-            Assert.All(keys, key => Assert.False(string.IsNullOrWhiteSpace(texts.GetString(key)), $"{key} en «{culture.Name}»"));
+            var assistantSet = AssistantToolTexts.ResourceManager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)!;
+            foreach (var source in sources)
+            {
+                foreach (var capability in source.Capabilities)
+                {
+                    Assert.False(string.IsNullOrWhiteSpace(Application.Resources.CapabilityTexts.ReadDescription(source, capability, culture)),
+                        $"Description de {capability.Key}@{capability.Version} en «{culture.Name}»");
+                    Assert.False(string.IsNullOrWhiteSpace(Application.Resources.CapabilityTexts.ReadSubject(source, capability, culture)),
+                        $"Subject de {capability.Key}@{capability.Version} en «{culture.Name}»");
+                    Assert.False(string.IsNullOrWhiteSpace(Application.Resources.CapabilityTexts.ReadExample(source, capability, culture)),
+                        $"Example de {capability.Key}@{capability.Version} en «{culture.Name}»");
+                    Assert.Null(assistantSet.GetString("Tool." + capability.Key));
+                }
+            }
         }
     }
 

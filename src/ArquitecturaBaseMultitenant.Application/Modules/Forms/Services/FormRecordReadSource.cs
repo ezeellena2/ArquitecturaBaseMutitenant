@@ -1,9 +1,11 @@
+using System.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -38,6 +40,8 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
             CapabilityParameter.Array("values", new("value", "string") { TextLimit = FormsTextLimits.RecordTextValue }, FormLimits.MaxRecordFilterValues),
         ]), FormLimits.MaxRecordFilterConditions),
     ]);
+
+    public ResourceManager Texts => FormsTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [

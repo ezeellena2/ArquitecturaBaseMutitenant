@@ -176,7 +176,8 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
     public Task<Result> RecordToolAsync(Guid id, Guid lease, string key, AssistantToolState state, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnToolState", async () =>
         {
-            var saved = await unitOfWork.ExecuteInTransactionAsync(c => writer.ToolStateAsync(id, lease, key, tools.Label(key), state, c), CommitPolicy.OnSuccess, ct);
+            var saved = await unitOfWork.ExecuteInTransactionAsync(
+                c => writer.ToolStateAsync(id, lease, key, tools.Label(key), tools.LabelText(key), state, c), CommitPolicy.OnSuccess, ct);
             if (saved.IsSuccess) await notifier.NotifyUpdatedAsync(id, ct);
             return saved;
         });

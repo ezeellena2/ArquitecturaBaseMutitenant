@@ -33,4 +33,10 @@
   <data name="Action.roles.edit@1.Field.permissions" xml:space="preserve"><value>Permissions</value></data>
   <data name="Action.roles.remove@1.Name" xml:space="preserve"><value>Deactivate a role</value></data>
   <data name="Action.roles.remove@1.Description" xml:space="preserve"><value>Deactivates a role: it is no longer offered for assignment.</value></data>
+  <data name="Action.users.invite@1.Example" xml:space="preserve"><value>Invite ana@example.com with the Sales role</value></data>
+  <data name="Action.users.edit@1.Example" xml:space="preserve"><value>Add the Sales role to Bruno Diaz</value></data>
+  <data name="Action.users.remove@1.Example" xml:space="preserve"><value>Remove Bruno Diaz from the organization</value></data>
+  <data name="Action.roles.create@1.Example" xml:space="preserve"><value>Create a Sales role that can read users</value></data>
+  <data name="Action.roles.edit@1.Example" xml:space="preserve"><value>Add audit read permission to the Sales role</value></data>
+  <data name="Action.roles.remove@1.Example" xml:space="preserve"><value>Deactivate the Sales role</value></data>
 </root>

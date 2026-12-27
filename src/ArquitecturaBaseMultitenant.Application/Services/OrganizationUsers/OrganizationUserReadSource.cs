@@ -1,7 +1,9 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -23,6 +25,8 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
     /// <summary>Los dos estados de una invitación que se pueden pedir, por su nombre en la herramienta.</summary>
     internal const string PendingInvitation = "Pending";
     internal const string ExpiredInvitation = "Expired";
+
+    public ResourceManager Texts => CapabilityTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [

@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Engagement;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -14,6 +16,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities
 internal sealed class AssistantInteractionReadSource(AssistantInteractionsBuilder interactions) : IReadCapabilitySource
 {
     internal const string Interactions = "my_interactions";
+
+    public ResourceManager Texts => AssistantTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [

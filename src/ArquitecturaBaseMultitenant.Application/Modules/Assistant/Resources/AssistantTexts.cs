@@ -9,7 +9,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 public static class AssistantTexts
 {
     public static ResourceManager ResourceManager { get; } = new("ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources.AssistantTexts", typeof(AssistantTexts).Assembly);
-    public static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
+    public static string Get(string key) => GetIn(key, CultureInfo.CurrentUICulture);
+
+    public static string GetIn(string key, CultureInfo culture) => ResourceManager.GetString(key, culture)
         ?? throw new InvalidOperationException($"Assistant resource {key} is missing.");
 
     /// <summary>Texto en la cultura de un aviso, con la caída de idiomas del catálogo (correos en segundo plano).</summary>

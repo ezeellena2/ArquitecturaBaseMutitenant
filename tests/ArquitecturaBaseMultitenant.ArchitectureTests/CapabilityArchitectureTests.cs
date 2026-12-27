@@ -276,6 +276,7 @@ public sealed partial class CapabilityArchitectureTests
 internal class ProbeRegisteredReadSource : IReadCapabilitySource
 {
     public IReadOnlyList<ReadCapability> Capabilities => [];
+    public System.Resources.ResourceManager Texts => throw new NotSupportedException();
 
     public Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken) =>
         throw new NotSupportedException();

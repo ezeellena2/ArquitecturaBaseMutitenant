@@ -25,13 +25,15 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         IReadOnlySet<string>? offeredAuthoring = null, IReadOnlySet<string>? offeredHomeHandoff = null,
         bool canContinueAuthoring = false, bool handoffAuthoringOnly = false)
     {
-        var tools = handoffAuthoringOnly ? [] : (await catalog.ListAsync(ct)).Select(tool => Declare(tool.Key, tool.DescriptionKey, tool.Schema)).ToList();
+        var culture = Culture();
+        var tools = handoffAuthoringOnly ? [] : (await catalog.ListAsync(ct))
+            .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Key, tool.Description(culture), tool.Schema(culture))).ToList();
         if (offeredHomeHandoff is { Count: > 0 })
         {
             var live = await authoring.HomeOfferedAsync(ct);
             var keys = offeredHomeHandoff.Where(live.Contains).ToHashSet(StringComparer.Ordinal);
             if (keys.Contains(AssistantAuthoringTools.ProposeForm) || keys.Contains(AssistantAuthoringTools.ProposeCatalog))
-                tools.Add(AssistantHomeAuthoringTool.Declare(Culture(), keys, canContinueAuthoring));
+                tools.Add(AssistantHomeAuthoringTool.Declare(culture, keys, canContinueAuthoring));
         }
         if (offersActions) tools.AddRange(AssistantActionTools.Keys.Select(key => Declare(key, "Tool." + key, AssistantActionTools.Schema(key))));
         if (offersReports) tools.Add(Declare(AssistantReportBuilder.ToolKey, "Tool." + AssistantReportBuilder.ToolKey, AssistantReportBuilder.Schema));
@@ -59,7 +61,18 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     }
     internal string Label(string key) => AssistantActionTools.Handles(key) || AssistantAuthoringTools.Handles(key)
         || key == AssistantReportBuilder.ToolKey ? "Tool." + key
-        : catalog.Find(key)?.DescriptionKey ?? throw new InvalidOperationException("The tool is not in the server catalog.");
+        : catalog.Find(key)?.LabelKey ?? throw new InvalidOperationException("The tool is not in the server catalog.");
+
+    internal string LabelText(string key)
+    {
+        var culture = Culture();
+        if (AssistantActionTools.Handles(key) || AssistantAuthoringTools.Handles(key) || key == AssistantReportBuilder.ToolKey)
+            return Resources.AssistantToolTexts.ResourceManager.GetString("Tool." + key, culture)
+                ?? throw new InvalidOperationException("The tool resource is missing.");
+        var tool = catalog.Find(key) ?? throw new InvalidOperationException("The tool is not in the server catalog.");
+        return Resources.AssistantTexts.GetIn("Tool.Checking", culture)
+            .Replace("{0}", tool.Subject(culture), StringComparison.Ordinal);
+    }
 
     internal Task<Result<IReadOnlyList<AssistantAttachmentContent>>> ReadAttachmentsAsync(Guid conversationId,
         IReadOnlyList<Guid> ids, CancellationToken ct) => authoringFiles.ReadAttachmentsAsync(conversationId, ids, ct);

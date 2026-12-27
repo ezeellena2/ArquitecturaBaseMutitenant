@@ -154,4 +154,14 @@
   <data name="Screen.platform.assistant.usage.Name" xml:space="preserve"><value>Assistant usage</value></data>
   <data name="Screen.platform.assistant.usage.Ask.1" xml:space="preserve"><value>What is this month's Assistant usage?</value></data>
   <data name="Screen.platform.assistant.usage.Ask.2" xml:space="preserve"><value>Which organizations used the most queries?</value></data>
+  <data name="Tool.Checking" xml:space="preserve"><value>Checking {0}…</value></data>
+  <data name="Read.my_interactions@1.Description" xml:space="preserve"><value>Lists the caller's recent conversations and interactions with businesses.</value></data>
+  <data name="Read.my_interactions@1.Subject" xml:space="preserve"><value>your messages</value></data>
+  <data name="Read.my_interactions@1.Example" xml:space="preserve"><value>What recent messages did I have with businesses?</value></data>
+  <data name="Read.platform_assistant_usage@1.Description" xml:space="preserve"><value>Reads monthly Assistant usage across Platform, grouped by organization or scope.</value></data>
+  <data name="Read.platform_assistant_usage@1.Subject" xml:space="preserve"><value>Assistant usage</value></data>
+  <data name="Read.platform_assistant_usage@1.Example" xml:space="preserve"><value>What was this month's Assistant usage?</value></data>
+  <data name="Read.help_article@1.Description" xml:space="preserve"><value>Reads product help guides visible for the caller's access, permissions, and enabled modules.</value></data>
+  <data name="Read.help_article@1.Subject" xml:space="preserve"><value>help guides</value></data>
+  <data name="Read.help_article@1.Example" xml:space="preserve"><value>How do I invite a new person?</value></data>
 </root>

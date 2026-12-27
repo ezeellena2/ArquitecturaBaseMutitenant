@@ -5,6 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Report.members@1.Name" xml:space="preserve"><value>Members</value></data>
+  <data name="Report.members@1.Example" xml:space="preserve"><value>Count new members by month this year</value></data>
   <data name="Report.members@1.Column.status" xml:space="preserve"><value>Status</value></data>
   <data name="Report.members@1.Column.joined_at" xml:space="preserve"><value>Joined</value></data>
   <data name="Report.members@1.Column.role" xml:space="preserve"><value>Role</value></data>
@@ -15,6 +16,7 @@
   <data name="Report.members@1.Value.status.Active" xml:space="preserve"><value>Active</value></data>
   <data name="Report.members@1.Value.status.Inactive" xml:space="preserve"><value>Deactivated</value></data>
   <data name="Report.audit_entries@1.Name" xml:space="preserve"><value>Audit log</value></data>
+  <data name="Report.audit_entries@1.Example" xml:space="preserve"><value>Show audit events by action this month</value></data>
   <data name="Report.audit_entries@1.Column.action" xml:space="preserve"><value>Action</value></data>
   <data name="Report.audit_entries@1.Column.entity_type" xml:space="preserve"><value>Record type</value></data>
   <data name="Report.audit_entries@1.Column.actor" xml:space="preserve"><value>Who</value></data>

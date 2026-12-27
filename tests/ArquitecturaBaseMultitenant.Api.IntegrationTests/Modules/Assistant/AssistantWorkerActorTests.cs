@@ -117,7 +117,8 @@ public sealed class AssistantWorkerActorTests
                 Assert.Equal(toolKey, frame.Data.GetProperty("toolKey").GetString());
                 states.Add(frame.Data.GetProperty("state").GetString()!);
                 Assert.False(string.IsNullOrWhiteSpace(frame.Data.GetProperty("labelKey").GetString()));
-                Assert.Equal(new[] { "labelKey", "state", "toolKey", "turnId" },
+                Assert.False(string.IsNullOrWhiteSpace(frame.Data.GetProperty("label").GetString()));
+                Assert.Equal(new[] { "label", "labelKey", "state", "toolKey", "turnId" },
                     frame.Data.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
             }
             if (frame.Event is "done" or "error")

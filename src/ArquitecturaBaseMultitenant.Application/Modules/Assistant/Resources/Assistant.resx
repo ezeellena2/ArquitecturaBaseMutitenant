@@ -22,40 +22,10 @@
   <data name="Link.View" xml:space="preserve"><value>Ver</value></data>
   <data name="Link.ViewOrganization" xml:space="preserve"><value>Ver organización</value></data>
   <data name="Link.ViewAccount" xml:space="preserve"><value>Ver Mi cuenta</value></data>
-  <data name="Tool.org_users" xml:space="preserve"><value>Consultar usuarios</value></data>
-  <data name="Tool.org_find_person" xml:space="preserve"><value>Buscar una persona de la organización</value></data>
-  <data name="Tool.org_role_members" xml:space="preserve"><value>Consultar miembros de un rol</value></data>
-  <data name="Tool.org_companies" xml:space="preserve"><value>Consultar empresas</value></data>
-  <data name="Tool.org_company_members" xml:space="preserve"><value>Consultar miembros de una empresa</value></data>
-  <data name="Tool.org_invitations" xml:space="preserve"><value>Consultar invitaciones</value></data>
-  <data name="Tool.org_audit" xml:space="preserve"><value>Consultar auditoría</value></data>
-  <data name="Tool.org_pending" xml:space="preserve"><value>Consultar pendientes</value></data>
-  <data name="Tool.platform_organizations" xml:space="preserve"><value>Consultar organizaciones</value></data>
-  <data name="Tool.platform_find_organization" xml:space="preserve"><value>Buscar una organización</value></data>
-  <data name="Tool.platform_accounts" xml:space="preserve"><value>Consultar cuentas</value></data>
-  <data name="Tool.platform_recoveries" xml:space="preserve"><value>Consultar recuperaciones pendientes</value></data>
-  <data name="Tool.platform_security" xml:space="preserve"><value>Consultar seguridad</value></data>
-  <data name="Tool.org_roles" xml:space="preserve"><value>Consultar roles</value></data>
-  <data name="Tool.platform_assistant_usage" xml:space="preserve"><value>Consultar uso del asistente</value></data>
-  <data name="Tool.my_account" xml:space="preserve"><value>Consultar mi cuenta</value></data>
-  <data name="Tool.my_organizations" xml:space="preserve"><value>Consultar mis organizaciones</value></data>
-  <data name="Tool.my_interactions" xml:space="preserve"><value>Consultar mis mensajes</value></data>
-  <data name="Tool.help_article" xml:space="preserve"><value>Consultar ayuda</value></data>
   <data name="Tool.assistant_actions" xml:space="preserve"><value>Consultar las acciones</value></data>
   <data name="Tool.read_action" xml:space="preserve"><value>Leer una acción</value></data>
   <data name="Tool.propose_action" xml:space="preserve"><value>Preparar una acción</value></data>
   <data name="Tool.report" xml:space="preserve"><value>Armar un reporte</value></data>
-  <data name="Tool.org_forms" xml:space="preserve"><value>Listar formularios y en qué carpetas está cada uno: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta.</value></data>
-  <data name="Tool.org_form" xml:space="preserve"><value>Consultar la definición de un formulario y sus reglas</value></data>
-  <data name="Tool.org_form_lifecycle" xml:space="preserve"><value>Consultar el ciclo de vida de un formulario</value></data>
-  <data name="Tool.org_form_records_overview" xml:space="preserve"><value>Listar formularios publicados con respuestas</value></data>
-  <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Consultar preguntas y columnas de respuestas</value></data>
-  <data name="Tool.org_form_record_search" xml:space="preserve"><value>Buscar respuestas de un formulario</value></data>
-  <data name="Tool.org_form_record" xml:space="preserve"><value>Consultar una respuesta sellada</value></data>
-  <data name="Tool.org_form_folders" xml:space="preserve"><value>Listar y buscar carpetas de formularios y catálogos. Si varias tienen el mismo nombre, nombrá la que corresponda con su id. rootsOnly es solo para quien administra formularios.</value></data>
-  <data name="Tool.org_form_folder" xml:space="preserve"><value>Consultar una carpeta y cuántas subcarpetas, formularios y catálogos tiene.</value></data>
-  <data name="Tool.org_form_folder_menu" xml:space="preserve"><value>Decir dónde se abre un formulario: con search, en qué carpeta está cada uno que coincide. Sin search, las carpetas del menú o, con folderId, los formularios de una carpeta de primer nivel, de a una página con el total.</value></data>
-  <data name="Tool.org_form_catalogs" xml:space="preserve"><value>Listar catálogos y en qué carpetas está cada uno: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta.</value></data>
   <data name="Tool.read_forms" xml:space="preserve"><value>Leé el nombre y las preguntas de los formularios disponibles, sin respuestas.</value></data>
   <data name="Tool.read_catalogs" xml:space="preserve"><value>Leé los nombres y los campos de los catálogos activos, sin opciones.</value></data>
   <data name="Tool.propose_form" xml:space="preserve"><value>Prepará un borrador de formulario para que la persona lo revise.</value></data>

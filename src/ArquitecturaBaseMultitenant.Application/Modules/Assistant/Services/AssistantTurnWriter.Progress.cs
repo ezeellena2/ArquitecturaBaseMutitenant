@@ -37,13 +37,13 @@ internal sealed partial class AssistantTurnWriter
         await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         return Result.Success();
     }
-    internal async Task<Result> ToolStateAsync(Guid id, Guid lease, string key, string label, AssistantToolState state, CancellationToken ct)
+    internal async Task<Result> ToolStateAsync(Guid id, Guid lease, string key, string labelKey, string? label, AssistantToolState state, CancellationToken ct)
     {
         var loaded = await LoadAsync(id, lease, true, ct);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested) return AssistantErrors.TurnInProgress;
-        Append(turn, "tool", new AssistantToolEventResponse(id, key, state, label));
+        Append(turn, "tool", new AssistantToolEventResponse(id, key, state, labelKey, label));
         await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         return Result.Success();
     }

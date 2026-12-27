@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
@@ -22,8 +24,10 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
     public string Key => capability.Key;
     public Access? Access => capability.Access;
     public IReadOnlyList<string> Permissions => capability.Permissions;
-    public string DescriptionKey => "Tool." + capability.Key;
-    public JsonElement Schema => CapabilitySchema.Of(capability.Parameters);
+    public string LabelKey => "Tool." + capability.Key;
+    public string Description(CultureInfo culture) => CapabilityTexts.ReadDescription(source, capability, culture);
+    public string Subject(CultureInfo culture) => CapabilityTexts.ReadSubject(source, capability, culture);
+    public JsonElement Schema(CultureInfo culture) => CapabilitySchema.ForRead(capability, source.Texts, culture);
 
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => invoker.IsAvailableAsync(capability, cancellationToken);
 

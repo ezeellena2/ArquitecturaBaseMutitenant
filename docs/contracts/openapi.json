@@ -160413,7 +160413,8 @@
               "turnId": "10000000-0000-0000-0000-000000000001",
               "toolKey": "example",
               "state": "running",
-              "labelKey": "example"
+              "labelKey": "example",
+              "label": "example"
             }
           },
           {
@@ -170037,7 +170038,8 @@
               "turnId": "10000000-0000-0000-0000-000000000001",
               "toolKey": "example",
               "state": "running",
-              "labelKey": "example"
+              "labelKey": "example",
+              "label": "example"
             }
           },
           {
@@ -181086,7 +181088,8 @@
               "turnId": "10000000-0000-0000-0000-000000000001",
               "toolKey": "example",
               "state": "running",
-              "labelKey": "example"
+              "labelKey": "example",
+              "label": "example"
             }
           },
           {
@@ -232826,8 +232829,15 @@
           },
           "labelKey": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
-        }
+        },
+        "description": "Evento de progreso de una herramienta en el stream SSE: conserva `LabelKey` por convivencia y manda `Label` ya traducido."
       },
       "AssistantToolState": {
         "enum": [

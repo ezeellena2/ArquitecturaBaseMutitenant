@@ -423,7 +423,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSt
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTechnicalLimits.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTitleEventResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantToolData.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantToolEventResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantToolState.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTurnResultResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTurnRuntime.cs

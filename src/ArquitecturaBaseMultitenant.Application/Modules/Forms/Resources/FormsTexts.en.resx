@@ -535,4 +535,60 @@
   <data name="Screen.platform.forms.templates.pdf.Ask.1" xml:space="preserve"><value>Can organizations edit the PDF after copying the template?</value></data>
   <data name="Screen.platform.forms.settings.Name" xml:space="preserve"><value>Form settings</value></data>
   <data name="Screen.platform.forms.settings.Ask.1" xml:space="preserve"><value>Which global Form limits are set in Platform?</value></data>
+  <data name="Read.org_forms@1.Description" xml:space="preserve"><value>Lists forms with their folders: up to 20 in folders, and folderCount says how many there are. withoutFolder returns the ones without a folder. foldersVersion is the version that forms_folders_assign_v1 asks for.</value></data>
+  <data name="Read.org_forms@1.Subject" xml:space="preserve"><value>forms</value></data>
+  <data name="Read.org_forms@1.Example" xml:space="preserve"><value>Which forms are published today?</value></data>
+  <data name="Read.org_form@1.Description" xml:space="preserve"><value>Reads a form definition, its questions, and its rules by formId.</value></data>
+  <data name="Read.org_form@1.Subject" xml:space="preserve"><value>the form</value></data>
+  <data name="Read.org_form@1.Example" xml:space="preserve"><value>Which questions are in the inspection form?</value></data>
+  <data name="Read.org_form_lifecycle@1.Description" xml:space="preserve"><value>Reads the lifecycle, versions, and open sends of a form by formId.</value></data>
+  <data name="Read.org_form_lifecycle@1.Subject" xml:space="preserve"><value>the form lifecycle</value></data>
+  <data name="Read.org_form_lifecycle@1.Example" xml:space="preserve"><value>Does the order form have any open sends?</value></data>
+  <data name="Read.org_form_records_overview@1.Description" xml:space="preserve"><value>Lists published forms that have responses, with counts and the date of the latest response.</value></data>
+  <data name="Read.org_form_records_overview@1.Subject" xml:space="preserve"><value>form responses</value></data>
+  <data name="Read.org_form_records_overview@1.Example" xml:space="preserve"><value>Which forms received responses this week?</value></data>
+  <data name="Read.org_form_record_columns@1.Description" xml:space="preserve"><value>Reads the questions and columns available to filter responses for a form by formId.</value></data>
+  <data name="Read.org_form_record_columns@1.Subject" xml:space="preserve"><value>response columns</value></data>
+  <data name="Read.org_form_record_columns@1.Example" xml:space="preserve"><value>Which columns are in this form's response table?</value></data>
+  <data name="Read.org_form_record_search@1.Description" xml:space="preserve"><value>Searches responses to a form by dates, channel, company, or field conditions.</value></data>
+  <data name="Read.org_form_record_search@1.Subject" xml:space="preserve"><value>form responses</value></data>
+  <data name="Read.org_form_record_search@1.Example" xml:space="preserve"><value>How many responses arrived today via WhatsApp?</value></data>
+  <data name="Read.org_form_record@1.Description" xml:space="preserve"><value>Reads a sealed form response by formId and recordId.</value></data>
+  <data name="Read.org_form_record@1.Subject" xml:space="preserve"><value>the response</value></data>
+  <data name="Read.org_form_record@1.Example" xml:space="preserve"><value>Show me the details of response ORD-00012</value></data>
+  <data name="Read.org_form_folders@1.Description" xml:space="preserve"><value>Lists and searches form and catalog folders. scope picks forms or catalogs; rootsOnly is only for people who manage forms.</value></data>
+  <data name="Read.org_form_folders@1.Subject" xml:space="preserve"><value>folders</value></data>
+  <data name="Read.org_form_folders@1.Example" xml:space="preserve"><value>Which form folders exist?</value></data>
+  <data name="Read.org_form_folder@1.Description" xml:space="preserve"><value>Reads a folder by folderId: its version and how many subfolders, forms, and catalogs it has. Read it before editing, moving, or deleting it.</value></data>
+  <data name="Read.org_form_folder@1.Subject" xml:space="preserve"><value>the folder</value></data>
+  <data name="Read.org_form_folder@1.Example" xml:space="preserve"><value>How many forms are inside the Sales folder?</value></data>
+  <data name="Read.org_form_folder_menu@1.Description" xml:space="preserve"><value>Tells where a form is opened. With search, the folder of each matching form, one page at a time. Without search, the menu folders or, with folderId, the forms in a top-level folder.</value></data>
+  <data name="Read.org_form_folder_menu@1.Subject" xml:space="preserve"><value>the forms menu</value></data>
+  <data name="Read.org_form_folder_menu@1.Example" xml:space="preserve"><value>Which folder holds the delivery note form?</value></data>
+  <data name="Read.org_form_catalogs@1.Description" xml:space="preserve"><value>Lists catalogs with their folders: up to 20 in folders, and folderCount says how many there are. withoutFolder returns the ones without a folder. foldersVersion is the version that formcatalogs_folders_assign_v1 asks for.</value></data>
+  <data name="Read.org_form_catalogs@1.Subject" xml:space="preserve"><value>catalogs</value></data>
+  <data name="Read.org_form_catalogs@1.Example" xml:space="preserve"><value>Which active catalogs does the organization have?</value></data>
+  <data name="Report.form_catalogs@1.Example" xml:space="preserve"><value>Count catalogs by source and status</value></data>
+  <data name="Report.form_submissions@1.Example" xml:space="preserve"><value>Count responses by form and month</value></data>
+  <data name="Action.formcatalogs.discard@1.Example" xml:space="preserve"><value>Discard the proposed Suppliers catalog</value></data>
+  <data name="Action.catalogoptions.edit@1.Example" xml:space="preserve"><value>Add the Cordoba option to the Branches catalog</value></data>
+  <data name="Action.formpersondata.create@1.Example" xml:space="preserve"><value>Create a text person data item called Employee ID</value></data>
+  <data name="Action.formpersondata.edit@1.Example" xml:space="preserve"><value>Rename the Employee ID data item to Staff Number</value></data>
+  <data name="Action.formpersondata.values.edit@1.Example" xml:space="preserve"><value>Set Bruno Diaz's Employee ID to 1042</value></data>
+  <data name="Action.forms.deactivate@1.Example" xml:space="preserve"><value>Deactivate the 2025 Survey form</value></data>
+  <data name="Action.forms.remove@1.Example" xml:space="preserve"><value>Delete the Test draft form</value></data>
+  <data name="Action.forms.settings.edit@1.Example" xml:space="preserve"><value>Raise the maximum file size to 10 MB</value></data>
+  <data name="Action.forms.settings.edit@2.Example" xml:space="preserve"><value>Change received document retention to 30 days</value></data>
+  <data name="Action.formrecords.void@1.Example" xml:space="preserve"><value>Void response ORD-00012 because it was duplicated</value></data>
+  <data name="Action.missingforms.dismiss@1.Example" xml:space="preserve"><value>Dismiss the travel expenses missing form topic</value></data>
+  <data name="Action.formdocuments.reopen@1.Example" xml:space="preserve"><value>Reopen the discarded invoice document</value></data>
+  <data name="Action.formdocuments.discard@1.Example" xml:space="preserve"><value>Discard the duplicate document from the inbox</value></data>
+  <data name="Action.formdocuments.record@1.Example" xml:space="preserve"><value>Submit the received document to the expenses form</value></data>
+  <data name="Action.formfolders.create@1.Example" xml:space="preserve"><value>Create an Operations folder for forms</value></data>
+  <data name="Action.formfolders.edit@1.Example" xml:space="preserve"><value>Rename the Operations folder to Logistics</value></data>
+  <data name="Action.formfolders.move@1.Example" xml:space="preserve"><value>Move the Delivery Notes folder inside Logistics</value></data>
+  <data name="Action.formfolders.remove@1.Example" xml:space="preserve"><value>Delete the Old archive folder</value></data>
+  <data name="Action.formfolders.forms.assign@1.Example" xml:space="preserve"><value>Add the Delivery Note form to the Logistics folder</value></data>
+  <data name="Action.forms.folders.assign@1.Example" xml:space="preserve"><value>Assign the Sales and Logistics folders to the Order form</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Example" xml:space="preserve"><value>Assign the Sales folder to the Products catalog</value></data>
 </root>
