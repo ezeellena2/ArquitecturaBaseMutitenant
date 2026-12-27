@@ -1,0 +1,92 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Auditing;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Application.Services.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Results;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Auditing;
+
+/// <summary>
+/// Qué le llega a la IA de la auditoría según a quién nombra la fila: un nombre o un correo se conservan y anotan a la persona; un
+/// teléfono, enmascarado o entero, sale sin nombre, sin el cambio de correo y con el texto de la fila sin persona.
+/// </summary>
+public sealed class OrganizationAuditReadSourceTests
+{
+    private const string Where = "Toda la organización";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_person_who_accepted_an_email_invitation_keeps_the_name_and_is_noted()
+    {
+        var userId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        var row = Row("Invitation", "Updated", "Ana Gómez", "Ana Gómez aceptó la invitación") with
+        {
+            AffectedUserId = userId,
+            AffectedMemberId = memberId,
+        };
+
+        var (item, projection) = await ReadAsync(row);
+
+        Assert.Equal("Ana Gómez", item.GetProperty("affectedDisplayName").GetString());
+        Assert.Equal("Ana Gómez aceptó la invitación", item.GetProperty("actionText").GetString());
+        Assert.Single(item.GetProperty("changes").EnumerateArray());
+        Assert.Contains(userId, projection.SubjectUserIds);
+        Assert.Contains(memberId, projection.SubjectMemberIds);
+    }
+
+    [Theory]
+    [InlineData("Invitation", "Created", "•••• 4521")]
+    [InlineData("Invitation", "Updated", "•••• 4521")]
+    [InlineData("Invitation", "Deleted", "••••")]
+    [InlineData("Member", "Updated", "•••• 4521")]
+    [InlineData("RoleAssignment", "Created", "+5491134567812")]
+    public async Task A_row_that_names_a_phone_reaches_the_model_without_it(string entityType, string action, string name)
+    {
+        var row = Row(entityType, action, name, $"Cambió los roles de {name}") with
+        {
+            AffectedUserId = Guid.NewGuid(),
+            AffectedMemberId = Guid.NewGuid(),
+        };
+
+        var (item, projection) = await ReadAsync(row);
+
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("affectedDisplayName").ValueKind);
+        Assert.Equal(AuditTexts.Summary(Enum.Parse<AuditAction>(action), entityType, null, null, []),
+            item.GetProperty("actionText").GetString());
+        Assert.Empty(item.GetProperty("changes").EnumerateArray());
+        Assert.Empty(projection.Subjects);
+    }
+
+    private static OrganizationAuditEntryResponse Row(string entityType, string action, string affected, string actionText) =>
+        new(Guid.NewGuid(), new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc), action, actionText, entityType, "Invitación",
+            affected, Where, nameof(AuditActorKind.System), "Sistema", null, null,
+            [new OrganizationAuditChangeResponse(AuditTexts.Field("Email"), null, "an•••@example.test")], null);
+
+    private static async Task<(JsonElement Item, CapabilityAssistantProjection Projection)> ReadAsync(OrganizationAuditEntryResponse row)
+    {
+        var source = new OrganizationAuditReadSource(new Audit(row));
+        var result = await source.ExecuteAsync(source.Capabilities.Single(),
+            new CapabilityArguments(JsonSerializer.SerializeToElement(new { })), Ct);
+        var projection = result.Value.AssistantProjection!;
+        var data = JsonSerializer.SerializeToElement(projection.Data, JsonSerializerOptions.Web);
+        return (data.GetProperty("items").EnumerateArray().Single(), projection);
+    }
+
+    private sealed class Audit(OrganizationAuditEntryResponse row) : IOrganizationAuditService
+    {
+        public Task<Result<CursorResult<OrganizationAuditEntryResponse>>> ListAsync(ListOrganizationAuditRequest request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success(new CursorResult<OrganizationAuditEntryResponse>([row], null, false)));
+
+        public Task<Result<IReadOnlyList<OrganizationAuditActorResponse>>> ListActorsAsync(ListOrganizationAuditRequest request,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<Result<PagedResult<OrganizationAuditActorResponse>>> ListActorsPagedAsync(ListOrganizationAuditActorsRequest request,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}

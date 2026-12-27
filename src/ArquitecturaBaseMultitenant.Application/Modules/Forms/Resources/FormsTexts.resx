@@ -535,4 +535,60 @@
   <data name="Screen.platform.forms.templates.pdf.Ask.1" xml:space="preserve"><value>¿Las organizaciones pueden editar el PDF luego de copiar la plantilla?</value></data>
   <data name="Screen.platform.forms.settings.Name" xml:space="preserve"><value>Configuración de Formularios</value></data>
   <data name="Screen.platform.forms.settings.Ask.1" xml:space="preserve"><value>¿Qué topes globales de Formularios se fijan en Plataforma?</value></data>
+  <data name="Read.org_forms@1.Description" xml:space="preserve"><value>Lista formularios con sus carpetas: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta. foldersVersion es la version que pide forms_folders_assign_v1.</value></data>
+  <data name="Read.org_forms@1.Subject" xml:space="preserve"><value>formularios</value></data>
+  <data name="Read.org_forms@1.Example" xml:space="preserve"><value>¿Qué formularios están publicados hoy?</value></data>
+  <data name="Read.org_form@1.Description" xml:space="preserve"><value>Consulta la definición de un formulario, sus preguntas y sus reglas por formId.</value></data>
+  <data name="Read.org_form@1.Subject" xml:space="preserve"><value>el formulario</value></data>
+  <data name="Read.org_form@1.Example" xml:space="preserve"><value>¿Qué preguntas tiene el formulario de relevamiento?</value></data>
+  <data name="Read.org_form_lifecycle@1.Description" xml:space="preserve"><value>Consulta el ciclo de vida, versiones y envíos abiertos de un formulario por formId.</value></data>
+  <data name="Read.org_form_lifecycle@1.Subject" xml:space="preserve"><value>el ciclo de vida del formulario</value></data>
+  <data name="Read.org_form_lifecycle@1.Example" xml:space="preserve"><value>¿Tiene envíos abiertos el formulario de pedido?</value></data>
+  <data name="Read.org_form_records_overview@1.Description" xml:space="preserve"><value>Lista los formularios publicados que tienen respuestas, con totales y fecha de la última respuesta.</value></data>
+  <data name="Read.org_form_records_overview@1.Subject" xml:space="preserve"><value>respuestas de formularios</value></data>
+  <data name="Read.org_form_records_overview@1.Example" xml:space="preserve"><value>¿Qué formularios recibieron respuestas esta semana?</value></data>
+  <data name="Read.org_form_record_columns@1.Description" xml:space="preserve"><value>Consulta las preguntas y columnas disponibles para filtrar respuestas de un formulario por formId.</value></data>
+  <data name="Read.org_form_record_columns@1.Subject" xml:space="preserve"><value>columnas de respuestas</value></data>
+  <data name="Read.org_form_record_columns@1.Example" xml:space="preserve"><value>¿Qué columnas tiene la planilla de respuestas de este formulario?</value></data>
+  <data name="Read.org_form_record_search@1.Description" xml:space="preserve"><value>Busca respuestas de un formulario por fechas, canal, empresa o condiciones.</value></data>
+  <data name="Read.org_form_record_search@1.Subject" xml:space="preserve"><value>respuestas del formulario</value></data>
+  <data name="Read.org_form_record_search@1.Example" xml:space="preserve"><value>¿Cuántas respuestas llegaron hoy por WhatsApp?</value></data>
+  <data name="Read.org_form_record@1.Description" xml:space="preserve"><value>Consulta una respuesta sellada de un formulario por formId y recordId.</value></data>
+  <data name="Read.org_form_record@1.Subject" xml:space="preserve"><value>la respuesta</value></data>
+  <data name="Read.org_form_record@1.Example" xml:space="preserve"><value>Mostrame el detalle de la respuesta PED-00012</value></data>
+  <data name="Read.org_form_folders@1.Description" xml:space="preserve"><value>Lista y busca carpetas de formularios y catálogos. scope elige formularios o catálogos; rootsOnly es solo para quien administra formularios.</value></data>
+  <data name="Read.org_form_folders@1.Subject" xml:space="preserve"><value>carpetas</value></data>
+  <data name="Read.org_form_folders@1.Example" xml:space="preserve"><value>¿Qué carpetas de formularios existen?</value></data>
+  <data name="Read.org_form_folder@1.Description" xml:space="preserve"><value>Consulta una carpeta por folderId: su version y cuántas subcarpetas, formularios y catálogos tiene. Leela antes de editarla, moverla o borrarla.</value></data>
+  <data name="Read.org_form_folder@1.Subject" xml:space="preserve"><value>la carpeta</value></data>
+  <data name="Read.org_form_folder@1.Example" xml:space="preserve"><value>¿Cuántos formularios hay dentro de la carpeta Ventas?</value></data>
+  <data name="Read.org_form_folder_menu@1.Description" xml:space="preserve"><value>Dice dónde se abre un formulario. Con search, en qué carpeta está cada uno que coincide, de a una página. Sin search, las carpetas del menú o, con folderId, los formularios de esa carpeta o subcarpeta.</value></data>
+  <data name="Read.org_form_folder_menu@1.Subject" xml:space="preserve"><value>el menú de formularios</value></data>
+  <data name="Read.org_form_folder_menu@1.Example" xml:space="preserve"><value>¿En qué carpeta está el formulario de remitos?</value></data>
+  <data name="Read.org_form_catalogs@1.Description" xml:space="preserve"><value>Lista catálogos con sus carpetas: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta. foldersVersion es la version que pide formcatalogs_folders_assign_v1.</value></data>
+  <data name="Read.org_form_catalogs@1.Subject" xml:space="preserve"><value>catálogos</value></data>
+  <data name="Read.org_form_catalogs@1.Example" xml:space="preserve"><value>¿Qué catálogos activos tiene la organización?</value></data>
+  <data name="Report.form_catalogs@1.Example" xml:space="preserve"><value>Contame los catálogos por origen y estado</value></data>
+  <data name="Report.form_submissions@1.Example" xml:space="preserve"><value>Contame las respuestas por formulario y mes</value></data>
+  <data name="Action.formcatalogs.discard@1.Example" xml:space="preserve"><value>Descartá el catálogo propuesto Proveedores</value></data>
+  <data name="Action.catalogoptions.edit@1.Example" xml:space="preserve"><value>Sumá la opción Córdoba al catálogo Sucursales</value></data>
+  <data name="Action.formpersondata.create@1.Example" xml:space="preserve"><value>Creá el dato de las personas Legajo de tipo texto</value></data>
+  <data name="Action.formpersondata.edit@1.Example" xml:space="preserve"><value>Cambiá el nombre del dato Legajo a Número de legajo</value></data>
+  <data name="Action.formpersondata.values.edit@1.Example" xml:space="preserve"><value>Cargá el legajo 1042 a Bruno Díaz</value></data>
+  <data name="Action.forms.deactivate@1.Example" xml:space="preserve"><value>Da de baja el formulario Encuesta 2025</value></data>
+  <data name="Action.forms.remove@1.Example" xml:space="preserve"><value>Borrá el borrador de formulario Prueba</value></data>
+  <data name="Action.forms.settings.edit@1.Example" xml:space="preserve"><value>Subí el tamaño máximo por archivo a 10 MB</value></data>
+  <data name="Action.forms.settings.edit@2.Example" xml:space="preserve"><value>Cambiá la retención de documentos recibidos a 30 días</value></data>
+  <data name="Action.formrecords.void@1.Example" xml:space="preserve"><value>Anulá la respuesta PED-00012 por carga duplicada</value></data>
+  <data name="Action.missingforms.dismiss@1.Example" xml:space="preserve"><value>Descartá el pedido de formulario de viáticos</value></data>
+  <data name="Action.formdocuments.reopen@1.Example" xml:space="preserve"><value>Volvé a abrir el documento descartado de factura</value></data>
+  <data name="Action.formdocuments.discard@1.Example" xml:space="preserve"><value>Descartá el documento duplicado de la bandeja</value></data>
+  <data name="Action.formdocuments.record@1.Example" xml:space="preserve"><value>Pasá el documento recibido al formulario de gastos</value></data>
+  <data name="Action.formfolders.create@1.Example" xml:space="preserve"><value>Creá la carpeta Operaciones para formularios</value></data>
+  <data name="Action.formfolders.edit@1.Example" xml:space="preserve"><value>Renombrá la carpeta Operaciones a Logística</value></data>
+  <data name="Action.formfolders.move@1.Example" xml:space="preserve"><value>Mové la carpeta Remitos adentro de Logística</value></data>
+  <data name="Action.formfolders.remove@1.Example" xml:space="preserve"><value>Borrá la carpeta Archivo viejo</value></data>
+  <data name="Action.formfolders.forms.assign@1.Example" xml:space="preserve"><value>Sumá el formulario Remito a la carpeta Logística</value></data>
+  <data name="Action.forms.folders.assign@1.Example" xml:space="preserve"><value>Asigná las carpetas Ventas y Logística al formulario Pedido</value></data>
+  <data name="Action.formcatalogs.folders.assign@1.Example" xml:space="preserve"><value>Asigná la carpeta Ventas al catálogo Productos</value></data>
 </root>

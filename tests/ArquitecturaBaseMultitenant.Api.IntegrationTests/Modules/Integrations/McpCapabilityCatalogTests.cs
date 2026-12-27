@@ -104,6 +104,8 @@ public sealed class McpCapabilityCatalogTests
 
     private sealed class Source : IReadCapabilitySource
     {
+        public System.Resources.ResourceManager Texts { get; } = new StubResourceManager();
+
         public IReadOnlyList<ReadCapability> Capabilities { get; } =
         [
             new("org_users", 1, Access.Business, OrganizationGrant, null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.users" },
@@ -266,5 +268,10 @@ public sealed class McpCapabilityCatalogTests
             throw new NotSupportedException();
         public Task<bool> ExistsTaxIdAsync(string country, string type, string number, Guid? excludedCompanyId,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class StubResourceManager : System.Resources.ResourceManager
+    {
+        public override string GetString(string name, System.Globalization.CultureInfo? culture) => name;
     }
 }

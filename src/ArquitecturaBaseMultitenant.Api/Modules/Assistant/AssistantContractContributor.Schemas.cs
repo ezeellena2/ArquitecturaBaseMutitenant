@@ -99,38 +99,22 @@ internal sealed partial class AssistantContractContributor
         DescribeAgentMaximum(audio, "maxBytes", 1, AssistantTechnicalLimits.MaxAudioBytes);
     }
 
+    private static void DescribeMessageContext(IDictionary<string, IOpenApiSchema> schemas)
+    {
+        if (!schemas.TryGetValue(nameof(AssistantMessageResponse), out var value)
+            || value is not OpenApiSchema { Properties: { } fields }) return;
+        if (fields.TryGetValue("sources", out var sources) && sources is OpenApiSchema sourcesSchema)
+            sourcesSchema.MaxItems = AssistantTechnicalLimits.MaxMessageSources;
+        if (fields.TryGetValue("choices", out var choices) && choices is OpenApiSchema choicesSchema)
+            choicesSchema.MaxItems = AssistantTechnicalLimits.MaxMessageChoices;
+    }
+
     private static void DescribeSchemas(OpenApiDocument document)
     {
         var schemas = document.Components!.Schemas!;
         DescribeAudioRecording(schemas);
-        schemas["AssistantMoney"] = new OpenApiSchema
-        {
-            Type = JsonSchemaType.Object,
-            AdditionalPropertiesAllowed = false,
-            Required = new HashSet<string>(StringComparer.Ordinal) { "amount", "currency" },
-            Properties = new Dictionary<string, IOpenApiSchema>
-            {
-                ["amount"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "decimal" },
-                ["currency"] = new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^[A-Z]{3}$", MinLength = 3, MaxLength = 3 },
-            },
-        };
-        schemas["AssistantInputMoney"] = new OpenApiSchema
-        {
-            Type = JsonSchemaType.Object,
-            AdditionalPropertiesAllowed = false,
-            Required = new HashSet<string>(StringComparer.Ordinal) { "amount", "currency" },
-            Properties = new Dictionary<string, IOpenApiSchema>
-            {
-                ["amount"] = new OpenApiSchema
-                {
-                    Type = JsonSchemaType.Number,
-                    Format = "decimal",
-                    Minimum = "0",
-                    ExclusiveMaximum = Application.Common.Formatting.VersionWireFormatter.FormatCanonicalDecimal(AssistantContractPolicy.MaxAmountExclusive)
-                },
-                ["currency"] = new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^[A-Z]{3}$", MinLength = 3, MaxLength = 3 },
-            },
-        };
+        DescribeMessageContext(schemas);
+        DescribeMoneySchemas(schemas);
         foreach (var (name, schema) in schemas.Where(pair => pair.Key.Contains("Assistant", StringComparison.Ordinal)))
         {
             if (schema is not OpenApiSchema mutable) continue;
@@ -153,7 +137,7 @@ internal sealed partial class AssistantContractContributor
             {
                 "AssistantConversationResponse" => ["activeTurnId"],
                 "AssistantModelPriceResponse" => ["technical", "technicalRevision"],
-                "AssistantStateResponse" => ["monthlyBudgetProgress", "monthlyLimitReached", "monthlyResetAtUtc"],
+                "AssistantStateResponse" => ["monthlyBudgetProgress", "monthlyLimitReached", "monthlyResetAtUtc", "context"],
                 "AssistantUsagePageResponse" => ["budgetProgress", "organizationCount"],
                 "AssistantUsageRowResponse" => ["dailyUsage", "peopleCount", "fundingMode", "budgetProgress"],
                 "AssistantConversationSummaryResponse" => ["available", "hasDeletedAccount"],
@@ -237,5 +221,37 @@ internal sealed partial class AssistantContractContributor
     {
         foreach (var name in new[] { "apiKey", "speechApiKey" })
             if (schema.Properties?.TryGetValue(name, out var value) == true && value is OpenApiSchema secret) secret.WriteOnly = true;
+    }
+
+    private static void DescribeMoneySchemas(IDictionary<string, IOpenApiSchema> schemas)
+    {
+        schemas["AssistantMoney"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            AdditionalPropertiesAllowed = false,
+            Required = new HashSet<string>(StringComparer.Ordinal) { "amount", "currency" },
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["amount"] = new OpenApiSchema { Type = JsonSchemaType.Number, Format = "decimal" },
+                ["currency"] = new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^[A-Z]{3}$", MinLength = 3, MaxLength = 3 },
+            },
+        };
+        schemas["AssistantInputMoney"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            AdditionalPropertiesAllowed = false,
+            Required = new HashSet<string>(StringComparer.Ordinal) { "amount", "currency" },
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["amount"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Number,
+                    Format = "decimal",
+                    Minimum = "0",
+                    ExclusiveMaximum = Application.Common.Formatting.VersionWireFormatter.FormatCanonicalDecimal(AssistantContractPolicy.MaxAmountExclusive),
+                },
+                ["currency"] = new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^[A-Z]{3}$", MinLength = 3, MaxLength = 3 },
+            },
+        };
     }
 }

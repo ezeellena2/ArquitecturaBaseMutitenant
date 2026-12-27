@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Engagement;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -14,6 +16,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities
 internal sealed class AssistantInteractionReadSource(AssistantInteractionsBuilder interactions) : IReadCapabilitySource
 {
     internal const string Interactions = "my_interactions";
+
+    public ResourceManager Texts => AssistantTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
@@ -31,6 +35,14 @@ internal sealed class AssistantInteractionReadSource(AssistantInteractionsBuilde
         ArgumentNullException.ThrowIfNull(arguments);
         if (capability.Key != Interactions) throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not the interactions capability.");
         var result = await interactions.ListAsync(new ListConsumerInteractionsRequest { Page = arguments.Page, PageSize = arguments.PageSize }, cancellationToken);
-        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
+        if (result.IsFailure) return result.Error;
+        var page = result.Value;
+        return CapabilityValue.Of(page, new CapabilityAssistantProjection(new
+        {
+            Items = page.Items.Take(CapabilityLimits.PageRows).ToArray(),
+            page.TotalCount,
+            page.HasNext,
+            Partial = false,
+        }, Array.Empty<CapabilitySubject>()));
     }
 }

@@ -5,10 +5,13 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localizati
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 
+/// <summary>Acceso tipado a los textos localizados del módulo Asistente y su proveedor de mensajes de error.</summary>
 public static class AssistantTexts
 {
     public static ResourceManager ResourceManager { get; } = new("ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources.AssistantTexts", typeof(AssistantTexts).Assembly);
-    public static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
+    public static string Get(string key) => GetIn(key, CultureInfo.CurrentUICulture);
+
+    public static string GetIn(string key, CultureInfo culture) => ResourceManager.GetString(key, culture)
         ?? throw new InvalidOperationException($"Assistant resource {key} is missing.");
 
     /// <summary>Texto en la cultura de un aviso, con la caída de idiomas del catálogo (correos en segundo plano).</summary>
@@ -25,6 +28,7 @@ public static class AssistantTexts
         DisplayFormatter.FormatResource(Get(key, profile), profile, values);
 }
 
+/// <summary>Expone los mensajes de error localizados del módulo Asistente al traductor común de errores.</summary>
 internal sealed class AssistantErrorTextSource : IErrorTextSource
 {
     public string? Find(string code, CultureInfo culture) => AssistantTexts.ResourceManager.GetString(code, culture);

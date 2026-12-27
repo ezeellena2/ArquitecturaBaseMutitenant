@@ -23,6 +23,9 @@ public static class ReportTexts
     /// <summary>Explica cómo identificar las claves por recurso sin incluir el nombre ni valores de los recursos.</summary>
     public static string? DynamicFields(ReportDatasetDefinition dataset, CultureInfo culture) => Find(dataset, "DynamicFields", culture);
 
+    /// <summary>Ejemplo en lenguaje natural para mostrar en «Qué podés pedirme».</summary>
+    public static string? Example(ReportDatasetDefinition dataset, CultureInfo culture) => Find(dataset, "Example", culture);
+
     /// <summary>
     /// El nombre de un reporte: el del dataset y, si agrupa, por qué columnas («Chats de WhatsApp por Equipo y Esperando respuesta»).
     /// </summary>

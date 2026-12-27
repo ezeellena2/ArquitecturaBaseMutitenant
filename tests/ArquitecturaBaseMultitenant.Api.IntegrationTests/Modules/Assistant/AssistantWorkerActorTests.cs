@@ -117,7 +117,8 @@ public sealed class AssistantWorkerActorTests
                 Assert.Equal(toolKey, frame.Data.GetProperty("toolKey").GetString());
                 states.Add(frame.Data.GetProperty("state").GetString()!);
                 Assert.False(string.IsNullOrWhiteSpace(frame.Data.GetProperty("labelKey").GetString()));
-                Assert.Equal(new[] { "labelKey", "state", "toolKey", "turnId" },
+                Assert.False(string.IsNullOrWhiteSpace(frame.Data.GetProperty("label").GetString()));
+                Assert.Equal(new[] { "label", "labelKey", "state", "toolKey", "turnId" },
                     frame.Data.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
             }
             if (frame.Event is "done" or "error")
@@ -214,12 +215,16 @@ public sealed class AssistantWorkerActorTests
         Assert.Equal(2, session.Provider.Calls);
         var data = Assert.Single(session.Provider.ToolResults);
         using var parsed = JsonDocument.Parse(data);
-        var kinds = parsed.RootElement.GetProperty("pending").EnumerateArray()
+        var kinds = parsed.RootElement.GetProperty("data").GetProperty("pending").EnumerateArray()
             .Where(entry => entry.GetProperty("area").GetString() == "whatsapp")
             .Select(entry => entry.GetProperty("kind").GetString())
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(["broadcastPaused", "numberPaymentMissing", "numberReconnectRequired", "numberRestricted"], kinds);
+        // El número es de la organización y no de una persona: se nombra, porque es lo que hay que resolver.
+        Assert.Contains(parsed.RootElement.GetProperty("data").GetProperty("pending").EnumerateArray(),
+            entry => entry.GetProperty("kind").GetString() == "numberPaymentMissing"
+                && entry.GetProperty("subject").GetString() == displayNumber.Value);
     }
 
     /// <summary>

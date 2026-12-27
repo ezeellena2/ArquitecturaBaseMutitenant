@@ -36,8 +36,11 @@ internal sealed class AssistantTurnTestProvider
     internal int ToolCallsPerRound { get; set; } = 1;
     internal int ToolCallIdSize { get; set; }
     internal ConcurrentQueue<string> ToolResults { get; } = new();
+    internal ConcurrentQueue<string> PreloadedScreenContexts { get; } = new();
+    internal ConcurrentQueue<string[]> OfferedTools { get; } = new();
     internal ConcurrentQueue<string> Contexts { get; } = new();
     internal bool FailAfterPartial { get; set; }
+    internal string? ReplyText { get; set; }
     internal bool OmitUsage { get; set; }
     internal const string SensitiveProviderError = "isolated-sensitive-provider-payload";
     internal AssistantTurnTestLogCapture Logs { get; } = new();
@@ -107,7 +110,13 @@ internal sealed class AssistantTurnTestProvider
                 yield break;
             }
             probe.Record(services, title: false);
+            probe.OfferedTools.Enqueue(options?.Tools?.Select(tool => tool.Name).ToArray() ?? []);
             probe.Contexts.Enqueue(string.Join("\n", messages.Select(message => message.Text)));
+            foreach (var preloaded in messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>()
+                .Where(result => result.CallId == Application.Modules.Assistant.Services.AssistantScreenContextResolver.PreloadCallId))
+            {
+                probe.PreloadedScreenContexts.Enqueue(preloaded.Result is string text ? text : JsonSerializer.Serialize(preloaded.Result));
+            }
             if (probe.ToolKey is { } toolKey)
             {
                 // Las listas precargadas (acciones y datasets) son resultados que el turno arma solo, no respuestas a sus llamadas.
@@ -138,11 +147,20 @@ internal sealed class AssistantTurnTestProvider
                 foreach (var result in results)
                     probe.ToolResults.Enqueue(result.Result is string text ? text : JsonSerializer.Serialize(result.Result));
             }
-            yield return new ChatResponseUpdate(ChatRole.Assistant, Prefix);
-            // La primera lectura debe verse antes de liberar al proveedor; no medimos milisegundos.
-            await probe._release.Task.WaitAsync(cancellationToken);
-            if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
-            yield return new ChatResponseUpdate(ChatRole.Assistant, Suffix);
+            if (probe.ReplyText is { } customReply)
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, customReply);
+                await probe._release.Task.WaitAsync(cancellationToken);
+                if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
+            }
+            else
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, Prefix);
+                // La primera lectura debe verse antes de liberar al proveedor; no medimos milisegundos.
+                await probe._release.Task.WaitAsync(cancellationToken);
+                if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
+                yield return new ChatResponseUpdate(ChatRole.Assistant, Suffix);
+            }
             if (probe.OmitUsage)
             {
                 yield return new ChatResponseUpdate { FinishReason = ChatFinishReason.Stop };

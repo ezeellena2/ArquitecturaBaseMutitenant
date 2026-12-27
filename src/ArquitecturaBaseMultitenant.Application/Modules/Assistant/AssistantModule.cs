@@ -135,7 +135,6 @@ public static class AssistantModule
         services.AddScoped<AssistantQuickResponseBuilder>();
         services.AddScoped<IAssistantQuickService, AssistantQuickService>();
         services.AddScoped<Tools.AssistantToolCatalog>();
-        services.AddScoped<Tools.AssistantToolDataBuilder>();
         AddCapabilities(services);
         // ADR 0068 §6 y §7: el registro de las acciones, sus tres herramientas y la lista de calificadas del módulo.
         services.AddSingleton(_ => Actions.AssistantActionQualifications.Load());
@@ -166,6 +165,8 @@ public static class AssistantModule
         services.AddScoped<IReadCapabilitySource, Capabilities.AssistantUsageReadSource>();
         services.AddScoped<IAssistantScreenSource, Capabilities.AssistantScreenSource>();
         services.AddScoped<Capabilities.AssistantScreenCatalog>();
+        services.AddScoped<AssistantScreenContextPolicy>();
+        services.AddScoped<AssistantScreenContextResolver>();
     }
 
     private static void AddSettingsServices(IServiceCollection services)

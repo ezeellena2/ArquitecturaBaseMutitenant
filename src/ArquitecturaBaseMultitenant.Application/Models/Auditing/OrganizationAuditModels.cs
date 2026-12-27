@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -25,7 +26,8 @@ public sealed record ListOrganizationAuditRequest : CursorRequest
 
 public sealed record OrganizationAuditRow(Guid Id, DateTime OccurredAtUtc, AuditAction Action, string EntityType,
     Guid EntityId, Guid? ActorId, AuditActorKind ActorKind, string? ActorDisplayName,
-    string? AffectedDisplayName, string? CompanyName, string Changes, Email? ActorEmail = null);
+    string? AffectedDisplayName, string? CompanyName, string Changes, Email? ActorEmail = null,
+    Guid? AffectedUserId = null, Guid? AffectedMemberId = null);
 
 public sealed record OrganizationAuditChangeResponse(string Field, string? OldValue, string? NewValue);
 
@@ -37,4 +39,13 @@ public sealed record OrganizationAuditActorResponse(Guid? ActorId, string ActorK
 public sealed record OrganizationAuditEntryResponse(Guid Id, DateTime OccurredAtUtc, string Action,
     string ActionText, string EntityType, string EntityText, string? AffectedDisplayName, string WhereText,
     string ActorKind, string ActorText, Guid? ActorId, string? ActorDisplayName,
-    IReadOnlyList<OrganizationAuditChangeResponse> Changes, Email? ActorEmail);
+    IReadOnlyList<OrganizationAuditChangeResponse> Changes, Email? ActorEmail)
+{
+    /// <summary>Referencia interna a la cuenta afectada por el cambio (si aplica), para privacidad de instantáneas.</summary>
+    [JsonIgnore]
+    public Guid? AffectedUserId { get; init; }
+
+    /// <summary>Referencia interna al miembro o invitación afectada por el cambio (si aplica), para privacidad de instantáneas.</summary>
+    [JsonIgnore]
+    public Guid? AffectedMemberId { get; init; }
+}

@@ -102,6 +102,34 @@
       ]
     },
     {
+      "key": "org_assistant_usage",
+      "version": 1,
+      "access": "business",
+      "module": "assistant",
+      "permissions": [
+        "assistant.configure"
+      ],
+      "routes": [
+        "GET api/organization/assistant/usage"
+      ],
+      "screen": "business.assistant.usage",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_audit",
       "version": 1,
       "access": "business",
@@ -139,6 +167,35 @@
         "GET api/companies/paged"
       ],
       "screen": "business.companies",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_company",
+      "version": 1,
+      "access": "business",
+      "permissions": [],
+      "anyOfPermissions": [
+        "companies.read",
+        "company.members.read"
+      ],
+      "routes": [
+        "GET api/companies/{companyId}"
+      ],
+      "screen": "business.companies.detail",
       "exposure": "organization",
       "channels": [
         {
@@ -429,7 +486,7 @@
       "routes": [
         "GET api/organization/forms/{id}/records/columns"
       ],
-      "screen": "business.forms.records.detail",
+      "screen": "business.forms.records",
       "exposure": "organization",
       "channels": [
         {
@@ -457,7 +514,7 @@
       "routes": [
         "POST api/organization/forms/{id}/records/search"
       ],
-      "screen": "business.forms.records.detail",
+      "screen": "business.forms.records",
       "exposure": "organization",
       "channels": [
         {
@@ -485,7 +542,7 @@
       "routes": [
         "GET api/organization/forms/overview"
       ],
-      "screen": "business.forms.records",
+      "screen": "business.forms",
       "exposure": "organization",
       "channels": [
         {
@@ -639,6 +696,33 @@
       ]
     },
     {
+      "key": "org_user",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "users.read"
+      ],
+      "routes": [
+        "GET api/users/{memberId}"
+      ],
+      "screen": "business.users.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_users",
       "version": 1,
       "access": "business",
@@ -662,6 +746,35 @@
         {
           "channel": "mcp",
           "on": true
+        }
+      ]
+    },
+    {
+      "key": "platform_account",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.accounts.read"
+      ],
+      "routes": [
+        "GET api/platform/accounts/{id}"
+      ],
+      "screen": "platform.accounts.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
         }
       ]
     },
@@ -734,6 +847,35 @@
         "GET api/platform/tenants/paged"
       ],
       "screen": "platform.organizations",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_organization",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "routes": [
+        "GET api/platform/tenants/{id}"
+      ],
+      "screen": "platform.organizations.detail",
       "exposure": "platform",
       "channels": [
         {
@@ -909,7 +1051,7 @@
       "routes": [
         "GET api/organization/forms/{id}/records/columns"
       ],
-      "screen": "business.forms.records",
+      "screen": "business.forms",
       "exposure": "organization",
       "channels": [
         {

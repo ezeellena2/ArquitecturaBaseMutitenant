@@ -102,6 +102,12 @@ Lista personas de la organización, con `users.read`. `page` y `pageSize` son ob
 
 Llamada `{"name":"org_users_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
 
+### `org_user_v1`
+
+Consulta la ficha de una persona de la organización por `memberId`, con `users.read`.
+
+Llamada `{"name":"org_user_v1","arguments":{"memberId":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"value":{"memberId":"00000000-0000-4000-8000-000000000001","displayName":"Bruno Díaz"}}`.
+
 ### `org_find_person_v1`
 
 Busca personas de la organización por `search`, con `users.read`. También indica `page` y `pageSize`.
@@ -126,6 +132,12 @@ Lista empresas con `companies.read`. Recibe `page` y `pageSize`, con `status` o 
 
 Llamada `{"name":"org_companies_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
 
+### `org_company_v1`
+
+Consulta la ficha de una empresa por `companyId`, con `companies.read` o `company.members.read` sobre esa empresa.
+
+Llamada `{"name":"org_company_v1","arguments":{"companyId":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","name":"Delta Norte S.A."}}`.
+
 ### `org_company_members_v1`
 
 Lista las personas de la empresa indicada en `companyId`, con `company.members.read` para esa empresa. Recibe `page` y `pageSize`, con `status` opcional.
@@ -146,9 +158,15 @@ Llamada `{"name":"org_role_members_v1","arguments":{"roleId":"00000000-0000-4000
 
 ### `org_audit_v1`
 
-Lee las entradas de auditoría, con `audit.read`. Recibe `cursor`, `fromUtc` y `toUtc` opcionales.
+Lee las entradas de auditoría, con `audit.read`. Recibe `cursor`, `fromUtc`, `toUtc`, `category`, `actorId`, `actorKind` y `search` opcionales.
 
 Llamada `{"name":"org_audit_v1","arguments":{"fromUtc":"2026-12-01T00:00:00Z"}}`. Respuesta `{"value":{"items":[],"nextCursor":null,"hasMore":false}}`.
+
+### `org_assistant_usage_v1`
+
+Consulta el consumo mensual del Asistente de la organización, con `assistant.configure` y el módulo `assistant` habilitado. Recibe `month` (`AAAA-MM`), `page` y `pageSize`, con `groupBy` opcional.
+
+Llamada `{"name":"org_assistant_usage_v1","arguments":{"month":"2026-12","page":1,"pageSize":10}}`. Respuesta `{"value":{"month":"2026-12","totalQueries":0}}`.
 
 ### `members_v1`
 
@@ -342,7 +360,7 @@ Llamada `{"name":"org_form_folder_v1","arguments":{"folderId":"00000000-0000-400
 
 ### `org_form_folder_menu_v1`
 
-Dice dónde se abre un formulario, con cualquiera de `forms.manage`, `forms.read`, `formrecords.read`, `formrecords.create` o `formapprovals.decide`. Con `search` devuelve una fila por cada carpeta donde está un formulario activo que coincide, de a una página (`page` y `pageSize`), y `folderId` limita la búsqueda a una carpeta raíz. Sin `search` devuelve las carpetas raíz que la credencial puede ver o, con `folderId`, el panel de una con sus formularios y subcarpetas.
+Dice dónde se abre un formulario, con cualquiera de `forms.manage`, `forms.read`, `formrecords.read`, `formrecords.create` o `formapprovals.decide`. Con `search` devuelve una fila por cada carpeta donde está un formulario activo que coincide, de a una página (`page` y `pageSize`), y `folderId` limita la búsqueda a una carpeta raíz. Sin `search` devuelve las carpetas raíz que la credencial puede ver o, con `folderId`, el panel de esa carpeta con sus formularios y subcarpetas; el de una subcarpeta trae solo sus formularios.
 
 Llamada `{"name":"org_form_folder_menu_v1","arguments":{"search":"Remito"}}`. Respuesta `{"value":{"items":[{"formId":"00000000-0000-4000-8000-000000000010","formName":"Remito","folderId":"00000000-0000-4000-8000-000000000002","folderName":"Despacho","parentFolderId":"00000000-0000-4000-8000-000000000001","parentFolderName":"Operaciones","openTarget":"Entry","canAddRecord":true}],"totalCount":1,"page":1,"pageSize":20}}`.
 

@@ -22,6 +22,7 @@ internal sealed class OrganizationUserScreenSource : IAssistantScreenSource
         new("business.users.detail", Access.Business, "/org/usuarios/{id}")
         {
             Permissions = [Permissions.Users.Read],
+            Record = new("user", OrganizationUserReadSource.User, 1, "memberId"),
             HelpTopics = ["business.users"],
         },
     ];

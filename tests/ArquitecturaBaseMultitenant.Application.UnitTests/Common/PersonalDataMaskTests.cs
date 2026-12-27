@@ -98,4 +98,16 @@ public sealed class PersonalDataMaskTests
         // Google se muestra por su correo de contacto; el subject nunca sale.
         Assert.Equal(masked, PersonalDataMask.LoginMethod(type, value, contactEmail));
     }
+
+    [Theory]
+    [InlineData("•••• 4521", true)]
+    [InlineData("••••", true)]
+    [InlineData("Ana Gómez", false)]
+    [InlineData("an•••@example.test", false)]
+    [InlineData("•••• Ventas", false)]
+    [InlineData("", false)]
+    public void Only_the_phone_mask_is_recognized_as_a_masked_phone(string value, bool expected)
+    {
+        Assert.Equal(expected, PersonalDataMask.IsMaskedPhone(value));
+    }
 }

@@ -66,7 +66,7 @@ public sealed class AssistantAccessPolicyTests
             new("off", 1, Access.Business, [], null, [], () => false) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
         ];
         var source = Stub.Of<IReadCapabilitySource>(new() { ["get_Capabilities"] = _ => capabilities });
-        var catalog = new AssistantToolCatalog([source], invoker, null!);
+        var catalog = new AssistantToolCatalog([source], invoker);
 
         Assert.Equal(["any", "role", "company"], (await catalog.ListAsync(Ct)).Select(tool => tool.Key));
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
@@ -377,7 +377,7 @@ public sealed class AssistantAccessPolicyTests
         }
         var port = Stub.Of<IStructuredAuthoring>(new() { ["ReadAsync"] = _ => ReadAsync() });
         var tools = new AssistantAuthoringTools(new WithAuthoringPort(port), Policy(permissions));
-        var builder = new AssistantTurnToolBuilder(null!, null!, null!, null!, null!, tools, null!);
+        var builder = new AssistantTurnToolBuilder(null!, null!, null!, null!, null!, tools, null!, new Application.Modules.Assistant.Capabilities.AssistantScreenCatalog([]));
         var keys = new HashSet<string>(StringComparer.Ordinal) { AssistantAuthoringTools.ReadCatalogs, AssistantAuthoringTools.ProposeForm };
         var request = new AssistantMessageResponse(Guid.NewGuid(), AssistantMessageRole.User, "Armá un formulario",
             AssistantMessageStatus.Complete, new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc), 1, [], [], null);

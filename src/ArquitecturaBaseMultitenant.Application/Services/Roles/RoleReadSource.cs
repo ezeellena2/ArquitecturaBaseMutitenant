@@ -1,9 +1,12 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -18,6 +21,8 @@ internal sealed class RoleReadSource(IRoleService roles, IOrganizationUserServic
 {
     internal const string Roles = "org_roles";
     internal const string Members = "org_role_members";
+
+    public ResourceManager Texts => CapabilityTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
@@ -64,7 +69,8 @@ internal sealed class RoleReadSource(IRoleService roles, IOrganizationUserServic
             var page = await roles.ListForCompanyAsync(company, new ListRolesRequest { Page = 1, PageSize = CapabilityLimits.PageRows }, ct);
             if (page.IsFailure) return page.Error;
         }
-        return CapabilityValue.Of(new PagedResult<RoleResponse>([result.Value], 1, 1, 1));
+        var single = new PagedResult<RoleResponse>([result.Value], 1, 1, 1);
+        return CapabilityValue.Of(single, ProjectRoles(single));
     }
 
     private async Task<Result<CapabilityData>> ListAsync(CapabilityArguments arguments, CancellationToken ct)
@@ -72,7 +78,7 @@ internal sealed class RoleReadSource(IRoleService roles, IOrganizationUserServic
         var request = new ListRolesRequest { CompanyId = arguments.Id("companyId"), Page = arguments.Page, PageSize = arguments.PageSize };
         var result = arguments.Id("companyId") is { } companyId
             ? await roles.ListForCompanyAsync(companyId, request, ct) : await roles.ListAsync(request, ct);
-        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
+        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value, ProjectRoles(result.Value));
     }
 
     private async Task<Result<CapabilityData>> MembersAsync(CapabilityArguments arguments, CancellationToken ct)
@@ -81,6 +87,22 @@ internal sealed class RoleReadSource(IRoleService roles, IOrganizationUserServic
         var role = await roles.GetAsync(roleId, ct);
         if (role.IsFailure) return role.Error;
         var result = await users.ListAsync(new ListOrganizationUsersRequest { RoleId = roleId, Page = arguments.Page, PageSize = arguments.PageSize }, ct);
-        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
+        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value, OrganizationUserReadSource.ProjectUsers(result.Value));
     }
+
+    private static CapabilityAssistantProjection ProjectRoles(PagedResult<RoleResponse> page) =>
+        new(new
+        {
+            Items = page.Items.Take(CapabilityLimits.PageRows).Select(role => new
+            {
+                role.Id,
+                role.Name,
+                Scope = role.Scope.ToString(),
+                role.CompanyId,
+                role.Permissions,
+            }).ToArray(),
+            page.TotalCount,
+            page.HasNext,
+            Partial = false,
+        }, Array.Empty<CapabilitySubject>());
 }

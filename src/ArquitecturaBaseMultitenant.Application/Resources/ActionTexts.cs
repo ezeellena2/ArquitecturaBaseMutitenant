@@ -17,6 +17,8 @@ public static class ActionTexts
 
     public static string DescriptionKey(AssistantActionDefinition action) => $"Action.{action.Key}.Description";
 
+    public static string ExampleKey(AssistantActionDefinition action) => $"Action.{action.Key}.Example";
+
     public static string FieldKey(AssistantActionDefinition action, string field) => $"Action.{action.Key}.Field.{field}";
 
     /// <summary>Una opción fija de un campo, como los alcances de un rol: <c>Action.&lt;id&gt;@&lt;versión&gt;.Field.&lt;campo&gt;.&lt;opción&gt;</c>.</summary>

@@ -22,6 +22,7 @@ internal sealed class PlatformScreenSource : IAssistantScreenSource
         new("platform.organizations.detail", Access.Platform, "/plataforma/organizaciones/{id}")
         {
             Permissions = [PlatformPermissions.Tenants.Read],
+            Record = new("organization", PlatformOrganizationReadSource.Organization, 1, "organizationId"),
             HelpTopics = ["platform.organizations"],
         },
         new("platform.accounts", Access.Platform, "/plataforma/cuentas")
@@ -32,6 +33,7 @@ internal sealed class PlatformScreenSource : IAssistantScreenSource
         new("platform.accounts.detail", Access.Platform, "/plataforma/cuentas/{id}")
         {
             Permissions = [PlatformPermissions.Accounts.Read],
+            Record = new("account", PlatformAccountReadSource.Account, 1, "accountId"),
             HelpTopics = ["platform.accounts"],
         },
         new("platform.recoveries", Access.Platform, "/plataforma/recuperaciones")

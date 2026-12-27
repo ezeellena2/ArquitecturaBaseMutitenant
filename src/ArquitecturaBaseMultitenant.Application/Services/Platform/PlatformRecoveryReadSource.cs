@@ -1,7 +1,9 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -13,6 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 internal sealed class PlatformRecoveryReadSource(IPlatformRecoveryService recoveries) : IReadCapabilitySource
 {
     internal const string Recoveries = "platform_recoveries";
+
+    public ResourceManager Texts => CapabilityTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
@@ -36,6 +40,29 @@ internal sealed class PlatformRecoveryReadSource(IPlatformRecoveryService recove
             Page = arguments.Page,
             PageSize = arguments.PageSize,
         }, cancellationToken);
-        return result.IsFailure ? result.Error : CapabilityValue.Of(result.Value);
+        if (result.IsFailure) return result.Error;
+        var page = result.Value;
+        var rows = page.Items.Take(CapabilityLimits.PageRows).ToArray();
+        var subjects = rows
+            .Where(row => row.AccountId is { } id && id != Guid.Empty)
+            .Select(row => CapabilitySubject.Account(row.AccountId!.Value, row.AccountName))
+            .ToArray();
+        return CapabilityValue.Of(page, new CapabilityAssistantProjection(new
+        {
+            Items = rows.Select(row => new
+            {
+                row.Id,
+                row.CreatedAtUtc,
+                row.AccountId,
+                row.AccountName,
+                PreviousMethodType = row.PreviousMethodType.ToString(),
+                NewMethodType = row.NewMethodType.ToString(),
+                Status = row.Status.ToString(),
+                row.DecidedAtUtc,
+            }).ToArray(),
+            page.TotalCount,
+            page.HasNext,
+            Partial = false,
+        }, subjects));
     }
 }

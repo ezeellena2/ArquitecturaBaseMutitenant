@@ -58,6 +58,72 @@ public sealed partial class CapabilityDeclarationTests
     }
 
     [Fact]
+    public void Every_read_dataset_and_action_has_bilingual_area_texts_and_no_central_read_duplicates()
+    {
+        var violations = new List<string>();
+        var cultures = new[] { SpanishCulture, EnglishCulture };
+        var assistantResx = Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Application",
+            "Modules", "Assistant", "Resources", "Assistant.resx");
+        var mcpResx = Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Api",
+            "Modules", "Integrations", "Mcp", "McpTexts.resx");
+        var assistantXml = File.Exists(assistantResx) ? File.ReadAllText(assistantResx) : string.Empty;
+        var mcpXml = File.Exists(mcpResx) ? File.ReadAllText(mcpResx) : string.Empty;
+
+        foreach (var source in CreateSources<IReadCapabilitySource>(ApplicationAssembly))
+        {
+            foreach (var read in source.Capabilities)
+            {
+                var id = $"{read.Key}@{read.Version}";
+                foreach (var culture in cultures)
+                {
+                    var lang = string.IsNullOrEmpty(culture.Name) ? "es" : culture.Name;
+                    foreach (var suffix in new[] { "Description", "Subject", "Example" })
+                    {
+                        var key = $"Read.{id}.{suffix}";
+                        if (string.IsNullOrWhiteSpace(source.Texts.GetString(key, culture)))
+                            violations.Add($"{id}: falta la clave '{key}' ({lang}) en {source.GetType().Name}.Texts.");
+                    }
+                }
+                if (assistantXml.Contains($"name=\"Tool.{read.Key}\"", StringComparison.Ordinal))
+                    violations.Add($"{id}: Assistant.resx todavía conserva Tool.{read.Key}.");
+                if (mcpXml.Contains($"name=\"Read.{read.Key}\"", StringComparison.Ordinal))
+                    violations.Add($"{id}: McpTexts.resx todavía conserva Read.{read.Key}.");
+            }
+        }
+
+        foreach (var dataset in DeclaredDatasets())
+        {
+            foreach (var culture in cultures)
+            {
+                var lang = string.IsNullOrEmpty(culture.Name) ? "es" : culture.Name;
+                if (string.IsNullOrWhiteSpace(dataset.Texts.GetString($"Report.{dataset.Id}.Name", culture)))
+                    violations.Add($"Dataset {dataset.Id}: falta Report.{dataset.Id}.Name ({lang}).");
+                if (string.IsNullOrWhiteSpace(dataset.Texts.GetString($"Report.{dataset.Id}.Example", culture)))
+                    violations.Add($"Dataset {dataset.Id}: falta Report.{dataset.Id}.Example ({lang}).");
+            }
+        }
+
+        foreach (var source in CreateSources<IAssistantActionSource>(ApplicationAssembly))
+        {
+            foreach (var action in source.Definitions)
+            {
+                foreach (var culture in cultures)
+                {
+                    var lang = string.IsNullOrEmpty(culture.Name) ? "es" : culture.Name;
+                    foreach (var suffix in new[] { "Name", "Description", "Example" })
+                    {
+                        var key = $"Action.{action.Key}.{suffix}";
+                        if (string.IsNullOrWhiteSpace(source.Texts.GetString(key, culture)))
+                            violations.Add($"Acción {action.Key}: falta '{key}' ({lang}) en {source.GetType().Name}.Texts.");
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void Detector_rejects_bad_read_dataset_and_action_declarations()
     {
         var badPersonal = new ReadCapability("my_secrets", 1, Access.Consumer, [], null, [])
@@ -179,7 +245,8 @@ public sealed partial class CapabilityDeclarationTests
                 yield return $"{key}: una lectura platform_* debe usar exposición de Plataforma";
         }
 
-        if (read.Permissions.Any(Permissions.CompanyScoped.Contains)
+        if ((read.Permissions.Any(Permissions.CompanyScoped.Contains)
+                || (read.AnyOfPermissions?.Any(Permissions.CompanyScoped.Contains) ?? false))
             && !read.Parameters.Any(p => p is { Name: "companyId", Type: "uuid", Required: true }))
         {
             yield return $"{key}: una lectura con permiso company.* exige parámetro obligatorio companyId (uuid)";
@@ -276,8 +343,7 @@ public sealed partial class CapabilityDeclarationTests
 
             foreach (var attr in Declared<HasCompanyPermissionAttribute>(route))
             {
-                var ok = Covers(effectivePermissions, effectiveAnyOf, attr.Permission)
-                    || (attr.OrganizationPermission is { } alt && Covers(effectivePermissions, effectiveAnyOf, alt));
+                var ok = CoversAny(effectivePermissions, effectiveAnyOf, attr.Permission, attr.OrganizationPermission);
                 if (!ok)
                     yield return $"{key}: la ruta {declared} exige el permiso de empresa {attr.Permission}";
             }
@@ -291,6 +357,12 @@ public sealed partial class CapabilityDeclarationTests
     private static bool Covers(HashSet<string> effectivePermissions, HashSet<string>[]? effectiveAnyOf, string required) =>
         effectivePermissions.Contains(required)
         || (effectiveAnyOf is { Length: > 0 } && effectiveAnyOf.All(choice => choice.Contains(required)));
+
+    private static bool CoversAny(HashSet<string> effectivePermissions, HashSet<string>[]? effectiveAnyOf, string required, string? alternative) =>
+        effectivePermissions.Contains(required)
+        || (alternative is not null && effectivePermissions.Contains(alternative))
+        || (effectiveAnyOf is { Length: > 0 } && effectiveAnyOf.All(choice =>
+            choice.Contains(required) || (alternative is not null && choice.Contains(alternative))));
 
     private static HashSet<string> EffectiveOf(IEnumerable<string> permissions)
     {

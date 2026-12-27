@@ -1,6 +1,6 @@
 # Conversaciones
 
-**Revisado:** 2026-12-21
+**Revisado:** 2026-12-27
 
 Los adjuntos y la exportación, la retención y las bajas de conversaciones y cuentas, y la privacidad del contexto histórico. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
@@ -47,6 +47,8 @@ flowchart TD
 - **Una cuenta borrada** citada en una conversación (`AssistantConversationPolicy.InspectDeletedSubjectsAsync`): sin guardar, la conversación desaparece y responde 404 `Assistant.Conversation.NotFound`; guardada, queda legible y exportable con `hasDeletedAccount`, de solo lectura, y la exportación reemplaza su nombre por «[Cuenta borrada]».
 - **Los enlaces** de un mensaje (`AssistantLink`) son de una lista cerrada de pantallas; el historial descarta, al leer, los que la persona ya no puede abrir, sin dejar de mostrar la conversación.
 - **La baja de la cuenta** borra también las guardadas y conserva solo la contabilidad agregada, desvinculada de la persona. Vacía además las copias de repetición de otras personas que la citan, también en una organización donde nunca fue miembro.
+- **Privacidad de bajas y revocaciones:** además de `SubjectUserIds`, cada mensaje guarda `SubjectMemberIds` (para invitaciones sin cuenta) y las etiquetas (`SubjectLabelsJson`) que cada área anotó en `CapabilitySubject`. Si se borra una cuenta o se revoca una invitación, una conversación sin guardar responde 404 y una guardada queda marcada con `hasDeletedAccount`, anonimizando los textos anotados al exportar. Al terminar la membresía en una organización (`AssistantMembershipEndParticipant`), las conversaciones de esa persona en la organización se limpian.
+- **Contexto de pantalla:** los mensajes de usuario pueden registrar `ContextJson` (`screen`, `record`, `filtered`, `unsaved`); la exportación muestra la pantalla origen (`Desde …`). Las respuestas guardan `Sources` (enlaces «Ver…») que se filtran al leer según los permisos vigentes.
 
 ## Privacidad del contexto histórico
 

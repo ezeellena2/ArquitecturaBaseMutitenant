@@ -58,7 +58,11 @@ internal sealed class OrganizationAuditEntryBuilder(DisplayFormatter formatter, 
             row.ActorKind == AuditActorKind.User ? row.ActorId : null,
             row.ActorKind == AuditActorKind.User ? row.ActorDisplayName : null,
             await ChangesAsync(row, changes, context, cancellationToken),
-            row.ActorKind == AuditActorKind.User ? row.ActorEmail : null);
+            row.ActorKind == AuditActorKind.User ? row.ActorEmail : null)
+        {
+            AffectedUserId = row.AffectedUserId,
+            AffectedMemberId = row.AffectedMemberId,
+        };
     }
 
     /// <summary>

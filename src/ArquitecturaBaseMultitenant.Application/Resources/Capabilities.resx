@@ -41,7 +41,7 @@
   <data name="Screen.business.roles.Ask.3" xml:space="preserve"><value>¿Cómo creo un rol nuevo?</value></data>
   <data name="Screen.business.roles.new.Name" xml:space="preserve"><value>Nuevo rol</value></data>
   <data name="Screen.business.roles.new.Ask.1" xml:space="preserve"><value>¿Qué permisos conviene darle a un rol de consulta?</value></data>
-  <data name="Screen.business.roles.new.Ask.2" xml:space="preserve"><value>¿Por qué algunos permisos aparecen deshabilitados?</value></data>
+  <data name="Screen.business.roles.new.Ask.2" xml:space="preserve"><value>¿Por qué algunos permisos no se pueden marcar?</value></data>
   <data name="Screen.business.roles.detail.Name" xml:space="preserve"><value>Rol</value></data>
   <data name="Screen.business.roles.detail.Ask.1" xml:space="preserve"><value>¿Quiénes tienen este rol?</value></data>
   <data name="Screen.business.roles.detail.Ask.2" xml:space="preserve"><value>¿Qué permisos tiene este rol?</value></data>
@@ -97,4 +97,67 @@
   <data name="Screen.platform.more.Name" xml:space="preserve"><value>Más</value></data>
   <data name="Screen.platform.more.Ask.1" xml:space="preserve"><value>¿Qué puedo consultar en Plataforma?</value></data>
   <data name="Screen.platform.more.Ask.2" xml:space="preserve"><value>¿Hay organizaciones o recuperaciones pendientes?</value></data>
+  <data name="Read.org_users@1.Description" xml:space="preserve"><value>Lista las personas de la organización con su estado, correo y roles. Filtrá por status si buscás solo activas, invitadas, vencidas o de baja.</value></data>
+  <data name="Read.org_users@1.Subject" xml:space="preserve"><value>usuarios</value></data>
+  <data name="Read.org_users@1.Example" xml:space="preserve"><value>¿Cuántas personas activas hay en la organización?</value></data>
+  <data name="Read.org_user@1.Description" xml:space="preserve"><value>Consulta la ficha de una persona de la organización por su memberId, con su correo, estado, roles y empresas.</value></data>
+  <data name="Read.org_user@1.Subject" xml:space="preserve"><value>ficha de la persona</value></data>
+  <data name="Read.org_user@1.Example" xml:space="preserve"><value>¿Qué roles y empresas tiene esta persona?</value></data>
+  <data name="Read.org_find_person@1.Description" xml:space="preserve"><value>Busca personas de la organización por nombre o correo, devolviendo su identificador, estado y roles.</value></data>
+  <data name="Read.org_find_person@1.Subject" xml:space="preserve"><value>personas de la organización</value></data>
+  <data name="Read.org_find_person@1.Example" xml:space="preserve"><value>¿Qué roles tiene Bruno Díaz?</value></data>
+  <data name="Read.org_invitations@1.Description" xml:space="preserve"><value>Lista invitaciones pendientes o vencidas de la organización, con el correo invitado y su fecha de vencimiento.</value></data>
+  <data name="Read.org_invitations@1.Subject" xml:space="preserve"><value>invitaciones</value></data>
+  <data name="Read.org_invitations@1.Example" xml:space="preserve"><value>¿Qué invitaciones se vencieron?</value></data>
+  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Consulta los puntos pendientes de «Para resolver» de la organización que quien pregunta puede ver.</value></data>
+  <data name="Read.org_pending@1.Subject" xml:space="preserve"><value>pendientes</value></data>
+  <data name="Read.org_pending@1.Example" xml:space="preserve"><value>¿Qué pendientes hay para resolver hoy?</value></data>
+  <data name="Read.org_roles@1.Description" xml:space="preserve"><value>Lista los roles de la organización o de una empresa con sus permisos, o consulta un rol por su roleId.</value></data>
+  <data name="Read.org_roles@1.Subject" xml:space="preserve"><value>roles</value></data>
+  <data name="Read.org_roles@1.Example" xml:space="preserve"><value>¿Qué permisos tiene el rol Vendedores?</value></data>
+  <data name="Read.org_role_members@1.Description" xml:space="preserve"><value>Lista las personas asignadas a un rol específico por su roleId, con su correo y estado.</value></data>
+  <data name="Read.org_role_members@1.Subject" xml:space="preserve"><value>miembros del rol</value></data>
+  <data name="Read.org_role_members@1.Example" xml:space="preserve"><value>¿Quiénes tienen el rol Vendedores?</value></data>
+  <data name="Read.org_companies@1.Description" xml:space="preserve"><value>Lista las empresas de la organización con su estado y cantidad de personas, con filtro por estado o búsqueda.</value></data>
+  <data name="Read.org_companies@1.Subject" xml:space="preserve"><value>empresas</value></data>
+  <data name="Read.org_companies@1.Example" xml:space="preserve"><value>¿Qué empresas activas tiene la organización?</value></data>
+  <data name="Read.org_company@1.Description" xml:space="preserve"><value>Consulta la ficha de una empresa de la organización por su companyId, con su estado, zona horaria y cantidad de personas.</value></data>
+  <data name="Read.org_company@1.Subject" xml:space="preserve"><value>ficha de la empresa</value></data>
+  <data name="Read.org_company@1.Example" xml:space="preserve"><value>¿Cuál es el estado y cuánta gente tiene esta empresa?</value></data>
+  <data name="Read.org_company_members@1.Description" xml:space="preserve"><value>Lista las personas de una empresa específica por su companyId, con su estado, correo y roles en esa empresa.</value></data>
+  <data name="Read.org_company_members@1.Subject" xml:space="preserve"><value>miembros de la empresa</value></data>
+  <data name="Read.org_company_members@1.Example" xml:space="preserve"><value>¿Quiénes trabajan en Delta Norte S.A.?</value></data>
+  <data name="Read.org_audit@1.Description" xml:space="preserve"><value>Lee las entradas de auditoría de la organización, con quién hizo el cambio, qué registro cambió y cuándo ocurrió.</value></data>
+  <data name="Read.org_audit@1.Subject" xml:space="preserve"><value>auditoría</value></data>
+  <data name="Read.org_audit@1.Example" xml:space="preserve"><value>¿Quién cambió los roles esta semana?</value></data>
+  <data name="Read.my_account@1.Description" xml:space="preserve"><value>Muestra el nombre visible y los métodos de ingreso enmascarados de quien pregunta, indicando cuáles sirven hoy para entrar.</value></data>
+  <data name="Read.my_account@1.Subject" xml:space="preserve"><value>tu cuenta</value></data>
+  <data name="Read.my_account@1.Example" xml:space="preserve"><value>¿Con qué métodos puedo entrar a mi cuenta?</value></data>
+  <data name="Read.my_organizations@1.Description" xml:space="preserve"><value>Lista las organizaciones a las que pertenece o fue invitada la persona que pregunta, con su estado y rol.</value></data>
+  <data name="Read.my_organizations@1.Subject" xml:space="preserve"><value>tus organizaciones</value></data>
+  <data name="Read.my_organizations@1.Example" xml:space="preserve"><value>¿En qué organizaciones estoy?</value></data>
+  <data name="Read.platform_organizations@1.Description" xml:space="preserve"><value>Lista las organizaciones registradas en Plataforma, filtrables por estado, con su fecha de alta y estado actual.</value></data>
+  <data name="Read.platform_organizations@1.Subject" xml:space="preserve"><value>organizaciones</value></data>
+  <data name="Read.platform_organizations@1.Example" xml:space="preserve"><value>¿Qué organizaciones esperan aprobación?</value></data>
+  <data name="Read.platform_organization@1.Description" xml:space="preserve"><value>Consulta la ficha de una organización en Plataforma por su organizationId, con su estado, fecha de alta y Dueños.</value></data>
+  <data name="Read.platform_organization@1.Subject" xml:space="preserve"><value>ficha de la organización</value></data>
+  <data name="Read.platform_organization@1.Example" xml:space="preserve"><value>¿Cuál es el estado y quién es el Dueño de esta organización?</value></data>
+  <data name="Read.platform_find_organization@1.Description" xml:space="preserve"><value>Busca organizaciones en Plataforma por nombre o identificador.</value></data>
+  <data name="Read.platform_find_organization@1.Subject" xml:space="preserve"><value>organizaciones</value></data>
+  <data name="Read.platform_find_organization@1.Example" xml:space="preserve"><value>Buscá la organización Grupo Delta</value></data>
+  <data name="Read.platform_accounts@1.Description" xml:space="preserve"><value>Lista cuentas registradas en Plataforma con su estado, filtrables por estado o búsqueda.</value></data>
+  <data name="Read.platform_accounts@1.Subject" xml:space="preserve"><value>cuentas</value></data>
+  <data name="Read.platform_accounts@1.Example" xml:space="preserve"><value>¿Qué cuentas están suspendidas?</value></data>
+  <data name="Read.platform_account@1.Description" xml:space="preserve"><value>Consulta la ficha de una cuenta en Plataforma por su accountId, con su estado, correo principal, organizaciones y permisos si es operador.</value></data>
+  <data name="Read.platform_account@1.Subject" xml:space="preserve"><value>ficha de la cuenta</value></data>
+  <data name="Read.platform_account@1.Example" xml:space="preserve"><value>¿En qué estado está esta cuenta y a qué organizaciones pertenece?</value></data>
+  <data name="Read.platform_recoveries@1.Description" xml:space="preserve"><value>Lista los pedidos de recuperación de cuenta pendientes de resolver en Plataforma.</value></data>
+  <data name="Read.platform_recoveries@1.Subject" xml:space="preserve"><value>recuperaciones pendientes</value></data>
+  <data name="Read.platform_recoveries@1.Example" xml:space="preserve"><value>¿Qué recuperaciones de cuenta están pendientes?</value></data>
+  <data name="Read.platform_security@1.Description" xml:space="preserve"><value>Lee los eventos recientes de seguridad y auditoría de Plataforma.</value></data>
+  <data name="Read.platform_security@1.Subject" xml:space="preserve"><value>seguridad de Plataforma</value></data>
+  <data name="Screen.platform.account.Name" xml:space="preserve"><value>Mi cuenta</value></data>
+  <data name="Screen.platform.account.Ask.1" xml:space="preserve"><value>¿Cómo configuro o renuevo mi segundo factor de autenticación?</value></data>
+  <data name="Screen.platform.account.Ask.2" xml:space="preserve"><value>¿Cómo cierro sesiones abiertas en otros dispositivos?</value></data>
+  <data name="Read.platform_security@1.Example" xml:space="preserve"><value>¿Qué eventos de seguridad hubo hoy en Plataforma?</value></data>
 </root>

@@ -54,6 +54,7 @@ flowchart TD
 | 3 | canal de WhatsApp |
 | 4 | Inicio con audio o autoría, o canal con autoría |
 | 5 | Inicio que puede derivar un pedido a la autoría; se escribe solo con `Assistant:Authoring:HomeHandoffWritesEnabled` |
+| 6 | Inicio o ícono con la pantalla de referencia; se escribe solo con `Assistant:Context:WritesEnabled` |
 
 - **Una conversación ilegible** (un rol o estado que esta versión no conoce) sale `available: false`; leerla, exportarla o escribirle da 409 `Assistant.Conversation.Unavailable`, y se puede borrar.
 - **El apagado** deja de tomar turnos y lo no reservado vuelve a pendiente. **Planeado (E10):** el estado `Interrupted` para el turno que no termina antes del apagado; hoy no existe.

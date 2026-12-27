@@ -11,7 +11,7 @@ internal sealed partial class AssistantTurnWriter
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (homeAuthoring is null || turn is not AssistantTurn local
-            || work.EngineVersion != AssistantTurnWork.HomeAuthoringHandoffEngineVersion
+            || work.EngineVersion < AssistantTurnWork.HomeAuthoringHandoffEngineVersion
             || work.AuthoringHandoffKind is not null || work.StopRequested || work.CallStarted || work.CallSequence != sequence)
             return AssistantErrors.TurnInProgress;
         var selected = await homeAuthoring.ChooseAsync(local, work, kind, ct);

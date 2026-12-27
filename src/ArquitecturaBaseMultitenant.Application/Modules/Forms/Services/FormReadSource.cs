@@ -1,8 +1,10 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -15,6 +17,8 @@ internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFo
     internal const string List = "org_forms";
     internal const string Get = "org_form";
     internal const string Lifecycle = "org_form_lifecycle";
+
+    public ResourceManager Texts => FormsTexts.ResourceManager;
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
@@ -58,10 +62,15 @@ internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFo
                         question.RowsOf,
                     }).ToArray(),
                     DeactivatedAtUtc = form.Value.Deactivated?.AtUtc,
+                    Partial = false,
                 }, []));
             case Lifecycle:
                 var lifecycle = await definitions.GetLifecycleAsync(arguments.Id("formId")!.Value, ct);
-                return lifecycle.IsFailure ? lifecycle.Error : CapabilityValue.Of(lifecycle.Value, new(lifecycle.Value, []));
+                return lifecycle.IsFailure ? lifecycle.Error : CapabilityValue.Of(lifecycle.Value, new(new
+                {
+                    Lifecycle = lifecycle.Value,
+                    Partial = false,
+                }, []));
             default:
                 throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a form definition capability.");
         }
@@ -85,7 +94,14 @@ internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFo
         Guid[] ids = [.. list.Value.Items.Select(row => row.Id)];
         var versions = await folders.ListFormFolderVersionsAsync(ids, ct);
         var placed = await folders.ListFormBadgesAsync(ids, FormFolderLimits.MaxReadFolders, ct);
-        return CapabilityValue.Of(list.Value.Map(row => new
+        return ProjectList(list.Value, versions, placed);
+    }
+
+    private static Result<CapabilityData> ProjectList(
+        Common.Pagination.PagedResult<FormSummaryResponse> page,
+        IReadOnlyDictionary<Guid, uint> versions,
+        IReadOnlyDictionary<Guid, FormFolderBadgesRow> placed) =>
+        CapabilityValue.Of(page.Map(row => new
         {
             row.Id,
             row.Name,
@@ -110,23 +126,28 @@ internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFo
             Folders = placed.GetValueOrDefault(row.Id)?.Badges ?? [],
             row.FolderCount,
             FoldersVersion = versions[row.Id],
-        }), new(list.Value.Map(row => new
+        }), new(new
         {
-            row.Id,
-            row.Name,
-            row.Prefix,
-            row.Audience,
-            row.Status,
-            row.QuestionCount,
-            row.ActiveVersionNumber,
-            row.RecordCount,
-            row.DeactivatedAtUtc,
-            row.AppOnly,
-            LoadsInApp = row.CanLoad,
-            Folders = placed.GetValueOrDefault(row.Id)?.Badges ?? [],
-            row.FolderCount,
-        }), []));
-    }
+            Items = page.Items.Take(CapabilityLimits.PageRows).Select(row => new
+            {
+                row.Id,
+                row.Name,
+                row.Prefix,
+                row.Audience,
+                row.Status,
+                row.QuestionCount,
+                row.ActiveVersionNumber,
+                row.RecordCount,
+                row.DeactivatedAtUtc,
+                row.AppOnly,
+                LoadsInApp = row.CanLoad,
+                Folders = placed.GetValueOrDefault(row.Id)?.Badges ?? [],
+                row.FolderCount,
+            }).ToArray(),
+            page.TotalCount,
+            page.HasNext,
+            Partial = false,
+        }, []));
 
     private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters,
         IReadOnlyList<string> routes, string screen) =>

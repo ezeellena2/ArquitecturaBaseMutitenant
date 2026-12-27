@@ -166,6 +166,9 @@ public sealed class McpActionInvokerTests
     {
         internal Guid? AllowedCompany { get; init; }
         public Access? Access => Domain.Users.Access.Business;
+        public CapabilityChannel Channel => CapabilityChannel.Assistant;
+        public Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
+            CancellationToken cancellationToken) => Task.FromResult<IReadOnlySet<Guid>?>(null);
         public Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
             CancellationToken cancellationToken) => Task.FromResult(companyId is null || companyId == AllowedCompany);
     }

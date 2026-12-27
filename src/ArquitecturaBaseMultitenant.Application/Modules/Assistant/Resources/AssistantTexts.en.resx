@@ -26,6 +26,7 @@
   <data name="Assistant.Attachment.TooManyPending" xml:space="preserve"><value>You reached the maximum of 5 pending attachments in this conversation. Send a message or delete one before uploading another.</value></data>
   <data name="Assistant.Attachment.AlreadyUsed" xml:space="preserve"><value>That attachment already belongs to a message.</value></data>
   <data name="Assistant.QuickQuery.NotAvailable" xml:space="preserve"><value>That query is unavailable.</value></data>
+  <data name="Assistant.Context.Invalid" xml:space="preserve"><value>The screen context is not valid.</value></data>
   <data name="Assistant.Provider.Unavailable" xml:space="preserve"><value>The assistant is unavailable now.</value></data>
   <data name="Assistant.Provider.ContextTooLarge" xml:space="preserve"><value>The conversation or attachments are too large. Start a new one.</value></data>
   <data name="Assistant.Export.Failed" xml:space="preserve"><value>We could not export the conversation.</value></data>
@@ -65,6 +66,10 @@
   <data name="Export.Assistant" xml:space="preserve"><value>Assistant</value></data>
   <data name="Export.DeletedAccountMarker" xml:space="preserve"><value>[Deleted account]</value></data>
   <data name="Export.DeletedAccountNotice" xml:space="preserve"><value>This conversation includes data from a deleted account. Saved names recorded by the system are replaced with [Deleted account].</value></data>
+  <data name="Export.FromScreen" xml:space="preserve"><value>From {0}</value></data>
+  <data name="Context.Unavailable" xml:space="preserve"><value>I can no longer see that.</value></data>
+  <data name="Context.ReadTimedOut" xml:space="preserve"><value>I couldn't read it right now.</value></data>
+  <data name="Source.ViewLabel" xml:space="preserve"><value>View {0}</value></data>
   <data name="Budget.Alert.OwnKey.Near.Subject" xml:space="preserve"><value>{0}'s assistant used {1} of the monthly limit</value></data>
   <data name="Budget.Alert.OwnKey.Near.Title" xml:space="preserve"><value>The assistant used {1} of the monthly limit</value></data>
   <data name="Budget.Alert.OwnKey.Near.Body" xml:space="preserve"><value>{0} {1} has already used {2} of its {3} limit {4}.</value></data>
@@ -150,4 +155,17 @@
   <data name="Screen.platform.assistant.usage.Name" xml:space="preserve"><value>Assistant usage</value></data>
   <data name="Screen.platform.assistant.usage.Ask.1" xml:space="preserve"><value>What is this month's Assistant usage?</value></data>
   <data name="Screen.platform.assistant.usage.Ask.2" xml:space="preserve"><value>Which organizations used the most queries?</value></data>
+  <data name="Tool.Checking" xml:space="preserve"><value>Checking {0}…</value></data>
+  <data name="Read.my_interactions@1.Description" xml:space="preserve"><value>Lists the caller's recent conversations and interactions with businesses.</value></data>
+  <data name="Read.my_interactions@1.Subject" xml:space="preserve"><value>your messages</value></data>
+  <data name="Read.my_interactions@1.Example" xml:space="preserve"><value>What recent messages did I have with businesses?</value></data>
+  <data name="Read.platform_assistant_usage@1.Description" xml:space="preserve"><value>Reads monthly Assistant usage across Platform, grouped by organization or scope.</value></data>
+  <data name="Read.platform_assistant_usage@1.Subject" xml:space="preserve"><value>Assistant usage</value></data>
+  <data name="Read.platform_assistant_usage@1.Example" xml:space="preserve"><value>What was this month's Assistant usage?</value></data>
+  <data name="Read.org_assistant_usage@1.Description" xml:space="preserve"><value>Reads the organization's monthly Assistant usage, including spend, budget, and breakdown by person or day.</value></data>
+  <data name="Read.org_assistant_usage@1.Subject" xml:space="preserve"><value>Assistant usage</value></data>
+  <data name="Read.org_assistant_usage@1.Example" xml:space="preserve"><value>How much Assistant usage happened this month?</value></data>
+  <data name="Read.help_article@1.Description" xml:space="preserve"><value>Reads product help guides visible for the caller's access, permissions, and enabled modules.</value></data>
+  <data name="Read.help_article@1.Subject" xml:space="preserve"><value>help guides</value></data>
+  <data name="Read.help_article@1.Example" xml:space="preserve"><value>How do I invite a new person?</value></data>
 </root>

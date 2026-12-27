@@ -96,9 +96,43 @@ internal sealed partial class AssistantTurnRunner(
         }
 
         var run = new TurnRun(scope.ServiceProvider, service, candidate, turn, lease);
-        var outcome = await RunTurnAsync(run, hostToken);
+        if (turn.PendingScreenContext is { } screenContext)
+        {
+            if (await PreloadScreenAsync(run, screenContext, activity, hostToken) is not { } withScreen) return;
+            run = run with { Turn = withScreen };
+        }
+
+        await CloseAsync(run, await RunTurnAsync(run, hostToken), activity);
+    }
+
+    /// <summary>
+    /// Suma al pedido lo que muestra la pantalla; null si el turno ya no sigue. Si la relectura se rompe, lo cierra con su error: antes
+    /// quedaba tomado y la respuesta, colgada hasta que vencía.
+    /// </summary>
+    private async Task<AssistantTurnExecution?> PreloadScreenAsync(TurnRun run, AssistantMessageContextResponse screen,
+        System.Diagnostics.Activity? activity, CancellationToken hostToken)
+    {
+        try
+        {
+            var preloaded = await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, screen, hostToken);
+            if (preloaded.IsSuccess) return run.Turn with { Messages = [.. run.Turn.Messages, .. preloaded.Value], PendingScreenContext = null };
+            if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code) await RecoverAsync(run.Candidate, run.Lease, activity);
+        }
+        catch (Exception exception) when (!hostToken.IsCancellationRequested)
+        {
+            ExceptionLog.Write(logger, "AssistantTurn", exception);
+            var outcome = new TurnOutcome();
+            outcome.Interrupt();
+            await CloseAsync(run, outcome, activity);
+        }
+
+        return null;
+    }
+
+    private Task CloseAsync(TurnRun run, TurnOutcome outcome, System.Diagnostics.Activity? activity)
+    {
         AssistantTracing.MarkOutcome(activity, outcome.Terminal, outcome.Code);
-        await FinalizeAsync(run, outcome, activity);
+        return FinalizeAsync(run, outcome, activity);
     }
 
     /// <summary>

@@ -234,7 +234,7 @@ public sealed class AssistantTurnWriterTests
             var platformPermissions = new StubPlatformPermissionService();
             var accessPolicy = new AssistantAccessPolicy(actor, session, features, permissions, platformPermissions, noticeReader);
             var noticePolicy = new AssistantNoticePolicy(actor, new StubLegalReader(), accessPolicy, features, platformPermissions, noticeReader, clock);
-            var tools = new AssistantToolResolver(new AssistantToolCatalog([], new CapabilityInvoker(new AssistantCapabilityCaller(accessPolicy, features), new StubReadOnlyScope()), null!), new StubReadOnlyScope());
+            var tools = new AssistantToolResolver(new AssistantToolCatalog([], new CapabilityInvoker(new AssistantCapabilityCaller(accessPolicy, features), new StubReadOnlyScope())), new StubReadOnlyScope());
             var conversationPolicy = new AssistantConversationPolicy(noticePolicy, tools, null!, actor, accessPolicy, null!, null!, null!);
             var usageWriter = new AssistantUsageWriter(Finance, clock);
             var identityResolver = new AssistantExecutionIdentityResolver(actor, actor);
@@ -343,13 +343,13 @@ public sealed class AssistantTurnWriterTests
         public Task<bool> ValidateAttachmentsAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.FromResult(true);
         public Task BindAttachmentsAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.CompletedTask;
         public IAssistantTurn Add(Guid conversationId, Access access, DateTime now) => throw new NotSupportedException();
-        public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime now, IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null) => throw new NotSupportedException();
+        public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime now, IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null, string? contextJson = null) => throw new NotSupportedException();
         public void Add(AssistantTurnWork value) => throw new NotSupportedException();
         public void Touch(IAssistantConversation value, DateTime now) => value.Touch(now);
         public void TouchActivity(IAssistantConversation value, DateTime now) => value.Touch(now);
         public Task CheckpointMessageAsync(Guid owner, Access access, IAssistantTurn value, string? text, string? status, CancellationToken ct) => Task.CompletedTask;
         public Task FinishMessageStatusAsync(Guid owner, Access access, IAssistantTurn value, string status, CancellationToken ct) => Task.CompletedTask;
-        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct) => Task.CompletedTask;
+        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct, IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null, IReadOnlyList<AssistantMessageChoiceResponse>? choices = null) => Task.CompletedTask;
         public Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct)
         {
             SavedSnapshotJson = snapshot;

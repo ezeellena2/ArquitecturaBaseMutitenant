@@ -15,6 +15,7 @@ internal sealed class ProfileScreenSource : IAssistantScreenSource
     [
         new("personal.account", Access.Consumer, "/cuenta") { HelpTopics = ["personal.account", "identity.signin"] },
         new("business.account", Access.Business, "/cuenta") { HelpTopics = ["personal.account", "identity.signin"] },
+        new("platform.account", Access.Platform, "/cuenta") { HelpTopics = ["personal.account", "identity.signin"] },
         new("personal.more", Access.Consumer, "/mas"),
         new("business.more", Access.Business, "/mas"),
     ];

@@ -1,3 +1,4 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -13,6 +14,9 @@ public interface IReadCapabilitySource
 {
     /// <summary>Las lecturas del área, estáticas: no dependen de quién llama ni de la organización.</summary>
     IReadOnlyList<ReadCapability> Capabilities { get; }
+
+    /// <summary>Los textos del área (<c>Read.&lt;clave&gt;@&lt;versión&gt;.Description</c>, <c>.Subject</c>, <c>.Example</c> y <c>.Param.*</c>).</summary>
+    ResourceManager Texts { get; }
 
     /// <summary>Ejecuta una lectura de <see cref="Capabilities"/> con argumentos que ya cumplen su esquema.</summary>
     Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken);

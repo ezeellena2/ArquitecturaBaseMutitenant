@@ -118,6 +118,13 @@ public abstract class AssistantControllerBase(IAssistantConversationService serv
         {
             AudioRequestId = request.AudioRequestId,
             AuthoringKind = request.AuthoringKind,
+            Context = request.Context is { } context
+                ? new AssistantMessageContextInput(
+                    context.Screen,
+                    context.Record is { } record ? new AssistantMessageContextRecordInput(record.Type, record.Id, record.ParentId) : null,
+                    context.Filtered,
+                    context.Unsaved)
+                : null,
         }, cancellationToken)).ToStreamResult(this);
 
     [HttpPost("conversations/{id:guid}/turns/{turnId:guid}/stop")]

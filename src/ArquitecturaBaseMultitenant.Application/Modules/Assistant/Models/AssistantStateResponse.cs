@@ -11,6 +11,8 @@ public sealed record AssistantStateResponse(bool Configured, bool CanConfigure, 
 {
     public bool MonthlyLimitReached { get; init; }
     public DateTime? MonthlyResetAtUtc { get; init; }
+    /// <summary>Si el servidor acepta y escribe turnos con referencia de pantalla (motor 6, ADR 0060).</summary>
+    public bool Context { get; init; }
 
     /// <summary>Los tipos y el tamaño que admite la grabación en el Inicio de esta organización.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

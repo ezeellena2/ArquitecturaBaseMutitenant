@@ -151,6 +151,9 @@
         "companies.read",
         "company.members.read"
       ],
+      "record": {
+        "type": "company"
+      },
       "helpTopics": [
         "business.companies"
       ],
@@ -1039,7 +1042,7 @@
           "name": "Nuevo rol",
           "asks": [
             "\u00BFQu\u00E9 permisos conviene darle a un rol de consulta?",
-            "\u00BFPor qu\u00E9 algunos permisos aparecen deshabilitados?"
+            "\u00BFPor qu\u00E9 algunos permisos no se pueden marcar?"
           ]
         },
         "en": {
@@ -1055,8 +1058,10 @@
       "key": "business.settings",
       "access": "business",
       "route": "/org/configuracion",
-      "permissions": [
-        "settings.read"
+      "permissions": [],
+      "anyOfPermissions": [
+        "settings.read",
+        "integrations.manage"
       ],
       "helpTopics": [
         "business.settings"
@@ -1116,6 +1121,9 @@
       "permissions": [
         "users.read"
       ],
+      "record": {
+        "type": "user"
+      },
       "helpTopics": [
         "business.users"
       ],
@@ -1733,6 +1741,32 @@
       }
     },
     {
+      "key": "platform.account",
+      "access": "platform",
+      "route": "/cuenta",
+      "permissions": [],
+      "helpTopics": [
+        "personal.account",
+        "identity.signin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Mi cuenta",
+          "asks": [
+            "\u00BFC\u00F3mo configuro o renuevo mi segundo factor de autenticaci\u00F3n?",
+            "\u00BFC\u00F3mo cierro sesiones abiertas en otros dispositivos?"
+          ]
+        },
+        "en": {
+          "name": "My account",
+          "asks": [
+            "How do I set up or renew my two-factor authentication?",
+            "How do I sign out active sessions on other devices?"
+          ]
+        }
+      }
+    },
+    {
       "key": "platform.accounts",
       "access": "platform",
       "route": "/plataforma/cuentas",
@@ -1766,6 +1800,9 @@
       "permissions": [
         "platform.accounts.read"
       ],
+      "record": {
+        "type": "account"
+      },
       "helpTopics": [
         "platform.accounts"
       ],
@@ -2154,6 +2191,9 @@
       "permissions": [
         "platform.tenants.read"
       ],
+      "record": {
+        "type": "organization"
+      },
       "helpTopics": [
         "platform.organizations"
       ],

@@ -46,7 +46,7 @@ internal sealed partial class FormSubmissionDatasetSource(
         ExportPermission = Permissions.Forms.RecordsExport,
         Exposure = CapabilityExposure.Organization,
         Routes = ["GET api/organization/forms/{id}/records/columns"],
-        Screen = "business.forms.records",
+        Screen = "business.forms",
         CompanyDimension = CompanyKey,
         SubjectDimension = RespondentKey,
         DynamicFields = Pattern,

@@ -1,9 +1,11 @@
+using System.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -39,18 +41,20 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         ]), FormLimits.MaxRecordFilterConditions),
     ]);
 
+    public ResourceManager Texts => FormsTexts.ResourceManager;
+
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         Define(Overview, [CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
             new("status", "string", Values: Enum.GetNames<FormOverviewStatusFilter>())],
-            ["GET api/organization/forms/overview"], "business.forms.records"),
+            ["GET api/organization/forms/overview"], "business.forms"),
         Define(Columns, [FormId],
-            ["GET api/organization/forms/{id}/records/columns"], "business.forms.records.detail"),
+            ["GET api/organization/forms/{id}/records/columns"], "business.forms.records"),
         Define(Search, [FormId, CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
             new("submittedFromUtc", "utc"), new("submittedToUtc", "utc"), RecordFilters,
             new("sort", "string", Values: [.. SearchFormRecordsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field })]),
             new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")],
-            ["POST api/organization/forms/{id}/records/search"], "business.forms.records.detail"),
+            ["POST api/organization/forms/{id}/records/search"], "business.forms.records"),
         Define(Get, [FormId, new("recordId", "uuid", true)],
             ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail"),
     ];
@@ -59,47 +63,78 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     {
         ArgumentNullException.ThrowIfNull(capability);
         ArgumentNullException.ThrowIfNull(arguments);
-        switch (capability.Key)
+        return capability.Key switch
         {
-            case Overview:
-                var forms = await definitions.ListOverviewAsync(new ListFormOverviewRequest
-                {
-                    Page = arguments.Page,
-                    PageSize = arguments.PageSize,
-                    Search = arguments.Text("search"),
-                    Status = arguments.EnumValue<FormOverviewStatusFilter>("status"),
-                }, ct);
-                return forms.IsFailure ? forms.Error : CapabilityValue.Of(forms.Value, new(forms.Value, []));
-            case Columns:
-                var columns = await records.GetColumnsAsync(arguments.Id(FormId.Name)!.Value, ct);
-                return columns.IsFailure ? columns.Error : CapabilityValue.Of(columns.Value, new(columns.Value, []));
-            case Search:
-                var page = await records.SearchAsync(arguments.Id(FormId.Name)!.Value, SearchOf(arguments), ct);
-                return page.IsFailure ? page.Error : CapabilityValue.Of(page.Value.Map(row => new
-                {
-                    row.Id,
-                    row.DisplayNumber,
-                    row.VersionNumber,
-                    row.SubmittedAtUtc,
-                    row.Channel,
-                    row.Respondent,
-                    row.Companies,
-                    Values = Values(row.Values),
-                }), new(page.Value.Map(row => new
-                {
-                    row.Id,
-                    row.DisplayNumber,
-                    row.VersionNumber,
-                    row.SubmittedAtUtc,
-                    row.Channel,
-                    Values = AssistantValues(row.Values),
-                }), Subjects(page.Value.Items.Select(row => row.Respondent))));
-            case Get:
-                var record = await records.GetRecordAsync(arguments.Id(FormId.Name)!.Value, arguments.Id("recordId")!.Value, ct);
-                return record.IsFailure ? record.Error : Project(record.Value);
-            default:
-                throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a form record capability.");
-        }
+            Overview => await ExecuteOverviewAsync(arguments, ct),
+            Columns => await ExecuteColumnsAsync(arguments, ct),
+            Search => await ExecuteSearchAsync(arguments, ct),
+            Get => await ExecuteGetAsync(arguments, ct),
+            _ => throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a form record capability."),
+        };
+    }
+
+    private async Task<Result<CapabilityData>> ExecuteOverviewAsync(CapabilityArguments arguments, CancellationToken ct)
+    {
+        var forms = await definitions.ListOverviewAsync(new ListFormOverviewRequest
+        {
+            Page = arguments.Page,
+            PageSize = arguments.PageSize,
+            Search = arguments.Text("search"),
+            Status = arguments.EnumValue<FormOverviewStatusFilter>("status"),
+        }, ct);
+        return forms.IsFailure ? forms.Error : CapabilityValue.Of(forms.Value, new(new
+        {
+            Items = forms.Value.Items.Take(CapabilityLimits.PageRows).ToArray(),
+            forms.Value.TotalCount,
+            forms.Value.HasNext,
+            Partial = false,
+        }, []));
+    }
+
+    private async Task<Result<CapabilityData>> ExecuteColumnsAsync(CapabilityArguments arguments, CancellationToken ct)
+    {
+        var columns = await records.GetColumnsAsync(arguments.Id(FormId.Name)!.Value, ct);
+        return columns.IsFailure ? columns.Error : CapabilityValue.Of(columns.Value, new(new
+        {
+            Columns = columns.Value,
+            Partial = false,
+        }, []));
+    }
+
+    private async Task<Result<CapabilityData>> ExecuteSearchAsync(CapabilityArguments arguments, CancellationToken ct)
+    {
+        var page = await records.SearchAsync(arguments.Id(FormId.Name)!.Value, SearchOf(arguments), ct);
+        return page.IsFailure ? page.Error : CapabilityValue.Of(page.Value.Map(row => new
+        {
+            row.Id,
+            row.DisplayNumber,
+            row.VersionNumber,
+            row.SubmittedAtUtc,
+            row.Channel,
+            row.Respondent,
+            row.Companies,
+            Values = Values(row.Values),
+        }), new(new
+        {
+            Items = page.Value.Items.Take(CapabilityLimits.PageRows).Select(row => new
+            {
+                row.Id,
+                row.DisplayNumber,
+                row.VersionNumber,
+                row.SubmittedAtUtc,
+                row.Channel,
+                Values = AssistantValues(row.Values),
+            }).ToArray(),
+            page.Value.TotalCount,
+            page.Value.HasNext,
+            Partial = false,
+        }, Subjects(page.Value.Items.Select(row => row.Respondent))));
+    }
+
+    private async Task<Result<CapabilityData>> ExecuteGetAsync(CapabilityArguments arguments, CancellationToken ct)
+    {
+        var record = await records.GetRecordAsync(arguments.Id(FormId.Name)!.Value, arguments.Id("recordId")!.Value, ct);
+        return record.IsFailure ? record.Error : Project(record.Value);
     }
 
     private static Result<CapabilityData> Project(FormRecordDetailResponse row) => CapabilityValue.Of(new
@@ -129,6 +164,7 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         row.FormName,
         row.Questions,
         Values = AssistantValues(row.Values),
+        Partial = false,
     }, Subjects([row.Respondent])));
 
     private static Guid[] Subjects(IEnumerable<FormRecordRespondentResponse> respondents) =>

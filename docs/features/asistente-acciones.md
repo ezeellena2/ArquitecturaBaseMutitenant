@@ -1,12 +1,12 @@
 # Lecturas y acciones
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-27
 
 Lo que el chat del Inicio puede leer, las propuestas de crear, editar y eliminar que confirma una persona, y la autoría y el audio en el Inicio. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
 ## Lecturas y reportes
 
-- **Las lecturas** salen del catálogo de capacidades ([Reportes](reportes.md#catálogo-de-capacidades)): cada `ReadSource` de área declara las suyas y `AssistantToolCatalog` arma una herramienta por lectura, todas con la misma clase adaptadora (`AssistantCapabilityTool`). `CapabilityInvoker` autoriza antes y después de leer, en una transacción de solo lectura. El módulo aporta `help_article` y las lecturas de uso e interacciones; WhatsApp aporta su fuente de interacciones de personas (`WhatsAppConsumerInteractionSource`).
+- **Las lecturas** salen del catálogo de capacidades ([Reportes](reportes.md#catálogo-de-capacidades)): cada `ReadSource` de área declara las suyas (con `Exposure`, `Routes`, `Screen` y `Texts`) y devuelve su `CapabilityAssistantProjection` con `partial` y `CapabilitySubject` (`Account` y `Member`); `AssistantToolCatalog` arma una herramienta por lectura con `AssistantCapabilityTool`, y `AssistantToolDataBuilder` queda solo para los accesos rápidos fijos del Inicio. `CapabilityInvoker` autoriza canal, acceso, permisos (incluidos los de empresa) y módulo antes y después de leer, en una transacción de solo lectura. Cada área declara sus pantallas privadas en `<Área>ScreenSource` (`IAssistantScreenSource`), y el build genera `docs/contracts/assistant-screens.json` y `docs/contracts/assistant-capabilities.json`. El módulo aporta `help_article` y las lecturas de uso (`org_assistant_usage`, `platform_assistant_usage`) e interacciones; WhatsApp aporta su fuente de interacciones de personas (`WhatsAppConsumerInteractionSource`).
 - **Un rechazo vuelve como dato:** un error de validación o de algo que no existe, con quien pregunta todavía autorizado, vuelve al modelo como `{code, outcome: "rejected"}`, con `errors` y el motivo de cada argumento si el problema está en uno, y el turno sigue; perder el acceso, el permiso o el turno lo corta.
 - **Los reportes:** la lista precargada `report_datasets`, la herramienta `report` (uno por turno, `Assistant.Report.OnePerTurn`), la tarjeta y la descarga están en [Reportes](reportes.md).
 

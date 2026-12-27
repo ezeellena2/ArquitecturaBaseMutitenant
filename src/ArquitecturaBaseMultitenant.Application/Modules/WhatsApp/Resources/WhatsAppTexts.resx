@@ -984,4 +984,11 @@
   <data name="Screen.platform.whatsapp.number.Ask.1" xml:space="preserve"><value>¿Cómo verifico el estado del número conectado?</value></data>
   <data name="Screen.platform.whatsapp.templates.Name" xml:space="preserve"><value>Plantillas de Plataforma</value></data>
   <data name="Screen.platform.whatsapp.templates.Ask.1" xml:space="preserve"><value>¿Cómo sincronizo las plantillas de Plataforma con Meta?</value></data>
+  <data name="Report.whatsapp_chats@1.Example" xml:space="preserve"><value>Contame los chats de WhatsApp por equipo y estado</value></data>
+  <data name="Action.whatsappattention.edit@1.Example" xml:space="preserve"><value>Dejá que el asistente atienda primero los chats de Clientes</value></data>
+  <data name="Action.unansweredtopics.dismiss@1.Example" xml:space="preserve"><value>Descartá la pregunta sin responder sobre horarios</value></data>
+  <data name="Action.assistant.agent.edit@2.Example" xml:space="preserve"><value>Actualizá la presentación del asistente de WhatsApp</value></data>
+  <data name="Action.assistants.create@1.Example" xml:space="preserve"><value>Creá un asistente de WhatsApp llamado Posventa</value></data>
+  <data name="Action.assistants.remove@1.Example" xml:space="preserve"><value>Da de baja el asistente de WhatsApp Posventa</value></data>
+  <data name="Action.whatsappteams.assistant.edit@1.Example" xml:space="preserve"><value>Asigná el asistente Posventa al equipo Soporte</value></data>
 </root>

@@ -24,6 +24,12 @@ public static class AssistantTechnicalLimits
     public static readonly TimeSpan UnboundAttachmentLifetime = TimeSpan.FromHours(24);
     /// <summary>Los campos de una propuesta de una acción, como mucho (ADR 0068 §12).</summary>
     public const int MaxProposalFields = 40;
+    /// <summary>Enlaces «Ver…» que muestra una respuesta del Asistente como máximo.</summary>
+    public const int MaxMessageSources = 3;
+    /// <summary>Opciones tocables que puede ofrecer una respuesta del Asistente como máximo.</summary>
+    public const int MaxMessageChoices = 10;
+    /// <summary>Consultas distintas registradas en el contexto de una respuesta del Asistente.</summary>
+    public const int MaxContextQueries = 16;
     public const long MaxProviderPayloadBytes = 32L * 1024 * 1024;
     public const int QuickRows = Application.Models.Capabilities.CapabilityLimits.PageRows;
     /// <summary>Las filas de un reporte que ve el modelo en el turno, como mucho (ADR 0074, pilar 2); la tarjeta muestra <see cref="QuickRows"/>.</summary>

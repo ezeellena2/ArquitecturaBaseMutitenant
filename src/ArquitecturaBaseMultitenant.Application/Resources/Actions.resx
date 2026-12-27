@@ -33,4 +33,10 @@
   <data name="Action.roles.edit@1.Field.permissions" xml:space="preserve"><value>Permisos</value></data>
   <data name="Action.roles.remove@1.Name" xml:space="preserve"><value>Dar de baja un rol</value></data>
   <data name="Action.roles.remove@1.Description" xml:space="preserve"><value>Da de baja un rol: deja de ofrecerse para asignar.</value></data>
+  <data name="Action.users.invite@1.Example" xml:space="preserve"><value>Invitá a ana@ejemplo.com con el rol Vendedores</value></data>
+  <data name="Action.users.edit@1.Example" xml:space="preserve"><value>Sumale el rol Vendedores a Bruno Díaz</value></data>
+  <data name="Action.users.remove@1.Example" xml:space="preserve"><value>Quitá a Bruno Díaz de la organización</value></data>
+  <data name="Action.roles.create@1.Example" xml:space="preserve"><value>Creá el rol Vendedores para consultar usuarios</value></data>
+  <data name="Action.roles.edit@1.Example" xml:space="preserve"><value>Sumale el permiso de ver auditoría al rol Vendedores</value></data>
+  <data name="Action.roles.remove@1.Example" xml:space="preserve"><value>Da de baja el rol Vendedores</value></data>
 </root>

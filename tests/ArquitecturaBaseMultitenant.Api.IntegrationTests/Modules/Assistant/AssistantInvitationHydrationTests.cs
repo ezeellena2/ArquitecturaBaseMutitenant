@@ -56,15 +56,18 @@ public sealed class AssistantInvitationHydrationTests(ApiFactory factory)
         {
             var result = await tool.ExecuteAsync(Args(status, page), AssistantTestData.Ct);
             Assert.True(result.IsSuccess);
-            var data = Assert.IsType<AssistantInvitationsQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(result.Value).Data);
-            Assert.Equal(count, data.Invitations.Count);
-            Assert.Equal(21, data.TotalCount);
-            Assert.Equal(more, data.HasMore);
-            Assert.All(data.Invitations, row =>
+            var data = JsonSerializer.SerializeToElement(
+                Assert.IsType<AssistantCapabilityProjectionToolData>(result.Value).Data,
+                JsonSerializerOptions.Web);
+            var items = data.GetProperty("items").EnumerateArray().ToArray();
+            Assert.Equal(count, items.Length);
+            Assert.Equal(21, data.GetProperty("totalCount").GetInt32());
+            Assert.Equal(more, data.GetProperty("hasNext").GetBoolean());
+            Assert.All(items, row =>
             {
-                Assert.Contains(row.Id, reader.InvitationIds);
-                Assert.Equal(reader.ExpiresAtUtc, row.ExpiresAtUtc);
-                Assert.Equal(status, row.Status);
+                Assert.Contains(row.GetProperty("invitationId").GetGuid(), reader.InvitationIds);
+                Assert.Equal(reader.ExpiresAtUtc, row.GetProperty("expiresAtUtc").GetDateTime());
+                Assert.Equal(status, row.GetProperty("status").GetString());
             });
             Assert.Equal(1, reader.Calls);
         });

@@ -339,6 +339,7 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
     private sealed class ProbeSource(IReadCapabilitySource inner, IServiceProvider services, ProbeLog log) : IReadCapabilitySource
     {
         public IReadOnlyList<ReadCapability> Capabilities => inner.Capabilities;
+        public System.Resources.ResourceManager Texts => inner.Texts;
 
         public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
         {
@@ -354,6 +355,9 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
     private sealed class AllowingCaller : ICapabilityCaller
     {
         public Access? Access => null;
+        public CapabilityChannel Channel => CapabilityChannel.Assistant;
+        public Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
+            CancellationToken cancellationToken) => Task.FromResult<IReadOnlySet<Guid>?>(null);
         public Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
             CancellationToken cancellationToken) => Task.FromResult(true);
     }

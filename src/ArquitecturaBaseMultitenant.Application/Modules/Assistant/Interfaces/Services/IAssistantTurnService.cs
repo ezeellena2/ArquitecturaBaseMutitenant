@@ -10,6 +10,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.S
 public interface IAssistantTurnService
 {
     Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct);
+    Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(Guid turnId, Guid leaseId,
+        AssistantMessageContextResponse screenContext, CancellationToken ct) =>
+        Task.FromResult(Result.Success<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>([]));
     Task<Result> StartHomeAuthoringAsync(Guid turnId, Guid leaseId, int sequence, AssistantHomeAuthoringKind kind, CancellationToken ct) =>
         Task.FromResult<Result>(AssistantErrors.TurnNotFound);
     Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct);

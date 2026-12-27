@@ -31,4 +31,13 @@ internal sealed class AssistantConversationRepository(ApplicationDbContext conte
         if (row is not null && expectedVersion is { } version) context.Entry(row).Property(value => value.Version).OriginalValue = version;
         return row;
     }
+
+    public async Task<IReadOnlyList<AssistantConversation>> ListByOwnerAsync(Guid ownerUserId, Access access, CancellationToken ct)
+    {
+        if (ownerUserId == Guid.Empty) throw new ArgumentException("An owner is required.", nameof(ownerUserId));
+        return await context.Set<AssistantConversation>()
+            .Where(value => value.OwnerUserId == ownerUserId && value.TenantId == tenant.RequiredTenantId && value.Access == access)
+            .OrderBy(value => value.Id)
+            .ToArrayAsync(ct);
+    }
 }

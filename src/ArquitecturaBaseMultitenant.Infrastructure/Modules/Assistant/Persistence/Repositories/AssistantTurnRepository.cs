@@ -212,13 +212,21 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
             ? await AssistantMessageAudioQuery.ListAsync(db, tenant.RequiredTenantId, owner, conversationId,
                 [.. rows.OfType<AssistantMessage>().Where(row => row.AudioRequestId.HasValue).Select(row => row.AudioRequestId!.Value).Distinct()], ct)
             : new Dictionary<Guid, AssistantMessageAudioResponse>();
-        return rows.Select(row => new AssistantMessageResponse(row.Id, Enum.Parse<AssistantMessageRole>(row.Role), row.Text ?? string.Empty,
-            Enum.Parse<AssistantMessageStatus>(row.Status.ToString()), row.CreatedAtUtc, row.Version, [], [], null) with
+        return rows.Select(row =>
         {
-            Attachments = files.Where(file => file.MessageId == row.Id).Select(file => new AssistantAttachmentSummaryResponse(file.Id, file.FileName, file.ContentType, file.Size, file.Version)).ToArray(),
-            Proposal = proposals.GetValueOrDefault(row.Id),
-            Report = reports.GetValueOrDefault(row.Id),
-            Audio = row is AssistantMessage { AudioRequestId: { } audioId } ? audio.GetValueOrDefault(audioId) : null,
+            var role = Enum.Parse<AssistantMessageRole>(row.Role);
+            var replyContext = role == AssistantMessageRole.Assistant ? AssistantMessageContextStorage.TryReadReply(row.ContextJson) : null;
+            return new AssistantMessageResponse(row.Id, role, row.Text ?? string.Empty,
+                Enum.Parse<AssistantMessageStatus>(row.Status.ToString()), row.CreatedAtUtc, row.Version, [], [], null) with
+            {
+                Attachments = files.Where(file => file.MessageId == row.Id).Select(file => new AssistantAttachmentSummaryResponse(file.Id, file.FileName, file.ContentType, file.Size, file.Version)).ToArray(),
+                Proposal = proposals.GetValueOrDefault(row.Id),
+                Report = reports.GetValueOrDefault(row.Id),
+                Audio = row is AssistantMessage { AudioRequestId: { } audioId } ? audio.GetValueOrDefault(audioId) : null,
+                Context = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadUser(row.ContextJson) : null,
+                StoredSources = replyContext?.Sources,
+                Choices = replyContext?.Choices is { Count: > 0 } choices ? choices : null,
+            };
         }).ToArray();
     }
     public async Task<bool> ValidateAttachmentsAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct)
@@ -234,12 +242,13 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         db.Add(row);
         return row;
     }
-    public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null)
+    public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null, string? contextJson = null)
     {
         db.RequireTransaction();
         var row = Store(access).CreateMessage(conversationId, role, status, text, nowUtc);
         row.SetPrivacySubjects(subjects ?? []);
         if (subjectLabels is { Count: > 0 }) row.AddSubjectLabels(subjectLabels);
+        if (!string.IsNullOrWhiteSpace(contextJson)) row.SetContext(contextJson);
         db.Add(row);
         return row.Id;
     }
@@ -273,7 +282,9 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         db.Entry(row).Property(value => value.Status).IsModified = true;
     }
     public async Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects,
-        IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct)
+        IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct,
+        IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null,
+        IReadOnlyList<AssistantMessageChoiceResponse>? choices = null)
     {
         db.RequireTransaction();
         await AssistantSnapshotRetentionWriter.LockIndicesAsync(db, [bindingId], ct);
@@ -284,8 +295,15 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         var turn = await store.GetBindingTurnAsync(bindingId, row.ConversationId, ct);
         if (turn is null) return;
         var message = await ReloadAsync(await store.GetMessageAsync(owner, access, row.ConversationId, turn.AssistantMessageId, ct), ct);
-        message?.AddPrivacySubjects(subjects);
-        message?.AddSubjectLabels(subjectLabels);
+        if (message is null) return;
+        message.AddPrivacySubjects(subjects);
+        if (memberSubjects is { Count: > 0 }) message.AddSubjectMembers(memberSubjects);
+        message.AddSubjectLabels(subjectLabels);
+        if (AssistantMessageContextStorage.MergeReply(message.ContextJson, source, queryKey, choices) is { } merged
+            && !string.Equals(merged, message.ContextJson, StringComparison.Ordinal))
+        {
+            message.SetContext(merged);
+        }
     }
     public async Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct)
     {
