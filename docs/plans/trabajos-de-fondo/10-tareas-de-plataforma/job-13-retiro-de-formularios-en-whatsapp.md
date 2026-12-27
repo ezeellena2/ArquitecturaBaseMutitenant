@@ -41,7 +41,6 @@ _Fecha de origen · 2026-12-18_
 
 ## Pendiente
 
-- **Texto del front.** `forms.json` (es y en, `needsAttentionHelp`) dice «WhatsApp lo rechazó después de cuatro intentos». Ahora también se llega sin un rechazo, después de tres días sin confirmación: hay que cambiarlo.
 - **Carga con catálogo y archivos.** La medición de mil respuestas usa envíos con ubicación. No midió catálogo ni archivos, que pedía J13.5.
 - **Borrar la función vieja.** `tenant.list_whatsapp_organizations_with_due_flow_deprecations` la lee la versión anterior mientras conviven. Se borra en el despliegue siguiente.
 - **En destino.** Comprobar en I1 qué hace Meta con una respuesta mandada antes del vencimiento y procesada después del retiro, y repetir con la imagen final y dos revisiones activas lo que ya se probó en local ([I1–I2](../10-mensajeria/plan.md#escala-revisión-y-verificación)).

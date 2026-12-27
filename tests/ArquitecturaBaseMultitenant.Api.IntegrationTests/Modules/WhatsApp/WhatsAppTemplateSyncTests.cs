@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -1233,6 +1234,55 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         Assert.Equal(2, client.ListCount(waba));
     }
 
+    /// <summary>
+    /// La pasada del día la puede tomar una copia que no atiende WhatsApp en segundo plano, o que no abre las claves de las demás. No le
+    /// pregunta a Meta: lo deja dicho en el registro y le pasa cada cuenta pendiente a la cola, de donde la toma una copia habilitada.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true, "background processing is off in this copy")]
+    [InlineData(true, false, "the key ring of this copy does not match")]
+    public async Task A_copy_that_cannot_run_the_daily_pass_hands_each_pending_account_to_the_queue(bool processes, bool keysMatch, string reason)
+    {
+        var client = new CountingTemplateClient();
+        await using var host = HostWith(factory, client);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (tenantId, wabaA, wabaB) = await TemplateMissingInSecondAccountAsync(factory, host, owner);
+        var before = await NoticesAsync();
+        var listed = (client.ListCount(wabaA), client.ListCount(wabaB));
+
+        var logs = new CapturedLogs();
+        await using (var unable = HostWith(factory, client, processes).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IKeyRingReadiness>(new FixedKeyRing(keysMatch));
+            services.AddSingleton<ILoggerProvider>(logs);
+        })))
+            await unable.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunAsync(Ct);
+
+        Assert.Equal(listed, (client.ListCount(wabaA), client.ListCount(wabaB)));
+        Assert.Single(logs.Records, record => record.Text.Contains(reason, StringComparison.Ordinal));
+
+        // Una copia habilitada toma los avisos y hace lo mismo que la pasada: relee cada cuenta y crea lo que falta.
+        var handed = (await NoticesAsync()).Skip(before.Count).ToArray();
+        Assert.Equal(2, handed.Length);
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var consumer = scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<SyncWhatsAppTemplates>>();
+        foreach (var message in handed)
+        {
+            // Con la hora del pedido deja de insistir a los pocos minutos: mañana hay otra pasada.
+            Assert.NotNull(message.RequestedAtUtc);
+            Assert.True((await consumer.ConsumeAsync(message, Ct)).IsSuccess);
+        }
+
+        Assert.Equal((listed.Item1 + 1, listed.Item2 + 1), (client.ListCount(wabaA), client.ListCount(wabaB)));
+        Assert.Single(client.Created, waba => waba == wabaB);
+
+        // Solo los generales: cada alta deja además el suyo, para más tarde.
+        async Task<IReadOnlyList<SyncWhatsAppTemplates>> NoticesAsync() =>
+            [.. (await ScheduledNotices.ListAsync<SyncWhatsAppTemplates>(factory, "whatsapp.sync-templates",
+                message => message.TenantId == tenantId && message.OperationId is null, Ct)).Select(notice => notice.Message)];
+    }
+
     [Fact]
     public async Task A_number_disconnected_while_meta_lists_its_account_receives_no_new_template()
     {
@@ -1462,6 +1512,11 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         var accounts = await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListTemplateAccountsAsync(false, Ct);
         return await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<SyncWhatsAppTemplates>>()
             .ConsumeAsync(new SyncWhatsAppTemplates(tenantId, [.. accounts.Select(account => account.ChannelId)]), Ct);
+    }
+
+    private sealed class FixedKeyRing(bool matches) : IKeyRingReadiness
+    {
+        public Task<bool> MatchesAsync(CancellationToken cancellationToken) => Task.FromResult(matches);
     }
 
     private sealed class FailingStateGate

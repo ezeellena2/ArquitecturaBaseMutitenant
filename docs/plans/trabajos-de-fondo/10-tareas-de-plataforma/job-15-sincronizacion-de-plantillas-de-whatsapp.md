@@ -10,6 +10,8 @@ _Fecha de origen · 2026-12-18_
 
 Cada alta y cada baja deja su aviso por RabbitMQ y se retoma sola durante un día, con esperas que se duplican hasta una hora. Cada aviso retoma solo su operación: uno que se rinde no deja en revisión a las demás de la cuenta, y uno general, como el de abrir la pantalla, no deja ninguna. El aviso general insiste solo cinco minutos: cada apertura de la pantalla deja otro. La pasada diaria concilia lo que Meta cambió por fuera y lo que se rindió. No entra a las organizaciones con WhatsApp apagado.
 
+**Si la toma una copia que no puede hacerla,** porque tiene `WhatsApp:ProcessInboundInBackground` apagado o su anillo de claves no coincide, no le pregunta a Meta. Deja una advertencia en el registro con el motivo y un aviso general en la cola por cada cuenta pendiente, que toma una copia habilitada. Buscar lo pendiente no abre ninguna clave. Si ninguna copia está habilitada, los avisos esperan ahí.
+
 Una plantilla es de la cuenta y de su dueño, no del número. La termina cualquier número de la cuenta que todavía sirva: primero uno conectado y último el que hay que reconectar. El que la toma queda a cargo. Si deja de servir con el pedido en curso, sigue otro de la cuenta, y lo que Meta haya confirmado vale igual. Un token rechazado no termina el aviso si queda otro número.
 
 ## Defecto actual

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -10,9 +11,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppFlowDeprecationTriggerIssuer(IMessageQueue queue, ITenantContext tenant, TimeProvider clock)
 {
-    /// <summary>La señal vence con el reloj de la base y se compara con el de la copia: sale apenas después de la fecha, para no llegar antes.</summary>
-    private static readonly TimeSpan ClockMargin = TimeSpan.FromSeconds(2);
-
     /// <summary>Lo que tarda en volver lo que otra transacción tenía tomado, y lo menos que espera una señal que llegó antes de su fecha.</summary>
     private static readonly TimeSpan RetryWait = TimeSpan.FromSeconds(30);
 
@@ -28,11 +26,8 @@ internal sealed class WhatsAppFlowDeprecationTriggerIssuer(IMessageQueue queue, 
     /// Mirar lo que vence a esa hora, o enseguida si ya pasó. La señal lleva siempre la fecha: quien la deja y quien la toma son copias
     /// distintas, y con el reloj apenas atrasado la segunda no vería nada vencido y la daría por hecha.
     /// </summary>
-    internal Task DueAsync(DateTime dueUtc, CancellationToken ct)
-    {
-        var wait = dueUtc - clock.GetUtcNow().UtcDateTime;
-        return SendDueAsync(dueUtc, wait > TimeSpan.Zero ? wait + ClockMargin : TimeSpan.Zero, ct);
-    }
+    internal Task DueAsync(DateTime dueUtc, CancellationToken ct) =>
+        queue.SendAtAsync(Due(dueUtc), dueUtc, clock.GetUtcNow().UtcDateTime, ct);
 
     /// <summary>
     /// La señal llegó antes de su fecha, porque los relojes de las copias y de la base no coinciden: vuelve cuando llega. Con un mínimo,
@@ -60,5 +55,8 @@ internal sealed class WhatsAppFlowDeprecationTriggerIssuer(IMessageQueue queue, 
     internal Task PlatformAsync(TimeSpan delay, CancellationToken ct) => queue.SendAsync(new CheckWhatsAppFlowDeprecation(null), delay, ct);
 
     private Task SendDueAsync(DateTime dueUtc, TimeSpan delay, CancellationToken ct) =>
-        queue.SendAsync(new CheckWhatsAppFlowDeprecation(tenant.RequiredTenantId, WhatsAppFlowDeprecationSignal.Due, DueUtc: dueUtc), delay, ct);
+        queue.SendAsync(Due(dueUtc), delay, ct);
+
+    private CheckWhatsAppFlowDeprecation Due(DateTime dueUtc) =>
+        new(tenant.RequiredTenantId, WhatsAppFlowDeprecationSignal.Due, DueUtc: dueUtc);
 }

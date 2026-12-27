@@ -1,6 +1,6 @@
 # ADR 0080 · Un turno por organización en las colas de Wolverine
 
-**Estado:** vigente · **Programada:** parcial (E17) · **Aceptada:** 2026-12-12
+**Estado:** enmendada · **Programada:** parcial (E17) · **Aceptada:** 2026-12-12
 
 Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encola lo que una organización puede mandar en ráfaga) y reemplaza el «reparto justo por organización» que la ficha [trabajos de fondo](../rules/trabajos-de-fondo.md) pedía para la cola `whatsapp` sin decir cómo. Programada en `KAN-669` con `DownloadChatMedia`; lo que todavía va por ítem pasa a turno en `KAN-705`.
 
@@ -44,6 +44,7 @@ Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encol
 
 - **Un turno puede perderse:** si llega a la cola de muertos, si su copia se cae, si la transacción que lo encolaba se deshace después de poner la marca (la marca queda sin turno hasta que vence: la espera más 30 min, o el plazo del turno más 30 min), o si el productor encontró la marca de un turno que ya estaba terminando y que no llegó a ver la fila nueva. Entonces nadie vuelve a despertar a esa organización.
 - **Lo cubre un trabajo recurrente por módulo, cada 5 minutos**. Descubre con una sola consulta (`SECURITY DEFINER`, `KAN-456`) las organizaciones con ítems vencidos hace más de 2 minutos y les encola un turno con la misma marca (§2): si la organización ya tiene un turno vigente, por ejemplo con la cola atrasada, no suma otro. Una marca que vence con la cadena todavía en la cola deja, como mucho, un turno de más que se descarta al llegar.
+- **Ya no hay un trabajo recurrente** (enmienda del 26/12/2026). El turno perdido lo retoma el rescate, que respeta la misma marca, o el próximo cambio de esa organización, que encola su turno si no hay otro vigente. El de las acciones de Formularios (`FormActionSafetyNetParticipant`) corre al arrancar una copia, una hora después y al volver RabbitMQ. Los de WhatsApp (`WhatsAppChatMediaRescueJob` y `WhatsAppTurnRescueJob`: descargas, ráfagas, audios y copias de avisos) corren solo al arrancar una copia, e incluyen lo que vence más adelante.
 
 ### 5. La capacidad
 

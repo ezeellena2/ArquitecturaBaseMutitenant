@@ -116,7 +116,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: true, queue: "whatsapp",
             executionTimeout: TimeSpan.FromMinutes(3),
-            fairness: QueuedMessageFairness.Bounded("Una por alta o baja de plantilla y cuenta, por conexión o reactivación y cada diez minutos al abrir la pantalla."))
+            fairness: QueuedMessageFairness.Bounded("Una por alta o baja de plantilla y cuenta, por conexión o reactivación, cada diez minutos al abrir la pantalla y una por día si la pasada diaria la toma una copia que no puede hacerla."))
             with { RetriesFailures = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
