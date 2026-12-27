@@ -40,8 +40,7 @@ public sealed partial class DispatchCutoverTests
         var factory = await StartBrokerAsync(broker, password, ct);
         await using var connection = await factory.CreateConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        // «work»: darle permisos al operador de abajo deja la señal que revisa «Chats esperando».
-        string[] queues = ["whatsapp", "whatsappinbound", "outbox", "work"];
+        string[] queues = ["whatsapp", "whatsappinbound", "outbox"];
         await DeclareQueuesAsync(channel, queues, ct);
         await ActivateRoutesAsync(admin, queues, ct);
         // La descarga de Meta valida que ambos identificadores sean numéricos.

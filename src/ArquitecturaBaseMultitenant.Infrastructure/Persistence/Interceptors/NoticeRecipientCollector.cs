@@ -78,9 +78,9 @@ internal sealed class NoticeRecipientCollector(ITenantContext tenant) : BeforeSa
                 && Gains(entry, nameof(Role.Permissions), role.Permissions):
                 _roleOrganizations.Add(role.TenantId);
                 break;
-            case PlatformPermissionAssignment operatorGrant when !_created.Contains(operatorGrant.UserId)
-                && (entry.State == EntityState.Added
-                    || Gains(entry, nameof(PlatformPermissionAssignment.Permissions), operatorGrant.Permissions)):
+            // Un operador nace con su cuenta y todavía no está en ningún equipo: cuenta el permiso que suma después.
+            case PlatformPermissionAssignment operatorGrant when entry.State == EntityState.Modified
+                && Gains(entry, nameof(PlatformPermissionAssignment.Permissions), operatorGrant.Permissions):
                 _users.Add(operatorGrant.UserId);
                 break;
             case Tenant organization when Returns(entry, organization):
