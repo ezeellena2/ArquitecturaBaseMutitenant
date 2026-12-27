@@ -200071,6 +200071,890 @@
         "x-recent-authentication": true
       }
     },
+    "/api/platform/scheduled-jobs": {
+      "get": {
+        "tags": [
+          "Trabajos de Plataforma"
+        ],
+        "description": "Horarios instalados, última corrida y próxima ejecución. Requiere platform.jobs.read.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledJobsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledJobsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledJobsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ]
+      }
+    },
+    "/api/platform/scheduled-jobs/{id}": {
+      "get": {
+        "tags": [
+          "Trabajos de Plataforma"
+        ],
+        "description": "Detalle de un trabajo y estado de su función si tiene cola.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledJobDetailResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledJobDetailResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledJobDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Platform.ScheduledJob.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Platform.ScheduledJob.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos ese trabajo programado.",
+                      "code": "Platform.ScheduledJob.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Platform.ScheduledJob.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "Scheduled job not found.",
+                      "code": "Platform.ScheduledJob.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 404,
+            "code": "Platform.ScheduledJob.NotFound",
+            "field": null,
+            "es": "No encontramos ese trabajo programado.",
+            "en": "Scheduled job not found."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ]
+      }
+    },
+    "/api/platform/scheduled-jobs/runs": {
+      "get": {
+        "tags": [
+          "Trabajos de Plataforma"
+        ],
+        "description": "Historial de a diez corridas, filtrado por trabajo, número y atención. Continuá con nextCursor.",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "attention",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorResultOfScheduledJobRunResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorResultOfScheduledJobRunResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorResultOfScheduledJobRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Platform.ScheduledJob.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Platform.ScheduledJob.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos ese trabajo programado.",
+                      "code": "Platform.ScheduledJob.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Platform.ScheduledJob.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "Scheduled job not found.",
+                      "code": "Platform.ScheduledJob.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 404,
+            "code": "Platform.ScheduledJob.NotFound",
+            "field": null,
+            "es": "No encontramos ese trabajo programado.",
+            "en": "Scheduled job not found."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ]
+      }
+    },
     "/api/platform/settings": {
       "get": {
         "tags": [
@@ -200416,6 +201300,490 @@
           "platform.settings.manage"
         ],
         "x-recent-authentication": true
+      }
+    },
+    "/api/platform/stuck-work": {
+      "get": {
+        "tags": [
+          "Trabajos de Plataforma"
+        ],
+        "description": "Demoras y fallas por función, sin identificar organizaciones ni personas.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StuckWorkResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StuckWorkResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StuckWorkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ]
+      }
+    },
+    "/api/platform/stuck-work/technical": {
+      "get": {
+        "tags": [
+          "Trabajos de Plataforma"
+        ],
+        "description": "Escuchas de esta copia y mensajes con problemas por contrato.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicalWorkResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicalWorkResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicalWorkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ]
       }
     },
     "/api/platform/tenants": {
@@ -235433,6 +236801,31 @@
         },
         "description": "Resultado por cursor, sin conteo total sobre tablas que solo crecen."
       },
+      "CursorResultOfScheduledJobRunResponse": {
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledJobRunResponse"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "description": "Resultado por cursor, sin conteo total sobre tablas que solo crecen."
+      },
       "DayOfWeek": {
         "enum": [
           "Sunday",
@@ -247598,6 +248991,167 @@
           }
         }
       },
+      "JobExecutionResponse": {
+        "required": [
+          "number",
+          "outcome",
+          "hasPendingWork",
+          "limitReached"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/WorkState"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobRunReason"
+              }
+            ]
+          },
+          "reasonText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failedScopes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "affected": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasPendingWork": {
+            "type": "boolean"
+          },
+          "limitReached": {
+            "type": "boolean"
+          }
+        },
+        "description": "Una ejecución sin datos de cuentas ni de organizaciones. El motivo se traduce antes de entregarlo."
+      },
+      "JobFunctionResponse": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "JobRunOrigin": {
+        "enum": [
+          "scheduled",
+          "manual"
+        ],
+        "type": "string",
+        "description": "Permite distinguir lo previsto por el calendario de una corrida pedida por un operador."
+      },
+      "JobRunReason": {
+        "enum": [
+          "alreadyRunning",
+          "processingDisabled",
+          "keyRingMismatch",
+          "handOverFailed",
+          "scopesFailed",
+          "timeBudgetExhausted",
+          "interrupted",
+          "executionFailed",
+          "notStarted",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
+      },
+      "JobScheduleKind": {
+        "enum": [
+          "interval",
+          "hourly",
+          "daily",
+          "custom"
+        ],
+        "type": "string",
+        "description": "Frecuencias que se pueden explicar sin publicar la expresión interna del calendario."
+      },
+      "JobScheduleResponse": {
+        "required": [
+          "kind",
+          "timeZoneId"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/JobScheduleKind"
+          },
+          "intervalMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "minuteOfHour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "timeOfDay": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timeZoneId": {
+            "type": "string"
+          }
+        }
+      },
       "JsonElement": { },
       "LegalAcceptanceItem": {
         "required": [
@@ -255882,6 +257436,287 @@
           }
         }
       },
+      "ScheduledJobDetailResponse": {
+        "required": [
+          "id",
+          "name",
+          "function",
+          "schedule",
+          "state",
+          "needsAttention",
+          "meanwhile",
+          "nextStep",
+          "failuresLast30Days",
+          "editable",
+          "purpose"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "function": {
+            "$ref": "#/components/schemas/JobFunctionResponse"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/JobScheduleResponse"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkState"
+          },
+          "needsAttention": {
+            "type": "boolean"
+          },
+          "meanwhile": {
+            "type": "string"
+          },
+          "nextStep": {
+            "type": "string"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobExecutionResponse"
+              }
+            ]
+          },
+          "lastCompletedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "failuresLast30Days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextRunAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "notEditableReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "work": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkFunctionResponse"
+              }
+            ]
+          }
+        },
+        "description": "La ficha conserva los campos de la lista y solo enlaza la función si tiene cola."
+      },
+      "ScheduledJobResponse": {
+        "required": [
+          "id",
+          "name",
+          "function",
+          "schedule",
+          "state",
+          "needsAttention",
+          "meanwhile",
+          "nextStep",
+          "failuresLast30Days",
+          "editable"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "function": {
+            "$ref": "#/components/schemas/JobFunctionResponse"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/JobScheduleResponse"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkState"
+          },
+          "needsAttention": {
+            "type": "boolean"
+          },
+          "meanwhile": {
+            "type": "string"
+          },
+          "nextStep": {
+            "type": "string"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobExecutionResponse"
+              }
+            ]
+          },
+          "lastCompletedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "failuresLast30Days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextRunAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "notEditableReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ScheduledJobRunResponse": {
+        "required": [
+          "jobId",
+          "jobName",
+          "origin",
+          "number",
+          "outcome",
+          "hasPendingWork",
+          "limitReached"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/JobRunOrigin"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/WorkState"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobRunReason"
+              }
+            ]
+          },
+          "reasonText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failedScopes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "affected": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasPendingWork": {
+            "type": "boolean"
+          },
+          "limitReached": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ScheduledJobsResponse": {
+        "required": [
+          "observedAtUtc",
+          "attention",
+          "jobs"
+        ],
+        "type": "object",
+        "properties": {
+          "observedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledJobResponse"
+            }
+          }
+        }
+      },
       "SearchFormRecordsHttpRequest": {
         "type": "object",
         "properties": {
@@ -256286,6 +258121,40 @@
         },
         "description": "Metadatos visibles de un archivo de una respuesta; la Api sirve los bytes por separado."
       },
+      "StuckWorkResponse": {
+        "required": [
+          "observedAtUtc",
+          "attention",
+          "older",
+          "limitReached",
+          "functions"
+        ],
+        "type": "object",
+        "properties": {
+          "observedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "older": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limitReached": {
+            "type": "boolean"
+          },
+          "functions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkFunctionResponse"
+            }
+          }
+        },
+        "description": "Estado agregado por función. Las cantidades desconocidas quedan ausentes, separadas del cero medido."
+      },
       "SubmitAccountRecoveryHttpRequest": {
         "type": "object",
         "allOf": [
@@ -256478,6 +258347,55 @@
           }
         },
         "description": "Expone un tipo de identificación fiscal con país, máscara y criterio de validación."
+      },
+      "TechnicalWorkResponse": {
+        "required": [
+          "observedAtUtc",
+          "version",
+          "startedAtUtc",
+          "publisherConnected",
+          "queues",
+          "messages",
+          "older",
+          "limitReached"
+        ],
+        "type": "object",
+        "properties": {
+          "observedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publisherConnected": {
+            "type": "boolean"
+          },
+          "queues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkQueueResponse"
+            }
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkMessageResponse"
+            }
+          },
+          "older": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limitReached": {
+            "type": "boolean"
+          }
+        },
+        "description": "Solo informa las escuchas de la copia consultada, sin nombres de servidor ni datos de conexión."
       },
       "TenantDomainStatus": {
         "enum": [
@@ -262319,6 +264237,210 @@
           }
         },
         "description": "Envelope Meta. Entry conserva su estructura externa; T05 procesa firma sobre los bytes originales."
+      },
+      "WorkBreakdownResponse": {
+        "required": [
+          "state",
+          "items",
+          "limitReached"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/WorkState"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limitReached": {
+            "type": "boolean"
+          },
+          "sinceUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WorkFunctionResponse": {
+        "required": [
+          "key",
+          "name",
+          "includes",
+          "state",
+          "needsAttention",
+          "noticed",
+          "items",
+          "unit",
+          "limitReached",
+          "meanwhile",
+          "nextStep",
+          "breakdown",
+          "jobs"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "includes": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkState"
+          },
+          "needsAttention": {
+            "type": "boolean"
+          },
+          "noticed": {
+            "type": "boolean"
+          },
+          "sinceUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "limitReached": {
+            "type": "boolean"
+          },
+          "organizations": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "people": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "meanwhile": {
+            "type": "string"
+          },
+          "nextStep": {
+            "type": "string"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkBreakdownResponse"
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkJobResponse"
+            }
+          }
+        }
+      },
+      "WorkJobResponse": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkMessageResponse": {
+        "required": [
+          "contract",
+          "queue",
+          "functionName",
+          "state",
+          "items",
+          "limitReached"
+        ],
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "queue": {
+            "type": "string"
+          },
+          "functionName": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkState"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limitReached": {
+            "type": "boolean"
+          },
+          "sinceUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WorkQueueResponse": {
+        "required": [
+          "queue",
+          "enabled",
+          "listening"
+        ],
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "listening": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WorkState": {
+        "enum": [
+          "completed",
+          "upToDate",
+          "requested",
+          "running",
+          "retrying",
+          "partial",
+          "skipped",
+          "late",
+          "failed",
+          "review",
+          "noData"
+        ],
+        "type": "string",
+        "description": "Estado de una corrida, del horario que la espera o de una función con trabajo en cola."
       }
     },
     "securitySchemes": {
@@ -262441,6 +264563,9 @@
     },
     {
       "name": "Recuperaciones de Plataforma"
+    },
+    {
+      "name": "Trabajos de Plataforma"
     },
     {
       "name": "Configuración de Plataforma"

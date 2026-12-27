@@ -1,8 +1,10 @@
+using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -45,6 +47,30 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
                      ("GET /api/platform/tenants/paged", "/api/platform/tenants/paged"),
                  })
             await ConstantQueryCount.AssertAsync(recorder, route, size => ConstantQueryCount.GetPageAsync(client, path, size, Ct));
+    }
+
+    // En K1 sólo se ejecuta la autorización. El 501 deja de valer en B4, cuando se miden las páginas con corridas reales.
+    [Fact]
+    [ConstantQueryRoute("GET /api/platform/scheduled-jobs/runs")]
+    public async Task Job_history_contract_needs_the_same_queries_with_or_without_filters()
+    {
+        const string path = "/api/platform/scheduled-jobs/runs";
+        var recorder = new RequestSqlRecorder();
+        await using var host = recorder.Attach(factory);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(host, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Jobs.Read], Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+
+        await ConstantQueryCount.AssertAsync(recorder, "GET " + path,
+            () => ReadAsync("?jobId=rate-limit.counter-cleanup&number=481&attention=true"),
+            () => ReadAsync(string.Empty));
+
+        async Task ReadAsync(string query)
+        {
+            using var response = await client.GetAsync(path + query, Ct);
+            Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+        }
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 # Trabajos de Plataforma (spec)
 
-**Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos ([decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22)) y el de colas. Contrastada con `main` `34a43b6ec` el 26/12/2026. Los pasos están en el [plan](plan.md).
+**Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos ([decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22)) y el de colas. Contrastada con `main` `1b65a1791` el 27/12/2026. Los pasos están en el [plan](plan.md).
 
 Sigue en cuatro partes:
 - [catálogo](spec-parte-catalogo.md): el nombre y el para qué de cada trabajo y cada función;
@@ -70,13 +70,13 @@ Una sola lista para las dos vistas, el Asistente y el manual. Ninguna otra palab
 | **En curso** | Está corriendo ahora | tiene su bloqueo tomado | — | — |
 | **Reintentando** | Falló y el sistema vuelve a probar | — | espera su próximo intento | Sí |
 | **Parcial** | Una parte falló o no entró en el tiempo | falló una organización o se agotó el tiempo | — | Sí, la próxima vez |
-| **Omitida** | No corrió, y dice por qué | la anterior seguía, esta instalación no lo usa o falta configurarlo | — | Salvo que falte configurarlo |
+| **Omitida** | No corrió, y dice por qué | la anterior seguía, el proceso está apagado en esta copia o las claves de esta copia no coinciden | — | Salvo que no coincidan las claves |
 | **Demorada** | Tendría que haber pasado y no pasó | no corrió a su hora, o espera hace 10 minutos | no salió, nadie la tomó, se cortó o quedó en pausa | A veces |
 | **Falló** | Terminó con error o se acabaron los intentos | la corrida entera | sin más intentos, o no se pudo leer | No |
 | **A revisar** | No se sabe si llegó a hacerse. Alguien tiene que comprobarlo | — | resultado dudoso | No |
 | **Sin datos** | No hay registro. No quiere decir que esté bien | corrió antes de guardar historial, o sin anotarse | — | — |
 
-**Requieren atención** A revisar, Falló, Demorada, Parcial, lo Omitido porque falta configurar algo y lo que lleva más de una hora En curso o Reintentando. En las dos vistas van primero, en ese orden, y el resto por nombre. Entre las funciones, antes que nada las que nota la gente: un correo que no sale va arriba de un archivo sin borrar.
+**Requieren atención** A revisar, Falló, Demorada, Parcial, lo Omitido porque las claves de esta copia no coinciden y lo que lleva más de una hora En curso o Reintentando. En las dos vistas van primero, en ese orden, y el resto por nombre. Entre las funciones, antes que nada las que nota la gente: un correo que no sale va arriba de un archivo sin borrar.
 
 ### Lo que dice además de la palabra
 
@@ -104,7 +104,7 @@ Por la **función**: lo que una persona reconoce, como «Archivos» o «Plantill
 - Se anota el comienzo y el final, con un tope de 3 segundos. Si no se puede, el trabajo corre igual: la limpieza importa más que el registro.
 - Si la copia se apaga a la mitad, la corrida queda abierta. Se ve «En curso» mientras PostgreSQL tenga tomado su bloqueo, y «Falló, se cortó» cuando ya no.
 - El calendario adelanta la próxima vez al encolar, no al correr. Por eso se mira si lo encolado empezó: a los 10 minutos es Demorada.
-- Una Omitida queda en el historial, pero no reemplaza a la última: taparía la que está en curso o la que falló.
+- Una Omitida queda en el historial y reemplaza a la última salvo si esa corrida está en curso o falló. Así se ve cuando las claves de esta copia no coinciden.
 - Una corrida con alguna falla queda en rojo también en `/ops/hangfire`, que la guarda 14 días en vez de uno.
 - Se guarda **en cuántas** organizaciones falló, nunca en cuáles. Cuál fue queda solo en los registros del servidor, junto al número de la corrida.
 - Lo que corrió antes, o en una copia de la versión anterior, dice «Sin datos» con su fecha.
@@ -203,9 +203,9 @@ Están en el [plan](plan.md#entrega-1--ver): contrato, y después back y front a
 
 **Cambio.** Agregado
 
-**Prueba.** Correr la revisión de plantillas con WhatsApp apagado y otra vez prendido y sin claves. Correr otro mientras el anterior sigue.
+**Prueba.** Ejecutá la revisión de plantillas con el proceso de WhatsApp apagado en esta copia y, por separado, con claves que no coinciden. Probá sin cuentas pendientes, con varias y con una que falla al pasar a la cola. Ejecutá también un trabajo mientras su corrida anterior sigue en curso.
 
-**Resultado exigido.** Las tres quedan Omitidas, cada una con su motivo, y ninguna figura Completada. Solo la de las claves requiere atención. La superpuesta no tapa a la que está en curso.
+**Resultado exigido.** Cuando otra copia puede hacer la revisión, se deja un aviso por cuenta pendiente. La corrida queda Omitida con el motivo y la cantidad que pasó a la cola, incluso cero. De las omisiones solo requiere atención la de las claves. Si no se pudieron derivar todas, queda Parcial y dice cuántas fallaron y cuántas se derivaron. La superpuesta queda Omitida por la corrida anterior. Una omisión no tapa una corrida en curso ni una fallida.
 
 ### TR-03 · Se cortó o no arrancó
 

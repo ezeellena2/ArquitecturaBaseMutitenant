@@ -23,7 +23,15 @@ public sealed class ClosedStageNo501ContractTests
     // Rutas temporales publicadas en la K1 de una etapa abierta (clave: "VERBO /api/..." -> número de etapa).
     // Apenas la etapa entra en HarnessStage.ClosedStages (o apenas el método deja de devolver ContractErrors.NotImplemented),
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
-    private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
+    {
+        // K1 de Trabajos de Plataforma (10-tareas-de-plataforma). Las tres primeras salen en B4 y las otras dos en B6.
+        ["GET /api/platform/scheduled-jobs"] = 10,
+        ["GET /api/platform/scheduled-jobs/{id}"] = 10,
+        ["GET /api/platform/scheduled-jobs/runs"] = 10,
+        ["GET /api/platform/stuck-work"] = 10,
+        ["GET /api/platform/stuck-work/technical"] = 10,
+    };
 
     private static readonly Lazy<HashSet<string>> TemporaryPlaceholderKeys = new(() =>
     {

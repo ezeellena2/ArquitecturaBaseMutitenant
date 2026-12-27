@@ -48,7 +48,7 @@ Se cierra cuando un operador contesta las preguntas en la pantalla y en el Asist
 
 ### K1 · Contrato de la 1
 
-Escribir en `docs/contracts/openapi.json` las cinco rutas de la 1 ([spec](spec.md#contrato) y [ejemplos](spec-parte-contrato.md)), con sus dos controllers en `Api/Controllers/Platform/` devolviendo 501, y sumarlas a `OpenStageTemporary501Routes` y a `GrowingCollectionContractTests`. Acá nacen `platform.jobs.read` (la constante, lo que incluye y sus textos), los estados y motivos como enumeraciones, y los errores con su texto en los dos idiomas. Los ejemplos traen un trabajo de cada estado, uno sin datos, uno de otra versión y una vista sin nada trabado. En el front, `npm run contracts` y los dobles en `src/test/mocks`. **Prueba:** `RouteIsolationMatrixTests` y `contracts:check`.
+Escribir en `docs/contracts/openapi.json` las cinco rutas de la 1 ([spec](spec.md#contrato) y [ejemplos](spec-parte-contrato.md)), con sus dos controllers en `Api/Controllers/Platform/` devolviendo 501, y sumarlas a `OpenStageTemporary501Routes` y a `GrowingCollectionContractTests`. Acá nacen `platform.jobs.read` (la constante, lo que incluye y sus textos), los estados y motivos como enumeraciones, y los errores con su texto en los dos idiomas. Los ejemplos traen un trabajo de cada estado, uno sin datos, uno de otra versión y una vista sin nada trabado. En el front, `npm run contracts` y los dobles en `src/test/mocks`. **Prueba:** `RouteIsolationMatrixTests` y `contracts:check`. En K1, `PlatformListQueryCountTests` mide el historial provisional con y sin filtros. En B4 pasa a medir las corridas guardadas y se retiran los 501 de Horarios. En B6 se retiran los de Qué está trabado.
 
 ### Back
 

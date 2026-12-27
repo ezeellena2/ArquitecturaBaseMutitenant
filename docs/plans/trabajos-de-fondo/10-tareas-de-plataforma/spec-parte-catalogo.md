@@ -82,7 +82,7 @@ Lo declara cada mensaje. La lista de avisos y turnos sale de lo que ya declara h
 
 | Qué calla hoy | Trabajos |
 |---|---|
-| La falla de una organización o de una parte | 1, 2, 3, 4, 5, 9, 10, 12, 14, 15, 16, 17, 19 y 20 |
+| La falla de una organización o de una parte | 1, 3, 5, 9, 10, 14, 15, 16, 17, 19 y 20 |
 | Solo la que vuelve como resultado con error. La que lanza una excepción sí deja la corrida fallida, sin decir cuántas | 6, 7 y 8 |
 | Que se acabó el tiempo con trabajo pendiente | todos los que usan `CleanupDrain`. Desde el 26/12 queda en el log (`LogUnfinished`), y falta en el resultado |
-| Que no corrió porque está apagado o faltan claves | 12 y 15 |
+| Que esta copia pasó las cuentas pendientes a la cola porque el proceso estaba apagado o sus claves no coincidían | 15 |

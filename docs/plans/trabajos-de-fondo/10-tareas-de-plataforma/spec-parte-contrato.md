@@ -39,11 +39,11 @@
 | Ruta | Campos |
 |---|---|
 | `scheduled-jobs/{id}` | Los del listado, `purpose`, `meanwhile` y `work`: la fila de su función en lo trabado, o `null` si no tiene cola |
-| `scheduled-jobs/runs` | `items`, `nextCursor` y `hasMore`, de a 10. Cada corrida lleva `jobId`, `jobName`, `origin` y los campos de `lastRun` |
+| `scheduled-jobs/runs` | `items`, `nextCursor` y `hasMore`, de a 10. Enviá el valor recibido en `nextCursor` como `cursor` para continuar con los mismos filtros. Cada corrida lleva `jobId`, `jobName`, `origin` y los campos de `lastRun` |
 | `stuck-work/technical` | `observedAtUtc`, `version`, `startedAtUtc` y `publisherConnected`; `queues`, con `queue`, `enabled` y `listening`; `messages`, con `contract`, `queue`, `functionName`, `state`, `items` y `sinceUtc`; y `older` |
 
 - `state` y `outcome` son los de la tabla de palabras: `completed`, `upToDate`, `requested`, `running`, `retrying`, `partial`, `skipped`, `late`, `failed`, `review` y `noData`. Los textos llegan traducidos del servidor.
-- `reason` es un código cerrado. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
+- `reason` es un código cerrado. `reasonText` trae la explicación traducida. En TR-02, `processingDisabled` indica que el proceso está apagado en esta copia y `keyRingMismatch` que las claves de esta copia no coinciden. En ambos casos `affected` cuenta las cuentas derivadas, incluso cero. Con alguna derivación fallida, `outcome` es `partial`, `reason` es `handOverFailed` y `failedScopes` cuenta las fallidas. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
 - `noticed` dice si la gente nota que esa función se frene. Lo declara la función y ordena la lista.
 - `organizations` es `null` cuando el pedido no dice de cuál es. `people`, cuando no se puede contar.
 - Las cantidades tienen tope: pasado 1.000 llegan con `limitReached` y se leen «más de 1.000».
