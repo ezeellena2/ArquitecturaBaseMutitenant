@@ -23,7 +23,7 @@ _Fecha de origen · 2026-12-18_
 | Queda por mandar después de veinte tandas o un minuto | Una continuación al final de la cola. |
 | Se perdió la cola, se cortó una copia o la atendió la versión anterior | El arranque de una copia o la vuelta de RabbitMQ, y una segunda vuelta una hora después. No respetan la marca de una revisión que se pudo perder. |
 
-**Lo prueban** `WhatsAppBroadcastTests`, donde nada recorre las difusiones: si falta un aviso, la difusión se queda quieta y la prueba falla. Incluye mil personas con quinientos lugares por día, dos campañas que compiten, una vecina y dos copias. `WhatsAppBroadcastTriggerServiceTests` cubre el reparto y los tramos, `WhatsAppMinuteJobsDiscoveryTests` que en reposo no se consulte nada, `WhatsAppBroadcastPlaceIndexTests` que el cupo no se cuente recorriendo el historial y `WhatsAppBroadcastNoticeRouteMigrationTests` las dos versiones.
+**Lo prueban** `WhatsAppBroadcastTests`, donde nada recorre las difusiones: si falta un aviso, la difusión se queda quieta y la prueba falla. Incluye mil personas con quinientos lugares por día, dos campañas que compiten, una vecina y dos copias. `WhatsAppBroadcastTriggerServiceTests` cubre el reparto y los tramos, `WhatsAppMinuteJobsDiscoveryTests` que en reposo no se consulte nada, `WhatsAppBroadcastPlaceIndexTests` y `WhatsAppOpenBroadcastIndexTests` que ni el cupo ni el arranque recorran el historial, y `WhatsAppBroadcastNoticeRouteMigrationTests` las dos versiones.
 
 ## Decisiones
 
