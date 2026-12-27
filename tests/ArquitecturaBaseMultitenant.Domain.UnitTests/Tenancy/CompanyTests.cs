@@ -18,6 +18,19 @@ public sealed class CompanyTests
     }
 
     [Fact]
+    public void Create_and_update_collapse_repeated_spaces_in_company_names()
+    {
+        var company = Company.Create("  Taller   Norte  S.A. ", taxId: null, "UTC").Value;
+        Assert.Equal("Taller Norte S.A.", company.Name);
+
+        var withId = Company.Create(Guid.CreateVersion7(), "  Delta\t\tSur  ", taxId: null, "UTC").Value;
+        Assert.Equal("Delta Sur", withId.Name);
+
+        Assert.True(company.Update("  Taller   Oeste  ", null, "UTC").IsSuccess);
+        Assert.Equal("Taller Oeste", company.Name);
+    }
+
+    [Fact]
     public void Create_rejects_missing_or_oversized_names_and_missing_time_zone()
     {
         Assert.Equal(CompanyErrors.NameRequiredCode, Company.Create("  ", null, "UTC").Error.Code);

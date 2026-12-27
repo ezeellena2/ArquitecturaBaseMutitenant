@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
+/// <summary>Administra organizaciones desde Plataforma: alta directa, aprobación, provisión, suspensión, reactivación y consulta.</summary>
 internal sealed class TenantAdministrationService(IPlatformReader reader, PlatformTenantStateWriter writer,
     PlatformActionGuard guard, PlatformTenantCreator creator,
     PlatformTenantActivator activator, IPersonalSpaceProvisioner defaults, IRequestValidator validator,
@@ -27,6 +28,11 @@ internal sealed class TenantAdministrationService(IPlatformReader reader, Platfo
         OperationLog.RunAsync<CreatedPlatformTenantResponse>(logger, clock, "CreatePlatformTenant", async () =>
         {
             ArgumentNullException.ThrowIfNull(request);
+            request = request with
+            {
+                Name = TextNormalizer.CleanName(request.Name),
+                FirstCompanyName = TextNormalizer.CleanName(request.FirstCompanyName),
+            };
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
             if (operationId == Guid.Empty) return TenantErrors.ProvisioningConflict;
             var settings = (await defaults.PrepareAsync(request.Culture, request.TimeZoneId, ct)).Settings;

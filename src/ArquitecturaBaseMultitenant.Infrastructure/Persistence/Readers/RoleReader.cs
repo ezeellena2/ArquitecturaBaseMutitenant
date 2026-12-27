@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -136,9 +137,12 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var tenantId = tenantContext.RequiredTenantId;
         var normalized = Role.NormalizeName(name);
+        // También detecta roles ya guardados antes de colapsar espacios internos (p. ej. "VENTAS  SUR" frente a "VENTAS SUR").
         return context.Roles.AsNoTracking().AnyAsync(role => role.TenantId == tenantId
-            && role.NormalizedName == normalized && role.CompanyId == companyId
-            && (excludedRoleId == null || role.Id != excludedRoleId), cancellationToken);
+            && role.CompanyId == companyId
+            && (excludedRoleId == null || role.Id != excludedRoleId)
+            && (role.NormalizedName == normalized || Regex.Replace(role.NormalizedName, @"\s+", " ") == normalized),
+            cancellationToken);
     }
 
 

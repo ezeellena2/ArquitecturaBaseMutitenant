@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -95,6 +96,7 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync(logger, timeProvider, "CreateRole", async () =>
         {
+            request = request with { Name = TextNormalizer.CleanName(request.Name) };
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var roleResult = Role.Create(request.Name, request.Description, request.Scope!.Value, request.CompanyId,
                 WithIncluded(request.Permissions!));
@@ -118,6 +120,7 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdateRole", async () =>
         {
+            request = request with { Name = TextNormalizer.CleanName(request.Name) };
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             Result<Role> result;
             try
