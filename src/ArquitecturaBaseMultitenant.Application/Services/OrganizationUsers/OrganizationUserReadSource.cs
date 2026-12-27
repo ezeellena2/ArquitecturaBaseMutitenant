@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabiliti
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Home;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
@@ -159,6 +160,8 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
         var all = result.Value.Pending;
         var pending = all.Take(CapabilityLimits.PageRows).ToArray();
         var subjects = new List<CapabilitySubject>();
+        // Lo de otra área que nombra a alguien va sin decir a quién: es algo por resolver y no se puede saltear.
+        var unnamed = new HashSet<PendingItem>(ReferenceEqualityComparer.Instance);
         foreach (var item in pending.Where(item => item.Subject is not null))
         {
             if (item.Area == OrganizationDomainPendingItems.Area && item.Kind == OrganizationDomainPendingItems.DomainUnverified)
@@ -167,7 +170,10 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
                 continue; // Pendientes de WhatsApp Business de la organización (KAN-83, sin referencia entre módulos).
             if (item.Area != OrganizationUserPendingItems.Area || item.TargetId is not { } memberId ||
                 item.Kind is not (OrganizationUserPendingItems.DeletionRequested or OrganizationUserPendingItems.InvitationExpired))
-                return CapabilityErrors.NotAvailable;
+            {
+                unnamed.Add(item);
+                continue;
+            }
             var member = await userReader.FindByIdAsync(memberId, clock.GetUtcNow().UtcDateTime, ct);
             if (member is null) return CapabilityErrors.NotAvailable;
             var expected = item.Kind == OrganizationUserPendingItems.DeletionRequested ? member.DisplayName : member.Email?.DisplayValue;
@@ -180,9 +186,15 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
         }
         var data = new
         {
-            Pending = pending.Select(row => new { row.Area, row.Kind, Subject = VisibleSubject(row.Subject), row.Urgent }).ToArray(),
+            Pending = pending.Select(row => new
+            {
+                row.Area,
+                row.Kind,
+                Subject = unnamed.Contains(row) ? null : VisibleSubject(row.Subject),
+                row.Urgent,
+            }).ToArray(),
             HasMore = all.Count > CapabilityLimits.PageRows,
-            Partial = false,
+            Partial = unnamed.Count > 0,
         };
         return CapabilityValue.Of(all, new CapabilityAssistantProjection(data, subjects));
     }
