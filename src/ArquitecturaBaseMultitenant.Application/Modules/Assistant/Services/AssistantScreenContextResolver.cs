@@ -97,7 +97,7 @@ internal sealed class AssistantScreenContextResolver(
             context.Filtered == true ? true : null,
             context.Unsaved == true ? true : null,
             helpTitles.Count > 0 ? helpTitles : null,
-            new ScreenContextRecordPayload("loaded", record.Type, recordData, null));
+            new ScreenContextRecordPayload("loaded", record.Type, Sent(spec.Parameter), Sent(spec.ParentParameter), recordData, null));
 
         return new AssistantScreenContextResolution(
             JsonSerializer.Serialize(payload, PayloadJson),
@@ -107,6 +107,9 @@ internal sealed class AssistantScreenContextResolver(
             new AssistantStoredSource(entry.Screen.Key, record.Id, record.ParentId),
             $"{spec.Read}@{spec.Version}",
             data.Value.Requirement);
+
+        // El identificador tal como se leyó: con él la IA pide el detalle de ese registro y no tiene que buscarlo por el nombre.
+        string? Sent(string? parameter) => parameter is null ? null : arguments.Value.GetProperty(parameter).ToString();
     }
 
     private static AssistantScreenContextResolution ScreenOnly(string screenKey, string screenName,
@@ -127,7 +130,7 @@ internal sealed class AssistantScreenContextResolver(
     {
         var message = AssistantTexts.ResourceManager.GetString("Context.Unavailable", culture) ?? "Ya no puedo ver eso.";
         var payload = new ScreenContextPayload(null, null, null, null, null,
-            new ScreenContextRecordPayload("unavailable", null, null, message));
+            new ScreenContextRecordPayload("unavailable", null, null, null, null, message));
         return new AssistantScreenContextResolution(
             JsonSerializer.Serialize(payload, PayloadJson), [], [], [], null, null);
     }
@@ -216,5 +219,5 @@ internal sealed class AssistantScreenContextResolver(
         IReadOnlyList<string>? HelpTopics,
         ScreenContextRecordPayload? Record);
 
-    private sealed record ScreenContextRecordPayload(string Status, string? Type, JsonElement? Data, string? Message);
+    private sealed record ScreenContextRecordPayload(string Status, string? Type, string? Id, string? ParentId, JsonElement? Data, string? Message);
 }

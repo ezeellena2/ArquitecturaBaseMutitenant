@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -135,41 +136,42 @@ public sealed class AssistantContextTests
     }
 
     /// <summary>
-    /// IA-13: quien abre las respuestas de un formulario solo con <c>formapprovals.decide</c> (sin <c>formrecords.read</c>)
-    /// recibe la pantalla sola sin registro, sin error y sin «Ya no puedo ver eso.», tanto con un formulario real como con
-    /// un identificador inexistente.
+    /// IA-13, desde las respuestas de un formulario. Quien las ve recibe cuál es, con su identificador: la IA contesta sin preguntarlo,
+    /// aunque dos se llamen igual. Quien solo aprueba (<c>formapprovals.decide</c>) recibe la pantalla sola, sin error y sin «Ya no puedo
+    /// ver eso.», y lo mismo con ese formulario que con uno que no existe.
     /// </summary>
     [Fact]
-    public async Task Approver_on_form_records_gets_screen_only_for_existing_and_nonexistent_form_without_error_or_unavailable()
+    public async Task Form_answers_say_which_form_to_who_sees_them_and_only_the_screen_to_who_just_approves()
     {
         await using var session = await AssistantTurnTestSession.CreateAsync("business",
             configure: builder => builder.UseSetting("Assistant:Context:WritesEnabled", "true"));
         session.Provider.Release();
         await EnableFeatureAsync(session.Host.Services, session.TenantId!.Value, "forms");
+        var (formId, _, recordIds) = await FormsTestData.SeedPublishedFormAsync(session.Factory, session.TenantId.Value,
+            session.Account.UserId, "Remito", "REM", 1, new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc));
+        object Answers(Guid id) => new { screen = "business.forms.records", record = new { type = "form", id = id.ToString("D") } };
 
-        using var approverClient = AssistantTurnTestSession.NewClient(session.Host);
-        var approver = await AccountJourney.RegisterAsync(session.Host, approverClient, Ct);
-        var memberId = await OrganizationJourney.AddActiveMemberAsync(session.Host, session.TenantId.Value, approver.UserId, Ct);
-        var roleId = await CreateRoleAsync(session.Host.Services, session.TenantId.Value, "Aprobador IA-13",
-            [Permissions.Assistant.Use, Permissions.Forms.ApprovalsDecide]);
-        await AssignRoleAsync(session.Host.Services, session.TenantId.Value, memberId, roleId);
-        await AccountJourney.AuthorizeAsync(approverClient, "business", Ct, session.TenantId.Value);
-        await AssistantExecutionActorTests.AcceptNoticeAsync(approverClient, session.Path + "/notice");
+        using var reader = await MemberAsync(session, Permissions.Forms.RecordsRead);
+        using var seen = JsonDocument.Parse(await AskFromAsync(session, reader, Answers(formId)));
+        var form = seen.RootElement.GetProperty("record");
+        Assert.Equal(("loaded", "form", formId), (form.GetProperty("status").GetString(), form.GetProperty("type").GetString(), form.GetProperty("id").GetGuid()));
+        Assert.Contains("Remito", form.GetProperty("data").GetRawText(), StringComparison.Ordinal);
 
-        var conv1 = await CreateConversationAsync(approverClient, session.Path);
-        Assert.Equal("done", (await SendWithContextAsync(approverClient, session.Path, conv1, "¿Cuántas hay?",
-            new { screen = "business.forms.records", record = new { type = "form", id = Guid.NewGuid().ToString("D") } })).Event);
-        var payload1 = DequeueLast(session.Provider.PreloadedScreenContexts);
+        // Una respuesta dice además de qué formulario es.
+        using var one = JsonDocument.Parse(await AskFromAsync(session, reader, new
+        {
+            screen = "business.forms.records.detail",
+            record = new { type = "formRecord", id = recordIds[0].ToString("D"), parentId = formId.ToString("D") },
+        }));
+        var answer = one.RootElement.GetProperty("record");
+        Assert.Equal((recordIds[0], formId), (answer.GetProperty("id").GetGuid(), answer.GetProperty("parentId").GetGuid()));
 
-        var conv2 = await CreateConversationAsync(approverClient, session.Path);
-        Assert.Equal("done", (await SendWithContextAsync(approverClient, session.Path, conv2, "¿Cuántas hay en otro?",
-            new { screen = "business.forms.records", record = new { type = "form", id = Guid.NewGuid().ToString("D") } })).Event);
-        var payload2 = DequeueLast(session.Provider.PreloadedScreenContexts);
-
-        Assert.Contains("\"screen\":\"business.forms.records\"", payload1, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"record\"", payload1, StringComparison.Ordinal);
-        Assert.DoesNotContain("Ya no puedo ver eso", payload1, StringComparison.Ordinal);
-        Assert.Equal(payload1, payload2);
+        using var approver = await MemberAsync(session, Permissions.Forms.ApprovalsDecide);
+        var existing = await AskFromAsync(session, approver, Answers(formId));
+        Assert.Contains("\"screen\":\"business.forms.records\"", existing, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"record\"", existing, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ya no puedo ver eso", existing, StringComparison.Ordinal);
+        Assert.Equal(existing, await AskFromAsync(session, approver, Answers(Guid.NewGuid())));
     }
 
     /// <summary>
@@ -479,6 +481,28 @@ public sealed class AssistantContextTests
         using var response = await client.SendAsync(request, Ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<AssistantConversationSummaryResponse>(AssistantTurnTestSession.Json, Ct))!;
+    }
+
+    /// <summary>Pregunta desde esa pantalla en una conversación nueva y devuelve lo que la IA recibió de ella.</summary>
+    private static async Task<string> AskFromAsync(AssistantTurnTestSession session, HttpClient client, object context)
+    {
+        var answered = await SendWithContextAsync(client, session.Path, await CreateConversationAsync(client, session.Path), "¿Qué hay acá?", context);
+        Assert.True(answered.Event == "done", answered.Data.ToString());
+        return DequeueLast(session.Provider.PreloadedScreenContexts);
+    }
+
+    /// <summary>Alguien de la organización que usa el Asistente y tiene, además, esos permisos.</summary>
+    private static async Task<HttpClient> MemberAsync(AssistantTurnTestSession session, params string[] permissions)
+    {
+        var client = AssistantTurnTestSession.NewClient(session.Host);
+        var account = await AccountJourney.RegisterAsync(session.Host, client, Ct);
+        var tenantId = session.TenantId!.Value;
+        var memberId = await OrganizationJourney.AddActiveMemberAsync(session.Host, tenantId, account.UserId, Ct);
+        await AssignRoleAsync(session.Host.Services, tenantId, memberId, await CreateRoleAsync(session.Host.Services, tenantId,
+            "Rol " + Guid.NewGuid().ToString("N")[..8], [Permissions.Assistant.Use, .. permissions]));
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(client, session.Path + "/notice");
+        return client;
     }
 
     private static async Task<AssistantSseTestReader.Frame> SendWithContextAsync(HttpClient client, string path,
