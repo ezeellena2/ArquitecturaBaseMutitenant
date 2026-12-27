@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
@@ -181,6 +180,40 @@ public sealed class FileIntakeTests : IDisposable
         Assert.Equal(FileMediaTypes.Jpeg, thumbInfo?.MediaType);
         Assert.Equal(160, thumbInfo?.Width);
         Assert.Equal(320, thumbInfo?.Height);
+    }
+
+    // Las esquinas del resultado, de izquierda a derecha y de arriba abajo. La imagen guardada es rojo, verde, azul y amarillo.
+    // Con un valor que no existe entra como vino.
+    [Theory]
+    [InlineData(1, "RGBY")]
+    [InlineData(2, "GRYB")]
+    [InlineData(3, "YBGR")]
+    [InlineData(4, "BYRG")]
+    [InlineData(5, "RBGY")]
+    [InlineData(6, "BRYG")]
+    [InlineData(7, "YGBR")]
+    [InlineData(8, "GYRB")]
+    [InlineData(9, "RGBY")]
+    public async Task Sanitizing_straightens_every_orientation_of_a_jpeg_and_a_png(int orientation, string corners)
+    {
+        var store = Store();
+        var intake = Intake(store, Guid.CreateVersion7());
+        var size = orientation is >= 5 and <= 8 ? (240, 480) : (480, 240);
+        (string Type, byte[] Bytes)[] images =
+        [
+            (FileMediaTypes.Jpeg, RotatedQuadrantJpegWithExifAndGps(480, 240, (ushort)orientation)),
+            (FileMediaTypes.Png, PngTestFactory.WithExif(QuadrantImage(480, 240, SKEncodedImageFormat.Png),
+                BuildExifTiffWithOrientationAndGps((ushort)orientation))),
+        ];
+
+        foreach (var (type, bytes) in images)
+        {
+            using var input = new MemoryStream(bytes);
+            var result = await intake.IntakeAsync(SanitizedUse, input, new DeclaredFile("foto", type), 1024 * 1024, Ct);
+            var file = Assert.IsType<VerifiedFile>(result.File);
+            Assert.Equal((type, size), (file.MediaType, (file.Width!.Value, file.Height!.Value)));
+            Assert.Equal((type, corners), (type, Corners(await ReadStoredBytesAsync(store, file.StorageKey))));
+        }
     }
 
     [Fact]
@@ -380,7 +413,7 @@ public sealed class FileIntakeTests : IDisposable
     {
         var store = Store();
         var intake = Intake(store, Guid.CreateVersion7());
-        var bomb = SolidMonochromePng(16_384, 16_384);
+        var bomb = PngTestFactory.Monochrome(16_384, 16_384);
         Assert.True(bomb.Length < 64 * 1024);
 
         using (var input = new MemoryStream(bomb))
@@ -404,7 +437,7 @@ public sealed class FileIntakeTests : IDisposable
         }
 
         // Imagen enorme válida dentro de 32 Mi px (25 MP) se procesa en disco sin acumular memoria administrada.
-        var largeValid = SolidMonochromePng(5_000, 5_000);
+        var largeValid = PngTestFactory.Monochrome(5_000, 5_000);
         Assert.True(largeValid.Length < 64 * 1024);
         var memoryBefore = GC.GetTotalMemory(forceFullCollection: true);
         using (var input = new MemoryStream(largeValid))
@@ -542,7 +575,8 @@ public sealed class FileIntakeTests : IDisposable
         Assert.Equal(bytes.Length, position);
     }
 
-    private static byte[] RotatedQuadrantJpegWithExifAndGps(int width, int height)
+    // Rojo y verde arriba, azul y amarillo abajo: cada esquina dice de dónde salió.
+    private static byte[] QuadrantImage(int width, int height, SKEncodedImageFormat format)
     {
         using var bitmap = new SKBitmap(width, height, SKImageInfo.PlatformColorType, SKAlphaType.Opaque);
         using (var canvas = new SKCanvas(bitmap))
@@ -558,9 +592,32 @@ public sealed class FileIntakeTests : IDisposable
             canvas.DrawRect(width / 2f, height / 2f, width / 2f, height / 2f, paint);
         }
 
-        using var encoded = bitmap.Encode(SKEncodedImageFormat.Jpeg, 92);
-        var original = encoded.ToArray();
-        var tiff = BuildExifTiffWithOrientationAndGps(orientation: 6);
+        using var encoded = bitmap.Encode(format, 92);
+        return encoded.ToArray();
+    }
+
+    private static string Corners(byte[] image)
+    {
+        using var bitmap = SKBitmap.Decode(image);
+        Assert.NotNull(bitmap);
+        int[] columns = [bitmap.Width / 4, bitmap.Width * 3 / 4];
+        int[] rows = [bitmap.Height / 4, bitmap.Height * 3 / 4];
+        return string.Concat(rows.SelectMany(y => columns.Select(x => Name(bitmap.GetPixel(x, y)))));
+
+        static char Name(SKColor color) => (color.Red > 127, color.Green > 127, color.Blue > 127) switch
+        {
+            (true, false, false) => 'R',
+            (false, true, false) => 'G',
+            (false, false, true) => 'B',
+            (true, true, false) => 'Y',
+            _ => '?',
+        };
+    }
+
+    private static byte[] RotatedQuadrantJpegWithExifAndGps(int width, int height, ushort orientation = 6)
+    {
+        var original = QuadrantImage(width, height, SKEncodedImageFormat.Jpeg);
+        var tiff = BuildExifTiffWithOrientationAndGps(orientation);
         var app1Payload = new byte[6 + tiff.Length];
         "Exif\0\0"u8.CopyTo(app1Payload);
         tiff.CopyTo(app1Payload, 6);
@@ -682,9 +739,9 @@ public sealed class FileIntakeTests : IDisposable
         const int afterIhdr = 8 + 25;
         using var output = new MemoryStream();
         output.Write(raw.AsSpan(0, afterIhdr));
-        WritePngChunk(output, "eXIf", BuildExifTiffWithOrientationAndGps(orientation: 1));
+        PngTestFactory.WriteChunk(output, "eXIf", BuildExifTiffWithOrientationAndGps(orientation: 1));
         output.Write(raw.AsSpan(afterIhdr, raw.Length - afterIhdr - 12));
-        WritePngChunk(output, "tEXt", "Comment\0GPS-SECRET"u8);
+        PngTestFactory.WriteChunk(output, "tEXt", "Comment\0GPS-SECRET"u8);
         output.Write(raw.AsSpan(raw.Length - 12));
         output.Write("TRAILING-PNG"u8);
         return output.ToArray();
@@ -744,53 +801,6 @@ public sealed class FileIntakeTests : IDisposable
         }
         using var data = bitmap.Encode(SKEncodedImageFormat.Webp, 80);
         return data.ToArray();
-    }
-
-    private static byte[] SolidMonochromePng(int width, int height)
-    {
-        using var output = new MemoryStream();
-        output.Write([137, 80, 78, 71, 13, 10, 26, 10]);
-        Span<byte> ihdr = stackalloc byte[13];
-        BinaryPrimitives.WriteInt32BigEndian(ihdr[..4], width);
-        BinaryPrimitives.WriteInt32BigEndian(ihdr[4..8], height);
-        ihdr[8] = 1; // 1 bit por píxel, escala de grises: un PNG de 10.000 x 10.000 pesa ~13 KB.
-        WritePngChunk(output, "IHDR", ihdr);
-
-        using var compressed = new MemoryStream();
-        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
-        {
-            var scanline = new byte[1 + (width + 7) / 8];
-            for (var row = 0; row < height; row++) zlib.Write(scanline);
-        }
-        WritePngChunk(output, "IDAT", compressed.ToArray());
-        WritePngChunk(output, "IEND", []);
-        return output.ToArray();
-    }
-
-    private static void WritePngChunk(Stream output, string type, ReadOnlySpan<byte> data)
-    {
-        Span<byte> prefix = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(prefix, data.Length);
-        output.Write(prefix);
-        var body = new byte[4 + data.Length];
-        Encoding.ASCII.GetBytes(type, body.AsSpan(0, 4));
-        data.CopyTo(body.AsSpan(4));
-        output.Write(body);
-        Span<byte> crc = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32BigEndian(crc, ComputeCrc32(body));
-        output.Write(crc);
-    }
-
-    private static uint ComputeCrc32(ReadOnlySpan<byte> data)
-    {
-        var crc = 0xffffffffu;
-        foreach (var value in data)
-        {
-            crc ^= value;
-            for (var bit = 0; bit < 8; bit++)
-                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xedb88320u : crc >> 1;
-        }
-        return ~crc;
     }
 
     private sealed class FileUse : IFileUseContributor

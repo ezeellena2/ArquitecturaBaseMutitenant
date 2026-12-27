@@ -64,6 +64,7 @@ internal static class FileImageSanitizer
         ImageSanitization options,
         CancellationToken ct)
     {
+        var pngOrigin = PngOrientation.Read(content);
         content.Position = 0;
         try
         {
@@ -72,7 +73,7 @@ internal static class FileImageSanitizer
             if (codec is null || !ValidImageSize(codec.Info)) return null;
             if (OutputFormat(codec.EncodedFormat) is not { } output) return null;
 
-            var origin = codec.EncodedOrigin;
+            var origin = codec.EncodedFormat == SKEncodedImageFormat.Png ? pngOrigin : codec.EncodedOrigin;
             var swap = SwapAxes(origin);
             var orientedWidth = swap ? codec.Info.Height : codec.Info.Width;
             var orientedHeight = swap ? codec.Info.Width : codec.Info.Height;
