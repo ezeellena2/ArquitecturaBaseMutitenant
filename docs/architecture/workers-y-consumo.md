@@ -1,6 +1,6 @@
 # Workers y consumo de recursos
 
-Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **15 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
+Con todos los módulos y sus consumidores habilitados, cada copia de la API dispone de **48 lugares de ejecución en 10 colas de RabbitMQ** y **2 workers de Hangfire**. El calendario de **14 trabajos** se comparte entre todas las copias. Una copia que espera mensajes usa conexiones y memoria aunque no haya usuarios.
 
 ## 1. Qué estamos contando
 
@@ -8,10 +8,10 @@ Un **job** es una tarea, por ejemplo eliminar invitaciones antiguas. Un **worker
 
 | Motor | Qué lo pone a trabajar | Qué pasa al sumar copias |
 |---|---|---|
-| [Hangfire](hangfire.md) | El calendario compartido dispara limpiezas, avisos y recuperaciones. | Cada copia aporta dos workers. Un bloqueo evita que el mismo trabajo corra simultáneamente en dos copias. |
+| [Hangfire](hangfire.md) | El calendario compartido dispara las limpiezas y la revisión diaria de archivos y plantillas. | Cada copia aporta dos workers. Un bloqueo evita que el mismo trabajo corra simultáneamente en dos copias. |
 | [RabbitMQ](rabbitmq.md) | La transacción guarda un evento y avisa al publicador por PostgreSQL. El broker distribuye las entregas. | Cada réplica escucha sus colas habilitadas. Una sola publica por origen. Las demás esperan el bloqueo de PostgreSQL para tomar el relevo. |
 
-El [inventario](trabajos-de-fondo.md#2-mensajes) reúne 34 tipos de mensaje, incluidos cinco de compatibilidad. De los 48 lugares, 25 corresponden al Asistente y 23 a las otras nueve colas. Un lugar puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
+El [inventario](trabajos-de-fondo.md#2-mensajes) reúne 36 tipos de mensaje, incluidos cinco de compatibilidad. De los 48 lugares, 25 corresponden al Asistente y 23 a las otras nueve colas. Un lugar puede estar esperando al proveedor sin usar CPU ni mantener una conexión a la base. Consultá el [reparto por cola y los interruptores](trabajos-de-fondo.md#1-dónde-corre-cada-cosa) antes de dimensionar.
 
 Cada suscripción habilitada abre una conexión AMQP. La copia que publica abre otra al enviar. Las suscripciones comparten un único pool de recepción de PostgreSQL por copia. Para registrar y ejecutar encargos se consulta la ruta, se reservan los efectos y se guardan los resultados. El costo varía según el tipo de mensaje, los lotes y los reintentos. Un aviso de recuperación puede llegar cuando el trabajo ya terminó.
 
@@ -23,21 +23,25 @@ Las cifras son estimaciones para 24 horas sin reinicios, con todos los módulos 
 
 | Actividad en 24 horas | Una copia | Tres copias |
 |---|---:|---:|
-| Horarios previstos entre todas las copias | 325 | 325 |
-| Pasadas de difusiones incluidas en esos horarios | 288 | 288 |
+| Horarios previstos entre todas las copias | 37 | 37 |
+| Pasadas de difusiones incluidas en esos horarios | 0 | 0 |
 | Pasadas de recuperación general incluidas en esos horarios | 0 | 0 |
 | Pasadas programadas para rescatar turnos de WhatsApp o descargas de chat | 0 | 0 |
 | Búsquedas SQL periódicas del transporte en colas vacías | 0 | 0 |
 
-El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo cada cinco minutos, uno por hora y trece diarios. Suman 325 horarios por día o 9.750 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
+El [calendario UTC](trabajos-de-fondo.md#3-trabajos-por-reloj) tiene un trabajo por hora y trece diarios. Suman 37 horarios por día o 1.110 en 30 días. Una ejecución puede demorarse, saltearse por superposición o terminar sin hacer cambios.
 
 El retiro del barrido global de 15 minutos evita **96 ejecuciones programadas por día** entre todas las copias. Al arrancar, una copia recupera los pendientes de salida, entrada y chats en espera de WhatsApp, avisos de cuenta, bajas, invitaciones, credenciales, Asistente, Formularios y borrados de archivos liberados. Cada lote continúa por evento o por la fecha del trabajo pendiente.
 
-El retiro del recorrido de los avisos del tope del Asistente evita otras **144 por día**. El aviso que no tiene quién lo reciba espera sin consultar la base hasta el [cambio que lo despierta](../features/asistente-configuracion.md#cupos-topes-y-uso). El del retiro de formularios en WhatsApp evita **96 más**, que volvían a preguntar por cada formulario publicado aunque siguiera en uso. Ahora se mira cuando [cambia, vence un envío o se cierra una respuesta](../features/whatsapp-flows.md#formularios-por-whatsapp). El de los chats en espera evita otras **96**: cada equipo se mira [cuando vence su plazo o cambia algo que lo afecta](../features/whatsapp-atencion.md#equipos-y-atención).
+El retiro del recorrido de los avisos del tope del Asistente evita otras **144 por día**. El aviso que no tiene quién lo reciba espera sin consultar la base hasta el [cambio que lo despierta](../features/asistente-configuracion.md#cupos-topes-y-uso). El del retiro de formularios en WhatsApp evita **96 más**, que volvían a preguntar por cada formulario publicado aunque siguiera en uso. Ahora se mira cuando [cambia, vence un envío o se cierra una respuesta](../features/whatsapp-flows.md#formularios-por-whatsapp). El de los chats en espera evita otras **96**: cada equipo se mira [cuando vence su plazo o cambia algo que lo afecta](../features/whatsapp-atencion.md#equipos-y-atención). El de las difusiones, que buscaba pendientes cada cinco minutos, evita otras **288**: cada espera termina con [el aviso de lo que la suelta](../features/whatsapp-plantillas-y-difusiones.md#difusiones).
 
-Cinco limpiezas pasaron a correr **una vez por día** y la de copias temporales del Asistente, una vez por hora. Son **259 ejecuciones menos por día**. Lo vencido deja de usarse en el momento y queda guardado hasta la pasada siguiente.
+Siete limpiezas corren **una vez por día** en lugar de cada hora o cada 15 minutos: las marcas de la campana, los contadores de cuotas, las claves de idempotencia, las sesiones de formularios de WhatsApp, los archivos, los documentos de Formularios y la retención del Asistente. La de copias temporales del Asistente corre una vez por hora en lugar de cuatro. Son **377 ejecuciones menos por día**. Lo vencido deja de usarse en el momento y queda guardado hasta la pasada siguiente.
 
-**Sí quedan consultas periódicas.** Por ejemplo, `whatsapp.broadcast` busca difusiones pendientes cada cinco minutos cuando el procesamiento y las claves están habilitados. Las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp se revisan al arrancar y avanzan por turnos.
+Las bajas de cuenta y los vencimientos de invitaciones salen [con su fecha](trabajos-de-fondo.md#avisos-con-fecha), sin un recorrido por hora cada uno: otras **48 menos**.
+
+**La cuenta completa.** Sin contar el barrido global, esos cambios suman 1.049 ejecuciones menos por día (144 + 96 + 96 + 288 + 377 + 48): de 1.086 horarios quedan los 37 de la tabla.
+
+**Sí quedan consultas periódicas.** Son las limpiezas y la revisión diaria de archivos y plantillas, y una por hora para las copias temporales del Asistente. Una difusión que espera el cupo diario le vuelve a preguntar el tope a Meta una vez por hora, solo mientras espera. Las descargas, ráfagas, transcripciones y copias de avisos de WhatsApp se revisan al arrancar y avanzan por turnos.
 
 Hangfire también consulta su almacenamiento. La [configuración inicial](../../src/ArquitecturaBaseMultitenant.Api/appsettings.json) fija 30 segundos para la cola de Hangfire, 60 para su programador y 30 para el latido y la revisión de cancelaciones. Mientras se ejecuta un trabajo, `ScheduledJobLocks` comprueba cada cinco segundos con `SELECT 1` que siga viva la conexión que mantiene su bloqueo. A esto se suman las [pruebas de salud](../despliegue/salud-y-ops.md) y las comunicaciones de mantenimiento de conexiones. Las cifras de horarios no cuentan sentencias SQL.
 

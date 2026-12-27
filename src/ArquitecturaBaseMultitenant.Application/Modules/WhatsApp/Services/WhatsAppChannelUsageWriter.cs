@@ -9,10 +9,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// Lo que un estado de entrega o evento de cuenta/calidad de Meta le cambia a su número, dentro de la transacción del
 /// webhook, sincronización o envío: contador del mes (decisión 8), falta de medio de pago (131042), token vencido (0/190/401),
-/// restricciones de cuenta y calidad.
+/// restricciones de cuenta y calidad. Un número que deja de mandar, o vuelve, cambia por dónde salen las difusiones de su organización:
+/// deja el aviso para mirarlas (trabajo 12).
 /// </summary>
 internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository channels, WhatsAppChannelAuditWriter audit,
-    ITimeZoneService zones, TimeProvider clock)
+    WhatsAppBroadcastTriggerIssuer broadcasts, ITimeZoneService zones, TimeProvider clock)
 {
     internal const int PaymentRequiredError = 131042;
 
@@ -44,8 +45,8 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
         if (!firstDelivery && !paymentMissing && !tokenInvalid) return;
         var channel = await channels.GetActiveAsync(status.PhoneNumberId, ct);
         if (channel is null) return;
-        if (tokenInvalid) ApplyReconnectRequired(channel, "WhatsApp connection expired (Meta webhook status)");
-        else if (paymentMissing) ApplyPaymentMissing(channel);
+        if (tokenInvalid) await ApplyReconnectRequiredAsync(channel, "WhatsApp connection expired (Meta webhook status)", ct);
+        else if (paymentMissing) await ApplyPaymentMissingAsync(channel, ct);
         if (!firstDelivery) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var deliveredAtUtc = status.OccurredAtUtc > nowUtc ? nowUtc : status.OccurredAtUtc;
@@ -63,7 +64,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
     internal async Task<WhatsAppChannel?> MarkPaymentMissingAsync(string phoneNumberId, CancellationToken ct)
     {
         await channels.LockNumberAsync(phoneNumberId, ct);
-        if (await channels.GetActiveAsync(phoneNumberId, ct) is not { } channel || !ApplyPaymentMissing(channel))
+        if (await channels.GetActiveAsync(phoneNumberId, ct) is not { } channel || !await ApplyPaymentMissingAsync(channel, ct))
             return null;
         return channel;
     }
@@ -73,7 +74,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
     {
         await channels.LockNumberAsync(phoneNumberId, ct);
         if (await channels.GetActiveAsync(phoneNumberId, ct) is not { } channel
-            || !ApplyReconnectRequired(channel, "WhatsApp connection expired (Meta rejected token)"))
+            || !await ApplyReconnectRequiredAsync(channel, "WhatsApp connection expired (Meta rejected token)", ct))
             return null;
         return channel;
     }
@@ -90,7 +91,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
         var active = await channels.ListActiveByWabaAsync(wabaId, ct);
         var channel = active.FirstOrDefault(item => item.Id == channelId);
         if (channel is null || !channel.EncryptedToken.AsSpan().SequenceEqual(rejectedEncryptedToken)
-            || !ApplyReconnectRequired(channel, "WhatsApp connection expired (template sync)"))
+            || !await ApplyReconnectRequiredAsync(channel, "WhatsApp connection expired (template sync)", ct))
             return false;
         return channel.OrganizationId is null;
     }
@@ -112,6 +113,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
             .ToArray();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var refreshPlatform = false;
+        var organizations = new HashSet<Guid>();
         await channels.LockWabasWithNumbersAsync(wabaIds, ct);
         foreach (var wabaId in wabaIds)
         {
@@ -133,6 +135,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
                             : "WhatsApp account restriction cleared by Meta",
                         WhatsAppChannelAuditWriter.Status(before, channel.Status), bySystem: true);
                     refreshPlatform |= channel.OrganizationId is null;
+                    if (channel.OrganizationId is { } organizationId) organizations.Add(organizationId);
                 }
             }
 
@@ -140,6 +143,8 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
             {
                 foreach (var channel in MatchQualityTargets(active, update))
                 {
+                    // Meta avisa por acá también cuando le sube o le baja el tope diario, sin que cambie nada de lo que se guarda.
+                    if (channel.OrganizationId is { } organizationId) organizations.Add(organizationId);
                     var beforeRating = channel.QualityRating;
                     var beforeFlagged = channel.QualityFlagged;
                     var beforeMarks = (channel.QualityRatingEventAtUtc, channel.QualityFlagEventAtUtc);
@@ -159,6 +164,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
                 }
             }
         }
+        foreach (var organizationId in organizations) await broadcasts.RecheckAsync(organizationId, ct);
         return refreshPlatform;
     }
 
@@ -180,22 +186,24 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
     private static string NormalizeArgentineDigits(string digits) =>
         digits.StartsWith("549", StringComparison.Ordinal) ? "54" + digits[3..] : digits;
 
-    private bool ApplyPaymentMissing(WhatsAppChannel channel)
+    private async Task<bool> ApplyPaymentMissingAsync(WhatsAppChannel channel, CancellationToken ct)
     {
         var before = channel.Status;
         if (!channel.ApplyPayment(false, clock.GetUtcNow().UtcDateTime)) return false;
         channels.MarkUpdated(channel);
         audit.Record(channel, "WhatsApp number without payment method (Meta 131042)",
             WhatsAppChannelAuditWriter.Status(before, channel.Status), bySystem: true);
+        await broadcasts.RecheckAsync(channel.OrganizationId, ct);
         return true;
     }
 
-    private bool ApplyReconnectRequired(WhatsAppChannel channel, string reason)
+    private async Task<bool> ApplyReconnectRequiredAsync(WhatsAppChannel channel, string reason, CancellationToken ct)
     {
         var before = channel.Status;
         if (!channel.MarkReconnectRequired()) return false;
         channels.MarkUpdated(channel);
         audit.Record(channel, reason, WhatsAppChannelAuditWriter.Status(before, channel.Status), bySystem: true);
+        await broadcasts.RecheckAsync(channel.OrganizationId, ct);
         return true;
     }
 }

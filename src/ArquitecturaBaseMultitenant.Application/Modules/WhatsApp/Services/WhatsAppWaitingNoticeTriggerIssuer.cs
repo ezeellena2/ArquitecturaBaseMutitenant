@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -22,10 +23,10 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
     WhatsAppLiveNoticeIssuer liveNotices,
     TimeProvider clock)
 {
-    /// <summary>La señal vence con el reloj de la base y se compara con el de la copia: sale apenas después del plazo, para no llegar antes.</summary>
-    private static readonly TimeSpan ClockMargin = TimeSpan.FromSeconds(2);
-
-    /// <summary>Con los relojes corridos por más que eso, una señal que vuelve enseguida daría vueltas hasta que llegue la hora.</summary>
+    /// <summary>
+    /// Con los relojes corridos por más que el margen de <see cref="MessageQueueExtensions.SendAtAsync"/>, una señal que vuelve enseguida
+    /// daría vueltas hasta que llegue la hora.
+    /// </summary>
     private static readonly TimeSpan MinimumDeferral = TimeSpan.FromSeconds(30);
 
     /// <summary>El chat de la organización cambió en esta transacción: lo avisa a las conexiones abiertas y mira su espera.</summary>
@@ -164,11 +165,6 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
 
     private Guid? TenantId(bool platform) => platform ? null : tenantContext.RequiredTenantId;
 
-    private Task SendAsync(CheckWhatsAppWaitingNotices message, DateTime dueAtUtc, CancellationToken ct)
-    {
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        return dueAtUtc > nowUtc
-            ? messageQueue.SendAsync(message, dueAtUtc - nowUtc + ClockMargin, ct)
-            : messageQueue.SendAsync(message, ct);
-    }
+    private Task SendAsync(CheckWhatsAppWaitingNotices message, DateTime dueAtUtc, CancellationToken ct) =>
+        messageQueue.SendAtAsync(message, dueAtUtc, clock.GetUtcNow().UtcDateTime, ct);
 }

@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -19,6 +20,8 @@ internal sealed class WhatsAppTemplateSyncTriggerService(
     IWhatsAppChannelReader channels,
     WhatsAppTemplateIssuer issuer,
     IWhatsAppTemplateOperationService operations,
+    WhatsAppTemplateRefreshRequester refreshes,
+    IUnitOfWork unitOfWork,
     ITenantContext tenant,
     TimeProvider clock,
     ILogger<WhatsAppTemplateSyncTriggerService> logger) : IWhatsAppTemplateSyncTriggerService
@@ -56,6 +59,13 @@ internal sealed class WhatsAppTemplateSyncTriggerService(
             // Las demás cuentas ya corrieron. El mensaje declara que un fallo se reintenta (RetriesFailures).
             return passing is null || HasInsistedEnough(message) ? Result.Success() : passing;
         });
+
+    public Task<Result> RequestAsync(Guid channelId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "RequestWhatsAppTemplateSync", () => unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await refreshes.SendAsync(tenant.TenantId is null, [channelId], ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, cancellationToken));
 
     /// <summary>
     /// Un token rechazado ya pidió reconectar ese número: repetirlo no cambia nada, salvo que la cuenta tenga otro. El intento siguiente

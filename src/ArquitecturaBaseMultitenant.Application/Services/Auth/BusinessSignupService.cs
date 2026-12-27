@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -69,6 +70,11 @@ internal sealed class BusinessSignupService(SignupCodeRequester codes, SignupCod
             async () =>
             {
                 ArgumentNullException.ThrowIfNull(request);
+                request = request with
+                {
+                    OrganizationName = TextNormalizer.CleanName(request.OrganizationName),
+                    FirstCompanyName = TextNormalizer.CleanName(request.FirstCompanyName),
+                };
                 if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
                 if (userId == Guid.Empty || operationId == Guid.Empty)
                     return BusinessSignupErrors.IdentityRequired;

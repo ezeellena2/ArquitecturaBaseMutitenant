@@ -7937,6 +7937,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OutboxMessageId");
 
+                    b.HasIndex("TenantId", "QueuedAtUtc")
+                        .HasDatabaseName("IX_WhatsAppBroadcastRecipients_Queued")
+                        .HasFilter("\"QueuedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SentAtUtc")
+                        .HasDatabaseName("IX_WhatsAppBroadcastRecipients_Sent")
+                        .HasFilter("\"SentAtUtc\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "BroadcastId", "Status");
 
                     b.HasIndex("TenantId", "CustomerId", "SentAtUtc");

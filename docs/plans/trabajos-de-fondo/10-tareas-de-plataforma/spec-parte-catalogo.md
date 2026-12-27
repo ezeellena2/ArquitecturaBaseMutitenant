@@ -19,7 +19,7 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 | `integrations` | Integraciones | Credenciales por vencer | No | 10 | `integrations.check-credential-expiries` |
 | `whatsapp.chats` | Chats de WhatsApp | Mensajes que llegan, sus fotos y audios, y los avisos de espera | Sí | 16 | `drain-inbound`, `download-chat-media`, `transcribe-chat-audios`, `transcribe-chat-audio`, `check-waiting-notices`, `recheck-waiting-notices` |
 | `whatsapp.assistant` | Asistente en WhatsApp | Lo que contesta el Asistente en un chat | Sí | — | `run-assistant-turns`, `run-assistant-turn` |
-| `whatsapp.broadcasts` | Difusiones | Promociones y envíos a muchos | Sí | — | `trigger-broadcast` |
+| `whatsapp.broadcasts` | Difusiones | Promociones y envíos a muchos | Sí | — | `trigger-broadcast`, `check-broadcasts`, `recheck-broadcasts` |
 | `whatsapp.templates` | Plantillas de WhatsApp | Los cambios que hace Meta | No | 15 | `sync-templates` |
 | `whatsapp.forms` | Formularios por WhatsApp | Lo que un cliente contesta en un formulario | Sí | 14 | `check-flow-deprecation`, `resend-lost-flow-reply`, `prepare-form-document`, `copy-form-action-notices`, `copy-form-action-notice` |
 | `forms.publications` | Publicación de formularios | Publicar y activar un formulario | Sí | — | `execute-publication`, `resume-activation` |
@@ -28,7 +28,7 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 | `assistant.conversations` | Conversaciones del Asistente | Lo que se le pregunta al Asistente | Sí | 19, 20 | `execute-turn`, `transcribe-audio` |
 | `assistant.budget` | Avisos del tope de IA | — | No | — | `recheck-budget-alerts` |
 
-Son 17 funciones y cubren los 34 mensajes que hay al 26/12/2026. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«¿Se nota?»** dice si alguien se queda sin algo mientras está frenada, y ordena la lista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
+Son 17 funciones y cubren los 36 mensajes que hay al 26/12/2026. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«¿Se nota?»** dice si alguien se queda sin algo mientras está frenada, y ordena la lista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
 
 ### Lo que cuenta cada una
 
@@ -45,7 +45,7 @@ Por defecto, los pedidos de su cola. Cuatro leen además lo suyo, y con algo par
 
 | Mensajes | Se resuelve con |
 |---|---|
-| Los avisos que solo despiertan (`IsDrainSignal`), los cinco turnos por organización y `sync-templates` | Otro posterior del mismo mensaje y la misma organización que terminó |
+| Los avisos que solo despiertan (`IsDrainSignal`), los cinco turnos por organización, `check-broadcasts` y `sync-templates` | Otro posterior del mismo mensaje y la misma organización que terminó |
 | `execute-turn` y `execute-publication` | Otro del mismo turno o la misma publicación (`dispatch.work_id`) |
 | `trigger-broadcast` | Otro posterior de la misma difusión. Que otra salga no resuelve la que falló |
 | `delete-stored-files` | Que sus archivos ya no estén (`dispatch.file_members`) |
@@ -76,7 +76,7 @@ Lo declara cada mensaje. La lista de avisos y turnos sale de lo que ya declara h
 | 19 · `assistant.retention` | Limpieza de conversaciones del Asistente (Conversaciones del Asistente) | Borra las conversaciones y adjuntos que pasaron el plazo de la configuración del Asistente | Quedan guardadas más de lo prometido | Después, con advertencia |
 | 20 · `assistant.snapshot-retention` | Limpieza de copias del Asistente (Copias temporales del Asistente) | Vacía las copias de trabajo de más de un día | Nadie lo nota | Después. Cada 1 a 24 horas |
 
-**Ya no tienen horario:** el 13 (retiro de formularios en WhatsApp) y el 18 (avisos del tope de IA), desde el 25/12, y el 2 (baja de cuentas), el 4 (vencimiento de invitaciones) y el 11 (chats esperando), desde el 26/12. El 12 (difusiones) sale con el punto 7. Cada uno se sigue por su función. Si alguno queda, aparece solo en Horarios, protegido.
+**Ya no tienen horario:** el 13 (retiro de formularios en WhatsApp) y el 18 (avisos del tope de IA), desde el 25/12, y el 2 (baja de cuentas), el 4 (vencimiento de invitaciones), el 11 (chats esperando) y el 12 (difusiones), desde el 26/12. Cada uno se sigue por su función. Si alguno queda, aparece solo en Horarios, protegido.
 
 **Qué dice cada uno al terminar.** El detalle de quién se calla qué se levantó el 26/12 y va a cambiar con el punto 7. Lo que no cambia es la regla: cada falla que hoy se anota con `LogFailed`, `ExceptionLog.Write` o un `Result` ignorado suma una falla al resultado; un corte por tiempo de `CleanupDrain` marca trabajo pendiente; salir sin hacer nada dice por qué, y separa «no hacía falta» de «falta configurarlo». La cantidad lleva su unidad: «Borró 48 mensajes».
 

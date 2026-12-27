@@ -1,6 +1,6 @@
 # ADR 0080 · Un turno por organización en las colas de Wolverine
 
-**Estado:** vigente · **Programada:** parcial (E17) · **Aceptada:** 2026-12-12
+**Estado:** enmendada · **Programada:** parcial (E17) · **Aceptada:** 2026-12-12
 
 Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encola lo que una organización puede mandar en ráfaga) y reemplaza el «reparto justo por organización» que la ficha [trabajos de fondo](../rules/trabajos-de-fondo.md) pedía para la cola `whatsapp` sin decir cómo. Programada en `KAN-669` con `DownloadChatMedia`; lo que todavía va por ítem pasa a turno en `KAN-705`.
 
@@ -31,6 +31,7 @@ Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encol
 - **Trabaja un tramo acotado:** los ítems vencidos más viejos, hasta un tope de cantidad y de tiempo que declara el módulo. En `DownloadChatMedia` son 5 archivos o 20 segundos. Es un tope para empezar ítems: el que ya empezó termina dentro del plazo del consumidor (2 minutos), así que un tramo puede pasarse hasta ese plazo; cortar una descarga a medias se perdería y habría que repetirla.
 - **Al terminar suelta el lugar y la marca y, si la organización todavía tiene ítems vencidos, vuelve a encolar su turno con una marca nueva, que entra al final de la cola.** Si tiene ítems que vencen más tarde, lo agenda para cuando venza el próximo. Si en el medio otro tomó la marca (el productor), no encola: ya hay una cadena. Si el tramo lanza, la marca queda, y el reintento del mismo sobre la vuelve a tomar.
 - **Si Redis no responde, la marca abre:** se encola igual y el turno se da por vigente, porque una organización nunca se queda sin turno; queda en el log. Sin Redis configurado, la marca es de la copia (0058).
+- **Un aviso que mira todo lo de la organización también usa la marca** (enmienda del trabajo 12, 2026-12-26), aunque no lleve ítems propios ni columnas de reintento: es `Bounded`. `IOrganizationTurnQueue.TryStartAsync` comprueba que sea el vigente y suelta la marca en la misma transacción, antes de trabajar. Lo que cambie desde ahí deja otro, y dos a la vez se ordenan con el bloqueo de cada fila. Al recuperar la cola, `ReplaceAsync` le pasa la marca al aviso nuevo aunque haya otro vigente: ese se pudo perder con la suya puesta y taparía a los que siguen hasta que venza. Si no se había perdido, llega y no empieza. El primero son las difusiones, que comparten el cupo diario.
 - Con N organizaciones activas, la cola tiene a lo sumo N turnos, y cada una avanza un tramo por vuelta. Lo que espera la organización B es un tramo de cada una de las que tiene delante, no todo lo que mandaron.
 
 ### 3. Los reintentos son por ítem, en la tabla
@@ -43,6 +44,7 @@ Precisa la [0076](0076-mensajeria-y-trabajos-programados.md) §4 (cómo se encol
 
 - **Un turno puede perderse:** si llega a la cola de muertos, si su copia se cae, si la transacción que lo encolaba se deshace después de poner la marca (la marca queda sin turno hasta que vence: la espera más 30 min, o el plazo del turno más 30 min), o si el productor encontró la marca de un turno que ya estaba terminando y que no llegó a ver la fila nueva. Entonces nadie vuelve a despertar a esa organización.
 - **Lo cubre un trabajo recurrente por módulo, cada 5 minutos**. Descubre con una sola consulta (`SECURITY DEFINER`, `KAN-456`) las organizaciones con ítems vencidos hace más de 2 minutos y les encola un turno con la misma marca (§2): si la organización ya tiene un turno vigente, por ejemplo con la cola atrasada, no suma otro. Una marca que vence con la cadena todavía en la cola deja, como mucho, un turno de más que se descarta al llegar.
+- **Ya no hay un trabajo recurrente** (enmienda del 26/12/2026). El turno perdido lo retoma el rescate, que respeta la misma marca, o el próximo cambio de esa organización, que encola su turno si no hay otro vigente. El de las acciones de Formularios (`FormActionSafetyNetParticipant`) corre al arrancar una copia, una hora después y al volver RabbitMQ. Los de WhatsApp (`WhatsAppChatMediaRescueJob` y `WhatsAppTurnRescueJob`: descargas, ráfagas, audios y copias de avisos) corren solo al arrancar una copia, e incluyen lo que vence más adelante.
 
 ### 5. La capacidad
 

@@ -7,67 +7,85 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 
-/// <summary>El cupo diario de una difusión: cuántos salen ahora y cuándo hace falta volver a preguntarle el tope a Meta.</summary>
+/// <summary>El tope diario que Meta le da a un número: qué hace la difusión si lo dice, si rechaza el token y si no contesta.</summary>
 public sealed class WhatsAppBroadcastBudgetTests
 {
-    private const int BatchSize = 500;
-    private static readonly DateTime NowUtc = new(2026, 12, 25, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly Error NoAnswer = Error.Conflict("Test.Meta.Unavailable", "Sin respuesta.");
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task A_full_daily_limit_is_asked_again_when_a_place_frees_up_or_an_hour_after_the_last_answer()
+    [Theory]
+    [InlineData(250)]
+    [InlineData(null)]
+    public async Task The_answer_of_meta_is_the_limit_of_this_run_and_nobody_waits(int? limit)
     {
-        var (used, limit, asked) = (250, 250, 0);
-        var budgets = Budgets(() => { asked++; return Result.Success<int?>(limit); }, () => used);
-        var channel = Channel();
-        Task<WhatsAppBroadcastBudget> AtAsync(int minutes) =>
-            budgets.ResolveAsync(Guid.NewGuid(), channel, BatchSize, NowUtc.AddMinutes(minutes), Ct);
+        var budgets = Budgets(_ => Result.Success(limit));
 
-        // Con el cupo lleno, la respuesta de Meta no cambia nada en las vueltas de cada cinco minutos, tampoco para otra difusión.
-        for (var minutes = 0; minutes < 60; minutes += 5)
-            Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(minutes)).Kind);
-        Assert.Equal(1, asked);
+        var budget = await budgets.ResolveAsync(Channel(), failures: 2, Ct);
 
-        // Se libera un lugar: se vuelve a preguntar y sale lo que entra.
-        used = 249;
-        Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Ready, 1, 250), await AtAsync(59));
-        Assert.Equal(2, asked);
-
-        // Meta pudo subir el tope: a la hora de su última respuesta se le vuelve a preguntar aunque el cupo siga lleno.
-        used = 250;
-        Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(118)).Kind);
-        limit = 2_000;
-        Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Ready, BatchSize, 2_000), await AtAsync(119));
-        Assert.Equal(3, asked);
+        Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Known, limit), budget);
+        Assert.False(budgets.IsWaiting);
     }
 
     [Fact]
-    public async Task The_answer_of_one_number_does_not_hold_another_and_is_dropped_when_meta_removes_the_limit()
+    public async Task A_number_meta_does_not_answer_for_is_asked_once_and_the_broadcasts_of_another_one_go_on()
     {
-        var answers = new Queue<int?>([250, 250, null, null]);
-        var budgets = Budgets(() => Result.Success(answers.Dequeue()), () => 250);
-        var channel = Channel();
-        async Task<WhatsAppBroadcastBudget> AtAsync(WhatsAppBroadcastChannelRow number, DateTime nowUtc) =>
-            await budgets.ResolveAsync(Guid.NewGuid(), number, BatchSize, nowUtc, Ct);
+        var asked = new List<string>();
+        var (silent, healthy) = (Channel(), Channel());
+        var budgets = Budgets(phoneNumberId =>
+        {
+            asked.Add(phoneNumberId);
+            return phoneNumberId == silent.PhoneNumberId ? NoAnswer : Result.Success<int?>(250);
+        });
 
-        Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(channel, NowUtc)).Kind);
-        Assert.Equal(WhatsAppBroadcastBudgetKind.Exhausted, (await AtAsync(Channel(), NowUtc)).Kind);
-        for (var run = 0; run < 2; run++)
-            Assert.Equal(new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Ready, BatchSize), await AtAsync(channel, NowUtc.AddHours(1)));
-        Assert.Empty(answers);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Waiting, (await budgets.ResolveAsync(silent, failures: 0, Ct)).Kind);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Waiting, (await budgets.ResolveAsync(silent, failures: 0, Ct)).Kind);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Known, (await budgets.ResolveAsync(healthy, failures: 0, Ct)).Kind);
+
+        Assert.Equal([silent.PhoneNumberId, healthy.PhoneNumberId], asked);
+        Assert.True(budgets.IsWaiting);
     }
 
-    private static WhatsAppBroadcastBudgetResolver Budgets(Func<Result<int?>> limit, Func<int> used) => new(
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task The_third_review_in_a_row_without_an_answer_pauses_instead_of_waiting(int failures, bool waits)
+    {
+        var budgets = Budgets(_ => NoAnswer);
+
+        var budget = await budgets.ResolveAsync(Channel(), failures, Ct);
+
+        Assert.Equal((waits ? WhatsAppBroadcastBudgetKind.Waiting : WhatsAppBroadcastBudgetKind.Unavailable, waits), (budget.Kind, budgets.IsWaiting));
+    }
+
+    [Fact]
+    public async Task With_the_daily_limit_full_meta_is_not_asked_for_the_rest_of_the_organization()
+    {
+        var budgets = Budgets(_ => throw new InvalidOperationException("No hay lugar para nadie."));
+        budgets.Fill();
+
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Full, (await budgets.ResolveAsync(Channel(), failures: 0, Ct)).Kind);
+        Assert.False(budgets.IsWaiting);
+    }
+
+    [Fact]
+    public async Task A_token_that_cannot_be_opened_waits_and_one_that_meta_rejects_asks_to_reconnect()
+    {
+        var unreadable = Budgets(_ => throw new InvalidOperationException("No se pregunta sin token."), token: null);
+        Assert.Equal(WhatsAppBroadcastBudgetKind.Waiting, (await unreadable.ResolveAsync(Channel(), failures: 0, Ct)).Kind);
+
+        var rejected = Budgets(_ => WhatsAppErrors.NumberMetaRejected("190"));
+        Assert.Equal(WhatsAppBroadcastBudgetKind.ReconnectRequired, (await rejected.ResolveAsync(Channel(), failures: 0, Ct)).Kind);
+        Assert.False(rejected.IsWaiting);
+    }
+
+    private static WhatsAppBroadcastBudgetResolver Budgets(Func<string, Result<int?>> limit, string? token = "token") => new(
         InterfaceStub.Of<IWhatsAppTemplateClient>(new()
         {
-            [nameof(IWhatsAppTemplateClient.GetMessagingLimitAsync)] = _ => Task.FromResult(limit()),
+            [nameof(IWhatsAppTemplateClient.GetMessagingLimitAsync)] = args => Task.FromResult(limit((string)args[0]!)),
         }),
-        InterfaceStub.Of<IWhatsAppTokenProtector>(new() { [nameof(IWhatsAppTokenProtector.TryUnprotect)] = _ => "token" }),
-        InterfaceStub.Of<IWhatsAppBroadcastReader>(new()
-        {
-            [nameof(IWhatsAppBroadcastReader.CountContactsSentSinceAsync)] = _ => Task.FromResult(used()),
-        }),
-        new WhatsAppBroadcastLimitGuard());
+        InterfaceStub.Of<IWhatsAppTokenProtector>(new() { [nameof(IWhatsAppTokenProtector.TryUnprotect)] = _ => token }));
 
     private static WhatsAppBroadcastChannelRow Channel() =>
         new(Guid.NewGuid(), "pn" + Guid.NewGuid().ToString("N")[..8], "+54 9 11 5555-0000", WhatsAppNumberStatus.Connected, null, false, [1, 2, 3]);

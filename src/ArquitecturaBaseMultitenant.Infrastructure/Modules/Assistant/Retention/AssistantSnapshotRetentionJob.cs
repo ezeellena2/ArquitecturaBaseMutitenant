@@ -9,7 +9,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 
-/// <summary>Installed module maintenance continues with emergency, personal and organization feature gates disabled (KAN-414, ADR 0076 §5).</summary>
+/// <summary>
+/// Una vez por hora vacía las copias de operaciones del Asistente ya vencidas y borra los resultados temporales de documentos, sin borrar el
+/// vínculo que evita repetir una operación o cobrarla dos veces. Sigue aunque el módulo esté apagado (KAN-414, ADR 0076 §5).
+/// </summary>
 internal sealed partial class AssistantSnapshotRetentionJob(
     TenantJobRunner jobs,
     TimeProvider clock,

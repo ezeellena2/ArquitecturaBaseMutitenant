@@ -58,7 +58,7 @@ public sealed class Company : Entity, ITenantOwned, IAuditable, IVersioned
     {
         var validation = Validate(name, timeZoneId);
         if (validation.IsFailure) return validation.Error;
-        return new Company(name!.Trim(), taxId, timeZoneId!.Trim());
+        return new Company(IdentifierNormalizer.CollapseWhitespace(name!), taxId, timeZoneId!.Trim());
     }
 
     public static Result<Company> Create(Guid id, string? name, TaxId? taxId, string? timeZoneId)
@@ -66,14 +66,14 @@ public sealed class Company : Entity, ITenantOwned, IAuditable, IVersioned
         if (id == Guid.Empty) throw new ArgumentException("A company ID is required.", nameof(id));
         var validation = Validate(name, timeZoneId);
         if (validation.IsFailure) return validation.Error;
-        return new Company(id, name!.Trim(), taxId, timeZoneId!.Trim());
+        return new Company(id, IdentifierNormalizer.CollapseWhitespace(name!), taxId, timeZoneId!.Trim());
     }
 
     public Result Update(string? name, TaxId? taxId, string? timeZoneId)
     {
         var validation = Validate(name, timeZoneId);
         if (validation.IsFailure) return validation;
-        Name = name!.Trim();
+        Name = IdentifierNormalizer.CollapseWhitespace(name!);
         SetTaxId(taxId);
         TimeZoneId = timeZoneId!.Trim();
         return Result.Success();
@@ -88,7 +88,7 @@ public sealed class Company : Entity, ITenantOwned, IAuditable, IVersioned
     private static Result Validate(string? name, string? timeZoneId)
     {
         if (string.IsNullOrWhiteSpace(name)) return CompanyErrors.NameRequired;
-        if (name.Trim().Length > TextLimits.OrganizationName) return CompanyErrors.NameTooLong;
+        if (IdentifierNormalizer.CollapseWhitespace(name).Length > TextLimits.OrganizationName) return CompanyErrors.NameTooLong;
         if (string.IsNullOrWhiteSpace(timeZoneId)) return CompanyErrors.TimeZoneRequired;
         return Result.Success();
     }

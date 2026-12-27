@@ -88,6 +88,8 @@ Ver [Privacidad](whatsapp-privacidad.md#vínculos-y-privacidad).
 | `IPhoneLinkObserver`, `IActiveMemberPhoneReader` | vincular por teléfono verificado y reconocer a los empleados |
 | `IMemberAccessObserver`, `IPlatformOperatorAccessObserver`, `IAccountSuspensionObserver`, `IAccountDeletionParticipant` | soltar chats y borrar datos ante cambios de la cuenta |
 | `INoticeRecipientObserver`, `IModuleActivationObserver` | retomar un aviso que esperaba, cuando alguien ya lo puede recibir o cambia el módulo |
+| `IEmailDispatchPolicy` | volver a mirar un correo «Chats esperando» justo antes de que salga |
+| `IOutboxValidityObserver` | volver a dejar el cierre de cada difusión, cuando Plataforma acorta la vigencia |
 | `IConsumerInteractionSource`, `INotificationSource`, `IPendingGroupSource`, `IModuleHomeCardSource`, `ILiveNoticeTopicGuard` | «Mensajes», avisos, «Para resolver», la tarjeta del inicio y avisos en vivo |
 | `IStructured*` | Formularios ([Formularios y Flows](whatsapp-flows.md#formularios-por-whatsapp)) |
 | `ISpeechTranscriber`, `IAssistantActionPreparationSource`, `IConversationTopicActionReader`, `IReportDatasetSource` | el Asistente en los chats, sus acciones y sus reportes |

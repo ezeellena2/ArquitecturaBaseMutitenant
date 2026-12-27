@@ -13,6 +13,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Servic
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
@@ -31,9 +32,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <item>lo definitivo falla con uno de los motivos de <see cref="WhatsAppSendFailures"/>;</item>
 /// <item>no se sabe (la espera vencida, la respuesta cortada, un 5xx sin código o una respuesta ilegible): «Sin confirmar»,
 /// que no se repite.</item>
-/// <item>una difusión de una organización con el módulo apagado no se manda: la cola la posterga sin gastar un intento, y
-/// <see cref="WhatsAppBroadcastJob"/> la devuelve a la difusión, que la retoma al prenderlo. Lo mismo si su número ya no puede
-/// mandar, también si lo desconectaron: sale por otro de la organización o la difusión queda en pausa.</item>
+/// <item>una difusión de una organización con el módulo apagado o suspendida no se manda: la cola la posterga sin gastar un intento y pide
+/// mirar la organización, que la devuelve a la difusión y la retoma cuando vuelve. Lo mismo si su número ya no puede mandar, también si lo
+/// desconectaron: sale por otro de la organización o la difusión queda en pausa.</item>
 /// <item>tampoco sale el mensaje de una difusión en pausa o cancelada (KAN-54): sacarla de la cola saltea lo que otra copia
 /// tiene reservado y lo que no entró en la tanda, así que se mira al mandar, en el alcance de su organización
 /// (<see cref="TenantJobRunner"/>, porque la cola corre sin ninguna), y espera como con el módulo apagado.</item>
@@ -62,12 +63,11 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
 
     /// <summary>
     /// El código técnico de la difusión que espera en la cola porque su número no es el que manda ahora: está bloqueado (KAN-88),
-    /// se desconectó o hay otro antes. Con él la vuelta reconoce qué devolver; también lo nombra la función que descubre las
-    /// organizaciones con trabajo.
+    /// se desconectó o hay otro antes. Con él se reconoce qué devolver.
     /// </summary>
     internal const string ChannelBlockedCode = WhatsAppBroadcastPermit.ChannelBlocked;
 
-    /// <summary>El código técnico de la difusión que espera en la cola porque está en pausa o cancelada, hasta que el worker la saca.</summary>
+    /// <summary>El código técnico de la difusión que espera en la cola porque está en pausa o cancelada, hasta que su aviso la saca.</summary>
     internal const string BroadcastStoppedCode = WhatsAppBroadcastPermit.Stopped;
 
     /// <summary>El código técnico de la difusión cuya reserva venció justo antes del POST: no salió y vuelve a la cola.</summary>
@@ -79,6 +79,15 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
         SendAsync(message, organizationId, null, ct);
 
     public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, Guid? organizationId, Guid? outboxMessageId, CancellationToken ct)
+    {
+        var receipt = await DeliverAsync(message, organizationId, outboxMessageId, ct);
+        if (message.BroadcastId is not null && receipt.Outcome == OutboxAttemptOutcome.Deferred && WhatsAppBroadcastPermit.Holds(receipt.SafeCode))
+            await RequestBroadcastReviewAsync(message, ct);
+        return receipt;
+    }
+
+    private async Task<OutboxDeliveryReceipt> DeliverAsync(WhatsAppOutboundMessage message, Guid? organizationId, Guid? outboxMessageId,
+        CancellationToken ct)
     {
         // Todo lo de antes del POST lo resuelve el cliente: una excepción que sale de acá la cola la toma como «Sin confirmar».
         // Un mensaje que no se puede armar no sale nunca: falla sin llamar a Meta, como el payload ilegible del correo.

@@ -61,6 +61,11 @@ internal sealed class WhatsAppBroadcastRecipientConfiguration : IEntityTypeConfi
         builder.Property(value => value.ScheduleRevision).HasDefaultValue(0);
         builder.HasIndex(value => new { value.TenantId, value.BroadcastId, value.Status });
         builder.HasIndex(value => new { value.TenantId, value.CustomerId, value.SentAtUtc });
+        // El cupo diario: quién tomó su lugar o salió en las últimas 24 horas, sin leer todo el historial.
+        builder.HasIndex(value => new { value.TenantId, value.QueuedAtUtc }).HasDatabaseName("IX_WhatsAppBroadcastRecipients_Queued")
+            .HasFilter("\"QueuedAtUtc\" IS NOT NULL");
+        builder.HasIndex(value => new { value.TenantId, value.SentAtUtc }).HasDatabaseName("IX_WhatsAppBroadcastRecipients_Sent")
+            .HasFilter("\"SentAtUtc\" IS NOT NULL");
         builder.HasIndex(value => value.OutboxMessageId);
     }
 }

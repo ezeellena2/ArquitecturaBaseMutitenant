@@ -41,6 +41,7 @@ Antes de cambiar la conducta o los límites de un área, leé su ficha en `docs/
 | exponer una ruta | [api-http](docs/rules/api-http.md), [permisos](docs/rules/permisos.md) |
 | loguear | [logs](docs/rules/logs.md) |
 | tocar WhatsApp u otro módulo | [modulos](docs/rules/modulos.md); un mensaje nuevo por WhatsApp: [plantillas](docs/operations/whatsapp-plantillas.md); probarlo de punta a punta: [e2e-whatsapp](docs/guides/e2e-whatsapp.md) |
+| planificar, cerrar o entregar algo que otras áreas pueden usar (avisos, Soporte, archivos, IA) | [integrarse-con-lo-comun](docs/rules/integrarse-con-lo-comun.md): contestá, por cada pieza común, si te sirve, cómo te integrás o por qué no |
 | configurar Google, Gmail o WhatsApp, o cargar secretos | [configuracion](docs/despliegue/README.md) (nunca un secreto en el repo) |
 | poner un tope, un plazo, un cupo o un valor por defecto de negocio | [reglas de negocio en pantalla](docs/despliegue/en-pantalla.md) (nunca fijo en el código ni en `appsettings`) |
 | escribir tests | [tests](docs/rules/tests.md) |

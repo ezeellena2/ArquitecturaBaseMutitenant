@@ -11,6 +11,10 @@ public sealed partial class BackgroundWakeupBootstrapTests
         AssertKeepsItsOwnLaterSignalAsync<WhatsAppWaitingNoticeSafetyNetParticipant, RecheckWhatsAppWaitingNotices>();
 
     [Fact]
+    public Task The_broadcasts_look_once_more_an_hour_later_and_not_twice() =>
+        AssertKeepsItsOwnLaterSignalAsync<WhatsAppBroadcastSafetyNetParticipant, RecheckWhatsAppBroadcasts>();
+
+    [Fact]
     public Task The_retirement_of_forms_looks_once_more_an_hour_later_and_not_twice() =>
         AssertKeepsItsOwnLaterSignalAsync<WhatsAppFlowRetirementSafetyNetParticipant, CheckWhatsAppFlowDeprecation>();
 }

@@ -48,7 +48,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
         Assert.Equal([date], AssistantDates());
 
         // El que entra después lo atiende el Asistente y no deja señal: lo despierta la fecha recuperada.
-        await desk.WaitAsync(team, minutesAgo: 0, Ct);
+        await desk.RouteToTeamAsync(team, minutesAgo: 0, Ct);
         Assert.Equal([date], AssistantDates());
         await world.AdvanceAsync(TimeSpan.FromDays(3), Ct);
         Assert.Equal($"Tenés 1 chat esperando en {team.Name}", Assert.Single(await desk.EmailsAsync(Ct)).Subject);
@@ -142,7 +142,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
         await SetCustomersAttentionAsync(world, desk, WhatsAppAttentionMode.Assistant);
         var team = await desk.TeamAsync(10, Ct);
-        var chat = await desk.WaitAsync(team, minutesAgo: 15, Ct);
+        var chat = await desk.RouteToTeamAsync(team, minutesAgo: 15, Ct);
         await ChangeAssistantAsync(world, desk, enabled: false);
         await world.DeliverAsync(Ct);
         Assert.Single(await desk.EmailsAsync(Ct));

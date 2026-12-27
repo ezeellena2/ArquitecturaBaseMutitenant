@@ -1,13 +1,14 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
-using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using System.Security.Cryptography;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Application.Services.Identity;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
-
-using ArquitecturaBaseMultitenant.Application.Services.Identity;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 
@@ -43,7 +44,7 @@ internal sealed class BusinessOrganizationCreator(
 
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         await AcceptCurrentLegalAsync(userId, nowUtc, cancellationToken);
-        var tenant = Tenant.CreateBusiness(tenantId, request.OrganizationName!.Trim(), requiresApproval);
+        var tenant = Tenant.CreateBusiness(tenantId, request.OrganizationName!, requiresApproval);
         var registration = tenant.RecordRegistration(userId, TenantRegistrationSource.SelfService, nowUtc);
         if (registration.IsFailure) return registration.Error;
         var slugResult = tenant.SetSlug(slug);
@@ -68,13 +69,15 @@ internal sealed class BusinessOrganizationCreator(
         BusinessSignupRequest request, TenantSlug slug, Guid firstCompanyId, TaxId? requestedTaxId,
         bool requiresApproval, Email? notificationEmail, CancellationToken cancellationToken)
     {
-        if (existing.Kind != TenantKind.Business || existing.Name != request.OrganizationName!.Trim()
+        var expectedName = TextNormalizer.CleanName(request.OrganizationName);
+        if (existing.Kind != TenantKind.Business || IdentifierNormalizer.CollapseWhitespace(existing.Name) != expectedName
             || existing.Slug != slug.Value)
             return TenantErrors.ProvisioningConflict;
 
         // Solo se compara: la empresa se carga con su versión, así guardar la cuenta no la toma como editada.
         var company = await companies.GetByIdAsync(firstCompanyId, cancellationToken);
-        if (company is null || company.Name != request.FirstCompanyName!.Trim()
+        var expectedCompany = TextNormalizer.CleanName(request.FirstCompanyName);
+        if (company is null || IdentifierNormalizer.CollapseWhitespace(company.Name) != expectedCompany
             || !Equals(company.TaxId, requestedTaxId))
             return TenantErrors.ProvisioningConflict;
         var storedSettings = await tenantSettings.GetCurrentAsync(cancellationToken);
