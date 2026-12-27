@@ -98,6 +98,7 @@ Estos tests del núcleo compilan sin el módulo, pero nombran sus tipos o sus pe
 | `ArchitectureTests/NoManualFormattingTests.cs` | Sacás `"ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogValueText"` de `WireFormatters`. |
 | `ArchitectureTests/MethodSizeBaseline.txt` | Después de borrar el módulo, borrás las líneas de sus métodos y actualizás las de los métodos compartidos que se achicaron; `MethodSizeTests` dice cuáles. |
 | `ArchitectureTests/BackgroundAvailability.txt` | Borrás las líneas de sus trabajos de fondo; `BackgroundAvailabilityTests` dice cuáles. |
+| `ArchitectureTests/CommonPieces.txt` | Borrás las filas del módulo y las clases suyas que nombran otras áreas; `CommonPieceIntegrationTests` dice cuáles. En `docs/rules/integrarse-con-lo-comun.md`, cambiás los ejemplos que eran del módulo. |
 
 ## Permisos persistidos y aprovisionamiento
 

@@ -264,6 +264,8 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Si se apaga el inglés o se suma otro idioma, la ayuda por MCP no se entera.** Tiene fijos `es` y `en`: van `ICultureCatalog` y `CultureProfiles`, como en el Asistente. `McpHelpTool.cs`.
 - **Una conversación guardada puede fallar mientras conviven dos versiones:** el turno nuevo no saltea un rol o un estado que no conoce ([ADR 0064](decisions/0064-reglas-de-toda-la-ia.md) §6). `AssistantTurnWriter.cs`.
 - **Un programa que exporta un reporte sin decir el formato recibe un Excel y no un error.** `AssistantReportExportHttpRequest.cs`.
+- **Quien administra se entera por correo de que el gasto del mes llegó al 80 %, y no en la campana.** Si no abre el correo, el Asistente se corta sin que lo haya visto venir. Falta su `INotificationSource`. `AssistantBudgetAlertService.cs`.
+- **En la auditoría, un cambio en un asistente dice «un registro» y no qué se cambió.** Al módulo le falta su `IAuditTextSource`. Pasa lo mismo con los equipos, las plantillas y las difusiones de WhatsApp, que tiene la pieza pero no esas palabras. `AssistantModule.cs`, `WhatsAppTexts.resx`.
 - **Volver a una respuesta en camino tardó una vez casi 9 segundos,** con la red lenta simulada.
 
 ## Cuentas, organizaciones y Plataforma
@@ -276,6 +278,8 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **En el Inicio, con un panel del menú abierto a 1440, «Borrador» se parte en dos renglones en «Para resolver».** A la columna Estado le quedan unos 77 px. `F/src/areas/business/home/components/ToResolve.tsx`.
 - **En la auditoría de la organización, la baja de un formulario puede salir sin categoría y sin nombre.** El núcleo no lee formularios. `OrganizationAuditCategories.cs`, `OrganizationAuditReader.cs`.
 - **Al ordenar Empresas por zona horaria, el orden no sigue las ciudades que ves.** Ordena por el id IANA. `CompanyReader.cs`.
+- **No se le puede preguntar al Asistente «¿qué dominio tenemos verificado?» ni «¿qué zona horaria usamos?».** Hay que entrar a Configuración. Falta una lectura con el permiso de esa pantalla. `Application/Services/OrganizationSettings/`.
+- **No se le puede preguntar al Asistente «¿está publicada nuestra página y qué teléfono muestra?».** Hoy solo cuenta si quedó en borrador o despublicada, entre lo pendiente. Falta su lectura. `Application/Services/PublicSite/`.
 - **Los dominios de una organización solo se ordenan por dominio,** no por Estado ni TXT. `TenantDomainReader.cs`.
 - **«Datos de las personas» no está junto a Usuarios y Roles en el menú, como en el dibujo.** Un módulo no puede sumar enlaces a una sección del núcleo. `useNavigation.ts`.
 - **Si se borra `Email:AppName`, cambia el nombre que muestran las aplicaciones autenticadoras nuevas.** Darle su clave propia. `PlatformFactorSecrets.cs`.

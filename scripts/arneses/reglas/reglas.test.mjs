@@ -28,6 +28,7 @@ test('cada ficha del back produce un hallazgo real al revisar el índice', async
       'var type = "AR-CUIT";', 'return "USD";', 'request.FirstName!.Trim();',
       'IStringLocalizer<People> localizer;',
     ],
+    'src/App.Application/Interfaces/Integrations/Reminders/IReminderSource.cs': ['public interface IReminderSource;'],
     'src/App.Domain/Orders/Order.cs': [
       'class Order : Entity { public string StorageKey => key; }',
       'public record Person(string Email, string Phone);',
