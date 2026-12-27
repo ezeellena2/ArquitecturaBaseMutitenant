@@ -56,6 +56,8 @@ public sealed partial class ExplicitRouteInventoryTests(ApiFactory factory)
         "GET /api/users/paged",
         "GET /api/users/filter-counts",
         "GET /api/users/{memberid:guid}",
+        "GET /api/organization/brand",
+        "PUT /api/organization/brand",
         "GET /api/organization/settings",
         "PUT /api/organization/settings",
         "GET /api/organization/integrations",
