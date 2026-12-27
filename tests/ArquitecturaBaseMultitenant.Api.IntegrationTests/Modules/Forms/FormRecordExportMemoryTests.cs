@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -9,13 +11,16 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ClosedXML.Excel;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 /// <summary>
-/// KAN-839: mide el pico de memoria administrada al exportar 10.000 respuestas con 20 preguntas por HTTP. Corre en
-/// <see cref="IsolatedMemoryTestGroup"/> (sin colecciones paralelas) para que el heap refleje solo esta exportación.
+/// KAN-839: el pico de memoria viva al exportar 10.000 respuestas con 20 preguntas por HTTP, con la base real. Carga 200.000 valores,
+/// así que se corre a pedido (<c>--explicit on</c>); en cada corrida queda la que escribe 10.000 filas sin base, en
+/// <c>TabularSpreadsheetTests</c>.
 /// </summary>
 [Collection(IsolatedMemoryTestGroup.Name)]
 public sealed class FormRecordExportMemoryTests(ApiFactory factory) : IClassFixture<ApiFactory>
@@ -24,11 +29,18 @@ public sealed class FormRecordExportMemoryTests(ApiFactory factory) : IClassFixt
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
+    [Fact(Explicit = true)]
     public async Task Ten_thousand_responses_with_twenty_questions_export_under_fifty_megabytes_in_stable_order()
     {
-        const long maxPeakBytes = 50L * 1024 * 1024;
-        var (httpClient, exportUrl) = await SeedTwentyQuestionVolumeAsync(FormLimits.MaxExportRecords);
+        SamplingWriter? writer = null;
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var original = Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IFormRecordSpreadsheet));
+            services.Remove(original);
+            services.AddSingleton<IFormRecordSpreadsheet>(provider => writer = new SamplingWriter(
+                (IFormRecordSpreadsheet)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!)));
+        }));
+        var (httpClient, exportUrl) = await SeedTwentyQuestionVolumeAsync(host, FormLimits.MaxExportRecords);
         using var client = httpClient;
 
         // Calienta el pipeline de la organización antes de medir, para no mezclar cachés de arranque ni JIT con el Excel.
@@ -38,50 +50,21 @@ public sealed class FormRecordExportMemoryTests(ApiFactory factory) : IClassFixt
             Assert.True(warmup.StatusCode == HttpStatusCode.OK, await warmup.Content.ReadAsStringAsync(Ct));
         }
 
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        GC.WaitForPendingFinalizers();
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        var baseline = GC.GetTotalMemory(forceFullCollection: true);
-        long peakRaw = 0;
-
-        using var samplerStop = new CancellationTokenSource();
-        var sampler = Task.Run(async () =>
-        {
-            while (!samplerStop.IsCancellationRequested)
-            {
-                var current = GC.GetTotalMemory(forceFullCollection: false) - baseline;
-                if (current > peakRaw) peakRaw = current;
-                try { await Task.Delay(5, samplerStop.Token); }
-                catch (OperationCanceledException) { break; }
-            }
-        }, CancellationToken.None);
+        var peak = LiveMemoryPeak.Start();
+        writer!.Peak = peak;
 
         await using var downloaded = PrivateFileBuffer.Create();
-        long afterExportRetained;
-        try
+        using (var request = new HttpRequestMessage(HttpMethod.Post, exportUrl) { Content = JsonContent.Create(new { sort = "number" }) })
+        using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct))
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, exportUrl)
-            {
-                Content = JsonContent.Create(new { sort = "number" }),
-            };
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct);
             Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
             await using var body = await response.Content.ReadAsStreamAsync(Ct);
             await body.CopyToAsync(downloaded, PrivateFileBuffer.BufferSize, Ct);
-            afterExportRetained = GC.GetTotalMemory(forceFullCollection: true) - baseline;
-        }
-        finally
-        {
-            await samplerStop.CancelAsync();
-            await sampler;
+            peak.Sample();
         }
 
-        TestContext.Current.TestOutputHelper?.WriteLine(
-            $"HTTP 10.000 × 20: peakRaw={peakRaw / (1024d * 1024d):F2} MB, afterRetained={afterExportRetained / (1024d * 1024d):F2} MB, fileBytes={downloaded.Length}");
-        Assert.True(peakRaw < maxPeakBytes,
-            $"El pico de memoria administrada ({peakRaw / (1024d * 1024d):F2} MB) supera el tope de 50 MB.");
-        Assert.True(afterExportRetained < maxPeakBytes,
-            $"La memoria retenida tras exportar ({afterExportRetained / (1024d * 1024d):F2} MB) supera 50 MB.");
+        Assert.True(writer.Samples >= FormLimits.MaxExportRecords / SamplingWriter.Every);
+        peak.AssertUnder(50, $"HTTP 10.000 × 20 en {downloaded.Length} bytes");
 
         downloaded.Position = 0;
         using var workbook = new XLWorkbook(downloaded);
@@ -102,9 +85,9 @@ public sealed class FormRecordExportMemoryTests(ApiFactory factory) : IClassFixt
         Assert.Equal(10_000 * 12.25m, sheet.Cell(FormLimits.MaxExportRecords + 1, 26).GetValue<decimal>());
     }
 
-    private async Task<(HttpClient Client, string ExportUrl)> SeedTwentyQuestionVolumeAsync(int count)
+    private async Task<(HttpClient Client, string ExportUrl)> SeedTwentyQuestionVolumeAsync(WebApplicationFactory<Program> host, int count)
     {
-        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Volumen 20 preguntas");
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Volumen 20 preguntas");
         var currency = CurrencyCode.Create("ARS").Value;
         IReadOnlyList<FormDraftQuestion> questions = [];
         FormVersion version = null!;
@@ -196,4 +179,32 @@ public sealed class FormRecordExportMemoryTests(ApiFactory factory) : IClassFixt
         IReadOnlyList<FormDraftChoiceInput>? options = null) =>
         new(null, type, label, Help: null, Required: false, maxLength, decimals, MinSelections: null, MaxSelections: null,
             CatalogId: null, Presentation: null, options ?? []);
+
+    // Mide mientras el Excel pide filas, que es cuando conviven el lote leído y el archivo a medio escribir.
+    private sealed class SamplingWriter(IFormRecordSpreadsheet inner) : IFormRecordSpreadsheet
+    {
+        public const int Every = 500;
+
+        public LiveMemoryPeak? Peak { get; set; }
+        public int Samples { get; private set; }
+
+        public Task<Stream> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
+            CancellationToken ct) => inner.WriteAsync(layout, SampleAsync(rows, ct), ct);
+
+        private async IAsyncEnumerable<IReadOnlyList<FormRecordCell>> SampleAsync(IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
+            [EnumeratorCancellation] CancellationToken ct)
+        {
+            var count = 0;
+            await foreach (var row in rows.WithCancellation(ct))
+            {
+                if (++count % Every == 0 && Peak is { } peak)
+                {
+                    peak.Sample();
+                    Samples++;
+                }
+
+                yield return row;
+            }
+        }
+    }
 }

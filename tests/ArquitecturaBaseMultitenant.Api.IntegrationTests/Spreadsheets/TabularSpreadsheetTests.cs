@@ -264,31 +264,13 @@ public sealed class TabularSpreadsheetTests
     {
         const int rowCount = 10_000;
         const int columnCount = 20;
-        const long maxPeakBytes = 50L * 1024 * 1024;
         TabularHeader[] headers =
         [
             new("N°"), new("Recibida"), new("Cargó"), new("Canal"), new("Estado"), new("Empresas"),
             .. Enumerable.Range(1, columnCount - 6).Select(index => new TabularHeader($"Pregunta {index}")),
         ];
 
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        GC.WaitForPendingFinalizers();
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        var baseline = GC.GetTotalMemory(forceFullCollection: true);
-        long peakRetained = 0;
-        long peakRaw = 0;
-
-        using var samplerStop = new CancellationTokenSource();
-        var sampler = Task.Run(async () =>
-        {
-            while (!samplerStop.IsCancellationRequested)
-            {
-                var current = GC.GetTotalMemory(forceFullCollection: false) - baseline;
-                if (current > peakRaw) peakRaw = current;
-                try { await Task.Delay(5, samplerStop.Token); }
-                catch (OperationCanceledException) { break; }
-            }
-        }, CancellationToken.None);
+        var peak = LiveMemoryPeak.Start();
 
         async IAsyncEnumerable<IReadOnlyList<TabularCell>> StreamRowsAsync()
         {
@@ -296,11 +278,7 @@ public sealed class TabularSpreadsheetTests
             var date = new DateOnly(2026, 11, 30);
             for (var index = 1; index <= rowCount; index++)
             {
-                if (index % 1_000 == 0)
-                {
-                    var live = GC.GetTotalMemory(forceFullCollection: true) - baseline;
-                    if (live > peakRetained) peakRetained = live;
-                }
+                if (index % 1_000 == 0) peak.Sample();
 
                 yield return
                 [
@@ -331,23 +309,8 @@ public sealed class TabularSpreadsheetTests
         }
 
         await using var stream = await TabularSpreadsheet.WriteWorkbookStreamAsync("Respuestas", headers, StreamRowsAsync(), 200, Ct);
-        try
-        {
-            var afterWrite = GC.GetTotalMemory(forceFullCollection: true) - baseline;
-            if (afterWrite > peakRetained) peakRetained = afterWrite;
-        }
-        finally
-        {
-            await samplerStop.CancelAsync();
-            await sampler;
-        }
-
-        TestContext.Current.TestOutputHelper?.WriteLine(
-            $"10.000 × 20 (streaming): peakRetained={peakRetained / (1024d * 1024d):F2} MB, peakRaw={peakRaw / (1024d * 1024d):F2} MB, bytes={stream.Length}");
-        Assert.True(peakRetained < maxPeakBytes,
-            $"Pico de memoria retenida {peakRetained / (1024d * 1024d):F2} MB supera 50 MB.");
-        Assert.True(peakRaw < maxPeakBytes,
-            $"Pico de memoria sin recolectar {peakRaw / (1024d * 1024d):F2} MB supera 50 MB.");
+        peak.Sample();
+        peak.AssertUnder(50, $"10.000 × 20 en {stream.Length} bytes");
 
         Assert.Equal(0, stream.Position);
         Assert.Equal(rowCount + 1, CountWorksheetRows(stream));
@@ -369,25 +332,16 @@ public sealed class TabularSpreadsheetTests
     public async Task WriteWorkbookStreamAsync_handles_hundred_thousand_rows_under_fifty_megabytes_and_cancellation()
     {
         const int rowCount = 100_000;
-        const long maxPeakBytes = 50L * 1024 * 1024;
         TabularHeader[] headers = [new("N°"), new("Ítem"), new("Detalle"), new("Total (ARS)"), new("Fecha")];
 
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        GC.WaitForPendingFinalizers();
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        var baseline = GC.GetTotalMemory(forceFullCollection: true);
-        long peakRetained = 0;
+        var peak = LiveMemoryPeak.Start();
 
         async IAsyncEnumerable<IReadOnlyList<TabularCell>> HundredThousandAsync()
         {
             var date = new DateOnly(2026, 12, 1);
             for (var index = 1; index <= rowCount; index++)
             {
-                if (index % 10_000 == 0)
-                {
-                    var live = GC.GetTotalMemory(forceFullCollection: true) - baseline;
-                    if (live > peakRetained) peakRetained = live;
-                }
+                if (index % 10_000 == 0) peak.Sample();
                 yield return
                 [
                     new($"PED-{(index - 1) / 100 + 1:D6}"),
@@ -402,15 +356,11 @@ public sealed class TabularSpreadsheetTests
 
         await using (var stream = await TabularSpreadsheet.WriteWorkbookStreamAsync("Respuestas", headers, HundredThousandAsync(), 200, Ct))
         {
-            var afterWrite = GC.GetTotalMemory(forceFullCollection: true) - baseline;
-            if (afterWrite > peakRetained) peakRetained = afterWrite;
+            peak.Sample();
             Assert.Equal(rowCount + 1, CountWorksheetRows(stream));
         }
 
-        TestContext.Current.TestOutputHelper?.WriteLine(
-            $"100.000 × 5 (streaming): peakRetained={peakRetained / (1024d * 1024d):F2} MB");
-        Assert.True(peakRetained < maxPeakBytes,
-            $"Pico de memoria retenida con 100.000 filas ({peakRetained / (1024d * 1024d):F2} MB) supera 50 MB.");
+        peak.AssertUnder(50, "100.000 × 5");
 
         using var cts = new CancellationTokenSource();
         async IAsyncEnumerable<IReadOnlyList<TabularCell>> CancellingAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token = default)
