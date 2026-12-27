@@ -173,6 +173,31 @@ public sealed class AssistantContextTests
     }
 
     /// <summary>
+    /// A la IA se le explica qué quieren decir «hay un filtro» y «hay cambios sin guardar» solo si preguntan desde una pantalla: la
+    /// consulta siguiente, sin pantalla, ya no lleva esa explicación.
+    /// </summary>
+    [Fact]
+    public async Task The_model_is_told_what_a_filter_and_unsaved_changes_mean_only_when_asked_from_a_screen()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business",
+            configure: builder => builder.UseSetting("Assistant:Context:WritesEnabled", "true"));
+        session.Provider.Release();
+        var conversation = await session.ConversationAsync();
+
+        Assert.Equal("done", (await SendWithContextAsync(session.Client, session.Path, conversation, "¿Cuántos roles hay?",
+            new { screen = "business.roles", filtered = true, unsaved = true })).Event);
+        var fromScreen = DequeueLast(session.Provider.Contexts);
+        Assert.Contains("Conté todos, sin tu filtro", fromScreen, StringComparison.Ordinal);
+        Assert.Contains("Es lo guardado, sin lo que estás cambiando", fromScreen, StringComparison.Ordinal);
+
+        var history = await session.HistoryAsync(conversation.Id, Ct);
+        Assert.Equal("done", (await SendWithContextAsync(session.Client, session.Path, history!.Conversation, "¿Y cuántos usuarios?", null)).Event);
+        var without = DequeueLast(session.Provider.Contexts);
+        Assert.Contains("¿Cuántos roles hay?", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("sin tu filtro", without, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Un tipo de registro que no corresponde a la pantalla devuelve 400 <c>Assistant.Context.Invalid</c>; una pantalla
     /// desconocida o de otro acceso continúa sin referencia y sin mostrarla en el mensaje.
     /// </summary>
@@ -457,7 +482,7 @@ public sealed class AssistantContextTests
     }
 
     private static async Task<AssistantSseTestReader.Frame> SendWithContextAsync(HttpClient client, string path,
-        AssistantConversationSummaryResponse conversation, string text, object context)
+        AssistantConversationSummaryResponse conversation, string text, object? context)
     {
         var body = JsonSerializer.Serialize(new
         {

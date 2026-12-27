@@ -205,8 +205,43 @@ public sealed class AssistantTurnWriterTests
         Assert.Equal((AssistantTurnStatus.Failed, AssistantTurnStatus.Failed), (fixture.Turn.Status, fixture.Work.Status));
     }
 
+    /// <summary>
+    /// Con una pregunta hecha desde una pantalla, a la IA se le explica qué recibe de ella. No al seguir con la autoría: ese pedido no
+    /// lleva la pantalla.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_screen_is_explained_to_the_model_unless_the_turn_goes_on_with_authoring(bool handoff)
+    {
+        var fixture = new Fixture(AssistantKeyFunding.PlatformKey, openAuthoringMonth: handoff, homeAuthoring: handoff);
+        fixture.AskFromScreen("business.forms");
+        if (handoff)
+        {
+            Assert.True((await fixture.Writer.BeginCallAsync(fixture.Turn.Id, fixture.Lease, 1, Ct)).IsSuccess);
+            Assert.True((await fixture.Writer.CheckpointAsync(fixture.Turn.Id, fixture.Lease, null,
+                new AssistantCallUsage(10, 1, 0, 0, 0, 0, null, true), true, Ct)).IsSuccess);
+            Assert.True((await fixture.Writer.StartHomeAuthoringAsync(fixture.Turn.Id, fixture.Lease, 1, AssistantHomeAuthoringKind.Form, Ct)).IsSuccess);
+        }
+
+        var claimed = await fixture.Writer.ClaimAsync(fixture.Turn.Id, fixture.Lease, Ct);
+
+        Assert.True(claimed.IsSuccess, claimed.IsFailure ? claimed.Error.Code : null);
+        Assert.Equal(!handoff, claimed.Value.Messages[0].Text.Contains("sin tu filtro", StringComparison.Ordinal));
+    }
+
     private sealed class Fixture
     {
+        /// <summary>La pregunta del turno, hecha desde una pantalla con un filtro puesto.</summary>
+        public void AskFromScreen(string screen)
+        {
+            Turn.CaptureContext([Turn.UserMessageId]);
+            Turns.Question = new(Turn.UserMessageId, AssistantMessageRole.User, "¿Cuántos hay?", AssistantMessageStatus.Complete, NowUtc, 0, [], [], null)
+            {
+                Context = new(screen, Filtered: true),
+            };
+        }
+
         internal static readonly AssistantReadRequirement RolesRead = new([Permissions.Roles.Read], [], null, new HashSet<Guid>());
         public StubPermissionService Held { get; }
 
@@ -382,6 +417,7 @@ public sealed class AssistantTurnWriterTests
     {
         public string? SavedSnapshotJson { get; private set; }
         public List<string> SavedText { get; } = [];
+        public AssistantMessageResponse? Question { get; set; }
 
         public Task<IReadOnlyList<RecoveryPosition>> ListRescuableAsync(DateTime now, DateTime createdBeforeUtc, RecoveryPosition? after, int take, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> IsReadyAsync(Guid turnId, DateTime now, CancellationToken ct) => throw new NotSupportedException();
@@ -400,9 +436,10 @@ public sealed class AssistantTurnWriterTests
         public Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct) => Task.FromResult<IAssistantTurn?>(turnId == turn.Id ? turn : null);
         public Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Task.FromResult<Guid?>(null);
         public Task<IAssistantConversation?> GetConversationAsync(Guid owner, Access access, Guid id, uint? version, CancellationToken ct) => Task.FromResult<IAssistantConversation?>(conversation);
-        public Task<IReadOnlyList<AssistantHistoryMessageRow>> ListHistoryPrivacyAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantHistoryMessageRow>>([]);
+        public Task<IReadOnlyList<AssistantHistoryMessageRow>> ListHistoryPrivacyAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<AssistantHistoryMessageRow>>(Question is null ? [] : [new(Question.Id, nameof(AssistantMessageRole.User), true, [], true)]);
         public Task<IReadOnlyList<AssistantMessageResponse>> ListMessagesAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct, IReadOnlyList<Guid>? messageIds = null, System.Globalization.CultureInfo? culture = null) =>
-            Task.FromResult<IReadOnlyList<AssistantMessageResponse>>([new(turn.AssistantMessageId, AssistantMessageRole.Assistant, "Respuesta", AssistantMessageStatus.Generating, nowUtc, 0, [], [], null)]);
+            Task.FromResult<IReadOnlyList<AssistantMessageResponse>>(Question is { } asked && messageIds?.Contains(asked.Id) == true ? [asked] : [new(turn.AssistantMessageId, AssistantMessageRole.Assistant, "Respuesta", AssistantMessageStatus.Generating, nowUtc, 0, [], [], null)]);
         public Task<bool> ValidateAttachmentsAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.FromResult(true);
         public Task BindAttachmentsAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.CompletedTask;
         public IAssistantTurn Add(Guid conversationId, Access access, DateTime now) => throw new NotSupportedException();
