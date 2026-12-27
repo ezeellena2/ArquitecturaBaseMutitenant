@@ -1,3 +1,5 @@
+using System.Resources;
+
 namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 
 /// <summary>
@@ -7,6 +9,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 public interface IScheduledJob
 {
     static abstract string Id { get; }
+
+    static abstract string Function { get; }
+
+    static abstract ResourceManager Texts { get; }
 
     static abstract string Cron { get; }
 

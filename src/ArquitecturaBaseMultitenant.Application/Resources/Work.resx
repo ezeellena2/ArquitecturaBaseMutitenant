@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="WorkFunction.deliveries.Name" xml:space="preserve"><value>Correos y mensajes</value></data>
+  <data name="WorkFunction.deliveries.Includes" xml:space="preserve"><value>Códigos, invitaciones y avisos</value></data>
+  <data name="WorkFunction.deliveries.Meanwhile" xml:space="preserve"><value>Hay personas que no reciben sus códigos o avisos.</value></data>
+  <data name="WorkFunction.deliveries.NextStep" xml:space="preserve"><value>Avisale ya a quien mantiene el servicio para que revise la conexión y las credenciales del correo.</value></data>
+  <data name="WorkFunction.deliveries.Unit" xml:space="preserve"><value>envíos</value></data>
+  <data name="WorkFunction.deliveries.UnitOne" xml:space="preserve"><value>envío</value></data>
+  <data name="WorkFunction.deliveries.Measurement" xml:space="preserve"><value>Revisamos la cola, los envíos que esperan hace más de diez minutos y los que vencieron sin salir en las últimas 24 horas.</value></data>
+  <data name="WorkFunction.accounts.Name" xml:space="preserve"><value>Cuentas y bajas</value></data>
+  <data name="WorkFunction.accounts.Includes" xml:space="preserve"><value>Recuperar el acceso y borrar una cuenta</value></data>
+  <data name="WorkFunction.accounts.Meanwhile" xml:space="preserve"><value>La recuperación del acceso o el borrado de la cuenta puede demorar.</value></data>
+  <data name="WorkFunction.accounts.NextStep" xml:space="preserve"><value>Pedile a quien mantiene el servicio que revise las solicitudes pendientes.</value></data>
+  <data name="WorkFunction.accounts.Unit" xml:space="preserve"><value>solicitudes</value></data>
+  <data name="WorkFunction.accounts.UnitOne" xml:space="preserve"><value>solicitud</value></data>
+  <data name="WorkFunction.accounts.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="WorkFunction.invitations.Name" xml:space="preserve"><value>Invitaciones</value></data>
+  <data name="WorkFunction.invitations.Includes" xml:space="preserve"><value>El vencimiento de las invitaciones</value></data>
+  <data name="WorkFunction.invitations.Meanwhile" xml:space="preserve"><value>Las invitaciones vencidas pueden seguir figurando como pendientes.</value></data>
+  <data name="WorkFunction.invitations.NextStep" xml:space="preserve"><value>Revisá el vencimiento en Usuarios antes de reenviar una invitación.</value></data>
+  <data name="WorkFunction.invitations.Unit" xml:space="preserve"><value>invitaciones</value></data>
+  <data name="WorkFunction.invitations.UnitOne" xml:space="preserve"><value>invitación</value></data>
+  <data name="WorkFunction.invitations.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="WorkFunction.notifications.Name" xml:space="preserve"><value>Avisos de la campana</value></data>
+  <data name="WorkFunction.notifications.Includes" xml:space="preserve"><value>Las marcas de lectura de los avisos</value></data>
+  <data name="WorkFunction.notifications.Meanwhile" xml:space="preserve"><value>Se conservan las marcas de lectura más tiempo del previsto.</value></data>
+  <data name="WorkFunction.notifications.NextStep" xml:space="preserve"><value>Revisá la próxima ejecución de la limpieza.</value></data>
+  <data name="WorkFunction.notifications.Unit" xml:space="preserve"><value>marcas</value></data>
+  <data name="WorkFunction.notifications.UnitOne" xml:space="preserve"><value>marca</value></data>
+  <data name="WorkFunction.notifications.Measurement" xml:space="preserve"><value>Revisamos el historial del trabajo programado.</value></data>
+  <data name="WorkFunction.limits.Name" xml:space="preserve"><value>Límites de uso</value></data>
+  <data name="WorkFunction.limits.Includes" xml:space="preserve"><value>Contadores de uso y respuestas guardadas</value></data>
+  <data name="WorkFunction.limits.Meanwhile" xml:space="preserve"><value>Los límites siguen funcionando, pero quedan datos vencidos.</value></data>
+  <data name="WorkFunction.limits.NextStep" xml:space="preserve"><value>Revisá la próxima limpieza y su historial.</value></data>
+  <data name="WorkFunction.limits.Unit" xml:space="preserve"><value>registros</value></data>
+  <data name="WorkFunction.limits.UnitOne" xml:space="preserve"><value>registro</value></data>
+  <data name="WorkFunction.limits.Measurement" xml:space="preserve"><value>Revisamos el historial del trabajo programado.</value></data>
+  <data name="WorkFunction.files.Name" xml:space="preserve"><value>Archivos</value></data>
+  <data name="WorkFunction.files.Includes" xml:space="preserve"><value>Fotos, audios y documentos que ya no se usan</value></data>
+  <data name="WorkFunction.files.Meanwhile" xml:space="preserve"><value>Siguen ocupando lugar. No los ve nadie.</value></data>
+  <data name="WorkFunction.files.NextStep" xml:space="preserve"><value>Avisale a quien mantiene el servicio para que revise por qué no se borran.</value></data>
+  <data name="WorkFunction.files.Unit" xml:space="preserve"><value>archivos</value></data>
+  <data name="WorkFunction.files.UnitOne" xml:space="preserve"><value>archivo</value></data>
+  <data name="WorkFunction.files.Measurement" xml:space="preserve"><value>Revisamos la cola y los archivos liberados hace más de una hora que siguen guardados.</value></data>
+  <data name="WorkFunction.other.Name" xml:space="preserve"><value>Otros</value></data>
+  <data name="WorkFunction.other.Includes" xml:space="preserve"><value>Pedidos de otra versión o de una función que ya no está instalada</value></data>
+  <data name="WorkFunction.other.Meanwhile" xml:space="preserve"><value>No sabemos a quién afecta la demora.</value></data>
+  <data name="WorkFunction.other.NextStep" xml:space="preserve"><value>Pedile a quien mantiene el servicio que revise el detalle técnico.</value></data>
+  <data name="WorkFunction.other.Unit" xml:space="preserve"><value>pedidos</value></data>
+  <data name="WorkFunction.other.UnitOne" xml:space="preserve"><value>pedido</value></data>
+  <data name="WorkFunction.other.Measurement" xml:space="preserve"><value>Contamos pedidos de la cola que esta versión no reconoce.</value></data>
+  <data name="Job.messaging.outbox-retention.Name" xml:space="preserve"><value>Limpieza de envíos viejos</value></data>
+  <data name="Job.messaging.outbox-retention.Purpose" xml:space="preserve"><value>Borra los correos y mensajes 30 días después de terminados.</value></data>
+  <data name="Job.messaging.outbox-retention.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Ocupan lugar.</value></data>
+  <data name="Job.messaging.outbox-retention.NotEditableReason" xml:space="preserve"><value>El plazo de conservación es fijo.</value></data>
+  <data name="Job.messaging.outbox-retention.Unit" xml:space="preserve"><value>envíos</value></data>
+  <data name="Job.messaging.outbox-retention.UnitOne" xml:space="preserve"><value>envío</value></data>
+  <data name="Job.identity.retention.Name" xml:space="preserve"><value>Limpieza de códigos y sesiones</value></data>
+  <data name="Job.identity.retention.Purpose" xml:space="preserve"><value>Borra códigos, ingresos y sesiones vencidos. El plazo se elige en Configuración.</value></data>
+  <data name="Job.identity.retention.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Un código vencido no sirve igual.</value></data>
+  <data name="Job.identity.retention.NotEditableReason" xml:space="preserve"><value>Protege los datos de ingreso de las personas.</value></data>
+  <data name="Job.identity.retention.Unit" xml:space="preserve"><value>registros</value></data>
+  <data name="Job.identity.retention.UnitOne" xml:space="preserve"><value>registro</value></data>
+  <data name="Job.invitations.retention.Name" xml:space="preserve"><value>Limpieza de invitaciones</value></data>
+  <data name="Job.invitations.retention.Purpose" xml:space="preserve"><value>Borra las invitaciones cerradas o vencidas que pasaron el plazo de Configuración.</value></data>
+  <data name="Job.invitations.retention.Meanwhile" xml:space="preserve"><value>Quien nunca aceptó sigue figurando en Usuarios.</value></data>
+  <data name="Job.invitations.retention.NotEditableReason" xml:space="preserve"><value>Primero tiene que quedar registrado el vencimiento.</value></data>
+  <data name="Job.invitations.retention.Unit" xml:space="preserve"><value>invitaciones</value></data>
+  <data name="Job.invitations.retention.UnitOne" xml:space="preserve"><value>invitación</value></data>
+  <data name="Job.notifications.read-cleanup.Name" xml:space="preserve"><value>Limpieza de avisos leídos</value></data>
+  <data name="Job.notifications.read-cleanup.Purpose" xml:space="preserve"><value>Olvida qué avisos se abrieron hace más de 90 días.</value></data>
+  <data name="Job.notifications.read-cleanup.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Un aviso muy viejo puede volver a verse sin leer después de la limpieza.</value></data>
+  <data name="Job.notifications.read-cleanup.NotEditableReason" xml:space="preserve"><value>El plazo de conservación es fijo.</value></data>
+  <data name="Job.notifications.read-cleanup.Unit" xml:space="preserve"><value>marcas</value></data>
+  <data name="Job.notifications.read-cleanup.UnitOne" xml:space="preserve"><value>marca</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Name" xml:space="preserve"><value>Limpieza de límites de uso</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Purpose" xml:space="preserve"><value>Borra los contadores que ya no cuentan.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Los límites siguen andando.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Unit" xml:space="preserve"><value>contadores</value></data>
+  <data name="Job.rate-limit.counter-cleanup.UnitOne" xml:space="preserve"><value>contador</value></data>
+  <data name="Job.idempotency.cleanup.Name" xml:space="preserve"><value>Limpieza de respuestas guardadas</value></data>
+  <data name="Job.idempotency.cleanup.Purpose" xml:space="preserve"><value>Borra las respuestas que se guardan un día para no hacer dos veces el mismo pedido.</value></data>
+  <data name="Job.idempotency.cleanup.Meanwhile" xml:space="preserve"><value>Nadie lo nota, pero quedan textos de chats sin cifrar.</value></data>
+  <data name="Job.idempotency.cleanup.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.idempotency.cleanup.Unit" xml:space="preserve"><value>respuestas</value></data>
+  <data name="Job.idempotency.cleanup.UnitOne" xml:space="preserve"><value>respuesta</value></data>
+  <data name="Job.files.safety-net.Name" xml:space="preserve"><value>Limpieza de cargas sin confirmar</value></data>
+  <data name="Job.files.safety-net.Purpose" xml:space="preserve"><value>Borra los archivos que alguien empezó a subir y no terminó.</value></data>
+  <data name="Job.files.safety-net.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Ocupan lugar.</value></data>
+  <data name="Job.files.safety-net.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.files.safety-net.Unit" xml:space="preserve"><value>archivos</value></data>
+  <data name="Job.files.safety-net.UnitOne" xml:space="preserve"><value>archivo</value></data>
+</root>

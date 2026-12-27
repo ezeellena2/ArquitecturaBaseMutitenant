@@ -46,6 +46,10 @@ public sealed class ResourceParityTests
     }
 
     [Fact]
+    public void Scheduled_jobs_and_functions_have_the_same_keys_and_placeholders() =>
+        AssertSameKeysAndPlaceholders(WorkTexts.ResourceManager);
+
+    [Fact]
     public void Installed_module_texts_have_the_same_keys_and_placeholders()
     {
         var assembly = typeof(ErrorTexts).Assembly;

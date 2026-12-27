@@ -930,4 +930,57 @@
   <data name="Jobs.Reason.ProcessingDisabled" xml:space="preserve"><value>WhatsApp processing is turned off on this instance.</value></data>
   <data name="Jobs.Reason.KeyRingMismatch" xml:space="preserve"><value>The keys on this instance do not match the keys used by the service.</value></data>
   <data name="Jobs.Reason.HandOverFailed" xml:space="preserve"><value>This instance could not queue all pending accounts.</value></data>
+  <data name="WorkFunction.whatsapp.chats.Name" xml:space="preserve"><value>WhatsApp chats</value></data>
+  <data name="WorkFunction.whatsapp.chats.Includes" xml:space="preserve"><value>Incoming messages, photos, audio and wait notices</value></data>
+  <data name="WorkFunction.whatsapp.chats.Meanwhile" xml:space="preserve"><value>Messages and attachments may be delayed.</value></data>
+  <data name="WorkFunction.whatsapp.chats.NextStep" xml:space="preserve"><value>Check connected numbers and incoming messages.</value></data>
+  <data name="WorkFunction.whatsapp.chats.Unit" xml:space="preserve"><value>messages</value></data>
+  <data name="WorkFunction.whatsapp.chats.UnitOne" xml:space="preserve"><value>message</value></data>
+  <data name="WorkFunction.whatsapp.chats.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Name" xml:space="preserve"><value>Assistant in WhatsApp</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Includes" xml:space="preserve"><value>Assistant replies in chats</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Meanwhile" xml:space="preserve"><value>Some people are waiting for the Assistant to reply.</value></data>
+  <data name="WorkFunction.whatsapp.assistant.NextStep" xml:space="preserve"><value>Check Chats to see whether someone needs to reply.</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Unit" xml:space="preserve"><value>replies</value></data>
+  <data name="WorkFunction.whatsapp.assistant.UnitOne" xml:space="preserve"><value>reply</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Name" xml:space="preserve"><value>Broadcasts</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Includes" xml:space="preserve"><value>Promotions and bulk messages</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Meanwhile" xml:space="preserve"><value>Some recipients have not received the broadcast. Paused broadcasts do not resume automatically.</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.NextStep" xml:space="preserve"><value>The organization can check the reason and resume sending in WhatsApp under Broadcasts.</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Unit" xml:space="preserve"><value>broadcasts</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.UnitOne" xml:space="preserve"><value>broadcast</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Measurement" xml:space="preserve"><value>We check the queue and paused broadcasts that can resume. We exclude suspended organizations and those with WhatsApp turned off.</value></data>
+  <data name="WorkFunction.whatsapp.templates.Name" xml:space="preserve"><value>WhatsApp templates</value></data>
+  <data name="WorkFunction.whatsapp.templates.Includes" xml:space="preserve"><value>Changes made by Meta</value></data>
+  <data name="WorkFunction.whatsapp.templates.Meanwhile" xml:space="preserve"><value>Templates may still show the status they had before Meta changed them.</value></data>
+  <data name="WorkFunction.whatsapp.templates.NextStep" xml:space="preserve"><value>Check the status in WhatsApp templates.</value></data>
+  <data name="WorkFunction.whatsapp.templates.Unit" xml:space="preserve"><value>accounts</value></data>
+  <data name="WorkFunction.whatsapp.templates.UnitOne" xml:space="preserve"><value>account</value></data>
+  <data name="WorkFunction.whatsapp.templates.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="WorkFunction.whatsapp.forms.Name" xml:space="preserve"><value>Forms in WhatsApp</value></data>
+  <data name="WorkFunction.whatsapp.forms.Includes" xml:space="preserve"><value>Responses submitted by customers</value></data>
+  <data name="WorkFunction.whatsapp.forms.Meanwhile" xml:space="preserve"><value>A response or its confirmation may be delayed.</value></data>
+  <data name="WorkFunction.whatsapp.forms.NextStep" xml:space="preserve"><value>Check the delivery status in the relevant chat.</value></data>
+  <data name="WorkFunction.whatsapp.forms.Unit" xml:space="preserve"><value>requests</value></data>
+  <data name="WorkFunction.whatsapp.forms.UnitOne" xml:space="preserve"><value>request</value></data>
+  <data name="WorkFunction.whatsapp.forms.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Name" xml:space="preserve"><value>Form session cleanup</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Purpose" xml:space="preserve"><value>Deletes choices and locations left by completed or expired forms.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Meanwhile" xml:space="preserve"><value>Nobody notices, but locations remain in storage.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Unit" xml:space="preserve"><value>sessions</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.UnitOne" xml:space="preserve"><value>session</value></data>
+  <data name="Job.whatsapp.template-sync.Name" xml:space="preserve"><value>WhatsApp template review</value></data>
+  <data name="Job.whatsapp.template-sync.Purpose" xml:space="preserve"><value>Compares our templates with the ones at Meta.</value></data>
+  <data name="Job.whatsapp.template-sync.Meanwhile" xml:space="preserve"><value>Templates may still show the status they had before Meta changed them.</value></data>
+  <data name="Job.whatsapp.template-sync.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
+  <data name="Job.whatsapp.template-sync.Unit" xml:space="preserve"><value>accounts</value></data>
+  <data name="Job.whatsapp.template-sync.UnitOne" xml:space="preserve"><value>account</value></data>
+  <data name="Job.whatsapp.message-retention.Name" xml:space="preserve"><value>WhatsApp message cleanup</value></data>
+  <data name="Job.whatsapp.message-retention.Purpose" xml:space="preserve"><value>Deletes chats past each organization’s retention period.</value></data>
+  <data name="Job.whatsapp.message-retention.Meanwhile" xml:space="preserve"><value>Messages stay in storage longer than expected.</value></data>
+  <data name="Job.whatsapp.message-retention.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
+  <data name="Job.whatsapp.message-retention.Unit" xml:space="preserve"><value>messages</value></data>
+  <data name="Job.whatsapp.message-retention.UnitOne" xml:space="preserve"><value>message</value></data>
 </root>

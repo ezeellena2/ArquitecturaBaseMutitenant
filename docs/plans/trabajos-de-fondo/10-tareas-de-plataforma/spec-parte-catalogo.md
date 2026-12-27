@@ -4,6 +4,16 @@
 
 La tabla es la foto de lo que habría al arrancar, después del punto 7. **Nunca es una lista fija en la pantalla:** sale de lo instalado. Lo que cambie se corrige acá con el código a la vista.
 
+## Cómo sumar una función a los paneles
+
+1. Identificá lo que reconoce quien opera el servicio. Si ya existe una función para eso, usá su clave. Si hace falta otra, declará un `WorkFunction` con clave estable, si la demora la nota la gente y los recursos del área. Copiá el aporte de `Application/Modules/Forms/Services/FormsQueuedMessageContributor.cs`. Registrá el aporte una sola vez con `AddWorkContributor<TContributor>()` en el módulo que lo instala.
+2. Para un mensaje, indicá su `Function` en `QueuedMessageDefinition` y revisá `ResolvedBy` con la tabla de abajo. La señal o el turno ya dicen cuándo alcanza otra ejecución de la organización. Si hace falta identificar el mismo trabajo o la misma difusión, prevalece esa condición más específica.
+3. Para un horario, copiá `Infrastructure/Modules/Forms/Retention/FormDocumentRetentionJob.cs`. Declarale `Function` y `Texts` a su `IScheduledJob`. El registro habitual con `AddScheduledJob` lo lleva al calendario.
+4. En los recursos en español e inglés del área, completá `WorkFunction.<clave>.*` con nombre, qué incluye, qué se mide, efecto, qué hacer y unidad. Para `Job.<id>.*` agregá el nombre, para qué sirve, efecto, por qué no se edita y unidad. Usá `UnitOne` para una unidad y `Unit` para las demás cantidades. Conservá los nombres de los módulos en sus propios archivos.
+5. Probá el alta y el retiro con `WorkFunctionCatalogTests`. El catálogo valida lo instalado al iniciar. Si llega trabajo de otra versión, «Otros» conserva la cantidad sin exponer el identificador técnico en el resumen.
+
+**Próximas altas.** Soporte declara `helpdesk.sync-requests` y `helpdesk.daily` en S1. El historial de avisos declara `notifications.run-due` en N1 y Automatizaciones declara `automations.run-due` en N2. Exportar mis datos declara sus dos mensajes en KAN-65. Cada área lo hace al registrar el trabajo o mensaje, con su propia prueba. Las vistas leen el catálogo instalado.
+
 ## Funciones
 
 La función une un trabajo con su cola. La declara cada módulo y se va con él. Las seis primeras son del núcleo y no nombran a ningún módulo: lo exige `CoreTextsNeutralTests`.
@@ -28,7 +38,7 @@ La función une un trabajo con su cola. La declara cada módulo y se va con él.
 | `assistant.conversations` | Conversaciones del Asistente | Lo que se le pregunta al Asistente | Sí | 19, 20 | `execute-turn`, `transcribe-audio` |
 | `assistant.budget` | Avisos del tope de IA | — | No | — | `recheck-budget-alerts` |
 
-Son 17 funciones y cubren los 36 mensajes que hay al 26/12/2026. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«¿Se nota?»** dice si alguien se queda sin algo mientras está frenada, y ordena la lista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
+Son 17 funciones y cubren los 36 mensajes que hay al 27/12/2026. Lo que deja otra versión o un módulo quitado se junta en **«Otros»**, sin nombre técnico en la vista. **«¿Se nota?»** dice si alguien se queda sin algo mientras está frenada, y ordena la lista. **«Incluye» también lo leen el buscador y el Asistente:** quien atiende un reclamo escribe «código» y encuentra Correos y mensajes.
 
 ### Lo que cuenta cada una
 

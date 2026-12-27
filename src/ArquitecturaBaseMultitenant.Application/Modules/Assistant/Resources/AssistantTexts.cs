@@ -5,9 +5,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localizati
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 
+/// <summary>Textos del Asistente, incluidas sus funciones y trabajos publicados para Plataforma.</summary>
 public static class AssistantTexts
 {
-    internal static ResourceManager ResourceManager { get; } = new("ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources.AssistantTexts", typeof(AssistantTexts).Assembly);
+    public static ResourceManager ResourceManager { get; } = new("ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources.AssistantTexts", typeof(AssistantTexts).Assembly);
     public static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
         ?? throw new InvalidOperationException($"Assistant resource {key} is missing.");
 
@@ -25,6 +26,7 @@ public static class AssistantTexts
         DisplayFormatter.FormatResource(Get(key, profile), profile, values);
 }
 
+/// <summary>Busca en el Asistente la traducción de sus propios errores para la cultura solicitada.</summary>
 internal sealed class AssistantErrorTextSource : IErrorTextSource
 {
     public string? Find(string code, CultureInfo culture) => AssistantTexts.ResourceManager.GetString(code, culture);

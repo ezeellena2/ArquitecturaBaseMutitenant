@@ -1,5 +1,7 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +21,8 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
 {
     public static string Id => "whatsapp.flow-session-cleanup";
 
+    public static string Function => "whatsapp.forms";
+    public static ResourceManager Texts => WhatsAppTexts.ResourceManager;
     public static string Cron => "50 3 * * *";
 
     public Task RunAsync(CancellationToken ct) => RunOnceAsync(ct);

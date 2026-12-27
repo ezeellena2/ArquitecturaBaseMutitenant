@@ -1,4 +1,6 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -16,6 +18,8 @@ internal sealed partial class NotificationReadCleanupJob(
 {
     public static string Id => "notifications.read-cleanup";
 
+    public static string Function => "notifications";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "25 3 * * *";
 
     public async Task RunAsync(CancellationToken ct)

@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +23,8 @@ internal sealed partial class InvitationRetentionJob(
 {
     public static string Id => "invitations.retention";
 
+    public static string Function => "invitations";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "20 3 * * *";
 
     public async Task RunAsync(CancellationToken ct)

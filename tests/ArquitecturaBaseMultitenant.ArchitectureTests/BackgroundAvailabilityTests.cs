@@ -1,7 +1,9 @@
+using System.Resources;
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -157,6 +159,8 @@ public sealed class BackgroundAvailabilityTests
     private sealed class ProbeInsideJob(TenantJobRunner runner) : IScheduledJob
     {
         public static string Id => "probe.inside";
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => runner.RunAsync([Guid.Empty],
@@ -167,6 +171,8 @@ public sealed class BackgroundAvailabilityTests
     private sealed class ProbeOutsideJob(TenantJobRunner runner, ProbeOrders orders) : IScheduledJob
     {
         public static string Id => "probe.outside";
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
         public async Task RunAsync(CancellationToken cancellationToken)

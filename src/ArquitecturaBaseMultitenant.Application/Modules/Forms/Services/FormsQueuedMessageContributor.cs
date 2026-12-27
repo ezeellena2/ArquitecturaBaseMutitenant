@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -14,8 +15,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// en <c>FormActionExecutions</c> y en la cola hay a lo sumo un turno por organización, que trabaja un tramo de
 /// <see cref="ActionsPerTurn"/> acciones o <see cref="ActionTurnDuration"/> y vuelve al final.
 /// </summary>
-internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
+internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor, IWorkFunctionContributor
 {
+    public IEnumerable<WorkFunction> Functions { get; } =
+    [
+        new("forms.publications", true, FormsTexts.ResourceManager),
+        new("forms.actions", true, FormsTexts.ResourceManager),
+        new("forms.documents", true, FormsTexts.ResourceManager),
+    ];
+
     internal static readonly TimeSpan PublicationExecutionTimeout = TimeSpan.FromMinutes(30);
     internal static readonly TimeSpan ActionExecutionTimeout = TimeSpan.FromMinutes(5);
     internal static readonly TimeSpan FormActionFirstReconciliationDelay = TimeSpan.FromSeconds(15);
@@ -47,11 +55,11 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
             runsAsPlatform: true,
             queue: "formpublications",
             executionTimeout: PublicationExecutionTimeout,
-            fairness: QueuedMessageFairness.Bounded("Una publicación por formulario, con su lease; una organización no publica en ráfaga.")),
+            fairness: QueuedMessageFairness.Bounded("Una publicación por formulario, con su lease; una organización no publica en ráfaga.")) with { Function = "forms.publications", ResolvedBy = QueuedMessageResolution.SameWork },
         QueuedMessageDefinition.For<ResumeFormActivation>("forms.resume-activation",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)], requiresKeyRing: true, queue: "forms",
             fairness: QueuedMessageFairness.Bounded("Una continuación por página al habilitar Formularios en una organización.")) with
-            { OnInterruption = QueuedMessageInterruption.Retry },
+            { Function = "forms.publications", OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<ExecuteFormAction>(
             "forms.execute-action",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
@@ -62,37 +70,37 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
                 ActionsPerTurn,
                 ActionTurnDuration,
                 [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
-                typeof(FormActionExecution))),
+                typeof(FormActionExecution))) with { Function = "forms.actions" },
         QueuedMessageDefinition.For<ReconcileFormAction>(
             "forms.reconcile-action",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             requiresKeyRing: true,
             queue: "forms",
-            fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)),
+            fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)) with { Function = "forms.actions" },
         QueuedMessageDefinition.For<NotifyStalledFormAction>(
             "forms.notify-stalled-action",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
             requiresKeyRing: true,
             queue: "forms",
-            fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)),
+            fairness: QueuedMessageFairness.Bounded(LegacyEnvelope)) with { Function = "forms.actions" },
         QueuedMessageDefinition.For<ReadFormDocument>("forms.read-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(5),
             fairness: QueuedMessageFairness.PerItemUntilTurn("Una lectura por documento: una organización los sube en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
-            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.RetryThenClose },
+            { Function = "forms.documents", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.RetryThenClose },
         QueuedMessageDefinition.For<AutoLoadFormDocument>("forms.auto-load-document",
             [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)],
             requiresKeyRing: true, queue: "forms",
             fairness: QueuedMessageFairness.PerItemUntilTurn("Una carga por documento leído: llega en ráfaga con ellos; pasa a turno en KAN-705 (ADR 0080).")) with
-            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
+            { Function = "forms.documents", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<ExtractFormDocument>("forms.extract-document",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: true, queue: "forms", executionTimeout: TimeSpan.FromMinutes(5),
             fairness: QueuedMessageFairness.PerItemUntilTurn("Una extracción por documento: una organización los sube en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
-            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.RetryThenClose },
+            { Function = "forms.documents", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.RetryThenClose },
         QueuedMessageDefinition.For<PreparePublishedFormDocumentRereads>("forms.prepare-published-document-rereads",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)], requiresKeyRing: true, queue: "forms",
             fairness: QueuedMessageFairness.PerItemUntilTurn("Una por formulario publicado, que puede releer muchos documentos; pasa a turno en KAN-705 (ADR 0080).")) with
-            { ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
+            { Function = "forms.documents", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
     ];
 }

@@ -1,7 +1,9 @@
+using System.Resources;
 using System.Runtime.ExceptionServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -25,6 +27,8 @@ internal sealed partial class WhatsAppMessageRetentionJob(
 {
     public static string Id => "whatsapp.message-retention";
 
+    public static string Function => "whatsapp.chats";
+    public static ResourceManager Texts => WhatsAppTexts.ResourceManager;
     public static string Cron => "45 3 * * *";
 
     /// <summary>Los trabajos globales que vacían lo vencido lote por lote, después de purgar los mensajes.</summary>

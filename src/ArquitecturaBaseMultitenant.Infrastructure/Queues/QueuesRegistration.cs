@@ -2,6 +2,7 @@ using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -114,6 +115,7 @@ public static class QueuesRegistration
         ArgumentNullException.ThrowIfNull(environment);
 
         services.TryAddSingleton<QueuedMessageCatalog>();
+        services.TryAddSingleton<WorkFunctionCatalog>();
         services.TryAddSingleton<OrganizationTurnMetrics>();
         services.TryAddScoped<OrganizationTurnQueue>();
         services.TryAddScoped<IOrganizationTurnQueue>(provider => provider.GetRequiredService<OrganizationTurnQueue>());

@@ -18,6 +18,6 @@ internal sealed class LegalQueuedMessageContributor : IQueuedMessageContributor
             executionTimeout: TimeSpan.FromMinutes(5),
             fairness: QueuedMessageFairness.Bounded("Una por baja pedida, para el día en que se cumple, y una por espacio personal con copias retenidas. Mientras corre o si falla, una más para cuando vence su reserva."))
             // Repetirla no borra dos veces: la cuenta se toma con una reserva que se renueva mientras avanza, y cada copia se marca al reemplazarla.
-            with { OnInterruption = QueuedMessageInterruption.Retry },
+            with { Function = "accounts", OnInterruption = QueuedMessageInterruption.Retry },
     ];
 }

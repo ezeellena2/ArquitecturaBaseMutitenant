@@ -1,4 +1,6 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,8 @@ internal sealed partial class IntegrationFeedbackRetentionJob(IServiceScopeFacto
 
     public static string Id => "integrations.feedback-retention";
 
+    public static string Function => "integrations";
+    public static ResourceManager Texts => IntegrationsTexts.ResourceManager;
     public static string Cron => "30 3 * * *";
 
     public async Task RunAsync(CancellationToken cancellationToken)

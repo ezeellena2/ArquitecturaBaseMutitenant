@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -21,6 +23,8 @@ internal sealed class RateLimitCounterCleanupJob(
 
     public static string Id => "rate-limit.counter-cleanup";
 
+    public static string Function => "limits";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "0 3 * * *";
 
     public async Task RunAsync(CancellationToken ct)

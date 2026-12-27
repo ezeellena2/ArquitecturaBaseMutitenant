@@ -1,4 +1,6 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.Logging;
@@ -19,6 +21,8 @@ internal sealed partial class FormDocumentRetentionJob(IServiceScopeFactory scop
     : IScheduledJob
 {
     public static string Id => "forms.document-retention";
+    public static string Function => "forms.documents";
+    public static ResourceManager Texts => FormsTexts.ResourceManager;
     public static string Cron => "0 4 * * *";
 
     public Task RunAsync(CancellationToken ct) => DrainAsync(TimeSpan.FromMinutes(10), ct);

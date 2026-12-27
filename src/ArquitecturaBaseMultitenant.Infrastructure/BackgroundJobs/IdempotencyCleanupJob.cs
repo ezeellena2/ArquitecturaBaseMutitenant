@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +25,8 @@ public sealed class IdempotencyCleanupJob(
 {
     public static string Id => "idempotency.cleanup";
 
+    public static string Function => "limits";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "35 3 * * *";
 
     public Task RunAsync(CancellationToken cancellationToken) => CleanupOnceAsync(cancellationToken);

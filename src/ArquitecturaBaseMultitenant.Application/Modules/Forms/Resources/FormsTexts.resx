@@ -448,4 +448,31 @@
   <data name="Action.formcatalogs.folders.assign@1.Name" xml:space="preserve"><value>Asignar carpetas a un catálogo</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Description" xml:space="preserve"><value>Agrega o quita carpetas asignadas a un catálogo. No agregues y quites la misma en un pedido. Por MCP, version es foldersVersion de org_form_catalogs o la version que devolvió la última asignación.</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Field.folders" xml:space="preserve"><value>Carpetas</value></data>
+  <data name="WorkFunction.forms.publications.Name" xml:space="preserve"><value>Publicación de formularios</value></data>
+  <data name="WorkFunction.forms.publications.Includes" xml:space="preserve"><value>Publicar y activar un formulario</value></data>
+  <data name="WorkFunction.forms.publications.Meanwhile" xml:space="preserve"><value>La versión nueva del formulario todavía no está disponible.</value></data>
+  <data name="WorkFunction.forms.publications.NextStep" xml:space="preserve"><value>Revisá el estado de publicación del formulario.</value></data>
+  <data name="WorkFunction.forms.publications.Unit" xml:space="preserve"><value>publicaciones</value></data>
+  <data name="WorkFunction.forms.publications.UnitOne" xml:space="preserve"><value>publicación</value></data>
+  <data name="WorkFunction.forms.publications.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="WorkFunction.forms.actions.Name" xml:space="preserve"><value>Acciones de formularios</value></data>
+  <data name="WorkFunction.forms.actions.Includes" xml:space="preserve"><value>Lo que pasa después de aprobar una respuesta</value></data>
+  <data name="WorkFunction.forms.actions.Meanwhile" xml:space="preserve"><value>Una acción puede quedar sin confirmar después de aprobar la respuesta.</value></data>
+  <data name="WorkFunction.forms.actions.NextStep" xml:space="preserve"><value>Revisá el resultado de la acción antes de repetirla.</value></data>
+  <data name="WorkFunction.forms.actions.Unit" xml:space="preserve"><value>acciones</value></data>
+  <data name="WorkFunction.forms.actions.UnitOne" xml:space="preserve"><value>acción</value></data>
+  <data name="WorkFunction.forms.actions.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="WorkFunction.forms.documents.Name" xml:space="preserve"><value>Documentos de Formularios</value></data>
+  <data name="WorkFunction.forms.documents.Includes" xml:space="preserve"><value>Leer una foto, un PDF o una planilla</value></data>
+  <data name="WorkFunction.forms.documents.Meanwhile" xml:space="preserve"><value>La lectura del documento o la carga de sus datos puede demorar.</value></data>
+  <data name="WorkFunction.forms.documents.NextStep" xml:space="preserve"><value>Revisá los documentos pendientes del formulario.</value></data>
+  <data name="WorkFunction.forms.documents.Unit" xml:space="preserve"><value>documentos</value></data>
+  <data name="WorkFunction.forms.documents.UnitOne" xml:space="preserve"><value>documento</value></data>
+  <data name="WorkFunction.forms.documents.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="Job.forms.document-retention.Name" xml:space="preserve"><value>Limpieza de documentos de Formularios</value></data>
+  <data name="Job.forms.document-retention.Purpose" xml:space="preserve"><value>Vence las propuestas y borra los documentos que pasaron el plazo de cada organización.</value></data>
+  <data name="Job.forms.document-retention.Meanwhile" xml:space="preserve"><value>Los documentos quedan guardados más tiempo del previsto.</value></data>
+  <data name="Job.forms.document-retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.forms.document-retention.Unit" xml:space="preserve"><value>documentos</value></data>
+  <data name="Job.forms.document-retention.UnitOne" xml:space="preserve"><value>documento</value></data>
 </root>

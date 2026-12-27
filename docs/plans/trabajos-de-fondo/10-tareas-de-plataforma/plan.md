@@ -2,9 +2,9 @@
 
 _Fecha de origen · 2026-12-18 · rehecho el 2026-12-26_
 
-**Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. **No se programa hasta que lo avise el coordinador.** [Hoja de ruta](../../plan-de-desarrollo.md).
+**Estado:** en curso · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. La entrega 1 arrancó el 27/12 con el contrato y las pantallas de consulta. [Hoja de ruta](../../plan-de-desarrollo.md).
 
-**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../guides/condicion-de-cierre.md).
 
 **Spec:** [principal](spec.md) · [catálogo](spec-parte-catalogo.md) · [canales y preguntas](spec-parte-canales.md) · [contrato y datos](spec-parte-contrato.md) · [casos de una organización](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
@@ -36,7 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| El punto 7. El 12 era el último y salió del calendario el 26/12/2026 | Quien cierra el punto 7 lo confirma | Todo hasta esa confirmación. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
+| Las tres migraciones del período de membresía en `main` | N0, PR 244 | B1 y después B5. Hasta entonces se puede hacer K1, B3 y las dos vistas con respuestas de prueba |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 

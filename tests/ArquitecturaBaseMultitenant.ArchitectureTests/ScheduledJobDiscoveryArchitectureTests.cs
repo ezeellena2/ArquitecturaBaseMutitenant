@@ -1,4 +1,6 @@
+using System.Resources;
 using System.Reflection;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -92,6 +94,8 @@ public sealed class ScheduledJobDiscoveryArchitectureTests
     {
         public static string Id => "fixture.blind-direct";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) =>
@@ -102,6 +106,8 @@ public sealed class ScheduledJobDiscoveryArchitectureTests
     {
         public static string Id => "fixture.blind-indirect";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
         public async Task RunAsync(CancellationToken cancellationToken) =>
@@ -115,6 +121,8 @@ public sealed class ScheduledJobDiscoveryArchitectureTests
     {
         public static string Id => "fixture.discovered";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
         public Task RunAsync(CancellationToken cancellationToken)

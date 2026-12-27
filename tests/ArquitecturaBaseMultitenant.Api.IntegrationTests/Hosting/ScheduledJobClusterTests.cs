@@ -1,5 +1,7 @@
+using System.Resources;
 using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Hangfire;
 using Hangfire.AspNetCore;
@@ -614,6 +616,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-once";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 3 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken)
@@ -628,6 +632,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => OnceProbeJob.Id;
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "35 * * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -637,6 +643,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-blocking";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 4 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => state.RunBlockingAsync(cancellationToken);
@@ -646,6 +654,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-second-blocking";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 9 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => state.RunSecondBlockingAsync(cancellationToken);
@@ -655,6 +665,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-failing";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 5 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken)
@@ -668,6 +680,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-obsolete";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 6 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -677,6 +691,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-new-release";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "30 2 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -686,6 +702,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => OnceProbeJob.Id;
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 7 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -695,6 +713,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "Invalid_Job_Id";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 8 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;

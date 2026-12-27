@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +23,8 @@ internal sealed partial class IdentityRetentionJob(
 {
     public static string Id => "identity.retention";
 
+    public static string Function => "accounts";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "10 3 * * *";
 
     public async Task RunAsync(CancellationToken ct)

@@ -1,9 +1,11 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +22,8 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
 {
     public static string Id => "files.safety-net";
 
+    public static string Function => "files";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "15 4 * * *";
 
     public async Task RunAsync(CancellationToken ct)

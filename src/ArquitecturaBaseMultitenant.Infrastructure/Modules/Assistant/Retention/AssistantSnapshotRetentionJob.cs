@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -20,6 +22,8 @@ internal sealed partial class AssistantSnapshotRetentionJob(
 {
     public static string Id => "assistant.snapshot-retention";
 
+    public static string Function => "assistant.conversations";
+    public static ResourceManager Texts => AssistantTexts.ResourceManager;
     public static string Cron => "7 * * * *";
 
     /// <summary>

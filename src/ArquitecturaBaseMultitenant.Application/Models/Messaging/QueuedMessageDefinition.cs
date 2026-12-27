@@ -28,6 +28,20 @@ public sealed partial record QueuedMessageDefinition(
     TimeSpan? ExecutionTimeout = null,
     QueuedMessageFairness? Fairness = null)
 {
+    private readonly QueuedMessageResolution? _resolvedBy;
+
+    /// <summary>Clave de la función instalada que se demora cuando no termina este mensaje.</summary>
+    public string Function { get; init; } = string.Empty;
+
+    /// <summary>Una regla específica prevalece sobre la forma de ejecución, incluso para una señal de drenaje.</summary>
+    public QueuedMessageResolution ResolvedBy
+    {
+        get => _resolvedBy ?? (IsDrainSignal || Fairness?.Kind == QueuedMessageFairnessKind.PerOrganizationTurn
+            ? QueuedMessageResolution.LaterByOrganization
+            : QueuedMessageResolution.Itself);
+        init => _resolvedBy = value;
+    }
+
     public const string DefaultQueue = "work";
 
     /// <summary>El plazo predeterminado para un consumidor que no declara <see cref="ExecutionTimeout"/>.</summary>

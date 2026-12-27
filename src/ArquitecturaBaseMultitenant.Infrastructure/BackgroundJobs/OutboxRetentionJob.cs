@@ -1,6 +1,8 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -21,6 +23,8 @@ internal sealed partial class OutboxRetentionJob(
 {
     public static string Id => "messaging.outbox-retention";
 
+    public static string Function => "deliveries";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "30 3 * * *";
 
     public Task RunAsync(CancellationToken ct) => PurgeOnceAsync(ct);

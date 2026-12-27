@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="WorkFunction.deliveries.Name" xml:space="preserve"><value>Email and messages</value></data>
+  <data name="WorkFunction.deliveries.Includes" xml:space="preserve"><value>Codes, invitations and notices</value></data>
+  <data name="WorkFunction.deliveries.Meanwhile" xml:space="preserve"><value>Some people are missing codes or notices.</value></data>
+  <data name="WorkFunction.deliveries.NextStep" xml:space="preserve"><value>Contact the service administrator now to check the mail connection and credentials.</value></data>
+  <data name="WorkFunction.deliveries.Unit" xml:space="preserve"><value>deliveries</value></data>
+  <data name="WorkFunction.deliveries.UnitOne" xml:space="preserve"><value>delivery</value></data>
+  <data name="WorkFunction.deliveries.Measurement" xml:space="preserve"><value>We check the queue, deliveries waiting for over ten minutes and those that expired without being sent in the last 24 hours.</value></data>
+  <data name="WorkFunction.accounts.Name" xml:space="preserve"><value>Accounts and deletion</value></data>
+  <data name="WorkFunction.accounts.Includes" xml:space="preserve"><value>Access recovery and account deletion</value></data>
+  <data name="WorkFunction.accounts.Meanwhile" xml:space="preserve"><value>Recovering access or deleting an account may take longer.</value></data>
+  <data name="WorkFunction.accounts.NextStep" xml:space="preserve"><value>Ask the service administrator to check pending requests.</value></data>
+  <data name="WorkFunction.accounts.Unit" xml:space="preserve"><value>requests</value></data>
+  <data name="WorkFunction.accounts.UnitOne" xml:space="preserve"><value>request</value></data>
+  <data name="WorkFunction.accounts.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="WorkFunction.invitations.Name" xml:space="preserve"><value>Invitations</value></data>
+  <data name="WorkFunction.invitations.Includes" xml:space="preserve"><value>Invitation expiry</value></data>
+  <data name="WorkFunction.invitations.Meanwhile" xml:space="preserve"><value>Expired invitations may still appear as pending.</value></data>
+  <data name="WorkFunction.invitations.NextStep" xml:space="preserve"><value>Check the expiry date in Users before resending an invitation.</value></data>
+  <data name="WorkFunction.invitations.Unit" xml:space="preserve"><value>invitations</value></data>
+  <data name="WorkFunction.invitations.UnitOne" xml:space="preserve"><value>invitation</value></data>
+  <data name="WorkFunction.invitations.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="WorkFunction.notifications.Name" xml:space="preserve"><value>Bell notifications</value></data>
+  <data name="WorkFunction.notifications.Includes" xml:space="preserve"><value>Read status of notifications</value></data>
+  <data name="WorkFunction.notifications.Meanwhile" xml:space="preserve"><value>Read status is kept longer than expected.</value></data>
+  <data name="WorkFunction.notifications.NextStep" xml:space="preserve"><value>Check the next cleanup run.</value></data>
+  <data name="WorkFunction.notifications.Unit" xml:space="preserve"><value>read markers</value></data>
+  <data name="WorkFunction.notifications.UnitOne" xml:space="preserve"><value>read marker</value></data>
+  <data name="WorkFunction.notifications.Measurement" xml:space="preserve"><value>We check the scheduled job history.</value></data>
+  <data name="WorkFunction.limits.Name" xml:space="preserve"><value>Usage limits</value></data>
+  <data name="WorkFunction.limits.Includes" xml:space="preserve"><value>Usage counters and saved responses</value></data>
+  <data name="WorkFunction.limits.Meanwhile" xml:space="preserve"><value>Limits still work, but expired data remains.</value></data>
+  <data name="WorkFunction.limits.NextStep" xml:space="preserve"><value>Check the next cleanup and its history.</value></data>
+  <data name="WorkFunction.limits.Unit" xml:space="preserve"><value>records</value></data>
+  <data name="WorkFunction.limits.UnitOne" xml:space="preserve"><value>record</value></data>
+  <data name="WorkFunction.limits.Measurement" xml:space="preserve"><value>We check the scheduled job history.</value></data>
+  <data name="WorkFunction.files.Name" xml:space="preserve"><value>Files</value></data>
+  <data name="WorkFunction.files.Includes" xml:space="preserve"><value>Photos, audio and documents no longer in use</value></data>
+  <data name="WorkFunction.files.Meanwhile" xml:space="preserve"><value>They still take up space. Nobody can see them.</value></data>
+  <data name="WorkFunction.files.NextStep" xml:space="preserve"><value>Ask the service administrator to check why they have not been deleted.</value></data>
+  <data name="WorkFunction.files.Unit" xml:space="preserve"><value>files</value></data>
+  <data name="WorkFunction.files.UnitOne" xml:space="preserve"><value>file</value></data>
+  <data name="WorkFunction.files.Measurement" xml:space="preserve"><value>We check the queue and files still in storage more than an hour after release.</value></data>
+  <data name="WorkFunction.other.Name" xml:space="preserve"><value>Other</value></data>
+  <data name="WorkFunction.other.Includes" xml:space="preserve"><value>Requests from another version or a feature that is no longer installed</value></data>
+  <data name="WorkFunction.other.Meanwhile" xml:space="preserve"><value>We do not know who is affected by the delay.</value></data>
+  <data name="WorkFunction.other.NextStep" xml:space="preserve"><value>Ask the service administrator to check the technical details.</value></data>
+  <data name="WorkFunction.other.Unit" xml:space="preserve"><value>requests</value></data>
+  <data name="WorkFunction.other.UnitOne" xml:space="preserve"><value>request</value></data>
+  <data name="WorkFunction.other.Measurement" xml:space="preserve"><value>We count queued requests this version does not recognize.</value></data>
+  <data name="Job.messaging.outbox-retention.Name" xml:space="preserve"><value>Old delivery cleanup</value></data>
+  <data name="Job.messaging.outbox-retention.Purpose" xml:space="preserve"><value>Deletes emails and messages 30 days after processing ends.</value></data>
+  <data name="Job.messaging.outbox-retention.Meanwhile" xml:space="preserve"><value>Nobody notices. They take up space.</value></data>
+  <data name="Job.messaging.outbox-retention.NotEditableReason" xml:space="preserve"><value>The retention period is fixed.</value></data>
+  <data name="Job.messaging.outbox-retention.Unit" xml:space="preserve"><value>deliveries</value></data>
+  <data name="Job.messaging.outbox-retention.UnitOne" xml:space="preserve"><value>delivery</value></data>
+  <data name="Job.identity.retention.Name" xml:space="preserve"><value>Code and session cleanup</value></data>
+  <data name="Job.identity.retention.Purpose" xml:space="preserve"><value>Deletes expired codes, sign-in records and sessions. Set the retention period in Settings.</value></data>
+  <data name="Job.identity.retention.Meanwhile" xml:space="preserve"><value>Nobody notices. Expired codes remain invalid.</value></data>
+  <data name="Job.identity.retention.NotEditableReason" xml:space="preserve"><value>It protects sign-in data.</value></data>
+  <data name="Job.identity.retention.Unit" xml:space="preserve"><value>records</value></data>
+  <data name="Job.identity.retention.UnitOne" xml:space="preserve"><value>record</value></data>
+  <data name="Job.invitations.retention.Name" xml:space="preserve"><value>Invitation cleanup</value></data>
+  <data name="Job.invitations.retention.Purpose" xml:space="preserve"><value>Deletes closed and expired invitations after the period set in Settings.</value></data>
+  <data name="Job.invitations.retention.Meanwhile" xml:space="preserve"><value>People who never accepted still appear in Users.</value></data>
+  <data name="Job.invitations.retention.NotEditableReason" xml:space="preserve"><value>The expiry must be recorded first.</value></data>
+  <data name="Job.invitations.retention.Unit" xml:space="preserve"><value>invitations</value></data>
+  <data name="Job.invitations.retention.UnitOne" xml:space="preserve"><value>invitation</value></data>
+  <data name="Job.notifications.read-cleanup.Name" xml:space="preserve"><value>Read notification cleanup</value></data>
+  <data name="Job.notifications.read-cleanup.Purpose" xml:space="preserve"><value>Clears the read status of notifications opened over 90 days ago.</value></data>
+  <data name="Job.notifications.read-cleanup.Meanwhile" xml:space="preserve"><value>Nobody notices. Very old notifications may appear unread again after cleanup.</value></data>
+  <data name="Job.notifications.read-cleanup.NotEditableReason" xml:space="preserve"><value>The retention period is fixed.</value></data>
+  <data name="Job.notifications.read-cleanup.Unit" xml:space="preserve"><value>read markers</value></data>
+  <data name="Job.notifications.read-cleanup.UnitOne" xml:space="preserve"><value>read marker</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Name" xml:space="preserve"><value>Usage limit cleanup</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Purpose" xml:space="preserve"><value>Deletes counters that no longer apply.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Meanwhile" xml:space="preserve"><value>Nobody notices. Limits still work.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Unit" xml:space="preserve"><value>counters</value></data>
+  <data name="Job.rate-limit.counter-cleanup.UnitOne" xml:space="preserve"><value>counter</value></data>
+  <data name="Job.idempotency.cleanup.Name" xml:space="preserve"><value>Saved response cleanup</value></data>
+  <data name="Job.idempotency.cleanup.Purpose" xml:space="preserve"><value>Deletes responses kept for one day to avoid processing a request twice.</value></data>
+  <data name="Job.idempotency.cleanup.Meanwhile" xml:space="preserve"><value>Nobody notices, but unencrypted chat text remains in storage.</value></data>
+  <data name="Job.idempotency.cleanup.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
+  <data name="Job.idempotency.cleanup.Unit" xml:space="preserve"><value>responses</value></data>
+  <data name="Job.idempotency.cleanup.UnitOne" xml:space="preserve"><value>response</value></data>
+  <data name="Job.files.safety-net.Name" xml:space="preserve"><value>Unconfirmed upload cleanup</value></data>
+  <data name="Job.files.safety-net.Purpose" xml:space="preserve"><value>Deletes files whose upload was never completed.</value></data>
+  <data name="Job.files.safety-net.Meanwhile" xml:space="preserve"><value>Nobody notices. They take up space.</value></data>
+  <data name="Job.files.safety-net.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
+  <data name="Job.files.safety-net.Unit" xml:space="preserve"><value>files</value></data>
+  <data name="Job.files.safety-net.UnitOne" xml:space="preserve"><value>file</value></data>
+</root>

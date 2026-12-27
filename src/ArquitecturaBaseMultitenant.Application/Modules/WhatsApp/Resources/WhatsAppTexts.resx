@@ -930,4 +930,57 @@
   <data name="Jobs.Reason.ProcessingDisabled" xml:space="preserve"><value>El proceso de WhatsApp está apagado en esta copia.</value></data>
   <data name="Jobs.Reason.KeyRingMismatch" xml:space="preserve"><value>Las claves de esta copia no coinciden con las que usa el servicio.</value></data>
   <data name="Jobs.Reason.HandOverFailed" xml:space="preserve"><value>Esta copia no pudo pasar todas las cuentas pendientes a la cola.</value></data>
+  <data name="WorkFunction.whatsapp.chats.Name" xml:space="preserve"><value>Chats de WhatsApp</value></data>
+  <data name="WorkFunction.whatsapp.chats.Includes" xml:space="preserve"><value>Mensajes que llegan, sus fotos y audios, y los avisos de espera</value></data>
+  <data name="WorkFunction.whatsapp.chats.Meanwhile" xml:space="preserve"><value>Pueden demorar los mensajes y sus adjuntos.</value></data>
+  <data name="WorkFunction.whatsapp.chats.NextStep" xml:space="preserve"><value>Revisá los números conectados y la recepción de mensajes.</value></data>
+  <data name="WorkFunction.whatsapp.chats.Unit" xml:space="preserve"><value>mensajes</value></data>
+  <data name="WorkFunction.whatsapp.chats.UnitOne" xml:space="preserve"><value>mensaje</value></data>
+  <data name="WorkFunction.whatsapp.chats.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Name" xml:space="preserve"><value>Asistente en WhatsApp</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Includes" xml:space="preserve"><value>Lo que contesta el Asistente en un chat</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Meanwhile" xml:space="preserve"><value>Hay personas que esperan la respuesta del Asistente.</value></data>
+  <data name="WorkFunction.whatsapp.assistant.NextStep" xml:space="preserve"><value>Revisá en Chats si hace falta que alguien responda.</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Unit" xml:space="preserve"><value>respuestas</value></data>
+  <data name="WorkFunction.whatsapp.assistant.UnitOne" xml:space="preserve"><value>respuesta</value></data>
+  <data name="WorkFunction.whatsapp.assistant.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Name" xml:space="preserve"><value>Difusiones</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Includes" xml:space="preserve"><value>Promociones y envíos a muchos</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Meanwhile" xml:space="preserve"><value>Hay personas que todavía no recibieron la difusión. Una difusión en pausa no sigue sola.</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.NextStep" xml:space="preserve"><value>La organización puede ver el motivo de la pausa y reanudar el envío en WhatsApp, en Difusiones.</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Unit" xml:space="preserve"><value>difusiones</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.UnitOne" xml:space="preserve"><value>difusión</value></data>
+  <data name="WorkFunction.whatsapp.broadcasts.Measurement" xml:space="preserve"><value>Revisamos la cola y las difusiones en pausa que pueden continuar. Excluimos las organizaciones suspendidas o con WhatsApp apagado.</value></data>
+  <data name="WorkFunction.whatsapp.templates.Name" xml:space="preserve"><value>Plantillas de WhatsApp</value></data>
+  <data name="WorkFunction.whatsapp.templates.Includes" xml:space="preserve"><value>Los cambios que hace Meta</value></data>
+  <data name="WorkFunction.whatsapp.templates.Meanwhile" xml:space="preserve"><value>Una plantilla que Meta cambió se sigue viendo como antes.</value></data>
+  <data name="WorkFunction.whatsapp.templates.NextStep" xml:space="preserve"><value>Revisá el estado en Plantillas de WhatsApp.</value></data>
+  <data name="WorkFunction.whatsapp.templates.Unit" xml:space="preserve"><value>cuentas</value></data>
+  <data name="WorkFunction.whatsapp.templates.UnitOne" xml:space="preserve"><value>cuenta</value></data>
+  <data name="WorkFunction.whatsapp.templates.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="WorkFunction.whatsapp.forms.Name" xml:space="preserve"><value>Formularios por WhatsApp</value></data>
+  <data name="WorkFunction.whatsapp.forms.Includes" xml:space="preserve"><value>Lo que un cliente contesta en un formulario</value></data>
+  <data name="WorkFunction.whatsapp.forms.Meanwhile" xml:space="preserve"><value>Una respuesta o su confirmación puede demorar.</value></data>
+  <data name="WorkFunction.whatsapp.forms.NextStep" xml:space="preserve"><value>Revisá el estado del envío en el chat correspondiente.</value></data>
+  <data name="WorkFunction.whatsapp.forms.Unit" xml:space="preserve"><value>pedidos</value></data>
+  <data name="WorkFunction.whatsapp.forms.UnitOne" xml:space="preserve"><value>pedido</value></data>
+  <data name="WorkFunction.whatsapp.forms.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Name" xml:space="preserve"><value>Limpieza de sesiones de formularios</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Purpose" xml:space="preserve"><value>Borra las opciones y ubicaciones que quedaron de formularios ya contestados o vencidos.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Meanwhile" xml:space="preserve"><value>Nadie lo nota, pero quedan ubicaciones guardadas.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Unit" xml:space="preserve"><value>sesiones</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.UnitOne" xml:space="preserve"><value>sesión</value></data>
+  <data name="Job.whatsapp.template-sync.Name" xml:space="preserve"><value>Revisión de plantillas de WhatsApp</value></data>
+  <data name="Job.whatsapp.template-sync.Purpose" xml:space="preserve"><value>Compara nuestras plantillas con las de Meta.</value></data>
+  <data name="Job.whatsapp.template-sync.Meanwhile" xml:space="preserve"><value>Una plantilla que Meta cambió se sigue viendo como antes.</value></data>
+  <data name="Job.whatsapp.template-sync.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.whatsapp.template-sync.Unit" xml:space="preserve"><value>cuentas</value></data>
+  <data name="Job.whatsapp.template-sync.UnitOne" xml:space="preserve"><value>cuenta</value></data>
+  <data name="Job.whatsapp.message-retention.Name" xml:space="preserve"><value>Limpieza de mensajes de WhatsApp</value></data>
+  <data name="Job.whatsapp.message-retention.Purpose" xml:space="preserve"><value>Borra los chats que pasaron el plazo de cada organización.</value></data>
+  <data name="Job.whatsapp.message-retention.Meanwhile" xml:space="preserve"><value>Los mensajes quedan guardados más tiempo del previsto.</value></data>
+  <data name="Job.whatsapp.message-retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.whatsapp.message-retention.Unit" xml:space="preserve"><value>mensajes</value></data>
+  <data name="Job.whatsapp.message-retention.UnitOne" xml:space="preserve"><value>mensaje</value></data>
 </root>
