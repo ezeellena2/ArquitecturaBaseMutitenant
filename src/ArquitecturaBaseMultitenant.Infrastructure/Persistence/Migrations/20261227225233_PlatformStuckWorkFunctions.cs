@@ -12,9 +12,22 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_unpublished;""", suppressTransaction: true);
             migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY ix_stuck_unpublished ON dispatch.dispatch_events ((coalesce(delivery_at,inserted_at))) WHERE published_at IS NULL;""", suppressTransaction: true);
+            migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_replacement;""", suppressTransaction: true);
+            migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY ix_stuck_replacement ON dispatch.dispatch_events (contract,fairness_key,inserted_at DESC);""", suppressTransaction: true);
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_effects;""", suppressTransaction: true);
             migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY ix_stuck_effects ON dispatch.dispatch_effects (origin,effect_key,revision) WHERE status<>'done';""", suppressTransaction: true);
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
+
+            // Cargar el histórico una sola vez, después de confirmar los triggers de la migración previa.
+            // El cruce con los efectos también se verifica en la lectura por las tomas concurrentes.
+            migrationBuilder.Sql("INSERT INTO dispatch.unclaimed_events (origin,effect_key,revision) " +
+                "SELECT e.origin,e.effect_key,e.revision FROM dispatch.dispatch_events e " +
+                "WHERE e.published_at IS NOT NULL AND NOT EXISTS ( " +
+                "    SELECT FROM dispatch.dispatch_effects f " +
+                "    WHERE (f.origin,f.effect_key,f.revision)=(e.origin,e.effect_key,e.revision) " +
+                ") ON CONFLICT DO NOTHING; ");
+            migrationBuilder.Sql("DELETE FROM dispatch.unclaimed_events u USING dispatch.dispatch_effects f " +
+                "WHERE (f.origin,f.effect_key,f.revision)=(u.origin,u.effect_key,u.revision); ");
 
             // El índice ix_dispatch_work_signal solo comprende los dos contratos previos, cuyo resultado se conserva.
             migrationBuilder.Sql("CREATE OR REPLACE FUNCTION dispatch.work_id(identity_name text, body bytea) RETURNS uuid " +
@@ -52,7 +65,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 "            WHERE (f.origin,f.effect_key,f.revision)=(e.origin,e.effect_key,e.revision)) " +
                 "        UNION ALL " +
                 "        SELECT e.event_id, 'unclaimed' " +
-                "        FROM dispatch.dispatch_events e " +
+                "        FROM dispatch.unclaimed_events u " +
+                "        JOIN dispatch.dispatch_events e USING(origin,effect_key,revision) " +
                 "        WHERE e.published_at IS NOT NULL AND coalesce(e.delivery_at,e.inserted_at) < claim_before " +
                 "        AND NOT EXISTS (SELECT FROM dispatch.dispatch_effects f " +
                 "            WHERE (f.origin,f.effect_key,f.revision)=(e.origin,e.effect_key,e.revision)) " +
@@ -108,15 +122,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 "            ELSE true " +
                 "        END " +
                 "    ), sought AS ( " +
-                "        SELECT DISTINCT i.contract,i.fairness_key,i.resolution " +
+                "        SELECT DISTINCT i.contract,i.fairness_key,i.resolution,i.subject " +
                 "        FROM issues i WHERE i.resolution IN ('LaterByOrganization','SameWork','SameSubject') " +
                 "    ), completed AS ( " +
-                "        SELECT n.contract,n.fairness_key,max(n.inserted_at) AS latest, " +
-                "            CASE WHEN s.resolution<>'LaterByOrganization' THEN dispatch.work_id(n.contract,n.payload) END AS subject " +
-                "        FROM sought s JOIN dispatch.dispatch_events n ON n.contract=s.contract AND n.fairness_key=s.fairness_key " +
-                "        JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision) " +
-                "        WHERE f.status='done' AND f.tenant_id IS NOT DISTINCT FROM n.tenant_id " +
-                "        GROUP BY n.contract,n.fairness_key,4 " +
+                "        SELECT s.contract,s.fairness_key,s.subject,last_done.latest " +
+                "        FROM sought s CROSS JOIN LATERAL ( " +
+                "            SELECT n.inserted_at AS latest FROM dispatch.dispatch_events n " +
+                "            JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision) " +
+                "            WHERE n.contract=s.contract AND n.fairness_key=s.fairness_key " +
+                "            AND f.status='done' AND f.tenant_id IS NOT DISTINCT FROM n.tenant_id " +
+                "            AND (s.resolution='LaterByOrganization' OR dispatch.work_id(n.contract,n.payload)=s.subject) " +
+                "            ORDER BY n.inserted_at DESC LIMIT 1 " +
+                "        ) last_done " +
                 "    ), pending AS MATERIALIZED ( " +
                 "        SELECT i.* FROM issues i WHERE NOT EXISTS ( " +
                 "            SELECT FROM completed d WHERE d.contract=i.contract AND d.fairness_key=i.fairness_key " +
@@ -201,6 +218,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_unpublished;""", suppressTransaction: true);
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_effects;""", suppressTransaction: true);
+            migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_replacement;""", suppressTransaction: true);
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
             migrationBuilder.Sql("""DROP FUNCTION messaging.read_stuck_work(timestamptz,timestamptz,timestamptz,timestamptz,timestamptz,jsonb,integer);""");
             migrationBuilder.Sql("""DROP FUNCTION tenant.read_stuck_files(timestamptz,timestamptz,integer);""");

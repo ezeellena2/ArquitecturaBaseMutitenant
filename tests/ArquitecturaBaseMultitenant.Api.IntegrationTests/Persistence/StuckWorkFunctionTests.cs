@@ -81,17 +81,37 @@ public sealed class StuckWorkFunctionTests
             FROM pg_proc p WHERE p.proname IN ('read_stuck_work','read_stuck_files','read_stuck_broadcasts')
             """).SingleAsync(Ct));
         var migrations = db.Database.GetMigrations().ToArray();
-        var index = Array.FindIndex(migrations, name => name.EndsWith("_PlatformStuckWorkFunctions", StringComparison.Ordinal));
+        var index = Array.FindIndex(migrations, name => name.EndsWith("_PlatformScheduledJobRuns", StringComparison.Ordinal));
         Assert.True(index > 0);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(migrations[index - 1], Ct);
         Assert.True(await db.Database.SqlQuery<bool>($"""
             SELECT NOT EXISTS (SELECT FROM pg_proc WHERE proname IN ('read_stuck_work','read_stuck_files','read_stuck_broadcasts'))
               AND NOT EXISTS (SELECT FROM pg_indexes WHERE indexname LIKE 'ix_stuck_%')
+              AND to_regclass('dispatch.unclaimed_events') IS NULL
               AND EXISTS (SELECT FROM dispatch.dispatch_events WHERE origin='panel' AND payload='private') AS "Value"
             """).SingleAsync(Ct));
+        // Una versión sin el panel publica durante la reversión. Al subir debe aparecer incluso fuera de la ventana.
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE dispatch.dispatch_events SET inserted_at={Now.AddDays(-32)},published_at={Now.AddDays(-31)},published_by=1
+            WHERE origin='panel';
+            """, Ct);
         await migrator.MigrateAsync(cancellationToken: Ct);
-        Assert.Equal("unpublished", Assert.Single(await ReadAsync(runtime)).Kind);
+        var old = Assert.Single(await ReadAsync(runtime));
+        Assert.Equal("unclaimed", old.Kind);
+        Assert.True(old.Older);
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT count(*)=1 AND NOT has_table_privilege('mt_app','dispatch.unclaimed_events','SELECT') AS "Value"
+            FROM dispatch.unclaimed_events WHERE origin='panel'
+            """).SingleAsync(Ct));
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,status,resolved_at)
+            SELECT origin,effect_key,revision,'done',{Now} FROM dispatch.dispatch_events WHERE origin='panel';
+            """, Ct);
+        Assert.Empty(await ReadAsync(runtime));
+        Assert.False(await db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT FROM dispatch.unclaimed_events WHERE origin='panel') AS "Value"
+            """).SingleAsync(Ct));
     }
 
     [Fact]
@@ -342,20 +362,23 @@ public sealed class StuckWorkFunctionTests
             INSERT INTO dispatch.dispatch_owner(origin) VALUES ('panel');
             INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,
                 tenant_id,inserted_at,published_at,published_by)
-            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,'fast',1,'queue','private',
+            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,CASE WHEN n=1003 THEN 'signal' ELSE 'fast' END,1,'queue','private',
                 ('00000000-0000-0000-0000-' || lpad(CASE WHEN n%10<>0 THEN '100' ELSE ((n/10)%99+1)::text END,12,'0'))::uuid,
-                {Now.AddHours(-3)},CASE WHEN n>1002 THEN {Now.AddHours(-2)} END,CASE WHEN n>1002 THEN 1 END
+                {Now.AddHours(-3)},CASE WHEN n>1003 THEN {Now.AddHours(-2)} END,CASE WHEN n>1003 THEN 1 END
             FROM generate_series(1,100000) n;
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,resolved_at)
             SELECT origin,effect_key,revision,tenant_id,'done',{Now.AddHours(-1)}
             FROM dispatch.dispatch_events WHERE origin='panel' AND published_at IS NOT NULL;
             ANALYZE dispatch.dispatch_events;
             ANALYZE dispatch.dispatch_effects;
+            ANALYZE dispatch.unclaimed_events;
             SET auto_explain.log_nested_statements=on;
             SET ROLE mt_app;
             """, Ct);
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
-        var row = Assert.Single(await ReadAsync(connection));
+        var result = await ReadAsync(connection);
+        Assert.Contains(result, item => item.Contract == "signal" && item.Items == 1);
+        var row = Assert.Single(result, item => item.Contract == "fast");
         Assert.Equal(1001, row.Items);
         Assert.Equal(100, row.Organizations);
         plans.Clear();
@@ -364,8 +387,16 @@ public sealed class StuckWorkFunctionTests
         using var plan = JsonDocument.Parse(json);
         var duration = plan.RootElement[0].GetProperty("Execution Time").GetDouble();
         Assert.True(duration < 500, $"Con 100.000 mensajes tardó {duration.ToString(CultureInfo.InvariantCulture)} ms.");
-        Assert.Contains(plans, text => text.Contains("ix_stuck_unpublished", StringComparison.Ordinal));
         Assert.Contains(plans, text => text.Contains("ix_stuck_effects", StringComparison.Ordinal));
+        Assert.Contains(plans, text => text.Contains("ix_stuck_replacement", StringComparison.Ordinal));
+        var notice = Assert.Single(plans, text => text.Contains("ix_stuck_unpublished", StringComparison.Ordinal));
+        using var nested = JsonDocument.Parse(notice[notice.IndexOf('{', StringComparison.Ordinal)..]);
+        var scans = CleanupIndexPlanTests.Nodes(nested.RootElement.GetProperty("Plan"))
+            .Where(node => node.TryGetProperty("Relation Name", out _) && node.GetProperty("Actual Loops").GetDouble() > 0)
+            .ToArray();
+        Assert.DoesNotContain(scans, node => node.GetProperty("Relation Name").GetString() is "dispatch_events" or "dispatch_effects"
+            && node.GetProperty("Node Type").GetString() is "Seq Scan" or "Parallel Seq Scan");
+        Assert.Contains(scans, node => node.GetProperty("Relation Name").GetString() == "unclaimed_events");
     }
 
     private static ApplicationDbContext Owner(ApiFactory app)

@@ -149,7 +149,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 
 | Qué | Dónde va | Qué hacer |
 |---|---|---|
-| `dispatch.*`, seis tablas y una vista | En las dos: el evento nace con el negocio | Cada base es un origen con su linaje (H07) |
+| `dispatch.*`, siete tablas y una vista | En ambas. El evento nace con el negocio y `unclaimed_events` conserva su clave hasta la primera toma en esa misma base | Cada base es un origen con su linaje (H07) |
 | `hangfire.*`, 12 tablas | Central | Un solo calendario que recorre los destinos |
 | `messaging.wolverine_*`, 29 tablas | En ninguna base nueva | Quedaron sin uso con el retiro de Wolverine. Las funciones de `messaging` que reparten el trabajo sí van en las dos |
 | `__EFMigrationsHistory` | Una por base | H03 separa el historial por responsabilidad |
