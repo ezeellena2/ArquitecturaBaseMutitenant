@@ -174,6 +174,24 @@ public sealed class AssistantContextTests
         Assert.Equal(existing, await AskFromAsync(session, approver, Answers(Guid.NewGuid())));
     }
 
+    /// <summary>«Sin carpeta» no es una carpeta: va la pantalla sola, con el aviso del filtro, y nunca «Ya no puedo ver eso.».</summary>
+    [Fact]
+    public async Task Forms_outside_any_folder_send_only_the_screen()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business",
+            configure: builder => builder.UseSetting("Assistant:Context:WritesEnabled", "true"));
+        session.Provider.Release();
+        await EnableFeatureAsync(session.Host.Services, session.TenantId!.Value, "forms");
+
+        var payload = await AskFromAsync(session, session.Client,
+            new { screen = "business.forms.folders", record = new { type = "folder", id = "none" }, filtered = true });
+
+        Assert.Contains("\"screen\":\"business.forms.folders\"", payload, StringComparison.Ordinal);
+        Assert.Contains("\"filtered\":true", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"record\"", payload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ya no puedo ver eso", payload, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// A la IA se le explica qué quieren decir «hay un filtro» y «hay cambios sin guardar» solo si preguntan desde una pantalla: la
     /// consulta siguiente, sin pantalla, ya no lleva esa explicación.

@@ -75,8 +75,9 @@ internal sealed class AssistantScreenContextResolver(
         if (tool is null || tool.Capability.Version != spec.Version || !await tool.IsAvailableAsync(ct))
             return ScreenOnly(entry.Screen.Key, screenName, context, helpTitles);
 
+        // Lo que no tiene forma de identificador no nombra ningún registro, como «Sin carpeta» en Formularios: va la pantalla sola.
         var arguments = BuildReadArguments(tool.Capability, spec, record);
-        if (arguments is null) return Unavailable(culture);
+        if (arguments is null) return ScreenOnly(entry.Screen.Key, screenName, context, helpTitles);
 
         var data = await tool.ExecuteAsync(arguments.Value, ct);
         if (!await screenPolicy.CanOpenScreenAsync(entry.Screen, ct))
