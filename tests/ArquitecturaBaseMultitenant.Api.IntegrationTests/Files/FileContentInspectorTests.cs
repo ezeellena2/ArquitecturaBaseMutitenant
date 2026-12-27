@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using OpenMcdf;
@@ -246,14 +247,14 @@ public sealed class FileContentInspectorTests
         using var firstInput = new MemoryStream(bytes);
         using var firstOutput = new BlockingStream(entered, release);
         var first = Task.Run(() => inspector.SanitizeImageAsync(firstInput, firstOutput,
-            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, Ct), Ct);
+            ImageSanitization.KeepSize, Ct), Ct);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
 
         using var secondInput = new MemoryStream(bytes);
         using var secondOutput = new BlockingStream(secondEntered, null);
         using var cancelSecond = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var second = inspector.SanitizeImageAsync(secondInput, secondOutput,
-            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, cancelSecond.Token);
+            ImageSanitization.KeepSize, cancelSecond.Token);
         await Task.Delay(50, Ct);
         Assert.False(secondEntered.Task.IsCompleted);
         await cancelSecond.CancelAsync();
@@ -269,7 +270,7 @@ public sealed class FileContentInspectorTests
         using var thirdInput = new MemoryStream(bytes);
         using var thirdOutput = new MemoryStream();
         var thirdResult = await inspector.SanitizeImageAsync(thirdInput, thirdOutput,
-            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, Ct);
+            ImageSanitization.KeepSize, Ct);
         Assert.NotNull(thirdResult);
         Assert.True(thirdOutput.Length > 0);
     }
@@ -281,8 +282,49 @@ public sealed class FileContentInspectorTests
             "iVBORw0KGgoAAAANSUhEUgAAQAEAAAABCAIAAAAyoyvgAAAAC0lEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII="));
         using var output = new MemoryStream();
         Assert.Null(await inspector.SanitizeImageAsync(oversized, output,
-            ArquitecturaBaseMultitenant.Application.Models.Files.ImageSanitization.KeepSize, Ct));
+            ImageSanitization.KeepSize, Ct));
         Assert.Equal(0, output.Length);
+    }
+
+    // El archivo de trabajo guarda de a 64 KB: una imagen chica falla recién al vaciar ese búfer, y una grande, mientras Skia escribe.
+    // Si la falla llega a Skia no hay prueba que falle: termina el proceso entero.
+    [Theory]
+    [InlineData(SKEncodedImageFormat.Jpeg, 40)]
+    [InlineData(SKEncodedImageFormat.Jpeg, 700)]
+    [InlineData(SKEncodedImageFormat.Png, 40)]
+    [InlineData(SKEncodedImageFormat.Png, 700)]
+    public async Task A_full_disk_while_saving_the_clean_image_is_a_server_error_and_not_a_damaged_image(SKEncodedImageFormat format, int side)
+    {
+        using var bitmap = new SKBitmap(side, side, SKImageInfo.PlatformColorType, SKAlphaType.Opaque);
+        new Random(248).NextBytes(bitmap.GetPixelSpan()); // Con ruido casi no se comprime.
+        using var encoded = bitmap.Encode(format, 95);
+        var bytes = encoded.ToArray();
+
+        using var input = new MemoryStream(bytes);
+        using var disk = new FullDisk();
+        var error = await Assert.ThrowsAsync<IOException>(() => inspector.SanitizeImageAsync(input, disk,
+            ImageSanitization.KeepSize, Ct));
+        Assert.Equal(FullDisk.Message, error.Message);
+        Assert.Equal(side == 700, disk.Length > PrivateFileBuffer.BufferSize);
+
+        // El turno queda libre: la siguiente se limpia.
+        using var next = new MemoryStream();
+        Assert.NotNull(await inspector.SanitizeImageAsync(input, next,
+            ImageSanitization.KeepSize, Ct));
+        Assert.True(next.Length > 0);
+    }
+
+    private sealed class FullDisk : MemoryStream
+    {
+        internal const string Message = "No space left on device";
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            base.Write(buffer, offset, count);
+            if (Length > PrivateFileBuffer.BufferSize) throw new IOException(Message);
+        }
+
+        public override void Flush() => throw new IOException(Message);
     }
 
     private sealed class BlockingStream(TaskCompletionSource entered, TaskCompletionSource? release) : MemoryStream

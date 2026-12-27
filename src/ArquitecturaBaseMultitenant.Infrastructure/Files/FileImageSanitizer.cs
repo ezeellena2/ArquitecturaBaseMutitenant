@@ -45,7 +45,12 @@ internal static class FileImageSanitizer
         await Slot.WaitAsync(ct);
         try
         {
-            return SanitizeCore(content, destination, options, ct);
+            using var writer = new FileImageWriter(destination);
+            var clean = SanitizeCore(content, writer, options, ct);
+            // Va acá y no adentro, donde una falla cuenta como imagen dañada: un disco lleno es un error del servidor.
+            writer.ThrowIfFailed();
+            await destination.FlushAsync(ct);
+            return clean;
         }
         finally
         {
@@ -55,7 +60,7 @@ internal static class FileImageSanitizer
 
     private static FileContentInspection? SanitizeCore(
         Stream content,
-        Stream destination,
+        SKWStream writer,
         ImageSanitization options,
         CancellationToken ct)
     {
@@ -87,15 +92,15 @@ internal static class FileImageSanitizer
             if (codec.GetPixels(decodeInfo, decoded.GetPixels()) != SKCodecResult.Success) return null;
 
             if (!needsTransform)
-                return Encode(decoded, output.Format, output.MediaType, destination, ct);
+                return Encode(decoded, output.Format, output.MediaType, writer, ct);
 
             ct.ThrowIfCancellationRequested();
             using var transformed = Transform(decoded, targetWidth, targetHeight, drawWidth, drawHeight, origin, opaque, alphaType, srgb);
             // Liberar la imagen decodificada antes de codificar evita mantener ambos buffers al mismo tiempo.
             decoded.Dispose();
-            return Encode(transformed, output.Format, output.MediaType, destination, ct);
+            return Encode(transformed, output.Format, output.MediaType, writer, ct);
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or FormatException or ArgumentException or InvalidOperationException)
+        catch (Exception error) when (error is InvalidDataException or FormatException or ArgumentException or InvalidOperationException)
         {
             ct.ThrowIfCancellationRequested();
             return null;
@@ -174,21 +179,19 @@ internal static class FileImageSanitizer
         SKBitmap bitmap,
         SKEncodedImageFormat format,
         string mediaType,
-        Stream destination,
+        SKWStream writer,
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         // Los píxeles ya fueron convertidos a sRGB al decodificar; quitar el perfil evita escribir chunks iCCP/APP2.
         var stripped = bitmap.Info.WithColorSpace(null);
         using var pixmap = new SKPixmap(stripped, bitmap.GetPixels(), bitmap.RowBytes);
-        using var output = new SKManagedWStream(destination, disposeManagedStream: false);
         var encoded = format switch
         {
-            SKEncodedImageFormat.Jpeg => pixmap.Encode(output, new SKJpegEncoderOptions(JpegQuality)),
-            SKEncodedImageFormat.Png => pixmap.Encode(output, SKPngEncoderOptions.Default),
+            SKEncodedImageFormat.Jpeg => pixmap.Encode(writer, new SKJpegEncoderOptions(JpegQuality)),
+            SKEncodedImageFormat.Png => pixmap.Encode(writer, SKPngEncoderOptions.Default),
             _ => false,
         };
-        output.Flush();
         return encoded ? new FileContentInspection(mediaType, bitmap.Width, bitmap.Height) : null;
     }
 }
