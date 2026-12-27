@@ -1,6 +1,6 @@
 # Notificaciones
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-27
 
 La campana lista lo que espera a quien mira, y los avisos en vivo ponen al día la pantalla sin recargar. Andan igual en los tres accesos: persona, empresa y Plataforma. Cómo se usa: [Avisos](../manual/identidad/avisos.mdx).
 
