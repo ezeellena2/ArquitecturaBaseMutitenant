@@ -1,4 +1,5 @@
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
@@ -71,11 +72,14 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
 
     private static object ProjectRow(OrganizationAuditEntryResponse row, HashSet<string> hiddenFields)
     {
-        var hidePhoneInvitation = IsPhoneInvitation(row);
-        var affected = hidePhoneInvitation ? null : row.AffectedDisplayName;
-        var actionText = hidePhoneInvitation ? row.Action + " " + row.EntityText : row.ActionText;
+        var hidePhone = NamesAPhone(row);
+        var affected = hidePhone ? null : row.AffectedDisplayName;
+        // El texto de la fila nombra a la persona: sin nombre, se vuelve a armar sin ella.
+        var actionText = hidePhone
+            ? AuditTexts.Summary(Enum.Parse<AuditAction>(row.Action), row.EntityType, null, null, [])
+            : row.ActionText;
         var changes = row.Changes
-            .Where(change => !hiddenFields.Contains(change.Field))
+            .Where(change => !hiddenFields.Contains(change.Field) && !(hidePhone && IsEmailField(change.Field)))
             .Select(change => new { change.Field, change.OldValue, change.NewValue })
             .ToArray();
         return new
@@ -100,11 +104,10 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
         if (row.ActorKind == nameof(AuditActorKind.User) && row.ActorId is { } actorId)
             yield return CapabilitySubject.Account(actorId, row.ActorDisplayName, row.ActorEmail?.DisplayValue);
 
-        if (IsPhoneInvitation(row)) yield break;
+        if (NamesAPhone(row)) yield break;
 
         var emailChange = row.EntityType == nameof(Invitation)
-            ? row.Changes.FirstOrDefault(change => !hiddenFields.Contains(change.Field)
-                && string.Equals(change.Field, AuditTexts.Field("Email"), StringComparison.OrdinalIgnoreCase))?.NewValue
+            ? row.Changes.FirstOrDefault(change => !hiddenFields.Contains(change.Field) && IsEmailField(change.Field))?.NewValue
             : null;
         if (row.AffectedUserId is { } affectedUserId)
             yield return CapabilitySubject.Account(affectedUserId, row.AffectedDisplayName, emailChange);
@@ -113,10 +116,11 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
             yield return CapabilitySubject.Member(affectedMemberId, row.AffectedDisplayName, emailChange);
     }
 
-    private static bool IsPhoneInvitation(OrganizationAuditEntryResponse row) =>
-        row.EntityType == nameof(Invitation)
-        && !string.IsNullOrWhiteSpace(row.AffectedDisplayName)
-        && !row.AffectedDisplayName.Contains('@', StringComparison.Ordinal);
+    private static bool NamesAPhone(OrganizationAuditEntryResponse row) =>
+        PersonalDataMask.IsMaskedPhone(row.AffectedDisplayName) || PhoneNamePolicy.IsPhone(row.AffectedDisplayName);
+
+    private static bool IsEmailField(string field) =>
+        string.Equals(field, AuditTexts.Field("Email"), StringComparison.OrdinalIgnoreCase);
 
     private static HashSet<string> HiddenFieldLabels() => new(StringComparer.OrdinalIgnoreCase)
     {

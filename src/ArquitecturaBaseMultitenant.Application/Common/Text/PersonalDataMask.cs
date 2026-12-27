@@ -41,6 +41,14 @@ public static class PersonalDataMask
         return found < VisiblePhoneDigits ? HiddenDigits : string.Concat(HiddenDigits, " ", last);
     }
 
+    /// <summary>Si el texto es un teléfono ya enmascarado por <see cref="Phone"/>: un nombre o un correo nunca lo son.</summary>
+    public static bool IsMaskedPhone(string? value)
+    {
+        if (value is null || !value.StartsWith(HiddenDigits, StringComparison.Ordinal)) return false;
+        var rest = value.AsSpan(HiddenDigits.Length);
+        return rest.IsEmpty || (rest.Length == VisiblePhoneDigits + 1 && rest[0] == ' ' && !rest[1..].ContainsAnyExceptInRange('0', '9'));
+    }
+
     /// <summary>El correo o el teléfono al que fue una invitación.</summary>
     public static string Invitation(InvitationIdentity destination)
     {
