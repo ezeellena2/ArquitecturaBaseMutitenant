@@ -7,9 +7,9 @@
 **`GET scheduled-jobs`**
 
 ```json
-{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 1,
+{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 1, "firstPriority": 40,
   "jobs": [{
-    "id": "rate-limit.counter-cleanup", "name": "Limpieza de límites de uso",
+    "id": "rate-limit.counter-cleanup", "name": "Limpieza de límites de uso", "purpose": "Borra los contadores que ya no cuentan.",
     "function": { "key": "limits", "name": "Límites de uso" },
     "schedule": { "kind": "daily", "timeOfDay": "03:35", "timeZoneId": "UTC" },
     "state": "partial", "needsAttention": true,
@@ -23,9 +23,10 @@
 **`GET stuck-work`**
 
 ```json
-{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 3, "older": 0,
+{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 3, "firstPriority": 20, "older": 0,
   "functions": [{
     "key": "files", "name": "Archivos", "includes": "Fotos, audios y documentos que ya no se usan",
+    "measurement": "Revisamos la cola y los archivos liberados hace más de una hora que siguen guardados.",
     "state": "failed", "needsAttention": true, "noticed": false, "sinceUtc": "2026-12-26T09:30:00Z",
     "items": 2, "unit": "archivos", "organizations": 1, "people": null,
     "meanwhile": "Siguen ocupando lugar. No los ve nadie.",
@@ -38,13 +39,17 @@
 
 | Ruta | Campos |
 |---|---|
-| `scheduled-jobs/{id}` | Los del listado, `purpose`, `meanwhile` y `work`: la fila de su función en lo trabado, o `null` si no tiene cola |
+| `scheduled-jobs/{id}` | Los del listado y `work`: la fila de su función en lo trabado, o `null` si no tiene cola |
 | `scheduled-jobs/runs` | `items`, `nextCursor` y `hasMore`, de a 10. Enviá el valor recibido en `nextCursor` como `cursor` para continuar con los mismos filtros. Cada corrida lleva `jobId`, `jobName`, `origin` y los campos de `lastRun` |
 | `stuck-work/technical` | `observedAtUtc`, `version`, `startedAtUtc` y `publisherConnected`; `queues`, con `queue`, `enabled` y `listening`; `messages`, con `contract`, `queue`, `functionName`, `state`, `items` y `sinceUtc`; y `older` |
 
 - `state` y `outcome` son los de la tabla de palabras: `completed`, `upToDate`, `requested`, `running`, `retrying`, `partial`, `skipped`, `late`, `failed`, `review` y `noData`. Los textos llegan traducidos del servidor.
 - `reason` es un código cerrado. `reasonText` trae la explicación traducida. En TR-02, `processingDisabled` indica que el proceso está apagado en esta copia y `keyRingMismatch` que las claves de esta copia no coinciden. En ambos casos `affected` cuenta las cuentas derivadas, incluso cero. Con alguna derivación fallida, `outcome` es `partial`, `reason` es `handOverFailed` y `failedScopes` cuenta las fallidas. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
+- `firstPriority` permite comparar las primeras filas de las dos listas en Inicio. Lo calcula `WorkStatePolicy` con el mismo criterio de orden de las vistas. El valor menor va primero, en empate se muestra la función y sin pendientes llega `null`.
+- El listado incluye `purpose` para buscar por nombre, función y propósito sin consultar una ficha por fila.
+- `measurement` explica qué se revisó en la ficha de la función. Lo traduce el área que conoce si además de la cola se revisaron sus datos.
 - `noticed` dice si la gente nota que esa función se frene. Lo declara la función y ordena la lista.
+- `unit` viene traducida en singular para una unidad y en plural para las demás cantidades.
 - `organizations` es `null` cuando el pedido no dice de cuál es. `people`, cuando no se puede contar.
 - Las cantidades tienen tope: pasado 1.000 llegan con `limitReached` y se leen «más de 1.000».
 - Un horario que no entra en «cada tanto», «cada hora» o «todos los días» llega como `custom`, con su próxima vez.

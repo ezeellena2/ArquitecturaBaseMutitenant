@@ -1,11 +1,11 @@
 namespace ArquitecturaBaseMultitenant.Application.Models.Platform;
 
 /// <summary>Estado agregado por función. Las cantidades desconocidas quedan ausentes, separadas del cero medido.</summary>
-public sealed record StuckWorkResponse(DateTime ObservedAtUtc, int Attention, int Older, bool LimitReached,
+public sealed record StuckWorkResponse(DateTime ObservedAtUtc, int Attention, int? FirstPriority, int Older, bool LimitReached,
     IReadOnlyList<WorkFunctionResponse> Functions);
 
-public sealed record WorkFunctionResponse(string Key, string Name, string Includes, WorkState State, bool NeedsAttention,
-    bool Noticed, DateTime? SinceUtc, int Items, string Unit, bool LimitReached, int? Organizations, int? People,
+public sealed record WorkFunctionResponse(string Key, string Name, string Includes, string Measurement,
+    WorkState State, bool NeedsAttention, bool Noticed, DateTime? SinceUtc, int Items, string Unit, bool LimitReached, int? Organizations, int? People,
     string Meanwhile, string NextStep, IReadOnlyList<WorkBreakdownResponse> Breakdown, IReadOnlyList<WorkJobResponse> Jobs);
 
 public sealed record WorkBreakdownResponse(WorkState State, int Items, bool LimitReached, DateTime? SinceUtc);

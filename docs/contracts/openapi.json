@@ -257533,6 +257533,7 @@
         "required": [
           "id",
           "name",
+          "purpose",
           "function",
           "schedule",
           "state",
@@ -257548,6 +257549,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "purpose": {
             "type": "string"
           },
           "function": {
@@ -257707,6 +257711,13 @@
           },
           "attention": {
             "type": "integer",
+            "format": "int32"
+          },
+          "firstPriority": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "jobs": {
@@ -258137,6 +258148,13 @@
           },
           "attention": {
             "type": "integer",
+            "format": "int32"
+          },
+          "firstPriority": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "older": {
@@ -264270,6 +264288,7 @@
           "key",
           "name",
           "includes",
+          "measurement",
           "state",
           "needsAttention",
           "noticed",
@@ -264290,6 +264309,9 @@
             "type": "string"
           },
           "includes": {
+            "type": "string"
+          },
+          "measurement": {
             "type": "string"
           },
           "state": {

@@ -42,10 +42,11 @@ public sealed record ScheduledJobRunResponse(string JobId, string JobName, JobRu
     long Number, DateTime? StartedAtUtc, DateTime? FinishedAtUtc, WorkState Outcome, JobRunReason? Reason,
     string? ReasonText, int? FailedScopes, long? Affected, string? Unit, bool HasPendingWork, bool LimitReached);
 
-public sealed record ScheduledJobsResponse(DateTime ObservedAtUtc, int Attention, IReadOnlyList<ScheduledJobResponse> Jobs);
+public sealed record ScheduledJobsResponse(DateTime ObservedAtUtc, int Attention, int? FirstPriority, IReadOnlyList<ScheduledJobResponse> Jobs);
 
-public sealed record ScheduledJobResponse(string Id, string Name, JobFunctionResponse Function, JobScheduleResponse Schedule,
-    WorkState State, bool NeedsAttention, string Meanwhile, string NextStep, JobExecutionResponse? LastRun,
+public sealed record ScheduledJobResponse(string Id, string Name, string Purpose, JobFunctionResponse Function,
+    JobScheduleResponse Schedule, WorkState State, bool NeedsAttention, string Meanwhile, string NextStep,
+    JobExecutionResponse? LastRun,
     DateTime? LastCompletedAtUtc, int FailuresLast30Days, DateTime? NextRunAtUtc, bool Editable, string? NotEditableReason);
 
 /// <summary>La ficha conserva los campos de la lista y solo enlaza la función si tiene cola.</summary>
