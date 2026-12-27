@@ -134,7 +134,7 @@ flowchart TD
 | `idempotency.cleanup` | `35 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `15 4 * * *` | concilia el diario del almacén y vuelve a pedir los borrados que nadie está haciendo: los que fallaron un día entero, quedaron en revisión, tienen la reserva vencida o se perdieron con la cola. Ese pedido corre también al arrancar, una hora después y al volver RabbitMQ. La conciliación del diario, no | `StoredFileSafetyNetJob` |
 | `integrations.feedback-retention` | `30 3 * * *` | borra los comentarios de integraciones que pasaron su plazo, también donde el módulo está apagado | `IntegrationFeedbackRetentionJob` |
-| `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan | `WhatsAppTemplateSyncJob` |
+| `whatsapp.template-sync` | `55 4 * * *` | revisa cuentas con plantillas pendientes, reintenta bajas y crea las que faltan. Una copia que no puede hacerlo le pasa cada cuenta a la cola `whatsapp` | `WhatsAppTemplateSyncJob` |
 | `whatsapp.flow-session-cleanup` | `50 3 * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
 | `forms.document-retention` | `0 4 * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
