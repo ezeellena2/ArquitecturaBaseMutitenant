@@ -64,10 +64,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             // El mismo UPDATE evalúa los permisos vigentes y solo devuelve las cuentas que reciben el permiso por primera vez.
             migrationBuilder.Sql(
                 """WITH changed AS ( """ +
-                """UPDATE platform."PlatformPermissionAssignments" """ +
+                """UPDATE platform."PlatformPermissionAssignments" AS assignment """ +
                 """SET "Permissions" = array_append("Permissions", 'platform.jobs.read') """ +
                 """WHERE ('platform.audit.read' = ANY("Permissions") OR 'platform.operators.manage' = ANY("Permissions")) """ +
                 """AND NOT ('platform.jobs.read' = ANY("Permissions")) """ +
+                // El Down conserva la auditoría. Al volver a subir no se revierte una baja individual del permiso.
+                """AND NOT EXISTS (SELECT FROM platform."SecurityEvents" ev WHERE ev."TargetAccountId" = assignment."UserId" """ +
+                """AND ev."Type" = 'PlatformOperatorPermissionsChanged' AND ev."ActorKind" = 'System' """ +
+                """AND ev."Reason" = 'Platform operator jobs permissions upgrade') """ +
                 """RETURNING "UserId" """ +
                 """) """ +
                 """INSERT INTO platform."SecurityEvents" ("Id", "Type", "ActorKind", "ActorId", "TargetAccountId", "Reason", "OccurredAtUtc", "Changes") """ +

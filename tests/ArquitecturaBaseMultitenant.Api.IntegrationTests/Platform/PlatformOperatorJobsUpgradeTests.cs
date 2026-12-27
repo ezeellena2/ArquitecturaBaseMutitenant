@@ -57,6 +57,11 @@ public sealed class PlatformOperatorJobsUpgradeTests
         var assignments = await AssertAssignmentsAsync(db, expected);
         var events = await AssertEventsAsync(db, [auditor, manager, both]);
 
+        // Conservar Auditoría no debe volver a conceder lo revocado cuando se reaplica la migración.
+        await PlatformOperators.GrantAsync(factory.Services, auditor, [Audit], Ct);
+        expected[auditor] = [Audit];
+        await AssertAssignmentsAsync(db, expected);
+
         await migrator.MigrateAsync(previous, Ct);
         Assert.True(await db.Database.SqlQuery<bool>($"""
             SELECT to_regclass('platform."ScheduledJobRuns"') IS NULL AS "Value"
