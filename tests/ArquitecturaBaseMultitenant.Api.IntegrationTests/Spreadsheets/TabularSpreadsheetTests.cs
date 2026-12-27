@@ -27,6 +27,11 @@ public sealed class TabularSpreadsheetTests
         MaxUncompressedBytes: 5L * 1024 * 1024,
         MaxEntries: 100);
 
+    // Escribir por partes deja vivos cerca de 1 MB con 10.000 × 20 y con 100.000 × 5. Con las mismas 10.000 filas, el libro entero de
+    // ClosedXML deja 16 MB; el paquete abierto también para lectura, 13, y juntar las filas antes de escribir, 24. Un tope mayor no
+    // notaría si se vuelve a cualquiera de los tres.
+    private const double MaxLiveMegabytes = 5;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -260,6 +265,26 @@ public sealed class TabularSpreadsheetTests
         Assert.Equal(12.25m, readBack.Rows[0].Cells[8].Number);
     }
 
+    /// <summary>
+    /// Los dos textos en que el libro por partes no sale igual que el de ClosedXML, que les cambia algo: le saca el apóstrofo al que
+    /// empieza con uno y lee distinto el que ya trae escritas las marcas de un carácter especial.
+    /// </summary>
+    [Theory]
+    [InlineData("'Los Pinos'")]
+    [InlineData("'=1+1")]
+    [InlineData("_x005F_x000D_")]
+    public async Task WriteWorkbookStreamAsync_keeps_texts_that_ClosedXml_would_change(string text)
+    {
+        await using var stream = await TabularSpreadsheet.WriteWorkbookStreamAsync("Respuestas", [new(text)], ToAsync([[new(text)]]), 200, Ct);
+        AssertValidOpenXml(stream);
+        stream.Position = 0;
+        using var workbook = new XLWorkbook(stream);
+        var sheet = Assert.Single(workbook.Worksheets);
+        Assert.Equal(text, sheet.Cell(1, 1).GetString());
+        Assert.Equal(text, sheet.Cell(2, 1).GetString());
+        Assert.False(sheet.Cell(2, 1).HasFormula);
+    }
+
     [Fact]
     public async Task WriteWorkbookStreamAsync_rejects_a_header_note_and_a_text_that_does_not_fit_in_a_cell()
     {
@@ -283,7 +308,7 @@ public sealed class TabularSpreadsheetTests
     }
 
     [Fact]
-    public async Task WriteWorkbookStreamAsync_streams_ten_thousand_rows_with_twenty_columns_under_fifty_megabytes()
+    public async Task WriteWorkbookStreamAsync_streams_ten_thousand_rows_with_twenty_columns_under_five_megabytes()
     {
         const int rowCount = 10_000;
         const int columnCount = 20;
@@ -333,7 +358,7 @@ public sealed class TabularSpreadsheetTests
 
         await using var stream = await TabularSpreadsheet.WriteWorkbookStreamAsync("Respuestas", headers, StreamRowsAsync(), 200, Ct);
         peak.Sample();
-        peak.AssertUnder(50, $"10.000 × 20 en {stream.Length} bytes");
+        peak.AssertUnder(MaxLiveMegabytes, $"10.000 × 20 en {stream.Length} bytes");
 
         Assert.Equal(0, stream.Position);
         Assert.Equal(rowCount + 1, CountWorksheetRows(stream));
@@ -352,7 +377,7 @@ public sealed class TabularSpreadsheetTests
     }
 
     [Fact]
-    public async Task WriteWorkbookStreamAsync_handles_hundred_thousand_rows_under_fifty_megabytes_and_cancellation()
+    public async Task WriteWorkbookStreamAsync_handles_hundred_thousand_rows_under_five_megabytes_and_cancellation()
     {
         const int rowCount = 100_000;
         TabularHeader[] headers = [new("N°"), new("Ítem"), new("Detalle"), new("Total (ARS)"), new("Fecha")];
@@ -383,7 +408,7 @@ public sealed class TabularSpreadsheetTests
             Assert.Equal(rowCount + 1, CountWorksheetRows(stream));
         }
 
-        peak.AssertUnder(50, "100.000 × 5");
+        peak.AssertUnder(MaxLiveMegabytes, "100.000 × 5");
 
         using var cts = new CancellationTokenSource();
         async IAsyncEnumerable<IReadOnlyList<TabularCell>> CancellingAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token = default)

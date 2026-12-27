@@ -140,7 +140,8 @@ internal static class StreamingWorkbookWriter
         new() { StyleIndex = styles.IndexOf(format), CellValue = new CellValue((decimal)number) };
 
     // La conversión de ClosedXML rechaza un texto más largo que el máximo de una celda, que Excel daría por archivo dañado, y un
-    // texto con saltos de línea se ajusta a la celda, las dos cosas igual que en los libros que arma ClosedXML.
+    // texto con saltos de línea se ajusta a la celda, las dos cosas igual que en los libros que arma ClosedXML. En cambio, un apóstrofo
+    // al principio queda como se escribió: ClosedXML lo toma por la marca de «esto es texto» y lo saca.
     private static Cell ToTextCell(string text, bool bold, WorkbookStyles styles, SharedStringBuffer strings) => new()
     {
         DataType = CellValues.SharedString,

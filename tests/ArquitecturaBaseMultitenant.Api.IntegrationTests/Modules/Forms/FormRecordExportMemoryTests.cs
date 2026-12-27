@@ -30,7 +30,7 @@ public sealed class FormRecordExportMemoryTests(ApiFactory factory) : IClassFixt
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact(Explicit = true)]
-    public async Task Ten_thousand_responses_with_twenty_questions_export_under_fifty_megabytes_in_stable_order()
+    public async Task Ten_thousand_responses_with_twenty_questions_export_under_ten_megabytes_in_stable_order()
     {
         SamplingWriter? writer = null;
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -64,7 +64,8 @@ public sealed class FormRecordExportMemoryTests(ApiFactory factory) : IClassFixt
         }
 
         Assert.True(writer.Samples >= FormLimits.MaxExportRecords / SamplingWriter.Every);
-        peak.AssertUnder(50, $"HTTP 10.000 × 20 en {downloaded.Length} bytes");
+        // Por partes quedan vivos menos de 4 MB; con el libro entero de ClosedXML, 24.
+        peak.AssertUnder(10, $"HTTP 10.000 × 20 en {downloaded.Length} bytes");
 
         downloaded.Position = 0;
         using var workbook = new XLWorkbook(downloaded);

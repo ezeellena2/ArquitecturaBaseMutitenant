@@ -26,15 +26,9 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     }
 
     /// <summary>Las filas de esas respuestas, en su orden, con un pedido de nombres y uno de empresas para todas.</summary>
-    public Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
-        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, CancellationToken ct) =>
-        BuildManyAsync(schema, rows, values, files, null, ct);
-
-    /// <summary>Las filas con sus ítems hidratados cuando se recibió el lote de valores del bloque.</summary>
     public async Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
-        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files,
-        IReadOnlyList<FormRecordRowValueRow>? itemValues, CancellationToken ct) =>
-        [.. await StreamManyAsync(schema, rows, values, files, itemValues, ct)];
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, CancellationToken ct) =>
+        [.. await StreamManyAsync(schema, rows, values, files, null, ct)];
 
     /// <summary>
     /// Las mismas filas, armadas de a una a medida que se piden: el Excel las escribe y las suelta sin juntar el lote. Con

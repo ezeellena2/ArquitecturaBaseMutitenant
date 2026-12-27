@@ -21,7 +21,7 @@ internal static class FormCatalogExportBuilder
 {
     public const string MediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private const int MaxSignificantDigits = 15;
-    internal static readonly DateOnly FirstExcelDate = new(1900, 3, 1);
+    private static readonly DateOnly FirstExcelDate = new(1900, 3, 1);
 
     /// <summary>
     /// Los encabezados, con los de los campos activos por su nombre (E13); la plantilla dice en la nota de cada uno si es
