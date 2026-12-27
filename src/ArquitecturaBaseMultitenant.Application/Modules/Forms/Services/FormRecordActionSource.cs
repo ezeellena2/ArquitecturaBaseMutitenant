@@ -4,6 +4,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -39,7 +40,10 @@ internal sealed class FormRecordActionSource(IFormReader forms, IFormRecordActio
             SaveRoute = "POST " + RecordRoute + "/void",
             Target = new("GET " + RecordRoute),
             Confirmation = AssistantActionConfirmation.RemoveConfirmation,
-            Screen = AssistantActionScreen.FormRecord,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Anular una respuesta conserva a la persona que decide en la app."),
+            Screen = "business.forms.records.detail",
             Fields =
             [
                 new() { Name = FormField, Type = AssistantActionFieldType.Choice, Required = true },

@@ -15,7 +15,12 @@ internal sealed class PlatformSecurityReadSource(IPlatformAuditService audit) : 
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
-        new(Security, 1, Access.Platform, [PlatformPermissions.Audit.Read], null, [new("cursor", "string"), new("fromUtc", "utc"), new("toUtc", "utc")]),
+        new(Security, 1, Access.Platform, [PlatformPermissions.Audit.Read], null, [new("cursor", "string"), new("fromUtc", "utc"), new("toUtc", "utc")])
+        {
+            Exposure = CapabilityExposure.Platform,
+            Routes = ["GET api/platform/audit"],
+            Screen = "platform.audit",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

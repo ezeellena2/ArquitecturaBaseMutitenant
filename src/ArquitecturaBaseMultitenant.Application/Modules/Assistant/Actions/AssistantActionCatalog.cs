@@ -2,6 +2,7 @@ using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -17,8 +18,8 @@ internal sealed record AssistantActionReviewOutcome(AssistantProposalUnavailable
 
 /// <summary>
 /// El registro de las acciones (ADR 0068 §6). Junta las fuentes de las áreas por DI y comprueba que cada id con versión sea
-/// único. Filtra en cada llamada por acceso, módulo prendido, requisito, calificación y modelo del turno, con una sola lectura
-/// de los permisos por llamada. No nombra a ningún área: el núcleo tampoco lo nombra a él.
+/// único. Filtra en cada llamada por acceso, canal, módulo prendido, requisito, calificación y modelo del turno, con una sola
+/// lectura de los permisos por llamada. No nombra a ningún área: el núcleo tampoco lo nombra a él.
 /// </summary>
 internal sealed class AssistantActionCatalog
 {
@@ -29,16 +30,21 @@ internal sealed class AssistantActionCatalog
     private readonly IFeatureService _features;
     private readonly IPermissionService _permissions;
     private readonly IPlatformPermissionService _platform;
+    private readonly IExecutionActorContext? _actors;
 
     public AssistantActionCatalog(IEnumerable<IAssistantActionSource> sources, AssistantActionQualifications qualifications,
-        ICurrentUser user, IFeatureService features, IPermissionService permissions, IPlatformPermissionService platform)
+        ICurrentUser user, IFeatureService features, IPermissionService permissions, IPlatformPermissionService platform,
+        IExecutionActorContext? actors = null)
     {
         _entries = sources.SelectMany(source => source.Definitions.Select(action => new AssistantActionEntry(action, source))).ToArray();
         if (_entries.GroupBy(entry => entry.Action.Key, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice)
             throw new InvalidOperationException($"The action {twice.Key} is declared twice.");
         _texts = _entries.ToDictionary(entry => entry.Action.Key, entry => entry.Source.Texts, StringComparer.Ordinal);
-        (_qualifications, _user, _features, _permissions, _platform) = (qualifications, user, features, permissions, platform);
+        (_qualifications, _user, _features, _permissions, _platform, _actors) =
+            (qualifications, user, features, permissions, platform, actors);
     }
+
+    private CapabilityChannel CurrentChannel => _actors?.Actor?.Channel ?? CapabilityChannel.Assistant;
 
     /// <summary>
     /// Lo que se le ofrece a quien pide con el modelo del turno. Sin modelo todavía (al preparar el turno), lo calificado con
@@ -47,8 +53,10 @@ internal sealed class AssistantActionCatalog
     internal async Task<IReadOnlyList<AssistantActionDefinition>> ListAsync(string? providerModelId, CancellationToken ct)
     {
         if (_user.UserId is not { } userId || _user.Access is not { } access) return [];
+        var channel = CurrentChannel;
         var candidates = _entries.Select(entry => entry.Action)
             .Where(action => IsOfAccess(action.Requirement.Kind, access)
+                && action.Exposure.Allows(channel, access)
                 && (providerModelId is null ? _qualifications.IsOffered(action) : _qualifications.IsQualified(action, providerModelId)))
             .ToArray();
         if (candidates.Length == 0) return [];
@@ -103,7 +111,9 @@ internal sealed class AssistantActionCatalog
         IReadOnlyList<AssistantActionResolvedValue> values, CancellationToken ct)
     {
         var entry = _entries.SingleOrDefault(item => string.Equals(item.Action.Key, key, StringComparison.Ordinal));
-        if (entry is null || _user.UserId is not { } userId || _user.Access is not { } access || !IsOfAccess(entry.Action.Requirement.Kind, access))
+        if (entry is null || _user.UserId is not { } userId || _user.Access is not { } access
+            || !IsOfAccess(entry.Action.Requirement.Kind, access)
+            || !entry.Action.Exposure.Allows(CurrentChannel, access))
             return new(AssistantProposalUnavailableReason.Version, null, null);
         var action = entry.Action;
         if (!await ModulesEnabledAsync(action, ct)) return new(AssistantProposalUnavailableReason.Module, action, null);
@@ -125,7 +135,9 @@ internal sealed class AssistantActionCatalog
     private static bool IsOfAccess(AssistantActionRequirementKind kind, Access access) => kind switch
     {
         AssistantActionRequirementKind.Consumer => access == Access.Consumer,
-        AssistantActionRequirementKind.Organization or AssistantActionRequirementKind.Company => access == Access.Business,
+        AssistantActionRequirementKind.Self
+            or AssistantActionRequirementKind.Organization
+            or AssistantActionRequirementKind.Company => access == Access.Business,
         AssistantActionRequirementKind.Platform => access == Access.Platform,
         _ => false,
     };
@@ -146,6 +158,8 @@ internal sealed class AssistantActionCatalog
         {
             case AssistantActionRequirementKind.Consumer:
                 return true;
+            case AssistantActionRequirementKind.Self:
+                return granted is not null;
             case AssistantActionRequirementKind.Platform:
                 return requirement.Permission is { } platformPermission && await _platform.HasPermissionAsync(userId, platformPermission, ct);
             case AssistantActionRequirementKind.Organization:

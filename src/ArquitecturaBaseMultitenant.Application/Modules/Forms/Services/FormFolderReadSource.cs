@@ -35,8 +35,18 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
                 new(ScopeParameter, "string", Values: ["forms", "catalogs"]),
                 new(RootsOnlyParameter, "boolean"),
             ],
-            AnyOfPermissions: FormFolderAccessPolicy.OptionPermissions),
-        new(GetFolder, 1, Access.Business, [Permissions.Forms.Manage], "forms", [new("folderId", "uuid", true)]),
+            AnyOfPermissions: FormFolderAccessPolicy.OptionPermissions)
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/organization/forms/folders/options"],
+            Screen = "business.forms",
+        },
+        new(GetFolder, 1, Access.Business, [Permissions.Forms.Manage], "forms", [new("folderId", "uuid", true)])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/organization/forms/folders/{id}"],
+            Screen = "business.forms.folders",
+        },
         new(Menu, 1, Access.Business, [], "forms",
             [
                 new("search", "string"),
@@ -44,7 +54,12 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
                 CapabilityParameter.Page with { Required = false },
                 CapabilityParameter.PageSize with { Required = false },
             ],
-            AnyOfPermissions: FormFolderAccessPolicy.MenuPermissions),
+            AnyOfPermissions: FormFolderAccessPolicy.MenuPermissions)
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/organization/forms/folders/menu", "GET api/organization/forms/folders/{id}/panel"],
+            Screen = "business.forms.folders",
+        },
         new(ListCatalogs, 1, Access.Business, [Permissions.Forms.CatalogsRead], "forms",
             [
                 CapabilityParameter.Page,
@@ -54,7 +69,12 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
                 new("status", "string", Values: Enum.GetNames<FormCatalogStatusFilter>()),
                 new("folderId", "uuid"),
                 new("withoutFolder", "boolean"),
-            ]),
+            ])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/organization/forms/catalogs"],
+            Screen = "business.forms.catalogs",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)

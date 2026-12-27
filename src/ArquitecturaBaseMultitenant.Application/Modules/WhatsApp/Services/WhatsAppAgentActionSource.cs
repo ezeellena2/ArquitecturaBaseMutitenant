@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
@@ -19,6 +20,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Acciones del asistente para administrar asistentes de WhatsApp, su configuración y asignación a equipos.</summary>
 internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, IConversationAgentActionReader? agent = null,
     IConversationAgentConfigurationPolicy? policy = null, IConversationAgentFormReader? forms = null, IWhatsAppTeamReader? teams = null) : IAssistantActionPreparationSource
 {
@@ -34,7 +36,8 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
         {
             Id = ActionId, Version = 2, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage), Module = WhatsAppFeature.Key,
-            AlsoRequires = [AssistantModule], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page, Screen = AssistantActionScreen.WhatsAppAgentDetails,
+            AlsoRequires = [AssistantModule], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page,
+            ConfirmIn = AssistantActionConfirmIn.Screen, Exposure = CapabilityExposure.Organization, Screen = "business.whatsapp.assistants.detail",
             Target = AgentTarget, Fields = WhatsAppAgentActionFields.All,
         },
         .. DeclareManagementActions(),

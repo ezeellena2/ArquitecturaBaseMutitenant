@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -76,7 +77,9 @@ internal sealed class OrganizationUserActionSource(
             Requirement = AssistantActionRequirement.Organization(Permissions.Users.Invite),
             SaveRoute = "POST api/users/invitations",
             Confirmation = AssistantActionConfirmation.Dialog,
-            Screen = AssistantActionScreen.InviteUser,
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.users",
             Effect = AssistantActionEffect.SendsMessage,
             Fields = [new() { Name = EmailField, Type = AssistantActionFieldType.Email, Required = true, MaxLength = Email.MaxLength }, .. RoleFields],
         },
@@ -88,7 +91,9 @@ internal sealed class OrganizationUserActionSource(
             Requirement = AssistantActionRequirement.Organization(Permissions.Users.Manage),
             SaveRoute = "PUT api/users/{memberId}",
             Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.UserDetail,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.users.detail",
             Target = Member,
             Fields = RoleFields,
         },
@@ -100,7 +105,9 @@ internal sealed class OrganizationUserActionSource(
             Requirement = AssistantActionRequirement.Organization(Permissions.Users.Manage),
             SaveRoute = "DELETE api/users/{memberId}",
             Confirmation = AssistantActionConfirmation.RemoveConfirmation,
-            Screen = AssistantActionScreen.UserDetail,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.users.detail",
             // Quitar le avisa a la persona que deja la organización (OrganizationMembershipEndNotifier).
             Effect = AssistantActionEffect.SendsMessage,
             Target = Member,

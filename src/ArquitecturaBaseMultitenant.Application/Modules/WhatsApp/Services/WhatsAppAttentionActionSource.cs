@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
@@ -15,6 +16,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Acción del asistente para editar la configuración de atención de las bandejas de WhatsApp.</summary>
 internal sealed class WhatsAppAttentionActionSource(IWhatsAppAttentionReader settings, ITenantContext tenant) : IAssistantActionPreparationSource
 {
     private const string ActionId = "whatsappattention.edit";
@@ -41,7 +43,8 @@ internal sealed class WhatsAppAttentionActionSource(IWhatsAppAttentionReader set
         {
             Id = ActionId, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage), Module = WhatsAppFeature.Key,
-            AlsoRequires = ["assistant"], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page, Screen = AssistantActionScreen.WhatsAppAttention,
+            AlsoRequires = ["assistant"], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page,
+            ConfirmIn = AssistantActionConfirmIn.Screen, Exposure = CapabilityExposure.Organization, Screen = "business.whatsapp.assistant",
             Target = new("GET api/organization/whatsapp/attention"), Fields = Fields,
         },
     ];

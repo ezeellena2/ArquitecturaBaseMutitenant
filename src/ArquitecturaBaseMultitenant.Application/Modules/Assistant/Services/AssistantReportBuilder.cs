@@ -28,7 +28,6 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     internal const string PreloadCallId = "report-datasets-preload";
     private const int DatasetLength = AssistantReport.DatasetLength + 12;
 
-    private static readonly JsonElement NoArguments = JsonSerializer.SerializeToElement(new { });
     private static readonly JsonSerializerOptions QueryJson = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
@@ -95,8 +94,7 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// lectura que abrió quien llama: sin el acceso, el permiso o el módulo, <see cref="CapabilityErrors.NotAvailable"/>.
     /// </summary>
     internal Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, ReportQuery query, ReportRun run, CancellationToken ct) =>
-        invoker.InvokeAsync<ReportResult>(definition.ToCapability(export: run.WholeOnly), NoArguments,
-            (_, inner) => executor.RunAsync(query, run, inner), ct);
+        invoker.InvokeReportAsync(definition, query, run, (effectiveRun, inner) => executor.RunAsync(query, effectiveRun, inner), ct);
 
     /// <summary>Las columnas del resultado, con su nombre en <paramref name="culture"/>.</summary>
     internal static IReadOnlyList<AssistantReportColumnResponse> Columns(ReportDatasetDefinition definition, ReportResult report, CultureInfo culture) =>

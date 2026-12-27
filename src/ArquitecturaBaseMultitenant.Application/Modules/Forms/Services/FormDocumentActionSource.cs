@@ -1,6 +1,7 @@
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -11,6 +12,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Acciones del asistente sobre documentos recibidos: descartar, volver a abrir y registrar en un formulario.</summary>
 internal sealed class FormDocumentActionSource(IFormDocumentActionReader documents) : IAssistantActionWithoutFieldsSource
 {
     private const string Route = "api/organization/forms/documents/{id}";
@@ -34,7 +36,10 @@ internal sealed class FormDocumentActionSource(IFormDocumentActionReader documen
             SaveRoute = "POST " + Route + "/discard",
             Target = new("GET " + Route),
             Confirmation = AssistantActionConfirmation.RemoveConfirmation,
-            Screen = AssistantActionScreen.FormDocuments,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Las decisiones sobre documentos conservan a la persona que revisa en la app."),
+            Screen = "business.forms.documents",
         },
         new()
         {
@@ -46,7 +51,10 @@ internal sealed class FormDocumentActionSource(IFormDocumentActionReader documen
             SaveRoute = "POST " + Route + "/reopen",
             Target = new("GET " + Route),
             Confirmation = AssistantActionConfirmation.Dialog,
-            Screen = AssistantActionScreen.FormDocuments,
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Las decisiones sobre documentos conservan a la persona que revisa en la app."),
+            Screen = "business.forms.documents",
         },
         new()
         {
@@ -58,7 +66,10 @@ internal sealed class FormDocumentActionSource(IFormDocumentActionReader documen
             SaveRoute = "POST " + Route + "/record",
             Target = new("GET " + Route),
             Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.FormDocuments,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Pasar un documento al formulario requiere revisar los datos leídos en la app."),
+            Screen = "business.forms.documents",
             Effect = AssistantActionEffect.SendsMessage,
         },
     ];

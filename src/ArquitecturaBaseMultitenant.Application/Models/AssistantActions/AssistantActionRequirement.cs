@@ -10,6 +10,9 @@ public sealed record AssistantActionRequirement(
     /// <summary>Una persona, sin permiso (<c>[Access(Consumer)]</c>).</summary>
     public static AssistantActionRequirement Consumer() => new(AssistantActionRequirementKind.Consumer, null, null, null);
 
+    /// <summary>La propia persona dentro de su organización, sin permiso adicional (<c>[Access(Business)]</c>).</summary>
+    public static AssistantActionRequirement Self() => new(AssistantActionRequirementKind.Self, null, null, null);
+
     /// <summary>La organización, con su permiso (<c>[HasPermission]</c>).</summary>
     public static AssistantActionRequirement Organization(string permission) =>
         new(AssistantActionRequirementKind.Organization, permission, null, null);
@@ -26,6 +29,7 @@ public sealed record AssistantActionRequirement(
 public enum AssistantActionRequirementKind
 {
     Consumer,
+    Self,
     Organization,
     Company,
     Platform,

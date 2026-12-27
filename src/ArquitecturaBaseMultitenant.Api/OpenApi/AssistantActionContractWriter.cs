@@ -22,11 +22,27 @@ internal static class AssistantActionContractWriter
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    /// <summary>Cada acción con su id, versión, clase, requisito, ruta, confirmación, pantalla, efecto, destino y campos.</summary>
+    /// <summary>Cada acción con su id, versión, clase, requisito, ruta, confirmación, canal de confirmación, pantalla, efecto, destino y campos.</summary>
     internal static string Render(IEnumerable<IAssistantActionSource> sources) => JsonSerializer.Serialize(new
     {
         actions = sources.SelectMany(source => source.Definitions)
-            .OrderBy(action => action.Id, StringComparer.Ordinal).ThenBy(action => action.Version),
+            .OrderBy(action => action.Id, StringComparer.Ordinal).ThenBy(action => action.Version)
+            .Select(action => new
+            {
+                action.Id,
+                action.Version,
+                action.Kind,
+                action.Requirement,
+                action.Module,
+                action.SaveRoute,
+                action.Confirmation,
+                action.ConfirmIn,
+                action.Screen,
+                action.Effect,
+                action.Target,
+                action.FieldsFromTarget,
+                action.Fields,
+            }),
     }, Options) + "\n";
 
     /// <summary>

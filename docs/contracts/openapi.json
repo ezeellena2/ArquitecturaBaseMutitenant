@@ -232181,7 +232181,8 @@
           "business.whatsapp.teams",
           "business.forms.documents"
         ],
-        "type": "string"
+        "type": "string",
+        "description": "Claves de enlaces históricos del asistente serializadas como enteros en `LinksJson`: cualquier valor nuevo se agrega\nal final para conservar la compatibilidad entre versiones (ADR 0060)."
       },
       "AssistantSecurityRowResponse": {
         "required": [

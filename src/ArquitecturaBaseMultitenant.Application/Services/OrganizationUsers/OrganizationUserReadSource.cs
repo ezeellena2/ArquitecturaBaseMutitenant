@@ -27,12 +27,32 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         new(Users, 1, Access.Business, [Permissions.Users.Read], null,
-            [new("status", "string", Values: Enum.GetNames<OrganizationUserState>()), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("status", "string", Values: Enum.GetNames<OrganizationUserState>()), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/users/paged"],
+            Screen = "business.users",
+        },
         new(FindPerson, 1, Access.Business, [Permissions.Users.Read], null,
-            [new("search", "string", true), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("search", "string", true), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/users/paged"],
+            Screen = "business.users",
+        },
         new(Invitations, 1, Access.Business, [Permissions.Users.Read], null,
-            [new("status", "string", true, [PendingInvitation, ExpiredInvitation]), CapabilityParameter.Page, CapabilityParameter.PageSize]),
-        new(Pending, 1, Access.Business, [], null, []),
+            [new("status", "string", true, [PendingInvitation, ExpiredInvitation]), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/users/paged"],
+            Screen = "business.users",
+        },
+        new(Pending, 1, Access.Business, [], null, [])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/home"],
+            Screen = "business.home",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

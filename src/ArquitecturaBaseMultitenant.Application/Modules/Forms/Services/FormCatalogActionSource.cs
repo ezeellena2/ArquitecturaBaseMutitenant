@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -66,7 +67,9 @@ internal sealed class FormCatalogActionSource(
             Module = "forms",
             SaveRoute = "PUT api/organization/forms/catalogs/{id}",
             Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.CatalogEditor,
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.forms.catalogs.detail",
             Target = new("GET api/organization/forms/catalogs/{id}"),
             FieldsFromTarget = true,
             DynamicItemsField = new() { Name = OptionsField, Type = AssistantActionFieldType.Items, Required = true, MaxItems = FormCatalogLimits.MaxDeleteItems },

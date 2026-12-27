@@ -416,7 +416,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantQu
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantRating.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantRecoveriesQuickDataResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantRecoveryRowResponse.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantRouteKey.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSecurityQuickDataResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSecurityRowResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSnapshotRetentionCandidate.cs
@@ -711,7 +710,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogDe
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogImportAuthoringPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogSpreadsheetAuthoringBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentAccountDeletionParticipant.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentActionSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentAuthoringBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentAuthoringPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentAuthoringSamplePolicy.cs
@@ -757,7 +755,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormEntryAnsw
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormEntryIdempotencyContributor.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormEntrySubmitService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormFilePublicationPolicy.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormMissingTopicActionSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormMissingTopicService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormMissingTopicSink.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormNoticeDeliveryGuard.cs
@@ -963,8 +960,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAc
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionDraftPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionFields.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionRowsPolicy.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionSource.Management.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentCreationIdempotencyContributor.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentDetailResolver.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentDirectoryService.cs
@@ -977,7 +972,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAssistantSettlementWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAssistantTurnPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAssistantTurnWriter.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAttentionActionSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAttentionService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAuthoringButtonPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAuthoringButtonWriter.cs
@@ -1036,7 +1030,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSt
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSuggestionService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSuggestionWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppUnansweredNotificationSource.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppUnansweredTopicActionSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppUnansweredTopicService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppWebhookService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppWebhookWriter.cs
@@ -1072,7 +1065,6 @@ src/ArquitecturaBaseMultitenant.Application/Services/Auditing/OrganizationAuditS
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/AuthQueuedMessageContributor.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/GoogleAccountGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/TenantSlugAvailabilityService.cs
-src/ArquitecturaBaseMultitenant.Application/Services/ConversationTopics/ConversationTopicActionSource.cs
 src/ArquitecturaBaseMultitenant.Application/Services/ConversationTopics/ConversationTopicService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/ConversationTopics/ConversationTopicWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Files/StoredFileRegistration.cs
@@ -1391,7 +1383,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordWorkflowReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRuleNoticeReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormSettingsReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormSubmissionDatasetSource.Fields.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormSubmissionDatasetSource.Names.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormTemplateLibraryReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormTemplateReader.cs

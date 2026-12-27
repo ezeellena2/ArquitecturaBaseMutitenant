@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -201,7 +202,9 @@ public sealed partial class AssistantActionDeclarationTests
             Requirement = AssistantActionRequirement.Company("probes.manage", "company"),
             SaveRoute = "DELETE api/probes/{id}",
             Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.Roles,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.roles",
             Fields =
             [
                 new() { Name = "title", Type = AssistantActionFieldType.Text },
@@ -284,9 +287,10 @@ public sealed partial class AssistantActionDeclarationTests
             yield return $"{key}: la versión empieza en 1";
         }
 
-        if (!Enum.IsDefined(action.Kind) || !Enum.IsDefined(action.Confirmation) || !Enum.IsDefined(action.Screen) || !Enum.IsDefined(action.Effect))
+        if (!Enum.IsDefined(action.Kind) || !Enum.IsDefined(action.Confirmation) || !Enum.IsDefined(action.ConfirmIn)
+            || string.IsNullOrWhiteSpace(action.Screen) || !Enum.IsDefined(action.Effect))
         {
-            yield return $"{key}: la clase, la confirmación, la pantalla y el efecto son de sus listas cerradas";
+            yield return $"{key}: la clase, la confirmación, dónde se confirma, la pantalla y el efecto son de sus listas cerradas";
         }
 
         if (action.Kind == AssistantActionKind.Remove && action.Confirmation != AssistantActionConfirmation.RemoveConfirmation)
@@ -312,7 +316,8 @@ public sealed partial class AssistantActionDeclarationTests
         var requirement = action.Requirement;
         var complete = requirement.Kind switch
         {
-            AssistantActionRequirementKind.Consumer => requirement is { Permission: null, OrganizationPermission: null, CompanyField: null },
+            AssistantActionRequirementKind.Consumer or AssistantActionRequirementKind.Self =>
+                requirement is { Permission: null, OrganizationPermission: null, CompanyField: null },
             AssistantActionRequirementKind.Organization or AssistantActionRequirementKind.Platform =>
                 !string.IsNullOrWhiteSpace(requirement.Permission) && requirement is { OrganizationPermission: null, CompanyField: null },
             AssistantActionRequirementKind.Company => !string.IsNullOrWhiteSpace(requirement.Permission)
@@ -438,6 +443,7 @@ public sealed partial class AssistantActionDeclarationTests
         return (access, Declared<HasPermissionAttribute>(route), Declared<HasCompanyPermissionAttribute>(route), Declared<HasPlatformPermissionAttribute>(route)) switch
         {
             ([Access.Consumer], [], [], []) => AssistantActionRequirement.Consumer(),
+            ([Access.Business], [], [], []) => AssistantActionRequirement.Self(),
             ([Access.Business], [var granted], [], []) => AssistantActionRequirement.Organization(granted.Permission),
             ([Access.Business], [], [var granted], []) =>
                 new(AssistantActionRequirementKind.Company, granted.Permission, granted.OrganizationPermission, null),

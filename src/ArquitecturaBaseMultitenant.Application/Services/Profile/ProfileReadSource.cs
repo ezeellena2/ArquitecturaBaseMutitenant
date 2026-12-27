@@ -24,8 +24,18 @@ internal sealed class ProfileReadSource(IProfileService profiles, IAccountLoginM
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
-        new(Account, 1, Access.Consumer, [], null, []),
-        new(Organizations, 1, Access.Consumer, [], null, []),
+        new(Account, 1, Access.Consumer, [], null, [])
+        {
+            Exposure = CapabilityExposure.Person,
+            Routes = ["GET api/me", "GET api/me/login-methods"],
+            Screen = "personal.account",
+        },
+        new(Organizations, 1, Access.Consumer, [], null, [])
+        {
+            Exposure = CapabilityExposure.Person,
+            Routes = ["GET api/me"],
+            Screen = "personal.home",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

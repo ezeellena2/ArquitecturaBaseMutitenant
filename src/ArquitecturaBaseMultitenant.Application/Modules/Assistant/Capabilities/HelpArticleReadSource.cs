@@ -21,7 +21,15 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
 {
     internal const string Help = "help_article";
 
-    public IReadOnlyList<ReadCapability> Capabilities { get; } = [new(Help, 1, null, [], null, [new("topicKey", "string"), new("search", "string")])];
+    public IReadOnlyList<ReadCapability> Capabilities { get; } =
+    [
+        new(Help, 1, null, [], null, [new("topicKey", "string"), new("search", "string")])
+        {
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp, "En MCP la ayuda sale por la herramienta dedicada org_help_v1."),
+            Routes = [],
+            Screen = null,
+        },
+    ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
     {

@@ -2,6 +2,7 @@ using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -28,7 +29,9 @@ internal sealed class FormCatalogProposalActionSource(IFormCatalogProposalReader
             Module = "forms",
             SaveRoute = "DELETE api/organization/forms/catalogs/{id}",
             Confirmation = AssistantActionConfirmation.RemoveConfirmation,
-            Screen = AssistantActionScreen.CatalogEditor,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.forms.catalogs.detail",
             Target = new("GET api/organization/forms/catalogs/{id}"),
         },
     ];

@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ModelContextProtocol.Protocol;
 
@@ -34,7 +35,19 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
         var availableForCompany = discovery is null ? liveCompanyInvoker : new CapabilityInvoker(company, readOnly);
 
         var list = new List<McpCapability>();
-        foreach (var read in reads.SelectMany(source => source.Capabilities).Where(read => read.Access == Access.Business))
+        await AddReadsAsync(list, toolName, available, availableForCompany, liveInvoker, liveCompanyInvoker, ct);
+        await AddReportsAsync(list, toolName, available, availableForCompany, liveInvoker, liveCompanyInvoker, ct);
+        await AddActionsAsync(list, toolName, organization, company, ct);
+        await AddBuiltInToolsAsync(list, toolName, organization, ct);
+
+        return list.OrderBy(entry => entry.Tool.Name, StringComparer.Ordinal).ToArray();
+    }
+
+    private async Task AddReadsAsync(List<McpCapability> list, string? toolName, CapabilityInvoker available,
+        CapabilityInvoker availableForCompany, CapabilityInvoker liveInvoker, CapabilityInvoker liveCompanyInvoker, CancellationToken ct)
+    {
+        foreach (var read in reads.SelectMany(source => source.Capabilities)
+            .Where(read => read.Access is null or Access.Business && read.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)))
         {
             var name = Name(read.Key, read.Version);
             if (toolName is not null && toolName != name) continue;
@@ -48,26 +61,38 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                     InputSchema = CapabilitySchema.Of(read.Parameters),
                 }, needsCompany ? liveCompanyInvoker : liveInvoker, Read: read));
         }
+    }
 
-        foreach (var report in reports.All.Where(dataset => dataset.Access == Access.Business))
+    private async Task AddReportsAsync(List<McpCapability> list, string? toolName, CapabilityInvoker available,
+        CapabilityInvoker availableForCompany, CapabilityInvoker liveInvoker, CapabilityInvoker liveCompanyInvoker, CancellationToken ct)
+    {
+        foreach (var report in reports.All
+            .Where(dataset => dataset.Access == Access.Business && dataset.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)))
         {
             var name = Name(report.Key, report.Version);
             if (toolName is not null && toolName != name) continue;
-            if (await available.IsAvailableAsync(report.ToCapability(), ct))
+            var needsCompany = report.Permissions.Any(Permissions.CompanyScoped.Contains);
+            var availability = needsCompany ? availableForCompany : available;
+            if (await availability.IsAvailableAsync(report.ToCapability(), ct))
                 list.Add(new McpCapability(new Tool
                 {
                     Name = name,
                     Description = ReportDescription(report),
                     InputSchema = McpSchemas.Report(report),
-                }, liveInvoker, Report: report));
+                }, needsCompany ? liveCompanyInvoker : liveInvoker, Report: report));
         }
+    }
 
+    private async Task AddActionsAsync(List<McpCapability> list, string? toolName, ICapabilityCaller organization,
+        ICapabilityCaller company, CancellationToken ct)
+    {
         foreach (var source in actions.OfType<IAssistantActionSaveSource>())
             foreach (var action in source.Definitions)
             {
                 var name = Name(action.Id, action.Version);
                 if (toolName is not null && toolName != name) continue;
-                if (!writers.Any(writer => writer.SaveRoutes.Contains(action.SaveRoute, StringComparer.Ordinal))
+                if (!action.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)
+                    || !writers.Any(writer => writer.SaveRoutes.Contains(action.SaveRoute, StringComparer.Ordinal))
                     || !await CanDiscoverAsync(action, organization, company, ct)) continue;
                 list.Add(new McpCapability(new Tool
                 {
@@ -76,10 +101,6 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                     InputSchema = McpActionSchema.Of(action, source.Texts),
                 }, Action: new McpAction(source, action)));
             }
-
-        await AddBuiltInToolsAsync(list, toolName, organization, ct);
-
-        return list.OrderBy(entry => entry.Tool.Name, StringComparer.Ordinal).ToArray();
     }
 
     private async Task AddBuiltInToolsAsync(List<McpCapability> list, string? toolName,

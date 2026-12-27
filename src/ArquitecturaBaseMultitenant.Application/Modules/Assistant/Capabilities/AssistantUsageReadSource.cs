@@ -14,7 +14,14 @@ internal sealed class AssistantUsageReadSource(IAssistantUsageService usage) : I
     internal const string Usage = "platform_assistant_usage";
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
-        [new(Usage, 1, Access.Platform, [PlatformPermissions.Assistant.Read], null, [new("month", "month", true), CapabilityParameter.Page, CapabilityParameter.PageSize])];
+    [
+        new(Usage, 1, Access.Platform, [PlatformPermissions.Assistant.Read], null, [new("month", "month", true), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Platform,
+            Routes = ["GET api/platform/assistant/usage"],
+            Screen = "platform.assistant.usage",
+        },
+    ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
     {
