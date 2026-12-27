@@ -253,6 +253,44 @@ public sealed class WhatsAppChatAttentionTests
         Assert.True(chat.AwaitsAssistantTeamMenuReminder);
     }
 
+    [Fact]
+    public void Transferring_an_assistant_chat_to_a_person_or_team_switches_to_manual_and_keeps_release_and_return_working()
+    {
+        var lucia = Guid.NewGuid();
+        var juan = Guid.NewGuid();
+        var ventas = Guid.NewGuid();
+
+        var toPerson = Open();
+        toPerson.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        toPerson.RecordInbound(StartUtc, "Hola");
+        Assert.NotNull(toPerson.ScheduleAssistantBurst(Guid.NewGuid(), StartUtc.AddSeconds(1), null));
+        var personChange = Assert.IsType<WhatsAppChatModeChange>(
+            toPerson.TransferToManualAttention(null, juan, lucia, StartUtc.AddMinutes(2)));
+        Assert.Equal((WhatsAppAttentionMode.Person, (Guid?)juan, (DateTime?)null, (DateTime?)null),
+            (toPerson.AttentionMode, toPerson.AssigneeUserId, toPerson.TurnDueAtUtc, toPerson.WaitingSinceUtc));
+        Assert.Equal((WhatsAppAttentionMode.Assistant, WhatsAppAttentionMode.Person, WhatsAppChatModeChangeReason.Manual, (Guid?)lucia),
+            (personChange.PreviousMode, personChange.Mode, personChange.Reason, personChange.ChangedByUserId));
+
+        // Soltarlo (por pérdida de acceso) y devolverlo al Asistente siguen igual que antes.
+        toPerson.Transfer(null, null, StartUtc.AddMinutes(3));
+        Assert.Equal((WhatsAppAttentionMode.Person, (Guid?)null), (toPerson.AttentionMode, toPerson.AssigneeUserId));
+        var returned = Assert.IsType<WhatsAppChatModeChange>(
+            toPerson.ChangeAttention(WhatsAppAttentionMode.Assistant, false, lucia, StartUtc.AddMinutes(4)));
+        Assert.Equal(WhatsAppAttentionMode.Assistant, toPerson.AttentionMode);
+        Assert.Equal(lucia, returned.ChangedByUserId);
+
+        var toTeam = Open();
+        toTeam.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        toTeam.RecordInbound(StartUtc, "Consulta");
+        toTeam.RecordOutbound(StartUtc.AddMinutes(1), "Te respondo");
+        var teamChange = Assert.IsType<WhatsAppChatModeChange>(
+            toTeam.TransferToManualAttention(ventas, null, lucia, StartUtc.AddMinutes(5)));
+        Assert.Equal((WhatsAppAttentionMode.Person, (Guid?)ventas, (Guid?)null, (DateTime?)StartUtc.AddMinutes(5)),
+            (toTeam.AttentionMode, toTeam.TeamId, toTeam.AssigneeUserId, toTeam.WaitsForPersonSince(assistantAttends: true)));
+        Assert.Equal((WhatsAppAttentionMode.Assistant, WhatsAppAttentionMode.Person, WhatsAppChatModeChangeReason.Manual, (Guid?)lucia),
+            (teamChange.PreviousMode, teamChange.Mode, teamChange.Reason, teamChange.ChangedByUserId));
+    }
+
     private static WhatsAppChat Open() =>
         WhatsAppChat.ForCustomer(Guid.NewGuid(), PhoneNumber.Create("+5491155550123").Value, Guid.NewGuid(), StartUtc);
 }

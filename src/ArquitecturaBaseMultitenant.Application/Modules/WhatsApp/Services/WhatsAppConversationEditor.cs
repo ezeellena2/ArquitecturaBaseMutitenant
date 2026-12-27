@@ -98,7 +98,19 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
             return Result.Failure(WhatsAppErrors.TeamNotFound);
         var previousTeamId = chat.TeamId;
         var previousWaitingSinceUtc = chat.WaitingSinceUtc;
-        chat.Transfer(request.TeamId, assigneeUserId, clock.GetUtcNow().UtcDateTime);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (chat is WhatsAppChat organization)
+        {
+            var wasAssistant = organization.AttentionMode == WhatsAppAttentionMode.Assistant;
+            if (organization.TransferToManualAttention(request.TeamId, assigneeUserId, Me, nowUtc) is { } change)
+                chats.Add(change);
+            if (wasAssistant && previousTeamId == organization.TeamId)
+                previousWaitingSinceUtc = null;
+        }
+        else
+        {
+            chat.Transfer(request.TeamId, assigneeUserId, nowUtc);
+        }
         await teamGuard.ScheduleWaitingNoticeAsync(inbox is null, chat, previousTeamId, previousWaitingSinceUtc, ct);
         await messages.NoticeAsync(chat, ct);
         return Result.Success();

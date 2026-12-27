@@ -183,7 +183,7 @@ public sealed class PlatformSettingsServiceTests
         var service = new PlatformSettingsService(new StubReader(new PlatformSettingsRow(ConsumerSignupMode.Open, BusinessSignupMode.Open, 1, 30,
                 SenderName: "Equipo de Delta Apps")), new StubRepository(), new FakeUnitOfWork(), fixture.Validator,
             new PlatformSettingsAuditWriter(new StubUser(), new StubEvents(), fixture.TimeProvider, new StubRequest()), new StubBranding(),
-            fixture.TimeProvider, fixture.Logger);
+            [], fixture.TimeProvider, fixture.Logger);
 
         var settings = (await service.GetAsync(Ct)).Value;
 
@@ -339,10 +339,42 @@ public sealed class PlatformSettingsServiceTests
 
     private static RateLimitQuotaInput Quota(RateLimitQuota quota) => new(quota.PermitLimit, quota.WindowSeconds);
 
+    /// <summary>Una difusión en curso ya programó su cierre con la vigencia anterior: solo hace falta avisar si se acorta.</summary>
+    [Theory]
+    [InlineData(23, 1)]
+    [InlineData(24, 0)]
+    [InlineData(48, 0)]
+    public async Task Only_a_shorter_validity_of_the_broadcasts_is_announced_in_the_same_commit(int hours, int announced)
+    {
+        using var fixture = new ServiceFixture<PlatformSettingsService>(new UpdatePlatformSettingsRequestValidator());
+        var observer = new StubValidityObserver();
+        var unitOfWork = new FakeUnitOfWork();
+        var service = Create(fixture, new StubRepository(), new StubEvents(), unitOfWork, observer);
+
+        Assert.True((await service.UpdateAsync(new(ConsumerSignupMode.Open, BusinessSignupMode.Open, 1, Sales, Support, 1, "Vigencias")
+        {
+            OutboxValidity = new OutboxValidityInput(60, 24, hours, 24, 72),
+        }, Ct)).IsSuccess);
+
+        Assert.Equal(Enumerable.Repeat(OutboxValidityCategory.Broadcasts, announced), observer.Shortened);
+    }
+
     private static PlatformSettingsService Create(ServiceFixture<PlatformSettingsService> fixture, StubRepository repository,
-        StubEvents events, FakeUnitOfWork unitOfWork) =>
+        StubEvents events, FakeUnitOfWork unitOfWork, params IOutboxValidityObserver[] observers) =>
         new(new StubReader(), repository, unitOfWork, fixture.Validator,
-            new PlatformSettingsAuditWriter(new StubUser(), events, fixture.TimeProvider, new StubRequest()), new StubBranding(), fixture.TimeProvider, fixture.Logger);
+            new PlatformSettingsAuditWriter(new StubUser(), events, fixture.TimeProvider, new StubRequest()), new StubBranding(), observers,
+            fixture.TimeProvider, fixture.Logger);
+
+    private sealed class StubValidityObserver : IOutboxValidityObserver
+    {
+        public List<OutboxValidityCategory> Shortened { get; } = [];
+
+        public Task OnValidityShortenedAsync(OutboxValidityCategory category, CancellationToken cancellationToken)
+        {
+            Shortened.Add(category);
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class StubBranding : IEmailBrandingDefaults
     {

@@ -17,9 +17,10 @@ internal sealed class IntegrationCredentialExpiryRepository(ApplicationDbContext
     public async Task<IReadOnlyList<Guid>> ListOrganizationsAsync(DateTime nowUtc, DateTime cutoffUtc,
         CancellationToken cancellationToken)
     {
-        // Con el módulo apagado no se avisa ni se marca nada: entrar la volvería a traer en cada vuelta.
+        // Con el módulo apagado no se avisa ni se marca nada: entrar la volvería a traer en cada vuelta. Una suspendida entra: reactivarla no
+        // deja otro aviso.
         var organizations = context.Tenants.AsNoTracking()
-            .Where(tenant => tenant.Kind == TenantKind.Business && tenant.Status == TenantStatus.Active)
+            .Where(tenant => tenant.Kind == TenantKind.Business)
             .WithModule(context, catalog.All.Single(module => module.Key == IntegrationsFeature.Key), nowUtc);
         return await (from secret in context.Set<IntegrationCredentialSecret>().AsNoTracking()
                       where secret.RevokedAtUtc == null && secret.ExpiresAtUtc > nowUtc && secret.ExpiresAtUtc <= cutoffUtc

@@ -3,10 +3,12 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
@@ -222,10 +224,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppTemplateStateWriter>();
         services.AddScoped<WhatsAppTemplateResponseBuilder>();
         services.AddScoped<WhatsAppCostResolver>();
-        // Cuenta en memoria de la copia las vueltas en que Meta no dijo el tope de una difusión (KAN-109).
         services.AddScoped<WhatsAppAccountDataRemover>();
-        services.AddScoped<IQueuedMessageConsumer<Models.TriggerWhatsAppBroadcast>>(provider =>
-            provider.GetRequiredService<IWhatsAppBroadcastTriggerService>());
         services.AddScoped<IWhatsAppPhoneImportService, WhatsAppPhoneImportService>();
         services.AddScoped<WhatsAppPhoneImportResolver>();
         services.AddOptions<WhatsAppQuotaOptions>()
@@ -318,6 +317,11 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppWaitingNoticeWriter>();
         services.AddScoped<WhatsAppWaitingNoticeTriggerIssuer>();
         services.AddScoped<WhatsAppWaitingNotifier>();
+        foreach (var inbox in new WhatsAppInbox?[] { WhatsAppInbox.Customers, WhatsAppInbox.Internal, null })
+            services.AddScoped<IEmailDispatchPolicy>(provider => new WhatsAppWaitingDeliveryPolicy(inbox,
+                provider.GetRequiredService<WhatsAppWaitingNoticePolicy>(), provider.GetRequiredService<WhatsAppAttendancePolicy>(),
+                provider.GetRequiredService<IUserLookup>(), provider.GetRequiredService<IUserRepository>(),
+                provider.GetRequiredService<ITenantScope>()));
         services.AddScoped<IWhatsAppWaitingNoticeService, WhatsAppWaitingNoticeService>();
         services.AddScoped<IWhatsAppWaitingNoticeTriggerService, WhatsAppWaitingNoticeTriggerService>();
         services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppWaitingNotices>>(provider =>
@@ -331,9 +335,18 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppBroadcastDeliveryService, WhatsAppBroadcastDeliveryService>();
         services.AddScoped<WhatsAppBroadcastChannelResolver>();
         services.AddScoped<WhatsAppBroadcastBudgetResolver>();
-        services.AddSingleton<WhatsAppBroadcastLimitGuard>();
+        services.AddScoped<WhatsAppBroadcastPolicy>();
         services.AddScoped<WhatsAppBroadcastRecipientWriter>();
         services.AddScoped<WhatsAppBroadcastTriggerIssuer>();
+        services.AddScoped<WhatsAppBroadcastPlatformObserver>();
+        services.AddScoped<INoticeRecipientObserver>(provider => provider.GetRequiredService<WhatsAppBroadcastPlatformObserver>());
+        services.AddScoped<IOutboxValidityObserver>(provider => provider.GetRequiredService<WhatsAppBroadcastPlatformObserver>());
+        services.AddScoped<IQueuedMessageConsumer<Models.TriggerWhatsAppBroadcast>>(provider =>
+            provider.GetRequiredService<IWhatsAppBroadcastTriggerService>());
+        services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppBroadcasts>>(provider =>
+            provider.GetRequiredService<IWhatsAppBroadcastTriggerService>());
+        services.AddScoped<IQueuedMessageConsumer<Models.RecheckWhatsAppBroadcasts>>(provider =>
+            provider.GetRequiredService<IWhatsAppBroadcastTriggerService>());
         services.AddScoped<IWhatsAppBroadcastDispatchService, WhatsAppBroadcastDispatchService>();
         services.AddScoped<IWhatsAppBroadcastTriggerService, WhatsAppBroadcastTriggerService>();
         services.AddScoped<IWhatsAppBroadcastService, WhatsAppBroadcastService>();

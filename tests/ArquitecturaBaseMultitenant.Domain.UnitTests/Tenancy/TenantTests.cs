@@ -94,4 +94,17 @@ public sealed class TenantTests
         Assert.True(result.IsSuccess);
         Assert.Equal("La Cosecha Sur", tenant.Name);
     }
+
+    [Fact]
+    public void Create_and_rename_collapse_repeated_spaces_in_organization_names()
+    {
+        var created = Tenant.CreateBusiness("  Grupo   Delta  S.A. ", requiresApproval: false);
+        Assert.Equal("Grupo Delta S.A.", created.Name);
+
+        var withId = Tenant.CreateBusiness(Guid.CreateVersion7(), "  Norte\t\tSur  ", requiresApproval: false);
+        Assert.Equal("Norte Sur", withId.Name);
+
+        Assert.True(created.Rename("  La   Cosecha   Norte  ").IsSuccess);
+        Assert.Equal("La Cosecha Norte", created.Name);
+    }
 }

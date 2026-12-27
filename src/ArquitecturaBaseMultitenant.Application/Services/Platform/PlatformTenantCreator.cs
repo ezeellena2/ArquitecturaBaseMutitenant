@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
@@ -13,6 +14,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
+/// <summary>Crea una organización activa desde Plataforma junto con su primera empresa y la invitación del Dueño inicial.</summary>
 internal sealed class PlatformTenantCreator(ITenantRepository tenants, ICompanyRepository companies,
     InvitationIssuer invitations, TenantProvisioner provisioner, PlatformAuditWriter audit,
     PlatformTenantSlugResolver slugs, IPendingTenantOwnerRepository pendingOwners, TimeProvider clock)
@@ -23,9 +25,10 @@ internal sealed class PlatformTenantCreator(ITenantRepository tenants, ICompanyR
         var ownerEmail = EmailInput.Parse(request.OwnerEmail, "ownerEmail");
         if (ownerEmail.IsFailure) return ownerEmail.Error;
         if (await tenants.GetByIdAsync(id, ct) is not null) return TenantErrors.ProvisioningConflict;
-        var allocated = await slugs.AllocateAsync(request.Name!.Trim(), id, ct);
+        var organizationName = TextNormalizer.CleanName(request.Name)!;
+        var allocated = await slugs.AllocateAsync(organizationName, id, ct);
         if (allocated.IsFailure) return allocated.Error;
-        var tenant = Tenant.CreateBusiness(id, request.Name!.Trim(), false);
+        var tenant = Tenant.CreateBusiness(id, organizationName, false);
         var registration = tenant.RecordRegistration(operatorId, TenantRegistrationSource.Platform, clock.GetUtcNow().UtcDateTime);
         if (registration.IsFailure) return registration.Error;
         var slug = tenant.SetSlug(TenantSlug.Create(allocated.Value).Value);

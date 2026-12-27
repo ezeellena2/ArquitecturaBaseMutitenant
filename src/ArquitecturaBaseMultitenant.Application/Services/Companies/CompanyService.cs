@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -58,6 +59,7 @@ internal sealed class CompanyService(
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync(logger, timeProvider, "CreateCompany", async () =>
         {
+            request = request with { Name = TextNormalizer.CleanName(request.Name) };
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var taxId = await referenceData.ResolveTaxIdAsync(current: null, request.TaxIdNumber, cancellationToken);
             if (taxId.IsFailure) return taxId.Error;
@@ -84,6 +86,7 @@ internal sealed class CompanyService(
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdateCompany", async () =>
         {
+            request = request with { Name = TextNormalizer.CleanName(request.Name) };
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var timeZone = await referenceData.ResolveTimeZoneAsync(request.TimeZoneId, cancellationToken);
             if (timeZone.IsFailure) return timeZone.Error;

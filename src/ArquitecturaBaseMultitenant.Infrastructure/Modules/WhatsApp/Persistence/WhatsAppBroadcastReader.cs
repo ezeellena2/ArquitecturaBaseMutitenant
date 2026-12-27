@@ -154,8 +154,9 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         .ToPagedResultAsync(request, ct);
 
     // El outbox puede estar vencido y sin próximo intento. La cola de salida ya no lo ve, pero falta asentar el resultado.
-    public Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, CancellationToken ct)
+    public Task<Guid?> FindExpiredQueuedAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct)
     {
+        Guid[] skippedIds = [.. skipped];
         var tenantId = tenant.RequiredTenantId;
         var available = from recipient in context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
                         join message in context.OutboxMessages.AsNoTracking() on recipient.OutboxMessageId equals (Guid?)message.Id
@@ -164,7 +165,7 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                             && message.LeaseId == null
                         select recipient;
         return Broadcasts().Where(b => (b.Status == WhatsAppBroadcastStatus.Sending || b.Status == WhatsAppBroadcastStatus.Paused)
-                && b.EffectiveSendUntilUtc <= nowUtc
+                && b.EffectiveSendUntilUtc <= nowUtc && !skippedIds.Contains(b.Id)
                 && available.Any(r => r.BroadcastId == b.Id && r.ScheduleRevision == b.ScheduleRevision))
             .OrderBy(b => b.EffectiveSendUntilUtc).ThenBy(b => b.Id).Select(b => (Guid?)b.Id).FirstOrDefaultAsync(ct);
     }
@@ -195,11 +196,13 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
 
     // La difusión del mensaje que sale primero, en el orden de IX_OutboxMessages_Rotation: la lectura recorre la cola de la
     // organización y para en el primero que es de un destinatario, sin pasar por el historial de destinatarios (KAN-42).
-    public Task<Guid?> FindNextQueuedAsync(CancellationToken ct)
+    public Task<Guid?> FindNextQueuedAsync(IReadOnlyCollection<Guid> skipped, CancellationToken ct)
     {
+        Guid[] skippedIds = [.. skipped];
         var tenantId = tenant.RequiredTenantId;
         return (from message in QueuedOutbox(tenantId)
-                join recipient in SentRecipients(tenantId) on (Guid?)message.Id equals recipient.OutboxMessageId
+                join recipient in SentRecipients(tenantId).Where(recipient => !skippedIds.Contains(recipient.BroadcastId))
+                    on (Guid?)message.Id equals recipient.OutboxMessageId
                 orderby message.NextAttemptAtUtc, message.Id
                 select (Guid?)recipient.BroadcastId)
             .FirstOrDefaultAsync(ct);
@@ -250,13 +253,45 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                 && (recipient.Status == WhatsAppRecipientStatus.Queued || recipient.QueuedAtUtc == null
                     && (recipient.Status == WhatsAppRecipientStatus.Sent || recipient.Status == WhatsAppRecipientStatus.Replied)));
 
-    public Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct)
+    public Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct) =>
+        PlacesTaken(sinceUtc).Select(recipient => recipient.CustomerId).Distinct().CountAsync(ct);
+
+    // Un contacto suelta su lugar 24 horas después de la última vez que lo tomó.
+    public Task<DateTime?> FindPlaceReleaseAsync(DateTime sinceUtc, int excess, CancellationToken ct) =>
+        PlacesTaken(sinceUtc)
+            .GroupBy(recipient => recipient.CustomerId)
+            .Select(places => places.Max(recipient => recipient.QueuedAtUtc == null || recipient.SentAtUtc > recipient.QueuedAtUtc
+                ? recipient.SentAtUtc : recipient.QueuedAtUtc))
+            .OrderBy(takenAtUtc => takenAtUtc).Skip(excess).FirstOrDefaultAsync(ct);
+
+    private IQueryable<WhatsAppBroadcastRecipient> PlacesTaken(DateTime sinceUtc)
     {
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
             .Where(recipient => recipient.TenantId == tenantId
-                && (recipient.SentAtUtc >= sinceUtc || recipient.QueuedAtUtc >= sinceUtc))
-            .Select(recipient => recipient.CustomerId).Distinct().CountAsync(ct);
+                && (recipient.SentAtUtc >= sinceUtc || recipient.QueuedAtUtc >= sinceUtc));
+    }
+
+    public async Task<IReadOnlyList<WhatsAppOpenBroadcastRow>> ListOpenAsync(CancellationToken ct)
+    {
+        var period = await validity.ForAsync(OutboxValidityCategory.Broadcasts, ct);
+        var open = await Broadcasts()
+            .Where(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Scheduled || broadcast.Status == WhatsAppBroadcastStatus.Sending
+                || broadcast.Status == WhatsAppBroadcastStatus.Paused && broadcast.PausedReason != WhatsAppBroadcastPauseReason.WindowExpired)
+            .OrderBy(broadcast => broadcast.Id)
+            .Select(broadcast => new
+            {
+                broadcast.Id,
+                broadcast.ScheduleRevision,
+                StartUtc = broadcast.WindowStartUtc ?? broadcast.ScheduledAtUtc ?? broadcast.CreatedAtUtc,
+                broadcast.EffectiveSendUntilUtc,
+            })
+            .ToArrayAsync(ct);
+        return
+        [
+            .. open.Select(row => new WhatsAppOpenBroadcastRow(row.Id, row.ScheduleRevision, row.StartUtc,
+                row.EffectiveSendUntilUtc is { } until && until < row.StartUtc + period ? until : row.StartUtc + period)),
+        ];
     }
 
     public async Task<WhatsAppBroadcastQueueRow> FindQueueWindowAsync(Guid channelId, DateTime fromSecondUtc, CancellationToken ct)

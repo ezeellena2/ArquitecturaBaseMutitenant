@@ -57,6 +57,17 @@ public sealed class IdentifierNormalizerTests
     }
 
     [Theory]
+    [InlineData("  Ventas   Sur  ", "Ventas Sur")]
+    [InlineData("Grupo\t\tDelta\u00A0\u00A0S.A.", "Grupo Delta S.A.")]
+    [InlineData("   ", "")]
+    public void CollapseWhitespace_trims_and_collapses_internal_whitespace_runs(string input, string expected) =>
+        Assert.Equal(expected, IdentifierNormalizer.CollapseWhitespace(input));
+
+    [Fact]
+    public void Role_normalize_name_treats_repeated_spaces_as_the_same_role() =>
+        Assert.Equal(Role.NormalizeName("Ventas Sur"), Role.NormalizeName("  Ventas   Sur  "));
+
+    [Theory]
     [InlineData("  Código   postal  ", true, "codigo postal")]
     [InlineData("  Código   postal  ", false, "codigo   postal")]
     [InlineData("Atencio\u0301n", true, "atencion")]

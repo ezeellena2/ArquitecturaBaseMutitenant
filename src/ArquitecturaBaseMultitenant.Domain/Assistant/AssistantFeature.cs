@@ -1,9 +1,12 @@
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
+/// <summary>Constantes de identificación, presupuesto, esfuerzo inicial y retención del módulo Asistente.</summary>
 public static class AssistantFeature
 {
     public const string Key = "assistant";
+    public const string DefaultEffort = "Low";
     public const int DefaultDailyMessageLimit = 50;
+    public const decimal DefaultMonthlyOrganizationBudget = 100m;
     public const decimal DefaultMonthlyPersonalBudget = 50m;
     public const int DefaultRetentionDays = 30;
 

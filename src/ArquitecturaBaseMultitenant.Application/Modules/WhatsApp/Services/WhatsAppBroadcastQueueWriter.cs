@@ -40,7 +40,7 @@ internal sealed class WhatsAppBroadcastQueueWriter(IWhatsAppBroadcastReader read
                 break;
             }
             var discardAfterUtc = OutboxValidityPeriods.ComputeDeadlineUtc(nowUtc, validity, notBeforeUtc, broadcast.EffectiveSendUntilUtc);
-            // Lleva la organización: la cola no lo manda mientras su módulo esté apagado o su canal bloqueado.
+            // Lleva la organización: la cola no lo manda mientras esté suspendida, su módulo apagado o su canal bloqueado.
             var message = new WhatsAppOutboundMessage(channel.PhoneNumberId, recipient.WaId, template.MetaName, template.MetaLanguage,
                 broadcast.Variables, ChannelId: channel.Id,
                 QuickReplyPayload: template.HasUnsubscribeButton ? BotButtons.Unsubscribe : null, BroadcastOrganizationId: broadcast.TenantId,

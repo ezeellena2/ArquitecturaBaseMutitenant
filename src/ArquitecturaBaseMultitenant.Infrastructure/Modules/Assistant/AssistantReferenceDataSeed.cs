@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
+/// <summary>Siembra el catálogo inicial de modelos y la configuración predeterminada del Asistente al arrancar una instalación nueva.</summary>
 internal sealed class AssistantReferenceDataSeed(ApplicationDbContext context, IAssistantProviderCatalog references,
     ISecurityEventRepository events, TimeProvider clock) : IModuleDataSeedContributor
 {
@@ -47,11 +48,10 @@ internal sealed class AssistantReferenceDataSeed(ApplicationDbContext context, I
             var allowedIds = models.Where(value => value.Provider == nameof(AssistantProvider.Anthropic)
                 && references.InitialModels.Any(reference => reference.InitialAllowed && reference.ProviderModelId == value.ProviderModelId))
                 .Select(value => value.Id).ToArray();
-            var settings = AssistantPlatformSettings.Create(false, new Money(100m, currency),
-                new Money(AssistantFeature.DefaultMonthlyPersonalBudget, currency));
-            settings.Update(defaultId, allowedIds, nameof(AssistantEffort.Low), AssistantFeature.DefaultDailyMessageLimit,
-                new Money(100m, currency), new Money(AssistantFeature.DefaultMonthlyPersonalBudget, currency), false,
-                AssistantFeature.DefaultRetentionDays);
+            var settings = AssistantPlatformSettings.CreateDefaults(currency);
+            settings.Update(defaultId, allowedIds, settings.Effort, settings.DailyMessageLimit,
+                settings.MonthlyOrganizationBudget, settings.MonthlyPersonalBudget!, settings.PersonalEnabled,
+                settings.RetentionDays);
             context.Add(settings);
             changed = true;
         }

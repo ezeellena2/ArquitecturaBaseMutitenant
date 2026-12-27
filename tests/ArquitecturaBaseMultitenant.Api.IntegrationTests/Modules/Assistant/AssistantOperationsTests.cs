@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integ
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -20,6 +22,74 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed class AssistantOperationsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Saving_operations_before_general_keeps_general_defaults_and_allows_audio_transcription()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var operatorClient = AssistantTestData.Client(factory);
+        var operatorAccount = await AccountJourney.RegisterAsync(factory, operatorClient, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
+
+        using var admin = new DesignTimeApplicationDbContextFactory().CreateDbContext([]);
+        admin.Database.SetConnectionString(factory.AdminConnectionString);
+        await admin.Database.ExecuteSqlAsync($"""DELETE FROM platform."AssistantPlatformSettings" """, Ct);
+
+        var generalBefore = await operatorClient.GetFromJsonAsync<PlatformAssistantSettingsResponse>(
+            "/api/platform/assistant/settings", AssistantTestData.HttpJson, Ct);
+        Assert.NotNull(generalBefore);
+        Assert.Equal(0u, generalBefore.Version);
+
+        var operationsBefore = await operatorClient.GetFromJsonAsync<AssistantOperationsResponse>(
+            "/api/platform/assistant/operations", AssistantTestData.HttpJson, Ct);
+        Assert.NotNull(operationsBefore);
+        Assert.Equal(0u, operationsBefore.Version);
+
+        using var saveOperations = await operatorClient.PutAsJsonAsync("/api/platform/assistant/operations",
+            Body(operationsBefore) with
+            {
+                SpeechKeyAction = AssistantKeyAction.Replace,
+                SpeechApiKey = "fixture-transcription-secret-5555",
+            }, AssistantTestData.HttpJson, Ct);
+        Assert.Equal(HttpStatusCode.OK, saveOperations.StatusCode);
+
+        var generalAfter = await operatorClient.GetFromJsonAsync<PlatformAssistantSettingsResponse>(
+            "/api/platform/assistant/settings", AssistantTestData.HttpJson, Ct);
+        Assert.NotNull(generalAfter);
+        Assert.NotEqual(0u, generalAfter.Version);
+        Assert.Equal(generalBefore.MonthlyOrganizationBudget, generalAfter.MonthlyOrganizationBudget);
+        Assert.Equal(generalBefore.MonthlyPersonalBudget, generalAfter.MonthlyPersonalBudget);
+        Assert.Equal(generalBefore.Effort, generalAfter.Effort);
+        Assert.Equal(generalBefore.DailyMessageLimit, generalAfter.DailyMessageLimit);
+        Assert.Equal(generalBefore.RetentionDays, generalAfter.RetentionDays);
+        Assert.Equal(generalBefore.PersonalEnabled, generalAfter.PersonalEnabled);
+        Assert.Equal(generalBefore.MaxReplyLength, generalAfter.MaxReplyLength);
+        Assert.Equal(generalBefore.MaxRepliesPerDay, generalAfter.MaxRepliesPerDay);
+        Assert.Equal(generalBefore.MaxFormOffersPerDay, generalAfter.MaxFormOffersPerDay);
+        Assert.Equal(generalBefore.MaxConcurrentTurnsPerOrganization, generalAfter.MaxConcurrentTurnsPerOrganization);
+        Assert.Equal(generalBefore.MaxConcurrentPlatformKeyTurns, generalAfter.MaxConcurrentPlatformKeyTurns);
+        Assert.Equal(new Money(100m, CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value), generalAfter.MonthlyOrganizationBudget);
+
+        // Con el presupuesto mensual en $100 USD (y no $0), una organización puede subir un audio para transcribir.
+        using var owner = AssistantTestData.Client(factory);
+        var ownerAccount = await AccountJourney.RegisterAsync(factory, owner, Ct);
+        var organization = await OrganizationJourney.StageAsync(factory, ownerAccount, "Audio sin General", Ct);
+        await AccountJourney.AuthorizeAsync(owner, "business", Ct, organization);
+        await AssistantTestData.EnableAsync(factory, organization);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(owner, "/api/organization/assistant/notice");
+
+        using var content = new MultipartFormDataContent();
+        content.Add(new StringContent(Guid.NewGuid().ToString("D")), "requestId");
+        var bytes = new ByteArrayContent(AssistantAudioTests.Webm(7));
+        bytes.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        content.Add(bytes, "file", "grabacion.bin");
+        using var upload = new HttpRequestMessage(HttpMethod.Post, "/api/organization/assistant/audio") { Content = content };
+        upload.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var uploadResponse = await owner.SendAsync(upload, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, uploadResponse.StatusCode);
+    }
 
     [Fact]
     public async Task Saved_policy_is_live_across_scopes_credential_is_write_only_and_stale_version_is_rejected()

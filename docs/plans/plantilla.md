@@ -74,6 +74,13 @@ Completá la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-op
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | WhatsApp: empleado y cliente | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|---|
 
+## Con qué se integra
+
+Recorré la tabla «Preguntate» de [integrarse con lo común](../rules/integrarse-con-lo-comun.md#preguntate) y contestá cada pieza. Si esta etapa entrega una pieza que otros pueden usar, sumá una tabla igual con la respuesta de cada área.
+
+| Pieza | Sí, no o pendiente | Con qué clase, por qué no o qué tarea lo hace |
+| --- | --- | --- |
+
 ## Qué verificar al arrancar ✓
 
 Lo que esta spec supone de etapas anteriores que todavía no existen en el código. Al arrancar, `/plan-etapa` lo contrasta y anota solo lo que cambió.

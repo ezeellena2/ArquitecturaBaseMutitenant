@@ -36,7 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| El punto 7 cerrado. Al 26/12/2026 le falta el 12 | Quien cierre el punto 7 | Todo: nadie arranca antes. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
+| El punto 7. El 12 era el último y salió del calendario el 26/12/2026 | Quien cierra el punto 7 lo confirma | Todo hasta esa confirmación. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
@@ -210,7 +210,7 @@ Revisar cada responsabilidad por separado según [trabajos de fondo](../../../ru
 | Un evento fija un vencimiento o un reintento | Encolar un mensaje diferido con identidad y fecha en la misma transacción. Revalidar al recibir | Ejecutar una baja al terminar su gracia |
 | El calendario exige mantenimiento por lotes o una conciliación indispensable | Mantener Hangfire con exclusión entre copias y justificar la frecuencia | Limpiar cada día los envíos terminados |
 
-Si un trabajo mezcla responsabilidades, separar las que pueden dispararse por evento. Un barrido no se retira sin equivalencia, conciliación de lo pendiente, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el barrido apagado. El cierre de los 20 lo lleva el punto 7. Al 26/12/2026 quedan 15 por reloj: 13 una vez por día, el 20 una vez por hora y el 12 cada 5 minutos. El 2, el 4, el 11, el 13 y el 18 ya salen por RabbitMQ.
+Si un trabajo mezcla responsabilidades, separar las que pueden dispararse por evento. Un barrido no se retira sin equivalencia, conciliación de lo pendiente, recuperación, convivencia de dos versiones y reversión sin repetir efectos. Mientras siga activo, una prueba que lo ejecuta no demuestra el relevo: las pruebas de corte corren con el barrido apagado. El cierre de los 20 lo lleva el punto 7. Al 26/12/2026 quedan 14 por reloj: 13 una vez por día y el 20 una vez por hora. El 2, el 4, el 11, el 12, el 13 y el 18 ya salen por RabbitMQ.
 
 ### Jobs
 

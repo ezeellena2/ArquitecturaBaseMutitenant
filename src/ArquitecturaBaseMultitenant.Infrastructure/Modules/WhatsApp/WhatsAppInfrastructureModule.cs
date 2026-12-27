@@ -188,7 +188,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
         services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppWaitingNoticeSafetyNetParticipant>();
         AddTemplateSync(services);
-        services.AddScheduledJob<WhatsAppBroadcastJob>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppBroadcastSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, WhatsAppFlowRetirementSafetyNetParticipant>();
         services.AddScoped<ILocalDispatchRecovery, WhatsAppChatMediaRescueJob>();
         services.AddScoped<ILocalDispatchRecovery, WhatsAppTurnRescueJob>();
@@ -237,6 +237,8 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppTemplateRefreshRepository, WhatsAppTemplateRefreshRepository>();
     }
 }
+
+/// <summary>Avisa en el registro al arrancar que nadie va a recibir lo que manda Meta, porque faltan las claves del webhook.</summary>
 internal sealed partial class WhatsAppWebhookOffNotice(ILogger<WhatsAppWebhookOffNotice> logger) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken) { WebhookDisabled(logger); return Task.CompletedTask; }

@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,6 +64,37 @@ public sealed class IntegrationFeedbackTests(ApiFactory factory)
         Assert.Equal("<b>Texto sin formato</b>", row.GetProperty("detail").GetString());
     }
 
+    /// <summary>
+    /// La pasada diaria entera: sigue con otra tanda mientras la anterior salga completa, y entra también donde el módulo está apagado.
+    /// </summary>
+    [Fact]
+    public async Task The_daily_pass_drains_every_expired_comment_also_where_the_module_is_off()
+    {
+        using var first = CreateClient();
+        using var second = CreateClient();
+        var many = await CreateCredentialAsync(first, "Más de una tanda");
+        var off = await CreateCredentialAsync(second, "Módulo apagado");
+        await TurnOffAsync(off.Tenant);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await SeedCommentAsync(many, "Vencido", nowUtc.AddDays(-91), count: 1001);
+        await SeedCommentAsync(many, "Vigente", nowUtc.AddDays(-89));
+        await SeedCommentAsync(off, "Vencido", nowUtc.AddDays(-91));
+        await SeedCommentAsync(off, "Vigente", nowUtc.AddDays(-89));
+
+        await factory.Services.GetRequiredService<IntegrationFeedbackRetentionJob>().RunAsync(Ct);
+
+        Assert.Equal(["Vigente"], await CommentsAsync(many.Tenant));
+        Assert.Equal(["Vigente"], await CommentsAsync(off.Tenant));
+    }
+
+    private async Task<string[]> CommentsAsync(Guid tenantId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<IntegrationFeedback>().AsNoTracking()
+            .Select(row => row.Detail).ToArrayAsync(Ct);
+    }
+
     private HttpClient CreateClient() =>
         factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
@@ -92,16 +124,32 @@ public sealed class IntegrationFeedbackTests(ApiFactory factory)
         return (tenantId, response!.RootElement.GetProperty("id").GetGuid());
     }
 
-    private async Task SeedCommentAsync((Guid Tenant, Guid Credential) owner, string text, DateTime createdAtUtc)
+    private async Task TurnOffAsync(Guid tenantId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var feature = await services.GetRequiredService<ApplicationDbContext>().TenantFeatures
+                .SingleAsync(row => row.TenantId == tenantId && row.FeatureKey == IntegrationsFeature.Key, ct);
+            Assert.True(feature.Update(false, feature.Source, null).IsSuccess);
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                AuditActorKind.System, Guid.Empty, tenantId, "Apagado en la prueba",
+                services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    private async Task SeedCommentAsync((Guid Tenant, Guid Credential) owner, string text, DateTime createdAtUtc, int count = 1)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(owner.Tenant);
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            services.GetRequiredService<ApplicationDbContext>().Set<IntegrationFeedback>().Add(
+            services.GetRequiredService<ApplicationDbContext>().Set<IntegrationFeedback>().AddRange(Enumerable.Range(0, count).Select(_ =>
                 IntegrationFeedback.Create(owner.Credential, IntegrationFeedbackKind.Missing, "org_users_v1", text,
-                    null, createdAtUtc));
+                    null, createdAtUtc)));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
     }

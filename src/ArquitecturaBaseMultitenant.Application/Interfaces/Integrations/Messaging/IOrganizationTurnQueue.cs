@@ -29,6 +29,20 @@ public interface IOrganizationTurnQueue
     Task<TTurn?> TrySendOnLaneAsync<TTurn>(Func<Guid, int, TTurn> create, int lane, TimeSpan delay, CancellationToken ct)
         where TTurn : class, IOrganizationTurnMessage;
 
+    /// <summary>
+    /// Como el primero, pero la marca pasa a este aunque haya otro vigente: al recuperar la cola, ese se pudo perder con la suya puesta. Si no se
+    /// había perdido, llega y no empieza. Solo para un aviso que mira todo lo de su organización (<see cref="TryStartAsync"/>).
+    /// </summary>
+    Task ReplaceAsync<TTurn>(Func<Guid, TTurn> create, CancellationToken ct)
+        where TTurn : class, IOrganizationTurnMessage;
+
+    /// <summary>
+    /// Empieza un aviso que mira todo lo de su organización y no lleva ítems propios (ADR 0080, enmienda del trabajo 12): comprueba que sea el
+    /// vigente y suelta la marca en la misma transacción, así lo que cambie desde acá deja el suyo. False si otro lo reemplazó, que mira lo
+    /// mismo. Con la marca ya suelta también empieza: es la reentrega de uno que se cortó.
+    /// </summary>
+    Task<bool> TryStartAsync(IOrganizationTurnMessage turn, CancellationToken ct);
+
     /// <summary>Dentro de la transacción del relevo, suelta la marca vigente. False si otro turno ya tomó su lugar.</summary>
     Task<bool> TryReleaseForHandoffAsync(IOrganizationTurnMessage turn, Guid turnId, CancellationToken ct);
 

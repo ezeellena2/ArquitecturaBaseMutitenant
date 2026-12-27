@@ -9,6 +9,7 @@ import { revisarPlantillas } from './modulos.mjs';
 import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 import { lectorDeCodigos } from './listados.mjs';
 import { revisarResumen } from './resumen.mjs';
+import { revisarPiezas } from './comunes.mjs';
 
 function esFuente(archivo) {
   return /^(?:src|tests)\/.*\.cs$/.test(archivo) && !/\/(?:Migrations|bin|obj)\//.test(archivo);
@@ -116,11 +117,12 @@ export function revisarSalida(archivo) {
 }
 
 export async function controlar(raiz, revisiones = ['--cached']) {
-  const altas = await git(raiz,['diff','--no-renames','--name-only','-z','--diff-filter=A',...revisiones,'--']);
+  const altas = (await git(raiz,['diff','--no-renames','--name-only','-z','--diff-filter=A',...revisiones,'--'])).split('\0');
   const diff = await git(raiz, ['diff','--no-color','--no-ext-diff','--no-textconv','--find-renames',
     '--src-prefix=a/','--dst-prefix=b/','--diff-filter=ACDMR','-U9999999', ...revisiones,
     '--','src/*.cs','src/*.resx','tests/*.cs','docs/*.md','docs/*.mdx',':(icase,glob)**/appsettings*.json',':(exclude)**/Migrations/**']);
-  const salida = altas.split('\0').flatMap(revisarSalida), recursos = [], documentos = [];
+  const salida = altas.flatMap(revisarSalida), recursos = [], documentos = [];
+  salida.push(...await revisarPiezas(raiz,revisiones,altas));
   const indice = revisiones.includes('--cached');
   const base = indice ? 'HEAD' : revisiones[0];
   const destino = indice ? '' : revisiones.at(-1);

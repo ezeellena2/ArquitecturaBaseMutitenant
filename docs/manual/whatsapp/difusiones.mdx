@@ -46,6 +46,12 @@ En **Difusiones**, tocá el nombre o elegí **⋮ › Ver detalle** para consult
 
 Mientras un mensaje está en cola, todavía falta que WhatsApp lo acepte. En **Resultados**, **Aceptados sin entrega** indica que WhatsApp ya aceptó esos mensajes y todavía no confirmó su entrega. La entrega puede ocurrir después del cierre.
 
+## Si Plataforma suspende la organización
+
+Mientras dura la suspensión no sale ninguna difusión, tampoco lo que ya estaba en cola. Los mensajes que WhatsApp ya había aceptado pueden llegar igual.
+
+Cuando la reactivan, las difusiones siguen solas, una sola vez por contacto. No hace falta volver a crearlas. El plazo no se alarga: si terminó mientras tanto, la vas a ver **Pausada por vencimiento** y podés decidir si la reprogramás. La que ya estaba en pausa por otro motivo sigue en pausa.
+
 ## Si vence el plazo
 
 Cuando veas **Pausada por vencimiento**, abrí **Ver resultados** y revisá cuántos contactos quedaron pendientes. La difusión no se reactiva sola. Si la promoción terminó, elegí **Cancelar difusión**.
@@ -76,12 +82,14 @@ Antes de confirmar, comprobá la cantidad de pendientes y la zona horaria. Con *
   <Accordion title="Pausada">
     Si el número necesita reconectarse, Meta lo restringió, falta el medio de pago o lo desconectaron, la difusión queda **Pausada**. Tocá **Por qué está pausada**, resolvé el número y, en el ⋮ de la difusión, tocá **Reanudar**. Si lo desconectaron, alcanza con volver a conectarlo. No crees otra: duplicarías los envíos.
 
-    Si tenés otro número conectado, no se detiene: en unos minutos, lo que faltaba sale por ese, sin alargar el plazo. Meta tiene que haber aprobado la plantilla también en la cuenta de ese número. Mientras la revisa, la difusión queda **Pausada** con todos en **Pendientes** y la podés reanudar cuando la aprueba.
+    Si tenés otro número conectado, no se detiene: lo que faltaba sale por ese enseguida, sin alargar el plazo. Meta tiene que haber aprobado la plantilla también en la cuenta de ese número. Mientras la revisa, la difusión queda **Pausada** con todos en **Pendientes** y la podés reanudar cuando la aprueba.
   </Accordion>
   <Accordion title="Más contactos que el límite diario de Meta">
     Meta limita a cuántas personas distintas les podés escribir en 24 horas. Si la difusión tiene más, sale una parte y el resto queda en **Pendientes**. Sigue sola cuando se libera lugar, mientras no termine el plazo.
 
     Con un plazo de 24 horas, lo habitual es que no alcance: la difusión queda **Pausada por vencimiento** y podés tocar **Reprogramar pendientes**. No ocupan un lugar en ese límite quienes se dieron de baja antes de recibirla, ni quienes quedaron en **No llegaron** porque Meta pausó o rechazó la plantilla antes de que les tocara. Los que WhatsApp rechazó al mandarla sí: si rechaza a todos, en 24 horas no figuran en **No llegaron** más contactos que los del límite.
+
+    La app le pregunta a Meta cuál es ese límite antes de mandar. Si Meta no responde, espera cinco minutos y vuelve a preguntar. A la tercera vez seguida, la difusión queda **Pausada**, con los que faltan en **Pendientes**. Tocá **Reanudar** más tarde: sale una sola vez por contacto.
   </Accordion>
   <Accordion title="Sin confirmar">
     WhatsApp no confirmó si le llegó. No se repite solo y no cuenta como mandado ni como «No llegó».
@@ -108,6 +116,10 @@ Antes de confirmar, comprobá la cantidad de pendientes y la zona horaria. Con *
 ## Para probar
 
 Buscá una difusión por nombre y filtrá por estado. Tocá el nombre y elegí **Ver resultados**. Comprobá que el nombre y las cantidades coincidan con el detalle si no hubo nuevos envíos. Volvé a la lista y verificá que conserve la búsqueda y el estado elegido. Abrí **⋮ › Ver resultados** y comprobá que lleve a la misma difusión.
+
+En el entorno de prueba, programá una difusión para dos contactos y suspendé la organización desde Plataforma antes de esa hora. No tiene que salir nada. Reactivala dentro del plazo: en menos de un minuto tiene que llegar una sola vez a cada uno. Repetí la prueba reactivándola después del cierre: la difusión tiene que quedar **Pausada por vencimiento**, con los dos en **Pendientes**.
+
+En el entorno de prueba, mandá una difusión a dos contactos y simulá que Meta no responde cuál es el límite diario. No tiene que salir nada, y a los diez minutos tiene que quedar **Pausada**, con los dos en **Pendientes**. Repetí la prueba haciendo que Meta responda a los pocos minutos: tiene que salir sola, una sola vez por contacto.
 
 Dejá vencer una difusión de prueba con todos sus mensajes en cola. Comprobá que los que quedaron sin enviar vuelvan a pendientes y que los aceptados o sin confirmar queden fuera. Cuando aparezca **Reprogramar pendientes**, revisá la cantidad y cerrá el diálogo sin confirmar. La difusión debe seguir en pausa.
 

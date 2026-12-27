@@ -35,6 +35,21 @@ public sealed class RoleTests
     }
 
     [Fact]
+    public void Create_update_and_normalize_collapse_repeated_spaces_in_role_names()
+    {
+        var created = Role.Create("  Ventas   Sur  ", null, RoleScope.Organization, null, []).Value;
+
+        Assert.Equal("Ventas Sur", created.Name);
+        Assert.Equal("VENTAS SUR", created.NormalizedName);
+        Assert.Equal(Role.NormalizeName("Ventas Sur"), Role.NormalizeName("Ventas  Sur"));
+
+        var updated = created.Update("  Soporte\t\tNorte  ", null, RoleScope.Organization, null, []);
+        Assert.True(updated.IsSuccess);
+        Assert.Equal("Soporte Norte", created.Name);
+        Assert.Equal("SOPORTE NORTE", created.NormalizedName);
+    }
+
+    [Fact]
     public void Company_scoped_role_requires_a_company_only_for_specific_company_scope()
     {
         var companyId = Guid.CreateVersion7();

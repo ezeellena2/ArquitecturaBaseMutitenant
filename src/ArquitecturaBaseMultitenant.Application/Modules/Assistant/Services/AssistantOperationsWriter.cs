@@ -8,17 +8,17 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Guarda la política de funcionamiento y la clave de transcripción del Asistente dentro de la transacción del servicio.</summary>
 internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository repository, IAssistantModelReader models,
     IAssistantSpeechKeyProtector protector, AssistantSettingsAuditWriter audit, IAssistantOperationsReader reader)
 {
-    internal async Task<Result> UpdateAsync(UpdateAssistantOperationsRequest request, CancellationToken token)
+    internal async Task<Result<AssistantPlatformSettings>> UpdateAsync(UpdateAssistantOperationsRequest request, CancellationToken token)
     {
         var row = await repository.GetPlatformAsync(request.Version!.Value, token);
-        if (!AllowsModels(await models.ListAllAsync(token), request)) return Result.Failure(AssistantErrors.ModelNotAllowed);
+        if (!AllowsModels(await models.ListAllAsync(token), request)) return AssistantErrors.ModelNotAllowed;
 
         var created = row is null;
-        row ??= AssistantPlatformSettings.Create(false,
-            new Money(0m, CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value));
+        row ??= AssistantPlatformSettings.CreateDefaults(CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value);
         // Con la fila tomada, lo vigente antes del cambio: lo guardado o, la primera vez, lo de arranque.
         var previous = await reader.ReadAsync(token);
         var policy = ToPolicy(request);
@@ -31,7 +31,7 @@ internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository rep
         else if (request.SpeechKeyAction == AssistantKeyAction.Clear) row.ReplaceSpeechKey(null, null);
         if (created) repository.Add(row); else repository.MarkUpdated(row);
         audit.RecordGlobal(request.Reason!, DescribeChanges(previous, policy, request.SpeechKeyAction != AssistantKeyAction.Keep));
-        return Result.Success();
+        return row;
     }
 
     private static bool AllowsModels(IReadOnlyList<AssistantModelPriceResponse> catalog, UpdateAssistantOperationsRequest request)
