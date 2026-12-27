@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
@@ -32,8 +33,9 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
 
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => invoker.IsAvailableAsync(capability, cancellationToken);
 
-    public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken) =>
-        Translate(await invoker.InvokeAsync<AssistantToolData>(capability, arguments, async (parsed, ct) =>
+    public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken)
+    {
+        var result = Translate(await invoker.InvokeAsync<AssistantToolData>(capability, arguments, async (parsed, ct) =>
         {
             var data = await source.ExecuteAsync(capability, parsed, ct);
             if (data.IsFailure) return data.Error;
@@ -42,6 +44,12 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
                 ? AssistantToolDataBuilder.Project(projection)
                 : AssistantErrors.QuickQueryNotAvailable;
         }, cancellationToken));
+        if (result.IsFailure) return result;
+        // La empresa que autorizó el invocador viaja con los datos: sin ella, después solo se podría mirar el permiso «en alguna».
+        IReadOnlySet<Guid> companies = CapabilityArguments.NamedId(arguments, "companyId") is { } company
+            ? new HashSet<Guid> { company } : ReadOnlySet<Guid>.Empty;
+        return result.Value with { Requirement = AssistantReadRequirement.Of(capability, companies) };
+    }
 
     /// <summary>Ejecución dedicada a los accesos rápidos del Inicio (<see cref="Services.AssistantQuickService"/>).</summary>
     public async Task<Result<AssistantToolData>> ExecuteForQuickAsync(JsonElement arguments, CancellationToken cancellationToken) =>

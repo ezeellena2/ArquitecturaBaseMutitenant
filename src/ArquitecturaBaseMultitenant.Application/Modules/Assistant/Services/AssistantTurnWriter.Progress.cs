@@ -18,7 +18,7 @@ internal sealed partial class AssistantTurnWriter
     }
     internal async Task<Result> CheckpointAsync(Guid id, Guid lease, string? delta, AssistantCallUsage? counts, bool ended, CancellationToken ct)
     {
-        var loaded = await LoadAsync(id, lease, true, ct);
+        var loaded = await LoadAsync(id, lease, true, ct, usesConsulted: !string.IsNullOrEmpty(delta));
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested) return AssistantErrors.TurnInProgress;

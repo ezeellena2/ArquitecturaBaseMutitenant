@@ -24,7 +24,8 @@ internal sealed record AssistantScreenContextResolution(
     IReadOnlyList<Guid> SubjectMemberIds,
     IReadOnlyList<AssistantSubjectLabel> SubjectLabels,
     AssistantStoredSource? Source,
-    string? QueryKey);
+    string? QueryKey,
+    AssistantReadRequirement? Requirement = null);
 
 /// <summary>
 /// Relee en solo lectura la pantalla y, si corresponde, el registro enviado con el mensaje del usuario al empezar el turno.
@@ -109,7 +110,8 @@ internal sealed class AssistantScreenContextResolver(
             memberSubjects,
             labels,
             new AssistantStoredSource(entry.Screen.Key, record.Id, record.ParentId),
-            $"{spec.Read}@{spec.Version}");
+            $"{spec.Read}@{spec.Version}",
+            data.Value.Requirement);
 
         // El identificador tal como se leyó: con él la IA pide el detalle de ese registro y no tiene que buscarlo por el nombre.
         string? Sent(string? parameter) => parameter is null ? null : arguments.Value.GetProperty(parameter).ToString();

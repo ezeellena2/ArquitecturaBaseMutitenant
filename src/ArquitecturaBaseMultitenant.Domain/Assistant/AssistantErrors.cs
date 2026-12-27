@@ -48,6 +48,9 @@ public static class AssistantErrors
     public static readonly Error TurnInProgress = Error.Conflict(TurnInProgressCode, "Wait for or stop the current response.");
     public const string TurnNotFoundCode = StructuredAuthoringErrors.TurnNotFoundCode;
     public static readonly Error TurnNotFound = Error.NotFound(TurnNotFoundCode, "Response not found.");
+    public const string TurnAccessRevokedCode = "Assistant.Turn.AccessRevoked";
+    /// <summary>A quien pregunta le quitaron el permiso de algo que la respuesta ya había consultado: se corta ahí y la charla sigue.</summary>
+    public static readonly Error TurnAccessRevoked = Error.Forbidden(TurnAccessRevokedCode, "You no longer have permission to see that.");
     public const string AttachmentUnsupportedTypeCode = "Assistant.Attachment.UnsupportedType";
     public static readonly Error AttachmentUnsupportedType = Field(AttachmentUnsupportedTypeCode, "Attach an image or a PDF.", "file", ErrorType.Validation);
     public const string AttachmentTooLargeCode = "Assistant.Attachment.TooLarge";

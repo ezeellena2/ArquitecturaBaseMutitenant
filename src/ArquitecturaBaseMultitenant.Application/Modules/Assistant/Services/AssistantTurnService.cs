@@ -209,7 +209,9 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(id, lease, result.Value.SubjectUserIds,
                 result.Value.SubjectLabels, results.SaveOf(result.Value), c,
                 result.Value.SubjectMemberIds, result.Value.ScreenSource, result.Value.QueryKey, result.Value.Choices), CommitPolicy.OnSuccess, ct);
-            return bound.IsFailure ? bound.Error : result;
+            if (bound.IsFailure) return bound.Error;
+            writer.Remember(result.Value.Requirement);
+            return result;
         });
 
     public Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(
@@ -231,6 +233,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                     resolved.SubjectMemberIds, resolved.Source, resolved.QueryKey), CommitPolicy.OnSuccess, ct);
                 if (bound.IsFailure) return bound.Error;
             }
+            writer.Remember(resolved.Requirement);
 
             IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> preloaded =
             [

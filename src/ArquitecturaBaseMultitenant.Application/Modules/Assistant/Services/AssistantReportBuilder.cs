@@ -67,8 +67,13 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
         if (Read(arguments) is not { } query) return Invalid("query");
         if (policy.Find(query.Dataset, query.Version) is not { } definition)
             return AssistantReportToolData.Reject(ReportQueryErrors.UnknownDatasetCode);
-        // Al modelo, sin nombres: los uuid quedan como ids.
-        var result = await RunAsync(definition, query, new ReportRun(AssistantTechnicalLimits.ReportRows), ct);
+        // Al modelo, sin nombres: los uuid quedan como ids. Las empresas que sumó quedan para volver a mirarlas mientras contesta.
+        IReadOnlySet<Guid>? summed = null;
+        var result = await invoker.InvokeReportAsync(definition, query, new ReportRun(AssistantTechnicalLimits.ReportRows), (run, inner) =>
+        {
+            summed = run.PermittedCompanyIds;
+            return executor.RunAsync(query, run, inner);
+        }, ct);
         if (result.IsFailure)
             return result.Error switch
             {
@@ -90,6 +95,7 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
             TotalRows = report.TotalRows,
             Truncated = report.Truncated,
             Draft = new AssistantReportDraft(id, definition.Key, definition.Version, Serialize(query), report.SubjectUserIds),
+            Requirement = AssistantReadRequirement.Of(definition.ToCapability(), summed),
         };
     }
 

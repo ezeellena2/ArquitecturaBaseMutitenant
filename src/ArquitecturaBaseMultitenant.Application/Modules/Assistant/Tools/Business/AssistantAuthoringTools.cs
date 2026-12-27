@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
@@ -158,7 +159,9 @@ internal sealed class AssistantAuthoringTools(ICapabilityReadOnlyScope readOnly,
             search = text.GetString();
         }
         var read = await port.ReadAsync(new StructuredAuthoringRead(kind, page, search), ct);
-        return read.IsSuccess ? Data(read.Value) : Rejected(read.Error);
+        if (read.IsFailure) return Rejected(read.Error);
+        var permission = kind == StructuredAuthoringKind.Form ? Permissions.Forms.Read : Permissions.Forms.CatalogsRead;
+        return Data(read.Value) with { Requirement = new([permission], [], "forms", ReadOnlySet<Guid>.Empty) };
     }
 
     private static async Task<Result<AssistantToolExecution>> ProposeAsync(IStructuredAuthoring port, StructuredAuthoringKind kind,

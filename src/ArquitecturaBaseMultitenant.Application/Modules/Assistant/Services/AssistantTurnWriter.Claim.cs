@@ -90,6 +90,9 @@ internal sealed partial class AssistantTurnWriter
                 ?? throw new InvalidOperationException("The authoring system resource is missing.");
             system += "\n\n" + qualified;
         }
+        // Lo que recibe de la pantalla no se explica solo: sin esto, «hay un filtro» al lado de los datos parece decir que ya vienen filtrados.
+        else if (messages.LastOrDefault(row => row.Role == AssistantMessageRole.User)?.Context is not null)
+            system += "\n\n" + Resources.AssistantTexts.GetIn("Runtime.ScreenContext", System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
         prompt.Add(new(Microsoft.Extensions.AI.ChatRole.System, system));
         foreach (var message in messages.Where(row => row.Id != turn.AssistantMessageId))
             prompt.Add(new(message.Role == AssistantMessageRole.User ? Microsoft.Extensions.AI.ChatRole.User : Microsoft.Extensions.AI.ChatRole.Assistant, message.PromptText()));

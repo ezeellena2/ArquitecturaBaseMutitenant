@@ -208,6 +208,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
             ScreenSource = source,
             QueryKey = queryKey,
             Choices = data.MessageChoices,
+            Requirement = data.Requirement,
         }
         : AssistantErrors.QuickQueryNotAvailable;
 

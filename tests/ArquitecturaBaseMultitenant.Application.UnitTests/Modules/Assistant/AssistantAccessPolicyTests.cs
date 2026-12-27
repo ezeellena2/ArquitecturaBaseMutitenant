@@ -152,6 +152,65 @@ public sealed class AssistantAccessPolicyTests
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
     }
 
+    /// <summary>
+    /// Lo que una respuesta ya consultó se vuelve a mirar en cada guardado de su texto: con las reglas de siempre y una sola lectura de
+    /// permisos para todo, no una por consulta.
+    /// </summary>
+    [Theory]
+    [InlineData("nothing", true)]
+    [InlineData("a permission", false)]
+    [InlineData("one of the two companies", false)]
+    [InlineData("the module", false)]
+    [InlineData("one of two alternatives", true)]
+    public async Task What_an_answer_consulted_is_checked_again_with_a_single_read(string lost, bool allowed)
+    {
+        var organization = new List<string> { Permissions.Assistant.Use, Permissions.Roles.Read, Permissions.Companies.Read, Permissions.Forms.Read };
+        var companies = new Dictionary<Guid, IReadOnlyList<string>>
+        {
+            [MemberCompany] = [Permissions.Company.Members.Read],
+            [OtherCompany] = [Permissions.Company.Members.Read],
+        };
+        var both = new HashSet<Guid> { MemberCompany, OtherCompany };
+        AssistantReadRequirement[] consulted =
+        [
+            new([Permissions.Roles.Read], [], null, new HashSet<Guid>()),
+            new([Permissions.Company.Members.Read], [], null, new HashSet<Guid> { MemberCompany }),
+            new([Permissions.Company.Members.Read], [], null, both),
+            new([], [Permissions.Companies.Read, Permissions.Company.Members.Read], null, new HashSet<Guid> { OtherCompany }),
+            new([Permissions.Forms.Read], [], "forms", new HashSet<Guid>()),
+        ];
+        if (lost == "a permission") organization.Remove(Permissions.Roles.Read);
+        if (lost == "one of the two companies") companies.Remove(OtherCompany);
+        if (lost == "one of two alternatives") organization.Remove(Permissions.Companies.Read);
+        var cache = new CountingPermissionCache(organization, companies);
+
+        Assert.Equal(allowed, await Policy(cache, formsEnabled: lost != "the module").StillMeetsAsync(consulted, Ct));
+        // Con el módulo apagado ni llega a mirarlos.
+        var reads = lost == "the module" ? 0 : 1;
+        Assert.Equal((reads, reads), (cache.OrganizationReads, cache.CompanyReads));
+    }
+
+    /// <summary>
+    /// Un reporte que sumó toda la organización (sin empresas anotadas) se corta si a la persona le queda el permiso solo en algunas;
+    /// lo que nombró una empresa que conserva, no. Perderlo del todo corta los dos.
+    /// </summary>
+    [Fact]
+    public async Task A_report_of_the_whole_organization_is_not_covered_by_some_of_its_companies()
+    {
+        AssistantReadRequirement whole = new([Permissions.Company.Members.Read], [], null, null);
+        AssistantReadRequirement named = whole with { CompanyIds = new HashSet<Guid> { MemberCompany } };
+        var none = new Dictionary<Guid, IReadOnlyList<string>>();
+        var some = new Dictionary<Guid, IReadOnlyList<string>> { [MemberCompany] = [Permissions.Company.Members.Read] };
+        var everywhere = Policy(new CountingPermissionCache([Permissions.Assistant.Use, Permissions.Company.Members.Read], none));
+        var somewhere = Policy(new CountingPermissionCache([Permissions.Assistant.Use], some));
+        var nowhere = Policy(new CountingPermissionCache([Permissions.Assistant.Use], none));
+
+        Assert.True(await everywhere.StillMeetsAsync([whole, named], Ct));
+        Assert.False(await somewhere.StillMeetsAsync([whole], Ct));
+        Assert.True(await somewhere.StillMeetsAsync([named], Ct));
+        Assert.False(await nowhere.StillMeetsAsync([named], Ct));
+    }
+
     [Fact]
     public void AssistantCapabilityCaller_preserves_channel_from_execution_actor_context()
     {
