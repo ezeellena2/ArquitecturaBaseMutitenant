@@ -22,7 +22,8 @@ internal sealed record AssistantScreenContextResolution(
     IReadOnlyList<Guid> SubjectMemberIds,
     IReadOnlyList<AssistantSubjectLabel> SubjectLabels,
     AssistantStoredSource? Source,
-    string? QueryKey);
+    string? QueryKey,
+    AssistantReadRequirement? Requirement = null);
 
 /// <summary>
 /// Relee en solo lectura la pantalla y, si corresponde, el registro enviado con el mensaje del usuario al empezar el turno.
@@ -104,7 +105,8 @@ internal sealed class AssistantScreenContextResolver(
             memberSubjects,
             labels,
             new AssistantStoredSource(entry.Screen.Key, record.Id, record.ParentId),
-            $"{spec.Read}@{spec.Version}");
+            $"{spec.Read}@{spec.Version}",
+            data.Value.Requirement);
     }
 
     private static AssistantScreenContextResolution ScreenOnly(string screenKey, string screenName,

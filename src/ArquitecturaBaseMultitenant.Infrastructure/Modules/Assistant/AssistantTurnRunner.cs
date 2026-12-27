@@ -198,7 +198,7 @@ internal sealed partial class AssistantTurnRunner(
             }
 
             var ended = await service.CheckpointAsync(turn.TurnId, lease, pendingDelta, counts, true, execution.Token);
-            if (ended.IsFailure) { outcome.Fail(ended.Error.Code); return null; }
+            if (ended.IsFailure) { outcome.Refuse(ended.Error.Code, counts); return null; }
             outcome.InFlight = false;
             if (!outcome.IsComplete) return null;
             var response = updates.ToChatResponse();
@@ -322,7 +322,7 @@ internal sealed partial class AssistantTurnRunner(
             if (flushedFirstText && pending.Length < CheckpointMaxCharacters && clock.GetElapsedTime(lastCheckpointAt) < CheckpointInterval)
                 continue;
             var checkpoint = await run.Service.CheckpointAsync(run.Turn.TurnId, run.Lease, pending.ToString(), counts, false, execution.Token);
-            if (checkpoint.IsFailure) { outcome.Fail(checkpoint.Error.Code); execution.Cancel(); break; }
+            if (checkpoint.IsFailure) { outcome.Refuse(checkpoint.Error.Code, counts); execution.Cancel(); break; }
             pending.Clear();
             flushedFirstText = true;
             lastCheckpointAt = clock.GetTimestamp();
@@ -368,8 +368,8 @@ internal sealed partial class AssistantTurnRunner(
         using var finalization = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
         try
         {
-            if (outcome.ProviderFailure == AssistantErrors.ProviderUnavailableCode)
-                await run.Service.CheckpointAsync(run.Turn.TurnId, run.Lease, null, NothingSent, true, finalization.Token);
+            if ((outcome.ProviderFailure == AssistantErrors.ProviderUnavailableCode ? NothingSent : outcome.UnsavedUsage) is { } usage)
+                await run.Service.CheckpointAsync(run.Turn.TurnId, run.Lease, null, usage, true, finalization.Token);
             var closed = await run.Service.CompleteAsync(run.Turn.TurnId, run.Lease, outcome.Terminal, outcome.Code, finalization.Token);
             if (closed.IsFailure) await RecoverAsync(run.Candidate, run.Lease, activity);
             else if (outcome.SettingsVersion is { } version && (outcome.IsComplete || outcome.ProviderFailure is not null))
@@ -397,7 +397,18 @@ internal sealed partial class AssistantTurnRunner(
         internal bool InFlight { get; set; }
         internal uint? SettingsVersion { get; set; }
         internal bool IsComplete => Terminal == "Complete";
+        /// <summary>
+        /// El uso de un paso cuyo texto no se guardó porque a quien pregunta le quitaron el permiso. El paso salió: se cobra por lo que
+        /// usó, no por lo máximo que se había reservado.
+        /// </summary>
+        internal AssistantCallUsage? UnsavedUsage { get; private set; }
         internal void Fail(string code) => (Terminal, Code) = ("Failed", code);
+        /// <summary>El turno no admitió lo que se iba a guardar.</summary>
+        internal void Refuse(string code, AssistantCallUsage? counts)
+        {
+            Fail(code);
+            if (code == AssistantErrors.TurnAccessRevokedCode) UnsavedUsage = counts;
+        }
         internal void Stop() => Terminal = "Stopped";
         internal void FailByProvider(string code) { Fail(code); ProviderFailure = code; }
         /// <summary>Cortado: incierto si un paso reservado pudo llegar al proveedor; si no, no disponible.</summary>

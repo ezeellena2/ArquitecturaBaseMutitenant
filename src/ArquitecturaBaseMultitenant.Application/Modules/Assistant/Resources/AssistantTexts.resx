@@ -20,6 +20,7 @@
   <data name="Assistant.Limit.PersonalMonthlyReached" xml:space="preserve"><value>El asistente llegó al cupo de uso de este mes.</value></data>
   <data name="Assistant.Turn.InProgress" xml:space="preserve"><value>Esperá o detené la respuesta actual.</value></data>
   <data name="Assistant.Turn.NotFound" xml:space="preserve"><value>No encontramos esa respuesta.</value></data>
+  <data name="Assistant.Turn.AccessRevoked" xml:space="preserve"><value>Ya no tenés permiso para ver eso.</value></data>
   <data name="Assistant.Attachment.UnsupportedType" xml:space="preserve"><value>Adjuntá una imagen o un PDF.</value></data>
   <data name="Assistant.Attachment.TooLarge" xml:space="preserve"><value>El archivo pesa más de 10 MB.</value></data>
   <data name="Assistant.Attachment.TooMany" xml:space="preserve"><value>Podés adjuntar hasta 5 archivos por mensaje.</value></data>

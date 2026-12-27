@@ -155,8 +155,70 @@ public sealed class AssistantTurnWriterTests
         Assert.Equal(1, fixture.Finance.Operation.AuthoringAfterSequence);
     }
 
+    /// <summary>
+    /// IA-02: a quien pregunta le quitan el permiso de lo que la respuesta ya consultó. El texto que falta no se guarda; el uso del paso,
+    /// sí. Mirarlo cuesta una lectura de permisos por guardado, sin importar cuánto consultó, y ninguna si no consultó nada.
+    /// </summary>
+    [Fact]
+    public async Task Text_written_with_a_revoked_read_is_not_saved_but_the_usage_of_its_call_is()
+    {
+        var fixture = new Fixture(AssistantKeyFunding.PlatformKey);
+        var (writer, turnId, lease) = (fixture.Writer, fixture.Turn.Id, fixture.Lease);
+        Assert.True((await writer.BeginCallAsync(turnId, lease, 1, Ct)).IsSuccess);
+
+        var gate = await fixture.ReadsOfAsync(() => writer.CheckpointAsync(turnId, lease, "Hola. ", null, false, Ct));
+        for (var index = 0; index < 5; index++) writer.Remember(Fixture.RolesRead);
+        Assert.Equal(gate + 1, await fixture.ReadsOfAsync(() => writer.CheckpointAsync(turnId, lease, "Hay tres roles", null, false, Ct)));
+
+        fixture.Held.Granted.Remove(Permissions.Roles.Read);
+        var refused = await writer.CheckpointAsync(turnId, lease, ": Dueño", null, false, Ct);
+        Assert.Equal(AssistantErrors.TurnAccessRevoked, refused.Error);
+        Assert.Equal(["Hola. ", "Hay tres roles"], fixture.Turns.SavedText);
+
+        var usage = new AssistantCallUsage(1_200, 40, 0, 0, 0, 0, null, true);
+        Assert.True((await writer.CheckpointAsync(turnId, lease, null, usage, true, Ct)).IsSuccess);
+        Assert.Equal(1_200, Assert.Single(fixture.Finance.Calls).InputTokens);
+        // Tampoco sale otra llamada al modelo con lo que ya no puede ver.
+        Assert.Equal(AssistantErrors.TurnAccessRevoked, (await writer.BeginCallAsync(turnId, lease, 2, Ct)).Error);
+    }
+
+    /// <summary>
+    /// La respuesta que iba a terminar se cierra con su motivo y conserva su copia, así la persona no recibe «No encontramos esa
+    /// conversación.». La que ya había fallado se queda con el suyo: no entrega nada nuevo, como una retomada después de una caída.
+    /// </summary>
+    [Theory]
+    [InlineData("Complete", null, AssistantErrors.TurnAccessRevokedCode)]
+    [InlineData("Stopped", null, AssistantErrors.TurnAccessRevokedCode)]
+    [InlineData("Failed", AssistantErrors.ProviderUncertainCode, AssistantErrors.ProviderUncertainCode)]
+    public async Task Closing_after_the_revocation_says_why_and_keeps_the_copy(string status, string? code, string shown)
+    {
+        var fixture = new Fixture(AssistantKeyFunding.PlatformKey);
+        fixture.Writer.Remember(Fixture.RolesRead);
+        fixture.Held.Granted.Remove(Permissions.Roles.Read);
+
+        var closed = await fixture.Writer.CompleteAsync(fixture.Turn.Id, fixture.Lease, status, code, Ct);
+
+        Assert.True(closed.IsSuccess, closed.IsFailure ? closed.Error.Code : null);
+        Assert.NotNull(fixture.Turns.SavedSnapshotJson);
+        var snapshot = AssistantTurnJson.Restore<AssistantTurnSnapshot>(fixture.Turns.SavedSnapshotJson);
+        Assert.Equal((shown, AssistantMessageStatus.Failed), (snapshot.ErrorCode, snapshot.Result.Message.Status));
+        Assert.Equal((AssistantTurnStatus.Failed, AssistantTurnStatus.Failed), (fixture.Turn.Status, fixture.Work.Status));
+    }
+
     private sealed class Fixture
     {
+        internal static readonly AssistantReadRequirement RolesRead = new([Permissions.Roles.Read], [], null, new HashSet<Guid>());
+        public StubPermissionService Held { get; }
+
+        /// <summary>Cuántas veces se leen los permisos en un paso que sale bien.</summary>
+        public async Task<int> ReadsOfAsync(Func<Task<Result>> step)
+        {
+            var before = Held.Reads;
+            var result = await step();
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+            return Held.Reads - before;
+        }
+
         internal static readonly DateTime NowUtc = new(2026, 11, 28, 15, 0, 0, DateTimeKind.Utc);
         public Guid Owner { get; } = Guid.CreateVersion7();
         public Guid TenantId { get; } = Guid.CreateVersion7();
@@ -230,7 +292,7 @@ public sealed class AssistantTurnWriterTests
             var session = new AssistantSessionPolicy(actor, actor, new StubSession(Owner, TenantId, kind), new StubLegalService());
             var features = new StubFeatureService();
             var noticeReader = new StubNoticeReader();
-            var permissions = new StubPermissionService(TenantId, homeAuthoring);
+            var permissions = Held = new StubPermissionService(TenantId, homeAuthoring);
             var platformPermissions = new StubPlatformPermissionService();
             var accessPolicy = new AssistantAccessPolicy(actor, session, features, permissions, platformPermissions, noticeReader);
             var noticePolicy = new AssistantNoticePolicy(actor, new StubLegalReader(), accessPolicy, features, platformPermissions, noticeReader, clock);
@@ -319,6 +381,7 @@ public sealed class AssistantTurnWriterTests
     private sealed class StubTurnRepository(AssistantTurn turn, AssistantTurnWork work, AssistantConversation conversation, DateTime nowUtc) : IAssistantTurnRepository
     {
         public string? SavedSnapshotJson { get; private set; }
+        public List<string> SavedText { get; } = [];
 
         public Task<IReadOnlyList<RecoveryPosition>> ListRescuableAsync(DateTime now, DateTime createdBeforeUtc, RecoveryPosition? after, int take, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> IsReadyAsync(Guid turnId, DateTime now, CancellationToken ct) => throw new NotSupportedException();
@@ -347,7 +410,11 @@ public sealed class AssistantTurnWriterTests
         public void Add(AssistantTurnWork value) => throw new NotSupportedException();
         public void Touch(IAssistantConversation value, DateTime now) => value.Touch(now);
         public void TouchActivity(IAssistantConversation value, DateTime now) => value.Touch(now);
-        public Task CheckpointMessageAsync(Guid owner, Access access, IAssistantTurn value, string? text, string? status, CancellationToken ct) => Task.CompletedTask;
+        public Task CheckpointMessageAsync(Guid owner, Access access, IAssistantTurn value, string? text, string? status, CancellationToken ct)
+        {
+            if (text is not null) SavedText.Add(text);
+            return Task.CompletedTask;
+        }
         public Task FinishMessageStatusAsync(Guid owner, Access access, IAssistantTurn value, string status, CancellationToken ct) => Task.CompletedTask;
         public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct, IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null, IReadOnlyList<AssistantMessageChoiceResponse>? choices = null) => Task.CompletedTask;
         public Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct)
@@ -424,14 +491,20 @@ public sealed class AssistantTurnWriterTests
 
     private sealed class StubPermissionService(Guid tenantId, bool homeAuthoring) : IPermissionService
     {
-        private readonly BusinessPermissions _permissions = new(homeAuthoring ? [Permissions.Assistant.Use, Permissions.Forms.Manage] : [Permissions.Assistant.Use],
-            new Dictionary<Guid, IReadOnlyList<string>>(), [Permissions.Assistant.Use])
+        public List<string> Granted { get; } = homeAuthoring ? [Permissions.Assistant.Use, Permissions.Forms.Manage]
+            : [Permissions.Assistant.Use, Permissions.Roles.Read];
+        public int Reads { get; private set; }
+        private BusinessPermissions Current => new([.. Granted], new Dictionary<Guid, IReadOnlyList<string>>(), [Permissions.Assistant.Use])
         { TenantId = tenantId };
-        public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Assigned);
-        public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);
-        public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);
-        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.ByCompany);
-        public Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions);
+        public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Current.Assigned);
+        public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Current.Organization);
+        public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) => Task.FromResult(Current.Organization);
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Current.ByCompany);
+        public Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            Reads++;
+            return Task.FromResult(Current);
+        }
         public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) => Task.FromResult(true);
         public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission, CancellationToken cancellationToken) => Task.FromResult(true);
         public Task<bool> HasCompanyPermissionAsync(BusinessPermissions granted, Guid companyId, string permission, CancellationToken cancellationToken) => Task.FromResult(true);

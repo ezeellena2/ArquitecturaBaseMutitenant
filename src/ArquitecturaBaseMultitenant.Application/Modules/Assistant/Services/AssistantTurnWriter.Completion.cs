@@ -57,9 +57,16 @@ internal sealed partial class AssistantTurnWriter
         if (safe.IsFailure) return Result.Success();
         var turn = await turns.GetAsync(Owner, Access, id, true, ct);
         if (turn is null) return Result.Success();
-        var allowed = await policy.AuthorizeAsync(ct);
+        // La que ya falló no entrega nada nuevo. Las demás se cierran con su motivo si a quien pregunta le quitaron algo de lo
+        // consultado: lo guardado estaba autorizado cuando se guardó, así que queda, y la conversación sigue.
+        var allowed = await policy.AuthorizeAsync(status == "Failed" ? [] : _consulted, ct);
+        if (allowed.IsFailure && allowed.Error.Code == AssistantErrors.TurnAccessRevokedCode)
+        {
+            (status, code) = ("Failed", allowed.Error.Code);
+            work.Finish(status);
+        }
         // Only technical terminal metadata changes after revocation; do not read partial chat for a new snapshot.
-        if (allowed.IsFailure) return await FailWithoutContentAsync(turn, work, ct);
+        else if (allowed.IsFailure) return await FailWithoutContentAsync(turn, work, ct);
         var binding = await durable.GetByIdAsync(Owner, Access, turn.BindingId, ct);
         if (binding?.SnapshotJson is null) return Result.Success();
         var safeSubjects = await privacy.CheckAsync(Owner, binding.SubjectUserIds, ct);

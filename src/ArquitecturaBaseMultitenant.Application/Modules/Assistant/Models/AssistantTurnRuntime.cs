@@ -57,6 +57,10 @@ public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> Sub
 
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<AssistantMessageChoiceResponse>? Choices { get; init; }
+
+    /// <summary>Lo que hay que seguir teniendo para ver lo consultado: se vuelve a mirar en cada guardado de texto y al cerrar.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AssistantReadRequirement? Requirement { get; init; }
 }
 public sealed record AssistantAuthoringToolDraft(Guid Id, StructuredAuthoringDraft Proposal);
 public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, string ProviderModelId, AssistantEffort Effort)

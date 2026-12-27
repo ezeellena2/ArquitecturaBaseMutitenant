@@ -13,6 +13,10 @@ public abstract record AssistantToolData : Application.Models.Capabilities.Capab
 
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<AssistantMessageChoiceResponse>? MessageChoices { get; init; }
+
+    /// <summary>Lo que hay que seguir teniendo para ver estos datos; null si no traen nada que dependa de un permiso.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AssistantReadRequirement? Requirement { get; init; }
 }
 public sealed record AssistantQuickToolData(AssistantQuickDataResponse Data) : AssistantToolData
 {

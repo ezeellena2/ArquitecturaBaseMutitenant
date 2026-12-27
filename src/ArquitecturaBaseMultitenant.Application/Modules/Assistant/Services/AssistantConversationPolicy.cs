@@ -19,6 +19,18 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
 {
     internal Task<Result> AuthorizeAsync(CancellationToken ct) => notices.CheckAcceptedAsync(notices.CurrentVersion, ct);
 
+    /// <summary>
+    /// La puerta del Asistente y, en la misma decisión de acceso, que quien pregunta siga pudiendo ver lo que la respuesta ya
+    /// consultó. Sin nada consultado cuesta lo mismo que la puerta sola.
+    /// </summary>
+    internal async Task<Result> AuthorizeAsync(IReadOnlyCollection<AssistantReadRequirement> consulted, CancellationToken ct)
+    {
+        if (consulted.Count == 0 || user.UserId is not { } owner) return await AuthorizeAsync(ct);
+        using var decision = access.BeginAuthorization(owner);
+        var allowed = await AuthorizeAsync(ct);
+        return allowed.IsFailure || await access.StillMeetsAsync(consulted, ct) ? allowed : AssistantErrors.TurnAccessRevoked;
+    }
+
     internal Task<Guid[]> ListConversationSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
         conversations.ListConversationSubjectsAsync(owner, currentAccess, id, ct);
 

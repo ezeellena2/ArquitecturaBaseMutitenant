@@ -10,7 +10,7 @@ internal sealed partial class AssistantTurnWriter
 {
     internal async Task<Result> BeginCallAsync(Guid id, Guid lease, int sequence, CancellationToken ct)
     {
-        var loaded = await LoadAsync(id, lease, true, ct);
+        var loaded = await LoadAsync(id, lease, true, ct, usesConsulted: true);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested || work.DeadlineAtUtc <= clock.GetUtcNow().UtcDateTime || work.CallStarted) return AssistantErrors.TurnInProgress;
@@ -25,7 +25,7 @@ internal sealed partial class AssistantTurnWriter
     }
     internal async Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid id, Guid lease, CancellationToken ct)
     {
-        var loaded = await LoadAsync(id, lease, true, ct);
+        var loaded = await LoadAsync(id, lease, true, ct, usesConsulted: true);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested || work.CallStarted || work.CallSequence >= AssistantTechnicalLimits.MaxCallsPerTurn)
@@ -57,6 +57,8 @@ internal sealed partial class AssistantTurnWriter
         }
         work.EndCall();
         await signals.RenewAsync(work, clock.GetUtcNow().UtcDateTime, ct);
+        // El título también sale de la respuesta: sin permiso para lo consultado queda el de siempre, lo que escribió la persona.
+        if (_consulted.Count > 0 && (await policy.AuthorizeAsync(_consulted, ct)).IsFailure) title = null;
         var conversation = await turns.GetConversationAsync(Owner, Access, turn.ConversationId, null, ct);
         var normalized = title?.Trim().Trim('"');
         if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > Domain.Common.TextLimits.AssistantTitle)
