@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -52,7 +53,9 @@ public sealed class AssistantRetentionIsolationTests
             services.AddSingleton<ILogger<AssistantRetentionJob>>(log);
         }));
         var worker = ActivatorUtilities.CreateInstance<AssistantRetentionJob>(host.Services);
-        Assert.Equal(listing ? 3 : 97, await worker.RunOnceAsync(Ct));
+        var result = await worker.RunAsync(Ct);
+        Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
+            listing ? 1 : 3, Affected: listing ? 3 : 97), result);
         Assert.Equal(1, journal.Reads);
         Assert.Contains(log.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);
         Assert.Equal(listing ? 0 : 3, writes.Attempts);
@@ -96,7 +99,8 @@ public sealed class AssistantRetentionIsolationTests
             services.AddSingleton<ILogger<AssistantSnapshotRetentionJob>>(log);
         }));
         var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(host.Services);
-        Assert.Equal(100, await worker.RunOnceAsync(Ct));
+        var result = await worker.RunAsync(Ct);
+        Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, 1, Affected: 100), result);
         // Primero en su lote, que revierte entero, y después sola.
         Assert.Equal(2, damaged.Attempts);
         Assert.Contains(log.Collector.GetSnapshot(), record => record.Level == LogLevel.Warning);

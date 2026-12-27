@@ -1,8 +1,8 @@
 using System.Resources;
-using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,15 +29,16 @@ public sealed class IdempotencyCleanupJob(
     public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "35 3 * * *";
 
-    public Task RunAsync(CancellationToken cancellationToken) => CleanupOnceAsync(cancellationToken);
+    internal async Task<int> CleanupOnceAsync(CancellationToken ct) =>
+        checked((int)(await RunAsync(ct)).Affected.GetValueOrDefault());
 
-    internal async Task<int> CleanupOnceAsync(CancellationToken cancellationToken)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
     {
-        var deleted = 0;
+        var progress = new CleanupProgress();
         CleanupLane keys = async ct =>
         {
             var removed = await store.CleanupExpiredAsync(ct);
-            deleted += removed;
+            progress.Affected += removed;
             return removed != 0;
         };
         CleanupLane platform = async ct =>
@@ -52,23 +53,23 @@ public sealed class IdempotencyCleanupJob(
             .. await runner.DiscoverLanesAsync(FindTenantsAsync, PurgeBatchAsync, cancellationToken),
         ];
 
-        if (!await CleanupDrain.RunAllAsync(clock, lanes,
-            exception => ExceptionLog.Write(logger, nameof(IdempotencyCleanupJob), exception), cancellationToken))
-            CleanupDrain.LogUnfinished(logger, Id);
-        return deleted;
+        var completed = await CleanupDrain.RunScheduledAsync(clock, lanes, progress, logger, Id, cancellationToken);
+        return progress.Finish(completed);
 
-        static async Task<IReadOnlyList<Guid>> FindTenantsAsync(IServiceProvider services, CancellationToken ct)
+        async Task<IReadOnlyList<Guid>> FindTenantsAsync(IServiceProvider services, CancellationToken ct)
         {
             var found = await services.GetRequiredService<IDurableIdempotencyService>().ListTenantsWithExpiredAsync(ct);
-            return found.IsSuccess ? found.Value : [];
+            if (found.IsSuccess) return found.Value;
+            progress.Failures++;
+            return [];
         }
 
         async Task<bool> PurgeBatchAsync(IServiceProvider services, CancellationToken ct)
         {
             var purged = await services.GetRequiredService<IDurableIdempotencyService>()
                 .PurgeExpiredBatchAsync(IdempotencyStore.CleanupBatchSize, ct);
-            if (purged.IsFailure) return false;
-            deleted += purged.Value;
+            if (purged.IsFailure) return progress.StopFailed();
+            progress.Affected += purged.Value;
             return purged.Value == IdempotencyStore.CleanupBatchSize;
         }
     }

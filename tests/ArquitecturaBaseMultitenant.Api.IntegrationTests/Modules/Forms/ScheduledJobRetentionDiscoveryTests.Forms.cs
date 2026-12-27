@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -52,7 +53,10 @@ public sealed partial class ScheduledJobRetentionDiscoveryTests
                 Assert.IsType<string>(await plan.ExecuteScalarAsync(Ct)), StringComparison.Ordinal);
         }
         probe.Arm();
-        Assert.False(await job.DrainAsync(TimeSpan.Zero, Ct));
+        var partial = await job.CleanAsync(TimeSpan.Zero, Ct);
+        Assert.Equal(JobRunOutcome.Partial, partial.Outcome);
+        Assert.Equal(JobRunReason.TimeBudgetExhausted, partial.Reason);
+        Assert.True(partial.HasPendingWork);
         var snapshot = probe.Disarm();
         Assert.Equal(sorted.Take(2), snapshot.EnteredTenants.Distinct().Order());
         Assert.Single(snapshot.Commands, sql => sql.Contains("list_organizations_with_due_form_documents", StringComparison.Ordinal));

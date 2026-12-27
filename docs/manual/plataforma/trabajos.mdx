@@ -33,7 +33,7 @@ Necesitás el permiso **Ver trabajos**. Al habilitar el panel por primera vez, l
 
 ## Qué ves
 
-**Parcial** indica que una parte se completó y otra quedó pendiente. **Omitida** indica que esa copia dejó pasar la ejecución. Por ejemplo, en la revisión de plantillas podés ver cuántas cuentas pasaron a la cola para que las revise otra copia. Si faltó configurar las claves, el resultado pide atención.
+**Parcial** indica que quedó trabajo pendiente. Puede haberse agotado el tiempo, haber datos en uso o haber fallado una parte. Si otra ejecución del mismo trabajo sigue en curso, la nueva figura como **Omitida** en el historial y la lista conserva la que está corriendo. **Omitida** indica que esa copia dejó pasar la ejecución. Por ejemplo, en la revisión de plantillas podés ver cuántas cuentas pasaron a la cola para que las revise otra copia. Si faltó configurar las claves, el resultado pide atención.
 
 ## Comportamientos no obvios
 
@@ -46,6 +46,8 @@ Un trabajo puede haber terminado y seguir habiendo pedidos demorados. Por eso lo
 ## Para probar
 
 Comprobá que quien solo podía consultar cuentas siga sin ver Trabajos. Quitale **Ver trabajos** a quien consulta la auditoría y verificá que todavía pueda consultar esa sección. Con un operador con **Ver trabajos**, abrí una ficha de Horarios y entrá al historial. Volvé y comprobá que conservás la búsqueda. Buscá **código** en la otra vista y abrí **Correos y mensajes**. Cerrá con **Escape** y verificá que el foco vuelva a la fila. Con un operador sin el permiso, comprobá que se oculten la entrada y el aviso de Inicio.
+
+Compará en el historial dos ejecuciones superpuestas. Verificá que tengan números distintos y que la omitida no haya cerrado la primera.
 
 ## Seguí con
 

@@ -2,6 +2,7 @@ using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,9 +26,10 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
     public static ResourceManager Texts => WhatsAppTexts.ResourceManager;
     public static string Cron => "50 3 * * *";
 
-    public Task RunAsync(CancellationToken ct) => RunOnceAsync(ct);
+    internal async Task<int> RunOnceAsync(CancellationToken ct) =>
+        checked((int)(await RunAsync(ct)).Affected.GetValueOrDefault());
 
-    internal async Task<int> RunOnceAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
         IReadOnlyList<Guid> tenantIds;
         TimeProvider clock;
@@ -39,13 +41,14 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
             if (discovered.IsFailure)
             {
                 LogFailed(logger, discovered.Error.Code);
-                return 0;
+                return new(JobRunOutcome.Failed, JobRunReason.ExecutionFailed);
             }
 
             tenantIds = discovered.Value;
             clock = discovery.ServiceProvider.GetRequiredService<TimeProvider>();
         }
 
+        var progress = new CleanupProgress();
         var cleared = 0;
         CleanupLane Lane(Guid tenantId)
         {
@@ -56,18 +59,18 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
                 if (batch.IsFailure)
                 {
                     LogFailed(logger, batch.Error.Code);
-                    return false;
+                    return progress.StopFailed();
                 }
 
                 cleared += batch.Value.Removed;
                 after = batch.Value.Next;
                 return after is not null;
-            });
+            }, rethrow: true);
         }
 
-        if (!await CleanupDrain.RunAsync(clock, [.. tenantIds.Select(Lane)], ct)) CleanupDrain.LogUnfinished(logger, Id);
+        var completed = await CleanupDrain.RunScheduledAsync(clock, [.. tenantIds.Select(Lane)], progress, logger, Id, ct);
         if (cleared > 0) LogCleared(logger, cleared);
-        return cleared;
+        return CleanupProgress.Result(progress.Failures, !completed, cleared);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp Flow session cleanup cleared {Count} expired offers.")]

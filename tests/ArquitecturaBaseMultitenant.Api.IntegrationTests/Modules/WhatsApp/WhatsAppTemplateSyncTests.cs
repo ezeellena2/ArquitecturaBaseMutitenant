@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
@@ -1256,7 +1257,12 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             services.AddSingleton<IKeyRingReadiness>(new FixedKeyRing(keysMatch));
             services.AddSingleton<ILoggerProvider>(logs);
         })))
-            await unable.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunAsync(Ct);
+        {
+            var result = await unable.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunAsync(Ct);
+            Assert.Equal(JobRunOutcome.Skipped, result.Outcome);
+            Assert.Equal(processes ? JobRunReason.KeyRingMismatch : JobRunReason.ProcessingDisabled, result.Reason);
+            Assert.True(result.Affected >= 2);
+        }
 
         Assert.Equal(listed, (client.ListCount(wabaA), client.ListCount(wabaB)));
         Assert.Single(logs.Records, record => record.Text.Contains(reason, StringComparison.Ordinal));
@@ -1484,7 +1490,7 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         return (wabaB, templateId);
     }
 
-    private static Task SyncOnceAsync(WebApplicationFactory<Program> host) =>
+    private static Task<ScheduledJobResult> SyncOnceAsync(WebApplicationFactory<Program> host) =>
         host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
 
     /// <summary>

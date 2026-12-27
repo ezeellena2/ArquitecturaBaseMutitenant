@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organizati
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -163,8 +164,11 @@ public sealed class BackgroundAvailabilityTests
         public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => runner.RunAsync([Guid.Empty],
-            (services, ct) => services.GetRequiredService<ProbeOrders>().PurgeAsync(ct), cancellationToken);
+        public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
+        {
+            await runner.RunAsync([Guid.Empty], (services, ct) => services.GetRequiredService<ProbeOrders>().PurgeAsync(ct), cancellationToken);
+            return new(JobRunOutcome.Completed);
+        }
     }
 
     // Una parte va por el ejecutor y la otra no, aunque arme su delegado antes de llamarlo.
@@ -175,11 +179,12 @@ public sealed class BackgroundAvailabilityTests
         public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
-        public async Task RunAsync(CancellationToken cancellationToken)
+        public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
         {
             Func<CancellationToken, Task> all = orders.PurgeAsync;
             await runner.RunAsync([Guid.Empty], (_, _) => Task.CompletedTask, cancellationToken);
             await all(cancellationToken);
+            return new(JobRunOutcome.Completed);
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.Logging;
@@ -25,14 +26,18 @@ internal sealed partial class FormDocumentRetentionJob(IServiceScopeFactory scop
     public static ResourceManager Texts => FormsTexts.ResourceManager;
     public static string Cron => "0 4 * * *";
 
-    public Task RunAsync(CancellationToken ct) => DrainAsync(TimeSpan.FromMinutes(10), ct);
+    public Task<ScheduledJobResult> RunAsync(CancellationToken ct) => CleanAsync(TimeSpan.FromMinutes(10), ct);
 
-    internal async Task<bool> DrainAsync(TimeSpan budget, CancellationToken ct)
+    internal async Task<bool> DrainAsync(TimeSpan budget, CancellationToken ct) =>
+        (await CleanAsync(budget, ct)).Outcome == JobRunOutcome.Completed;
+
+    internal async Task<ScheduledJobResult> CleanAsync(TimeSpan budget, CancellationToken ct)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         IReadOnlyList<Guid> due;
         await using (var listing = scopes.CreateAsyncScope())
             due = await listing.ServiceProvider.GetRequiredService<IFormDocumentRetentionRepository>().ListDueTenantIdsAsync(nowUtc, ct);
+        var progress = new CleanupProgress();
         var pending = due.ToHashSet();
         var advanced = new HashSet<Guid>();
         CleanupLane Lane(Guid id) => async token =>
@@ -44,18 +49,24 @@ internal sealed partial class FormDocumentRetentionJob(IServiceScopeFactory scop
                 if (services.GetRequiredService<ITenantContext>().TenantKind != TenantKind.Business) return Result.Success();
                 var processed = await services.GetRequiredService<IFormDocumentRetentionService>().ProcessBatchAsync(nowUtc, cancellation);
                 if (processed.IsFailure) return Result.Failure(processed.Error);
+                progress.Affected += processed.Value;
                 more = processed.Value > 0;
                 return Result.Success();
             }, token);
+            if (result.IsFailure) progress.Failures++;
             if (result.IsSuccess && !more) pending.Remove(id);
             if (more) advanced.Add(id);
             return more;
         };
         var drained = await CleanupDrain.RunAsync(clock, [.. due.Select(Lane)], ct,
-            exception => LogFailed(logger, exception.GetType().Name), budget);
+            exception =>
+            {
+                progress.Failures++;
+                LogFailed(logger, exception.GetType().Name);
+            }, budget);
         // Al cortar entre lotes, el último pudo agotar el trabajo. Las fallas siguen pendientes.
         if (!drained)
-            await tenants.RunResolvedBusinessesAsync(advanced, async (services, token) =>
+            progress.Failures += await tenants.RunResolvedBusinessesAsync(advanced, async (services, token) =>
             {
                 var policy = services.GetRequiredService<IFormDocumentRetentionPolicy>();
                 var window = new FormDocumentWindow(await policy.EffectiveDocumentLimitsAsync(token), nowUtc);
@@ -64,7 +75,7 @@ internal sealed partial class FormDocumentRetentionJob(IServiceScopeFactory scop
                     pending.Remove(services.GetRequiredService<ITenantContext>().RequiredTenantId);
             }, ct);
         foreach (var id in pending) LogBacklog(logger, id);
-        return pending.Count == 0;
+        return progress.Finish(drained || pending.Count == 0);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Form document retention partial for organization {OrganizationId}")]

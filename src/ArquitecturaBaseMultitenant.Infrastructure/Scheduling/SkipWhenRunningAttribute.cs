@@ -44,7 +44,7 @@ public sealed class SkipWhenRunningAttribute : JobFilterAttribute, IServerFilter
         IDisposable? handle;
         try
         {
-            handle = storage.Locks.TryAcquire(jobId);
+            handle = storage.Locks.TryAcquire(jobId, recordOverlap: true);
         }
         catch (Exception exception) when (exception is not ScheduledJobFailedException)
         {

@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -56,6 +57,20 @@ internal static partial class CleanupDrain
         }
 
         return true;
+    }
+
+    /// <summary>Los trabajos programados informan las fallas sin dejar de vaciar los demás carriles.</summary>
+    internal static async Task<bool> RunScheduledAsync(
+        TimeProvider clock, IReadOnlyCollection<CleanupLane> lanes, CleanupProgress progress,
+        ILogger logger, string job, CancellationToken cancellationToken, TimeSpan? budget = null)
+    {
+        var completed = await RunAsync(clock, lanes, cancellationToken, exception =>
+        {
+            progress.Failures++;
+            ExceptionLog.Write(logger, job, exception);
+        }, budget);
+        if (!completed) LogUnfinished(logger, job);
+        return completed;
     }
 
     /// <summary>

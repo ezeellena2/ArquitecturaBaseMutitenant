@@ -151,10 +151,10 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
     }
 
     /// <summary>
-    /// Recorre cada organización en su propio scope. Una falla técnica se registra y no frena a las demás; la
+    /// Recorre cada organización en su propio scope. Una falla técnica se cuenta, se registra y no frena a las demás; la
     /// cancelación pedida en <paramref name="cancellationToken"/> sí se propaga.
     /// </summary>
-    public Task RunAsync(
+    public Task<int> RunAsync(
         IEnumerable<Guid> tenantIds,
         Func<IServiceProvider, CancellationToken, Task> job,
         CancellationToken cancellationToken)
@@ -164,7 +164,7 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
     }
 
     /// <summary>Recorre las organizaciones descubiertas para un trabajo que requiere un ámbito Business confirmado.</summary>
-    internal Task RunResolvedBusinessesAsync(IEnumerable<Guid> tenantIds, Func<IServiceProvider, CancellationToken, Task> job,
+    internal Task<int> RunResolvedBusinessesAsync(IEnumerable<Guid> tenantIds, Func<IServiceProvider, CancellationToken, Task> job,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
@@ -175,11 +175,12 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
         }, ct), cancellationToken);
     }
 
-    private async Task RunEachAsync(IEnumerable<Guid> tenantIds, Func<Guid, CancellationToken, Task> job,
+    private async Task<int> RunEachAsync(IEnumerable<Guid> tenantIds, Func<Guid, CancellationToken, Task> job,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(tenantIds);
 
+        var failures = 0;
         foreach (var tenantId in tenantIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -191,7 +192,10 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
             {
                 using var _ = BeginTenantScope(logger, tenantId);
                 ExceptionLog.Write(logger, nameof(TenantJobRunner), ex);
+                failures++;
             }
         }
+
+        return failures;
     }
 }

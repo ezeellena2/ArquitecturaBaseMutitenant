@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -352,7 +353,10 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         }, Ct);
 
         var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
-        Assert.True(await worker.PurgeOnceAsync(Ct) >= working.Length + platform.Length);
+        var result = await worker.RunAsync(Ct);
+        Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+        Assert.Equal(1, result.FailedScopes);
+        Assert.True(result.Affected >= working.Length + platform.Length);
         // Lo retenido queda atrás del cursor: ninguna consulta de la vuelta lleva más ids que los de un lote.
         Assert.InRange(sent.Largest, 1, 100);
 
@@ -564,7 +568,8 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
 
         var first = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
         var second = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
-        await first.RunAsync(Ct);
+        var stopped = await first.RunAsync(Ct);
+        Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, 1, Affected: 0), stopped);
         Assert.Equal(0, failures.Remaining);
         Assert.Equal(1, await CountAsync(host.Services, [expired.Id]));
 

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Json;
@@ -516,7 +517,7 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
         return closed;
     }
 
-    private Task PurgeAsync(Guid tenantId) =>
+    private Task<ScheduledJobResult> PurgeAsync(Guid tenantId) =>
         ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).PurgeAsync([tenantId], Ct);
 
     /// <summary>Las vencidas de la organización, de a una como el trabajo, y cuántas borró esta purga.</summary>

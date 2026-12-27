@@ -1,4 +1,5 @@
 using System.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 
@@ -16,5 +17,5 @@ public interface IScheduledJob
 
     static abstract string Cron { get; }
 
-    Task RunAsync(CancellationToken cancellationToken);
+    Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken);
 }

@@ -1,6 +1,7 @@
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,22 +24,27 @@ internal sealed partial class IntegrationFeedbackRetentionJob(IServiceScopeFacto
     public static ResourceManager Texts => IntegrationsTexts.ResourceManager;
     public static string Cron => "30 3 * * *";
 
-    public async Task RunAsync(CancellationToken cancellationToken)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<Guid> organizationIds;
         await using (var discovery = scopes.CreateAsyncScope())
             organizationIds = await discovery.ServiceProvider.GetRequiredService<IIntegrationFeedbackRetentionService>()
                 .ListOrganizationIdsAsync(cancellationToken);
 
-        if (!await CleanupDrain.RunAsync(clock, [.. organizationIds.Select(id => runner.Lane(id, async (services, ct) =>
+        var progress = new CleanupProgress();
+        var completed = await CleanupDrain.RunScheduledAsync(clock, [.. organizationIds.Select(id => runner.Lane(id, async (services, ct) =>
         {
             var purged = await services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync(BatchSize, ct);
             // Otra tanda solo después de una completa: una que no avanza, aunque haya más, queda para la noche siguiente.
-            if (purged.IsSuccess) return purged.Value >= BatchSize;
+            if (purged.IsSuccess)
+            {
+                progress.Affected += purged.Value;
+                return purged.Value >= BatchSize;
+            }
             LogFailed(logger, purged.Error.Code);
-            return false;
-        }))], cancellationToken))
-            CleanupDrain.LogUnfinished(logger, Id);
+            return progress.StopFailed();
+        }, rethrow: true))], progress, logger, Id, cancellationToken);
+        return progress.Finish(completed);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Integration feedback cleanup failed: {Failure}")]

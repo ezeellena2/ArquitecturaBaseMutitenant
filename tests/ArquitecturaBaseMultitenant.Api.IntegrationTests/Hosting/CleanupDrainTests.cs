@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,14 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 public sealed class CleanupDrainTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void Scheduled_jobs_report_their_outcome_to_the_dispatcher()
+    {
+        var method = typeof(ArquitecturaBaseMultitenant.Infrastructure.Scheduling.IScheduledJob).GetMethod("RunAsync");
+        Assert.NotNull(method);
+        Assert.Equal(typeof(Task<ScheduledJobResult>), method.ReturnType);
+    }
 
     [Fact]
     public async Task A_backlog_stops_at_the_budget_after_every_lane_made_progress()
@@ -129,6 +138,20 @@ public sealed class CleanupDrainTests
     }
 
     [Fact]
+    public async Task A_rejected_notification_batch_retains_the_count_of_the_previous_batch()
+    {
+        await using var services = new ServiceCollection()
+            .AddSingleton<INotificationService>(new Reads(batch => batch == 1
+                ? Result.Success(7)
+                : Result.Failure<int>(Error.Failure("Test.Reads.Failure", "Failure"))))
+            .BuildServiceProvider();
+        var job = new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(),
+            new FakeTimeProvider(), NullLogger<NotificationReadCleanupJob>.Instance);
+
+        Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, 1, Affected: 7), await job.RunAsync(Ct));
+    }
+
+    [Fact]
     public async Task The_notification_cleanup_logs_what_it_removed_even_if_a_later_batch_fails()
     {
         await using var services = new ServiceCollection()
@@ -155,10 +178,30 @@ public sealed class CleanupDrainTests
         })).BuildServiceProvider();
         var log = new FakeLogger<NotificationReadCleanupJob>();
 
-        await new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), clock, log).RunAsync(Ct);
+        var result = await new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), clock, log).RunAsync(Ct);
 
+        Assert.Equal(warns ? JobRunOutcome.Partial : JobRunOutcome.Completed, result.Outcome);
+        Assert.Equal(warns, result.HasPendingWork);
+        Assert.Equal(warns ? 2000L : 1000L, result.Affected);
         Assert.Equal(warns, log.Collector.GetSnapshot().Any(entry =>
             entry.Level == LogLevel.Warning && entry.Message.Contains(NotificationReadCleanupJob.Id, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Scheduled_lanes_report_a_failure_even_when_the_budget_also_runs_out()
+    {
+        var clock = new FakeTimeProvider();
+        var progress = new CleanupProgress();
+        CleanupLane unfinished = _ =>
+        {
+            progress.Affected++;
+            clock.Advance(CleanupDrain.Budget);
+            return Task.FromResult(true);
+        };
+        var finished = await CleanupDrain.RunScheduledAsync(clock, [unfinished, _ => throw new IOException(), unfinished],
+            progress, NullLogger.Instance, "test.cleanup", Ct);
+
+        Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, 1, true, 2), progress.Finish(finished));
     }
 
     [Fact]
@@ -175,12 +218,12 @@ public sealed class CleanupDrainTests
         Assert.True(await CleanupDrain.RunAllAsync(clock, [_ => Task.FromResult(false)], _ => { }, Ct));
     }
 
-    private sealed class Reads(Func<int, int> removed) : INotificationService
+    private sealed class Reads(Func<int, Result<int>> removed) : INotificationService
     {
         private int _batches;
 
         public Task<Result<int>> CleanupExpiredReadsAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success(removed(++_batches)));
+            Task.FromResult(removed(++_batches));
 
         public Task<Result<NotificationListResponse>> ListAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 

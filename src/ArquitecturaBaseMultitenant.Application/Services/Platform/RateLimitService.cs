@@ -21,8 +21,6 @@ internal sealed class RateLimitService(IPlatformSettingsReader settings, IOption
     IRateLimitCounter counter, IPrivacyKeyHasher ipHasher, IRateLimitCounterRepository counters, IUnitOfWork unitOfWork,
     TimeProvider timeProvider, ILogger<RateLimitService> logger, IWindowQuotaCounterRepository tenantCounters) : IRateLimitService
 {
-    internal const int CleanupBatchSize = 1000;
-
     public Task<Result> AdmitAsync(RateLimitRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -46,11 +44,11 @@ internal sealed class RateLimitService(IPlatformSettingsReader settings, IOption
         });
     }
 
-    public Task<Result<bool>> CleanupExpiredAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<bool>(logger, timeProvider, "CleanupRateLimitCounters", () =>
+    public Task<Result<int>> CleanupExpiredAsync(int batchSize, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<int>(logger, timeProvider, "CleanupRateLimitCounters", () =>
             unitOfWork.ExecuteInTransactionAsync(
                 async ct => Result.Success(await counters.DeleteExpiredAsync(
-                    timeProvider.GetUtcNow().UtcDateTime, CleanupBatchSize, ct) == CleanupBatchSize),
+                    timeProvider.GetUtcNow().UtcDateTime, batchSize, ct)),
                 CommitPolicy.OnSuccess, cancellationToken));
 
     public Task<Result<int>> DeleteTenantExpiredBatchAsync(DateTime nowUtc, int batchSize, CancellationToken cancellationToken) =>
