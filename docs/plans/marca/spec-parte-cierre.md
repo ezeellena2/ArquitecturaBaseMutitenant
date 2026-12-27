@@ -27,6 +27,39 @@ Qué tarea del [plan](plan.md) cumple cada regla de la [condición de cierre](..
 | Documentación | «Revisión y cierre»: ficha, manual, Tema, ayuda y herramientas MCP con cada entrega, y en cada commit que se nota |
 | Pruebas | Cada tarea tiene la suya. Ninguna se afloja: los colores fijos van en un `.json` comparado con la hoja de estilos |
 
+## Con qué se integra
+
+Lo pide la regla «Integrarse con lo común», que está por entrar. **Marca no es un área nueva para la persona, pero sí una carpeta nueva de servicios:** B3 la suma a `CommonPieceIntegrationTests` y pasa estas respuestas a su lista.
+
+| Pieza común | Respuesta |
+|---|---|
+| Preguntarle a la IA · pedirle que lo haga | B4 · B3 y B5 |
+| Ayuda | B4 |
+| WhatsApp | B5: se pregunta y se confirma desde el teléfono |
+| Archivos | B7 |
+| Baja de la cuenta | B2: quién guardó cada versión queda como «Cuenta borrada» |
+| Auditoría | B3 |
+| Reportes | No: es una sola configuración, y sus cambios ya salen en el reporte de auditoría |
+| «Para resolver», campana e Inicio | No: cambiar un color no deja nada pendiente para nadie |
+| En vivo | No: los demás la ven al recargar o en unos minutos, y la pantalla lo dice |
+| Formularios | No: son siete datos fijos con su vista previa |
+| Quien deja la organización | No: la marca es de la organización y sigue |
+| Módulo que se apaga | No: viene incluida para todas |
+| Trabajos de fondo | No en la 1. En la 2, un pase único del logo viejo |
+| No repetir | No: guardar pide la versión que se está viendo, así que un segundo toque no pisa nada |
+
+**Y quién la usa.** Marca es también una pieza que toman otros. La cuenta no devuelve la paleta entera: devuelve **solo lo que cambia**, y lo que falta vale el de fábrica.
+
+| Área | ¿La usa? | Cómo |
+|---|---|---|
+| Pantallas de Empresa, con el Asistente, WhatsApp, Formularios e Integraciones | Sí, sin hacer nada | Los tokens de [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/architecture/tema.md). F2 |
+| Lo que está en camino: Soporte, Notificaciones, Módulos y los paneles | Sí, sin hacer nada, en Empresa | Lo mismo: el botón principal es `Button`, y sobre un encabezado va `--cab-acento` |
+| Página pública y directorio | Pendiente | B9, B10 y F9: aplica la regla del front con la marca del sitio |
+| Correos de una regla y PDF de un formulario | Pendiente | B11: `BrandPaletteRule.Derive`, y de ahí `--marca`, que se lee sobre blanco |
+| Correos de Plataforma | Pendiente | B12: solo el logo |
+| Ingreso, invitación, correos de la cuenta, Personal y Plataforma | No | Los manda o los muestra la aplicación, y no una organización (282 y 293) |
+| Los mensajes de WhatsApp | No | Los colores y la foto son de WhatsApp y de Meta |
+
 ## Dónde mirar con más cuidado
 
 **Antes de la entrega 2 y de la 3 se le pregunta a Ezequiel.** La especificación los trae como propuesta, sin confirmar:

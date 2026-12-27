@@ -35,6 +35,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | falta, antes de la entrega 2. Hoy el logo de la página pública lo cambia quien la edita, que dejaría de hacerlo |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | falta, antes de la entrega 3. Hoy, sin publicarla, el PDF sale solo con el nombre |
 | Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase más la que pidió un cliente | aprobado el 26/12 con la lámina 1 |
+| **Con Poppins, los números se ven con la letra Inter.** Los suyos no miden todos lo mismo y desalinean los montos de una tabla | falta, antes de F2. En la lámina 1 Poppins se veía en Inter: todavía no estaba en el proyecto |
 | **Por WhatsApp y MCP, cómo queda se cuenta por escrito y con el enlace.** La foto que dibuja la lámina 7 no va | aprobado el 26/12/2026: [qué llega](spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp) |
 | Viene incluida para todas: no es un módulo ni se cobra | no hace falta |
 
@@ -71,6 +72,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | PDF de un formulario | se elige en cada diseño (82) y se suma «El de la marca», 3 | igual que en los correos | — |
 | Asistente, en la app | los toma solo, 1 | — | — |
 | Ingreso, acceso personal y Plataforma | los de siempre | no | no |
+| Portada, directorio, términos y privacidad | los de siempre, también con la sesión de una organización abierta | no | no |
 
 **Quien está en dos organizaciones ve cambiar la marca al pasar de una a otra.** No queda ningún color de la anterior: al cambiar se vuelve primero a los de siempre. En el navegador no se guarda nada de la marca.
 
@@ -270,7 +272,7 @@ La [matriz por operación](spec-parte-canales.md#matriz-por-operación), los can
 | ⚙ Carpetas | cómo quedaron `Sidebar.tsx`, `PrivateLayoutFrame.tsx`, `Breadcrumbs.tsx` y `MorePage.tsx` | el menú de Administración sigue siendo una lista en `navigation/business.ts`. Así quedó el 26/12 |
 | ⚙ Base de IA | si E1a ya entró, y si la tarjeta admite una vista previa del área | [lo que hoy dice su contrato](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md) |
 | ⚙ Colores | que nadie sumó otro uso de `--marca` con letra blanca o con transparencia | hoy lo usan 48 archivos |
-| ⚙ Letras | el peso real de cada paquete y su ancho contra Inter | Public Sans mide 2,4 % menos. Las otras cinco no se midieron: no están en el proyecto |
+| ⚙ Letras | nada: se midieron con la primera mitad | [La letra](spec-parte-colores.md#la-letra) |
 | ⚙ Archivos (2) | que `StoredFiles` siga como `operativa` en el inventario | la segunda entrega la pasa a `quien confirma` |
 
 ## Decisiones tomadas
