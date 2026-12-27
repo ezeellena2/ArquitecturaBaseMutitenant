@@ -1,4 +1,5 @@
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
@@ -119,7 +120,9 @@ internal sealed class CompanyReadSource(ICompanyService companies, ICompanyMembe
             Items = rows.Select(row => new
             {
                 row.MemberId,
-                row.DisplayName,
+                DisplayName = PhoneNamePolicy.Visible(row.DisplayName),
+                InvitedByPhone = row.State is CompanyMemberState.Invited or CompanyMemberState.Expired
+                    && PhoneNamePolicy.IsPhone(row.DisplayName),
                 Email = row.Email?.DisplayValue,
                 State = row.State.ToString(),
                 Roles = row.Roles.Select(role => new { role.Id, role.Name, Scope = role.Scope.ToString(), role.CompanyId }).ToArray(),
@@ -133,9 +136,10 @@ internal sealed class CompanyReadSource(ICompanyService companies, ICompanyMembe
     private static IEnumerable<CapabilitySubject> SubjectsOf(CompanyMemberResponse row)
     {
         var email = row.Email?.DisplayValue;
+        var name = PhoneNamePolicy.Visible(row.DisplayName);
         if (row.UserId is { } accountId)
-            yield return CapabilitySubject.Account(accountId, row.DisplayName, email);
+            yield return CapabilitySubject.Account(accountId, name, email);
         if (row.UserId is null || row.State is CompanyMemberState.Invited or CompanyMemberState.Expired)
-            yield return CapabilitySubject.Member(row.MemberId, row.DisplayName, email);
+            yield return CapabilitySubject.Member(row.MemberId, name, email);
     }
 }

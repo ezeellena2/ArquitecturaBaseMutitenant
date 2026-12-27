@@ -1,5 +1,6 @@
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -100,7 +101,8 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
         var data = new
         {
             row.MemberId,
-            row.DisplayName,
+            DisplayName = PhoneNamePolicy.Visible(row.DisplayName),
+            InvitedByPhone = InvitedByPhone(row),
             Email = row.Email?.DisplayValue,
             State = row.State.ToString(),
             Roles = ProjectRoles(row.Roles),
@@ -136,7 +138,8 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
             {
                 InvitationId = id,
                 row.MemberId,
-                row.DisplayName,
+                DisplayName = PhoneNamePolicy.Visible(row.DisplayName),
+                InvitedByPhone = InvitedByPhone(row),
                 Email = row.Email?.DisplayValue,
                 Status = status,
                 ExpiresAtUtc = expiresAtUtc,
@@ -169,14 +172,15 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
             if (member is null) return CapabilityErrors.NotAvailable;
             var expected = item.Kind == OrganizationUserPendingItems.DeletionRequested ? member.DisplayName : member.Email?.DisplayValue;
             if (!string.Equals(expected, item.Subject, StringComparison.Ordinal)) return CapabilityErrors.NotAvailable;
+            var (subject, name) = (PhoneNamePolicy.Visible(expected), PhoneNamePolicy.Visible(member.DisplayName));
             if (member.UserId is { } accountId)
-                subjects.Add(CapabilitySubject.Account(accountId, expected, member.DisplayName));
+                subjects.Add(CapabilitySubject.Account(accountId, subject, name));
             if (member.UserId is null || item.Kind == OrganizationUserPendingItems.InvitationExpired)
-                subjects.Add(CapabilitySubject.Member(memberId, expected, member.DisplayName));
+                subjects.Add(CapabilitySubject.Member(memberId, subject, name));
         }
         var data = new
         {
-            Pending = pending.Select(row => new { row.Area, row.Kind, row.Subject, row.Urgent }).ToArray(),
+            Pending = pending.Select(row => new { row.Area, row.Kind, Subject = VisibleSubject(row.Subject), row.Urgent }).ToArray(),
             HasMore = all.Count > CapabilityLimits.PageRows,
             Partial = false,
         };
@@ -191,7 +195,8 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
             Items = rows.Select(row => new
             {
                 row.MemberId,
-                row.DisplayName,
+                DisplayName = PhoneNamePolicy.Visible(row.DisplayName),
+                InvitedByPhone = InvitedByPhone(row),
                 Email = row.Email?.DisplayValue,
                 State = row.State.ToString(),
                 Roles = ProjectRoles(row.Roles),
@@ -207,11 +212,17 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
     private static IEnumerable<CapabilitySubject> SubjectsOf(OrganizationUserResponse row)
     {
         var email = row.Email?.DisplayValue;
+        var name = PhoneNamePolicy.Visible(row.DisplayName);
         if (row.UserId is { } accountId)
-            yield return CapabilitySubject.Account(accountId, row.DisplayName, email);
+            yield return CapabilitySubject.Account(accountId, name, email);
         if (row.UserId is null || row.State is OrganizationUserState.Invited or OrganizationUserState.Expired)
-            yield return CapabilitySubject.Member(row.MemberId, row.DisplayName, email);
+            yield return CapabilitySubject.Member(row.MemberId, name, email);
     }
+
+    private static bool InvitedByPhone(OrganizationUserResponse row) =>
+        row.State is OrganizationUserState.Invited or OrganizationUserState.Expired && PhoneNamePolicy.IsPhone(row.DisplayName);
+
+    private static string? VisibleSubject(string? subject) => subject is null ? null : PhoneNamePolicy.Visible(subject);
 
     private static object[] ProjectRoles(IReadOnlyList<OrganizationUserRoleRow> roles) =>
         [.. roles.Select(role => new { role.Id, role.Name, Scope = role.Scope.ToString(), role.CompanyId })];
