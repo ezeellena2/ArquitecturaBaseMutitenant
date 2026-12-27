@@ -130,6 +130,65 @@ public sealed partial class FormRecordIsolationTests
         Assert.Equal(1, await db.Set<FormDefinitionState>().Where(state => state.DefinitionId == formId).Select(state => state.LastRecordNumber).SingleAsync(Ct));
     }
 
+    [Fact]
+    public async Task Blank_items_are_shown_in_the_detail_and_survive_a_correction()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Corrección con ítems en blanco");
+        using var owner = client;
+        var blockAlias = Guid.NewGuid();
+        var (formId, versionId, questions) = await CreateAndActivateFormAsync(owner, tenantId, ownerId,
+            "Pedido", "CIB", FormAudience.Employees,
+            [
+                new { type = "ShortText", label = "Nota", required = true },
+                new { type = "Rows", label = "Productos", required = false, clientFieldId = blockAlias, rows = new { minRows = 0, maxRows = 3 } },
+                new { type = "Number", label = "Cantidad", required = false, rowsOf = blockAlias, decimals = 0 },
+                new { type = "ShortText", label = "Detalle", required = false, rowsOf = blockAlias },
+            ]);
+        var ids = questions.Select(question => question.GetProperty("fieldId").GetGuid()).ToArray();
+        object[] Answers(string note, object[][] rows) => [new { fieldId = ids[0], value = note }, new { fieldId = ids[1], rows }];
+        using var submitted = await SendEntryAsync(owner, formId, versionId, Guid.CreateVersion7(), Answers("Nota inicial", [[], []]));
+        Assert.True(submitted.StatusCode == HttpStatusCode.Created, await submitted.Content.ReadAsStringAsync(Ct));
+        var id = (await submitted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("recordId").GetGuid();
+
+        var path = $"{FormsTestData.Forms}/{formId:D}/records";
+        await AssertBlankDetailAsync(id);
+        var prepared = await owner.GetFromJsonAsync<JsonElement>($"{path}/{id:D}/correction", Ct);
+        AssertBlankRows(prepared.GetProperty("rows"));
+
+        // Se corrige la nota y vuelven los ítems tal como los entregó la preparación, igual que hace la pantalla.
+        object[][] kept = [.. prepared.GetProperty("rows").EnumerateArray().Select(_ => Array.Empty<object>())];
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(versionId.ToString("D")), "versionId" },
+            { new StringContent(prepared.GetProperty("version").GetRawText()), "version" },
+            { new StringContent(JsonSerializer.Serialize(Answers("Nota corregida", kept))), "answers" },
+            { new StringContent("Era necesario completar la nota"), "reason" },
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{path}/{id:D}/corrections") { Content = form };
+        request.Headers.Add("Idempotency-Key", Guid.CreateVersion7().ToString("D"));
+        using var corrected = await owner.SendAsync(request, Ct);
+        Assert.True(corrected.StatusCode == HttpStatusCode.OK, await corrected.Content.ReadAsStringAsync(Ct));
+        await AssertBlankDetailAsync((await corrected.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("recordId").GetGuid());
+
+        async Task AssertBlankDetailAsync(Guid recordId)
+        {
+            var detail = await owner.GetFromJsonAsync<JsonElement>($"{path}/{recordId:D}", Ct);
+            var block = detail.GetProperty("values").GetProperty(ids[1].ToString("D"));
+            Assert.Equal(2, block.GetProperty("count").GetInt32());
+            AssertBlankRows(block.GetProperty("rows"));
+        }
+
+        void AssertBlankRows(JsonElement rows)
+        {
+            Assert.Equal([0, 1], rows.EnumerateArray().Select(row => row.GetProperty("position").GetInt32()));
+            Assert.All(rows.EnumerateArray(), row =>
+            {
+                Assert.Equal(JsonValueKind.Null, row.GetProperty("values").GetProperty(ids[2].ToString("D")).ValueKind);
+                Assert.Equal(JsonValueKind.Null, row.GetProperty("values").GetProperty(ids[3].ToString("D")).ValueKind);
+            });
+        }
+    }
+
     private static async Task<HttpResponseMessage> SendCorrectionAsync(HttpClient client, string recordPath, Guid versionId,
         uint version, Guid key, Guid questionId, Guid? keepFileId)
     {

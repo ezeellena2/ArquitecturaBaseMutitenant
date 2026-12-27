@@ -22,16 +22,6 @@ internal static class FormCatalogExportBuilder
     public const string MediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private const int MaxSignificantDigits = 15;
     internal static readonly DateOnly FirstExcelDate = new(1900, 3, 1);
-    private static readonly string[] CachedNumberFormats =
-    [
-        "#,##0",
-        "#,##0.0",
-        "#,##0.00",
-        "#,##0.000",
-        "#,##0.0000",
-        "#,##0.00000",
-        "#,##0.000000",
-    ];
 
     /// <summary>
     /// Los encabezados, con los de los campos activos por su nombre (E13); la plantilla dice en la nota de cada uno si es
@@ -109,9 +99,7 @@ internal static class FormCatalogExportBuilder
     }
 
     internal static string ExcelNumberFormat(int decimals) =>
-        (uint)decimals < (uint)CachedNumberFormats.Length
-            ? CachedNumberFormats[decimals]
-            : "#,##0." + new string('0', decimals);
+        decimals == 0 ? "#,##0" : "#,##0." + new string('0', decimals);
 
     /// <summary>
     /// La celda de un campo: el número y la fecha como el valor de la E12, sí/no con su palabra, una opción con lo que dice

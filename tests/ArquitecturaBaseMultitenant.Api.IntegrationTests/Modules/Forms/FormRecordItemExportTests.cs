@@ -63,6 +63,38 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Blank_items_keep_one_row_each_even_when_no_response_of_the_file_has_item_values()
+    {
+        var world = await SeedAsync(factory, factory, "Ítems en blanco Excel", boundary: false, blankItems: true);
+        using var mixed = await world.Client.PostAsJsonAsync(world.Export, new { sort = "number" }, Ct);
+        Assert.True(mixed.StatusCode == HttpStatusCode.OK, await mixed.Content.ReadAsStringAsync(Ct));
+        using (var workbook = new XLWorkbook(await mixed.Content.ReadAsStreamAsync(Ct)))
+        {
+            // Las tres respuestas de siempre ocupan hasta la fila 5; la que trae dos ítems sin contestar suma dos más.
+            AssertBlankItems(Assert.Single(workbook.Worksheets), firstRow: 6);
+        }
+
+        // Desde el minuto cuatro queda solo esa respuesta: el lote entero llega sin valores de ítems.
+        using var alone = await world.Client.PostAsJsonAsync(world.Export,
+            new { filters = new { received = new { fromUtc = ReceivedUtc.AddMinutes(4) } } }, Ct);
+        Assert.True(alone.StatusCode == HttpStatusCode.OK, await alone.Content.ReadAsStringAsync(Ct));
+        using var onlyBlank = new XLWorkbook(await alone.Content.ReadAsStreamAsync(Ct));
+        AssertBlankItems(Assert.Single(onlyBlank.Worksheets), firstRow: 2);
+
+        static void AssertBlankItems(IXLWorksheet sheet, int firstRow)
+        {
+            Assert.Equal(firstRow + 1, sheet.LastRowUsed()!.RowNumber());
+            for (var item = 0; item < 2; item++)
+            {
+                Assert.Equal(FormRecord.FormatDisplayNumber("PED", 4), sheet.Cell(firstRow + item, 1).GetString());
+                Assert.Equal("Todo en blanco", sheet.Cell(firstRow + item, 7).GetString());
+                Assert.Equal(item + 1, sheet.Cell(firstRow + item, 9).GetValue<int>());
+                Assert.True(sheet.Cell(firstRow + item, 10).IsEmpty());
+            }
+        }
+    }
+
+    [Fact]
     public async Task At_the_row_cap_the_writer_opens_and_one_more_is_rejected_before_opening_it()
     {
         var writer = new CountingWriter();
@@ -86,7 +118,8 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
         Assert.Equal(1, writer.Opened);
     }
 
-    internal static async Task<World> SeedAsync(ApiFactory factory, WebApplicationFactory<Program> host, string name, bool boundary)
+    internal static async Task<World> SeedAsync(ApiFactory factory, WebApplicationFactory<Program> host, string name, bool boundary,
+        bool blankItems = false)
     {
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, name);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -135,6 +168,13 @@ public sealed class FormRecordItemExportTests(ApiFactory factory)
             db.Add(FormRecordRowValue.From(blockId, 0, FormRecordValue.ForNumber(filled.Id, questions[3].FieldId, 5m)));
             var empty = AddRecord(db, ownerId, second, 3);
             db.Add(FormRecordValue.ForCalculation(empty.Id, questions[4].FieldId, 5m, currency));
+            if (blankItems)
+            {
+                var blank = AddRecord(db, ownerId, second, 4);
+                db.Add(FormRecordValue.ForText(blank.Id, nameId, FormQuestionType.ShortText, "Todo en blanco"));
+                db.Add(FormRecordValue.ForRows(blank.Id, blockId, 2));
+            }
+
             if (boundary)
             {
                 for (var number = 4; number <= 1002; number++)
