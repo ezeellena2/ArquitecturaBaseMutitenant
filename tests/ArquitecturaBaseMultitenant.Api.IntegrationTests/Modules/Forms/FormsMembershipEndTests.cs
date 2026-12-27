@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -90,9 +91,9 @@ public sealed partial class FormsMembershipEndTests(ApiFactory factory)
         // El participante de Forms corre en el alcance de la organización del llamador, y en ningún otro.
         await RunInTenantAsync(tenantId, commit: true, async (services, ct) =>
         {
-            var forms = Assert.Single(services.GetServices<IMembershipEndParticipant>());
+            var forms = Assert.Single(services.GetServices<IMembershipEndParticipant>().OfType<FormsMembershipEndParticipant>());
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                forms.OnEndedAsync(new MembershipEndContext(Guid.CreateVersion7(), memberId), ct));
+                forms.OnEndedAsync(new MembershipEndContext(Guid.CreateVersion7(), memberId, null, leaving.UserId, null), ct));
         });
         Assert.True(await HasValuesAsync(tenantId, memberId));
 

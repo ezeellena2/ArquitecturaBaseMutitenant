@@ -40,10 +40,11 @@ internal sealed class OrganizationUserRemover(
             desired: null, deactivating: true, removing: true, ct);
         if (protectedResult.IsFailure) return protectedResult;
         await accessCleaner.RemoveMembershipAccessAsync(member.Id, snapshot, timeProvider.GetUtcNow().UtcDateTime, ct);
+        var periodId = member.PeriodId;
         var removed = member.Remove();
         if (removed.IsFailure) return removed;
         members.MarkUpdated(member);
-        await accessCleaner.NotifyEndedAsync(member, ct);
+        await accessCleaner.NotifyEndedAsync(member, periodId, ct);
         if (member.UserId is { } removedUserId)
         {
             if (membershipWasActive)

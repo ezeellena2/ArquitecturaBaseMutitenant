@@ -15,6 +15,9 @@ public interface IUserStatusReader
     Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> userIds,
         CancellationToken cancellationToken);
 
+    /// <summary>Espera las escrituras protegidas por LockDeletionStatesAsync y excluye otras hasta confirmar la limpieza.</summary>
+    Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Protege todas las identidades con locks de fila compartidos en la transacción del llamador.</summary>
     Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds,
         CancellationToken cancellationToken);

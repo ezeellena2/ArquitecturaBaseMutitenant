@@ -462,6 +462,8 @@ public sealed class AssistantSnapshotClaimRaceTests
         public Task<UserStatus?> GetStatusAsync(Guid id, CancellationToken ct) => Inner.GetStatusAsync(id, ct);
         public Task<IReadOnlyCollection<Guid>> ListActiveAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Inner.ListActiveAsync(ids, ct);
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Inner.ListDeletionStatesAsync(ids, ct);
+        public Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken) =>
+            Inner.LockForCleanupAsync(userId, cancellationToken);
         public async Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
         {
             var states = await Inner.LockDeletionStatesAsync(ids, ct);

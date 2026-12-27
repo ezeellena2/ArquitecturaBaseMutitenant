@@ -67,6 +67,7 @@ internal sealed class OrganizationUserAccessRemover(
             && pending.Status == InvitationStatus.Pending))
             return Result.Success();
 
+        var periodId = member.PeriodId;
         if (member.UserId is null)
         {
             var removed = member.Remove();
@@ -75,7 +76,7 @@ internal sealed class OrganizationUserAccessRemover(
         // Con cuenta cambia solo la versión: una ficha que quedó abierta choca al guardar, en vez de devolverle los roles.
         members.MarkUpdated(member);
         assignments.Clear(await assignments.GetSnapshotAsync(member.Id, cancellationToken));
-        await NotifyEndedAsync(member, cancellationToken);
+        await NotifyEndedAsync(member, periodId, cancellationToken);
         return Result.Success();
     }
 
@@ -89,9 +90,11 @@ internal sealed class OrganizationUserAccessRemover(
     internal void RecordRemoval(Guid memberId) => idempotency.BindIntegration(IntegrationWriteReceipts.MemberRemoval, memberId);
 
     /// <summary>Avisa el fin de la membresía a cada módulo, en el alcance de su organización y sin abrir otra UoW.</summary>
-    internal async Task NotifyEndedAsync(Member member, CancellationToken cancellationToken)
+    internal async Task NotifyEndedAsync(Member member, Guid? periodId, CancellationToken cancellationToken)
     {
-        var context = new MembershipEndContext(member.TenantId, member.Id);
+        // Revocar una invitación con cuenta no desvincula a un usuario activo ni toma el bloqueo de su cuenta.
+        var departingUserId = member.Status == MemberStatus.Invited ? null : member.UserId;
+        var context = new MembershipEndContext(member.TenantId, member.Id, periodId, departingUserId, member.RemovalReason);
         foreach (var participant in membershipEnd) await participant.OnEndedAsync(context, cancellationToken);
     }
 }

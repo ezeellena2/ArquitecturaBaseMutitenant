@@ -157,7 +157,7 @@ public sealed class AssistantAudioTests(ManualJobsFixture fixture)
         public void Invalidate() { }
     }
 
-    private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, Guid requestId, byte[] data)
+    internal static async Task<HttpResponseMessage> UploadAsync(HttpClient client, Guid requestId, byte[] data)
     {
         using var content = new MultipartFormDataContent();
         content.Add(new StringContent(requestId.ToString("D")), "requestId");
@@ -171,7 +171,7 @@ public sealed class AssistantAudioTests(ManualJobsFixture fixture)
 
     internal static byte[] Webm(byte value) => [0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84, (byte)'w', (byte)'e', (byte)'b', (byte)'m', value];
 
-    private sealed class Speech : IAssistantSpeechClient
+    internal sealed class Speech : IAssistantSpeechClient
     {
         internal const string Transcript = "Revisá el pedido de hoy.";
         private int calls;

@@ -159,6 +159,7 @@ public sealed class AssistantSnapshotPrivacyTests
             ReadCalls++;
             return Task.FromResult(Failure is { } error ? Result.Failure<IReadOnlyList<UserDeletionStateRow>>(error) : Result.Success(States));
         }
+        public Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
         {
             LockCalls++;

@@ -9,6 +9,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 /// <summary>La consulta parte siempre de Members y une la identidad solo para ese miembro.</summary>
 internal sealed class MemberReader(ApplicationDbContext context, ITenantContext tenantContext) : IMemberReader
 {
+    public async Task<IReadOnlyList<MemberPeriodRow>> ListByPeriodIdsAsync(IReadOnlyCollection<Guid> periodIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(periodIds.Count, IMemberReader.MaxPeriodsPerQuery);
+        if (periodIds.Count == 0) return [];
+        // La versión anterior pudo quitar a alguien sin vaciar la columna.
+        return await CurrentMembers()
+            .Where(member => member.PeriodId != null && periodIds.Contains(member.PeriodId.Value)
+                && member.UserId != null && (member.Status == MemberStatus.Active || member.Status == MemberStatus.Inactive))
+            .Select(member => new MemberPeriodRow(member.PeriodId!.Value, member.Id, member.UserId!.Value, member.Status))
+            .ToArrayAsync(cancellationToken);
+    }
+
     public Task<Guid?> FindUserIdAsync(Guid memberId, CancellationToken cancellationToken) =>
         CurrentMembers().Where(member => member.Id == memberId)
             .Select(member => member.UserId)
@@ -49,6 +62,7 @@ internal sealed class MemberReader(ApplicationDbContext context, ITenantContext 
         return from member in members.OrderBy(member => member.UserId)
                join user in context.Users.AsNoTracking() on member.UserId equals user.Id
                select new MemberRow(member.TenantId, user.Id, member.Status,
-                   user.Status, user.DisplayName);
+                   user.Status, user.DisplayName,
+                   member.Status == MemberStatus.Active || member.Status == MemberStatus.Inactive ? member.PeriodId : null);
     }
 }
