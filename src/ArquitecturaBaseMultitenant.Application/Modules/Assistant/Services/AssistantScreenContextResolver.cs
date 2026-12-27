@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
@@ -93,7 +94,8 @@ internal sealed class AssistantScreenContextResolver(
 
         var memberSubjects = AssistantTurnToolBuilder.MemberSubjectsOf(data.Value);
         var labels = AssistantTurnToolBuilder.LabelsOf(data.Value);
-        var recordData = JsonSerializer.SerializeToElement(data.Value, data.Value.GetType(), AssistantTurnJson.Options);
+        var recordData = JsonSerializer.SerializeToNode(data.Value, data.Value.GetType(), AssistantTurnJson.Options);
+        DropEmptyItemFields(recordData);
         var payload = new ScreenContextPayload(
             entry.Screen.Key,
             screenName,
@@ -113,6 +115,20 @@ internal sealed class AssistantScreenContextResolver(
 
         // El identificador tal como se leyó: con él la IA pide el detalle de ese registro y no tiene que buscarlo por el nombre.
         string? Sent(string? parameter) => parameter is null ? null : arguments.Value.GetProperty(parameter).ToString();
+    }
+
+    /// <summary>
+    /// Saca los campos vacíos de cada elemento de una lista: en un formulario largo, los de cada pregunta se repetían en cada llamada al
+    /// modelo. Los del propio registro quedan, porque «sin dato» también contesta.
+    /// </summary>
+    private static void DropEmptyItemFields(JsonNode? node, bool isItem = false)
+    {
+        if (node is JsonArray items)
+            foreach (var item in items) DropEmptyItemFields(item, isItem: true);
+        if (node is not JsonObject fields) return;
+        foreach (var (name, value) in fields.ToArray())
+            if (value is not null) DropEmptyItemFields(value, isItem);
+            else if (isItem) fields.Remove(name);
     }
 
     private static AssistantScreenContextResolution ScreenOnly(string screenKey, string screenName,
@@ -222,5 +238,5 @@ internal sealed class AssistantScreenContextResolver(
         IReadOnlyList<string>? HelpTopics,
         ScreenContextRecordPayload? Record);
 
-    private sealed record ScreenContextRecordPayload(string Status, string? Type, string? Id, string? ParentId, JsonElement? Data, string? Message);
+    private sealed record ScreenContextRecordPayload(string Status, string? Type, string? Id, string? ParentId, JsonNode? Data, string? Message);
 }

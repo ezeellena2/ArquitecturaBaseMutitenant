@@ -198,6 +198,30 @@ public sealed class AssistantContextTests
     }
 
     /// <summary>
+    /// Los campos vacíos de cada pregunta no viajan: en un formulario largo se repetían en cada llamada al modelo. Los del propio
+    /// formulario quedan, porque «sin dato» también contesta: acá, que no está desactivado.
+    /// </summary>
+    [Fact]
+    public async Task The_questions_of_a_preloaded_form_leave_their_empty_fields_out()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business",
+            configure: builder => builder.UseSetting("Assistant:Context:WritesEnabled", "true"));
+        session.Provider.Release();
+        await EnableFeatureAsync(session.Host.Services, session.TenantId!.Value, "forms");
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(session.Factory, session.TenantId.Value,
+            session.Account.UserId, "Remito", "REM", 0, new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc));
+
+        using var payload = JsonDocument.Parse(await AskFromAsync(session, session.Client,
+            new { screen = "business.forms.detail", record = new { type = "form", id = formId.ToString("D") } }));
+
+        var form = payload.RootElement.GetProperty("record").GetProperty("data").GetProperty("data");
+        var question = Assert.Single(form.GetProperty("questions").EnumerateArray());
+        Assert.Equal("Nombre", question.GetProperty("label").GetString());
+        Assert.DoesNotContain(question.EnumerateObject(), field => field.Value.ValueKind == JsonValueKind.Null);
+        Assert.Equal(JsonValueKind.Null, form.GetProperty("deactivatedAtUtc").ValueKind);
+    }
+
+    /// <summary>
     /// A la IA se le explica qué quieren decir «hay un filtro» y «hay cambios sin guardar» solo si preguntan desde una pantalla: la
     /// consulta siguiente, sin pantalla, ya no lleva esa explicación.
     /// </summary>
