@@ -92,14 +92,14 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
 | `whatsapp.transcribe-chat-audios` | `whatsapptranscription`, turno por organización | 5 min | los audios pendientes de una organización, de a 3 (`KAN-706`) |
-| `whatsapp.prepare-form-document` | `whatsappassistant` | 60 s | un documento que llega por el chat para un formulario |
+| `whatsapp.prepare-form-document` | `whatsappassistant` | 5 min | un documento que llega por el chat para un formulario |
 | `forms.resume-activation` | `forms` | 60 s | siguiente página al reactivar Formularios |
 | `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
 | `forms.execute-action` | `forms`, turno por organización | 5 min (`KAN-701`) | las acciones pendientes de una organización, de a 10 o 30 s, con su consulta en duda y su aviso de trabada (`KAN-700`) |
 | `forms.reconcile-action` | `forms` | 60 s | solo el sobre de la versión anterior: la consulta en duda va en el turno |
 | `forms.notify-stalled-action` | `forms` | 60 s | solo el sobre de la versión anterior: el aviso de trabada va en el turno |
-| `forms.read-document` | `forms` | 2 min | un documento para leer con IA |
-| `forms.extract-document` | `forms` | 2 min | extraer los datos de un documento leído |
+| `forms.read-document` | `forms` | 5 min | un documento para leer con IA |
+| `forms.extract-document` | `forms` | 5 min | extraer los datos de un documento leído |
 | `forms.auto-load-document` | `forms` | 60 s | la propuesta de la lectura inicial de un documento |
 | `forms.prepare-published-document-rereads` | `forms` | 60 s | publicar una versión que cambia la lectura de documentos |
 | `assistant.execute-turn` | `assistant` | 15 min 30 s: la duración máxima que se puede elegir para un turno, más dos cierres | cada mensaje al Asistente |

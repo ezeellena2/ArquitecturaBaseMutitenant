@@ -1,6 +1,6 @@
 # Hangfire · Trabajos programados
 
-**¿Qué tenía que ejecutarse a esa hora?** Hangfire mantiene el calendario de la aplicación. Por ejemplo, revisa invitaciones vencidas y limpia documentos descartados. Para seguir la entrega de un mensaje, consultá [RabbitMQ](rabbitmq.md).
+**¿Qué tenía que ejecutarse a esa hora?** Hangfire mantiene el calendario de la aplicación. Por ejemplo, borra las invitaciones cerradas hace más de 30 días y limpia documentos descartados. Para seguir la entrega de un mensaje, consultá [RabbitMQ](rabbitmq.md).
 
 ## 1. Del calendario a la ejecución
 

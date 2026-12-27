@@ -26,7 +26,7 @@ En la tabla, «protegida» implica consulta con motivo, sin cambios ni ejecució
 | 3 · `identity.retention` | Protegida diaria. Los plazos de identidad siguen separados en D21. |
 | 4 · `invitations.expiry` | Fuera del calendario desde el 26/12/2026: cada vencimiento queda en la auditoría en su fecha, también en organizaciones cerradas. La validez del enlace es independiente. |
 | 5 · `invitations.retention` | Limpieza diaria protegida independiente del 4. Señalar la protección por auditoría pendiente y respetar el plazo desde el vencimiento cuando corresponda. |
-| 6 · `notifications.read-cleanup` | Protegida. Distinguir el cambio previsto de horaria a diaria. Solo marcas leídas hace más de 90 días. El aviso puede volver a figurar pendiente. |
+| 6 · `notifications.read-cleanup` | Protegida, diaria 03:25 UTC. Solo marcas leídas hace más de 90 días. El aviso puede volver a figurar pendiente. |
 | 7 · `rate-limit.counter-cleanup` | Flexible. Advertir acumulación de contadores vencidos al apagar. Se mantienen las cuotas. |
 | 8 · `idempotency.cleanup` | Flexible, con pausa de hasta siete días en vez de apagado (26/12). La pausa mantiene la protección contra duplicados. Advertir que los vínculos durables pueden reconocer pedidos antiguos. Mostrar cuántas respuestas y vínculos vencidos se acumulan y desde cuándo. |
 | 9 · `files.safety-net` | Flexible, diaria desde el 26/12/2026: revisa las cargas sin confirmar y vuelve a pedir los borrados que quedaron. Advertir espacio ocupado por huérfanos. Continúa el borrado de liberados. |
