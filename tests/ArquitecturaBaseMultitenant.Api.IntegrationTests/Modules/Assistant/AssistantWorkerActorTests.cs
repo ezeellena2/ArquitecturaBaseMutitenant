@@ -215,7 +215,7 @@ public sealed class AssistantWorkerActorTests
         Assert.Equal(2, session.Provider.Calls);
         var data = Assert.Single(session.Provider.ToolResults);
         using var parsed = JsonDocument.Parse(data);
-        var kinds = parsed.RootElement.GetProperty("pending").EnumerateArray()
+        var kinds = parsed.RootElement.GetProperty("data").GetProperty("pending").EnumerateArray()
             .Where(entry => entry.GetProperty("area").GetString() == "whatsapp")
             .Select(entry => entry.GetProperty("kind").GetString())
             .Order(StringComparer.Ordinal)

@@ -106,12 +106,12 @@ public sealed class AssistantToolsExecutionTests(ApiFactory factory)
         Assert.True(owners.IsSuccess, owners.IsFailure ? owners.Error.Code : "");
         Assert.Single(Assert.IsType<AssistantPeopleQuickDataResponse>(owners.Value.Result.Data).People);
         var found = await tools["org_find_person"].ExecuteAsync(Args(new { search = "alvarez", page = 1, pageSize = 20 }), AssistantTestData.Ct);
-        Assert.Equal("Álvarez fixture", Assert.IsType<AssistantPeopleQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(found.Value).Data).People.Single().DisplayName);
+        Assert.Equal("Álvarez fixture", Projection(found.Value).GetProperty("items").EnumerateArray().Single().GetProperty("displayName").GetString());
         var expired = await tools["org_invitations"].ExecuteAsync(Args(new { status = "Expired", page = 1, pageSize = 20 }), AssistantTestData.Ct);
-        Assert.Single(Assert.IsType<AssistantInvitationsQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(expired.Value).Data).Invitations);
+        Assert.Single(Projection(expired.Value).GetProperty("items").EnumerateArray());
         var future = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(1);
         var emptyRange = await tools["org_audit"].ExecuteAsync(Args(new { fromUtc = future, toUtc = future.AddDays(1) }), AssistantTestData.Ct);
-        Assert.Empty(Assert.IsType<AssistantAuditQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(emptyRange.Value).Data).Changes);
+        Assert.Empty(Projection(emptyRange.Value).GetProperty("items").EnumerateArray());
         var foreignRole = await tools["org_role_members"].ExecuteAsync(Args(new { roleId = otherRole, page = 1, pageSize = 20 }), AssistantTestData.Ct);
         Assert.Equal(RoleErrors.NotFound.Code, foreignRole.Error.Code);
         var companyMembers = await tools["org_company_members"].ExecuteAsync(Args(new { companyId = company, page = 1, pageSize = 20 }), AssistantTestData.Ct);
@@ -208,7 +208,7 @@ public sealed class AssistantToolsExecutionTests(ApiFactory factory)
         var future = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(1);
         var security = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "platform_security");
         var emptyRange = await security.ExecuteAsync(Args(new { fromUtc = future, toUtc = future.AddDays(1) }), AssistantTestData.Ct);
-        Assert.Empty(Assert.IsType<AssistantSecurityQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(emptyRange.Value).Data).Events);
+        Assert.Empty(Projection(emptyRange.Value).GetProperty("items").EnumerateArray());
         var tool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "platform_accounts");
         Assert.True(await tool.IsAvailableAsync(AssistantTestData.Ct));
         legal.Pending = true;
@@ -219,6 +219,8 @@ public sealed class AssistantToolsExecutionTests(ApiFactory factory)
     }
 
     private static JsonElement Args<T>(T value) => JsonSerializer.SerializeToElement(value);
+    private static JsonElement Projection(AssistantToolData data) =>
+        JsonSerializer.SerializeToElement(Assert.IsType<AssistantCapabilityProjectionToolData>(data).Data, JsonSerializerOptions.Web);
     private sealed class Actor(Guid id, Access access) : ICurrentUser
     {
         public Guid? UserId => id;
