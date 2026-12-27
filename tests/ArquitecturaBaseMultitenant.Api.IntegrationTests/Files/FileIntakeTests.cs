@@ -359,6 +359,31 @@ public sealed class FileIntakeTests : IDisposable
         Assert.InRange(pixel.Blue, (byte)96, (byte)102);
     }
 
+    // Un navegador muestra los colores tal cual si el gamma que anota el PNG anda cerca de 2,2, y si no, los convierte.
+    [Theory]
+    [InlineData(45_455, 20)]
+    [InlineData(45_000, 20)]
+    [InlineData(55_556, 26)]
+    public async Task A_png_that_only_declares_its_gamma_keeps_the_colors_a_browser_shows(int gamma, byte expected)
+    {
+        var store = Store();
+        var intake = Intake(store, Guid.CreateVersion7());
+        var declared = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(declared, gamma);
+        var row = new byte[1 + 16 * 3];
+        row.AsSpan(1).Fill(20);
+        var png = PngTestFactory.Create(16, 16, bitDepth: 8, colorType: 2, interlaced: false, pixels =>
+        {
+            for (var y = 0; y < 16; y++) pixels.Write(row);
+        }, ("gAMA", declared));
+
+        using var input = new MemoryStream(png);
+        var result = await intake.IntakeAsync(SanitizedUse, input, new DeclaredFile("oscuro.png", FileMediaTypes.Png), 1024 * 1024, Ct);
+        var file = Assert.IsType<VerifiedFile>(result.File);
+        using var bitmap = DecodeUnpremul(await ReadStoredBytesAsync(store, file.StorageKey));
+        Assert.Equal(new SKColor(expected, expected, expected), bitmap.GetPixel(8, 8));
+    }
+
     [Fact]
     public async Task Sanitizing_can_optionally_downscale_within_bounds_without_upscaling()
     {

@@ -147,13 +147,21 @@ internal static class FileImageSanitizer
     // Así tampoco se guarda lo que alguien borró con goma, que sigue escondido ahí abajo.
     private static bool Decode(SKCodec codec, SKBitmap target)
     {
+        var space = ShowsColorsAsTheyAre(codec) ? codec.Info.ColorSpace : target.ColorSpace;
         if (target.AlphaType == SKAlphaType.Opaque)
-            return codec.GetPixels(target.Info, target.GetPixels()) == SKCodecResult.Success;
+            return codec.GetPixels(target.Info.WithColorSpace(space), target.GetPixels()) == SKCodecResult.Success;
 
         using var raw = new SKPixmap(target.Info.WithAlphaType(SKAlphaType.Unpremul), target.GetPixels(), target.RowBytes);
-        return codec.GetPixels(raw.Info, raw.GetPixels()) == SKCodecResult.Success
+        return codec.GetPixels(raw.Info.WithColorSpace(space), raw.GetPixels()) == SKCodecResult.Success
             && raw.ReadPixels(target.Info, target.GetPixels(), target.RowBytes);
     }
+
+    // Un PNG puede anotar solo su gamma. Si anda cerca de 2,2, los navegadores muestran los colores tal cual, y convertirlos oscurecería los
+    // tonos bajos: un gris 20 pasaría a 12.
+    private static bool ShowsColorsAsTheyAre(SKCodec codec) =>
+        codec.EncodedFormat == SKEncodedImageFormat.Png && codec.Info.ColorSpace is { } space
+        && space.GetNumericalTransferFunction(out var curve) && curve is { A: 1, B: 0, C: 0, D: 0, E: 0, F: 0 }
+        && Math.Abs(curve.G - 2.2f) <= 0.1f && space.ToColorSpaceXyz(out var gamut) && gamut.Equals(SKColorSpaceXyz.Srgb);
 
     private static SKBitmap Transform(
         SKBitmap source,
