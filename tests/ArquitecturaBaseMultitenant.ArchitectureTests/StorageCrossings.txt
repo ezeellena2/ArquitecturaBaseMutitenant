@@ -12,6 +12,8 @@ clave foránea | tenant.WhatsAppChats -> identity.WhatsAppChannels | numero
 
 # Consultas: el tipo de Infrastructure que las arma y la tabla que le queda en la otra base.
 consulta | AssistantAccountDeletionCleanupRepository -> platform.AssistantPlatformKeyDailyQuotas | baja-de-cuenta
+consulta | AssistantBudgetBacklogReader -> platform.AssistantBudgetAlerts | paneles
+consulta | AssistantBudgetBacklogReader -> platform.AssistantBudgetMonths | paneles
 consulta | AssistantUsageReader -> platform.AssistantBudgetMonths | gasto-total
 consulta | AssistantUsageReader -> platform.AssistantFinancialCalls | gasto-total
 consulta | AssistantUsageReader -> platform.AssistantFinancialOperations | gasto-total
@@ -56,6 +58,8 @@ consulta | WhatsAppFormDocumentReader -> identity.WhatsAppChannels | numero
 función | engagement.whatsapp_link_cutoffs -> engagement.WhatsAppConversationLinks | copia-personal
 función | engagement.whatsapp_link_cutoffs -> platform.WhatsAppPlatformSettings | copia-personal
 función | messaging.read_stuck_work -> platform.PlatformStoredFiles | paneles
+función | messaging.read_stuck_work -> platform.TenantFeatures | paneles
+función | messaging.read_stuck_work -> platform.Tenants | paneles
 función | tenant.read_stuck_broadcasts -> platform.TenantFeatures | paneles
 función | tenant.read_stuck_broadcasts -> platform.Tenants | paneles
 función | tenant.read_stuck_files -> platform.PlatformStoredFiles | paneles

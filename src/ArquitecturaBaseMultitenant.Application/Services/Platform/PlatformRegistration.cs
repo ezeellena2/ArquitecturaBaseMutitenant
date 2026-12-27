@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -45,6 +46,8 @@ internal static class PlatformRegistration
         services.AddScoped<IScheduledJobRunService, ScheduledJobRunService>();
         services.AddScoped<IPlatformAuditService, PlatformAuditService>();
         services.AddScoped<IPlatformScheduledJobService, PlatformScheduledJobService>();
+        services.AddScoped<IWorkSummaryReader, WorkSummaryBuilder>();
+        services.AddScoped<IPlatformStuckWorkService, PlatformStuckWorkService>();
         services.AddScoped<IPlatformLegalService, PlatformLegalService>();
         services.AddScoped<PlatformOperatorGuard>();
         services.AddScoped<PlatformAccessNotifier>();

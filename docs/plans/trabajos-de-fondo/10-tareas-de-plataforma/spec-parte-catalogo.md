@@ -51,6 +51,8 @@ Por defecto, los pedidos de su cola. Cuatro leen además lo suyo, y con algo par
 | `whatsapp.broadcasts` | Difusiones en pausa, que siempre las pausa el sistema, y a cuántas personas les falta. Deja afuera las de una organización suspendida o con WhatsApp apagado: esperan a propósito y la organización no puede verlas | Esas personas no la recibieron, y no sigue sola | La organización la ve Pausada en WhatsApp › Difusiones, con el motivo y el botón |
 | `assistant.budget` | Avisos del mes sin encolar ni vencer. Deja afuera los de una organización suspendida o con el Asistente apagado | El Asistente sigue andando. Nadie se enteró del aviso | Si la IA la paga la organización, que alguien suyo verifique su correo. Si la paga Plataforma, cargar el correo de soporte en Configuración |
 
+Si una función tiene tanto pedidos en la cola como pendientes propios, muestra la cantidad, el desglose y la antigüedad de sus pendientes propios con el estado más grave de ambas fuentes. El detalle técnico conserva los pedidos por separado. Así, un aviso para procesar varios archivos no suma otro archivo. Si solo hay problemas en la cola, la unidad es «pedido». Los avisos del tope de IA no guardan cuándo se generaron. Su antigüedad llega sin dato, aunque se conozca el mes.
+
 ### Con qué se da por resuelto cada mensaje
 
 | Mensajes | Se resuelve con |

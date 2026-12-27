@@ -2,7 +2,6 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Platform;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.OpenApi;
@@ -91,7 +90,6 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
 
     private static void DescribeJobs(OpenApiDocument document)
     {
-        var pending = E(501, ContractErrors.NotImplementedCode);
         var missing = E(404, ScheduledJobErrors.NotFoundCode);
         Describe(document, "/api/platform/scheduled-jobs", HttpMethod.Get,
             "Horarios instalados, última corrida y próxima ejecución. Requiere platform.jobs.read.", [], true);
@@ -101,9 +99,9 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
             "Historial de a diez corridas, filtrado por trabajo, número y atención. Continuá con nextCursor.",
             [E(400, "Validation.Failed"), missing], true);
         Describe(document, "/api/platform/stuck-work", HttpMethod.Get,
-            "Demoras y fallas por función, sin identificar organizaciones ni personas.", [pending], true);
+            "Demoras y fallas por función, sin identificar organizaciones ni personas.", [], true);
         Describe(document, "/api/platform/stuck-work/technical", HttpMethod.Get,
-            "Escuchas de esta copia y mensajes con problemas por contrato.", [pending], true);
+            "Escuchas de esta copia y mensajes con problemas por contrato.", [], true);
     }
 
     private static void DescribeReads(OpenApiDocument document)

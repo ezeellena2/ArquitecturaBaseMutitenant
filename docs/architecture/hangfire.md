@@ -2,6 +2,8 @@
 
 **¿Qué tenía que ejecutarse a esa hora?** Hangfire mantiene el calendario de la aplicación. Por ejemplo, borra las invitaciones cerradas hace más de 30 días y limpia documentos descartados. Para seguir la entrega de un mensaje, consultá [RabbitMQ](rabbitmq.md).
 
+Para consultar la última corrida, su resultado y lo que quedó pendiente, empezá por [Trabajos de Plataforma](../features/plataforma-trabajos.md). Con el número de la corrida podés buscar sus registros en el servidor.
+
 ## 1. Del calendario a la ejecución
 
 **Cómo corre un trabajo por reloj:**

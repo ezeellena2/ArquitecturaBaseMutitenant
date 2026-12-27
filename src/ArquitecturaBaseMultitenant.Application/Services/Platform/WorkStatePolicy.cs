@@ -10,6 +10,15 @@ internal static class WorkStatePolicy
     private static readonly TimeSpan LongRunning = TimeSpan.FromHours(1);
     private static readonly TimeSpan Late = TimeSpan.FromMinutes(10);
 
+    public static WorkState Dispatch(string kind) => kind switch
+    {
+        "unpublished" or "unclaimed" or "interrupted" => WorkState.Late,
+        "unreadable" or "exhausted" => WorkState.Failed,
+        "uncertain" => WorkState.Review,
+        "retrying" => WorkState.Retrying,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
     public static int Severity(WorkState state) => state switch
     {
         WorkState.Review => 10,

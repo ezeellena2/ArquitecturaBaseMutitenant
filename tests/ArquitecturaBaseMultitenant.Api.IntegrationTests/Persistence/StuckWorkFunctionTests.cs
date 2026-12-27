@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -8,6 +11,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
@@ -272,6 +276,13 @@ public sealed class StuckWorkFunctionTests
             FROM tenant."WhatsAppBroadcasts" CROSS JOIN (VALUES (1,'Pending'),(2,'Queued'),(3,'Sent')) AS people(n,state)
             WHERE "TenantId"={tenant};
             SET session_replication_role=origin;
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('panel');
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,tenant_id,inserted_at)
+            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,'whatsapp.trigger-broadcast',1,'whatsapp',
+                convert_to(jsonb_build_object('BroadcastId',"Id")::text,'UTF8'),"TenantId",{Now.AddMinutes(-3)}
+            FROM tenant."WhatsAppBroadcasts" WHERE "TenantId"={tenant} AND "PausedAtUtc"={Now.AddHours(-4)};
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,inserted_at)
+            VALUES (gen_random_uuid(),'panel',gen_random_uuid(),1,'whatsapp.recheck-broadcasts',1,'whatsapp','global',{Now.AddMinutes(-3)});
             """, Ct);
         await using var runtime = await RuntimeRoleConnection.OpenAsync(app.RuntimeConnectionString, null, Ct);
         var paused = new Totals(1, 1, 2, Now.AddHours(-4), 1);
@@ -297,6 +308,18 @@ public sealed class StuckWorkFunctionTests
 
         async Task AssertMatchesModuleAsync()
         {
+            await using var scope = app.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            var installed = services.GetRequiredService<IFeatureCatalog>().All.Single(item => item.Key == "whatsapp");
+            var expected = await db.Tenants.AsNoTracking()
+                .Where(row => row.Id == tenant && row.Status == TenantStatus.Active)
+                .WithModule(db, installed, Now).AnyAsync(Ct);
+            var window = new StuckWorkWindow(Now, Now.AddDays(-30), 1000, Now.AddMinutes(-2),
+                Now.AddMinutes(-5), Now.AddMinutes(-2), Now.AddHours(-1), Now.AddMinutes(-10), Now.AddDays(-1));
+            var work = await services.GetRequiredService<IStuckWorkReader>().ReadAsync(window, Ct);
+            Assert.Equal(expected, work.Messages.Any(row => row.Contract == "whatsapp.trigger-broadcast"));
+            Assert.Single(work.Messages, row => row.Contract == "whatsapp.recheck-broadcasts");
+
             foreach (var enabled in new[] { false, true })
             {
                 var module = new FeatureDefinition("whatsapp", FeatureScope.Both, enabled);

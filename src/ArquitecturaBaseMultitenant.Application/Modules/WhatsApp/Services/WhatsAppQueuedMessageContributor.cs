@@ -16,7 +16,7 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
     [
         new("whatsapp.chats", true, WhatsAppTexts.ResourceManager),
         new("whatsapp.assistant", true, WhatsAppTexts.ResourceManager),
-        new("whatsapp.broadcasts", true, WhatsAppTexts.ResourceManager),
+        new("whatsapp.broadcasts", true, WhatsAppTexts.ResourceManager, RequiredFeature: WhatsAppFeature.Key),
         new("whatsapp.templates", false, WhatsAppTexts.ResourceManager),
         new("whatsapp.forms", true, WhatsAppTexts.ResourceManager),
     ];

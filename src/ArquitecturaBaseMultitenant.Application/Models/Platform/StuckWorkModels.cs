@@ -6,7 +6,8 @@ public sealed record StuckWorkResponse(DateTime ObservedAtUtc, int Attention, in
 
 public sealed record WorkFunctionResponse(string Key, string Name, string Includes, string Measurement,
     WorkState State, bool NeedsAttention, bool Noticed, DateTime? SinceUtc, int Items, string Unit, bool LimitReached, int? Organizations, int? People,
-    string Meanwhile, string NextStep, IReadOnlyList<WorkBreakdownResponse> Breakdown, IReadOnlyList<WorkJobResponse> Jobs);
+    string Meanwhile, string NextStep, IReadOnlyList<WorkBreakdownResponse> Breakdown, IReadOnlyList<WorkJobResponse> Jobs,
+    bool PeopleLimitReached, bool OrganizationsLimitReached);
 
 public sealed record WorkBreakdownResponse(WorkState State, int Items, bool LimitReached, DateTime? SinceUtc);
 

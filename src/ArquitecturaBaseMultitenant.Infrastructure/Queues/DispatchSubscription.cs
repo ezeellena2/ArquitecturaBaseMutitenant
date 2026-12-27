@@ -105,10 +105,10 @@ internal sealed class DispatchSubscription(ConnectionFactory factory, DispatchMe
         {
             if (queue == QueuesRegistration.WorkQueueName) await SubscribeWorkAsync(intake, consumer, ct);
             await intake.BasicConsumeAsync("dispatch." + queue, false, consumer, ct);
-            health?.Subscribed();
+            health?.Subscribed(queue);
             subscribed();
             try { await ending.Ended.WaitAsync(ct); }
-            finally { health?.Disconnected(); }
+            finally { health?.Disconnected(queue); }
         }
         finally
         {

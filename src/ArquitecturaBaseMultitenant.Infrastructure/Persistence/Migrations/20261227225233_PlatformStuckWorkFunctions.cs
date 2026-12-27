@@ -79,6 +79,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 "            coalesce(catalog->e.contract->>'function','other') AS function_key " +
                 "        FROM candidates c JOIN dispatch.dispatch_events e ON e.event_id=c.event_id " +
                 "        WHERE c.problem IS NOT NULL " +
+                "        AND (e.tenant_id IS NULL OR catalog->e.contract->>'feature' IS NULL OR EXISTS ( " +
+                "            SELECT FROM platform.\"Tenants\" t WHERE t.\"Id\"=e.tenant_id AND t.\"Status\"='Active' " +
+                "            AND (EXISTS (SELECT FROM platform.\"TenantFeatures\" f " +
+                "                WHERE f.\"TenantId\"=t.\"Id\" AND f.\"FeatureKey\"=catalog->e.contract->>'feature' AND f.\"Enabled\" " +
+                "                AND (f.\"ExpiresAtUtc\" IS NULL OR f.\"ExpiresAtUtc\">now_utc)) " +
+                "                OR ((catalog->e.contract->>'defaultEnabled')::boolean AND NOT EXISTS ( " +
+                "                    SELECT FROM platform.\"TenantFeatures\" any_grant " +
+                "                    WHERE any_grant.\"TenantId\"=t.\"Id\" AND any_grant.\"FeatureKey\"=catalog->e.contract->>'feature'))) " +
+                "        )) " +
                 "        AND NOT EXISTS ( " +
                 "            SELECT FROM dispatch.dispatch_effects newer " +
                 "            WHERE newer.origin=e.origin AND newer.effect_key=e.effect_key AND newer.revision>e.revision " +

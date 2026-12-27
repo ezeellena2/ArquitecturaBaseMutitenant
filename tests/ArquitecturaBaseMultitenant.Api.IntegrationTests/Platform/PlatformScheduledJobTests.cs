@@ -57,6 +57,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         Assert.Equal(1, partial.LastRun.FailedScopes);
         Assert.Equal(1000L, partial.LastRun.Affected);
         Assert.True(partial.LastRun.LimitReached);
+        Assert.False(partial.LastRun.FailedScopesLimitReached);
         Assert.NotEmpty(partial.LastRun.Unit!);
         Assert.NotEmpty(partial.LastRun.ReasonText!);
         Assert.NotEmpty(partial.NextStep);
@@ -69,6 +70,14 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         var history = await HistoryAsync(client, $"jobId={Cleanup}&number={number}&attention=true");
         Assert.Equal(number, Assert.Single(history.Items).Number);
         Assert.Empty((await HistoryAsync(client, $"jobId={Files}&number={number}")).Items);
+
+        var next = await RecordAsync(factory, Cleanup, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
+            FailedScopes: 1001, Affected: 0));
+        var item = Assert.Single((await HistoryAsync(client, $"jobId={Cleanup}&number={next}")).Items);
+        Assert.Equal(0L, item.Affected);
+        Assert.False(item.LimitReached);
+        Assert.Equal(1000, item.FailedScopes);
+        Assert.True(item.FailedScopesLimitReached);
     }
 
     [Fact]

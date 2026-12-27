@@ -201276,38 +201276,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "description": "Internal Server Error; General.Unexpected",
             "content": {
@@ -201389,13 +201357,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
           {
             "status": 401,
             "code": "Http.Unauthorized",
@@ -201518,38 +201479,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "description": "Internal Server Error; General.Unexpected",
             "content": {
@@ -201631,13 +201560,6 @@
           }
         ],
         "x-error-codes": [
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
           {
             "status": 401,
             "code": "Http.Unauthorized",
@@ -249886,7 +249808,8 @@
           "number",
           "outcome",
           "hasPendingWork",
-          "limitReached"
+          "limitReached",
+          "failedScopesLimitReached"
         ],
         "type": "object",
         "properties": {
@@ -249951,6 +249874,9 @@
             "type": "boolean"
           },
           "limitReached": {
+            "type": "boolean"
+          },
+          "failedScopesLimitReached": {
             "type": "boolean"
           }
         },
@@ -258679,7 +258605,8 @@
           "number",
           "outcome",
           "hasPendingWork",
-          "limitReached"
+          "limitReached",
+          "failedScopesLimitReached"
         ],
         "type": "object",
         "properties": {
@@ -258753,6 +258680,9 @@
             "type": "boolean"
           },
           "limitReached": {
+            "type": "boolean"
+          },
+          "failedScopesLimitReached": {
             "type": "boolean"
           }
         }
@@ -265407,7 +265337,9 @@
           "meanwhile",
           "nextStep",
           "breakdown",
-          "jobs"
+          "jobs",
+          "peopleLimitReached",
+          "organizationsLimitReached"
         ],
         "type": "object",
         "properties": {
@@ -265480,6 +265412,12 @@
             "items": {
               "$ref": "#/components/schemas/WorkJobResponse"
             }
+          },
+          "peopleLimitReached": {
+            "type": "boolean"
+          },
+          "organizationsLimitReached": {
+            "type": "boolean"
           }
         }
       },

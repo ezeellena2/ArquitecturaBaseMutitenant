@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// <summary>Combina el catálogo instalado con el calendario y las corridas. Las tres lecturas usan la misma política.</summary>
 internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader calendar, IScheduledJobRunReader runs,
     IRequestValidator validator, TimeProvider clock, ILogger<PlatformScheduledJobService> logger,
-    IWorkSummaryReader? summary = null) : IPlatformScheduledJobService
+    IWorkSummaryReader summary) : IPlatformScheduledJobService
 {
     public Task<Result<ScheduledJobsResponse>> ListAsync(CancellationToken ct) =>
         OperationLog.RunAsync<ScheduledJobsResponse>(logger, clock, "ListScheduledJobs", async () =>
@@ -27,7 +27,7 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
             var job = calendar.Installed.SingleOrDefault(item => item.Id == id);
             if (job is null) return ScheduledJobErrors.NotFound;
             var row = (await ReadAsync([job], ct)).Jobs.Single();
-            var work = summary is null ? null : (await summary.ReadAsync(ct)).Functions
+            var work = (await summary.ReadAsync(ct)).Functions
                 .SingleOrDefault(function => function.Key == row.Function.Key);
             return new ScheduledJobDetailResponse(row.Id, row.Name, row.Function, row.Schedule, row.State, row.NeedsAttention,
                 row.Meanwhile, row.NextStep, row.LastRun, row.LastExecutionAtUtc, row.LastCompletedAtUtc, row.FailuresLast30Days,
@@ -52,7 +52,7 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
                 var row = Execution(job, run, filter.LockedIds.Contains(run.JobId, StringComparer.Ordinal));
                 return new ScheduledJobRunResponse(job.Id, Text(job, "Name"), run.Origin, row.Number, row.StartedAtUtc,
                     row.FinishedAtUtc, row.Outcome, row.Reason, row.ReasonText, row.FailedScopes, row.Affected, row.Unit,
-                    row.HasPendingWork, row.LimitReached);
+                    row.HasPendingWork, row.LimitReached, row.FailedScopesLimitReached);
             });
             return new CursorResult<ScheduledJobRunResponse>([.. items], page.NextCursor, page.HasMore);
         });
@@ -103,7 +103,7 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
         return new JobExecutionResponse(run.Number, run.StartedAtUtc, run.FinishedAtUtc, outcome, reason, explanation,
             run.FailedScopes is { } failed ? Math.Min(failed, WorkStatePolicy.Limit) : null,
             run.Affected is { } affected ? Math.Min(affected, WorkStatePolicy.Limit) : null, unit, run.HasPendingWork,
-            run.Affected > WorkStatePolicy.Limit || run.FailedScopes > WorkStatePolicy.Limit);
+            run.Affected > WorkStatePolicy.Limit, run.FailedScopes > WorkStatePolicy.Limit);
     }
 
     private static string Text(ScheduledJobDefinitionRow job, string field) =>

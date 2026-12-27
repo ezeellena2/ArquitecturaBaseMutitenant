@@ -107,4 +107,8 @@
   <data name="Jobs.NextStep.Keys" xml:space="preserve"><value>Avisale a quien mantiene el servicio para que revise las claves de esta copia.</value></data>
   <data name="Jobs.NextStep.Review" xml:space="preserve"><value>Pasale el número de corrida a quien mantiene el servicio para que la revise.</value></data>
   <data name="Jobs.NextStep.None" xml:space="preserve"><value>No tenés que hacer nada.</value></data>
+  <data name="StuckWork.UnitOne" xml:space="preserve"><value>pedido</value></data>
+  <data name="StuckWork.Unit" xml:space="preserve"><value>pedidos</value></data>
+  <data name="StuckWork.Meanwhile" xml:space="preserve"><value>No encontramos demoras en lo que revisamos.</value></data>
+  <data name="StuckWork.NextStep" xml:space="preserve"><value>Por ahora no tenés que hacer nada.</value></data>
 </root>

@@ -2,9 +2,9 @@ using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,21 +16,19 @@ namespace ArquitecturaBaseMultitenant.Api.Controllers.Platform;
 [Tags("Trabajos de Plataforma")]
 [Access(Access.Platform)]
 [HasPlatformPermission(PlatformPermissions.Jobs.Read)]
-public sealed class PlatformStuckWorkController : ControllerBase
+public sealed class PlatformStuckWorkController(IPlatformStuckWorkService service) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<StuckWorkResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult List() =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> List(CancellationToken ct) =>
+        (await service.ListAsync(ct)).ToActionResult(this);
 
     [HttpGet("technical")]
     [ProducesResponseType<TechnicalWorkResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Technical() =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Technical(CancellationToken ct) =>
+        (await service.TechnicalAsync(ct)).ToActionResult(this);
 }

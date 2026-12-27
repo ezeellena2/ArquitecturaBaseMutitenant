@@ -53,7 +53,7 @@
 - `noticed` dice si la gente nota que esa función se frene. Lo declara la función y ordena la lista.
 - `unit` viene traducida en singular para una unidad y en plural para las demás cantidades.
 - `organizations` es `null` cuando el pedido no dice de cuál es. `people`, cuando no se puede contar.
-- Las cantidades tienen tope: pasado 1.000 llegan con `limitReached` y se leen «más de 1.000».
+- Cada cantidad que pasa de 1.000 se lee «más de 1.000». `limitReached` se refiere solo a la cantidad principal del objeto (`items`, `affected` u `older`). Para personas, organizaciones y fallas se usan, respectivamente, `peopleLimitReached`, `organizationsLimitReached` y `failedScopesLimitReached`. Con 1.000 exactos el indicador es falso.
 - Un horario que no entra en «cada tanto», «cada hora» o «todos los días» llega como `custom`, con su próxima vez.
 - **En qué zona se dice la hora.** El horario del código viene en UTC y se dice en la zona de la cuenta de quien mira, sacada de la próxima vez: en otra zona puede cambiar el día. El que se guardó en la 2 se dice en la zona elegida, con su nombre, porque ahí se decidió. La última y la próxima vez, siempre en la de quien mira.
 

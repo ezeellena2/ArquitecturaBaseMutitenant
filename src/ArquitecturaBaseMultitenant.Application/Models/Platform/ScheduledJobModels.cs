@@ -36,11 +36,11 @@ public sealed record JobFunctionResponse(string Key, string Name);
 /// <summary>Una ejecución sin datos de cuentas ni de organizaciones. El motivo se traduce antes de entregarlo.</summary>
 public sealed record JobExecutionResponse(long Number, DateTime? StartedAtUtc, DateTime? FinishedAtUtc,
     WorkState Outcome, JobRunReason? Reason, string? ReasonText, int? FailedScopes, long? Affected,
-    string? Unit, bool HasPendingWork, bool LimitReached);
+    string? Unit, bool HasPendingWork, bool LimitReached, bool FailedScopesLimitReached);
 
 public sealed record ScheduledJobRunResponse(string JobId, string JobName, JobRunOrigin Origin,
     long Number, DateTime? StartedAtUtc, DateTime? FinishedAtUtc, WorkState Outcome, JobRunReason? Reason,
-    string? ReasonText, int? FailedScopes, long? Affected, string? Unit, bool HasPendingWork, bool LimitReached);
+    string? ReasonText, int? FailedScopes, long? Affected, string? Unit, bool HasPendingWork, bool LimitReached, bool FailedScopesLimitReached);
 
 public sealed record ScheduledJobsResponse(DateTime ObservedAtUtc, int Attention, int? FirstPriority, IReadOnlyList<ScheduledJobResponse> Jobs);
 

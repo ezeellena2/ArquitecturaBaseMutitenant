@@ -205,6 +205,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
         services.AddScoped<IWhatsAppBroadcastDeliveryReader, WhatsAppBroadcastDeliveryReader>();
         services.AddScoped<IWhatsAppBroadcastReader, WhatsAppBroadcastReader>();
+        services.AddScoped<IWorkBacklogReader, WhatsAppBroadcastBacklogReader>();
         services.AddScoped<WhatsAppBroadcastPacer>();
     }
 

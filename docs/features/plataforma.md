@@ -29,6 +29,7 @@ El front declara las secciones del núcleo en `src/layouts/navigation/platform.t
 | Recuperaciones | `/plataforma/recuperaciones` | `platform.recoveries.manage` |
 | Documentos legales | `/plataforma/legales`, `/plataforma/legales/nueva` | `platform.legal.manage` |
 | Auditoría | `/plataforma/auditoria` | `platform.audit.read` |
+| [Trabajos](plataforma-trabajos.md) | `/plataforma/trabajos` | `platform.jobs.read` |
 | Configuración | `/plataforma/configuracion` | `platform.settings.read` (editar: `platform.settings.manage`) |
 | Más (teléfono) | `/plataforma/mas` | sesión de Plataforma |
 | Asistente: chat, configuración y uso | `/plataforma/asistente`, `…/configuracion`, `…/uso` | [Asistente](asistente.md) |
@@ -36,8 +37,8 @@ El front declara las secciones del núcleo en `src/layouts/navigation/platform.t
 | Biblioteca de formularios | `/plataforma/formularios/*` | [Formularios](formularios.md) |
 | Avisos | `/plataforma/avisos` | sesión de Plataforma |
 
-- En la compu, **Gestión** reúne Organizaciones, Cuentas y Recuperaciones, y **Administración**, Auditoría, Documentos legales y Configuración. Un enlace sin permiso se oculta; un panel sin enlaces, también.
-- **Inicio:** si un módulo aporta un inicio para Plataforma (hoy, el Asistente con `platform.assistant.use`), `/plataforma` muestra `PlatformHomePage` con «Para resolver»: organizaciones en espera de aprobación y recuperaciones pendientes, cada grupo con su permiso. El listado pasa a `/plataforma/organizaciones`. Sin ese módulo, `/plataforma` es el listado de Organizaciones. Ver [Inicio](inicio.md).
+- En la compu, **Gestión** reúne Organizaciones, Cuentas y Recuperaciones, y **Administración**, Auditoría, Trabajos, Documentos legales y Configuración. Un enlace sin permiso se oculta; un panel sin enlaces, también.
+- **Inicio:** si un módulo aporta un inicio para Plataforma (hoy, el Asistente con `platform.assistant.use`), `/plataforma` muestra `PlatformHomePage` con «Para resolver»: trabajos que requieren atención, organizaciones en espera de aprobación y recuperaciones pendientes, cada grupo con su permiso. El listado pasa a `/plataforma/organizaciones`. Sin ese módulo, `/plataforma` es el listado de Organizaciones. Ver [Inicio](inicio.md).
 - **Teléfono:** la barra de abajo lleva Organizaciones, Cuentas y Recuperaciones, y después Más. Con inicio de un módulo pasa a Inicio, Organizaciones y Cuentas, y Recuperaciones va a Más. Más muestra la identidad del operador, Administración según sus permisos, Mi cuenta y Salir, sin perfiles.
 
 ## Partes

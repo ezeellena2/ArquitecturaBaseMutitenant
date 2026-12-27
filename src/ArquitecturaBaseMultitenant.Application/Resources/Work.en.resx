@@ -107,4 +107,8 @@
   <data name="Jobs.NextStep.Keys" xml:space="preserve"><value>Ask the service maintainer to check the keys on this instance.</value></data>
   <data name="Jobs.NextStep.Review" xml:space="preserve"><value>Give the run number to the service maintainer for review.</value></data>
   <data name="Jobs.NextStep.None" xml:space="preserve"><value>No action needed.</value></data>
+  <data name="StuckWork.UnitOne" xml:space="preserve"><value>request</value></data>
+  <data name="StuckWork.Unit" xml:space="preserve"><value>requests</value></data>
+  <data name="StuckWork.Meanwhile" xml:space="preserve"><value>We found no delays in the work we checked.</value></data>
+  <data name="StuckWork.NextStep" xml:space="preserve"><value>No action is needed for now.</value></data>
 </root>

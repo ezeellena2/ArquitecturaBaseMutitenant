@@ -25,9 +25,6 @@ public sealed class ClosedStageNo501ContractTests
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
     {
-        // Contratos provisorios de Qué está trabado, hasta B6 de Trabajos de Plataforma.
-        ["GET /api/platform/stuck-work"] = 10,
-        ["GET /api/platform/stuck-work/technical"] = 10,
         ["GET /api/organization/brand"] = 10,
         ["PUT /api/organization/brand"] = 10,
     };
