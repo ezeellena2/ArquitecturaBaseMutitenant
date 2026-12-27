@@ -927,4 +927,7 @@
   <data name="Document.ReasonVerified" xml:space="preserve"><value>Para la propuesta, usé solo los datos que pasaron las validaciones.</value></data>
   <data name="Document.ReasonAmbiguous" xml:space="preserve"><value>Había más de un formulario posible. Pregunté cuál correspondía.</value></data>
   <data name="Document.ReasonUnknown" xml:space="preserve"><value>No pude reconocer el tipo de documento. Pedí que lo indiquen.</value></data>
+  <data name="Jobs.Reason.ProcessingDisabled" xml:space="preserve"><value>El proceso de WhatsApp está apagado en esta copia.</value></data>
+  <data name="Jobs.Reason.KeyRingMismatch" xml:space="preserve"><value>Las claves de esta copia no coinciden con las que usa el servicio.</value></data>
+  <data name="Jobs.Reason.HandOverFailed" xml:space="preserve"><value>Esta copia no pudo pasar todas las cuentas pendientes a la cola.</value></data>
 </root>
