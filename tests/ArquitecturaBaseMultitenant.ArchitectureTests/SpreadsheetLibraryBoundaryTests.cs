@@ -43,7 +43,7 @@ public sealed class SpreadsheetLibraryBoundaryTests
         [
             new("ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets.TabularSpreadsheet", "ClosedXML.Excel.XLWorkbook"),
             new("ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets.SpreadsheetCellText", "ClosedXML.Excel.IXLCell"),
-            new("ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets.StreamingWorkbookWriter", OpenXmlSpreadsheetDocument),
+            new("ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets.StreamingWorkbookWriter", "DocumentFormat.OpenXml.Spreadsheet.Cell"),
             new("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormCatalogSpreadsheet", "ClosedXML.Excel.XLWorkbook"),
             new("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormRecordSpreadsheet", "DocumentFormat.OpenXml.Spreadsheet.Cell"),
             new("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormDocumentTextExtractor", "DocumentFormat.OpenXml.Wordprocessing.Paragraph"),

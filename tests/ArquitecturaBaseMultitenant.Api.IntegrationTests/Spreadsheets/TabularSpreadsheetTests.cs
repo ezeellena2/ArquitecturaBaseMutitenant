@@ -187,6 +187,7 @@ public sealed class TabularSpreadsheetTests
                 14 => "emoji 🎉 y ñáéíóú",
                 15 => string.Empty,
                 16 => "1234567890123456",
+                17 => "varias líneas" + Environment.NewLine + "según el sistema",
                 _ => $"Texto fila {index}",
             };
 
@@ -257,6 +258,28 @@ public sealed class TabularSpreadsheetTests
         Assert.Equal(229, readBack.Rows.Count);
         Assert.Equal("=SUMA(A1)", readBack.Rows[0].Cells[1].Text);
         Assert.Equal(12.25m, readBack.Rows[0].Cells[8].Number);
+    }
+
+    [Fact]
+    public async Task WriteWorkbookStreamAsync_rejects_a_header_note_and_a_text_that_does_not_fit_in_a_cell()
+    {
+        var note = await Assert.ThrowsAsync<ArgumentException>(() =>
+            TabularSpreadsheet.WriteWorkbookStreamAsync("Respuestas", [new("N°", "Obligatorio")], ToAsync([]), 200, Ct));
+        Assert.Equal("headers", note.ParamName);
+
+        // Excel admite 32.767 caracteres por celda. Pasa después de las filas que se miden, donde ya no interviene ClosedXML.
+        static IReadOnlyList<TabularCell>[] Rows(int length) =>
+            [.. Enumerable.Range(1, 210).Select(index => (TabularCell[])[new(index == 210 ? new string('x', length) : "corto")])];
+        await using (var fits = await TabularSpreadsheet.WriteWorkbookStreamAsync("Respuestas", [new("N°")], ToAsync(Rows(32_767)), 200, Ct))
+        {
+            using var workbook = new XLWorkbook(fits);
+            Assert.Equal(32_767, workbook.Worksheets.First().Cell(211, 1).GetString().Length);
+        }
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            TabularSpreadsheet.WriteWorkbookAsync("Respuestas", [new("N°")], ToAsync(Rows(32_768)), 200, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            TabularSpreadsheet.WriteWorkbookStreamAsync("Respuestas", [new("N°")], ToAsync(Rows(32_768)), 200, Ct));
     }
 
     [Fact]
@@ -393,6 +416,9 @@ public sealed class TabularSpreadsheetTests
         var actualLastCol = actual.LastColumnUsed()?.ColumnNumber() ?? 0;
         Assert.Equal(expectedLastCol, actualLastCol);
 
+        for (var col = 1; col <= expectedLastCol; col++)
+            Assert.Equal(expected.Column(col).Width, actual.Column(col).Width, precision: 6);
+
         for (var row = 1; row <= expectedLastRow; row++)
         {
             for (var col = 1; col <= expectedLastCol; col++)
@@ -406,6 +432,7 @@ public sealed class TabularSpreadsheetTests
                 Assert.True(left.Style.Font.Bold == right.Style.Font.Bold, $"{pos}: Bold distinto");
                 Assert.True(left.Style.IncludeQuotePrefix == right.Style.IncludeQuotePrefix,
                     $"{pos}: IncludeQuotePrefix {left.Style.IncludeQuotePrefix} != {right.Style.IncludeQuotePrefix}");
+                Assert.True(left.Style.Alignment.WrapText == right.Style.Alignment.WrapText, $"{pos}: WrapText distinto");
                 Assert.Equal(NormalizeNumberFormat(left), NormalizeNumberFormat(right));
 
                 switch (left.DataType)

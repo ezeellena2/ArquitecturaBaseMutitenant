@@ -90,6 +90,9 @@ internal sealed record TabularReadResult(
 /// </summary>
 internal static partial class TabularSpreadsheet
 {
+    internal const string DateFormat = "yyyy-mm-dd";
+    internal const string TimestampFormat = "yyyy-mm-dd hh:mm";
+
     private static readonly char[] CsvSeparators = [',', ';', '\t'];
 
     [GeneratedRegex(@"^\s*=?\s*(?:ROUND\s*\(\s*)?(?:_xlfn\.)?(?:SUM|SUBTOTAL|AGGREGATE)\s*\((?<args>[^()]+)\)(?:\s*[,;]\s*[+-]?[0-9]+\s*\))?\s*$",
@@ -107,13 +110,13 @@ internal static partial class TabularSpreadsheet
     /// <summary>
     /// Escribe un libro <c>.xlsx</c> de una hoja por partes sobre un archivo temporal que se elimina al cerrarse, midiendo el ancho
     /// de columnas con las primeras <paramref name="sizedRows"/> filas y protegiendo los textos contra inyección de fórmulas.
-    /// Quien recibe el stream es responsable de cerrarlo.
+    /// No admite notas en los encabezados. Quien recibe el stream es responsable de cerrarlo.
     /// </summary>
     internal static Task<Stream> WriteWorkbookStreamAsync(
         string sheetName,
         IReadOnlyList<TabularHeader> headers,
         IAsyncEnumerable<IReadOnlyList<TabularCell>> rows,
-        int? sizedRows,
+        int sizedRows,
         CancellationToken ct) =>
         StreamingWorkbookWriter.WriteAsync(sheetName, headers, rows, sizedRows, ct);
 
@@ -133,29 +136,29 @@ internal static partial class TabularSpreadsheet
         ArgumentNullException.ThrowIfNull(rows);
 
         using var workbook = new XLWorkbook();
-        var sheet = workbook.AddWorksheet(sheetName);
-        for (var column = 0; column < headers.Count; column++)
-        {
-            var header = headers[column];
-            var cell = sheet.Cell(1, column + 1);
-            SpreadsheetCellText.Write(cell, header.Text);
-            if (header.Note is not null) cell.CreateComment().AddText(header.Note);
-        }
-        sheet.Row(1).Style.Font.Bold = true;
-
+        var sheet = AddSheet(workbook, sheetName, headers);
         var number = 2;
-        await foreach (var row in rows.WithCancellation(ct))
-        {
-            for (var column = 0; column < row.Count; column++) WriteCell(sheet.Cell(number, column + 1), row[column]);
-            number++;
-        }
+        await foreach (var row in rows.WithCancellation(ct)) WriteRow(sheet, number++, row);
 
-        if (sizedRows is { } cap) sheet.Columns(1, Math.Max(1, headers.Count)).AdjustToContents(1, cap);
+        if (sizedRows is { } cap) SizedColumns(sheet, headers, cap);
         else sheet.Columns().AdjustToContents();
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// El ancho que ClosedXML le da a cada columna mirando los encabezados y esas primeras filas, para que el libro que se escribe por
+    /// partes salga igual que el que arma entero.
+    /// </summary>
+    internal static IReadOnlyList<double> MeasureColumns(string sheetName, IReadOnlyList<TabularHeader> headers,
+        IReadOnlyList<IReadOnlyList<TabularCell>> firstRows, int sizedRows)
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = AddSheet(workbook, sheetName, headers);
+        for (var index = 0; index < firstRows.Count; index++) WriteRow(sheet, index + 2, firstRows[index]);
+        return [.. SizedColumns(sheet, headers, sizedRows).Select(column => column.Width)];
     }
 
     /// <summary>
@@ -242,6 +245,28 @@ internal static partial class TabularSpreadsheet
         }
     }
 
+    private static IXLWorksheet AddSheet(XLWorkbook workbook, string sheetName, IReadOnlyList<TabularHeader> headers)
+    {
+        var sheet = workbook.AddWorksheet(sheetName);
+        for (var column = 0; column < headers.Count; column++)
+        {
+            var header = headers[column];
+            var cell = sheet.Cell(1, column + 1);
+            SpreadsheetCellText.Write(cell, header.Text);
+            if (header.Note is not null) cell.CreateComment().AddText(header.Note);
+        }
+        sheet.Row(1).Style.Font.Bold = true;
+        return sheet;
+    }
+
+    private static void WriteRow(IXLWorksheet sheet, int number, IReadOnlyList<TabularCell> row)
+    {
+        for (var column = 0; column < row.Count; column++) WriteCell(sheet.Cell(number, column + 1), row[column]);
+    }
+
+    private static IXLColumns SizedColumns(IXLWorksheet sheet, IReadOnlyList<TabularHeader> headers, int sizedRows) =>
+        sheet.Columns(1, Math.Max(1, headers.Count)).AdjustToContents(1, sizedRows);
+
     private static void WriteCell(IXLCell cell, TabularCell value)
     {
         if (value.Number is { } number)
@@ -252,12 +277,12 @@ internal static partial class TabularSpreadsheet
         else if (value.Date is { } date)
         {
             cell.SetValue(date.ToDateTime(TimeOnly.MinValue));
-            cell.Style.NumberFormat.Format = value.Format ?? "yyyy-mm-dd";
+            cell.Style.NumberFormat.Format = value.Format ?? DateFormat;
         }
         else if (value.Timestamp is { } timestamp)
         {
             cell.SetValue(timestamp);
-            cell.Style.NumberFormat.Format = value.Format ?? "yyyy-mm-dd hh:mm";
+            cell.Style.NumberFormat.Format = value.Format ?? TimestampFormat;
         }
         else if (value.Boolean is { } boolean)
         {
