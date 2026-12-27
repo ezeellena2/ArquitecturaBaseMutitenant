@@ -8,8 +8,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
 /// Al arrancar, una copia busca qué organizaciones tienen difusiones sin terminar (trabajo 12). Casi todas las de la tabla ya salieron, y no hace
-/// falta leerlas: cada arranque tardaría más que el anterior. Se mira el plan real de la función, con <c>auto_explain</c>. Con una de cada cinco
-/// cancelada o vencida, PostgreSQL prefiere leerlas en orden: medido, menos de 200 ms con trescientas mil.
+/// falta leerlas: cada arranque tardaría más que el anterior. Se mira el plan real de la función, con <c>auto_explain</c>. Desde cerca de una
+/// cancelada o vencida de cada diez, PostgreSQL puede preferir leerlas todas en orden: medido, unos 290 ms con medio millón.
 /// </summary>
 public sealed class WhatsAppOpenBroadcastIndexTests
 {
