@@ -35,7 +35,7 @@ Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta ca
 | **La marca entera, también el logo, la cambia quien tiene «Cambiar la configuración»** | falta, antes de la entrega 2. Hoy el logo de la página pública lo cambia quien la edita, que dejaría de hacerlo |
 | **El logo va en los PDF y los correos de las reglas aunque la página pública no esté publicada,** salvo que Plataforma la haya bloqueado. Cambia la 82 y la 282 | falta, antes de la entrega 3. Hoy, sin publicarla, el PDF sale solo con el nombre |
 | Siete letras: Inter, Public Sans, IBM Plex Sans, Source Sans 3, Hanken Grotesk, Nunito Sans y Poppins. Son las seis de ArquitecturaBase más la que pidió un cliente | aprobado el 26/12 con la lámina 1 |
-| **Con Poppins, los números se ven con la letra Inter.** Los suyos no miden todos lo mismo y desalinean los montos de una tabla | falta, antes de F2. En la lámina 1 Poppins se veía en Inter: todavía no estaba en el proyecto |
+| **Con Poppins, los números se ven con la letra Inter,** la de siempre. Los suyos no miden todos lo mismo y desalinean los montos de una tabla | aprobado el 27/12/2026, con una imagen de las dos opciones |
 | **Por WhatsApp y MCP, cómo queda se cuenta por escrito y con el enlace.** La foto que dibuja la lámina 7 no va | aprobado el 26/12/2026: [qué llega](spec-parte-canales.md#la-vista-previa-por-whatsapp-y-mcp) |
 | Viene incluida para todas: no es un módulo ni se cobra | no hace falta |
 
