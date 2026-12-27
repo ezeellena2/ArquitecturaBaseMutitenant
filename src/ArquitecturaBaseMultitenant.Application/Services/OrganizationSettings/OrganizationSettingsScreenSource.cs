@@ -16,7 +16,8 @@ internal sealed class OrganizationSettingsScreenSource : IAssistantScreenSource
     [
         new("business.settings", Access.Business, "/org/configuracion")
         {
-            Permissions = [Permissions.Settings.Read],
+            // La pantalla también la abre quien solo administra integraciones, que están en ella.
+            AnyOfPermissions = [Permissions.Settings.Read, Permissions.Integrations.Manage],
             HelpTopics = ["business.settings"],
         },
     ];
