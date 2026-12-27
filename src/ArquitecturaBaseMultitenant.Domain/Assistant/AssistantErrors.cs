@@ -60,6 +60,8 @@ public static class AssistantErrors
     public static readonly Error AttachmentAlreadyUsed = Field(AttachmentAlreadyUsedCode, "That attachment already belongs to a message.", "attachmentIds", ErrorType.Conflict);
     public const string QuickQueryNotAvailableCode = "Assistant.QuickQuery.NotAvailable";
     public static readonly Error QuickQueryNotAvailable = Field(QuickQueryNotAvailableCode, "That query is unavailable.", "key", ErrorType.Validation);
+    public const string ContextInvalidCode = "Assistant.Context.Invalid";
+    public static readonly Error ContextInvalid = Field(ContextInvalidCode, "The screen context is not valid.", "context", ErrorType.Validation);
     public const string ProviderUnavailableCode = "Assistant.Provider.Unavailable";
     public static readonly Error ProviderUnavailable = Error.ServiceUnavailable(ProviderUnavailableCode, "The assistant is unavailable now.");
     public const string ProviderContextTooLargeCode = "Assistant.Provider.ContextTooLarge";

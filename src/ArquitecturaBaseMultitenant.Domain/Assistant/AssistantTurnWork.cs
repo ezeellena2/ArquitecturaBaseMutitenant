@@ -35,7 +35,8 @@ public sealed class AssistantTurnWork : Entity
     /// esperan a la copia que los conoce y, si nadie los toma antes de su plazo, vencen y devuelven el cupo. La 2 es la de un
     /// turno que ofrece acciones (0068 §6): una copia anterior no sabe ofrecerlas, así que no lo toma.
     /// </summary>
-    public const int CurrentEngineVersion = HomeAuthoringHandoffEngineVersion;
+    public const int CurrentEngineVersion = ContextEngineVersion;
+    public const int ContextEngineVersion = 6;
     public const int HomeAuthoringHandoffEngineVersion = 5;
     public const int HomeMediaEngineVersion = 4;
     public const int ChannelEngineVersion = 3;
@@ -63,7 +64,7 @@ public sealed class AssistantTurnWork : Entity
     public static AssistantTurnWork Create(Guid turnId, Guid owner, Access access, Guid? tenantId, TenantKind? kind,
         string culture, string timeZoneId, DateTime? sessionStartedAtUtc, Guid modelId, string providerModelId,
         string effort, AssistantKeyFunding funding, DateTime nowUtc, DateTime deadlineAtUtc, bool offersActions = false, bool includesAudio = false,
-        bool offersAuthoring = false, bool offersAuthoringHandoff = false)
+        bool offersAuthoring = false, bool offersAuthoringHandoff = false, bool hasContext = false)
     {
         new AssistantFinancialBinding(owner, access, tenantId).Validate();
         if (turnId == Guid.Empty || modelId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc ||
@@ -77,7 +78,8 @@ public sealed class AssistantTurnWork : Entity
         ArgumentException.ThrowIfNullOrWhiteSpace(effort);
         if (offersAuthoringHandoff && (access != Access.Business || offersAuthoring))
             throw new ArgumentException("Only an ordinary business turn can offer an authoring handoff.");
-        var engine = offersAuthoringHandoff ? HomeAuthoringHandoffEngineVersion
+        var engine = hasContext ? ContextEngineVersion
+            : offersAuthoringHandoff ? HomeAuthoringHandoffEngineVersion
             : includesAudio || offersAuthoring ? HomeMediaEngineVersion
             : offersActions ? WithActionsEngineVersion : WithoutActionsEngineVersion;
         return new(turnId)
@@ -141,7 +143,7 @@ public sealed class AssistantTurnWork : Entity
             throw new ArgumentException("The authoring handoff must bind an exact model and, when continuing, an exact proposal.");
         ArgumentException.ThrowIfNullOrWhiteSpace(handoff.ProviderModelId);
         ArgumentException.ThrowIfNullOrWhiteSpace(handoff.Effort);
-        if (EngineVersion != HomeAuthoringHandoffEngineVersion || AuthoringHandoffKind is not null
+        if (EngineVersion < HomeAuthoringHandoffEngineVersion || AuthoringHandoffKind is not null
             || Status != AssistantTurnStatus.Running || StopRequested || nowUtc >= DeadlineAtUtc
             || LeaseId != lease || LeaseExpiresAtUtc is not { } expiresAtUtc || nowUtc >= expiresAtUtc
             || CallStarted || sequence <= 0 || CallSequence != sequence)

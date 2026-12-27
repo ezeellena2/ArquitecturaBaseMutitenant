@@ -1,3 +1,4 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -24,8 +25,8 @@ internal sealed class AssistantExportService(ICurrentUser user, AssistantConvers
             if (conversation is null) return AssistantErrors.ConversationNotFound;
             // 0064 §6: lo que esta versión no sabe leer no se exporta, como su GET; la conversación se puede borrar.
             if (!conversation.Available) return AssistantErrors.ConversationUnavailable;
-            var subjects = await reader.ListConversationSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
-            var privacyResult = await policy.InspectDeletedSubjectsAsync(user.UserId.Value, conversation.IsSaved, subjects, ct);
+            var subjects = await reader.ListConversationAllSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
+            var privacyResult = await policy.InspectAllSubjectsAsync(user.UserId.Value, user.Access.Value, conversation.IsSaved, subjects, ct);
             if (privacyResult.IsFailure) return privacyResult.Error;
             IReadOnlyList<string> redactedLabels = [];
             if (privacyResult.Value.Count > 0)
@@ -46,14 +47,20 @@ internal sealed class AssistantExportService(ICurrentUser user, AssistantConvers
             allowed = await policy.AuthorizeAsync(ct);
             if (allowed.IsFailure) return allowed.Error;
             if (await reader.FindByIdAsync(user.UserId.Value, user.Access.Value, id, ct) is null) return AssistantErrors.ConversationNotFound;
-            var latestSubjects = await reader.ListConversationSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
-            var latestPrivacy = await policy.InspectDeletedSubjectsAsync(user.UserId.Value, conversation.IsSaved, latestSubjects, ct);
+            var latestSubjects = await reader.ListConversationAllSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
+            var latestPrivacy = await policy.InspectAllSubjectsAsync(user.UserId.Value, user.Access.Value, conversation.IsSaved, latestSubjects, ct);
             if (latestPrivacy.IsFailure) return latestPrivacy.Error;
             if (latestPrivacy.Value.Count > 0 && latestPrivacy.Value.Except(privacyResult.Value).Any())
             {
                 conversation = conversation with { HasDeletedAccount = true };
                 redactedLabels = await reader.ListDeletedSubjectLabelsAsync(user.UserId.Value, user.Access.Value, id, latestPrivacy.Value, ct);
             }
-            return renderer.Render(conversation, filtered.Value, format ?? AssistantExportFormat.Markdown, redactedLabels);
+            var screenNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var key in filtered.Value.Select(message => message.Context?.Screen).OfType<string>().Distinct(StringComparer.Ordinal))
+            {
+                if (policy.ScreenDisplayName(user.Access.Value, key, CultureInfo.CurrentUICulture) is { } display)
+                    screenNames[key] = display;
+            }
+            return renderer.Render(conversation, filtered.Value, format ?? AssistantExportFormat.Markdown, redactedLabels, screenNames);
         });
 }

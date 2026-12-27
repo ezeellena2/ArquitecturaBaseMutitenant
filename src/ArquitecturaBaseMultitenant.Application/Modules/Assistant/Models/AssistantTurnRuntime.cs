@@ -43,6 +43,18 @@ public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> Sub
 
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> SubjectLabels { get; init; } = [];
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<Guid> SubjectMemberIds { get; init; } = [];
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AssistantStoredSource? ScreenSource { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? QueryKey { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<AssistantMessageChoiceResponse>? Choices { get; init; }
 }
 public sealed record AssistantAuthoringToolDraft(Guid Id, StructuredAuthoringDraft Proposal);
 public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, string ProviderModelId, AssistantEffort Effort)
@@ -51,7 +63,14 @@ public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, stri
     public bool OffersAuthoring { get; init; }
 }
 /// <summary><c>Readable</c>: false si su rol o su estado los escribió una versión más nueva; la conversación no se arma (0064 §6).</summary>
-public sealed record AssistantHistoryMessageRow(Guid Id, string Role, bool PrivacySubjectsKnown, Guid[] SubjectUserIds, bool Readable);
+public sealed record AssistantHistoryMessageRow(Guid Id, string Role, bool PrivacySubjectsKnown, Guid[] SubjectUserIds, bool Readable,
+    Guid[]? SubjectMemberIds = null);
+/// <summary>Sujetos citados en una conversación: cuentas globales y membresías/invitaciones sin cuenta.</summary>
+public sealed record AssistantConversationSubjects(Guid[] UserIds, Guid[] MemberIds)
+{
+    public static AssistantConversationSubjects Empty { get; } = new([], []);
+    public bool IsEmpty => UserIds.Length == 0 && MemberIds.Length == 0;
+}
 /// <summary>
 /// <c>KnownEngine</c>: false si lo selló un motor más nuevo; solo llega vencido, para cerrarlo y devolver el cupo (0064 §6).
 /// <c>TraceParent</c>: la traza de quien lo pidió, que continúa el worker (0064 §11).

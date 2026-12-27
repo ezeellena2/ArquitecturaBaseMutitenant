@@ -36,7 +36,7 @@ internal sealed class AssistantToolDataBuilder(IOrganizationUserReader users, Ti
     internal async Task<Result<AssistantToolData>> BuildAsync(string key, CapabilityData data, CancellationToken ct) => data switch
     {
         AssistantToolData tool => tool,
-        { AssistantProjection: { } projection } => new AssistantCapabilityProjectionToolData(projection.Data, projection.SubjectUserIds),
+        { AssistantProjection: { } projection } => Project(projection),
         _ => key switch
         {
             OrganizationUserReadSource.Users or OrganizationUserReadSource.FindPerson or RoleReadSource.Members =>
@@ -64,6 +64,31 @@ internal sealed class AssistantToolDataBuilder(IOrganizationUserReader users, Ti
     };
 
     private static T Value<T>(CapabilityData data) => ((CapabilityValue<T>)data).Value;
+
+    private static AssistantCapabilityProjectionToolData Project(CapabilityAssistantProjection projection)
+    {
+        var userIds = projection.SubjectUserIds
+            .Concat(projection.Subjects.Where(subject => subject.Kind == CapabilitySubjectKind.Account).Select(subject => subject.Id))
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .Order()
+            .ToArray();
+        var memberIds = projection.Subjects
+            .Where(subject => subject.Kind == CapabilitySubjectKind.Member && subject.Id != Guid.Empty)
+            .Select(subject => subject.Id)
+            .Distinct()
+            .Order()
+            .ToArray();
+        var labels = projection.Subjects
+            .Where(subject => subject.Id != Guid.Empty)
+            .SelectMany(subject => subject.Labels.Select(label => new AssistantSubjectLabel(subject.Id, label)))
+            .ToArray();
+        return new AssistantCapabilityProjectionToolData(projection.Data, userIds)
+        {
+            SubjectMemberIds = memberIds,
+            SubjectLabels = labels,
+        };
+    }
 
     private static Result<AssistantToolData> Invitations(PagedResult<OrganizationUserResponse> page)
     {

@@ -7,6 +7,12 @@ public abstract record AssistantToolData : Application.Models.Capabilities.Capab
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> SubjectLabels { get; init; } = [];
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<Guid> SubjectMemberIds { get; init; } = [];
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<AssistantMessageChoiceResponse>? MessageChoices { get; init; }
 }
 public sealed record AssistantQuickToolData(AssistantQuickDataResponse Data) : AssistantToolData
 {

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
+/// <summary>Registra los servicios, pantallas y participantes de idempotencia del módulo Integraciones en Application.</summary>
 public static class IntegrationsRegistration
 {
     public static IServiceCollection AddIntegrations(this IServiceCollection services) =>

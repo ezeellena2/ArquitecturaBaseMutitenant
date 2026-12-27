@@ -44,6 +44,10 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// <summary>El esquema de <c>report</c>: el dataset con su versión y la consulta estructurada.</summary>
     internal static JsonElement Schema { get; } = BuildSchema();
 
+    /// <summary>La pantalla declarada para ese dataset en el acceso actual, o null si no tiene.</summary>
+    internal string? ScreenFor(string dataset, int version, Domain.Users.Access access) =>
+        policy.Find(dataset, version)?.Screen?.ForAccess(access);
+
     /// <summary>La lista precargada del turno; null si quien pregunta no puede usar ningún dataset.</summary>
     internal async Task<AssistantReportToolData?> ListAsync(CultureInfo culture, CancellationToken ct)
     {

@@ -13,7 +13,7 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(250);
 
     public AssistantFileResponse Render(AssistantConversationSummaryResponse conversation, IReadOnlyList<AssistantMessageResponse> messages,
-        AssistantExportFormat format, IReadOnlyList<string>? redactedLabels = null)
+        AssistantExportFormat format, IReadOnlyList<string>? redactedLabels = null, IReadOnlyDictionary<string, string>? screenNames = null)
     {
         var marker = AssistantTexts.Get("Export.DeletedAccountMarker");
         var notice = conversation.HasDeletedAccount ? AssistantTexts.Get("Export.DeletedAccountNotice") : null;
@@ -26,7 +26,10 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
             if (notice is not null) text.Append("> ").AppendLine(notice).AppendLine();
             foreach (var message in messages)
             {
-                text.Append("## ").AppendLine(Role(message.Role)).AppendLine().AppendLine(Anonymize(message.Text, pattern, marker, escapeMarkdown: true, inline: false)).AppendLine();
+                text.Append("## ").AppendLine(Role(message.Role)).AppendLine();
+                if (FromScreenLine(message, screenNames) is { } fromScreen)
+                    text.Append('_').Append(EscapeMarkdown(fromScreen)).AppendLine("_").AppendLine();
+                text.AppendLine(Anonymize(message.Text, pattern, marker, escapeMarkdown: true, inline: false)).AppendLine();
                 foreach (var attachment in message.Attachments) text.Append("- ").AppendLine(Anonymize(attachment.FileName, pattern, marker, escapeMarkdown: true, inline: true));
             }
             return new AssistantFileResponse(new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()), writable: false), "text/markdown; charset=utf-8", "conversation.md");
@@ -46,6 +49,11 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
         foreach (var message in messages)
         {
             section.AddParagraph(Role(message.Role), StyleNames.Heading2);
+            if (FromScreenLine(message, screenNames) is { } fromScreen)
+            {
+                var origin = section.AddParagraph(fromScreen);
+                origin.Format.Font.Italic = true;
+            }
             // Plain text only: no HTML/Markdown interpreter, downloads or attachment originals.
             var body = Anonymize(message.Text, pattern, marker, escapeMarkdown: false, inline: false);
             foreach (var line in body.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n')) section.AddParagraph(line);
@@ -100,6 +108,14 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
             builder.Append(escapeMarkdown ? EscapeMarkdown(tail) : tail);
         }
         return builder.ToString();
+    }
+
+    private static string? FromScreenLine(AssistantMessageResponse message, IReadOnlyDictionary<string, string>? screenNames)
+    {
+        if (message.Role != AssistantMessageRole.User || message.Context is not { Screen: { } screen }) return null;
+        var label = screenNames is not null && screenNames.TryGetValue(screen, out var display) && !string.IsNullOrWhiteSpace(display)
+            ? display : screen;
+        return AssistantTexts.Get("Export.FromScreen").Replace("{0}", label, StringComparison.Ordinal);
     }
 
     private static string Role(AssistantMessageRole role) => AssistantTexts.Get(role == AssistantMessageRole.User ? "Export.User" : "Export.Assistant");

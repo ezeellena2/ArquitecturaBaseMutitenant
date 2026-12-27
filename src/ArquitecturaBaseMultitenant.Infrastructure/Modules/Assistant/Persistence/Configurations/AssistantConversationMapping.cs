@@ -33,7 +33,9 @@ internal static class AssistantConversationMapping
         builder.Property(value => value.ToolKey).HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.ToolState).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.LinksJson).HasColumnType("jsonb");
+        builder.Property(value => value.ContextJson).HasColumnType("jsonb");
         builder.Property(value => value.SubjectUserIds).HasColumnType("uuid[]");
+        builder.Property(value => value.SubjectMemberIds).HasColumnType("uuid[]");
         builder.Property(value => value.SubjectLabelsJson).HasColumnType("jsonb");
         builder.HasIndex(value => value.SubjectUserIds).HasMethod("gin");
     }

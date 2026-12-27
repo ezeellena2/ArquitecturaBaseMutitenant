@@ -361,6 +361,21 @@
       "tarea": null
     },
     {
+      "clave": "Assistant:Context:WritesEnabled",
+      "grupo": "Asistente",
+      "descripcion": "Habilita escribir turnos del motor 6 con referencia de pantalla y registro desde el ícono del Asistente; se prende un despliegue después cuando todas las copias leen el motor 6 (ADR 0060).",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Assistant:Documents:ProviderModelId",
       "grupo": "Asistente",
       "descripcion": "Respaldo de compatibilidad antes del primer guardado de Funcionamiento en Plataforma. Después manda la política guardada en la base. Modelo del proveedor que lee los documentos que se suben al asistente.",

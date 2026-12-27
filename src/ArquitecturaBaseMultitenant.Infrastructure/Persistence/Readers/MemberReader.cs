@@ -22,6 +22,15 @@ internal sealed class MemberReader(ApplicationDbContext context, ITenantContext 
             .ToDictionaryAsync(member => member.Id, member => member.UserId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<MemberSubjectStateRow>> ListSubjectStatesAsync(IReadOnlyCollection<Guid> memberIds,
+        CancellationToken cancellationToken)
+    {
+        if (memberIds.Count == 0) return [];
+        return await CurrentMembers().Where(member => memberIds.Contains(member.Id))
+            .Select(member => new MemberSubjectStateRow(member.Id, member.Status, member.UserId))
+            .ToArrayAsync(cancellationToken);
+    }
+
     public Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         return Members(userId).SingleOrDefaultAsync(cancellationToken);

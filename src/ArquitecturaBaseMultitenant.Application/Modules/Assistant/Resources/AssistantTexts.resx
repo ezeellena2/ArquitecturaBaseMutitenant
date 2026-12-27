@@ -26,6 +26,7 @@
   <data name="Assistant.Attachment.TooManyPending" xml:space="preserve"><value>Ya llegaste al máximo de 5 adjuntos pendientes en esta conversación. Enviá un mensaje o borrá alguno antes de subir otro.</value></data>
   <data name="Assistant.Attachment.AlreadyUsed" xml:space="preserve"><value>Ese adjunto ya es de un mensaje.</value></data>
   <data name="Assistant.QuickQuery.NotAvailable" xml:space="preserve"><value>Esa consulta no está disponible.</value></data>
+  <data name="Assistant.Context.Invalid" xml:space="preserve"><value>El contexto de la pantalla no es válido.</value></data>
   <data name="Assistant.Provider.Unavailable" xml:space="preserve"><value>El asistente no responde ahora.</value></data>
   <data name="Assistant.Provider.ContextTooLarge" xml:space="preserve"><value>La conversación o los adjuntos son demasiado grandes. Empezá una nueva.</value></data>
   <data name="Assistant.Export.Failed" xml:space="preserve"><value>No pudimos exportar la conversación.</value></data>
@@ -65,6 +66,9 @@
   <data name="Export.Assistant" xml:space="preserve"><value>Asistente</value></data>
   <data name="Export.DeletedAccountMarker" xml:space="preserve"><value>[Cuenta borrada]</value></data>
   <data name="Export.DeletedAccountNotice" xml:space="preserve"><value>Esta conversación contiene datos de una cuenta borrada. Cuando el sistema conoce los nombres guardados, los reemplaza por [Cuenta borrada].</value></data>
+  <data name="Export.FromScreen" xml:space="preserve"><value>Desde {0}</value></data>
+  <data name="Context.Unavailable" xml:space="preserve"><value>Ya no puedo ver eso.</value></data>
+  <data name="Source.ViewLabel" xml:space="preserve"><value>Ver {0}</value></data>
   <data name="Budget.Alert.OwnKey.Near.Subject" xml:space="preserve"><value>El asistente de {0} usó el {1} del tope del mes</value></data>
   <data name="Budget.Alert.OwnKey.Near.Title" xml:space="preserve"><value>El asistente usó el {1} del tope del mes</value></data>
   <data name="Budget.Alert.OwnKey.Near.Body" xml:space="preserve"><value>{0} {1} ya usó {2} de los {3} de tope {4}.</value></data>

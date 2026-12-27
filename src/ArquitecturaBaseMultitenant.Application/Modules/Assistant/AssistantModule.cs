@@ -166,6 +166,8 @@ public static class AssistantModule
         services.AddScoped<IReadCapabilitySource, Capabilities.AssistantUsageReadSource>();
         services.AddScoped<IAssistantScreenSource, Capabilities.AssistantScreenSource>();
         services.AddScoped<Capabilities.AssistantScreenCatalog>();
+        services.AddScoped<AssistantScreenContextPolicy>();
+        services.AddScoped<AssistantScreenContextResolver>();
     }
 
     private static void AddSettingsServices(IServiceCollection services)
@@ -183,6 +185,7 @@ public static class AssistantModule
     // Lo que el Asistente borra: por antigüedad, por el pedido de una persona y los archivos que se soltaron.
     private static void AddRetention(IServiceCollection services)
     {
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant, AssistantMembershipEndParticipant>();
         services.AddScoped<IAssistantRetentionService, AssistantRetentionService>();
         services.AddScoped<IQueuedMessageConsumer<DeleteReleasedAssistantFiles>>(provider => provider.GetRequiredService<IAssistantRetentionService>());
         services.AddScoped<AssistantConversationResolver>();

@@ -50,13 +50,17 @@ internal sealed class AssistantTurnAdmissionGuard(IAssistantTurnRepository turns
         if (!AssistantTurnPreparationBuilder.IsReadable(history)) return AssistantErrors.ConversationUnavailable;
         if (!AssistantTurnPreparationBuilder.HasKnownProvenance(history)) return AssistantErrors.ConversationNotFound;
         var subjects = history.SelectMany(message => message.SubjectUserIds).Distinct().Order().ToArray();
+        var memberSubjects = history.SelectMany(message => message.SubjectMemberIds ?? []).Distinct().Order().ToArray();
         // A changed context requires a fresh preflight; never acquire new account shares after conversation locks.
         if (!history.Select(message => message.Id).SequenceEqual(prepared.History.Select(message => message.Id))
-            || !subjects.SequenceEqual(prepared.Subjects))
+            || !subjects.SequenceEqual(prepared.Subjects)
+            || !memberSubjects.SequenceEqual(prepared.MemberSubjects))
         {
             return RequestErrors.InProgress;
         }
 
-        return await privacy.CheckAsync(actor.OwnerUserId, subjects, ct);
+        var safe = await privacy.CheckAsync(actor.OwnerUserId, subjects, ct);
+        if (safe.IsFailure) return safe;
+        return await policy.CheckMemberSubjectsAsync(actor.Access, memberSubjects, ct);
     }
 }

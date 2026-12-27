@@ -1039,7 +1039,7 @@
           "name": "Nuevo rol",
           "asks": [
             "\u00BFQu\u00E9 permisos conviene darle a un rol de consulta?",
-            "\u00BFPor qu\u00E9 algunos permisos aparecen deshabilitados?"
+            "\u00BFPor qu\u00E9 algunos permisos no se pueden marcar?"
           ]
         },
         "en": {

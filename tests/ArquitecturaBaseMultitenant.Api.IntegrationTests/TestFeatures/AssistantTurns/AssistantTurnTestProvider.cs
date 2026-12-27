@@ -36,6 +36,7 @@ internal sealed class AssistantTurnTestProvider
     internal int ToolCallsPerRound { get; set; } = 1;
     internal int ToolCallIdSize { get; set; }
     internal ConcurrentQueue<string> ToolResults { get; } = new();
+    internal ConcurrentQueue<string> PreloadedScreenContexts { get; } = new();
     internal ConcurrentQueue<string> Contexts { get; } = new();
     internal bool FailAfterPartial { get; set; }
     internal bool OmitUsage { get; set; }
@@ -108,6 +109,11 @@ internal sealed class AssistantTurnTestProvider
             }
             probe.Record(services, title: false);
             probe.Contexts.Enqueue(string.Join("\n", messages.Select(message => message.Text)));
+            foreach (var preloaded in messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>()
+                .Where(result => result.CallId == Application.Modules.Assistant.Services.AssistantScreenContextResolver.PreloadCallId))
+            {
+                probe.PreloadedScreenContexts.Enqueue(preloaded.Result is string text ? text : JsonSerializer.Serialize(preloaded.Result));
+            }
             if (probe.ToolKey is { } toolKey)
             {
                 // Las listas precargadas (acciones y datasets) son resultados que el turno arma solo, no respuestas a sus llamadas.

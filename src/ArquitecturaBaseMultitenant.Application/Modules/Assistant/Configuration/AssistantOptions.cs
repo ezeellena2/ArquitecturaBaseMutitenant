@@ -1,10 +1,12 @@
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 
+/// <summary>Configuración técnica y de convivencia de despliegues del módulo Asistente.</summary>
 public sealed class AssistantOptions
 {
     public const string SectionName = "Assistant";
     public AssistantPlatformOptions Platform { get; set; } = new();
     public AssistantChannelOptions Channel { get; set; } = new();
+    public AssistantContextOptions Context { get; set; } = new();
     public AssistantDocumentOptions Documents { get; set; } = new();
     public AssistantAuthoringOptions Authoring { get; set; } = new();
     public bool TurnWorkerEnabled { get; set; } = true;
@@ -40,12 +42,14 @@ public sealed class AssistantUploadOptions
     public TimeSpan BodyTimeout { get; set; } = TimeSpan.FromSeconds(120);
 }
 
+/// <summary>Clave técnica de proveedor configurada para Plataforma en el módulo Asistente.</summary>
 public sealed class AssistantPlatformOptions
 {
     public string? ApiKey { get; set; }
     public override string ToString() => "AssistantPlatformOptions { [REDACTED] }";
 }
 
+/// <summary>Modelos de proveedor asignados a la atención y autoría del Asistente en canales conversacionales.</summary>
 public sealed class AssistantChannelOptions
 {
     public string? ProviderModelId { get; set; }
@@ -53,6 +57,7 @@ public sealed class AssistantChannelOptions
     public string? AuthoringQualifiedProviderModelId { get; set; }
 }
 
+/// <summary>Modelo de proveedor configurado para extraer información de documentos en el módulo Asistente.</summary>
 public sealed class AssistantDocumentOptions
 {
     public string? ProviderModelId { get; set; }
@@ -64,4 +69,10 @@ public sealed class AssistantAuthoringOptions
     public string? ProviderModelId { get; set; }
     /// <summary>Habilitar cuando las copias desplegadas ya leen el checkpoint del motor 5 y se aplicó su esquema (ADR 0060).</summary>
     public bool HomeHandoffWritesEnabled { get; set; }
+}
+
+/// <summary>Habilita escribir turnos del motor 6 con referencia de pantalla cuando todas las copias desplegadas ya lo leen (ADR 0060).</summary>
+public sealed class AssistantContextOptions
+{
+    public bool WritesEnabled { get; set; }
 }

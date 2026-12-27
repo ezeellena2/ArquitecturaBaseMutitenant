@@ -10,6 +10,8 @@ public interface IAssistantConversationReader
     Task<CursorResult<AssistantMessageResponse>> ListMessagesAsync(Guid ownerUserId, Access access, Guid conversationId, AssistantMessageListRequest request, CancellationToken ct);
     Task<bool> ExistsAttachmentAsync(Guid ownerUserId, Access access, Guid conversationId, Guid attachmentId, CancellationToken ct);
     Task<Guid[]> ListConversationSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct);
+    Task<AssistantConversationSubjects> ListConversationAllSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, Guid[]>> ListPageSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, AssistantConversationSubjects>> ListPageAllSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct);
     Task<IReadOnlyList<string>> ListDeletedSubjectLabelsAsync(Guid ownerUserId, Access access, Guid conversationId, IReadOnlyCollection<Guid> deletedSubjectIds, CancellationToken ct);
 }

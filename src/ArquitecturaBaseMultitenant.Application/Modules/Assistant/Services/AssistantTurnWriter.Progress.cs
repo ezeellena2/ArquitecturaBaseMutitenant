@@ -49,13 +49,21 @@ internal sealed partial class AssistantTurnWriter
     }
     /// <summary>Ata los sujetos de una herramienta al turno y a su mensaje; <paramref name="also"/> escribe con ellos, como la propuesta.</summary>
     internal async Task<Result> BindSubjectsAsync(Guid id, Guid lease, IReadOnlyList<Guid> subjects,
-        IReadOnlyList<AssistantSubjectLabel> subjectLabels, Func<IAssistantTurn, CancellationToken, Task<Result>>? also, CancellationToken ct)
+        IReadOnlyList<AssistantSubjectLabel> subjectLabels, Func<IAssistantTurn, CancellationToken, Task<Result>>? also, CancellationToken ct,
+        IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null,
+        IReadOnlyList<AssistantMessageChoiceResponse>? choices = null)
     {
         var loaded = await LoadAsync(id, lease, true, ct, subjects);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested) return AssistantErrors.TurnInProgress;
-        await turns.AddSubjectsAsync(Owner, Access, turn.BindingId, subjects, subjectLabels, ct);
+        if (memberSubjects is { Count: > 0 })
+        {
+            var membersSafe = await policy.CheckMemberSubjectsAsync(Access, memberSubjects, ct);
+            if (membersSafe.IsFailure) return membersSafe.Error;
+        }
+        await turns.AddSubjectsAsync(Owner, Access, turn.BindingId, subjects, subjectLabels, ct,
+            memberSubjects, source, queryKey, choices);
         return also is null ? Result.Success() : await also(turn, ct);
     }
 }
