@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
@@ -162,6 +163,8 @@ public sealed class WhatsAppOutboxValidityTests
         var waitingResult = await waitingService.NotifyPlatformAsync(signal: null, Ct);
         Assert.True(waitingResult.IsSuccess);
         Assert.Equal(NowUtc.AddHours(24), Assert.Single(outbox.Options).DiscardAfterUtc);
+        // En esas 24 horas algo puede cambiar: el correo dice con qué bandeja se vuelve a comprobar antes de salir.
+        Assert.Equal("whatsapp.waiting.platform", JsonSerializer.Deserialize<EmailMessage>(outbox.Payloads[^1])!.DispatchPolicy);
     }
 
     [Fact]
@@ -687,9 +690,11 @@ public sealed class WhatsAppOutboxValidityTests
     private sealed class RecordingOutbox : IOutbox
     {
         public List<OutboxEnqueueOptions> Options { get; } = [];
+        public List<string> Payloads { get; } = [];
 
         public Guid Enqueue(string channel, string payload, Guid? userId = null, OutboxEnqueueOptions? options = null)
         {
+            Payloads.Add(payload);
             Options.Add(options ?? throw new ArgumentNullException(nameof(options)));
             return Guid.CreateVersion7();
         }

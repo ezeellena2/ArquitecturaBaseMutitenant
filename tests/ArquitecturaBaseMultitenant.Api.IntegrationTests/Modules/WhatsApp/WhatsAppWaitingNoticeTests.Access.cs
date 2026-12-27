@@ -1,13 +1,21 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
-/// El aviso es solo para quien hoy puede atender la bandeja. Devolverle el permiso a alguien despierta el que esperaba.
+/// El aviso es solo para quien hoy puede atender la bandeja: se mira al armarlo y otra vez con el correo ya en la cola, justo antes de
+/// que salga. Devolverle el permiso a alguien despierta el que esperaba.
 /// </summary>
 public sealed partial class WhatsAppWaitingNoticeTests
 {
@@ -85,14 +93,72 @@ public sealed partial class WhatsAppWaitingNoticeTests
         await ChangeOperatorAsync(op, leaving.UserId, PlatformPermissions.WhatsApp.Attend);
         await world.DeliverAsync(Ct);
         Assert.Contains(alone.Name, Assert.Single(await EmailsAsync(world.Host, leaving.Email.Value)).Subject, StringComparison.Ordinal);
+        Assert.True((await SendQueuedAsync(world, leaving.Email.Value)).IsAccepted);
 
-        // Deja de ser operador: no le llega el del período siguiente.
+        // Deja de ser operador: no sale el que estaba en la cola ni le llega el del período siguiente.
         await ChangeOperatorAsync(op, leaving.UserId);
+        AssertRevoked(await SendQueuedAsync(world, leaving.Email.Value));
         await desk.TakeAsync(chat, Ct);
         await desk.WaitAsync(alone, minutesAgo: 14, Ct);
         await world.DeliverAsync(Ct);
         Assert.Single(await EmailsAsync(world.Host, leaving.Email.Value));
         Assert.False(await desk.IsMarkedAsync(alone, Ct));
+    }
+
+    [Theory]
+    [InlineData("nothing")]
+    [InlineData("organization")]
+    [InlineData("module")]
+    [InlineData("permission")]
+    public async Task A_queued_notice_goes_out_only_if_it_still_applies(string change)
+    {
+        await using var world = new WaitingNoticeWorld(factory);
+        var desk = await world.OrganizationAsync(Ct);
+        var employee = await EmployeeAsync(world, desk);
+        await desk.WaitAsync(await desk.TeamAsync(10, Ct, employee.MemberId), minutesAgo: 15, Ct);
+        await world.DeliverAsync(Ct);
+        Assert.Single(await EmailsAsync(world.Host, employee.Email));
+
+        if (change == "organization") await ChangeOrganizationAsync(world.Host, desk.TenantId, organization => organization.Suspend());
+        else if (change == "module") await ChangeModuleAsync(world, desk, WhatsAppFeature.Key, enabled: false);
+        else if (change == "permission") await SaveRoleAsync(desk, employee.RoleId, Permissions.WhatsApp.Internal);
+
+        var receipt = await SendQueuedAsync(world, employee.Email);
+        if (change == "nothing") Assert.True(receipt.IsAccepted, receipt.SafeCode);
+        else AssertRevoked(receipt);
+    }
+
+    /// <summary>La clave del correo dice la bandeja: atender Clientes no alcanza para el aviso de Internos ni para el de Plataforma.</summary>
+    [Fact]
+    public async Task Each_inbox_asks_for_its_own_permission_before_sending()
+    {
+        await using var world = new WaitingNoticeWorld(factory);
+        var desk = await world.OrganizationAsync(Ct);
+        var employee = await EmployeeAsync(world, desk);
+        Assert.Equal((true, false, false), await AllowedAsync());
+
+        await SaveRoleAsync(desk, employee.RoleId, Permissions.WhatsApp.Internal);
+        Assert.Equal((false, true, false), await AllowedAsync());
+
+        async Task<(bool Customers, bool Internal, bool Platform)> AllowedAsync() =>
+            (await AllowsAsync("whatsapp.waiting.customers", desk.TenantId), await AllowsAsync("whatsapp.waiting.internal", desk.TenantId),
+                await AllowsAsync("whatsapp.waiting.platform", null));
+
+        async Task<bool> AllowsAsync(string key, Guid? organizationId)
+        {
+            await using var scope = world.Host.Services.CreateAsyncScope();
+            var policy = Assert.Single(scope.ServiceProvider.GetServices<IEmailDispatchPolicy>(), item => item.Key == key);
+            // Con la organización de otra bandeja, o sin ella, no sale.
+            Assert.False(await policy.AllowsAsync(Guid.CreateVersion7(), organizationId is null ? desk.TenantId : null, employee.Email, Ct));
+            return await policy.AllowsAsync(Guid.CreateVersion7(), organizationId, employee.Email, Ct);
+        }
+    }
+
+    private static void AssertRevoked(OutboxDeliveryReceipt receipt)
+    {
+        Assert.False(receipt.IsAccepted);
+        Assert.False(receipt.IsRetryable);
+        Assert.Equal(OutboxMessage.RevokedCode, receipt.SafeCode);
     }
 
     private sealed record Employee(string Email, Guid MemberId, Guid RoleId);
@@ -150,5 +216,27 @@ public sealed partial class WhatsAppWaitingNoticeTests
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
         using var changed = await op.SendAsync(request, Ct);
         Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>Manda por el canal, como lo hace la cola, el único aviso encolado para esa dirección.</summary>
+    private static async Task<OutboxDeliveryReceipt> SendQueuedAsync(WaitingNoticeWorld world, string address)
+    {
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var protector = services.GetRequiredService<IPayloadProtector>();
+        var rows = await services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+            .Where(row => row.Channel == OutboxChannel.Email).ToArrayAsync(Ct);
+        var (id, tenantId, payload) = Assert.Single(rows.Select(row => (row.Id, row.TenantId, Payload: Read(row.EncryptedPayload))),
+            row => row.Payload is not null && JsonSerializer.Deserialize<EmailMessage>(row.Payload) is { } message
+                && message.To == address && message.Subject.Contains("esperando", StringComparison.Ordinal));
+        var sender = services.GetServices<IChannelSender>().OfType<IChannelReceiptSender>().Single(item => item.Key == OutboxChannel.Email);
+        return await sender.SendWithReceiptAsync(payload!, tenantId, id, Ct);
+
+        // La base es compartida: lo que cifró otro host no se puede leer y no es de esta prueba.
+        string? Read(string encrypted)
+        {
+            try { return protector.Unprotect(encrypted); }
+            catch (System.Security.Cryptography.CryptographicException) { return null; }
+        }
     }
 }
