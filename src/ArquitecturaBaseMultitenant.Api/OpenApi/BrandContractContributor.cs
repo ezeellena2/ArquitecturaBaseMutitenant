@@ -27,7 +27,7 @@ internal sealed class BrandContractContributor : IHttpContractContributor
             "Guarda los colores y la letra de la marca de la organización activa. Un color legible o corregido nunca se rechaza; solo fallan un código mal escrito o una letra desconocida.",
             [
                 E(400, ValidationError.ErrorCode),
-                E(400, BrandErrors.ColorInvalidCode, "colors"),
+                E(400, BrandErrors.ColorInvalidCode, "colors.{piece}"),
                 E(400, BrandErrors.FontUnknownCode, "font"),
                 E(401, "Http.Unauthorized"),
                 E(403, "Http.Forbidden"),

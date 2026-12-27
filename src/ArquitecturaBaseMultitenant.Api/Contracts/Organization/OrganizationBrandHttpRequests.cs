@@ -9,6 +9,7 @@ public sealed record UpdateOrganizationBrandHttpRequest(
     public override string ToString() => nameof(UpdateOrganizationBrandHttpRequest);
 }
 
+/// <summary>Los colores que elige la organización, cada uno en <c>#RRGGBB</c>. <c>null</c> es «Automático»: lo calcula la regla.</summary>
 public sealed record BrandColorsHttpInput(
     string? Primary,
     string? Menu,

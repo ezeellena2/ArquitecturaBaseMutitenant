@@ -189,6 +189,14 @@ flowchart TD
 - Publicar registra `PublishedAtUtc` la primera vez y después de cada retiro. Una página despublicada por Plataforma no se vuelve a publicar hasta que la habilite: 409 `PublicSite.PublicPage.PublishBlocked`.
 - Inicio muestra la página en borrador o despublicada a quien tiene `publicpage.manage` (`PublicPagePendingItems`). Lo que ve el visitante está en [sitio público](sitio-publico.md).
 
+## Marca
+
+**Todavía nadie puede cargar una marca.** Están el contrato y la regla de los colores. Falta guardar, la pantalla y aplicarla: el orden está en el [plan](../plans/marca/plan.md), y la ficha propia llega con la primera entrega.
+
+- `GET /api/organization/brand` (`settings.read`) y `PUT` (`settings.manage`) responden 501, y `organizationBrand` de `/api/me` no trae nada.
+- `BrandPaletteRule.Derive` recibe los colores elegidos y devuelve solo los tokens que cambian y lo que corrigió para que se lea. Lo que no devuelve vale el de fábrica.
+- Un color que no se lee no se rechaza: se corrige y se avisa. Se rechaza lo que no es un color (`Branding.Brand.ColorInvalid`, en `colors.{piece}`) y una letra que no está en la lista (`Branding.Brand.FontUnknown`, en `font`).
+
 ## Auditoría
 
 | Ruta | Permiso | Qué hace |
@@ -231,6 +239,7 @@ flowchart TD
 |---|---|
 | `src/ArquitecturaBaseMultitenant.Domain/Tenancy` | organización, miembros, empresas, membresías, dirección y dominios |
 | `src/ArquitecturaBaseMultitenant.Domain/PublicSite` | contenido, logo y publicación de la página |
+| `src/ArquitecturaBaseMultitenant.Domain/Branding` | la regla de los colores de la marca, sus letras y sus errores |
 | `src/ArquitecturaBaseMultitenant.Domain/Invitations` | invitaciones |
 | `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers` | usuarios, estados, pendientes, acciones y lecturas |
 | `src/ArquitecturaBaseMultitenant.Application/Services/Companies` | empresas, miembros, candidatos e invitaciones de empresa |
@@ -255,7 +264,7 @@ flowchart TD
 
 ## Lo verifica
 
-- Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests` (transiciones y valores válidos).
+- Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests` (transiciones y valores válidos), y `BrandPaletteRuleTests` (ningún color deja un texto ilegible).
 - Application: `OrganizationUserStatePolicyTests` (el estado y su precedencia), `CompanyServiceTests` y `LastCompanyAdminGuardTests` (el último Administrador), e `InvitationExpiryServiceTests` (las tandas del vencimiento y qué lleva cada entrada).
 - API (Docker): `OrganizationUsersTests` (rutas, la última Dueña, 404 ajeno), `MemberStateParityTests` (el SQL y la política dan el mismo estado), `CompaniesTests` y `CompanyAdminTests` (empresas, miembros e invitaciones de empresa) y `DelegatedAdministrationTests` (los 403 de delegación).
 - API, invitaciones, configuración y auditoría (Docker): `InvitationDeliveryTests` (el estado de entrega), `InvitationRetentionTests` e `InvitationRetentionAdversarialTests` (qué se borra, qué queda, a quién conserva un módulo y qué roles se liberan, también sin estar activa), `OrganizationSettingsTests`, `OrganizationDomainsTests`, `PublicPagesTests` (borrador, dirección y publicación), `OrganizationAuditTests` (entradas, filtros, «Quién» y vencimiento) y `ListSortTests` (los órdenes).

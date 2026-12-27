@@ -42,9 +42,4 @@ public sealed class BrandPalette
     public IReadOnlyList<BrandAdjustment> Adjustments { get; }
 
     public bool IsDefault => Tokens.Count == 0;
-
-    public bool HasColoredTopBar => Tokens.ContainsKey("--cabecera-fondo");
-
-    public bool UnderlinesLinks => Adjustments.Any(adjustment =>
-        adjustment.Reason == BrandAdjustmentReasons.LinksUnderlined);
 }

@@ -208339,7 +208339,7 @@
                       "code": "Branding.Brand.ColorInvalid",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "colors": [
+                        "colors.{piece}": [
                           "Escribí un código de color válido, como #1D5FBF."
                         ]
                       }
@@ -208354,7 +208354,7 @@
                       "code": "Branding.Brand.ColorInvalid",
                       "traceId": "example-trace-id",
                       "errors": {
-                        "colors": [
+                        "colors.{piece}": [
                           "Enter a valid color code, such as #1D5FBF."
                         ]
                       }
@@ -208729,7 +208729,7 @@
           {
             "status": 400,
             "code": "Branding.Brand.ColorInvalid",
-            "field": "colors",
+            "field": "colors.{piece}",
             "es": "Escribí un código de color válido, como #1D5FBF.",
             "en": "Enter a valid color code, such as #1D5FBF."
           },
@@ -233888,7 +233888,8 @@
               "string"
             ]
           }
-        }
+        },
+        "description": "Los colores que elige la organización, cada uno en `#RRGGBB`. `null` es «Automático»: lo calcula la regla."
       },
       "BusinessSignupHttpRequest": {
         "required": [
@@ -249344,7 +249345,7 @@
             ]
           }
         },
-        "description": "Modelos de salida del contrato HTTP de la marca de una organización y su resumen en /api/me."
+        "description": "Los colores que eligió la organización, cada uno en `#RRGGBB`. `null` es «Automático»: lo calcula la regla."
       },
       "OrganizationBrandResponse": {
         "required": [

@@ -1,6 +1,6 @@
 namespace ArquitecturaBaseMultitenant.Application.Models.Branding;
 
-/// <summary>Modelos de salida del contrato HTTP de la marca de una organización y su resumen en /api/me.</summary>
+/// <summary>Los colores que eligió la organización, cada uno en <c>#RRGGBB</c>. <c>null</c> es «Automático»: lo calcula la regla.</summary>
 public sealed record OrganizationBrandColorsResponse(
     string? Primary,
     string? Menu,
