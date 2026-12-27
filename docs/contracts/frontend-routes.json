@@ -1,103 +1,592 @@
 [
-  "/",
-  "/aceptar-terminos",
-  "/asistente",
-  "/auth/callback",
-  "/avisos",
-  "/cuenta",
-  "/empresas",
-  "/invitacion",
-  "/login",
-  "/login/empresa",
-  "/mas",
-  "/mensajes",
-  "/mensajes/:conversationId",
-  "/org",
-  "/org/asistente",
-  "/org/asistente/configuracion",
-  "/org/asistente/uso",
-  "/org/auditoria",
-  "/org/configuracion",
-  "/org/configuracion/integraciones",
-  "/org/configuracion/integraciones/:id",
-  "/org/configuracion/integraciones/nueva",
-  "/org/datos-de-las-personas",
-  "/org/empresas",
-  "/org/empresas/:companyId",
-  "/org/formularios",
-  "/org/formularios/:id",
-  "/org/formularios/:id/cargar",
-  "/org/formularios/:id/pdf",
-  "/org/formularios/:id/reglas",
-  "/org/formularios/:id/respuestas",
-  "/org/formularios/:id/respuestas/:recordId/completa",
-  "/org/formularios/:id/sugerencias",
-  "/org/formularios/:id/tablero",
-  "/org/formularios/biblioteca",
-  "/org/formularios/biblioteca/:id",
-  "/org/formularios/catalogos",
-  "/org/formularios/catalogos/:id",
-  "/org/formularios/catalogos/nuevo",
-  "/org/formularios/configuracion",
-  "/org/formularios/documentos",
-  "/org/formularios/documentos/:documentId/cargar",
-  "/org/formularios/documentos/:id/armar",
-  "/org/formularios/faltan",
-  "/org/formularios/nuevo",
-  "/org/pagina",
-  "/org/roles",
-  "/org/roles/:roleId",
-  "/org/roles/nuevo",
-  "/org/usuarios",
-  "/org/usuarios/:memberId",
-  "/org/usuarios/cargar-telefonos",
-  "/org/whatsapp/asistente",
-  "/org/whatsapp/asistentes",
-  "/org/whatsapp/asistentes/:assistantId",
-  "/org/whatsapp/bot",
-  "/org/whatsapp/chats",
-  "/org/whatsapp/chats/:conversationId",
-  "/org/whatsapp/configuracion",
-  "/org/whatsapp/contactos",
-  "/org/whatsapp/contactos/:contactId",
-  "/org/whatsapp/difusiones",
-  "/org/whatsapp/difusiones/:broadcastId",
-  "/org/whatsapp/difusiones/nueva",
-  "/org/whatsapp/equipos",
-  "/org/whatsapp/numeros",
-  "/org/whatsapp/plantillas",
-  "/org/whatsapp/preguntas",
-  "/plataforma",
-  "/plataforma/asistente",
-  "/plataforma/asistente/configuracion",
-  "/plataforma/asistente/uso",
-  "/plataforma/auditoria",
-  "/plataforma/avisos",
-  "/plataforma/configuracion",
-  "/plataforma/cuentas",
-  "/plataforma/cuentas/:id",
-  "/plataforma/formularios",
-  "/plataforma/formularios/:id",
-  "/plataforma/formularios/:id/catalogos/:catalogRef",
-  "/plataforma/formularios/:id/pdf",
-  "/plataforma/formularios/categorias",
-  "/plataforma/formularios/configuracion",
-  "/plataforma/legales",
-  "/plataforma/legales/nueva",
-  "/plataforma/mas",
-  "/plataforma/organizaciones",
-  "/plataforma/organizaciones/:id",
-  "/plataforma/recuperaciones",
-  "/plataforma/whatsapp",
-  "/plataforma/whatsapp/bot",
-  "/plataforma/whatsapp/consultas/:conversationId",
-  "/plataforma/whatsapp/equipos",
-  "/plataforma/whatsapp/numero",
-  "/plataforma/whatsapp/plantillas",
-  "/privacidad",
-  "/recuperar",
-  "/registro",
-  "/registro/empresa",
-  "/silent-renew.html",
-  "/terminos"
+  {
+    "path": "/",
+    "accesses": [
+      "consumer"
+    ]
+  },
+  {
+    "path": "/aceptar-terminos",
+    "accesses": [
+      "business",
+      "consumer",
+      "platform"
+    ]
+  },
+  {
+    "path": "/asistente",
+    "accesses": [
+      "consumer"
+    ]
+  },
+  {
+    "path": "/auth/callback",
+    "accesses": []
+  },
+  {
+    "path": "/avisos",
+    "accesses": [
+      "business",
+      "consumer"
+    ]
+  },
+  {
+    "path": "/cuenta",
+    "accesses": [
+      "business",
+      "consumer",
+      "platform"
+    ]
+  },
+  {
+    "path": "/empresas",
+    "accesses": []
+  },
+  {
+    "path": "/invitacion",
+    "accesses": []
+  },
+  {
+    "path": "/login",
+    "accesses": []
+  },
+  {
+    "path": "/login/empresa",
+    "accesses": []
+  },
+  {
+    "path": "/mas",
+    "accesses": [
+      "business",
+      "consumer"
+    ]
+  },
+  {
+    "path": "/mensajes",
+    "accesses": [
+      "consumer"
+    ]
+  },
+  {
+    "path": "/mensajes/:conversationId",
+    "accesses": [
+      "consumer"
+    ]
+  },
+  {
+    "path": "/org",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/asistente",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/asistente/configuracion",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/asistente/uso",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/auditoria",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/configuracion",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/configuracion/integraciones",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/configuracion/integraciones/:id",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/configuracion/integraciones/nueva",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/datos-de-las-personas",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/empresas",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/empresas/:companyId",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id/cargar",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id/pdf",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id/reglas",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id/respuestas",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id/respuestas/:recordId/completa",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id/sugerencias",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/:id/tablero",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/biblioteca",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/biblioteca/:id",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/catalogos",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/catalogos/:id",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/catalogos/nuevo",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/configuracion",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/documentos",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/documentos/:documentId/cargar",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/documentos/:id/armar",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/faltan",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/formularios/nuevo",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/pagina",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/roles",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/roles/:roleId",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/roles/nuevo",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/usuarios",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/usuarios/:memberId",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/usuarios/cargar-telefonos",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/asistente",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/asistentes",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/asistentes/:assistantId",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/bot",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/chats",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/chats/:conversationId",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/configuracion",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/contactos",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/contactos/:contactId",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/difusiones",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/difusiones/:broadcastId",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/difusiones/nueva",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/equipos",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/numeros",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/plantillas",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/whatsapp/preguntas",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/plataforma",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/asistente",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/asistente/configuracion",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/asistente/uso",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/auditoria",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/avisos",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/configuracion",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/cuentas",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/cuentas/:id",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/formularios",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/formularios/:id",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/formularios/:id/catalogos/:catalogRef",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/formularios/:id/pdf",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/formularios/categorias",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/formularios/configuracion",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/legales",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/legales/nueva",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/mas",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/organizaciones",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/organizaciones/:id",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/recuperaciones",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/whatsapp",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/whatsapp/bot",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/whatsapp/consultas/:conversationId",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/whatsapp/equipos",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/whatsapp/numero",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/whatsapp/plantillas",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/privacidad",
+    "accesses": []
+  },
+  {
+    "path": "/recuperar",
+    "accesses": []
+  },
+  {
+    "path": "/registro",
+    "accesses": []
+  },
+  {
+    "path": "/registro/empresa",
+    "accesses": []
+  },
+  {
+    "path": "/silent-renew.html",
+    "accesses": []
+  },
+  {
+    "path": "/terminos",
+    "accesses": []
+  }
 ]

@@ -156,5 +156,8 @@
   <data name="Read.platform_recoveries@1.Example" xml:space="preserve"><value>Which account recoveries are pending?</value></data>
   <data name="Read.platform_security@1.Description" xml:space="preserve"><value>Reads recent Platform security and audit events.</value></data>
   <data name="Read.platform_security@1.Subject" xml:space="preserve"><value>Platform security</value></data>
+  <data name="Screen.platform.account.Name" xml:space="preserve"><value>My account</value></data>
+  <data name="Screen.platform.account.Ask.1" xml:space="preserve"><value>How do I set up or renew my two-factor authentication?</value></data>
+  <data name="Screen.platform.account.Ask.2" xml:space="preserve"><value>How do I sign out active sessions on other devices?</value></data>
   <data name="Read.platform_security@1.Example" xml:space="preserve"><value>What security events happened on Platform today?</value></data>
 </root>
