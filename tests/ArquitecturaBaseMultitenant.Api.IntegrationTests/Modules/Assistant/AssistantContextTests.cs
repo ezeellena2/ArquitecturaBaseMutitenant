@@ -1,13 +1,17 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -16,6 +20,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -215,6 +220,42 @@ public sealed class AssistantContextTests
         var without = DequeueLast(session.Provider.Contexts);
         Assert.Contains("¿Cuántos roles hay?", without, StringComparison.Ordinal);
         Assert.DoesNotContain("sin tu filtro", without, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Releer la pantalla no deja la respuesta colgada. Si pasa su tiempo, la IA recibe «No pude leerlo ahora.» y contesta igual; si se
+    /// rompe, la respuesta se cierra enseguida con su error y la conversación sigue.
+    /// </summary>
+    [Fact]
+    public async Task A_screen_read_that_times_out_is_answered_and_one_that_breaks_closes_at_once()
+    {
+        var breaks = false;
+        await using var session = await AssistantTurnTestSession.CreateAsync("business", configure: builder =>
+        {
+            builder.UseSetting("Assistant:Context:WritesEnabled", "true");
+            builder.ConfigureTestServices(services =>
+            {
+                services.Remove(services.Single(row => row.ServiceType == typeof(IReadCapabilitySource) && row.ImplementationType == typeof(RoleReadSource)));
+                services.AddScoped<RoleReadSource>();
+                services.AddScoped<IReadCapabilitySource>(provider => new FailingRoles(provider.GetRequiredService<RoleReadSource>(),
+                    provider.GetRequiredService<ApplicationDbContext>(), () => breaks));
+            });
+        });
+        session.Provider.Release();
+        var roleId = await CreateRoleAsync(session.Host.Services, session.TenantId!.Value, "Vendedores", [Permissions.Users.Read]);
+        var context = new { screen = "business.roles.detail", record = new { type = "role", id = roleId.ToString("D") } };
+
+        var late = await AskFromAsync(session, session.Client, context);
+        Assert.Contains("No pude leerlo ahora.", late, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ya no puedo ver eso", late, StringComparison.Ordinal);
+
+        breaks = true;
+        var conversation = await session.ConversationAsync();
+        var broken = await SendWithContextAsync(session.Client, session.Path, conversation, "¿Qué puede hacer?", context);
+        Assert.Equal(("error", AssistantErrors.ProviderUnavailableCode), (broken.Event, broken.Data.GetProperty("code").GetString()));
+        var history = await session.HistoryAsync(conversation.Id, Ct);
+        Assert.Null(history!.ActiveTurnId);
+        Assert.Equal("done", (await SendWithContextAsync(session.Client, session.Path, history.Conversation, "¿Y sin la pantalla?", null)).Event);
     }
 
     /// <summary>
@@ -521,6 +562,22 @@ public sealed class AssistantContextTests
         await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
         await AssistantExecutionActorTests.AcceptNoticeAsync(client, session.Path + "/notice");
         return client;
+    }
+
+    /// <summary>La lectura de roles que no termina: la base la corta o se rompe.</summary>
+    private sealed class FailingRoles(RoleReadSource roles, ApplicationDbContext db, Func<bool> breaks) : IReadCapabilitySource
+    {
+        public ResourceManager Texts => roles.Texts;
+        public IReadOnlyList<ReadCapability> Capabilities => roles.Capabilities;
+
+        public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
+        {
+            if (breaks()) throw new InvalidOperationException("The screen read is broken.");
+            // El mismo corte de la base que a los cinco segundos, sin esperarlos: deja la transacción del alcance abortada.
+            await db.Database.ExecuteSqlAsync($"SET LOCAL statement_timeout = 50", ct);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_sleep(2)", ct);
+            return await roles.ExecuteAsync(capability, arguments, ct);
+        }
     }
 
     private static async Task<AssistantSseTestReader.Frame> SendWithContextAsync(HttpClient client, string path,

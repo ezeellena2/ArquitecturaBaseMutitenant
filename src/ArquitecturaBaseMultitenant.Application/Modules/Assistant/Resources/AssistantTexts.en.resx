@@ -70,6 +70,7 @@
   <data name="Export.DeletedAccountNotice" xml:space="preserve"><value>This conversation includes data from a deleted account. Saved names recorded by the system are replaced with [Deleted account].</value></data>
   <data name="Export.FromScreen" xml:space="preserve"><value>From {0}</value></data>
   <data name="Context.Unavailable" xml:space="preserve"><value>I can no longer see that.</value></data>
+  <data name="Context.ReadTimedOut" xml:space="preserve"><value>I couldn't read it right now.</value></data>
   <data name="Source.ViewLabel" xml:space="preserve"><value>View {0}</value></data>
   <data name="Budget.Alert.OwnKey.Near.Subject" xml:space="preserve"><value>{0}'s assistant used {1} of the monthly limit</value></data>
   <data name="Budget.Alert.OwnKey.Near.Title" xml:space="preserve"><value>The assistant used {1} of the monthly limit</value></data>

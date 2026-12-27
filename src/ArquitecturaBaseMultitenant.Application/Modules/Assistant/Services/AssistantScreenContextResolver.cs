@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -80,9 +81,10 @@ internal sealed class AssistantScreenContextResolver(
         if (arguments is null) return ScreenOnly(entry.Screen.Key, screenName, context, helpTitles);
 
         var data = await tool.ExecuteAsync(arguments.Value, ct);
-        if (!await screenPolicy.CanOpenScreenAsync(entry.Screen, ct))
-            return Unavailable(culture);
+        // Antes que nada: si pasó su tiempo, la transacción del alcance quedó abortada y no se puede volver a leer en ella.
         if (data.IsFailure)
+            return data.Error.Code == ReportQueryErrors.TimeoutCode ? Unavailable(culture, "Context.ReadTimedOut") : Unavailable(culture);
+        if (!await screenPolicy.CanOpenScreenAsync(entry.Screen, ct))
             return Unavailable(culture);
 
         var subjects = AssistantTurnToolBuilder.SubjectsOf(data.Value);
@@ -127,9 +129,9 @@ internal sealed class AssistantScreenContextResolver(
             JsonSerializer.Serialize(payload, PayloadJson), [], [], [], null, null);
     }
 
-    private static AssistantScreenContextResolution Unavailable(CultureInfo culture)
+    private static AssistantScreenContextResolution Unavailable(CultureInfo culture, string reason = "Context.Unavailable")
     {
-        var message = AssistantTexts.ResourceManager.GetString("Context.Unavailable", culture) ?? "Ya no puedo ver eso.";
+        var message = AssistantTexts.GetIn(reason, culture);
         var payload = new ScreenContextPayload(null, null, null, null, null,
             new ScreenContextRecordPayload("unavailable", null, null, null, null, message));
         return new AssistantScreenContextResolution(
