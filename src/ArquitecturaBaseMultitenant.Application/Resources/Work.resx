@@ -95,4 +95,16 @@
   <data name="Job.files.safety-net.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.files.safety-net.Unit" xml:space="preserve"><value>archivos</value></data>
   <data name="Job.files.safety-net.UnitOne" xml:space="preserve"><value>archivo</value></data>
+  <data name="Jobs.Reason.AlreadyRunning" xml:space="preserve"><value>La corrida anterior todavía estaba en curso.</value></data>
+  <data name="Jobs.Reason.ScopesFailed" xml:space="preserve"><value>No se pudo completar una parte del trabajo.</value></data>
+  <data name="Jobs.Reason.TimeBudgetExhausted" xml:space="preserve"><value>Se terminó el tiempo de esta corrida y quedó trabajo pendiente.</value></data>
+  <data name="Jobs.Reason.Interrupted" xml:space="preserve"><value>La corrida se cortó antes de terminar.</value></data>
+  <data name="Jobs.Reason.ExecutionFailed" xml:space="preserve"><value>La corrida terminó con un error.</value></data>
+  <data name="Jobs.Reason.NotStarted" xml:space="preserve"><value>El trabajo no empezó a la hora prevista.</value></data>
+  <data name="Jobs.NextStep.Partial" xml:space="preserve"><value>Nada por ahora. A la próxima vuelve a probar. Si mañana sigue igual, avisale a quien mantiene el servicio.</value></data>
+  <data name="Jobs.NextStep.Late" xml:space="preserve"><value>Avisale a quien mantiene el servicio para que revise por qué no arrancó el trabajo.</value></data>
+  <data name="Jobs.NextStep.NoData" xml:space="preserve"><value>Revisá de nuevo después de la próxima corrida.</value></data>
+  <data name="Jobs.NextStep.Keys" xml:space="preserve"><value>Avisale a quien mantiene el servicio para que revise las claves de esta copia.</value></data>
+  <data name="Jobs.NextStep.Review" xml:space="preserve"><value>Pasale el número de corrida a quien mantiene el servicio para que la revise.</value></data>
+  <data name="Jobs.NextStep.None" xml:space="preserve"><value>No tenés que hacer nada.</value></data>
 </root>

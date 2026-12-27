@@ -25,10 +25,7 @@ public sealed class ClosedStageNo501ContractTests
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
     {
-        // K1 de Trabajos de Plataforma (10-tareas-de-plataforma). Las tres primeras salen en B4 y las otras dos en B6.
-        ["GET /api/platform/scheduled-jobs"] = 10,
-        ["GET /api/platform/scheduled-jobs/{id}"] = 10,
-        ["GET /api/platform/scheduled-jobs/runs"] = 10,
+        // Contratos provisorios de Qué está trabado, hasta B6 de Trabajos de Plataforma.
         ["GET /api/platform/stuck-work"] = 10,
         ["GET /api/platform/stuck-work/technical"] = 10,
         ["GET /api/organization/brand"] = 10,

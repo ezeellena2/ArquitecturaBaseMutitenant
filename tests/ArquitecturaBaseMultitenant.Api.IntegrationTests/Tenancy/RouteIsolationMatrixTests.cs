@@ -163,8 +163,15 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             var denied = await SendAsync(other, "GET", path, null);
             Assert.Equal(HttpStatusCode.Forbidden, denied.Status);
             var allowed = await SendAsync(reader, "GET", path, null);
-            Assert.Equal(HttpStatusCode.NotImplemented, allowed.Status);
-            Assert.Equal(ContractErrors.NotImplementedCode, Code(allowed.Body));
+            if (path.StartsWith("/api/platform/stuck-work", StringComparison.Ordinal))
+            {
+                Assert.Equal(HttpStatusCode.NotImplemented, allowed.Status);
+                Assert.Equal(ContractErrors.NotImplementedCode, Code(allowed.Body));
+            }
+            else
+            {
+                Assert.Equal(HttpStatusCode.OK, allowed.Status);
+            }
         }
     }
 

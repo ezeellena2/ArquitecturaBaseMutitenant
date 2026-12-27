@@ -95,4 +95,16 @@
   <data name="Job.files.safety-net.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
   <data name="Job.files.safety-net.Unit" xml:space="preserve"><value>files</value></data>
   <data name="Job.files.safety-net.UnitOne" xml:space="preserve"><value>file</value></data>
+  <data name="Jobs.Reason.AlreadyRunning" xml:space="preserve"><value>The previous run was still in progress.</value></data>
+  <data name="Jobs.Reason.ScopesFailed" xml:space="preserve"><value>Part of the job could not be completed.</value></data>
+  <data name="Jobs.Reason.TimeBudgetExhausted" xml:space="preserve"><value>This run ran out of time with work still pending.</value></data>
+  <data name="Jobs.Reason.Interrupted" xml:space="preserve"><value>The run was interrupted before it finished.</value></data>
+  <data name="Jobs.Reason.ExecutionFailed" xml:space="preserve"><value>The run ended with an error.</value></data>
+  <data name="Jobs.Reason.NotStarted" xml:space="preserve"><value>The job did not start at the expected time.</value></data>
+  <data name="Jobs.NextStep.Partial" xml:space="preserve"><value>No action needed for now. The job will try again next time. If the problem persists tomorrow, contact the service maintainer.</value></data>
+  <data name="Jobs.NextStep.Late" xml:space="preserve"><value>Ask the service maintainer to check why the job did not start.</value></data>
+  <data name="Jobs.NextStep.NoData" xml:space="preserve"><value>Check again after the next run.</value></data>
+  <data name="Jobs.NextStep.Keys" xml:space="preserve"><value>Ask the service maintainer to check the keys on this instance.</value></data>
+  <data name="Jobs.NextStep.Review" xml:space="preserve"><value>Give the run number to the service maintainer for review.</value></data>
+  <data name="Jobs.NextStep.None" xml:space="preserve"><value>No action needed.</value></data>
 </root>

@@ -1,0 +1,141 @@
+using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.Extensions.Logging;
+
+namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
+
+/// <summary>Combina el catálogo instalado con el calendario y las corridas. Las tres lecturas usan la misma política.</summary>
+internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader calendar, IScheduledJobRunReader runs,
+    IRequestValidator validator, TimeProvider clock, ILogger<PlatformScheduledJobService> logger,
+    IWorkSummaryReader? summary = null) : IPlatformScheduledJobService
+{
+    public Task<Result<ScheduledJobsResponse>> ListAsync(CancellationToken ct) =>
+        OperationLog.RunAsync<ScheduledJobsResponse>(logger, clock, "ListScheduledJobs", async () =>
+            await ReadAsync(calendar.Installed, ct));
+
+    public Task<Result<ScheduledJobDetailResponse>> FindAsync(string id, CancellationToken ct) =>
+        OperationLog.RunAsync<ScheduledJobDetailResponse>(logger, clock, "FindScheduledJob", async () =>
+        {
+            var job = calendar.Installed.SingleOrDefault(item => item.Id == id);
+            if (job is null) return ScheduledJobErrors.NotFound;
+            var row = (await ReadAsync([job], ct)).Jobs.Single();
+            var work = summary is null ? null : (await summary.ReadAsync(ct)).Functions
+                .SingleOrDefault(function => function.Key == row.Function.Key);
+            return new ScheduledJobDetailResponse(row.Id, row.Name, row.Function, row.Schedule, row.State, row.NeedsAttention,
+                row.Meanwhile, row.NextStep, row.LastRun, row.LastExecutionAtUtc, row.LastCompletedAtUtc, row.FailuresLast30Days,
+                row.NextRunAtUtc, row.Editable, row.NotEditableReason, row.Purpose, work);
+        });
+
+    public Task<Result<CursorResult<ScheduledJobRunResponse>>> RunsAsync(ListScheduledJobRunsRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<CursorResult<ScheduledJobRunResponse>>(logger, clock, "ListScheduledJobRuns", async () =>
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            var jobs = calendar.Installed.Where(job => request.JobId is null || request.JobId == job.Id)
+                .ToDictionary(job => job.Id, StringComparer.Ordinal);
+            if (request.JobId is not null && jobs.Count == 0) return ScheduledJobErrors.NotFound;
+            var ids = jobs.Keys.ToArray();
+            var times = await calendar.ListAsync(ids, ct);
+            var filter = WorkStatePolicy.History(times, clock.GetUtcNow().UtcDateTime);
+            var page = await runs.ListAsync(ids, request, filter, ct);
+            var items = page.Items.Select(run =>
+            {
+                var job = jobs[run.JobId];
+                var row = Execution(job, run, filter.LockedIds.Contains(run.JobId, StringComparer.Ordinal));
+                return new ScheduledJobRunResponse(job.Id, Text(job, "Name"), run.Origin, row.Number, row.StartedAtUtc,
+                    row.FinishedAtUtc, row.Outcome, row.Reason, row.ReasonText, row.FailedScopes, row.Affected, row.Unit,
+                    row.HasPendingWork, row.LimitReached);
+            });
+            return new CursorResult<ScheduledJobRunResponse>([.. items], page.NextCursor, page.HasMore);
+        });
+
+    private async Task<ScheduledJobsResponse> ReadAsync(IReadOnlyCollection<ScheduledJobDefinitionRow> jobs, CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var ids = jobs.Select(job => job.Id).ToArray();
+        var latest = (await runs.LatestAsync(ids, ct)).ToLookup(run => run.JobId, StringComparer.Ordinal);
+        var totals = (await runs.TotalsAsync(ids, nowUtc.AddDays(-30), ct)).ToDictionary(row => row.Id, StringComparer.Ordinal);
+        var times = (await calendar.ListAsync(ids, ct)).ToDictionary(row => row.Id, StringComparer.Ordinal);
+
+        var rows = jobs.Select(job =>
+        {
+            var time = times[job.Id];
+            var stats = totals.GetValueOrDefault(job.Id);
+            var last = WorkStatePolicy.VisibleRun(latest[job.Id]);
+            // Hangfire solo aporta una fecha. Si otra versión corrió después, no le atribuimos un resultado anterior.
+            var observed = latest[job.Id].Max(run => run.StartedAtUtc ?? run.RequestedAtUtc ?? run.FinishedAtUtc);
+            var unrecorded = time.LastExecutionAtUtc.HasValue && (observed is null || time.LastExecutionAtUtc > observed);
+            var execution = last is null || unrecorded ? null : Execution(job, last, time.Locked);
+            var state = WorkStatePolicy.IsLate(time, nowUtc) ? WorkState.Late : execution?.Outcome ?? WorkState.NoData;
+            var priority = WorkStatePolicy.Priority(state, execution?.StartedAtUtc, nowUtc, reason: execution?.Reason);
+            var function = job.Function;
+            var failures = (stats?.Failures ?? 0) + (time.Locked ? 0 : stats?.Open ?? 0);
+            var row = new ScheduledJobResponse(job.Id, Text(job, "Name"), Text(job, "Purpose"),
+                new JobFunctionResponse(function.Key, function.Texts.GetString($"WorkFunction.{function.Key}.Name", CultureInfo.CurrentUICulture)!),
+                Schedule(time.Cron ?? job.Cron, time.TimeZoneId ?? TimeZoneInfo.Utc.Id), state, priority.HasValue,
+                Text(job, "Meanwhile"), NextStep(state, priority.HasValue), execution,
+                unrecorded ? time.LastExecutionAtUtc : execution?.StartedAtUtc, stats?.LastCompletedAtUtc,
+                failures, time.NextRunAtUtc, false, Text(job, "NotEditableReason"));
+            return (Row: row, Priority: priority);
+        }).OrderBy(item => item.Priority ?? int.MaxValue)
+            .ThenBy(item => item.Row.Name, StringComparer.CurrentCulture)
+            .ThenBy(item => item.Row.Id, StringComparer.Ordinal).ToArray();
+        return new ScheduledJobsResponse(nowUtc, rows.Count(item => item.Row.NeedsAttention),
+            rows.FirstOrDefault().Priority, [.. rows.Select(item => item.Row)]);
+    }
+
+    private static JobExecutionResponse Execution(ScheduledJobDefinitionRow job, ScheduledJobRunRow run, bool locked)
+    {
+        var interrupted = run.Outcome == JobRunOutcome.Running && !locked;
+        var reason = interrupted ? JobRunReason.Interrupted : run.Reason;
+        var outcome = interrupted ? WorkState.Failed : WorkStatePolicy.Outcome(run.Outcome);
+        var explanation = reason is null ? null : job.Texts.GetString($"Jobs.Reason.{reason}", CultureInfo.CurrentUICulture)
+            ?? WorkTexts.ResourceManager.GetString($"Jobs.Reason.{reason}", CultureInfo.CurrentUICulture);
+        var unit = run.Affected.HasValue ? Text(job, run.Affected == 1 ? "UnitOne" : "Unit") : null;
+        return new JobExecutionResponse(run.Number, run.StartedAtUtc, run.FinishedAtUtc, outcome, reason, explanation,
+            run.FailedScopes is { } failed ? Math.Min(failed, WorkStatePolicy.Limit) : null,
+            run.Affected is { } affected ? Math.Min(affected, WorkStatePolicy.Limit) : null, unit, run.HasPendingWork,
+            run.Affected > WorkStatePolicy.Limit || run.FailedScopes > WorkStatePolicy.Limit);
+    }
+
+    private static string Text(ScheduledJobDefinitionRow job, string field) =>
+        job.Texts.GetString($"Job.{job.Id}.{field}", CultureInfo.CurrentUICulture)!;
+
+    private static string NextStep(WorkState state, bool attention) =>
+        WorkTexts.ResourceManager.GetString(state switch
+        {
+            WorkState.Partial => "Jobs.NextStep.Partial",
+            WorkState.Late => "Jobs.NextStep.Late",
+            WorkState.NoData => "Jobs.NextStep.NoData",
+            WorkState.Skipped when attention => "Jobs.NextStep.Keys",
+            _ when attention => "Jobs.NextStep.Review",
+            _ => "Jobs.NextStep.None"
+        }, CultureInfo.CurrentUICulture)!;
+
+    private static JobScheduleResponse Schedule(string cron, string zone)
+    {
+        var fields = cron.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (fields is [var minutes, var hours, "*", "*", "*"])
+        {
+            if (hours == "*" && minutes.StartsWith("*/", StringComparison.Ordinal)
+                && int.TryParse(minutes.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out var interval)
+                && interval is >= 1 and <= 59)
+                return new(JobScheduleKind.Interval, interval, null, null, zone);
+            if (int.TryParse(minutes, NumberStyles.None, CultureInfo.InvariantCulture, out var minute) && minute is >= 0 and <= 59)
+            {
+                if (hours == "*") return new(JobScheduleKind.Hourly, null, minute, null, zone);
+                if (int.TryParse(hours, NumberStyles.None, CultureInfo.InvariantCulture, out var hour) && hour is >= 0 and <= 23)
+                    return new(JobScheduleKind.Daily, null, null, new TimeOnly(hour, minute).ToString("HH:mm", CultureInfo.InvariantCulture), zone);
+            }
+        }
+        return new(JobScheduleKind.Custom, null, null, null, zone);
+    }
+}

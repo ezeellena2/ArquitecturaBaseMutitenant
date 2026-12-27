@@ -1,0 +1,288 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Platform;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
+using Hangfire;
+using Hangfire.Common;
+using Hangfire.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Platform;
+
+/// <summary>Consulta el horario, el bloqueo y las corridas reales desde las tres rutas de Plataforma.</summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class PlatformScheduledJobTests(ApiFactory factory)
+{
+    private const string Path = "/api/platform/scheduled-jobs";
+    private const string Cleanup = "rate-limit.counter-cleanup";
+    private const string Files = "files.safety-net";
+    private const string Templates = "whatsapp.template-sync";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_list_orders_failures_before_partial_runs_and_exposes_only_safe_counts()
+    {
+        using var client = await OperatorAsync(factory);
+        await RecordAsync(factory, Cleanup, new(JobRunOutcome.Completed, Affected: 1));
+        var number = await RecordAsync(factory, Cleanup, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
+            FailedScopes: 1, HasPendingWork: true, Affected: 1240));
+        var failed = await RecordAsync(factory, Files, new(JobRunOutcome.Failed, JobRunReason.ExecutionFailed));
+        await RecordAsync(factory, Files, new(JobRunOutcome.Skipped, JobRunReason.AlreadyRunning));
+
+        var list = await ListAsync(client);
+        Assert.True(list.Attention >= 2);
+        Assert.Equal(20, list.FirstPriority);
+        var jobs = list.Jobs.Where(job => job.Id is Files or Cleanup).ToArray();
+        Assert.Equal(Files, jobs[0].Id);
+        Assert.Equal(failed, jobs[0].LastRun!.Number);
+        Assert.Equal(1, jobs[0].FailuresLast30Days);
+        var partial = jobs[1];
+        Assert.Equal(WorkState.Partial, partial.State);
+        Assert.True(partial.NeedsAttention);
+        Assert.NotNull(partial.LastCompletedAtUtc);
+        Assert.Equal(number, partial.LastRun!.Number);
+        Assert.True(partial.LastRun.HasPendingWork);
+        Assert.Equal(1, partial.LastRun.FailedScopes);
+        Assert.Equal(1000L, partial.LastRun.Affected);
+        Assert.True(partial.LastRun.LimitReached);
+        Assert.NotEmpty(partial.LastRun.Unit!);
+        Assert.NotEmpty(partial.LastRun.ReasonText!);
+        Assert.NotEmpty(partial.NextStep);
+        Assert.False(partial.Editable);
+
+        var detail = await client.GetFromJsonAsync<ScheduledJobDetailResponse>($"{Path}/{Cleanup}", Json, Ct);
+        Assert.Equal(partial.LastRun, detail!.LastRun);
+        Assert.Equal(partial.Function, detail.Function);
+        Assert.Equal(partial.Purpose, detail.Purpose);
+        var history = await HistoryAsync(client, $"jobId={Cleanup}&number={number}&attention=true");
+        Assert.Equal(number, Assert.Single(history.Items).Number);
+        Assert.Empty((await HistoryAsync(client, $"jobId={Files}&number={number}")).Items);
+    }
+
+    [Fact]
+    public async Task A_skip_only_requires_attention_when_the_keys_differ_and_the_reason_comes_from_the_module()
+    {
+        using var client = await OperatorAsync(factory);
+        await RecordAsync(factory, Templates, new(JobRunOutcome.Completed));
+        await RecordAsync(factory, Templates, new(JobRunOutcome.Skipped, JobRunReason.ProcessingDisabled, Affected: 0));
+        var disabled = await JobAsync(client, Templates);
+        Assert.Equal(WorkState.Skipped, disabled.State);
+        Assert.False(disabled.NeedsAttention);
+        Assert.Equal(0L, disabled.LastRun!.Affected);
+        Assert.Contains("WhatsApp", disabled.LastRun.ReasonText, StringComparison.Ordinal);
+
+        var mismatch = await RecordAsync(factory, Templates, new(JobRunOutcome.Skipped, JobRunReason.KeyRingMismatch, Affected: 1));
+        var skipped = await JobAsync(client, Templates);
+        Assert.True(skipped.NeedsAttention);
+        Assert.NotEmpty(skipped.LastRun!.ReasonText!);
+        Assert.NotEqual(disabled.LastRun.Unit, skipped.LastRun.Unit);
+        var attention = await HistoryAsync(client, $"jobId={Templates}&attention=true");
+        Assert.Contains(attention.Items, run => run.Number == mismatch);
+        Assert.DoesNotContain(attention.Items, run => run.Reason == JobRunReason.ProcessingDisabled);
+    }
+
+    [Fact]
+    public async Task Releasing_the_other_connection_changes_an_open_run_to_interrupted_before_the_next_start()
+    {
+        const string id = "identity.retention";
+        using var client = await OperatorAsync(factory);
+        await using var lease = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(factory.RuntimeConnectionString)
+        {
+            Pooling = false
+        }.ConnectionString);
+        await lease.OpenAsync(Ct);
+        await using var take = new NpgsqlCommand("SELECT pg_try_advisory_lock(hashtextextended(@key, 0))", lease);
+        take.Parameters.AddWithValue("key", "scheduled-job:" + id);
+        Assert.True(await take.ExecuteScalarAsync(Ct) is true);
+        var running = await RecordAsync(factory, id, null);
+        await RecordSkipAsync(factory, id);
+        var open = await JobAsync(client, id);
+        Assert.Equal(WorkState.Running, open.State);
+        Assert.Equal(running, open.LastRun!.Number);
+        Assert.False(open.NeedsAttention);
+        Assert.Empty((await HistoryAsync(client, $"jobId={id}&number={running}&attention=true")).Items);
+
+        await lease.CloseAsync();
+        var interrupted = await JobAsync(client, id);
+        Assert.Equal(WorkState.Failed, interrupted.State);
+        Assert.Equal(JobRunReason.Interrupted, interrupted.LastRun!.Reason);
+        var history = await HistoryAsync(client, $"jobId={id}&number={running}&attention=true");
+        Assert.Equal(JobRunReason.Interrupted, Assert.Single(history.Items).Reason);
+        var next = await RecordAsync(factory, id, new(JobRunOutcome.Completed));
+        Assert.Equal(next, (await JobAsync(client, id)).LastRun!.Number);
+        Assert.NotEqual(running, next);
+    }
+
+    [Fact]
+    public async Task The_calendar_agrees_with_Hangfire_and_an_unstarted_queue_entry_is_late_even_with_a_future_next_time()
+    {
+        // El reloj de Hangfire y la cola de prueba quedan en una base aparte.
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        using var client = await OperatorAsync(isolated);
+        await isolated.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        using var connection = isolated.Services.GetRequiredService<JobStorage>().GetConnection();
+        var recurring = connection.GetRecurringJobs();
+        var list = await ListAsync(client);
+        Assert.NotEmpty(list.Jobs);
+        Assert.Null(list.FirstPriority);
+        foreach (var job in list.Jobs)
+        {
+            var registered = Assert.Single(recurring, row => row.Id == job.Id);
+            Assert.NotNull(registered.NextExecution);
+            Assert.Equal(registered.NextExecution, job.NextRunAtUtc);
+            Assert.Equal(registered.TimeZoneId, job.Schedule.TimeZoneId);
+            Assert.Equal(WorkState.NoData, job.State);
+        }
+
+        // Una versión anterior dejó una fecha, pero no existe una corrida para mostrar en el historial.
+        var previousUtc = list.ObservedAtUtc.Date.AddHours(-2);
+        using (var transaction = connection.CreateWriteTransaction())
+        {
+            transaction.SetRangeInHash($"recurring-job:{Files}",
+            [
+                new KeyValuePair<string, string>("LastExecution", JobHelper.SerializeDateTime(previousUtc))
+            ]);
+            transaction.SetRangeInHash("recurring-job:identity.retention",
+            [
+                new KeyValuePair<string, string>("NextExecution", JobHelper.SerializeDateTime(list.ObservedAtUtc.AddMinutes(-11)))
+            ]);
+            transaction.Commit();
+        }
+        var legacy = await JobAsync(client, Files);
+        Assert.Equal(WorkState.NoData, legacy.State);
+        Assert.Null(legacy.LastRun);
+        var detail = await client.GetFromJsonAsync<JsonElement>($"{Path}/{Files}", Ct);
+        Assert.Equal(previousUtc, detail.GetProperty("lastExecutionAtUtc").GetDateTime());
+        Assert.Empty((await HistoryAsync(client, $"jobId={Files}")).Items);
+        Assert.Equal(WorkState.Late, (await JobAsync(client, "identity.retention")).State);
+
+        var failed = await RecordAsync(isolated, Files, new(JobRunOutcome.Failed, JobRunReason.ExecutionFailed));
+        await RecordSkipAsync(isolated, Files);
+        var overlap = (await HistoryAsync(client, $"jobId={Files}")).Items[0];
+        Assert.Equal(JobRunReason.AlreadyRunning, overlap.Reason);
+        using (var transaction = connection.CreateWriteTransaction())
+        {
+            transaction.SetRangeInHash($"recurring-job:{Files}",
+            [
+                new KeyValuePair<string, string>("LastExecution", JobHelper.SerializeDateTime(overlap.StartedAtUtc!.Value))
+            ]);
+            transaction.Commit();
+        }
+        Assert.Equal(failed, (await JobAsync(client, Files)).LastRun!.Number);
+
+        var manager = (IRecurringJobManagerV2)isolated.Services.GetRequiredService<IRecurringJobManager>();
+        var enqueued = manager.TriggerJob(Cleanup);
+        await using var db = new NpgsqlConnection(isolated.RuntimeConnectionString);
+        await db.OpenAsync(Ct);
+        await using var delay = new NpgsqlCommand("""
+            UPDATE hangfire.job SET createdat = now() - interval '11 minutes' WHERE id = @id::bigint
+            """, db);
+        delay.Parameters.AddWithValue("id", enqueued!);
+        Assert.Equal(1, await delay.ExecuteNonQueryAsync(Ct));
+        var delayed = await JobAsync(client, Cleanup);
+        Assert.Equal(WorkState.Late, delayed.State);
+        Assert.True(delayed.NeedsAttention);
+        Assert.True(delayed.NextRunAtUtc > list.ObservedAtUtc);
+        Assert.Null(delayed.LastRun);
+    }
+
+    [Fact]
+    public async Task History_uses_ten_row_pages_and_does_not_expose_a_job_from_another_installation()
+    {
+        using var client = await OperatorAsync(factory);
+        const string id = "idempotency.cleanup";
+        const string unknown = "absent.retention";
+        var expected = new List<long>();
+        for (var row = 0; row < 11; row++)
+            expected.Add(await RecordAsync(factory, id, new(JobRunOutcome.Completed)));
+        var hidden = await RecordAsync(factory, unknown, new(JobRunOutcome.Completed));
+        Assert.DoesNotContain((await ListAsync(client)).Jobs, job => job.Id == unknown);
+        Assert.Empty((await HistoryAsync(client, $"number={hidden}")).Items);
+
+        var first = await HistoryAsync(client, $"jobId={id}");
+        Assert.True(first.HasMore);
+        Assert.NotEmpty(first.NextCursor!);
+        Assert.Equal(expected.AsEnumerable().Reverse().Take(10), first.Items.Select(run => run.Number));
+        var next = await HistoryAsync(client, $"jobId={id}&cursor={first.NextCursor}");
+        Assert.Equal(expected[0], next.Items[0].Number);
+
+        foreach (var suffix in new[] { $"/{unknown}", $"/runs?jobId={unknown}" })
+        {
+            using var response = await client.GetAsync(Path + suffix, Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Contains(ScheduledJobErrors.NotFoundCode, await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+        foreach (var query in new[] { "number=0", "number=-1", "cursor=bad" })
+        {
+            using var response = await client.GetAsync($"{Path}/runs?{query}", Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("Validation.Failed", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Removing_the_permission_blocks_all_three_reads_with_the_same_token()
+    {
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Jobs.Read], Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+        Assert.NotEmpty((await ListAsync(client)).Jobs);
+
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Accounts.Read], Ct);
+        foreach (var suffix in new[] { "", $"/{Cleanup}", "/runs" })
+        {
+            using var denied = await client.GetAsync(Path + suffix, Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        }
+    }
+
+    private static async Task<HttpClient> OperatorAsync(ApiFactory host)
+    {
+        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(host, client, Ct);
+        await PlatformOperators.GrantAsync(host.Services, account.UserId, [PlatformPermissions.Jobs.Read], Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+        return client;
+    }
+
+    private static async Task<ScheduledJobsResponse> ListAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<ScheduledJobsResponse>(Path, Json, Ct))!;
+
+    private static async Task<ScheduledJobResponse> JobAsync(HttpClient client, string id) =>
+        Assert.Single((await ListAsync(client)).Jobs, job => job.Id == id);
+
+    private static async Task<CursorResult<ScheduledJobRunResponse>> HistoryAsync(HttpClient client, string query) =>
+        (await client.GetFromJsonAsync<CursorResult<ScheduledJobRunResponse>>($"{Path}/runs?{query}", Json, Ct))!;
+
+    private static async Task<long> RecordAsync(ApiFactory host, string id, ScheduledJobResult? result)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
+        var start = await runs.StartAsync(id, Ct);
+        Assert.True(start.IsSuccess);
+        if (result is not null)
+            Assert.True((await runs.FinishAsync(start.Value, result, Ct)).IsSuccess);
+        return start.Value;
+    }
+
+    private static async Task RecordSkipAsync(ApiFactory host, string id)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
+        Assert.True((await runs.SkipAsync(id, Ct)).IsSuccess);
+    }
+}

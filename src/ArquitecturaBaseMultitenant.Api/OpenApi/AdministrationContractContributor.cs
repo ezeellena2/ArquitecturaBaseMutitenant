@@ -94,12 +94,12 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
         var pending = E(501, ContractErrors.NotImplementedCode);
         var missing = E(404, ScheduledJobErrors.NotFoundCode);
         Describe(document, "/api/platform/scheduled-jobs", HttpMethod.Get,
-            "Horarios instalados, última corrida y próxima ejecución. Requiere platform.jobs.read.", [pending], true);
+            "Horarios instalados, última corrida y próxima ejecución. Requiere platform.jobs.read.", [], true);
         Describe(document, "/api/platform/scheduled-jobs/{id}", HttpMethod.Get,
-            "Detalle de un trabajo y estado de su función si tiene cola.", [missing, pending], true);
+            "Detalle de un trabajo y estado de su función si tiene cola.", [missing], true);
         Describe(document, "/api/platform/scheduled-jobs/runs", HttpMethod.Get,
             "Historial de a diez corridas, filtrado por trabajo, número y atención. Continuá con nextCursor.",
-            [E(400, "Validation.Failed"), missing, pending], true);
+            [E(400, "Validation.Failed"), missing], true);
         Describe(document, "/api/platform/stuck-work", HttpMethod.Get,
             "Demoras y fallas por función, sin identificar organizaciones ni personas.", [pending], true);
         Describe(document, "/api/platform/stuck-work/technical", HttpMethod.Get,

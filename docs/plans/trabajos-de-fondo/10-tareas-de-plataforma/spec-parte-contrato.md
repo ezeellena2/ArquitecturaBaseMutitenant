@@ -14,8 +14,9 @@
     "schedule": { "kind": "daily", "timeOfDay": "03:35", "timeZoneId": "UTC" },
     "state": "partial", "needsAttention": true,
     "nextStep": "Nada por ahora. A la próxima vuelve a probar. Si mañana sigue igual, avisale a quien mantiene el servicio.",
+    "lastExecutionAtUtc": "2026-12-26T03:35:00Z",
     "lastRun": { "number": 481, "startedAtUtc": "2026-12-26T03:35:00Z", "finishedAtUtc": "2026-12-26T03:35:09Z",
-      "outcome": "partial", "reason": "scopesFailed", "failedScopes": 1, "affected": 1240, "unit": "contadores" },
+      "outcome": "partial", "reason": "scopesFailed", "failedScopes": 1, "affected": 1000, "limitReached": true, "unit": "contadores" },
     "lastCompletedAtUtc": "2026-12-25T03:35:09Z", "failuresLast30Days": 2, "nextRunAtUtc": "2026-12-27T03:35:00Z",
     "editable": false, "notEditableReason": "Todavía no se puede cambiar desde acá." }] }
 ```
@@ -44,6 +45,7 @@
 | `stuck-work/technical` | `observedAtUtc`, `version`, `startedAtUtc` y `publisherConnected`; `queues`, con `queue`, `enabled` y `listening`; `messages`, con `contract`, `queue`, `functionName`, `state`, `items` y `sinceUtc`; y `older` |
 
 - `state` y `outcome` son los de la tabla de palabras: `completed`, `upToDate`, `requested`, `running`, `retrying`, `partial`, `skipped`, `late`, `failed`, `review` y `noData`. Los textos llegan traducidos del servidor.
+- `lastExecutionAtUtc` es la fecha conocida de la última ejecución en la lista y en la ficha. Si la ejecutó otra versión y no dejó una fila, la fecha viene del calendario, `lastRun` queda en `null` y se ve «Sin datos». No se inventa un número de corrida.
 - `reason` es un código cerrado. `reasonText` trae la explicación traducida. En TR-02, `processingDisabled` indica que el proceso está apagado en esta copia y `keyRingMismatch` que las claves de esta copia no coinciden. En ambos casos `affected` cuenta las cuentas derivadas, incluso cero. Con alguna derivación fallida, `outcome` es `partial`, `reason` es `handOverFailed` y `failedScopes` cuenta las fallidas. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
 - `firstPriority` permite comparar las primeras filas de las dos listas en Inicio. Lo calcula `WorkStatePolicy` con el mismo criterio de orden de las vistas. El valor menor va primero, en empate se muestra la función y sin pendientes llega `null`.
 - El listado incluye `purpose` para buscar por nombre, función y propósito sin consultar una ficha por fila.

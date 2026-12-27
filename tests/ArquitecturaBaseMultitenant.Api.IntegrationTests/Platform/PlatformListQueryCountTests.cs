@@ -1,6 +1,8 @@
 using System.Net;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -49,7 +51,6 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
             await ConstantQueryCount.AssertAsync(recorder, route, size => ConstantQueryCount.GetPageAsync(client, path, size, Ct));
     }
 
-    // En K1 sólo se ejecuta la autorización. El 501 deja de valer en B4, cuando se miden las páginas con corridas reales.
     [Fact]
     [ConstantQueryRoute("GET /api/platform/scheduled-jobs/runs")]
     public async Task Job_history_contract_needs_the_same_queries_with_or_without_filters()
@@ -62,14 +63,34 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
         await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Jobs.Read], Ct);
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
 
-        await ConstantQueryCount.AssertAsync(recorder, "GET " + path,
-            () => ReadAsync("?jobId=rate-limit.counter-cleanup&number=481&attention=true"),
-            () => ReadAsync(string.Empty));
+        const string id = "invitations.retention";
+        await using var scope = factory.Services.CreateAsyncScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
+        long number = 0;
+        for (var row = 0; row < 11; row++)
+        {
+            number = (await runs.StartAsync(id, Ct)).Value;
+            Assert.True((await runs.FinishAsync(number, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
+                FailedScopes: 1), Ct)).IsSuccess);
+        }
 
-        async Task ReadAsync(string query)
+        await ConstantQueryCount.AssertAsync(recorder, "GET " + path,
+            () => ReadAsync($"?jobId={id}&number={number}&attention=true", 1),
+            () => ReadAsync(string.Empty, 10));
+
+        recorder.Take();
+        using var list = await client.GetAsync("/api/platform/scheduled-jobs", Ct);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var commands = recorder.Take();
+        Assert.Single(commands, query => query.Sql.Contains("hangfire.hash", StringComparison.Ordinal));
+        Assert.Equal(2, commands.Count(query => query.Sql.Contains("ScheduledJobRuns", StringComparison.Ordinal)));
+
+        async Task ReadAsync(string query, int rows)
         {
             using var response = await client.GetAsync(path + query, Ct);
-            Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var page = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(Ct));
+            Assert.Equal(rows, page.RootElement.GetProperty("items").GetArrayLength());
         }
     }
 

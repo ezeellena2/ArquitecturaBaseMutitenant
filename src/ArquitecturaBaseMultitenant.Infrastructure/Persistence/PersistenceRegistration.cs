@@ -231,6 +231,8 @@ internal static class PersistenceRegistration
         services.AddScoped<IPlatformPermissionAssignmentReader, PlatformPermissionAssignmentReader>();
         services.AddScoped<IPlatformSettingsReader, PlatformSettingsReader>();
         services.AddScoped<IScheduledJobRunRepository, ScheduledJobRunRepository>();
+        services.AddScoped<IScheduledJobCalendarReader, ScheduledJobCalendarReader>();
+        services.AddScoped<IScheduledJobRunReader, ScheduledJobRunReader>();
     }
 
     // La organización activa del alcance, quién puede fijarla y si se puede trabajar ahora con sus datos.

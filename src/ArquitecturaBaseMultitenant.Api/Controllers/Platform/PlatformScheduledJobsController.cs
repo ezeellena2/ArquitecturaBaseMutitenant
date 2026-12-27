@@ -3,9 +3,9 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,24 +17,22 @@ namespace ArquitecturaBaseMultitenant.Api.Controllers.Platform;
 [Tags("Trabajos de Plataforma")]
 [Access(Access.Platform)]
 [HasPlatformPermission(PlatformPermissions.Jobs.Read)]
-public sealed class PlatformScheduledJobsController : ControllerBase
+public sealed class PlatformScheduledJobsController(IPlatformScheduledJobService service) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<ScheduledJobsResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult List() =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> List(CancellationToken ct) =>
+        (await service.ListAsync(ct)).ToActionResult(this);
 
     [HttpGet("{id}")]
     [ProducesResponseType<ScheduledJobDetailResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Find([FromRoute] string id) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Find([FromRoute] string id, CancellationToken ct) =>
+        (await service.FindAsync(id, ct)).ToActionResult(this);
 
     [HttpGet("runs")]
     [ProducesResponseType<CursorResult<ScheduledJobRunResponse>>(StatusCodes.Status200OK)]
@@ -42,8 +40,7 @@ public sealed class PlatformScheduledJobsController : ControllerBase
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Runs([FromQuery] string? jobId, [FromQuery] long? number,
-        [FromQuery] bool? attention, [FromQuery] string? cursor) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Runs([FromQuery] string? jobId, [FromQuery] long? number,
+        [FromQuery] bool? attention, [FromQuery] string? cursor, CancellationToken ct) =>
+        (await service.RunsAsync(new ListScheduledJobRunsRequest(jobId, number, attention) { After = cursor }, ct)).ToActionResult(this);
 }
