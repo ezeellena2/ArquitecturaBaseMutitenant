@@ -384,6 +384,7 @@ public sealed class AssistantTurnWriterTests
         public Task<IReadOnlyCollection<Guid>> ListActiveAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyCollection<Guid>>([owner]);
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
             Task.FromResult(Result.Success<IReadOnlyList<UserDeletionStateRow>>(userIds.Select(id => new UserDeletionStateRow(id, false)).ToArray()));
+        public Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
             ListDeletionStatesAsync(userIds, cancellationToken);
     }

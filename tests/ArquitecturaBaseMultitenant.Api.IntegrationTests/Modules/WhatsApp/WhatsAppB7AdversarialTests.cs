@@ -39,7 +39,7 @@ public sealed class WhatsAppB7AdversarialTests
         Assert.False(jobs.Contains("whatsapp.chat-media-rescue"));
         Assert.False(jobs.Contains("whatsapp.turn-rescue"));
         Assert.True(jobs.Contains(WhatsAppFlowSessionCleanupJob.Id));
-        Assert.True(jobs.Contains(WhatsAppBroadcastJob.Id));
+        Assert.False(jobs.Contains("whatsapp.broadcast"));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -195,7 +195,7 @@ public sealed class WhatsAppB7AdversarialTests
         public Task<bool> IsActiveAsync(string phoneNumberId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenWaitsAsync(DateTime nowUtc, Guid? after, int limit, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenBroadcastsAsync(Guid? after, int limit, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppInboundChannel?> FindInboundAsync(Guid? channelId, string phoneNumberId, CancellationToken ct) => throw new NotSupportedException();
     }

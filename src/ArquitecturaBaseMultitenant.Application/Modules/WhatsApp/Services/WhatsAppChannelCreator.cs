@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
@@ -227,6 +228,16 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
         channels.MarkUpdated(channel);
         audit.Record(channel, reason, WhatsAppChannelAuditWriter.Status(before, channel.Status));
         return unsubscribe;
+    }
+
+    /// <summary>A quién atiende el número: a toda la organización o a una empresa.</summary>
+    internal void ServeCompany(WhatsAppChannel channel, Guid? companyId)
+    {
+        var changes = new SecurityEventChanges();
+        changes.AddBoolean("whatsappNumberServesCompany", channel.CompanyId is not null, companyId is not null);
+        channel.ServeCompany(companyId);
+        channels.MarkUpdated(channel);
+        audit.Record(channel, "WhatsApp number company changed", changes);
     }
 
     /// <summary>

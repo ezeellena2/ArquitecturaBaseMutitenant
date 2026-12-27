@@ -6945,6 +6945,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PeriodId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("RemovalReason")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -6966,6 +6969,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "PeriodId")
+                        .IsUnique()
+                        .HasFilter("\"PeriodId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "UserId")
                         .IsUnique();
@@ -7929,6 +7936,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id");
 
                     b.HasIndex("OutboxMessageId");
+
+                    b.HasIndex("TenantId", "QueuedAtUtc")
+                        .HasDatabaseName("IX_WhatsAppBroadcastRecipients_Queued")
+                        .HasFilter("\"QueuedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SentAtUtc")
+                        .HasDatabaseName("IX_WhatsAppBroadcastRecipients_Sent")
+                        .HasFilter("\"SentAtUtc\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "BroadcastId", "Status");
 

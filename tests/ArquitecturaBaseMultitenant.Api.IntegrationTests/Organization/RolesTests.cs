@@ -8,6 +8,8 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
@@ -518,5 +520,90 @@ public sealed class RolesTests(ApiFactory factory)
             Content = JsonContent.Create(new { version = ownerRole.GetProperty("version").GetUInt32() }),
         }, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, systemDelete.StatusCode);
+    }
+
+    [Fact]
+    public async Task Repeated_spaces_are_collapsed_for_organizations_companies_and_roles_including_legacy_saved_roles()
+    {
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "  Grupo   Delta  ", Ct);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+
+        using var settingsBefore = await client.GetAsync("/api/organization/settings", Ct);
+        using var settingsBeforeJson = JsonDocument.Parse(await settingsBefore.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Grupo Delta", settingsBeforeJson.RootElement.GetProperty("name").GetString());
+
+        using var renamed = await client.PutAsJsonAsync("/api/organization/settings", new
+        {
+            name = "  Grupo   Norte  ",
+            defaultCulture = settingsBeforeJson.RootElement.GetProperty("defaultCulture").GetString(),
+            defaultTimeZoneId = settingsBeforeJson.RootElement.GetProperty("defaultTimeZoneId").GetString(),
+            defaultCurrency = settingsBeforeJson.RootElement.GetProperty("defaultCurrency").GetString(),
+            version = settingsBeforeJson.RootElement.GetProperty("version").GetUInt32(),
+        }, Ct);
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        using var settingsAfter = await client.GetAsync("/api/organization/settings", Ct);
+        using var settingsAfterJson = JsonDocument.Parse(await settingsAfter.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Grupo Norte", settingsAfterJson.RootElement.GetProperty("name").GetString());
+
+        var companyId = await CreateCompanyAsync(client, "  Delta   Sur  S.A. ");
+        using var companyResponse = await client.GetAsync($"/api/companies/{companyId:D}", Ct);
+        using var companyJson = JsonDocument.Parse(await companyResponse.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Delta Sur S.A.", companyJson.RootElement.GetProperty("name").GetString());
+
+        using var firstRole = await PostRoleAsync(client, "  Ventas  Sur  ", nameof(RoleScope.Organization), null);
+        Assert.Equal(HttpStatusCode.Created, firstRole.StatusCode);
+        var roleId = await firstRole.Content.ReadFromJsonAsync<Guid>(Ct);
+        using var roleDetail = await client.GetAsync($"/api/roles/{roleId:D}", Ct);
+        using var roleJson = JsonDocument.Parse(await roleDetail.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Ventas Sur", roleJson.RootElement.GetProperty("name").GetString());
+
+        // «Ventas  Sur» y «Ventas Sur» no pueden quedar como dos roles.
+        using var duplicate = await PostRoleAsync(client, "Ventas Sur", nameof(RoleScope.Organization), null);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(RoleErrors.AlreadyExistsCode, await ProblemCodeAsync(duplicate));
+
+        // Un rol ya guardado antes de este cambio con espacios repetidos también bloquea crear el equivalente y se limpia al editar.
+        using var legacyCreate = await PostRoleAsync(client, "Cobranzas Sur", nameof(RoleScope.Organization), null);
+        Assert.Equal(HttpStatusCode.Created, legacyCreate.StatusCode);
+        var legacyId = await legacyCreate.Content.ReadFromJsonAsync<Guid>(Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var updated = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var changed = await services.GetRequiredService<ApplicationDbContext>().Roles
+                    .Where(role => role.Id == legacyId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(role => role.Name, "Cobranzas  Sur")
+                        .SetProperty(role => role.NormalizedName, "COBRANZAS  SUR"), ct);
+                return Result.Success(changed);
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(updated.IsSuccess);
+            Assert.Equal(1, updated.Value);
+        }
+
+        using var duplicateOfLegacy = await PostRoleAsync(client, "Cobranzas Sur", nameof(RoleScope.Organization), null);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateOfLegacy.StatusCode);
+        Assert.Equal(RoleErrors.AlreadyExistsCode, await ProblemCodeAsync(duplicateOfLegacy));
+
+        using var legacyDetail = await client.GetAsync($"/api/roles/{legacyId:D}", Ct);
+        using var legacyJson = JsonDocument.Parse(await legacyDetail.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Cobranzas  Sur", legacyJson.RootElement.GetProperty("name").GetString());
+        using var healed = await client.PutAsJsonAsync($"/api/roles/{legacyId:D}", new
+        {
+            name = "Cobranzas  Sur",
+            description = "Cobranzas",
+            scope = nameof(RoleScope.Organization),
+            companyId = (Guid?)null,
+            permissions = new[] { Permissions.Roles.Read },
+            version = legacyJson.RootElement.GetProperty("version").GetUInt32(),
+        }, Ct);
+        Assert.Equal(HttpStatusCode.OK, healed.StatusCode);
+        using var healedDetail = await client.GetAsync($"/api/roles/{legacyId:D}", Ct);
+        using var healedJson = JsonDocument.Parse(await healedDetail.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Cobranzas Sur", healedJson.RootElement.GetProperty("name").GetString());
     }
 }

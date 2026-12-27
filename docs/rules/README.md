@@ -70,3 +70,4 @@ Para crear o modificar una regla, seguí la [ficha de tests](tests.md) y la [gu�
 |---|---|
 | tocar un módulo quitable (Asistente, Formularios, Integraciones, WhatsApp) | [modulos](modulos.md) |
 | agregar una funcionalidad vendible u opcional | [modulos-habilitados](modulos-habilitados.md) |
+| planificar o cerrar un desarrollo, o entregar algo que otras áreas pueden usar | [integrarse-con-lo-comun](integrarse-con-lo-comun.md) |

@@ -16,8 +16,8 @@ public sealed class Role : Entity, ITenantOwned, IAuditable, IVersioned
     private Role(string name, string? description, RoleScope scope, Guid? companyId,
         IReadOnlyCollection<string> permissions, bool isSystemRole)
     {
-        Name = name.Trim();
-        NormalizedName = NormalizeName(name);
+        Name = IdentifierNormalizer.CollapseWhitespace(name);
+        NormalizedName = NormalizeName(Name);
         Description = description;
         Scope = scope;
         CompanyId = companyId;
@@ -83,8 +83,8 @@ public sealed class Role : Entity, ITenantOwned, IAuditable, IVersioned
         if (SystemRoles.All.Any(systemName => NormalizeName(systemName) == NormalizeName(name!)))
             return RoleErrors.SystemRoleNameReserved;
 
-        Name = name!.Trim();
-        NormalizedName = NormalizeName(name);
+        Name = IdentifierNormalizer.CollapseWhitespace(name!);
+        NormalizedName = NormalizeName(Name);
         Description = description;
         Scope = scope;
         CompanyId = companyId;
@@ -107,7 +107,7 @@ public sealed class Role : Entity, ITenantOwned, IAuditable, IVersioned
         IReadOnlyCollection<string>? permissions, bool isSystemRole)
     {
         if (string.IsNullOrWhiteSpace(name)) return RoleErrors.NameRequired;
-        if (name.Trim().Length > TextLimits.ShortName) return RoleErrors.NameTooLong;
+        if (IdentifierNormalizer.CollapseWhitespace(name).Length > TextLimits.ShortName) return RoleErrors.NameTooLong;
         if (description?.Length > TextLimits.Description) return RoleErrors.DescriptionTooLong;
         if (!Enum.IsDefined(scope)) return RoleErrors.InvalidScope;
         if (companyId == Guid.Empty) throw new ArgumentException("The company id cannot be empty.", nameof(companyId));
@@ -129,5 +129,5 @@ public sealed class Role : Entity, ITenantOwned, IAuditable, IVersioned
         return Result.Success();
     }
 
-    public static string NormalizeName(string name) => IdentifierNormalizer.NormalizeKey(name);
+    public static string NormalizeName(string name) => IdentifierNormalizer.NormalizeNameKey(name);
 }

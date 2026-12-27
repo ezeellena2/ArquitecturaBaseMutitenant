@@ -12,6 +12,25 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 internal static class AssistantFileCleanupWriter
 {
     /// <summary>
+    /// Al salir, suelta de una vez todos los adjuntos, también los que protegen un mensaje con RESTRICT. La limpieza recibe
+    /// únicamente la clave técnica y el identificador que ya tenía el archivo, igual que al borrar una conversación.
+    /// </summary>
+    internal static async Task<bool> ReleaseOwnedAsync(ApplicationDbContext db, Guid owner, Guid tenantId, DateTime nowUtc, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        return await db.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH released AS (
+                DELETE FROM tenant."AssistantAttachments" AS file USING tenant."AssistantConversations" AS conversation
+                WHERE conversation."TenantId" = {tenantId} AND conversation."OwnerUserId" = {owner}
+                  AND file."TenantId" = conversation."TenantId" AND file."ConversationId" = conversation."Id"
+                RETURNING file."TenantId", file."Id", file."StorageKey")
+            INSERT INTO tenant."AssistantFileCleanups" ("TenantId", "Id", "OwnerUserId", "StorageKey", "CreatedAtUtc")
+            SELECT "TenantId", "Id", {owner}, "StorageKey", {nowUtc} FROM released
+            ON CONFLICT ("TenantId", "Id") DO NOTHING
+            """, ct) > 0;
+    }
+
+    /// <summary>
     /// Sin <paramref name="conversationId"/>, los de todas las conversaciones de la cuenta. Lee cada tabla una vez: quien usó el Asistente por
     /// años tiene miles. Falso si no había archivos.
     /// </summary>

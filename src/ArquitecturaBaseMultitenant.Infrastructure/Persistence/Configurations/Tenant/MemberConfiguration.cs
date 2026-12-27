@@ -13,6 +13,8 @@ internal sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
     public void Configure(EntityTypeBuilder<Member> builder)
     {
         builder.ToTable("Members", Schemas.Tenant);
+        builder.HasIndex(member => new { member.TenantId, member.PeriodId })
+            .IsUnique().HasFilter("\"PeriodId\" IS NOT NULL");
         builder.HasKey(member => new { member.TenantId, member.Id });
         builder.Property(member => member.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(member => member.RemovalReason).HasConversion<string>().HasMaxLength(TextLimits.ShortName);

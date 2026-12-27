@@ -6,9 +6,19 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Comprueba que la persona conserve acceso al subir o leer una grabación propia y a la conversación que la contiene.</summary>
 internal sealed class AssistantAudioAccessPolicy(ICurrentUser user, AssistantNoticePolicy notices, IAssistantAudioRepository audio,
-    AssistantConversationReadPolicy conversations)
+    AssistantConversationReadPolicy conversations, AssistantSnapshotPrivacyGuard privacy)
 {
+    /// <summary>La membresía pudo terminar mientras esperábamos la cuenta. Revalida antes de reservar o reutilizar el audio.</summary>
+    internal async Task<Result> LockUploadAsync(Guid owner, CancellationToken ct)
+    {
+        if ((await privacy.LockAsync(owner, [], ct)).IsFailure) return AssistantAudioErrors.NotFound;
+        var current = await AuthorizeAsync(ct);
+        if (current.IsFailure) return current.Error;
+        return current.Value == owner ? Result.Success() : AssistantAudioErrors.NotFound;
+    }
+
     internal async Task<Result<Guid>> AuthorizeAsync(CancellationToken ct)
     {
         if (user.Access != Access.Business || user.UserId is not { } viewer) return AssistantAudioErrors.NotFound;

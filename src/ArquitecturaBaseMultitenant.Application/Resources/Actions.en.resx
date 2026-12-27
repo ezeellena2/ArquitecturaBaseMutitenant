@@ -16,7 +16,7 @@
   <data name="Action.users.edit@1.Field.company" xml:space="preserve"><value>Company</value></data>
   <data name="Action.users.edit@1.Field.companyRoles" xml:space="preserve"><value>Company roles</value></data>
   <data name="Action.users.remove@1.Name" xml:space="preserve"><value>Remove from the organization</value></data>
-  <data name="Action.users.remove@1.Description" xml:space="preserve"><value>Removes a person from the organization and its companies. They are notified.</value></data>
+  <data name="Action.users.remove@1.Description" xml:space="preserve"><value>Removes a person from the organization and its companies. Anything they kept privately in the organization, such as their conversations, is also deleted and can't be recovered. They are notified.</value></data>
   <data name="Action.roles.create@1.Name" xml:space="preserve"><value>New role</value></data>
   <data name="Action.roles.create@1.Description" xml:space="preserve"><value>Creates an organization or company role, with its name, description and permissions.</value></data>
   <data name="Action.roles.create@1.Field.name" xml:space="preserve"><value>Name</value></data>

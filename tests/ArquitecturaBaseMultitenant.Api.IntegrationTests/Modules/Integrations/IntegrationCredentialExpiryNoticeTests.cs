@@ -177,6 +177,28 @@ public sealed class IntegrationCredentialExpiryNoticeTests(ApiFactory factory)
         Assert.Empty(await NoticesOfAsync(off.TenantId));
     }
 
+    /// <summary>
+    /// Reactivar una organización no deja otro aviso, así que el que se perdió vuelve también mientras está suspendida. Se da por avisado
+    /// igual, y al reactivarla la campana muestra la credencial.
+    /// </summary>
+    [Fact]
+    public async Task A_suspended_organization_gets_its_lost_notice_back_and_the_bell_shows_it()
+    {
+        var suspended = await SeedAsync(true, suspended: true);
+
+        await ActivatorUtilities.CreateInstance<IntegrationCredentialExpirySafetyNetParticipant>(factory.Services).RunAsync(null, Ct);
+
+        Assert.Single(await NoticesOfAsync(suspended.TenantId));
+        await ConsumeAsync(suspended.TenantId);
+        var secret = await ReadSecretAsync(suspended.TenantId, suspended.CredentialId);
+        Assert.Equal(secret.ExpiresAtUtc, secret.ExpiryNoticeForUtc);
+
+        await InOrganizationAsync(suspended.TenantId, services => services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            (await services.GetRequiredService<ITenantRepository>().GetByIdAsync(suspended.TenantId, ct))!.Activate(), CommitPolicy.OnSuccess, Ct));
+        var manager = new NotificationContext(Guid.CreateVersion7(), Access.Business, [Permissions.Integrations.Manage]);
+        Assert.Single(await NoticesAsync(suspended.TenantId, manager));
+    }
+
     private Task ConsumeAsync(Guid tenantId) => InOrganizationAsync(tenantId, async services =>
     {
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
@@ -213,12 +235,14 @@ public sealed class IntegrationCredentialExpiryNoticeTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private async Task<(Guid TenantId, Guid CredentialId)> SeedAsync(bool enabled, int credentials = 1, int expiresInDays = 6)
+    private async Task<(Guid TenantId, Guid CredentialId)> SeedAsync(bool enabled, int credentials = 1, int expiresInDays = 6,
+        bool suspended = false)
     {
         using var client = factory.CreateClient();
         var organization = Tenant.CreateBusiness("Avisos de integración " + Guid.CreateVersion7().ToString("N")[..8],
             requiresApproval: false);
         Assert.True(organization.Activate().IsSuccess);
+        if (suspended) Assert.True(organization.Suspend().IsSuccess);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;

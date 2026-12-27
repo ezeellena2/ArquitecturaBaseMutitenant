@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
 /// <summary>
-/// Bloquea, lee y borra lo que una cuenta dejó en el Asistente cuando se cumple su baja, en cada organización y fuera de ellas.
+/// Limpia las conversaciones al terminar una membresía. En la baja de la cuenta también retira los datos globales y anonimiza el gasto.
 /// </summary>
 internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbContext db) : IAssistantAccountDeletionCleanupRepository
 {
@@ -18,6 +18,34 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
     public async Task<IReadOnlyList<AssistantTurnWork>> ListActiveWorksAsync(Guid userId, CancellationToken ct) =>
         await db.Set<AssistantTurnWork>().Where(row => row.OwnerUserId == userId &&
             (row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running)).ToArrayAsync(ct);
+
+    public async Task<IReadOnlyList<AssistantTurnWork>> LockMembershipWorksAsync(Guid userId, Guid tenantId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        return await db.Set<AssistantTurnWork>().FromSql($"""
+            SELECT * FROM platform."AssistantTurnWorks"
+            WHERE "OwnerUserId" = {userId} AND "ScopeTenantId" = {tenantId} AND "Status" IN ('Pending', 'Running')
+            ORDER BY "Id" FOR UPDATE
+            """).ToArrayAsync(ct);
+    }
+
+    public async Task ClearOwnedSnapshotsAsync(Guid userId, Guid tenantId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        // Primero el índice, igual que la retención. La clave técnica sobrevive al borrado de su respuesta.
+        var ids = await db.Set<AssistantDurableOperation>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.OwnerUserId == userId && row.SnapshotJson != null)
+            .Select(row => row.Id).ToArrayAsync(ct);
+        if (ids.Length == 0) return;
+        await AssistantSnapshotRetentionWriter.LockIndicesAsync(db, ids, ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($$"""
+            UPDATE tenant."AssistantDurableOperations"
+            SET "SnapshotJson" = NULL, "QuickKey" = NULL, "SubjectUserIds" = '{}'
+            WHERE "TenantId" = {{tenantId}} AND "OwnerUserId" = {{userId}} AND "Id" = ANY({{ids}});
+            DELETE FROM platform."AssistantSnapshotRetentionIndices"
+            WHERE "ScopeTenantId" = {{tenantId}} AND "OperationId" = ANY({{ids}})
+            """, ct);
+    }
 
     public async Task LockWorksAsync(Guid userId, Guid? tenantId, CancellationToken ct)
     {
@@ -63,11 +91,20 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
             """, ct);
     }
 
-    public async Task<bool> RemovePrivateContentAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct)
+    public async Task<bool> RemoveConversationsAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct)
     {
         db.RequireTransaction();
-        var released = await AssistantFileCleanupWriter.StageAsync(db, userId, conversationId: null, false, nowUtc, ct);
-        db.RemoveRange(await db.Set<AssistantConversation>().Where(row => row.OwnerUserId == userId && row.TenantId == tenantId).ToArrayAsync(ct));
+        var released = await AssistantFileCleanupWriter.ReleaseOwnedAsync(db, userId, tenantId, nowUtc, ct);
+        // Grabaciones y adjuntos ya no apuntan a la conversación ni a sus mensajes. El resto se borra en cascada.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM tenant."AssistantConversations" WHERE "TenantId" = {tenantId} AND "OwnerUserId" = {userId}
+            """, ct);
+        return released;
+    }
+
+    public async Task<bool> RemovePrivateContentAsync(Guid userId, Guid tenantId, DateTime nowUtc, CancellationToken ct)
+    {
+        var released = await RemoveConversationsAsync(userId, tenantId, nowUtc, ct);
         db.RemoveRange(await db.Set<AssistantUsageFact>().Where(row => row.UserId == userId && row.TenantId == tenantId).ToArrayAsync(ct));
         db.RemoveRange(await db.Set<AssistantOwnKeyDailyQuota>().Where(row => row.UserId == userId && row.TenantId == tenantId).ToArrayAsync(ct));
         return released;

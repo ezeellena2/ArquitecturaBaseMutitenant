@@ -131,9 +131,9 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         await context.Database.SqlQuery<Guid>(
             $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_open_waits({nowUtc}, {after}, {limit}) AS id""").ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct) =>
+    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithOpenBroadcastsAsync(Guid? after, int limit, CancellationToken ct) =>
         await context.Database.SqlQuery<Guid>(
-            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_broadcast_work({nowUtc}) AS id""").ToArrayAsync(ct);
+            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_open_broadcasts({after}, {limit}) AS id""").ToArrayAsync(ct);
 
     public Task<bool> IsActiveAsync(string phoneNumberId, CancellationToken ct) =>
         Active().AnyAsync(value => value.PhoneNumberId == phoneNumberId, ct);

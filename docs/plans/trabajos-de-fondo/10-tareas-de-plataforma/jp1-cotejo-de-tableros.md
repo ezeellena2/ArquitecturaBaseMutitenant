@@ -26,13 +26,13 @@ En la tabla, «protegida» implica consulta con motivo, sin cambios ni ejecució
 | 3 · `identity.retention` | Protegida diaria. Los plazos de identidad siguen separados en D21. |
 | 4 · `invitations.expiry` | Fuera del calendario desde el 26/12/2026: cada vencimiento queda en la auditoría en su fecha, también en organizaciones cerradas. La validez del enlace es independiente. |
 | 5 · `invitations.retention` | Limpieza diaria protegida independiente del 4. Señalar la protección por auditoría pendiente y respetar el plazo desde el vencimiento cuando corresponda. |
-| 6 · `notifications.read-cleanup` | Protegida. Distinguir el cambio previsto de horaria a diaria. Solo marcas leídas hace más de 90 días. El aviso puede volver a figurar pendiente. |
+| 6 · `notifications.read-cleanup` | Protegida, diaria 03:25 UTC. Solo marcas leídas hace más de 90 días. El aviso puede volver a figurar pendiente. |
 | 7 · `rate-limit.counter-cleanup` | Flexible. Advertir acumulación de contadores vencidos al apagar. Se mantienen las cuotas. |
 | 8 · `idempotency.cleanup` | Flexible, con pausa de hasta siete días en vez de apagado (26/12). La pausa mantiene la protección contra duplicados. Advertir que los vínculos durables pueden reconocer pedidos antiguos. Mostrar cuántas respuestas y vínculos vencidos se acumulan y desde cuándo. |
 | 9 · `files.safety-net` | Flexible, diaria desde el 26/12/2026: revisa las cargas sin confirmar y vuelve a pedir los borrados que quedaron. Advertir espacio ocupado por huérfanos. Continúa el borrado de liberados. |
 | 10 · `integrations.feedback-retention` | Limpieza flexible de comentarios, con ID propio y 03:30 UTC inicial desde el 26/12/2026. Advertir acumulación de comentarios antiguos. Plazo en D21, aviso de credenciales en el Centro. |
 | 11 · `whatsapp.waiting-notice` | Fuera del panel tras el corte. Plazo por equipo. Solo espera humana, desde la derivación si atendía el Asistente. |
-| 12 · `whatsapp.broadcast` | Protegida hasta el corte. La agenda de campaña permanece en Difusiones. |
+| 12 · `whatsapp.broadcast` | Fuera del calendario desde el 26/12/2026: cada espera termina con su aviso. La agenda de campaña permanece en Difusiones. |
 | 13 · `whatsapp.flow-deprecation` | Fuera del calendario desde el 25/12/2026. Falta mostrar el retiro de la versión y su resultado por evento. |
 | 14 · `whatsapp.flow-session-cleanup` | Flexible, con pausa de hasta siete días en vez de apagado (26/12), después de proteger respuestas recibidas a tiempo y compatibilizar versiones. Advertir acumulación de opciones y ubicaciones sensibles al espaciar o apagar. Continúan respuesta pendiente y limpieza al cerrar. |
 | 15 · `whatsapp.template-sync` | Flexible tras separar reintentos. Para apagar exigir recuperación en todas las copias, para ejecutar reserva común. Advertir cambios externos sin conciliar. Mantener webhooks, actualización al abrir o conectar y revisión manual en el ámbito autorizado con cuenta, idioma, ID y motivo. Sin evidencia de titularidad, mantener bloqueada. |

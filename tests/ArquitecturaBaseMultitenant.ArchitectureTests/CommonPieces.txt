@@ -1,0 +1,218 @@
+# Qué contestó cada área sobre cada pieza común (docs/rules/integrarse-con-lo-comun.md). Lo lee CommonPieceIntegrationTests.
+# pieza | área | sí, no o pendiente | clase, motivo o tarea.
+# «sí» nombra la clase que se integra, o varias separadas por comas. Si vive en la carpeta de otra área, va con esa área adelante: cuenta/Clase.
+# «no» dice por qué no le sirve a esa área. «pendiente» dice qué ganaría una persona y dónde está anotado: su KAN o el archivo que lo tiene.
+# El área «comun» es optativa y solo dice «sí»: es lo que trae la pieza misma y no es de ningún área.
+
+# preguntar: consultarlo hablando con el Asistente o desde otro programa (MCP).
+preguntar | cuenta | sí | ProfileReadSource
+preguntar | organizacion | pendiente | Saber qué dominio está verificado o qué zona horaria hay sin entrar a Configuración: docs/backlog.md, Cuentas, organizaciones y Plataforma
+preguntar | usuarios | sí | OrganizationUserReadSource, RoleReadSource
+preguntar | empresas | sí | CompanyReadSource
+preguntar | pagina-publica | pendiente | Saber si la página está publicada y qué teléfono muestra: docs/backlog.md, Cuentas, organizaciones y Plataforma
+preguntar | personal | sí | Assistant/AssistantInteractionReadSource
+preguntar | plataforma | sí | PlatformOrganizationReadSource, PlatformAccountReadSource, PlatformRecoveryReadSource, PlatformSecurityReadSource, OrganizationAuditReadSource
+preguntar | WhatsApp | pendiente | Saber qué equipos hay o qué preguntas quedaron sin respuesta: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B5 y L1
+preguntar | Assistant | sí | HelpArticleReadSource, AssistantUsageReadSource
+preguntar | Forms | sí | FormReadSource, FormRecordReadSource, FormFolderReadSource
+preguntar | Integrations | no | Es el canal por el que otros preguntan: una credencial no debe ver a las demás
+
+# hacer: que la IA lo prepare y la persona lo confirme.
+hacer | cuenta | no | Cambiar cómo entrás, aceptar los términos o pedir la baja lo hace la propia persona, con su sesión y su código
+hacer | organizacion | pendiente | Pedir «cambiá la zona horaria» y que quede lista para confirmar: KAN-334
+hacer | usuarios | sí | OrganizationUserActionSource, RoleActionSource
+hacer | empresas | pendiente | Pedir «creá la empresa Delta Sur» y revisar el formulario ya completo: KAN-334
+hacer | pagina-publica | pendiente | Pedir un cambio en la descripción de la página y confirmarlo en su pantalla: KAN-334
+hacer | personal | no | Solo se vincula o se suelta un chat propio, y vincularlo pide un código que llega al teléfono de la persona
+hacer | plataforma | pendiente | Pedir «aprobá Gamma» y que se abra el diálogo ya completo: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, P2
+hacer | WhatsApp | sí | WhatsAppAgentActionSource, WhatsAppAttentionActionSource, WhatsAppUnansweredTopicActionSource
+hacer | Assistant | no | Ejecuta lo que declaran las demás: que la IA cambie sus propios límites no corresponde
+hacer | Forms | sí | FormDefinitionActionSource, FormFolderActionSource, FormCatalogActionSource, FormRecordActionSource
+hacer | Integrations | no | Crear, renovar o dar de baja una credencial muestra o corta un secreto: lo decide una persona en la pantalla
+
+# reportes: contarlo, agruparlo y bajarlo en una planilla.
+reportes | cuenta | no | Es una sola persona con pocos métodos de ingreso: no hay nada para contar ni agrupar
+reportes | organizacion | no | Es una sola ficha de configuración: sus cambios en el tiempo ya salen en el reporte de auditoría
+reportes | usuarios | sí | MemberDatasetSource
+reportes | empresas | no | La empresa sirve para agrupar otros datos y ya es una columna de los reportes de personas y de respuestas
+reportes | pagina-publica | no | Hay una sola página por organización y no se guardan visitas: no hay datos para contar
+reportes | personal | no | Una persona tiene pocos chats y los ve enteros en Mensajes
+reportes | plataforma | sí | AuditEntryDatasetSource
+reportes | WhatsApp | sí | WhatsAppChatDatasetSource
+reportes | Assistant | no | Su consumo ya viene sumado por mes en su pantalla de uso: otro reporte repetiría lo mismo
+reportes | Forms | sí | FormSubmissionDatasetSource, FormCatalogDatasetSource
+reportes | Integrations | no | Son pocas credenciales y se ven enteras en su pantalla: lo que cambian se busca en la auditoría
+
+# ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/index.json.
+ayuda | cuenta | sí | identity.signin, personal.account
+ayuda | organizacion | sí | business.settings, business.home
+ayuda | usuarios | sí | business.users, business.roles
+ayuda | empresas | sí | business.companies
+ayuda | pagina-publica | sí | business.publicpage
+ayuda | personal | sí | personal.organizations
+ayuda | plataforma | sí | platform.organizations, platform.accounts, platform.recoveries, platform.audit, platform.operators, platform.legal, platform.settings, platform.modules, platform.formTemplates, business.audit
+ayuda | WhatsApp | sí | whatsapp.chats, whatsapp.contacts, whatsapp.broadcasts, whatsapp.admin
+ayuda | Assistant | sí | assistant.business, assistant.platform
+ayuda | Forms | sí | forms.library, forms.folders, forms.documents
+ayuda | Integrations | pendiente | Preguntar «¿cómo conecto un programa?» y recibir los pasos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B1
+
+# whatsapp: que llegue o se conteste en el teléfono.
+whatsapp | comun | sí | EmailLoginCodeChannel, EmailInvitationChannel, EmailAccountNoticeChannel, DisabledConversationAgent, DisabledStructuredFormSource
+whatsapp | cuenta | sí | LoginCodeDeliveryIssuer, AccountNoticeIssuer, AccountRecoveryNotifier
+whatsapp | organizacion | pendiente | Enterarse en el teléfono de que un módulo está por terminar: docs/plans/modulos-y-suscripciones/spec-parte-canales.md
+whatsapp | usuarios | sí | InvitationDeliveryIssuer
+whatsapp | empresas | pendiente | Preguntar «¿quiénes están en Delta Norte?» desde el teléfono: docs/plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-canales.md, E2
+whatsapp | pagina-publica | no | Es una web que cualquiera abre, y para editarla hay que ver cómo queda. Si se bloquea, avisa Plataforma
+whatsapp | personal | no | Los chats de la persona los muestra y los vincula el módulo WhatsApp: acá no hay nada más para mandar
+whatsapp | plataforma | sí | PlatformTenantNotifier, PlatformRecoveryNotifier
+whatsapp | WhatsApp | sí | WhatsAppLoginCodeChannel, WhatsAppInvitationChannel, WhatsAppAccountNoticeChannel
+whatsapp | Assistant | sí | ConversationAgentService
+whatsapp | Forms | sí | FormStructuredSource
+whatsapp | Integrations | no | Conecta programas y no personas: el vencimiento de una credencial se avisa con semanas de margen en la campana
+
+# resolver: que aparezca en «Para resolver» o en la campana de quien puede hacer algo.
+resolver | cuenta | sí | PersonalLoginMethodNotificationSource
+resolver | organizacion | sí | OrganizationDomainPendingItems
+resolver | usuarios | sí | OrganizationUserPendingItems
+resolver | empresas | no | Una empresa queda lista al crearla. La invitación vencida de un miembro ya la suma usuarios, con el nombre de la empresa
+resolver | pagina-publica | sí | PublicPagePendingItems
+resolver | personal | no | No tiene casos propios: lo que espera a la persona sale de cuenta y de WhatsApp
+resolver | plataforma | sí | OrganizationPendingNotificationSource, RecoveryRequestedNotificationSource
+resolver | WhatsApp | sí | WhatsAppNumberPendingItems, WhatsAppBroadcastPendingItems, WhatsAppUnansweredNotificationSource
+resolver | Assistant | pendiente | Ver en la campana que el gasto del mes llegó al 80 %, antes de que se corte: docs/backlog.md, Asistente
+resolver | Forms | sí | FormApprovalPendingItems, FormApprovalsNotificationSource, FormPublicationNotificationSource, FormRuleNoticeNotificationSource, FormDocumentNotificationSource
+resolver | Integrations | sí | IntegrationCredentialExpiryNotificationSource
+
+# inicio: su tarjeta en el Inicio, o lo de la persona con cada organización.
+inicio | cuenta | no | La cuenta es de la persona y no de la organización: si le falta algo, se lo dice la campana
+inicio | organizacion | sí | OrganizationHomeAreasBuilder
+inicio | usuarios | sí | OrganizationHomeAreasBuilder
+inicio | empresas | sí | OrganizationHomeAreasBuilder, MemberHomeCompaniesBuilder
+inicio | pagina-publica | sí | OrganizationHomeAreasBuilder
+inicio | personal | no | No tiene nada propio para mostrar: las conversaciones de la persona las aporta WhatsApp
+inicio | plataforma | sí | OrganizationHomeAreasBuilder
+inicio | WhatsApp | sí | WhatsAppModuleHomeCardSource, WhatsAppConsumerInteractionSource
+inicio | Assistant | no | Ya es el Inicio en la computadora y muestra adentro las tarjetas de las demás
+inicio | Forms | no | Lo que hay que aprobar ya sale en «Para resolver»: una tarjeta con la cantidad no diría qué hacer
+inicio | Integrations | no | Una credencial se crea una vez y casi no se mira: lo único que importa es que venza, y llega a la campana
+
+# en-vivo: que la pantalla se actualice sola cuando otro cambia algo.
+en-vivo | comun | sí | NotificationService
+en-vivo | cuenta | sí | LoginMethodLinker, AccountRecoverySignalIssuer, BusinessOrganizationCreator
+en-vivo | organizacion | sí | OrganizationDomainVerifier
+en-vivo | usuarios | no | Lo cambia poca gente y rara vez a la vez: el control de versión evita pisar al otro
+en-vivo | empresas | no | Cambia muy de vez en cuando y nadie espera mirando la lista: el control de versión avisa al guardar
+en-vivo | pagina-publica | no | La edita una persona por vez, y quien la visita entra sin sesión y no recibe avisos
+en-vivo | personal | no | No tiene datos propios que otro pueda cambiar: los mensajes los actualiza WhatsApp
+en-vivo | plataforma | sí | PlatformTenantNotifier, PlatformRecoveryNotifier
+en-vivo | WhatsApp | sí | WhatsAppLiveNoticeIssuer, WhatsAppLiveNoticeGuard
+en-vivo | Assistant | sí | AssistantTurnSignalIssuer, AssistantLiveNoticeGuard
+en-vivo | Forms | sí | FormVersionCreator, FormFolderService, FormApprovalNoticeIssuer, FormDocumentNoticeIssuer, FormsLiveNoticeGuard
+en-vivo | Integrations | sí | IntegrationCredentialExpiryService, IntegrationCredentialExpiryLiveNoticeGuard
+
+# formularios: pedir datos con un formulario que arma la organización.
+formularios | comun | sí | DisabledStructuredFormSource, DisabledStructuredRecordSink, DisabledStructuredAuthoring, DisabledStructuredDocumentSink
+formularios | cuenta | no | Pide datos fijos que el sistema verifica, a veces antes de entrar: un formulario editable no decide quién entra
+formularios | organizacion | no | Son ajustes que el sistema usa para funcionar, y tienen que andar con Formularios apagado
+formularios | usuarios | no | Invitar y dar roles cambia permisos. Los datos extra de cada persona ya los pide Formularios
+formularios | empresas | no | Son pocos datos fijos, con validación propia, que otras partes usan: no pueden cambiar en cada organización
+formularios | pagina-publica | no | Quien visita la página sin cuenta no puede responder un formulario: abrirlo a cualquiera es una decisión de producto que no se tomó
+formularios | personal | no | No le pide datos a nadie: los formularios le llegan a la persona por WhatsApp
+formularios | plataforma | no | Los formularios son de cada organización, y lo que pide Plataforma queda fijo y auditado
+formularios | WhatsApp | sí | WhatsAppFormSendService, WhatsAppFormDocumentService
+formularios | Assistant | sí | AssistantProposalWriter
+formularios | Forms | sí | FormStructuredSource, FormRecordSink, FormStructuredAuthoring, FormStructuredDocumentSink
+formularios | Integrations | no | Conecta programas y no le pregunta nada a una persona: lo de formularios lo declara Formularios
+
+# archivos: subir, guardar y bajar un archivo.
+archivos | cuenta | pendiente | Bajar los datos propios desde Mi cuenta: docs/plans/despliegue/10-despliegue/exportar-mis-datos.md, B4
+archivos | organizacion | pendiente | Subir una vez el logo y el ícono y verlos en el menú: docs/plans/marca/plan.md, B7 y B8
+archivos | usuarios | no | A cada usuario se lo reconoce por el nombre: una foto sería un dato personal más para cuidar
+archivos | empresas | no | La ficha tiene solo datos escritos, y los papeles de una empresa se cargan en Formularios
+archivos | pagina-publica | pendiente | Subir el logo una sola vez y que sirva también para el menú: docs/plans/marca/plan.md, B7
+archivos | personal | no | No guarda nada propio: los archivos de los mensajes los cuida WhatsApp
+archivos | plataforma | pendiente | Subir el logo de los correos en lugar de escribir una dirección web: docs/plans/marca/plan.md, B12
+archivos | WhatsApp | sí | WhatsAppChatFileUseContributor
+archivos | Assistant | sí | AssistantAudioUseContributor
+archivos | Forms | sí | FormsFileUseContributor, FormDocumentFileUseContributor, FormPdfFileUseContributor
+archivos | Integrations | no | Guarda credenciales y registros de uso, no adjuntos: el archivo es del área que lo tiene
+
+# baja-de-cuenta: qué se borra cuando una persona cierra su cuenta.
+baja-de-cuenta | comun | sí | DurableIdempotencyDeletionParticipant, NotificationReadDeletionParticipant, OutboxDeletionParticipant
+baja-de-cuenta | cuenta | sí | LegalAcceptanceDeletionParticipant
+baja-de-cuenta | organizacion | no | La configuración y los dominios son de la organización y siguen cuando se va quien los cargó
+baja-de-cuenta | usuarios | sí | cuenta/MembershipDeletionParticipant
+baja-de-cuenta | empresas | no | La empresa es de la organización y sigue: el acceso de la persona cae con su membresía
+baja-de-cuenta | pagina-publica | no | El contacto publicado es el que la organización eligió mostrar, no un dato de la cuenta
+baja-de-cuenta | personal | sí | cuenta/PersonalSpaceDeletionParticipant, EngagementDeletionParticipant
+baja-de-cuenta | plataforma | sí | cuenta/RecoveryDeletionParticipant
+baja-de-cuenta | WhatsApp | sí | WhatsAppAccountDeletionParticipant
+baja-de-cuenta | Assistant | sí | AssistantAccountDeletionParticipant
+baja-de-cuenta | Forms | sí | FormsAccountDeletionParticipant, FormDocumentAccountDeletionParticipant
+baja-de-cuenta | Integrations | no | La credencial es de la organización: borrarla con la cuenta de quien la creó cortaría el sistema conectado
+
+# fin-de-membresia: qué se borra cuando alguien deja la organización.
+fin-de-membresia | cuenta | no | Al borrar la cuenta, cada membresía termina por el camino de usuarios, que ya avisa a los módulos
+fin-de-membresia | organizacion | no | Lo que alguien configuró sigue valiendo para los demás aunque se vaya
+fin-de-membresia | usuarios | sí | OrganizationUserAccessRemover, ExpiredInvitationRemover
+fin-de-membresia | empresas | no | Los accesos a las empresas ya los saca usuarios al quitar a la persona
+fin-de-membresia | pagina-publica | no | Hay una sola página por organización y no guarda nada de cada miembro
+fin-de-membresia | personal | no | El espacio personal es de la persona: dejar un trabajo no tiene que tocarlo
+fin-de-membresia | plataforma | no | Un operador no es miembro de ninguna organización: no tiene una membresía que termine
+fin-de-membresia | WhatsApp | no | Los chats de quien pierde el acceso los suelta WhatsAppMemberAccessObserver, también si solo le sacan el permiso
+fin-de-membresia | Assistant | sí | AssistantMembershipEndParticipant
+fin-de-membresia | Forms | sí | FormsMembershipEndParticipant, FormsMembershipRetentionParticipant
+fin-de-membresia | Integrations | no | La credencial tiene roles propios y sigue andando aunque se vaya quien la creó: se da de baja a mano
+
+# modulo: que se pueda ofrecer, prender y apagar por organización.
+modulo | cuenta | no | Sin ingreso no entra nadie, y la baja y los términos son obligaciones: no se pueden apagar
+modulo | organizacion | no | Es la base donde se prenden los módulos: la configuración no se apaga
+modulo | usuarios | no | Toda organización necesita un Dueño y alguien que reparta permisos
+modulo | empresas | no | Los permisos y los datos de los módulos se apoyan en las empresas: apagarlas los rompería
+modulo | pagina-publica | no | Es parte de la base y ya tiene su interruptor: cada organización publica o despublica su página
+modulo | personal | no | Es el acceso gratuito de la persona, y los módulos se le prenden a una organización
+modulo | plataforma | no | Es quien prende y apaga los módulos: no se le ofrece a nadie
+modulo | WhatsApp | sí | WhatsAppFeatureDefinitionContributor, WhatsAppModuleLimitContributor, WhatsAppModuleActivationObserver
+modulo | Assistant | sí | AssistantFeatureDefinitionContributor, AssistantModuleLimitContributor, AssistantBudgetRecipientObserver
+modulo | Forms | sí | FormsFeatureDefinitionContributor, FormsModuleLimitContributor, FormsModuleActivationObserver
+modulo | Integrations | sí | IntegrationsFeatureDefinitionContributor, IntegrationsModuleActivationObserver
+
+# trabajos: lo que se hace después, sin que nadie espere mirando la pantalla.
+trabajos | comun | sí | StoredFileQueuedMessageContributor, MessagingQueuedMessageContributor, OutboxSafetyNetParticipant, StoredFileSafetyNetParticipant
+trabajos | cuenta | sí | AuthQueuedMessageContributor, LegalQueuedMessageContributor, AccountRecoverySafetyNetParticipant, AccountDeletionSafetyNetParticipant
+trabajos | organizacion | no | Todo se resuelve en el momento: un dominio se verifica al tocar «Verificar» y el resultado se ve ahí
+trabajos | usuarios | sí | InvitationQueuedMessageContributor, InvitationExpirySafetyNetParticipant
+trabajos | empresas | no | Crear o editar una empresa termina al guardar, y la invitación ya va por la cola de usuarios
+trabajos | pagina-publica | no | Publicar vale en el momento y no hay publicación con fecha que haya que esperar
+trabajos | personal | no | No tiene funciones propias que dejen algo para después
+trabajos | plataforma | no | Aprobar o suspender vale en el momento: los avisos y las bajas usan la cola de cuenta
+trabajos | WhatsApp | sí | WhatsAppQueuedMessageContributor, WhatsAppInboundSafetyNetParticipant
+trabajos | Assistant | sí | AssistantQueuedMessageContributor, AssistantTurnSafetyNetParticipant, AssistantBudgetSafetyNetParticipant
+trabajos | Forms | sí | FormsQueuedMessageContributor, FormPublicationSafetyNetParticipant, FormActionSafetyNetParticipant
+trabajos | Integrations | sí | IntegrationQueuedMessageContributor, IntegrationCredentialExpirySafetyNetParticipant
+
+# auditoria: saber quién cambió qué y cuándo.
+auditoria | cuenta | sí | PlatformFactorEventWriter, LoginMethodNotifier, AccountDeletionNotifier
+auditoria | organizacion | sí | TenantSettings, OrganizationDomainRegistrar, OrganizationDomainVerifier, OrganizationDomainRemover
+auditoria | usuarios | sí | Member, Role, RoleAssignment, Invitation, InvitationExpiryWriter
+auditoria | empresas | sí | Company, CompanyMembership
+auditoria | pagina-publica | sí | PublicPageEditor
+auditoria | personal | no | No tiene datos ni acciones propias que registrar: lo que comparta con una empresa se registra solo
+auditoria | plataforma | sí | PlatformAuditWriter, PlatformSettingsAuditWriter, PlatformSettings, TenantFeature, PlatformSeeder
+auditoria | WhatsApp | sí | WhatsAppAuditTextSource, WhatsAppChannelAuditWriter, PlatformWhatsAppAuditWriter
+auditoria | Assistant | sí | AssistantAgent, AssistantSettingsAuditWriter
+auditoria | Forms | sí | FormsAuditTextSource, FormDefinition, FormCatalog, FormFolder, FormTemplateAuditWriter
+auditoria | Integrations | sí | IntegrationCredential, IntegrationCredentialAuditWriter
+
+# no-repetir: que un doble toque o un reintento no lo cree ni lo mande dos veces.
+no-repetir | cuenta | sí | SignupController, LoginCodeController, AccountRecoveryController, AccountDeletionController
+no-repetir | organizacion | sí | OrganizationDomainsController
+no-repetir | usuarios | sí | OrganizationUsersController, RolesController, cuenta/InvitationsController
+no-repetir | empresas | sí | CompaniesController, CompanyMembersController, CompanyInvitationsController
+no-repetir | pagina-publica | no | Hay una sola página, y guardar o publicar pide la versión que se está viendo: un segundo toque no pisa nada
+no-repetir | personal | no | No tiene rutas propias que creen o manden algo: las de sus chats son de WhatsApp
+no-repetir | plataforma | sí | PlatformTenantsController, PlatformOperatorsController, PlatformAccountsController, PlatformRecoveriesController
+no-repetir | WhatsApp | sí | WhatsAppChatFileDurableContributor, WhatsAppAgentCreationIdempotencyContributor
+no-repetir | Assistant | sí | AssistantAudioDurableContributor
+no-repetir | Forms | sí | FormEntryIdempotencyContributor, FormDocumentRecordIdempotencyContributor
+no-repetir | Integrations | sí | IntegrationCredentialReplayContributor, IntegrationRoleReplayContributor

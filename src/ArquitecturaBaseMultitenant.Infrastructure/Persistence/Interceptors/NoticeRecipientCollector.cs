@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
@@ -19,6 +20,7 @@ internal sealed class NoticeRecipientCollector(ITenantContext tenant) : BeforeSa
 {
     private readonly HashSet<Guid> _users = [];
     private readonly HashSet<Guid> _organizations = [];
+    private readonly HashSet<Guid> _roleOrganizations = [];
     private readonly HashSet<Guid> _created = [];
     private bool _support;
 
@@ -27,6 +29,7 @@ internal sealed class NoticeRecipientCollector(ITenantContext tenant) : BeforeSa
     {
         _users.Clear();
         _organizations.Clear();
+        _roleOrganizations.Clear();
         _created.Clear();
         _support = false;
     }
@@ -34,8 +37,8 @@ internal sealed class NoticeRecipientCollector(ITenantContext tenant) : BeforeSa
     /// <summary>Lo que juntó, o null si nadie pudo empezar a recibirlos.</summary>
     internal NoticeRecipientChange? Take()
     {
-        if (_users.Count == 0 && _organizations.Count == 0 && !_support) return null;
-        var change = new NoticeRecipientChange([.. _users], [.. _organizations], _support);
+        if (_users.Count == 0 && _organizations.Count == 0 && _roleOrganizations.Count == 0 && !_support) return null;
+        var change = new NoticeRecipientChange([.. _users], [.. _organizations], _support, [.. _roleOrganizations]);
         Clear();
         return change;
     }
@@ -71,6 +74,15 @@ internal sealed class NoticeRecipientCollector(ITenantContext tenant) : BeforeSa
             case RoleAssignment assignment when IsOrganizationRole(entry, assignment) && !IsNewOrganization():
                 CollectHolder(assignment.MemberId, entries);
                 break;
+            case Role { Scope: RoleScope.Organization } role when entry.State == EntityState.Modified
+                && Gains(entry, nameof(Role.Permissions), role.Permissions):
+                _roleOrganizations.Add(role.TenantId);
+                break;
+            // Un operador nace con su cuenta y todavía no está en ningún equipo: cuenta el permiso que suma después.
+            case PlatformPermissionAssignment operatorGrant when entry.State == EntityState.Modified
+                && Gains(entry, nameof(PlatformPermissionAssignment.Permissions), operatorGrant.Permissions):
+                _users.Add(operatorGrant.UserId);
+                break;
             case Tenant organization when Returns(entry, organization):
                 _organizations.Add(organization.Id);
                 break;
@@ -102,6 +114,10 @@ internal sealed class NoticeRecipientCollector(ITenantContext tenant) : BeforeSa
 
     private static bool Returns(EntityEntry entry, Tenant organization) => organization.Status == TenantStatus.Active
         && entry.State == EntityState.Modified && entry.Property(nameof(Tenant.Status)).OriginalValue is TenantStatus.Suspended;
+
+    // Perder un permiso no le da a nadie un aviso: solo cuenta el que se suma.
+    private static bool Gains(EntityEntry entry, string property, IEnumerable<string> current) =>
+        current.Except((IEnumerable<string>)entry.Property(property).OriginalValue!, StringComparer.Ordinal).Any();
 
     private static bool Changes(EntityEntry entry, string property) =>
         entry.State == EntityState.Added || !Equals(entry.Property(property).OriginalValue, entry.Property(property).CurrentValue);

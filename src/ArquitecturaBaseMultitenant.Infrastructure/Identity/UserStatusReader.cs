@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Identity;
 
-/// <summary>Lee sólo el estado de una identidad global.</summary>
+/// <summary>Lee el estado de las cuentas y coordina las escrituras y la limpieza sobre la misma fila.</summary>
 internal sealed class UserStatusReader(ApplicationDbContext context) : IUserStatusReader
 {
     public Task<UserStatus?> GetStatusAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -52,6 +52,15 @@ internal sealed class UserStatusReader(ApplicationDbContext context) : IUserStat
             FROM identity."AspNetUsers" WHERE "Id" = ANY({ids}) ORDER BY "Id" FOR SHARE
             """).ToArrayAsync(cancellationToken);
         return Result.Success<IReadOnlyList<UserDeletionStateRow>>(Complete(ids, rows));
+    }
+
+    public async Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        // La misma fila que protege LockDeletionStatesAsync: quien escriba después deberá revalidar el acceso.
+        await context.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM identity."AspNetUsers" WHERE "Id" = {userId} ORDER BY "Id" FOR UPDATE
+            """).SingleAsync(cancellationToken);
     }
 
     private static UserDeletionStateRow[] Complete(Guid[] ids, UserDeletionStateRow[] rows)

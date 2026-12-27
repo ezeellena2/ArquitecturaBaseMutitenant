@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// ADR 0062 §4: cada tabla del núcleo con datos personales nombra quién la purga o por qué se conserva. Dato personal es,
 /// para este control, una columna cuyo nombre dice correo, teléfono, destino o identificador de ingreso, IP o dirección,
 /// navegador, nombre de una persona, contacto o destinatario, clave de un proveedor, el sujeto de un token, un contenido
-/// protegido o el id de una cuenta (<see cref="PersonalColumns"/>). La autoría de una fila auditable (<c>CreatedBy</c>,
+/// protegido o el id de una cuenta o de su período de membresía (<see cref="PersonalColumns"/>). La autoría (<c>CreatedBy</c>,
 /// <c>ModifiedBy</c>) no cuenta: la tiene casi toda tabla y sigue a su fila. Las columnas de una propiedad compleja cuentan
 /// como las demás. Una tabla nueva con una de esas columnas hace fallar el control hasta que se suma a
 /// <see cref="Retention"/>, y la lista no guarda tablas que ya no existen o que ya no tienen esos datos. Las tablas de los
@@ -25,7 +25,7 @@ public sealed class PersonalDataPurgeTests
     private static readonly string[] PersonalColumns =
     [
         "Email", "Phone", "Destination", "Identifier", "IpAddress", "Address", "UserAgent", "UserName", "DisplayName",
-        "FullName", "Contact", "Recipient", "ProviderKey", "Subject", "Protected", "UserId",
+        "FullName", "Contact", "Recipient", "ProviderKey", "Subject", "Protected", "UserId", "PeriodId",
     ];
 
     /// <summary>Quién purga cada tabla, o por qué se conserva.</summary>
@@ -55,7 +55,7 @@ public sealed class PersonalDataPurgeTests
         ["identity.AspNetUsers"] = Kept("la cuenta: vive mientras exista, y la baja la deja anonimizada (ADR 0035)"),
         ["identity.LegalAcceptances"] = Kept("la prueba legal: la baja le retira solo la IP y el navegador"),
         ["identity.UserTenantAccesses"] = Kept("índice técnico de los accesos que mantienen los triggers de los miembros"),
-        ["tenant.Members"] = Kept("quién es o fue miembro de la organización: lo nombra su auditoría, y a quien no entró, su contacto enmascarado; la baja lo retira de cada organización"),
+        ["tenant.Members"] = Kept("la auditoría nombra al miembro y el contacto enmascarado identifica a quien no entró. Member.Remove vacía el período al salir, también por baja de la cuenta"),
         ["platform.Tenants"] = Kept("la organización, con la cuenta que la registró"),
         ["platform.SecurityEvents"] = Kept("la auditoría de seguridad es append-only (0015) y guarda la IP enmascarada"),
         ["platform.PlatformPermissionAssignments"] = Kept("los permisos de un operador de Plataforma, mientras lo sea"),
@@ -81,6 +81,7 @@ public sealed class PersonalDataPurgeTests
         // El detector ve las columnas que tiene que ver: si dejara de verlas, el control pasaría en silencio.
         Assert.Contains("Destination", personal["identity.LoginCodes"]);
         Assert.Contains("UserId", personal["identity.LoginAudits"]);
+        Assert.Contains("PeriodId", personal["tenant.Members"]);
         Assert.Contains("Destination", personal["tenant.Invitations"]);
         Assert.Contains("Subject", personal["platform.OpenIddictTokens"]);
         Assert.Contains("IpAddress", personal["identity.LegalAcceptances"]);
@@ -119,7 +120,7 @@ public sealed class PersonalDataPurgeTests
     }
 
     // Las columnas de las propiedades comunes y de las complejas, también las anidadas, con su nombre en la tabla.
-    private static IEnumerable<string> ColumnsOf(ITypeBase type) =>
+    internal static IEnumerable<string> ColumnsOf(ITypeBase type) =>
         type.GetProperties().Select(property => property.GetColumnName())
             .Concat(type.GetComplexProperties().SelectMany(complex => ColumnsOf(complex.ComplexType)));
 

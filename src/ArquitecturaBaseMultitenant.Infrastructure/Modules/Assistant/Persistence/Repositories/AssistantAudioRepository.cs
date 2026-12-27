@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
@@ -39,11 +40,11 @@ internal sealed class AssistantAudioRepository(ApplicationDbContext context, ITe
         return await candidates.AsNoTracking().OrderBy(audio => audio.Id).Take(100).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Guid>> RemoveOwnedAsync(Guid ownerUserId, Guid? conversationId, CancellationToken ct)
+    public async Task<IReadOnlyList<RemovedAssistantAudioRow>> RemoveOwnedAsync(Guid ownerUserId, Guid? conversationId, CancellationToken ct)
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
-        return await context.Database.SqlQuery<Guid>($"""
+        return await context.Database.SqlQuery<RemovedAssistantAudioRow>($"""
             WITH owned AS (
                 SELECT "Id" FROM tenant."AssistantAudios"
                 WHERE "TenantId" = {tenantId} AND "OwnerUserId" = {ownerUserId}
@@ -51,7 +52,7 @@ internal sealed class AssistantAudioRepository(ApplicationDbContext context, ITe
                 ORDER BY "Id" FOR UPDATE)
             DELETE FROM tenant."AssistantAudios" AS audio USING owned
             WHERE audio."TenantId" = {tenantId} AND audio."Id" = owned."Id"
-            RETURNING audio."FileId" AS "Value"
+            RETURNING audio."FileId", CASE WHEN audio."State" = 'Pending' THEN audio."Id" END AS "PendingOperationId"
             """).ToArrayAsync(ct);
     }
 

@@ -1,7 +1,6 @@
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -39,7 +38,7 @@ public sealed partial class WhatsAppBroadcastTests
         var neighborId = await StageDueBroadcastAsync(host, neighbor, anonymous, "Promo de al lado", "promo_de_al_lado", caro);
         var numbers = await StageTwoNumbersAsync(host, owner, anonymous, "Promo dos numeros", template, ana, beto);
         if (change == NumberChange.EarlierOneIsBack) await ChangeNumberAsync(host, tenantId, numbers.First, number => number.MarkReconnectRequired());
-        // Una difusión para cada persona: la vuelta tiene que resolver las dos, no una por vez.
+        // Una difusión para cada persona: el aviso tiene que resolver las dos, no una por vez.
         var ids = new[] { await CreateAsync(owner, numbers.TemplateId, null, ana), await CreateAsync(owner, numbers.TemplateId, null, beto) }
             .Select(created => created.GetProperty("id").GetGuid()).ToArray();
         await DispatchAsync(host);
@@ -50,7 +49,7 @@ public sealed partial class WhatsAppBroadcastTests
         else await ChangeNumberAsync(host, tenantId, numbers.First, number => number.ApplyCheck(true, WhatsAppQualityRating.Unknown,
             host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
 
-        // Al tocarles salir, nadie se pierde ni gasta un intento: esperan a la vuelta. Lo de la vecina sale.
+        // Al tocarles salir, nadie se pierde ni gasta un intento: esperan en la cola. Lo de la vecina sale.
         await DeliverAsync(host);
         Assert.Equal((0, 0, 1), (meta.Count(ana, template), meta.Count(beto, template), meta.Count(caro, "promo_de_al_lado")));
         var held = (await QueuedAsync(host)).Where(value => value.Message.BroadcastId is { } id && ids.Contains(id)).Select(value => value.Row).ToArray();
@@ -60,16 +59,15 @@ public sealed partial class WhatsAppBroadcastTests
 
         if (moduleOff)
         {
-            // Apagado, la vuelta devuelve una difusión por vez y no sale nada hasta que se prende.
+            // Apagado, un solo aviso devuelve las dos difusiones y no sale nada hasta que se prende.
             await SetModuleEnabledAsync(host, tenantId, false);
-            await DispatchAsync(host);
             await DispatchAsync(host);
             await DeliverAsync(host);
             await AssertStatesAsync(WhatsAppBroadcastStatus.Sending, "Pending");
             await SetModuleEnabledAsync(host, tenantId, true);
         }
 
-        // Una sola vuelta alcanza, y la siguiente no repite nada.
+        // Con los avisos que quedaron alcanza, y volver a mirar no repite nada.
         for (var run = 0; run < 2; run++)
         {
             await DispatchAsync(host);
@@ -107,6 +105,7 @@ public sealed partial class WhatsAppBroadcastTests
         await DisconnectAsync(owner, numbers.FirstChannelId, numbers.FirstVersion);
         await DeliverAsync(host);
 
+        // Dos copias a la vez miran la misma organización.
         id = broadcastId;
         var (first, second) = await hold.RaceAsync(host.Services, RunAsync, RunAsync, Ct);
         Assert.True(hold.SecondWaited, "La segunda vuelta no esperó a la que estaba devolviendo la cola.");
@@ -118,7 +117,7 @@ public sealed partial class WhatsAppBroadcastTests
 
         async Task<bool> RunAsync()
         {
-            await DispatchAsync(host);
+            await ReviewAsync(host, tenantId, broadcastId);
             return true;
         }
     }
@@ -161,10 +160,12 @@ public sealed partial class WhatsAppBroadcastTests
         Assert.Equal(("ChannelUnavailable", false), (paused.GetProperty("pause").GetProperty("reason").GetString(),
             paused.GetProperty("pause").GetProperty("canResume").GetBoolean()));
 
-        // Ya en pausa y sin cola, la organización no vuelve a aparecer en cada vuelta.
+        // Ya en pausa y sin cola, la organización no aparece en cada vuelta de una copia de la versión anterior, y acá no queda ningún aviso
+        // que la mire: solo el de su cierre.
         await using (var scope = host.Services.CreateAsyncScope())
-            Assert.DoesNotContain(tenantId, await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>()
-                .ListOrganizationIdsWithDueBroadcastsAsync(scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, Ct));
+            Assert.DoesNotContain(tenantId, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.SqlQuery<Guid>(
+                $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_broadcast_work(now()) AS id""").ToArrayAsync(Ct));
+        Assert.Equal(new TriggerWhatsAppBroadcast(tenantId, id, 1, Closing: true), Assert.Single(SignalQueue.Of(host).Pending).Message);
 
         // Con otro número y la plantilla aprobada en su cuenta, alguien la reanuda y cada persona recibe uno.
         if (!anotherUnderReview) await ConnectNextAsync();
@@ -211,8 +212,11 @@ public sealed partial class WhatsAppBroadcastTests
             Assert.False(await CanResumeAsync(owner, id));
         }
 
+        SignalQueue.Of(host).Lose(message => message is RecheckWhatsAppBroadcasts);
         using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
             Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        Assert.Equal(new RecheckWhatsAppBroadcasts(tenantId), Assert.Single(SignalQueue.Of(host).Pending,
+            signal => signal.Message is RecheckWhatsAppBroadcasts).Message);
         if (pausedMeanwhile)
         {
             Assert.True(await CanResumeAsync(owner, id));
@@ -220,7 +224,7 @@ public sealed partial class WhatsAppBroadcastTests
             Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
         }
 
-        // Si ninguna vuelta pasó mientras estaba desconectado (una programada para después), sale sola.
+        // Si no se la miró mientras estaba desconectado (una programada para después), sale sola.
         await DispatchAsync(host);
         await DeliverAsync(host);
         Assert.Equal((WhatsAppBroadcastStatus.Sent, null, "Sent, Sent"), await BroadcastStateAsync(host, tenantId, id));

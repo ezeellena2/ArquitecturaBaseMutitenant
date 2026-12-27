@@ -242,6 +242,8 @@ public sealed class AssistantSnapshotReplayRetentionTests(ApiFactory factory)
     {
         public Task<UserStatus?> GetStatusAsync(Guid id, CancellationToken ct) => Inner.GetStatusAsync(id, ct);
         public Task<IReadOnlyCollection<Guid>> ListActiveAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Inner.ListActiveAsync(ids, ct);
+        public Task LockForCleanupAsync(Guid userId, CancellationToken cancellationToken) =>
+            Inner.LockForCleanupAsync(userId, cancellationToken);
         public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Inner.LockDeletionStatesAsync(ids, ct);
         public async Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
         {
