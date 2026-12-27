@@ -18,6 +18,20 @@ internal static class PngTestFactory
             for (var y = 0; y < height; y++) pixels.Write(row);
         });
 
+    /// <summary>16 bits por canal, transparente y entrelazado: es el que más memoria pide para abrirse.</summary>
+    internal static byte[] Interlaced(int width, int height) =>
+        Create(width, height, bitDepth: 16, colorType: 6, interlaced: true, pixels =>
+        {
+            // Las siete pasadas de Adam7: en qué columna y fila arranca cada una, y cada cuántas avanza.
+            (int X, int Y, int StepX, int StepY)[] passes =
+                [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
+            foreach (var pass in passes)
+            {
+                var row = new byte[1 + (width - pass.X + pass.StepX - 1) / pass.StepX * 8];
+                for (var y = pass.Y; y < height; y += pass.StepY) pixels.Write(row);
+            }
+        });
+
     internal static byte[] Create(int width, int height, byte bitDepth, byte colorType, bool interlaced, Action<Stream> writePixels,
         params (string Type, byte[] Data)[] beforePixels)
     {

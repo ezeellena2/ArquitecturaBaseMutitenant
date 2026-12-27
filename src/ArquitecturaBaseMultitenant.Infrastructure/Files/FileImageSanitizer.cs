@@ -41,7 +41,7 @@ internal static class FileImageSanitizer
     {
         ArgumentNullException.ThrowIfNull(options);
         ct.ThrowIfCancellationRequested();
-        // Una imagen de 32 Mi px abierta ocupa ~130 MB (y el doble si hay que girarla): se procesa de a una por copia.
+        // Limpiar una imagen de 32 Mi px puede ocupar unos 390 MB: se procesa de a una por copia.
         await Slot.WaitAsync(ct);
         try
         {
@@ -90,6 +90,8 @@ internal static class FileImageSanitizer
             using var decoded = new SKBitmap(new SKImageInfo(decodeWidth, decodeHeight, SKImageInfo.PlatformColorType,
                 opaque ? SKAlphaType.Opaque : SKAlphaType.Premul, srgb));
             if (!Decode(codec, decoded)) return null;
+            // Para abrir una imagen entrelazada Skia guarda hasta 256 MB más: se sueltan antes de reservar la enderezada.
+            codec.Dispose();
 
             if (!needsTransform)
                 return Encode(decoded, output.Format, output.MediaType, writer, ct);

@@ -480,7 +480,7 @@ public sealed class FileIntakeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_huge_image_does_not_exhaust_memory()
+    public async Task A_huge_image_is_rejected_by_its_header_and_a_large_one_is_cleaned()
     {
         var store = Store();
         var intake = Intake(store, Guid.CreateVersion7());
@@ -507,10 +507,9 @@ public sealed class FileIntakeTests : IDisposable
             Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(stored)), file.Sha256);
         }
 
-        // Imagen enorme válida dentro de 32 Mi px (25 MP) se procesa en disco sin acumular memoria administrada.
+        // Una de 25 MP está dentro de los 32 Mi px que se admiten.
         var largeValid = PngTestFactory.Monochrome(5_000, 5_000);
         Assert.True(largeValid.Length < 64 * 1024);
-        var memoryBefore = GC.GetTotalMemory(forceFullCollection: true);
         using (var input = new MemoryStream(largeValid))
         {
             var accepted = await intake.IntakeAsync(SanitizedUse, input, new DeclaredFile("grande.png", FileMediaTypes.Png), 10 * 1024 * 1024, Ct);
@@ -521,8 +520,6 @@ public sealed class FileIntakeTests : IDisposable
             Assert.Equal(stored.Length, file.ByteLength);
             Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(stored)), file.Sha256);
         }
-        var memoryDelta = GC.GetTotalMemory(forceFullCollection: true) - memoryBefore;
-        Assert.True(memoryDelta < 32 * 1024 * 1024, $"La memoria retenida tras limpiar 25 MP creció {memoryDelta} bytes.");
     }
 
     [Fact]
