@@ -163,16 +163,11 @@ internal static class PersistenceRegistration
         services.AddScoped<IDirectoryReader, DirectoryReader>();
         services.AddScoped<IOrganizationAuditReader, OrganizationAuditReader>();
         services.AddScoped<TenantSettingsLoader>();
-        services.AddScoped<IPlatformSettingsRepository, PlatformSettingsRepository>();
+        services.AddPlatformPersistence();
         services.AddScoped<IRateLimitCounterRepository, RateLimitCounterRepository>();
         services.AddScoped<IWindowQuotaCounterRepository, WindowQuotaCounterRepository>();
         services.AddScoped<ITenantFeatureRepository, TenantFeatureRepository>();
         services.AddScoped<ITenantFeatureReader, TenantFeatureReader>();
-        services.AddScoped<IPlatformPermissionAssignmentRepository, PlatformPermissionAssignmentRepository>();
-        services.AddScoped<IPlatformFactorRepository, PlatformFactorRepository>();
-        services.AddScoped<IPlatformFactorReader, PlatformFactorReader>();
-        services.AddScoped<IPlatformPermissionAssignmentReader, PlatformPermissionAssignmentReader>();
-        services.AddScoped<IPlatformSettingsReader, PlatformSettingsReader>();
         services.AddScoped<ISecurityEventRepository, SecurityEventRepository>();
         services.AddScoped<ILegalRepository, LegalRepository>();
         services.AddScoped<ILegalReader, LegalReader>();
@@ -226,6 +221,17 @@ internal static class PersistenceRegistration
     // solo al abrirla (multitenancy.md).
     private static bool HasOpenConnection(IServiceProvider provider) =>
         provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
+
+    private static void AddPlatformPersistence(this IServiceCollection services)
+    {
+        services.AddScoped<IPlatformSettingsRepository, PlatformSettingsRepository>();
+        services.AddScoped<IPlatformPermissionAssignmentRepository, PlatformPermissionAssignmentRepository>();
+        services.AddScoped<IPlatformFactorRepository, PlatformFactorRepository>();
+        services.AddScoped<IPlatformFactorReader, PlatformFactorReader>();
+        services.AddScoped<IPlatformPermissionAssignmentReader, PlatformPermissionAssignmentReader>();
+        services.AddScoped<IPlatformSettingsReader, PlatformSettingsReader>();
+        services.AddScoped<IScheduledJobRunRepository, ScheduledJobRunRepository>();
+    }
 
     // La organización activa del alcance, quién puede fijarla y si se puede trabajar ahora con sus datos.
     private static void AddTenantContext(this IServiceCollection services)

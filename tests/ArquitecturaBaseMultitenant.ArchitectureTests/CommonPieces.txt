@@ -216,3 +216,17 @@ no-repetir | WhatsApp | sí | WhatsAppChatFileDurableContributor, WhatsAppAgentC
 no-repetir | Assistant | sí | AssistantAudioDurableContributor
 no-repetir | Forms | sí | FormEntryIdempotencyContributor, FormDocumentRecordIdempotencyContributor
 no-repetir | Integrations | sí | IntegrationCredentialReplayContributor, IntegrationRoleReplayContributor
+
+# paneles: cada horario y cada tipo de mensaje se puede ubicar por la función a la que pertenece.
+paneles | comun | sí | MessagingQueuedMessageContributor, StoredFileQueuedMessageContributor, StoredFileSafetyNetJob, OutboxRetentionJob, RateLimitCounterCleanupJob, NotificationReadCleanupJob, IdempotencyCleanupJob
+paneles | cuenta | sí | IdentityRetentionJob, AuthQueuedMessageContributor, LegalQueuedMessageContributor
+paneles | organizacion | no | Las altas y la verificación de dominios terminan en el mismo pedido
+paneles | usuarios | sí | InvitationRetentionJob, InvitationQueuedMessageContributor
+paneles | empresas | no | Las invitaciones de empresa ya se ven entre las invitaciones de usuarios
+paneles | pagina-publica | no | La página se publica al guardar y no espera un trabajo posterior
+paneles | personal | no | Las funciones personales usan los mismos trabajos de cuenta y archivos
+paneles | plataforma | no | Las aprobaciones de Plataforma se completan en el acto y los mensajes se ven en la función de envío
+paneles | WhatsApp | sí | WhatsAppQueuedMessageContributor, WhatsAppTemplateSyncJob, WhatsAppMessageRetentionJob, WhatsAppFlowSessionCleanupJob
+paneles | Assistant | sí | AssistantQueuedMessageContributor, AssistantRetentionJob, AssistantSnapshotRetentionJob
+paneles | Forms | sí | FormsQueuedMessageContributor, FormDocumentRetentionJob
+paneles | Integrations | sí | IntegrationQueuedMessageContributor, IntegrationFeedbackRetentionJob

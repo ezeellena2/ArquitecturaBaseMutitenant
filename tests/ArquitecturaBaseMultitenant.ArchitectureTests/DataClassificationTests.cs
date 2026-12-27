@@ -61,6 +61,7 @@ public sealed class DataClassificationTests
         typeof(PlatformPermissionAssignment).FullName!, // Autorización global de operadores, independiente de una organización.
         typeof(AccountRecoveryRequest).FullName!, // «Recuperar mi cuenta»: pedido público global, anterior a cualquier sesión u organización.
         typeof(AccountRecoveryNotice).FullName!, // Marca técnica global del aviso, dependiente del pedido; no cambia su versión.
+        typeof(ScheduledJobRun).FullName!, // Historial técnico del calendario global de Plataforma.
         typeof(SecurityEvent).FullName!,
         typeof(OutboxMessage).FullName!,
         typeof(LegalDocument).FullName!,

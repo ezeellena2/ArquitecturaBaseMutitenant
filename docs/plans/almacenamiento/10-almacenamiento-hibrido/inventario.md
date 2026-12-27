@@ -65,6 +65,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 | `platform.SecurityEvents` | central | Auditoría de seguridad de Plataforma y de las cuentas. No se edita | `registro` · cuenta e IP enmascarada |
 | `platform.OpenIddictApplications`, `platform.OpenIddictScopes`, `platform.OpenIddictAuthorizations`, `platform.OpenIddictTokens` | central | Clientes y sesiones de ingreso | `técnico` · sesiones de la cuenta |
 | `platform.DataProtectionKeys` | central | Anillo de claves con el que todas las copias abren cookies, chats y secretos | `técnico` · claves |
+| `platform.ScheduledJobRuns` | central | El historial global solo guarda horarios y resultados de todas las copias del servicio | — |
 | `platform.RateLimitCounters` | central | Cuotas por cuenta, IP o ruta: valen entre organizaciones | `técnico` · seudónimo |
 | `platform.PlatformStoredFiles` | central | Archivos de los chats y del trabajo de Plataforma | `autoría` · archivos que mandó la persona |
 

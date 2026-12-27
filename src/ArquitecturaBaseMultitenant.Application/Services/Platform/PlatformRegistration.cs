@@ -42,6 +42,7 @@ internal static class PlatformRegistration
         services.AddScoped<IPlatformAuthenticatorService, PlatformAuthenticatorService>();
         services.AddScoped<PlatformOperatorProvisioner>();
         services.AddScoped<PlatformOperatorInvitationNotifier>();
+        services.AddScoped<IScheduledJobRunService, ScheduledJobRunService>();
         services.AddScoped<IPlatformAuditService, PlatformAuditService>();
         services.AddScoped<IPlatformLegalService, PlatformLegalService>();
         services.AddScoped<PlatformOperatorGuard>();

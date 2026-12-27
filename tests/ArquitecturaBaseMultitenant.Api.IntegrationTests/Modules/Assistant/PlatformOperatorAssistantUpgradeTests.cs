@@ -23,9 +23,10 @@ public sealed class PlatformOperatorAssistantUpgradeTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly string[] Added =
         [PlatformPermissions.Assistant.Use, PlatformPermissions.Assistant.Configure, PlatformPermissions.Assistant.Read];
-    // Los upgrades posteriores agregan WhatsApp, la lectura incluida en Settings.Manage, Integraciones y la Biblioteca.
+    // Los upgrades posteriores agregan WhatsApp, la lectura incluida en Settings.Manage, Integraciones, la Biblioteca y Trabajos.
     private static readonly string[] LaterUpgrades = [.. PlatformPermissions.All.Where(permission =>
-        permission is "platform.whatsapp.manage" or "platform.whatsapp.attend" or PlatformPermissions.Settings.Read
+        permission is PlatformPermissions.Jobs.Read or "platform.whatsapp.manage" or "platform.whatsapp.attend"
+            or PlatformPermissions.Settings.Read
             or "platform.integrations.read" or "platform.integrations.manage" or "platform.formtemplates.manage")];
 
     [Fact]
@@ -230,7 +231,9 @@ public sealed class PlatformOperatorAssistantUpgradeTests
         using var scope = restart.Services.CreateScope();
         var row = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().PlatformPermissionAssignments
             .AsNoTracking().SingleAsync(value => value.UserId == account.UserId, Ct);
-        Assert.Equal(PlatformPermissions.LegacyBootstrap.Concat(LaterUpgrades), row.Permissions);
+        // Las ediciones dejan todos los permisos restantes en el orden del catálogo actual.
+        var retained = PlatformPermissions.LegacyBootstrap.Concat(LaterUpgrades).ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(PlatformPermissions.All.Where(retained.Contains), row.Permissions);
     }
 
     private static async Task<HttpResponseMessage> ChangeAsync(HttpClient client, Guid id, JsonDocument detail, IEnumerable<string> permissions)

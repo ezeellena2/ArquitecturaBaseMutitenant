@@ -24,6 +24,7 @@ Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la
 | cerrar su cuenta sin dejar datos suyos | `baja-de-cuenta` | `IAccountDeletionParticipant` ([datos personales](datos-personales.md)) | `WhatsAppAccountDeletionParticipant.cs` |
 | irse y volver sin recuperar lo privado de la organización | `fin-de-membresia` | Guardá lo privado con el [período vigente](../guides/agregar-un-area.md#cuando-el-área-guarda-datos-privados-de-una-membresía) de `IMemberReader` y limpiá con `IMembershipEndParticipant` | `MemberReader.cs` y `AssistantMembershipEndParticipant.cs` |
 | prenderlo solo para algunas organizaciones | `modulo` | `IFeatureDefinitionContributor` y `[FeatureGate]` ([módulos](modulos-habilitados.md)) | `AssistantFeatureDefinitionContributor.cs` |
+| que Plataforma vea un horario o un pedido trabado | `paneles` | `IScheduledJob`, `IQueuedMessageContributor` e `IWorkFunctionContributor` ([catálogo](../plans/trabajos-de-fondo/10-tareas-de-plataforma/spec-parte-catalogo.md)) | `NotificationReadCleanupJob.cs` y `MessagingQueuedMessageContributor.cs` |
 | que se haga después, sin esperar mirando | `trabajos` | `IQueuedMessageContributor` ([colas](rabbitmq.md)) | `InvitationQueuedMessageContributor.cs` |
 | saber quién lo cambió y cuándo | `auditoria` | `IAuditable` y sus palabras, con `IAuditTextSource` en un módulo ([auditoría](auditoria.md)) | `FormsTexts.cs` |
 | tocar dos veces sin que se haga dos veces | `no-repetir` | `[Idempotent]` ([idempotencia](idempotencia.md)) | `RolesController.cs` |
@@ -42,7 +43,6 @@ En el mismo PR: sumá su fila acá, declarala en `CommonPieceIntegrationTests` y
 | Ícono de la IA | preguntar y pedir desde cada pantalla | [Base de IA](../plans/inteligencia-artificial/etapas/ia-base-comun/plan.md) |
 | Ofrecer y pedir módulos | ver qué hay, hasta cuándo, y pedir otro | [Módulos](../plans/modulos-y-suscripciones/plan.md) |
 | Exportar mis datos | bajar lo propio desde Mi cuenta | [KAN-65](../plans/despliegue/10-despliegue/exportar-mis-datos.md) |
-| Paneles de trabajos | que Plataforma vea qué quedó trabado | [Tareas](../plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md) |
 
 ## Prohibido
 - Armar uno propio de algo que ya existe: otra campana, otro guardado de archivos, otro reloj.

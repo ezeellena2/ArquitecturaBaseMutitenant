@@ -36,7 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| Las tres migraciones del período de membresía en `main` | N0, PR 244 | B1 y después B5. Hasta entonces se puede hacer K1, B3 y las dos vistas con respuestas de prueba |
+| Orden de las migraciones | Ícono de la IA | Antes de integrar, B1 y B5 deben quedar en serie después de la migración del ícono |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
@@ -66,7 +66,7 @@ Rutas desde `src/ArquitecturaBaseMultitenant.`. (R) lleva revisión adversarial.
 
 **Detalles que no se pueden perder**
 
-- **B1.** `Number` es una secuencia de la base, y es el número que ve la persona. La tabla nace con `RequestedAtUtc`, `StartedAtUtc` nulo y la referencia al evento, que recién se escriben en la 2. «Abierta» es solo la que tiene inicio.
+- **B1.** `Number` es una secuencia de la base, y es el número que ve la persona. Como excepción a la clave Guid de `Entity`, la propia secuencia es la clave del historial. La tabla nace con `RequestedAtUtc`, `StartedAtUtc` nulo y la referencia al evento, que recién se escriben en la 2. «Abierta» es solo la que tiene inicio.
 - **B2.** Anotar corre en su propio alcance, con 3 segundos de tope, y nunca frena el trabajo: si falla, va al log. Quien empieza una corrida cierra la que haya quedado abierta del mismo trabajo, porque tiene el bloqueo.
 - **B2.** El filtro de Hangfire es síncrono y no puede esperar al servicio. La omisión es un `INSERT` directo por la conexión del bloqueo, antes de cerrarla: una excepción a la regla de guardado que se escribe en su ficha.
 - **B2.** El número de la corrida va en el ámbito del log, para encontrar qué organización falló. Los sobres que ya existen en Hangfire no cambian: `ScheduledJobDispatcher.RunAsync(id, ct)` conserva nombre y firma.
