@@ -29,24 +29,24 @@ Qué tarea del [plan](plan.md) cumple cada regla de la [condición de cierre](..
 
 ## Con qué se integra
 
-Lo pide la regla «Integrarse con lo común», que está por entrar. **Marca no es un área nueva para la persona, pero sí una carpeta nueva de servicios:** B3 la suma a `CommonPieceIntegrationTests` y pasa estas respuestas a su lista.
+Lo pide «Integrarse con lo común», una de las [fichas de reglas](../../rules/README.md). **Marca contesta como un área más, `marca`:** B3 suma su carpeta, `Branding`, a `CommonPieceIntegrationTests`, su nombre a las áreas de la ficha y estas respuestas a `CommonPieces.txt`. No va adentro de `organizacion`: cada área tiene una sola respuesta por pieza, y taparía lo que esa tiene pendiente, como cambiar la zona horaria por chat (KAN-334). Lo que llega con una tarea posterior entra como `pendiente`, con este plan y su tarea.
 
 | Pieza común | Respuesta |
 |---|---|
-| Preguntarle a la IA · pedirle que lo haga | B4 · B3 y B5 |
-| Ayuda | B4 |
-| WhatsApp | B5: se pregunta y se confirma desde el teléfono |
-| Archivos | B7 |
-| Baja de la cuenta | B2: quién guardó cada versión queda como «Cuenta borrada» |
-| Auditoría | B3 |
-| Reportes | No: es una sola configuración, y sus cambios ya salen en el reporte de auditoría |
-| «Para resolver», campana e Inicio | No: cambiar un color no deja nada pendiente para nadie |
-| En vivo | No: los demás la ven al recargar o en unos minutos, y la pantalla lo dice |
-| Formularios | No: son siete datos fijos con su vista previa |
-| Quien deja la organización | No: la marca es de la organización y sigue |
-| Módulo que se apaga | No: viene incluida para todas |
-| Trabajos de fondo | No en la 1. En la 2, un pase único del logo viejo |
-| No repetir | No: guardar pide la versión que se está viendo, así que un segundo toque no pisa nada |
+| `preguntar` · `hacer` | B4 · B3 y B5 |
+| `ayuda` | B4 |
+| `whatsapp` | B5: se pregunta y se confirma desde el teléfono, con `Assistant/ConversationAgentService` |
+| `archivos` | B7. Las filas de `organizacion` y `pagina-publica`, que hoy esperan a Marca, pasan a nombrarla |
+| `auditoria` | `OrganizationBrand`, y desde B7 la imagen. Si B2 entra sin B3, va mientras tanto en la fila de `organizacion` |
+| `baja-de-cuenta` | No: la marca es de la organización y sigue. Quién guardó cada versión se lee «Cuenta borrada» (B2) |
+| `reportes` | No: es una sola configuración, y sus cambios ya salen en el reporte de auditoría |
+| `resolver` · `inicio` | No: cambiar un color no deja nada pendiente para nadie |
+| `en-vivo` | No: los demás la ven al recargar o en unos minutos, y la pantalla lo dice |
+| `formularios` | No: son siete datos fijos con su vista previa |
+| `fin-de-membresia` | No: la marca es de la organización y sigue |
+| `modulo` | No: viene incluida para todas |
+| `trabajos` | No en la 1. En la 2, un pase único del logo viejo |
+| `no-repetir` | No: guardar pide la versión que se está viendo, así que un segundo toque no pisa nada |
 
 **Y quién la usa.** Marca es también una pieza que toman otros. La cuenta no devuelve la paleta entera: devuelve **solo lo que cambia**, y lo que falta vale el de fábrica.
 
@@ -56,9 +56,28 @@ Lo pide la regla «Integrarse con lo común», que está por entrar. **Marca no 
 | Lo que está en camino: Soporte, Notificaciones, Módulos y los paneles | Sí, sin hacer nada, en Empresa | Lo mismo: el botón principal es `Button`, y sobre un encabezado va `--cab-acento` |
 | Página pública y directorio | Pendiente | B9, B10 y F9: aplica la regla del front con la marca del sitio |
 | Correos de una regla y PDF de un formulario | Pendiente | B11: `BrandPaletteRule.Derive`, y de ahí `--marca`, que se lee sobre blanco |
+| Un correo o un PDF de otra área, como los correos a clientes ([N6](../notificaciones/etapas/n06-clientes/spec.md)) | Pendiente | B11, con [la misma pieza](#un-correo-o-un-pdf-de-otra-área) |
 | Correos de Plataforma | Pendiente | B12: solo el logo |
 | Ingreso, invitación, correos de la cuenta, Personal y Plataforma | No | Los manda o los muestra la aplicación, y no una organización (282 y 293) |
+| Los avisos por correo: chats esperando, tope del Asistente, respuesta a un pedido de módulo y el resumen del día ([N3](../notificaciones/etapas/n03-correo/spec.md)) | No | Es la aplicación avisándole a quien la usa. El remitente tampoco cambia |
+| El PDF de una charla con el Asistente | No | Es una copia de lo que uno habló, no algo que manda la organización |
 | Los mensajes de WhatsApp | No | Los colores y la foto son de WhatsApp y de Meta |
+
+### Un correo o un PDF de otra área
+
+**Lleva la marca lo que la organización le manda a alguien.** Lo que la aplicación le avisa a quien la usa, no.
+
+- **B11 saca la pieza de Formularios y la deja en el núcleo.** `OrganizationLetterheadBuilder`, en `Services/Branding`, reemplaza a `FormEmailBrandingBuilder` y a `FormPdfOrganizationBuilder`. Da el nombre, el logo, el contacto y el color ya resuelto, y aplica el freno de Plataforma: nadie más lo tiene que recordar.
+- **Un correo** la pone en `EmailNotice.Header` y sale por `RenderNoticeAsync`, como hace `FormEmailActionNotifier.cs`. Sin `Header` sale con la cara de la aplicación, como hoy.
+- **Un PDF** se la pasa a `PdfRenderer.cs`, que dibuja el encabezado. Hoy lo dibuja `FormPdfRenderer.cs`, solo para Formularios.
+- **Nadie lee por su cuenta** el logo de `PublicPages` ni un color de la paleta.
+- **B11 la declara como pieza común nueva, `membrete`:** su fila en la ficha, su control en la prueba y la respuesta de todas las áreas. Quien la necesite antes la adelanta, y no copia la de Formularios.
+
+### Una pantalla nueva
+
+- **Un color fijo ya lo frena `theme-tokens.test.ts`, en el front.** Mira todo `src/` menos `index.css`, donde viven los colores, y corre en cada PR: `#2F80ED`, `bg-blue-500` o `white` no pasan. F2 le suma `oklab`, `lab`, `lch`, `hwb` y `color()`, que se le escapan y hoy nadie usa.
+- **Un color del tema mal combinado,** como `--marca-tx` sobre `--cab`, lo frenan las pruebas de F1.
+- **Una imagen con los colores de fábrica no la ve ninguna prueba.** La mira la revisión, y la pasada de F6 con ocho marcas.
 
 ## Dónde mirar con más cuidado
 
