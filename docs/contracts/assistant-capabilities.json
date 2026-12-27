@@ -486,7 +486,7 @@
       "routes": [
         "GET api/organization/forms/{id}/records/columns"
       ],
-      "screen": "business.forms.records.detail",
+      "screen": "business.forms.records",
       "exposure": "organization",
       "channels": [
         {
@@ -514,7 +514,7 @@
       "routes": [
         "POST api/organization/forms/{id}/records/search"
       ],
-      "screen": "business.forms.records.detail",
+      "screen": "business.forms.records",
       "exposure": "organization",
       "channels": [
         {
@@ -542,7 +542,7 @@
       "routes": [
         "GET api/organization/forms/overview"
       ],
-      "screen": "business.forms.records",
+      "screen": "business.forms",
       "exposure": "organization",
       "channels": [
         {
@@ -1051,7 +1051,7 @@
       "routes": [
         "GET api/organization/forms/{id}/records/columns"
       ],
-      "screen": "business.forms.records",
+      "screen": "business.forms",
       "exposure": "organization",
       "channels": [
         {

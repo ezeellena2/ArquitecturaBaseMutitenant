@@ -47,14 +47,14 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     [
         Define(Overview, [CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
             new("status", "string", Values: Enum.GetNames<FormOverviewStatusFilter>())],
-            ["GET api/organization/forms/overview"], "business.forms.records"),
+            ["GET api/organization/forms/overview"], "business.forms"),
         Define(Columns, [FormId],
-            ["GET api/organization/forms/{id}/records/columns"], "business.forms.records.detail"),
+            ["GET api/organization/forms/{id}/records/columns"], "business.forms.records"),
         Define(Search, [FormId, CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
             new("submittedFromUtc", "utc"), new("submittedToUtc", "utc"), RecordFilters,
             new("sort", "string", Values: [.. SearchFormRecordsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field })]),
             new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")],
-            ["POST api/organization/forms/{id}/records/search"], "business.forms.records.detail"),
+            ["POST api/organization/forms/{id}/records/search"], "business.forms.records"),
         Define(Get, [FormId, new("recordId", "uuid", true)],
             ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail"),
     ];

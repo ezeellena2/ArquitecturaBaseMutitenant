@@ -96,6 +96,65 @@ public sealed partial class CapabilityDeclarationTests
         Assert.Empty(violations);
     }
 
+    /// <summary>Un «Ver…» a una pantalla con identificador solo se arma si la consulta llevó ese identificador.</summary>
+    [Fact]
+    public void No_read_or_report_points_to_a_screen_with_an_identifier_it_does_not_have()
+    {
+        var screens = DeclaredScreens().Select(entry => entry.Screen).ToDictionary(screen => screen.Key, StringComparer.Ordinal);
+        var declared = DeclaredReads().SelectMany(read => Targets($"Lectura {read.Key}@{read.Version}", read.Screen,
+                read.Parameters.Select(parameter => parameter.Name)))
+            .Concat(DeclaredDatasets().SelectMany(dataset => Targets($"Dataset {dataset.Id}", dataset.Screen, [])));
+
+        Assert.Empty(UnreachableScreenViolations(declared, screens));
+    }
+
+    [Fact]
+    public void Detector_rejects_a_read_that_points_to_an_identifier_it_does_not_have()
+    {
+        var screens = new Dictionary<string, AssistantScreen>(StringComparer.Ordinal)
+        {
+            ["business.probe.detail"] = new("business.probe.detail", Access.Business, "/org/probe/{parentId}/items/{id}")
+            {
+                Record = new("probe", "org_probe", 1, "itemId", "probeId"),
+            },
+            ["business.probe.unrecorded"] = new("business.probe.unrecorded", Access.Business, "/org/probe/{id}"),
+        };
+
+        var violations = UnreachableScreenViolations(
+        [
+            ("completa", "business.probe.detail", ["probeId", "itemId"]),
+            ("sin registro", "business.probe.detail", ["probeId"]),
+            ("sin principal", "business.probe.detail", ["itemId"]),
+            ("sin declarar", "business.probe.unrecorded", ["id"]),
+        ], screens).ToArray();
+
+        Assert.Equal(3, violations.Length);
+        Assert.DoesNotContain(violations, violation => violation.StartsWith("completa", StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<(string Source, string Screen, IReadOnlyCollection<string> Parameters)> Targets(string source,
+        CapabilityScreen? screen, IEnumerable<string> parameters)
+    {
+        string[] names = [.. parameters];
+        return screen is null ? [] : screen.Entries().Select(entry => (source, entry.Key, (IReadOnlyCollection<string>)names));
+    }
+
+    private static IEnumerable<string> UnreachableScreenViolations(
+        IEnumerable<(string Source, string Screen, IReadOnlyCollection<string> Parameters)> declared,
+        Dictionary<string, AssistantScreen> screens)
+    {
+        foreach (var (source, key, parameters) in declared)
+        {
+            if (!screens.TryGetValue(key, out var screen)) continue;
+            var missingId = screen.Route.Contains("{id}", StringComparison.Ordinal)
+                && (screen.Record is not { } record || !parameters.Contains(record.Parameter));
+            var missingParent = screen.Route.Contains("{parentId}", StringComparison.Ordinal)
+                && (screen.Record?.ParentParameter is not { } parent || !parameters.Contains(parent));
+            if (missingId || missingParent)
+                yield return $"{source}: la pantalla '{key}' ({screen.Route}) pide un identificador que no tiene.";
+        }
+    }
+
     [Fact]
     public void Detector_rejects_missing_screen_bad_record_and_missing_screen_texts()
     {
