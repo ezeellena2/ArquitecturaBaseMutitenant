@@ -17,7 +17,12 @@ internal sealed class PlatformRecoveryReadSource(IPlatformRecoveryService recove
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         new(Recoveries, 1, Access.Platform, [PlatformPermissions.Recoveries.Manage], null,
-            [new("status", "string", true, [nameof(AccountRecoveryStatus.Pending)]), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("status", "string", true, [nameof(AccountRecoveryStatus.Pending)]), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Platform,
+            Routes = ["GET api/platform/recoveries/paged"],
+            Screen = "platform.recoveries",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

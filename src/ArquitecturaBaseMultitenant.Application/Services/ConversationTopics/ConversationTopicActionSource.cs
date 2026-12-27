@@ -2,12 +2,14 @@ using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
 
+/// <summary>Base común para acciones que descartan temas pendientes detectados en conversaciones.</summary>
 internal abstract class ConversationTopicActionSource<TTopic>(IConversationTopicActionReader<TTopic> topics,
     Error notFound) : IAssistantActionWithoutFieldsSource
     where TTopic : ConversationTopic
@@ -15,7 +17,7 @@ internal abstract class ConversationTopicActionSource<TTopic>(IConversationTopic
     public abstract IReadOnlyList<AssistantActionDefinition> Definitions { get; }
     public abstract ResourceManager Texts { get; }
 
-    protected static AssistantActionDefinition DismissTopic(string id, string module, string permission, string route, AssistantActionScreen screen) => new()
+    protected static AssistantActionDefinition DismissTopic(string id, string module, string permission, string route, string screen) => new()
     {
         Id = id,
         Version = 1,
@@ -27,6 +29,8 @@ internal abstract class ConversationTopicActionSource<TTopic>(IConversationTopic
         SaveRoute = $"POST {route}/{{id}}/dismiss",
         Target = new($"GET {route}"),
         Confirmation = AssistantActionConfirmation.RemoveConfirmation,
+        ConfirmIn = AssistantActionConfirmIn.Screen,
+        Exposure = CapabilityExposure.Organization,
         Screen = screen,
     };
 

@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -420,7 +421,9 @@ public sealed class AssistantProposalTests(ApiFactory factory)
             Requirement = requirement,
             SaveRoute = saveRoute,
             Confirmation = AssistantActionConfirmation.Dialog,
-            Screen = AssistantActionScreen.RoleEditor,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.roles.detail",
             Fields = [new() { Name = "name", Type = AssistantActionFieldType.Text, Required = true }],
         };
     }

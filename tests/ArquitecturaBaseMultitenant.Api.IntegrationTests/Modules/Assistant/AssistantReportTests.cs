@@ -219,6 +219,9 @@ public sealed class AssistantReportTests
             Version = 1,
             Access = Access.Business,
             Permissions = permission is null ? [] : [permission],
+            Exposure = CapabilityExposure.Organization,
+            Routes = [],
+            Screen = "business.home",
             Dimensions = [ReportDimension.Choice("status", ReportDimensionType.Enum)],
             Metrics = [new ReportMetric("count", ReportMetricKind.Count)],
         };

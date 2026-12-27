@@ -21,9 +21,19 @@ internal sealed class CompanyReadSource(ICompanyService companies, ICompanyMembe
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         new(Companies, 1, Access.Business, [Permissions.Companies.Read], null,
-            [new("status", "string", Values: Enum.GetNames<CompanyStatus>()), new("search", "string"), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("status", "string", Values: Enum.GetNames<CompanyStatus>()), new("search", "string"), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/companies/paged"],
+            Screen = "business.companies",
+        },
         new(Members, 1, Access.Business, [Permissions.Company.Members.Read], null,
-            [new("companyId", "uuid", true), new("status", "string", Values: Enum.GetNames<CompanyMemberState>()), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("companyId", "uuid", true), new("status", "string", Values: Enum.GetNames<CompanyMemberState>()), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/companies/{companyId}/members/paged"],
+            Screen = "business.companies.detail",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

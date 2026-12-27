@@ -44,6 +44,9 @@ internal sealed partial class FormSubmissionDatasetSource(
         Module = "forms",
         Permissions = [Permissions.Forms.RecordsRead],
         ExportPermission = Permissions.Forms.RecordsExport,
+        Exposure = CapabilityExposure.Organization,
+        Routes = ["GET api/organization/forms/{id}/records/columns"],
+        Screen = "business.forms.records",
         CompanyDimension = CompanyKey,
         SubjectDimension = RespondentKey,
         DynamicFields = Pattern,
@@ -122,25 +125,9 @@ internal sealed partial class FormSubmissionDatasetSource(
             records = FormRecordQueryFilters.Filter(context, tenantId, chosen.Value);
         }
 
-        foreach (var filter in plan.Query.Filters)
-        {
-            if (filter.Dimension == CompanyKey)
-            {
-                records = FormRecordQueryFilters.ByCompanyIds(records, Selection(filter).Select(ParseId).ToArray());
-                applied.Add(CompanyKey);
-            }
-            else if (filter.Dimension == ChannelKey && Selection(filter).Any(channel => !FormRecord.Channels.Contains(channel)))
-            {
-                return InvalidFilter();
-            }
-            else if (byKey.TryGetValue(filter.Dimension, out var field) && field.Subcolumn is { } column && field.Expands)
-            {
-                var matched = FilterSealedValues(plan, filter, field, SealedKeys(tenantId, field, column));
-                if (matched is null) return InvalidFilter();
-                records = records.Where(record => matched.Any(value => value.RecordId == record.Id));
-                applied.Add(filter.Dimension);
-            }
-        }
+        var filtered = ApplyPlanFilters(plan, records, tenantId, byKey, applied);
+        if (filtered.IsFailure) return filtered.Error;
+        records = filtered.Value;
 
         var definitions = new Dictionary<string, LambdaExpression>(Fields, StringComparer.Ordinal)
         {
@@ -179,6 +166,38 @@ internal sealed partial class FormSubmissionDatasetSource(
 
     private IQueryable<FormDefinition> VisibleForms(Guid tenantId) =>
         context.Set<FormDefinition>().AsNoTracking().Where(form => form.TenantId == tenantId);
+
+    private Result<IQueryable<FormRecord>> ApplyPlanFilters(ReportPlan plan, IQueryable<FormRecord> records, Guid tenantId,
+        Dictionary<string, FormSubmissionReportFields.Field> byKey, HashSet<string> applied)
+    {
+        if (plan.PermittedCompanyIds is { } permittedCompanies)
+        {
+            records = FormRecordQueryFilters.ByCompanyIds(records, [.. permittedCompanies]);
+            applied.Add(CompanyKey);
+        }
+
+        foreach (var filter in plan.Query.Filters)
+        {
+            if (filter.Dimension == CompanyKey)
+            {
+                records = FormRecordQueryFilters.ByCompanyIds(records, Selection(filter).Select(ParseId).ToArray());
+                applied.Add(CompanyKey);
+            }
+            else if (filter.Dimension == ChannelKey && Selection(filter).Any(channel => !FormRecord.Channels.Contains(channel)))
+            {
+                return InvalidFilter();
+            }
+            else if (byKey.TryGetValue(filter.Dimension, out var field) && field.Subcolumn is { } column && field.Expands)
+            {
+                var matched = FilterSealedValues(plan, filter, field, SealedKeys(tenantId, field, column));
+                if (matched is null) return InvalidFilter();
+                records = records.Where(record => matched.Any(value => value.RecordId == record.Id));
+                applied.Add(filter.Dimension);
+            }
+        }
+
+        return Result.Success(records);
+    }
 
     private Task<int> PublishedFormsAsync(Guid tenantId, Guid[] ids, CancellationToken ct) =>
         VisibleForms(tenantId).CountAsync(form => ids.Contains(form.Id)

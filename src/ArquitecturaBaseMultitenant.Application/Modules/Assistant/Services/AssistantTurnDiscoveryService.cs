@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
@@ -84,7 +85,11 @@ internal sealed class AssistantTurnDiscoveryService(
 
     private static AssistantTurnDiscovery Discovery(AssistantTurnWork row, Guid lease) =>
         new(row.Id, new ExecutionActor(row.OwnerUserId!.Value, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
-        { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc },
+        {
+            TenantKind = row.TenantKind,
+            SessionStartedAtUtc = row.SessionStartedAtUtc,
+            Channel = row.ChannelId is not null ? CapabilityChannel.WhatsApp : CapabilityChannel.Assistant,
+        },
             row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, lease);
 
     /// <summary>

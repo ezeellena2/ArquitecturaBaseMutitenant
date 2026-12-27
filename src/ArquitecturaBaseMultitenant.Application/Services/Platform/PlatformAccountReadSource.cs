@@ -16,7 +16,12 @@ internal sealed class PlatformAccountReadSource(IPlatformAccountService accounts
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         new(Accounts, 1, Access.Platform, [PlatformPermissions.Accounts.Read], null,
-            [new("status", "string", Values: Enum.GetNames<PlatformAccountState>()), new("search", "string"), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("status", "string", Values: Enum.GetNames<PlatformAccountState>()), new("search", "string"), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Platform,
+            Routes = ["GET api/platform/accounts/paged"],
+            Screen = "platform.accounts",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

@@ -44,6 +44,15 @@ public sealed record ReportDatasetDefinition
     /// <summary>La dimensión que proyecta personas, de la que salen los <see cref="ReportResult.SubjectUserIds"/>.</summary>
     public string? SubjectDimension { get; init; }
 
+    /// <summary>Por qué canales se ofrece y se ejecuta este dataset.</summary>
+    public required CapabilityExposure Exposure { get; init; }
+
+    /// <summary>Las rutas HTTP que muestran los mismos datos en la aplicación.</summary>
+    public required IReadOnlyList<string> Routes { get; init; }
+
+    /// <summary>La clave de la pantalla donde se ven estos datos, o <c>null</c> explícito si no tiene pantalla.</summary>
+    public required CapabilityScreen? Screen { get; init; }
+
     /// <summary>La clave con versión, como <c>members@1</c>: sella el reporte guardado y arma sus textos.</summary>
     [JsonIgnore]
     public string Id => $"{Key}@{Version}";
@@ -53,7 +62,12 @@ public sealed record ReportDatasetDefinition
     /// (la consulta la valida <c>ReportQueryPolicy</c>). Igual para el Asistente, la descarga y el MCP.
     /// </summary>
     public ReadCapability ToCapability(bool export = false) => new(Key, Version, Access,
-        export && ExportPermission is { } permission ? [.. Permissions, permission] : Permissions, Module, []);
+        export && ExportPermission is { } permission ? [.. Permissions, permission] : Permissions, Module, [])
+    {
+        Exposure = Exposure,
+        Routes = Routes,
+        Screen = Screen,
+    };
 
     /// <summary>
     /// De dónde salen su nombre y sus columnas (<c>Report.&lt;dataset&gt;@&lt;versión&gt;.Name</c> y <c>.Column.&lt;key&gt;</c>, en es y en):

@@ -87,7 +87,13 @@ public sealed partial class BuildConfigurationTests
     {
         var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
 
-        foreach (var path in new[] { "docs/contracts/openapi.json", "docs/contracts/assistant-actions.json" })
+        foreach (var path in new[]
+        {
+            "docs/contracts/openapi.json",
+            "docs/contracts/assistant-actions.json",
+            "docs/contracts/assistant-screens.json",
+            "docs/contracts/assistant-capabilities.json",
+        })
         {
             Assert.Contains($"test -f {path}", workflow, StringComparison.Ordinal);
             Assert.Contains($"git diff --exit-code -- {path}", workflow, StringComparison.Ordinal);

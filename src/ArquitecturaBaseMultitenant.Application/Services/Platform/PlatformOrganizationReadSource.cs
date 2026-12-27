@@ -18,9 +18,19 @@ internal sealed class PlatformOrganizationReadSource(ITenantAdministrationServic
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         new(Organizations, 1, Access.Platform, [PlatformPermissions.Tenants.Read], null,
-            [new("status", "string", Values: Enum.GetNames<TenantStatus>()), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("status", "string", Values: Enum.GetNames<TenantStatus>()), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Platform,
+            Routes = ["GET api/platform/tenants/paged"],
+            Screen = "platform.organizations",
+        },
         new(Find, 1, Access.Platform, [PlatformPermissions.Tenants.Read], null,
-            [new("search", "string", true), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("search", "string", true), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Platform,
+            Routes = ["GET api/platform/tenants/paged"],
+            Screen = "platform.organizations",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

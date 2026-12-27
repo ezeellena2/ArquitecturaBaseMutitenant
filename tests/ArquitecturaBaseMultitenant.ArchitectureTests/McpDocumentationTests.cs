@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
@@ -17,14 +18,17 @@ public sealed class McpDocumentationTests
         var path = Path.Combine(SolutionRoot.FullPath, "docs", "features", "mcp.md");
         var doc = File.ReadAllText(path);
         var reads = CreateSources<IReadCapabilitySource>(typeof(IReadCapabilitySource).Assembly)
-            .SelectMany(source => source.Capabilities).Where(read => read.Access == Access.Business)
+            .SelectMany(source => source.Capabilities)
+            .Where(read => read.Access is null or Access.Business && read.Exposure.Allows(CapabilityChannel.Mcp, Access.Business))
             .Select(read => Name(read.Key, read.Version)).ToHashSet(StringComparer.Ordinal);
         var reports = CreateSources<IReportDatasetSource>(typeof(ApplicationDbContext).Assembly)
-            .SelectMany(source => source.Datasets).Where(report => report.Access == Access.Business)
+            .SelectMany(source => source.Datasets)
+            .Where(report => report.Access == Access.Business && report.Exposure.Allows(CapabilityChannel.Mcp, Access.Business))
             .Select(report => Name(report.Key, report.Version));
         var writers = CapabilityCoverageTests.McpWriters();
         var writes = AssistantActionDeclarationTests.DeclaredBusinessMcpActions()
-            .Where(action => writers.Contains(action.SaveRoute)).ToDictionary(action => Name(action.Id, action.Version), StringComparer.Ordinal);
+            .Where(action => action.Exposure.Allows(CapabilityChannel.Mcp, Access.Business) && writers.Contains(action.SaveRoute))
+            .ToDictionary(action => Name(action.Id, action.Version), StringComparer.Ordinal);
         var tools = reads.Concat(reports).Concat(writes.Keys).Append("submit_feedback_v1").Append("org_help_v1").ToArray();
         Assert.Equal(tools.Length, tools.Distinct(StringComparer.Ordinal).Count());
 

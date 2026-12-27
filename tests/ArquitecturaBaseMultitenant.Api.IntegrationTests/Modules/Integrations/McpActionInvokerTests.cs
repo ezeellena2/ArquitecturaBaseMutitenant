@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -138,7 +139,9 @@ public sealed class McpActionInvokerTests
             SaveRoute = route,
             Kind = kind,
             Effect = effect,
-            Screen = AssistantActionScreen.RoleEditor,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.roles.detail",
             Confirmation = AssistantActionConfirmation.Page,
             Requirement = AssistantActionRequirement.Organization("roles.manage"),
             Target = kind == AssistantActionKind.Create ? null : new("GET api/roles/{id}"),

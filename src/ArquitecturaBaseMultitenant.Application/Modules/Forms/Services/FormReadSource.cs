@@ -20,9 +20,12 @@ internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFo
     [
         Define(List, [CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
             new("status", "string", Values: Enum.GetNames<FormStatusFilter>()),
-            new("folderId", "uuid"), new("withoutFolder", "boolean")]),
-        Define(Get, [new("formId", "uuid", true)]),
-        Define(Lifecycle, [new("formId", "uuid", true)]),
+            new("folderId", "uuid"), new("withoutFolder", "boolean")],
+            ["GET api/organization/forms"], "business.forms"),
+        Define(Get, [new("formId", "uuid", true)],
+            ["GET api/organization/forms/{id}"], "business.forms.detail"),
+        Define(Lifecycle, [new("formId", "uuid", true)],
+            ["GET api/organization/forms/{id}/lifecycle"], "business.forms.detail"),
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
@@ -125,6 +128,12 @@ internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFo
         }), []));
     }
 
-    private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters) =>
-        new(key, 1, Access.Business, [Permissions.Forms.Read], "forms", parameters);
+    private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters,
+        IReadOnlyList<string> routes, string screen) =>
+        new(key, 1, Access.Business, [Permissions.Forms.Read], "forms", parameters)
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = routes,
+            Screen = screen,
+        };
 }

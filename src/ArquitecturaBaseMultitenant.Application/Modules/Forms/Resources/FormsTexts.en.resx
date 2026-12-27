@@ -448,4 +448,91 @@
   <data name="Action.formcatalogs.folders.assign@1.Name" xml:space="preserve"><value>Assign folders to a catalog</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Description" xml:space="preserve"><value>Adds or removes folders assigned to a catalog. Do not add and remove the same one in a single request. Over MCP, version is the foldersVersion from org_form_catalogs or the version returned by the last assignment.</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Field.folders" xml:space="preserve"><value>Folders</value></data>
+  <data name="Screen.business.forms.Name" xml:space="preserve"><value>Forms</value></data>
+  <data name="Screen.business.forms.Ask.1" xml:space="preserve"><value>Which published forms do we have?</value></data>
+  <data name="Screen.business.forms.Ask.2" xml:space="preserve"><value>How do I organize forms into folders?</value></data>
+  <data name="Screen.business.forms.Ask.3" xml:space="preserve"><value>How do I create a new form?</value></data>
+  <data name="Screen.business.forms.folders.Name" xml:space="preserve"><value>Form folder</value></data>
+  <data name="Screen.business.forms.folders.Ask.1" xml:space="preserve"><value>Which forms are in this folder?</value></data>
+  <data name="Screen.business.forms.folders.Ask.2" xml:space="preserve"><value>How do I move a form to another folder?</value></data>
+  <data name="Screen.business.forms.new.Name" xml:space="preserve"><value>New form</value></data>
+  <data name="Screen.business.forms.new.Ask.1" xml:space="preserve"><value>Which question types can I add?</value></data>
+  <data name="Screen.business.forms.new.Ask.2" xml:space="preserve"><value>How should I prepare a form for WhatsApp?</value></data>
+  <data name="Screen.business.forms.detail.Name" xml:space="preserve"><value>Form</value></data>
+  <data name="Screen.business.forms.detail.Ask.1" xml:space="preserve"><value>Which questions does this form include?</value></data>
+  <data name="Screen.business.forms.detail.Ask.2" xml:space="preserve"><value>What is its publication status?</value></data>
+  <data name="Screen.business.forms.detail.Ask.3" xml:space="preserve"><value>What happens if I deactivate it?</value></data>
+  <data name="Screen.business.forms.records.Name" xml:space="preserve"><value>Form responses</value></data>
+  <data name="Screen.business.forms.records.Ask.1" xml:space="preserve"><value>How many responses does this form have?</value></data>
+  <data name="Screen.business.forms.records.Ask.2" xml:space="preserve"><value>How do I export responses to Excel?</value></data>
+  <data name="Screen.business.forms.records.Ask.3" xml:space="preserve"><value>How do I approve or correct a response?</value></data>
+  <data name="Screen.business.forms.entry.Name" xml:space="preserve"><value>Submit response</value></data>
+  <data name="Screen.business.forms.entry.Ask.1" xml:space="preserve"><value>Who is recorded as the respondent when entering from the app?</value></data>
+  <data name="Screen.business.forms.entry.Ask.2" xml:space="preserve"><value>Can I correct a response after submitting it?</value></data>
+  <data name="Screen.business.forms.records.detail.Name" xml:space="preserve"><value>Full response</value></data>
+  <data name="Screen.business.forms.records.detail.Ask.1" xml:space="preserve"><value>When and through which channel did this response arrive?</value></data>
+  <data name="Screen.business.forms.records.detail.Ask.2" xml:space="preserve"><value>How can I correct or void this response?</value></data>
+  <data name="Screen.business.forms.dashboard.Name" xml:space="preserve"><value>Responses dashboard</value></data>
+  <data name="Screen.business.forms.dashboard.Ask.1" xml:space="preserve"><value>How many responses arrived this month?</value></data>
+  <data name="Screen.business.forms.dashboard.Ask.2" xml:space="preserve"><value>Which columns can I group by on this form?</value></data>
+  <data name="Screen.business.forms.rules.Name" xml:space="preserve"><value>Form rules</value></data>
+  <data name="Screen.business.forms.rules.Ask.1" xml:space="preserve"><value>Which actions can trigger when a response arrives?</value></data>
+  <data name="Screen.business.forms.rules.Ask.2" xml:space="preserve"><value>How do I require approval on responses?</value></data>
+  <data name="Screen.business.forms.suggestions.Name" xml:space="preserve"><value>Form suggestions</value></data>
+  <data name="Screen.business.forms.suggestions.Ask.1" xml:space="preserve"><value>How do form suggestions work?</value></data>
+  <data name="Screen.business.forms.suggestions.Ask.2" xml:space="preserve"><value>What changes when I approve a suggestion?</value></data>
+  <data name="Screen.business.forms.pdf.Name" xml:space="preserve"><value>PDF layout</value></data>
+  <data name="Screen.business.forms.pdf.Ask.1" xml:space="preserve"><value>Which fields can be included in the PDF receipt?</value></data>
+  <data name="Screen.business.forms.pdf.Ask.2" xml:space="preserve"><value>When is the response PDF generated?</value></data>
+  <data name="Screen.business.forms.catalogs.Name" xml:space="preserve"><value>Catalogs</value></data>
+  <data name="Screen.business.forms.catalogs.Ask.1" xml:space="preserve"><value>Which active catalogs do we have?</value></data>
+  <data name="Screen.business.forms.catalogs.Ask.2" xml:space="preserve"><value>What is the difference between a manual catalog and a linked one?</value></data>
+  <data name="Screen.business.forms.catalogs.new.Name" xml:space="preserve"><value>New catalog</value></data>
+  <data name="Screen.business.forms.catalogs.new.Ask.1" xml:space="preserve"><value>Can I import options from Excel or CSV?</value></data>
+  <data name="Screen.business.forms.catalogs.new.Ask.2" xml:space="preserve"><value>How is a catalog linked to a form?</value></data>
+  <data name="Screen.business.forms.catalogs.detail.Name" xml:space="preserve"><value>Catalog</value></data>
+  <data name="Screen.business.forms.catalogs.detail.Ask.1" xml:space="preserve"><value>What happens if I edit options in a catalog used by a form?</value></data>
+  <data name="Screen.business.forms.catalogs.detail.Ask.2" xml:space="preserve"><value>How do I add or reorder options?</value></data>
+  <data name="Screen.business.forms.library.Name" xml:space="preserve"><value>Form library</value></data>
+  <data name="Screen.business.forms.library.Ask.1" xml:space="preserve"><value>How do I copy a library template into my organization?</value></data>
+  <data name="Screen.business.forms.library.Ask.2" xml:space="preserve"><value>Can I edit the form after copying it?</value></data>
+  <data name="Screen.business.forms.library.detail.Name" xml:space="preserve"><value>Library template</value></data>
+  <data name="Screen.business.forms.library.detail.Ask.1" xml:space="preserve"><value>What is copied when I use this template?</value></data>
+  <data name="Screen.business.forms.library.detail.Ask.2" xml:space="preserve"><value>Are its catalogs created automatically too?</value></data>
+  <data name="Screen.business.forms.documents.Name" xml:space="preserve"><value>Received documents</value></data>
+  <data name="Screen.business.forms.documents.Ask.1" xml:space="preserve"><value>How are received documents reviewed and confirmed?</value></data>
+  <data name="Screen.business.forms.documents.Ask.2" xml:space="preserve"><value>How long are received files kept?</value></data>
+  <data name="Screen.business.forms.documents.detail.Name" xml:space="preserve"><value>Received document</value></data>
+  <data name="Screen.business.forms.documents.detail.Ask.1" xml:space="preserve"><value>What happens when I confirm or discard a document?</value></data>
+  <data name="Screen.business.forms.documents.detail.Ask.2" xml:space="preserve"><value>Can I reopen a discarded document?</value></data>
+  <data name="Screen.business.forms.documents.build.Name" xml:space="preserve"><value>Build form from document</value></data>
+  <data name="Screen.business.forms.documents.build.Ask.1" xml:space="preserve"><value>How are fields extracted from a sample document?</value></data>
+  <data name="Screen.business.forms.documents.build.Ask.2" xml:space="preserve"><value>Is the new form published right away or saved as a draft?</value></data>
+  <data name="Screen.business.forms.documents.entry.Name" xml:space="preserve"><value>Load from document</value></data>
+  <data name="Screen.business.forms.documents.entry.Ask.1" xml:space="preserve"><value>How do I fix a field that was misread?</value></data>
+  <data name="Screen.business.forms.documents.entry.Ask.2" xml:space="preserve"><value>Does the original file stay attached to the response?</value></data>
+  <data name="Screen.business.forms.missing.Name" xml:space="preserve"><value>Missing forms</value></data>
+  <data name="Screen.business.forms.missing.Ask.1" xml:space="preserve"><value>Why do requests show up in this list?</value></data>
+  <data name="Screen.business.forms.missing.Ask.2" xml:space="preserve"><value>What happens if I dismiss a pending request?</value></data>
+  <data name="Screen.business.forms.settings.Name" xml:space="preserve"><value>Form settings</value></data>
+  <data name="Screen.business.forms.settings.Ask.1" xml:space="preserve"><value>How do I change the maximum file size?</value></data>
+  <data name="Screen.business.forms.settings.Ask.2" xml:space="preserve"><value>How long are received documents retained?</value></data>
+  <data name="Screen.business.forms.person-data.Name" xml:space="preserve"><value>People data</value></data>
+  <data name="Screen.business.forms.person-data.Ask.1" xml:space="preserve"><value>How is people data used inside forms?</value></data>
+  <data name="Screen.business.forms.person-data.Ask.2" xml:space="preserve"><value>Where do I enter values for each member?</value></data>
+  <data name="Screen.platform.forms.templates.Name" xml:space="preserve"><value>Form templates</value></data>
+  <data name="Screen.platform.forms.templates.Ask.1" xml:space="preserve"><value>How do I publish a template for organizations?</value></data>
+  <data name="Screen.platform.forms.templates.Ask.2" xml:space="preserve"><value>What happens to existing copies when a template is updated?</value></data>
+  <data name="Screen.platform.forms.templates.categories.Name" xml:space="preserve"><value>Template categories</value></data>
+  <data name="Screen.platform.forms.templates.categories.Ask.1" xml:space="preserve"><value>How are categories ordered in the library?</value></data>
+  <data name="Screen.platform.forms.templates.categories.Ask.2" xml:space="preserve"><value>Can I deactivate a category that still has templates?</value></data>
+  <data name="Screen.platform.forms.templates.detail.Name" xml:space="preserve"><value>Form template</value></data>
+  <data name="Screen.platform.forms.templates.detail.Ask.1" xml:space="preserve"><value>Which checks run before publishing a template?</value></data>
+  <data name="Screen.platform.forms.templates.detail.Ask.2" xml:space="preserve"><value>How do I include sample catalogs in this template?</value></data>
+  <data name="Screen.platform.forms.templates.catalog.Name" xml:space="preserve"><value>Template catalog</value></data>
+  <data name="Screen.platform.forms.templates.catalog.Ask.1" xml:space="preserve"><value>How is this catalog copied when an organization uses the template?</value></data>
+  <data name="Screen.platform.forms.templates.pdf.Name" xml:space="preserve"><value>Template PDF</value></data>
+  <data name="Screen.platform.forms.templates.pdf.Ask.1" xml:space="preserve"><value>Can organizations edit the PDF after copying the template?</value></data>
+  <data name="Screen.platform.forms.settings.Name" xml:space="preserve"><value>Form settings</value></data>
+  <data name="Screen.platform.forms.settings.Ask.1" xml:space="preserve"><value>Which global Form limits are set in Platform?</value></data>
 </root>

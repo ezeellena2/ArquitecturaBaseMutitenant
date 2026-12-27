@@ -16,7 +16,14 @@ internal sealed class AssistantInteractionReadSource(AssistantInteractionsBuilde
     internal const string Interactions = "my_interactions";
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
-        [new(Interactions, 1, Access.Consumer, [], null, [CapabilityParameter.Page, CapabilityParameter.PageSize])];
+    [
+        new(Interactions, 1, Access.Consumer, [], null, [CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Person,
+            Routes = [],
+            Screen = null,
+        },
+    ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
     {

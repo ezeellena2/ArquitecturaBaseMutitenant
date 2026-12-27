@@ -10,6 +10,7 @@ internal static class OrganizationUsersRegistration
     internal static IServiceCollection AddOrganizationUsers(this IServiceCollection services)
     {
         services.AddScoped<IReadCapabilitySource, OrganizationUserReadSource>();
+        services.AddScoped<IAssistantScreenSource, OrganizationUserScreenSource>();
         services.AddScoped<IPendingItemSource, OrganizationUserPendingItems>();
         services.AddScoped<MemberActionResolver>();
         services.AddScoped<IAssistantActionSource, OrganizationUserActionSource>();

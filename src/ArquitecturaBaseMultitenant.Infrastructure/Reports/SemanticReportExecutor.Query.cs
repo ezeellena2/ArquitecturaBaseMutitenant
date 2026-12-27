@@ -32,6 +32,12 @@ internal sealed partial class SemanticReportExecutor
     {
         var filtered = source.Rows;
         var fields = source.Fields;
+        if (plan.PermittedCompanyIds is { } permitted && plan.Dataset.CompanyDimension is { } companyDimension
+            && source.AppliedDimensions?.Contains(companyDimension) != true)
+        {
+            filtered = RestrictCompany(filtered, Field(fields, companyDimension), permitted);
+        }
+
         for (var index = 0; index < plan.Query.Filters.Count; index++)
         {
             var filter = plan.Query.Filters[index];
@@ -126,6 +132,25 @@ internal sealed partial class SemanticReportExecutor
     }
 
     // ---- Filtros ----
+
+    private static IQueryable<TRow> RestrictCompany<TRow>(IQueryable<TRow> query, LambdaExpression field, IReadOnlySet<Guid> permitted)
+    {
+        if (permitted.Count == 0) return query.Where(_ => false);
+        var ids = permitted.ToArray();
+        var row = field.Parameters[0];
+        var underlying = Nullable.GetUnderlyingType(field.Body.Type);
+        if (underlying is not null)
+        {
+            var hasValue = Expression.NotEqual(field.Body, Expression.Constant(null, field.Body.Type));
+            var value = Expression.Property(field.Body, nameof(Nullable<Guid>.Value));
+            var contains = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [typeof(Guid)],
+                Parameter(ids, typeof(Guid[])), value);
+            return query.Where(Expression.Lambda<Func<TRow, bool>>(Expression.AndAlso(hasValue, contains), row));
+        }
+        var inPermitted = Expression.Call(typeof(Enumerable), nameof(Enumerable.Contains), [typeof(Guid)],
+            Parameter(ids, typeof(Guid[])), field.Body);
+        return query.Where(Expression.Lambda<Func<TRow, bool>>(inPermitted, row));
+    }
 
     internal static IQueryable<TRow>? Filter<TRow>(IQueryable<TRow> query, LambdaExpression field, ReportDimensionType type,
         ReportFilter filter, ReportPlan plan)

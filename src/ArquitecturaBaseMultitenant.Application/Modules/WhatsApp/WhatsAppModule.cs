@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -273,6 +274,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppSettingsService, WhatsAppSettingsService>();
         services.AddScoped<IPlatformWhatsAppSettingsService, PlatformWhatsAppSettingsService>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppChatRetentionPolicy>(provider => provider.GetRequiredService<WhatsAppSettingsResolver>());
+        services.AddScoped<IAssistantScreenSource, WhatsAppScreenSource>();
     }
 
     private static void AddFlowPublication(IServiceCollection services)

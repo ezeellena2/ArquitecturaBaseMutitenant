@@ -15,7 +15,12 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
-        new(Audit, 1, Access.Business, [Permissions.Audit.Read], null, [new("cursor", "string"), new("fromUtc", "utc"), new("toUtc", "utc")]),
+        new(Audit, 1, Access.Business, [Permissions.Audit.Read], null, [new("cursor", "string"), new("fromUtc", "utc"), new("toUtc", "utc")])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/organization/audit"],
+            Screen = "business.audit",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

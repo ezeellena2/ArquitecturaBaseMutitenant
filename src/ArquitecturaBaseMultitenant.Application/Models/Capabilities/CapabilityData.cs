@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
@@ -13,8 +14,43 @@ public abstract record CapabilityData
     public CapabilityAssistantProjection? AssistantProjection { get; init; }
 }
 
-/// <summary>Lo que una lectura permite copiar al turno y las cuentas que quedan asociadas al mensaje.</summary>
-public sealed record CapabilityAssistantProjection(object Data, IReadOnlyList<Guid> SubjectUserIds)
+/// <summary>Lo que una lectura permite copiar al turno y las cuentas o miembros que quedan asociados al mensaje.</summary>
+public sealed record CapabilityAssistantProjection
 {
+    public CapabilityAssistantProjection(object data, IReadOnlyList<Guid> subjectUserIds)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(subjectUserIds);
+        Data = data;
+        SubjectUserIds = subjectUserIds;
+        Subjects = [];
+    }
+
+    [OverloadResolutionPriority(1)]
+    public CapabilityAssistantProjection(object data, IReadOnlyList<CapabilitySubject> subjects)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(subjects);
+        Data = data;
+        Subjects = subjects;
+        SubjectUserIds = [.. subjects.Where(subject => subject.Kind == CapabilitySubjectKind.Account)
+            .Select(subject => subject.Id).Distinct()];
+    }
+
+    public object Data { get; init; }
+
+    public IReadOnlyList<Guid> SubjectUserIds { get; init; }
+
+    public IReadOnlyList<CapabilitySubject> Subjects { get; init; }
+
+    /// <summary>Identificadores de miembros o invitaciones nombradas en la proyección.</summary>
+    public IReadOnlyList<Guid> SubjectMemberIds =>
+        [.. Subjects.Where(subject => subject.Kind == CapabilitySubjectKind.Member)
+            .Select(subject => subject.Id).Distinct()];
+
+    /// <summary>Textos con los que se nombró a cada persona o invitación en la proyección.</summary>
+    public IReadOnlyList<string> SubjectLabels =>
+        [.. Subjects.SelectMany(subject => subject.Labels).Distinct(StringComparer.Ordinal)];
+
     public override string ToString() => nameof(CapabilityAssistantProjection);
 }

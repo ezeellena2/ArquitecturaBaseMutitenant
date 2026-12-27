@@ -58,12 +58,12 @@ public sealed class AssistantAccessPolicyTests
         var invoker = new CapabilityInvoker(new AssistantCapabilityCaller(Policy(cache), features), null!);
         ReadCapability[] capabilities =
         [
-            new("any", 1, null, [], null, []),
-            new("role", 1, Access.Business, [Permissions.Roles.Read], null, []),
-            new("company", 1, Access.Business, [Permissions.Company.Members.Manage], "forms", []),
-            new("both", 1, Access.Business, [Permissions.Roles.Read, Permissions.Audit.Read], null, []),
-            new("wrong", 1, Access.Consumer, [], null, []),
-            new("off", 1, Access.Business, [], null, [], () => false),
+            new("any", 1, null, [], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+            new("role", 1, Access.Business, [Permissions.Roles.Read], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.roles" },
+            new("company", 1, Access.Business, [Permissions.Company.Members.Manage], "forms", []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.companies.members" },
+            new("both", 1, Access.Business, [Permissions.Roles.Read, Permissions.Audit.Read], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+            new("wrong", 1, Access.Consumer, [], null, []) { Exposure = CapabilityExposure.Person, Routes = [], Screen = "personal.home" },
+            new("off", 1, Access.Business, [], null, [], () => false) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
         ];
         var source = Stub.Of<IReadCapabilitySource>(new() { ["get_Capabilities"] = _ => capabilities });
         var catalog = new AssistantToolCatalog([source], invoker, null!);
@@ -103,7 +103,11 @@ public sealed class AssistantAccessPolicyTests
         });
         var policy = Policy(cache, context: tenant, notice: notice, enabled: change != "disabled", legal: change != "legal");
         var invoker = new CapabilityInvoker(new AssistantCapabilityCaller(policy, null!), null!);
-        ReadCapability[] candidates = [new("any", 1, null, [], null, []), new("org", 1, Access.Business, [], null, [])];
+        ReadCapability[] candidates =
+        [
+            new("any", 1, null, [], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+            new("org", 1, Access.Business, [], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+        ];
         Assert.Empty(await invoker.ListAvailableAsync(candidates, item => item, Ct));
     }
 
@@ -146,6 +150,23 @@ public sealed class AssistantAccessPolicyTests
 
         Assert.Equal(projected, await Policy(cache).CanUseAsync(Access.Business, [Permissions.Roles.Read], null, Ct));
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
+    }
+
+    [Fact]
+    public void AssistantCapabilityCaller_preserves_channel_from_execution_actor_context()
+    {
+        var actor = new ExecutionActor(Guid.CreateVersion7(), Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires")
+        {
+            Channel = CapabilityChannel.WhatsApp,
+        };
+        var whatsappContext = Stub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => actor });
+        var caller = new AssistantCapabilityCaller(null!, null!, whatsappContext);
+
+        Assert.Equal(CapabilityChannel.WhatsApp, caller.Channel);
+
+        var emptyContext = Stub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => null });
+        var defaultCaller = new AssistantCapabilityCaller(null!, null!, emptyContext);
+        Assert.Equal(CapabilityChannel.Assistant, defaultCaller.Channel);
     }
 
     [Theory]

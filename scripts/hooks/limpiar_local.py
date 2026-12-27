@@ -181,7 +181,12 @@ def copy_hashes(project, repo):
         return {}
     # Los tests regeneran estos dos contratos con los finales de línea del blob original.
     result = hashes.copy()
-    for name in ("docs/contracts/assistant-actions.json", "docs/contracts/openapi.json"):
+    for name in (
+        "docs/contracts/assistant-actions.json",
+        "docs/contracts/assistant-screens.json",
+        "docs/contracts/assistant-capabilities.json",
+        "docs/contracts/openapi.json",
+    ):
         if name in result:
             blob = git_value(repo, "cat-file", "blob", f"{ref}:{name}")
             if blob:

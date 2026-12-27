@@ -65,6 +65,20 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
             && user.UserId == id && user.Access == Access.Business && session.BusinessTenantId == tenantId ? granted : null;
     }
 
+    internal async Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions,
+        string? module, CancellationToken ct)
+    {
+        if (user.UserId is not { } id || user.Access is not { } current || (access is { } requested && requested != current))
+            return new HashSet<Guid>();
+        using var decision = BeginAuthorization(id);
+        if (!await ActiveAsync(ct) || (module is not null && !await features.IsEnabledAsync(module, ct))
+            || !await AcceptedAsync(id, ct))
+            return new HashSet<Guid>();
+        if (current != Access.Business) return null;
+        var granted = await organization.GetBusinessPermissionsAsync(id, ct);
+        return HasGate(granted) ? granted.PermittedCompanyIds(permissions) : new HashSet<Guid>();
+    }
+
     private static bool HasGate(BusinessPermissions granted) =>
         granted.Organization.Contains(Permissions.Assistant.Use, StringComparer.Ordinal);
 

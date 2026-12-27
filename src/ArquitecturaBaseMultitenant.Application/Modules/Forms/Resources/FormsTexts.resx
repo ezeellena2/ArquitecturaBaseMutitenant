@@ -448,4 +448,91 @@
   <data name="Action.formcatalogs.folders.assign@1.Name" xml:space="preserve"><value>Asignar carpetas a un catálogo</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Description" xml:space="preserve"><value>Agrega o quita carpetas asignadas a un catálogo. No agregues y quites la misma en un pedido. Por MCP, version es foldersVersion de org_form_catalogs o la version que devolvió la última asignación.</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Field.folders" xml:space="preserve"><value>Carpetas</value></data>
+  <data name="Screen.business.forms.Name" xml:space="preserve"><value>Formularios</value></data>
+  <data name="Screen.business.forms.Ask.1" xml:space="preserve"><value>¿Qué formularios publicados tenemos?</value></data>
+  <data name="Screen.business.forms.Ask.2" xml:space="preserve"><value>¿Cómo organizo formularios en carpetas?</value></data>
+  <data name="Screen.business.forms.Ask.3" xml:space="preserve"><value>¿Cómo creo un formulario nuevo?</value></data>
+  <data name="Screen.business.forms.folders.Name" xml:space="preserve"><value>Carpeta de formularios</value></data>
+  <data name="Screen.business.forms.folders.Ask.1" xml:space="preserve"><value>¿Qué formularios hay en esta carpeta?</value></data>
+  <data name="Screen.business.forms.folders.Ask.2" xml:space="preserve"><value>¿Cómo muevo un formulario a otra carpeta?</value></data>
+  <data name="Screen.business.forms.new.Name" xml:space="preserve"><value>Nuevo formulario</value></data>
+  <data name="Screen.business.forms.new.Ask.1" xml:space="preserve"><value>¿Qué tipos de pregunta puedo agregar?</value></data>
+  <data name="Screen.business.forms.new.Ask.2" xml:space="preserve"><value>¿Cómo conviene publicar para WhatsApp?</value></data>
+  <data name="Screen.business.forms.detail.Name" xml:space="preserve"><value>Formulario</value></data>
+  <data name="Screen.business.forms.detail.Ask.1" xml:space="preserve"><value>¿Qué preguntas tiene este formulario?</value></data>
+  <data name="Screen.business.forms.detail.Ask.2" xml:space="preserve"><value>¿En qué estado está su publicación?</value></data>
+  <data name="Screen.business.forms.detail.Ask.3" xml:space="preserve"><value>¿Qué pasa si lo doy de baja?</value></data>
+  <data name="Screen.business.forms.records.Name" xml:space="preserve"><value>Respuestas del formulario</value></data>
+  <data name="Screen.business.forms.records.Ask.1" xml:space="preserve"><value>¿Cuántas respuestas tiene este formulario?</value></data>
+  <data name="Screen.business.forms.records.Ask.2" xml:space="preserve"><value>¿Cómo exporto las respuestas a Excel?</value></data>
+  <data name="Screen.business.forms.records.Ask.3" xml:space="preserve"><value>¿Cómo apruebo o corrijo una respuesta?</value></data>
+  <data name="Screen.business.forms.entry.Name" xml:space="preserve"><value>Cargar respuesta</value></data>
+  <data name="Screen.business.forms.entry.Ask.1" xml:space="preserve"><value>¿Quién figura como persona que responde al cargar desde la app?</value></data>
+  <data name="Screen.business.forms.entry.Ask.2" xml:space="preserve"><value>¿Puedo corregir una respuesta después de enviarla?</value></data>
+  <data name="Screen.business.forms.records.detail.Name" xml:space="preserve"><value>Respuesta completa</value></data>
+  <data name="Screen.business.forms.records.detail.Ask.1" xml:space="preserve"><value>¿Cuándo y por qué canal llegó esta respuesta?</value></data>
+  <data name="Screen.business.forms.records.detail.Ask.2" xml:space="preserve"><value>¿Cómo puedo corregir o anular esta respuesta?</value></data>
+  <data name="Screen.business.forms.dashboard.Name" xml:space="preserve"><value>Tablero de respuestas</value></data>
+  <data name="Screen.business.forms.dashboard.Ask.1" xml:space="preserve"><value>¿Cuántas respuestas llegaron este mes?</value></data>
+  <data name="Screen.business.forms.dashboard.Ask.2" xml:space="preserve"><value>¿Qué columnas tiene este formulario para agrupar?</value></data>
+  <data name="Screen.business.forms.rules.Name" xml:space="preserve"><value>Reglas del formulario</value></data>
+  <data name="Screen.business.forms.rules.Ask.1" xml:space="preserve"><value>¿Qué acciones se pueden disparar al recibir una respuesta?</value></data>
+  <data name="Screen.business.forms.rules.Ask.2" xml:space="preserve"><value>¿Cómo configuro una aprobación obligatoria?</value></data>
+  <data name="Screen.business.forms.suggestions.Name" xml:space="preserve"><value>Sugerencias del formulario</value></data>
+  <data name="Screen.business.forms.suggestions.Ask.1" xml:space="preserve"><value>¿Cómo funcionan las sugerencias del formulario?</value></data>
+  <data name="Screen.business.forms.suggestions.Ask.2" xml:space="preserve"><value>¿Qué cambia cuando apruebo una sugerencia?</value></data>
+  <data name="Screen.business.forms.pdf.Name" xml:space="preserve"><value>Diseño de PDF</value></data>
+  <data name="Screen.business.forms.pdf.Ask.1" xml:space="preserve"><value>¿Qué campos se pueden incluir en el comprobante PDF?</value></data>
+  <data name="Screen.business.forms.pdf.Ask.2" xml:space="preserve"><value>¿Cuándo se genera el PDF de una respuesta?</value></data>
+  <data name="Screen.business.forms.catalogs.Name" xml:space="preserve"><value>Catálogos</value></data>
+  <data name="Screen.business.forms.catalogs.Ask.1" xml:space="preserve"><value>¿Qué catálogos activos tenemos?</value></data>
+  <data name="Screen.business.forms.catalogs.Ask.2" xml:space="preserve"><value>¿Qué diferencia hay entre un catálogo a mano y uno conectado?</value></data>
+  <data name="Screen.business.forms.catalogs.new.Name" xml:space="preserve"><value>Nuevo catálogo</value></data>
+  <data name="Screen.business.forms.catalogs.new.Ask.1" xml:space="preserve"><value>¿Puedo importar las opciones desde Excel o CSV?</value></data>
+  <data name="Screen.business.forms.catalogs.new.Ask.2" xml:space="preserve"><value>¿Cómo se usa un catálogo en un formulario?</value></data>
+  <data name="Screen.business.forms.catalogs.detail.Name" xml:space="preserve"><value>Catálogo</value></data>
+  <data name="Screen.business.forms.catalogs.detail.Ask.1" xml:space="preserve"><value>¿Qué pasa si edito opciones de un catálogo usado por un formulario?</value></data>
+  <data name="Screen.business.forms.catalogs.detail.Ask.2" xml:space="preserve"><value>¿Cómo agrego o reordeno opciones?</value></data>
+  <data name="Screen.business.forms.library.Name" xml:space="preserve"><value>Biblioteca de formularios</value></data>
+  <data name="Screen.business.forms.library.Ask.1" xml:space="preserve"><value>¿Cómo copio una plantilla de la biblioteca a mi organización?</value></data>
+  <data name="Screen.business.forms.library.Ask.2" xml:space="preserve"><value>¿Puedo editar el formulario después de copiarlo?</value></data>
+  <data name="Screen.business.forms.library.detail.Name" xml:space="preserve"><value>Plantilla de biblioteca</value></data>
+  <data name="Screen.business.forms.library.detail.Ask.1" xml:space="preserve"><value>¿Qué incluye esta plantilla al copiarla?</value></data>
+  <data name="Screen.business.forms.library.detail.Ask.2" xml:space="preserve"><value>¿Se crean también los catálogos que usa?</value></data>
+  <data name="Screen.business.forms.documents.Name" xml:space="preserve"><value>Documentos recibidos</value></data>
+  <data name="Screen.business.forms.documents.Ask.1" xml:space="preserve"><value>¿Cómo se revisan y confirman los documentos recibidos?</value></data>
+  <data name="Screen.business.forms.documents.Ask.2" xml:space="preserve"><value>¿Cuánto tiempo se guardan los archivos recibidos?</value></data>
+  <data name="Screen.business.forms.documents.detail.Name" xml:space="preserve"><value>Documento recibido</value></data>
+  <data name="Screen.business.forms.documents.detail.Ask.1" xml:space="preserve"><value>¿Qué pasa cuando confirmo o descarto un documento?</value></data>
+  <data name="Screen.business.forms.documents.detail.Ask.2" xml:space="preserve"><value>¿Puedo reabrir un documento descartado?</value></data>
+  <data name="Screen.business.forms.documents.build.Name" xml:space="preserve"><value>Armar formulario desde documento</value></data>
+  <data name="Screen.business.forms.documents.build.Ask.1" xml:space="preserve"><value>¿Cómo extrae los campos a partir de un documento de muestra?</value></data>
+  <data name="Screen.business.forms.documents.build.Ask.2" xml:space="preserve"><value>¿Queda publicado enseguida o como borrador?</value></data>
+  <data name="Screen.business.forms.documents.entry.Name" xml:space="preserve"><value>Cargar desde documento</value></data>
+  <data name="Screen.business.forms.documents.entry.Ask.1" xml:space="preserve"><value>¿Cómo corrijo un valor que se leyó mal?</value></data>
+  <data name="Screen.business.forms.documents.entry.Ask.2" xml:space="preserve"><value>¿El documento original queda adjunto a la respuesta?</value></data>
+  <data name="Screen.business.forms.missing.Name" xml:space="preserve"><value>Formularios que faltan</value></data>
+  <data name="Screen.business.forms.missing.Ask.1" xml:space="preserve"><value>¿Por qué aparecen pedidos en esta lista?</value></data>
+  <data name="Screen.business.forms.missing.Ask.2" xml:space="preserve"><value>¿Qué pasa si descarto un pedido pendiente?</value></data>
+  <data name="Screen.business.forms.settings.Name" xml:space="preserve"><value>Configuración de Formularios</value></data>
+  <data name="Screen.business.forms.settings.Ask.1" xml:space="preserve"><value>¿Cómo cambio el tamaño máximo de los archivos?</value></data>
+  <data name="Screen.business.forms.settings.Ask.2" xml:space="preserve"><value>¿Cuánto tiempo se conservan los documentos recibidos?</value></data>
+  <data name="Screen.business.forms.person-data.Name" xml:space="preserve"><value>Datos de las personas</value></data>
+  <data name="Screen.business.forms.person-data.Ask.1" xml:space="preserve"><value>¿Para qué sirven los datos de las personas en los formularios?</value></data>
+  <data name="Screen.business.forms.person-data.Ask.2" xml:space="preserve"><value>¿Dónde se cargan los valores de cada miembro?</value></data>
+  <data name="Screen.platform.forms.templates.Name" xml:space="preserve"><value>Plantillas de formularios</value></data>
+  <data name="Screen.platform.forms.templates.Ask.1" xml:space="preserve"><value>¿Cómo publico una plantilla para las organizaciones?</value></data>
+  <data name="Screen.platform.forms.templates.Ask.2" xml:space="preserve"><value>¿Qué pasa con las copias si actualizo una plantilla?</value></data>
+  <data name="Screen.platform.forms.templates.categories.Name" xml:space="preserve"><value>Categorías de plantillas</value></data>
+  <data name="Screen.platform.forms.templates.categories.Ask.1" xml:space="preserve"><value>¿Cómo se ordenan las categorías en la biblioteca?</value></data>
+  <data name="Screen.platform.forms.templates.categories.Ask.2" xml:space="preserve"><value>¿Puedo dar de baja una categoría que tiene plantillas?</value></data>
+  <data name="Screen.platform.forms.templates.detail.Name" xml:space="preserve"><value>Plantilla de formulario</value></data>
+  <data name="Screen.platform.forms.templates.detail.Ask.1" xml:space="preserve"><value>¿Qué controles se hacen antes de publicar una plantilla?</value></data>
+  <data name="Screen.platform.forms.templates.detail.Ask.2" xml:space="preserve"><value>¿Cómo incluyo catálogos de ejemplo en esta plantilla?</value></data>
+  <data name="Screen.platform.forms.templates.catalog.Name" xml:space="preserve"><value>Catálogo de plantilla</value></data>
+  <data name="Screen.platform.forms.templates.catalog.Ask.1" xml:space="preserve"><value>¿Cómo se copia este catálogo cuando una organización usa la plantilla?</value></data>
+  <data name="Screen.platform.forms.templates.pdf.Name" xml:space="preserve"><value>PDF de plantilla</value></data>
+  <data name="Screen.platform.forms.templates.pdf.Ask.1" xml:space="preserve"><value>¿Las organizaciones pueden editar el PDF luego de copiar la plantilla?</value></data>
+  <data name="Screen.platform.forms.settings.Name" xml:space="preserve"><value>Configuración de Formularios</value></data>
+  <data name="Screen.platform.forms.settings.Ask.1" xml:space="preserve"><value>¿Qué topes globales de Formularios se fijan en Plataforma?</value></data>
 </root>

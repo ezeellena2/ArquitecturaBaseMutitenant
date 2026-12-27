@@ -62,7 +62,7 @@ internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scope
         var factory = validation.ServiceProvider.GetRequiredService<IExecutionActorFactory>();
         var actor = await factory.RevalidateAsync(new ExecutionActor(linkedAccountId, Access.Business, access.TenantId,
             string.Empty, string.Empty)
-        { TenantKind = TenantKind.Business }, ct);
+        { TenantKind = TenantKind.Business, Channel = CapabilityChannel.WhatsApp }, ct);
         return actor.IsSuccess ? await RunCoreAsync(work, actor.Value, null, ct) : actor.Error;
     }
 

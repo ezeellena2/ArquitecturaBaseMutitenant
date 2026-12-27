@@ -1,0 +1,2004 @@
+{
+  "reads": [
+    {
+      "key": "help_article",
+      "version": 1,
+      "permissions": [],
+      "routes": [],
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "En MCP la ayuda sale por la herramienta dedicada org_help_v1."
+        }
+      ]
+    },
+    {
+      "key": "my_account",
+      "version": 1,
+      "access": "consumer",
+      "permissions": [],
+      "routes": [
+        "GET api/me",
+        "GET api/me/login-methods"
+      ],
+      "screen": "personal.account",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El WhatsApp de una organizaci\u00F3n no accede a la cuenta personal."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
+      "key": "my_interactions",
+      "version": 1,
+      "access": "consumer",
+      "permissions": [],
+      "routes": [],
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El WhatsApp de una organizaci\u00F3n no accede a la cuenta personal."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
+      "key": "my_organizations",
+      "version": 1,
+      "access": "consumer",
+      "permissions": [],
+      "routes": [
+        "GET api/me"
+      ],
+      "screen": "personal.account",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El WhatsApp de una organizaci\u00F3n no accede a la cuenta personal."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
+      "key": "org_audit",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "audit.read"
+      ],
+      "routes": [
+        "GET api/organization/audit"
+      ],
+      "screen": "business.audit",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_companies",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "companies.read"
+      ],
+      "routes": [
+        "GET api/companies/paged"
+      ],
+      "screen": "business.companies",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_company_members",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "company.members.read"
+      ],
+      "routes": [
+        "GET api/companies/{companyId}/members/paged"
+      ],
+      "screen": "business.companies.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_find_person",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "users.read"
+      ],
+      "routes": [
+        "GET api/users/paged"
+      ],
+      "screen": "business.users",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "forms.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/{id}"
+      ],
+      "screen": "business.forms.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_catalogs",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formcatalogs.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/catalogs"
+      ],
+      "screen": "business.forms.catalogs",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_folder",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "forms.manage"
+      ],
+      "routes": [
+        "GET api/organization/forms/folders/{id}"
+      ],
+      "screen": "business.forms.folders",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_folder_menu",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [],
+      "anyOfPermissions": [
+        "forms.manage",
+        "forms.read",
+        "formrecords.read",
+        "formrecords.create",
+        "formapprovals.decide"
+      ],
+      "routes": [
+        "GET api/organization/forms/folders/menu",
+        "GET api/organization/forms/folders/{id}/panel"
+      ],
+      "screen": "business.forms.folders",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_folders",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [],
+      "anyOfPermissions": [
+        "forms.manage",
+        "forms.read",
+        "formrecords.read",
+        "formrecords.create",
+        "formapprovals.decide",
+        "formcatalogs.read",
+        "formcatalogs.manage"
+      ],
+      "routes": [
+        "GET api/organization/forms/folders/options"
+      ],
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_lifecycle",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "forms.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/{id}/lifecycle"
+      ],
+      "screen": "business.forms.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_record",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/{id}/records/{recordId}"
+      ],
+      "screen": "business.forms.records.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_record_columns",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/{id}/records/columns"
+      ],
+      "screen": "business.forms.records.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_record_search",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "routes": [
+        "POST api/organization/forms/{id}/records/search"
+      ],
+      "screen": "business.forms.records.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_records_overview",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/overview"
+      ],
+      "screen": "business.forms.records",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_forms",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "forms.read"
+      ],
+      "routes": [
+        "GET api/organization/forms"
+      ],
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_invitations",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "users.read"
+      ],
+      "routes": [
+        "GET api/users/paged"
+      ],
+      "screen": "business.users",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_pending",
+      "version": 1,
+      "access": "business",
+      "permissions": [],
+      "routes": [
+        "GET api/home"
+      ],
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_role_members",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "roles.read",
+        "users.read"
+      ],
+      "routes": [
+        "GET api/roles/{id}",
+        "GET api/users/paged"
+      ],
+      "screen": "business.roles.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_roles",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "roles.read"
+      ],
+      "routes": [
+        "GET api/roles/paged",
+        "GET api/roles/{id}"
+      ],
+      "screen": "business.roles",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_users",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "users.read"
+      ],
+      "routes": [
+        "GET api/users/paged"
+      ],
+      "screen": "business.users",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "platform_accounts",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.accounts.read"
+      ],
+      "routes": [
+        "GET api/platform/accounts/paged"
+      ],
+      "screen": "platform.accounts",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_assistant_usage",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.assistant.read"
+      ],
+      "routes": [
+        "GET api/platform/assistant/usage"
+      ],
+      "screen": "platform.assistant.usage",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_find_organization",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "routes": [
+        "GET api/platform/tenants/paged"
+      ],
+      "screen": "platform.organizations",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_organizations",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "routes": [
+        "GET api/platform/tenants/paged"
+      ],
+      "screen": "platform.organizations",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_recoveries",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.recoveries.manage"
+      ],
+      "routes": [
+        "GET api/platform/recoveries/paged"
+      ],
+      "screen": "platform.recoveries",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_security",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.audit.read"
+      ],
+      "routes": [
+        "GET api/platform/audit"
+      ],
+      "screen": "platform.audit",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    }
+  ],
+  "reports": [
+    {
+      "key": "audit_entries",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "audit.read"
+      ],
+      "routes": [
+        "GET api/organization/audit"
+      ],
+      "screen": "business.audit",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "form_catalogs",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formcatalogs.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/catalogs"
+      ],
+      "screen": "business.forms.catalogs",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "form_submissions",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "exportPermission": "formrecords.export",
+      "companyDimension": "company",
+      "routes": [
+        "GET api/organization/forms/{id}/records/columns"
+      ],
+      "screen": "business.forms.records",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "members",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "users.read"
+      ],
+      "companyDimension": "company",
+      "routes": [
+        "GET api/users/paged"
+      ],
+      "screen": "business.users",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "whatsapp_chats",
+      "version": 1,
+      "access": "business",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.customers",
+        "whatsapp.internal"
+      ],
+      "routes": [
+        "GET api/organization/whatsapp/customers/conversations",
+        "GET api/organization/whatsapp/internal/conversations"
+      ],
+      "screen": "business.whatsapp.chats",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "assistant.agent.edit",
+      "version": 2,
+      "kind": "edit",
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "saveRoute": "PUT api/organization/whatsapp/assistant/agents/{id}",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.whatsapp.assistants.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "assistants.create",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "saveRoute": "POST api/organization/whatsapp/assistant/agents",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "business.whatsapp.assistants",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "assistants.remove",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "saveRoute": "POST api/organization/whatsapp/assistant/agents/{id}/deactivation",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.whatsapp.assistants",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "catalogoptions.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formcatalogs.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/catalogs/{id}",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.forms.catalogs.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formcatalogs.discard",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formcatalogs.manage"
+      },
+      "saveRoute": "DELETE api/organization/forms/catalogs/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.forms.catalogs.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formcatalogs.folders.assign",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formcatalogs.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/catalogs/{id}/folders",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms.catalogs.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formdocuments.discard",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formrecords.read"
+      },
+      "saveRoute": "POST api/organization/forms/documents/{id}/discard",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.forms.documents",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Las decisiones sobre documentos conservan a la persona que revisa en la app."
+        }
+      ]
+    },
+    {
+      "id": "formdocuments.record",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formrecords.read"
+      },
+      "saveRoute": "POST api/organization/forms/documents/{id}/record",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.forms.documents",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Pasar un documento al formulario requiere revisar los datos le\u00EDdos en la app."
+        }
+      ]
+    },
+    {
+      "id": "formdocuments.reopen",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formrecords.read"
+      },
+      "saveRoute": "POST api/organization/forms/documents/{id}/reopen",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms.documents",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Las decisiones sobre documentos conservan a la persona que revisa en la app."
+        }
+      ]
+    },
+    {
+      "id": "formfolders.create",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "POST api/organization/forms/folders",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formfolders.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/folders/{id}",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formfolders.forms.assign",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/folders/{id}/forms",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formfolders.move",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/folders/{id}/parent",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formfolders.remove",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "DELETE api/organization/forms/folders/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "formpersondata.create",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formpersondata.manage"
+      },
+      "saveRoute": "POST api/organization/forms/person-data",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms.person-data",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Los datos de las personas se administran desde el asistente de la app."
+        }
+      ]
+    },
+    {
+      "id": "formpersondata.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formpersondata.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/person-data/{id}",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms.person-data",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Los datos de las personas se administran desde el asistente de la app."
+        }
+      ]
+    },
+    {
+      "id": "formpersondata.values.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/person-data/members/{memberId}",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.users.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Los valores de datos personales se cargan desde la ficha en la app."
+        }
+      ]
+    },
+    {
+      "id": "formrecords.void",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formrecords.correct"
+      },
+      "saveRoute": "POST api/organization/forms/{id}/records/{recordId}/void",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.forms.records.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Anular una respuesta conserva a la persona que decide en la app."
+        }
+      ]
+    },
+    {
+      "id": "forms.deactivate",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.publish"
+      },
+      "saveRoute": "POST api/organization/forms/{id}/deactivation",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Dar de baja un formulario afecta canales publicados y requiere revisi\u00F3n en la app."
+        }
+      ]
+    },
+    {
+      "id": "forms.folders.assign",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/{id}/folders",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "forms.remove",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "DELETE api/organization/forms/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Borrar un formulario es definitivo y requiere confirmaci\u00F3n en la app."
+        }
+      ]
+    },
+    {
+      "id": "forms.settings.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/settings",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.forms.settings",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "forms.settings.edit",
+      "version": 2,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/settings",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.forms.settings",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "missingforms.dismiss",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "forms",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "POST api/organization/forms/missing/{id}/dismiss",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.forms.missing",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "roles.create",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "roles.manage"
+      },
+      "saveRoute": "POST api/roles",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.roles.new",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "roles.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "roles.manage"
+      },
+      "saveRoute": "PUT api/roles/{id}",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.roles.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "roles.remove",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "roles.manage"
+      },
+      "saveRoute": "DELETE api/roles/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.roles",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "unansweredtopics.dismiss",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "saveRoute": "POST api/organization/whatsapp/unanswered-topics/{id}/dismiss",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.whatsapp.unanswered",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "users.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.manage"
+      },
+      "saveRoute": "PUT api/users/{memberId}",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.users.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "users.invite",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.invite"
+      },
+      "saveRoute": "POST api/users/invitations",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.users",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "users.remove",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.manage"
+      },
+      "saveRoute": "DELETE api/users/{memberId}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.users.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "whatsappattention.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "saveRoute": "PUT api/organization/whatsapp/attention",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.whatsapp.assistant",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "whatsappteams.assistant.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "requirement": {
+        "kind": "organization",
+        "permission": "whatsapp.manage"
+      },
+      "saveRoute": "PUT api/organization/whatsapp/teams/{id}/assistant",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "business.whatsapp.teams",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    }
+  ]
+}

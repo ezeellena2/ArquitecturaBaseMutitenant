@@ -22,9 +22,19 @@ internal sealed class RoleReadSource(IRoleService roles, IOrganizationUserServic
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         new(Roles, 1, Access.Business, [Permissions.Roles.Read], null,
-            [new("roleId", "uuid"), new("companyId", "uuid"), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("roleId", "uuid"), new("companyId", "uuid"), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/roles/paged", "GET api/roles/{id}"],
+            Screen = "business.roles",
+        },
         new(Members, 1, Access.Business, [Permissions.Roles.Read, Permissions.Users.Read], null,
-            [new("roleId", "uuid", true), CapabilityParameter.Page, CapabilityParameter.PageSize]),
+            [new("roleId", "uuid", true), CapabilityParameter.Page, CapabilityParameter.PageSize])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/roles/{id}", "GET api/users/paged"],
+            Screen = "business.roles.detail",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)

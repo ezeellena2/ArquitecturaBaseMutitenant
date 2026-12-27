@@ -92,7 +92,8 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
 
         var invoker = new CapabilityInvoker(new AllowingCaller(), readOnly);
         using var empty = JsonDocument.Parse("{}");
-        var result = await invoker.InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, []), empty.RootElement,
+        var result = await invoker.InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, [])
+        { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null }, empty.RootElement,
             (_, ct) => readOnly.RunAsync<ApplicationDbContext, Result<bool>>(async (db, inner) =>
             {
                 await db.Database.ExecuteSqlAsync($"SELECT pg_sleep(6)", inner);
@@ -121,7 +122,8 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
         var arguments = empty.RootElement;
 
         var result = await readOnly.RunAsync<ApplicationDbContext, Result<bool>>((db, ct) =>
-            new CapabilityInvoker(new AllowingCaller(), readOnly).InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, []),
+            new CapabilityInvoker(new AllowingCaller(), readOnly).InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, [])
+            { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
                 arguments, async (_, inner) =>
                 {
                     await db.Database.ExecuteSqlAsync($"SELECT pg_sleep(6)", inner);

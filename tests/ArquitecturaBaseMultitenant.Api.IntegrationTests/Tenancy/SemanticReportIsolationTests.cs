@@ -33,6 +33,9 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         Version = 1,
         Access = Access.Business,
         Permissions = [],
+        Exposure = CapabilityExposure.Organization,
+        Routes = [],
+        Screen = "business.companies",
         CompanyDimension = "company",
         SubjectDimension = "company",
         Dimensions =
@@ -120,12 +123,35 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         Assert.Equal([["Active", 3m]], active.Value.Rows.Select(row => row.ToArray()));
     }
 
+    [Fact]
+    public async Task Permitted_companies_exclude_other_companies_of_the_same_organization_from_totals_and_groups()
+    {
+        var token = Guid.NewGuid().ToString("N")[..10];
+        var (own, _) = await TwoOrganizationsAsync("Reportes por empresa");
+        var companies = await AddCompaniesAsync(own, [$"Empresa {token} A", $"Empresa {token} B", $"Empresa {token} C"]);
+        IReadOnlySet<Guid> permitted = new HashSet<Guid>([companies[0], companies[2]]);
+
+        var grouped = await RunAsync(own, Query([Contains(token)], [new ReportGrouping("company")]), permittedCompanyIds: permitted);
+        Assert.True(grouped.IsSuccess, grouped.IsFailure ? grouped.Error.Code : null);
+        Assert.Equal(2, grouped.Value.TotalRows);
+        Assert.Equal(new[] { companies[0], companies[2] }.Order(), grouped.Value.Rows.Select(row => (Guid)row[0]!).Order());
+
+        var total = await RunAsync(own, Query([Contains(token)], []), permittedCompanyIds: permitted);
+        Assert.True(total.IsSuccess, total.IsFailure ? total.Error.Code : null);
+        Assert.Equal(2m, total.Value.Rows.Single()[0]);
+
+        var none = await RunAsync(own, Query([Contains(token)], []), permittedCompanyIds: new HashSet<Guid>());
+        Assert.True(none.IsSuccess, none.IsFailure ? none.Error.Code : null);
+        Assert.Equal(0m, none.Value.Rows.Single()[0]);
+    }
+
     private static ReportFilter Contains(string text) => new("name", ReportFilterOperator.Contains, Value: text);
 
     private static ReportQuery Query(IReadOnlyList<ReportFilter> filters, IReadOnlyList<ReportGrouping> groupBy) =>
         new(Companies.Key, Companies.Version, filters, groupBy, [new ReportMetricSelection("count")], []);
 
-    private async Task<Result<ReportResult>> RunAsync(Guid tenantId, ReportQuery query, int maxRows = 50, bool wholeOnly = false)
+    private async Task<Result<ReportResult>> RunAsync(Guid tenantId, ReportQuery query, int maxRows = 50, bool wholeOnly = false,
+        IReadOnlySet<Guid>? permittedCompanyIds = null)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -133,7 +159,7 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         var context = services.GetRequiredService<ApplicationDbContext>();
         var executor = ActivatorUtilities.CreateInstance<SemanticReportExecutor>(services, new ReportQueryPolicy([new CompanySource()]),
             new IReportDatasetQuery[] { new CompanyQuery(context) }, new ZoneSettings(tenantId));
-        return await executor.RunAsync(query, new ReportRun(maxRows, wholeOnly), Ct);
+        return await executor.RunAsync(query, new ReportRun(maxRows, wholeOnly) { PermittedCompanyIds = permittedCompanyIds }, Ct);
     }
 
     private async Task<(Guid Own, Guid Other)> TwoOrganizationsAsync(string name)

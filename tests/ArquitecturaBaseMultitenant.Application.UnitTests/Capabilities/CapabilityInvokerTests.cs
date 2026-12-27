@@ -1,0 +1,227 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Capabilities;
+
+/// <summary>
+/// Verifica las reglas de canal, exposición, seguridad de <c>PlatformWithoutPeople</c> y alcance por empresa en
+/// <see cref="CapabilityInvoker"/> (Base de IA, E1a).
+/// </summary>
+public sealed class CapabilityInvokerTests
+{
+    private static readonly JsonElement EmptyArgs = JsonSerializer.SerializeToElement(new { });
+    private static readonly Guid CompanyA = Guid.CreateVersion7();
+    private static readonly Guid CompanyB = Guid.CreateVersion7();
+    private static readonly Guid PersonId = Guid.CreateVersion7();
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(CapabilityChannel.Mcp, CapabilityExposureKind.Person, Access.Business, false)]
+    [InlineData(CapabilityChannel.WhatsApp, CapabilityExposureKind.Person, Access.Consumer, false)]
+    [InlineData(CapabilityChannel.WhatsApp, CapabilityExposureKind.Person, Access.Business, true)]
+    [InlineData(CapabilityChannel.Assistant, CapabilityExposureKind.Person, Access.Consumer, true)]
+    [InlineData(CapabilityChannel.WhatsApp, CapabilityExposureKind.Platform, Access.Platform, false)]
+    [InlineData(CapabilityChannel.Mcp, CapabilityExposureKind.Platform, Access.Platform, false)]
+    [InlineData(CapabilityChannel.Assistant, CapabilityExposureKind.Platform, Access.Platform, true)]
+    [InlineData(CapabilityChannel.WhatsApp, CapabilityExposureKind.PlatformWithoutPeople, Access.Platform, true)]
+    [InlineData(CapabilityChannel.Mcp, CapabilityExposureKind.PlatformWithoutPeople, Access.Platform, true)]
+    public async Task Excluded_channel_neither_lists_nor_executes_a_capability(CapabilityChannel channel,
+        CapabilityExposureKind exposureKind, Access access, bool expectedAllowed)
+    {
+        var exposure = exposureKind switch
+        {
+            CapabilityExposureKind.Organization => CapabilityExposure.Organization,
+            CapabilityExposureKind.Person => CapabilityExposure.Person,
+            CapabilityExposureKind.Platform => CapabilityExposure.Platform,
+            _ => CapabilityExposure.PlatformWithoutPeople,
+        };
+        var read = new ReadCapability("probe_read", 1, access, [], null, [])
+        {
+            Exposure = exposure,
+            Routes = [],
+            Screen = null,
+        };
+        var executed = false;
+        var caller = new FakeCaller(access, channel);
+        var invoker = new CapabilityInvoker(caller, new FakeReadOnlyScope());
+
+        Assert.Equal(expectedAllowed, await invoker.IsAvailableAsync(read, Ct));
+        var listed = await invoker.ListAvailableAsync([read], item => item, Ct);
+        Assert.Equal(expectedAllowed ? 1 : 0, listed.Count);
+
+        var result = await invoker.InvokeAsync<CapabilityData>(read, EmptyArgs, (_, _) =>
+        {
+            executed = true;
+            return Task.FromResult(Result.Success<CapabilityData>(CapabilityValue.Of("ok")));
+        }, Ct);
+
+        Assert.Equal(expectedAllowed, executed);
+        Assert.Equal(expectedAllowed, result.IsSuccess);
+        if (!expectedAllowed) Assert.Equal(CapabilityErrors.NotAvailableCode, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Explicit_channel_exclusion_via_Without_blocks_listing_and_execution()
+    {
+        var read = new ReadCapability("org_web_only", 1, Access.Business, [], null, [])
+        {
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.WhatsApp, "Solo en la app."),
+            Routes = [],
+            Screen = "business.home",
+        };
+        var whatsApp = new CapabilityInvoker(new FakeCaller(Access.Business, CapabilityChannel.WhatsApp), new FakeReadOnlyScope());
+        var assistant = new CapabilityInvoker(new FakeCaller(Access.Business, CapabilityChannel.Assistant), new FakeReadOnlyScope());
+
+        Assert.False(await whatsApp.IsAvailableAsync(read, Ct));
+        Assert.Empty(await whatsApp.ListAvailableAsync([read], item => item, Ct));
+        var blocked = await whatsApp.InvokeAsync<CapabilityData>(read, EmptyArgs,
+            (_, _) => Task.FromResult(Result.Success<CapabilityData>(CapabilityValue.Of("ok"))), Ct);
+        Assert.True(blocked.IsFailure);
+        Assert.Equal(CapabilityErrors.NotAvailableCode, blocked.Error.Code);
+        Assert.Equal("Solo en la app.", read.Exposure.ExclusionReason(CapabilityChannel.WhatsApp, Access.Business));
+
+        Assert.True(await assistant.IsAvailableAsync(read, Ct));
+        var allowed = await assistant.InvokeAsync<CapabilityData>(read, EmptyArgs,
+            (_, _) => Task.FromResult(Result.Success<CapabilityData>(CapabilityValue.Of("ok"))), Ct);
+        Assert.True(allowed.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(CapabilityChannel.WhatsApp)]
+    [InlineData(CapabilityChannel.Mcp)]
+    public async Task PlatformWithoutPeople_rejects_annotated_subjects_outside_assistant_and_allows_without_subjects(
+        CapabilityChannel channel)
+    {
+        var read = new ReadCapability("platform_status_probe", 1, Access.Platform, [], null, [])
+        {
+            Exposure = CapabilityExposure.PlatformWithoutPeople,
+            Routes = [],
+            Screen = "platform.organizations",
+        };
+        var invoker = new CapabilityInvoker(new FakeCaller(Access.Platform, channel), new FakeReadOnlyScope());
+
+        var leakyByUser = await invoker.InvokeAsync<CapabilityData>(read, EmptyArgs,
+            (_, _) => Task.FromResult(Result.Success<CapabilityData>(
+                CapabilityValue.Of("raw", new CapabilityAssistantProjection(new { count = 1 }, [PersonId])))), Ct);
+        Assert.True(leakyByUser.IsFailure);
+        Assert.Equal(CapabilityErrors.NotAvailableCode, leakyByUser.Error.Code);
+
+        var leakyByMember = await invoker.InvokeAsync<CapabilityData>(read, EmptyArgs,
+            (_, _) => Task.FromResult(Result.Success<CapabilityData>(
+                CapabilityValue.Of("raw", new CapabilityAssistantProjection(new { count = 1 },
+                    [CapabilitySubject.Member(Guid.CreateVersion7(), "invitado@example.test")])))), Ct);
+        Assert.True(leakyByMember.IsFailure);
+        Assert.Equal(CapabilityErrors.NotAvailableCode, leakyByMember.Error.Code);
+
+        var clean = await invoker.InvokeAsync<CapabilityData>(read, EmptyArgs,
+            (_, _) => Task.FromResult(Result.Success<CapabilityData>(
+                CapabilityValue.Of("raw", new CapabilityAssistantProjection(new { count = 1 }, Array.Empty<Guid>())))), Ct);
+        Assert.True(clean.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Company_scoped_report_restricts_permitted_companies_and_rejects_unpermitted_filter()
+    {
+        var dataset = new ReportDatasetDefinition
+        {
+            Key = "company_members_probe",
+            Version = 1,
+            Access = Access.Business,
+            Permissions = [Permissions.Company.Members.Read],
+            Exposure = CapabilityExposure.Organization,
+            Routes = [],
+            Screen = "business.companies.members",
+            CompanyDimension = "company",
+            Dimensions = [ReportDimension.Choice("company", ReportDimensionType.Uuid)],
+            Metrics = [new("count", ReportMetricKind.Count)],
+        };
+        var caller = new FakeCaller(Access.Business, CapabilityChannel.Assistant) { PermittedCompanies = [CompanyA] };
+        var invoker = new CapabilityInvoker(caller, new FakeReadOnlyScope());
+
+        // Sin filtro por empresa: pasa PermittedCompanyIds = { CompanyA } para que CompanyB nunca sume ni agrupe.
+        ReportRun? captured = null;
+        var unfiltered = await invoker.InvokeReportAsync(dataset,
+            new ReportQuery(dataset.Key, 1, [], [], [new("count")], []),
+            new ReportRun(100),
+            (run, _) =>
+            {
+                captured = run;
+                var rows = new (Guid CompanyId, int Count)[] { (CompanyA, 3), (CompanyB, 7) }
+                    .Where(row => run.PermittedCompanyIds is null || run.PermittedCompanyIds.Contains(row.CompanyId))
+                    .Sum(row => row.Count);
+                return Task.FromResult(Result.Success(new ReportResult(
+                    [new("count", ReportColumnType.Number, "count")], [[(decimal)rows]], 1, false, [])));
+            }, Ct);
+
+        Assert.True(unfiltered.IsSuccess);
+        Assert.NotNull(captured?.PermittedCompanyIds);
+        Assert.Equal([CompanyA], captured!.PermittedCompanyIds);
+        Assert.Equal(3m, unfiltered.Value.Rows[0][0]);
+
+        // Filtro explícito por empresa ajena al permiso: Company.NotFound sin correr la consulta.
+        var executedForeign = false;
+        var foreign = await invoker.InvokeReportAsync(dataset,
+            new ReportQuery(dataset.Key, 1, [new("company", ReportFilterOperator.Eq, Value: CompanyB.ToString("D"))],
+                [], [new("count")], []),
+            new ReportRun(100),
+            (_, _) => { executedForeign = true; return Task.FromResult(Result.Failure<ReportResult>(CapabilityErrors.NotAvailable)); }, Ct);
+
+        Assert.False(executedForeign);
+        Assert.True(foreign.IsFailure);
+        Assert.Equal(CompanyErrors.NotFoundCode, foreign.Error.Code);
+
+        // Permiso revocado a mitad de ejecución: corta en la reautorización posterior.
+        var revoked = await invoker.InvokeReportAsync(dataset,
+            new ReportQuery(dataset.Key, 1, [], [], [new("count")], []),
+            new ReportRun(100),
+            (_, _) =>
+            {
+                caller.PermittedCompanies = [];
+                return Task.FromResult(Result.Success(new ReportResult(
+                    [new("count", ReportColumnType.Number, "count")], [[3m]], 1, false, [])));
+            }, Ct);
+
+        Assert.True(revoked.IsFailure);
+        Assert.Equal(CapabilityErrors.NotAvailableCode, revoked.Error.Code);
+    }
+
+    private sealed class FakeCaller(Access access, CapabilityChannel channel) : ICapabilityCaller
+    {
+        public HashSet<Guid>? PermittedCompanies { get; set; }
+
+        public Access? Access => access;
+
+        public CapabilityChannel Channel => channel;
+
+        public Task<bool> CanInvokeAsync(Access? requestedAccess, IReadOnlyList<string> permissions, string? module,
+            Guid? companyId, CancellationToken cancellationToken)
+        {
+            if (requestedAccess is not null && requestedAccess != access) return Task.FromResult(false);
+            if (companyId is { } cid && PermittedCompanies is not null)
+                return Task.FromResult(PermittedCompanies.Contains(cid));
+            if (permissions.Any(Permissions.CompanyScoped.Contains) && PermittedCompanies is { Count: 0 })
+                return Task.FromResult(false);
+            return Task.FromResult(true);
+        }
+
+        public Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? requestedAccess, IReadOnlyList<string> permissions,
+            string? module, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<Guid>?>(PermittedCompanies is null ? null : new HashSet<Guid>(PermittedCompanies));
+    }
+
+    private sealed class FakeReadOnlyScope : ICapabilityReadOnlyScope
+    {
+        public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
+            CancellationToken cancellationToken) where TService : notnull =>
+            throw new NotSupportedException();
+
+        public bool IsStatementTimeout(Exception exception) => false;
+    }
+}

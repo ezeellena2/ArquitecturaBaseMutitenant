@@ -42,13 +42,17 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
         Define(Overview, [CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
-            new("status", "string", Values: Enum.GetNames<FormOverviewStatusFilter>())]),
-        Define(Columns, [FormId]),
+            new("status", "string", Values: Enum.GetNames<FormOverviewStatusFilter>())],
+            ["GET api/organization/forms/overview"], "business.forms.records"),
+        Define(Columns, [FormId],
+            ["GET api/organization/forms/{id}/records/columns"], "business.forms.records.detail"),
         Define(Search, [FormId, CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
             new("submittedFromUtc", "utc"), new("submittedToUtc", "utc"), RecordFilters,
             new("sort", "string", Values: [.. SearchFormRecordsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field })]),
-            new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")]),
-        Define(Get, [FormId, new("recordId", "uuid", true)]),
+            new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")],
+            ["POST api/organization/forms/{id}/records/search"], "business.forms.records.detail"),
+        Define(Get, [FormId, new("recordId", "uuid", true)],
+            ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail"),
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
@@ -192,6 +196,12 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     private static FormRecordConditionInput ConditionOf(CapabilityArguments value) =>
         new(value.Id("fieldId"), value.Text("operator"), value.Items("values", item => item.GetString()!));
 
-    private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters) =>
-        new(key, 1, Access.Business, [Permissions.Forms.RecordsRead], "forms", parameters);
+    private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters,
+        IReadOnlyList<string> routes, string screen) =>
+        new(key, 1, Access.Business, [Permissions.Forms.RecordsRead], "forms", parameters)
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = routes,
+            Screen = screen,
+        };
 }

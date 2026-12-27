@@ -10,7 +10,14 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 /// Para una persona (la tarjeta y la planilla), nunca para el modelo: cada dimensión uuid agrupada vuelve con el nombre de lo
 /// que identifica (el equipo, el rol, la empresa o la persona), o vacía si ya no tiene.
 /// </param>
-public sealed record ReportRun(int MaxRows, bool WholeOnly = false, bool Named = false);
+public sealed record ReportRun(int MaxRows, bool WholeOnly = false, bool Named = false)
+{
+    /// <summary>
+    /// Empresas activas donde quien consulta tiene los permisos de empresa del dataset, o <c>null</c> si el permiso vale en toda
+    /// la organización o el dataset no exige permisos de empresa. Un conjunto vacío impide sumar filas de cualquier empresa.
+    /// </summary>
+    public IReadOnlySet<Guid>? PermittedCompanyIds { get; init; }
+}
 
 /// <summary>
 /// El resultado de un reporte, calculado en la base con los permisos de ese momento: sus columnas, las filas hasta el tope
