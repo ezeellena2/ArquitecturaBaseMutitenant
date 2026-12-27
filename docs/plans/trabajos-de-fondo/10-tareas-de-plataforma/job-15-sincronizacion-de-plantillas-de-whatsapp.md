@@ -10,6 +10,8 @@ _Fecha de origen · 2026-12-18_
 
 Cada alta y cada baja deja su aviso por RabbitMQ y se retoma sola durante un día, con esperas que se duplican hasta una hora. Cada aviso retoma solo su operación: uno que se rinde no deja en revisión a las demás de la cuenta, y uno general, como el de abrir la pantalla, no deja ninguna. El aviso general insiste solo cinco minutos: cada apertura de la pantalla deja otro. La pasada diaria concilia lo que Meta cambió por fuera y lo que se rindió. No entra a las organizaciones con WhatsApp apagado.
 
+**Si la toma una copia que no puede hacerla,** porque tiene `WhatsApp:ProcessInboundInBackground` apagado o su anillo de claves no coincide, no le pregunta a Meta. Deja una advertencia en el registro con el motivo y un aviso general en la cola por cada cuenta pendiente, que toma una copia habilitada. Buscar lo pendiente no abre ninguna clave. Si ninguna copia está habilitada, los avisos esperan ahí.
+
 Una plantilla es de la cuenta y de su dueño, no del número. La termina cualquier número de la cuenta que todavía sirva: primero uno conectado y último el que hay que reconectar. El que la toma queda a cargo. Si deja de servir con el pedido en curso, sigue otro de la cuenta, y lo que Meta haya confirmado vale igual. Un token rechazado no termina el aviso si queda otro número.
 
 ## Defecto actual
@@ -21,7 +23,7 @@ Se corrige con la pasada diaria activa, antes de ofrecer la desactivación. Una 
 1. **Reintentos de un día.** Hecho el 26/12/2026 (`BackgroundCatalogTests`), igual que terminar una plantilla por cualquier número de su cuenta (`WhatsAppTemplateSyncTests`).
 2. **Revisión manual.** Mostrar las plantillas en revisión con cuenta, idioma, ID y motivo. Un operador autorizado del ámbito verifica la titularidad y registra la resolución con fecha y motivo. Sin evidencia suficiente sigue bloqueada, sin adopción, borrado ni reintentos automáticos. La revisión no autoriza operar sobre una plantilla ajena.
 3. **Ejecución manual.** Ya se puede correr cerca de la automática: el bloqueo de cada trabajo evita que se crucen, y si igual se cruzan, la reserva de cada operación deja un solo pedido en Meta (`WhatsAppTemplateSyncTests`). Falta la reserva común de JP4 para informar el resultado del pedido.
-4. **Cruce con difusiones.** Una plantilla que Meta rechaza, pausa o da de baja en una cuenta hace fallar hoy a cada destinatario pendiente de una difusión en curso (`WhatsAppBroadcastChannelResolver`). Con la plantilla en revisión de Meta, la difusión queda en pausa. Lo resuelve [J12.4](../10-mensajeria/plan.md#job-12--difusiones-de-whatsapp) con la revalidación de plantilla antes del envío. Prueba compartida: con la plantilla pausada en una cuenta, la difusión se pausa y retoma sin fallar destinatarios.
+4. **Cruce con difusiones.** Una plantilla que Meta rechaza, pausa o da de baja en una cuenta hace fallar hoy a cada destinatario pendiente de una difusión en curso (`WhatsAppBroadcastChannelResolver`). Con la plantilla en revisión de Meta, la difusión queda en pausa. El [trabajo 12](job-12-difusiones-de-whatsapp.md) no lo cambió: ahora solo se entera en el momento. Que se pause y se retome sin fallar destinatarios es otra decisión, que no está tomada.
 5. **Corte.** Conciliar pendientes históricos. Ampliar `WhatsAppTemplateSyncTests`, `WhatsAppTemplateClientTests` y `BackgroundCatalogTests`. Con el job apagado probar:
    - fallos parciales y totales;
    - caída tras la aceptación de Meta y respuesta perdida;

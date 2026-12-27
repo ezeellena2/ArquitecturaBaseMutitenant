@@ -512,8 +512,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantNoticePolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantNoticeService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantNoticeWriter.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantOperationsService.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantOperationsWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantPolicyService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantPriceSnapshotBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantProposalLookup.cs
@@ -1093,9 +1091,7 @@ src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformPublicSite
 src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformPublicSiteWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformScopeAccessService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformTenantActivator.cs
-src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformTenantCreator.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformTenantSlugResolver.cs
-src/ArquitecturaBaseMultitenant.Application/Services/Platform/TenantAdministrationService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Profile/ProfileModulesBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Services/PublicSite/DirectoryService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/PublicSite/PublicPageService.cs
@@ -1139,7 +1135,6 @@ src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantConversation.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantConversationActivity.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantConversationBase.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantErrors.cs
-src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantFeature.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantFinancialState.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantHomeAuthoringHandoff.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantKnowledge.cs
@@ -1150,7 +1145,6 @@ src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantNoticeAcceptance.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantOrganizationSettings.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantPersistedMessageStatus.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantPersistedToolState.cs
-src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantPlatformSettings.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantSubjectLabel.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantTurn.cs
 src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantTurnBase.cs
@@ -1237,7 +1231,6 @@ src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppAssistantErrors.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppAttentionErrors.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppAttentionStates.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChat.AssistantTurns.cs
-src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChat.Attention.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChatFile.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChatFileBase.cs
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppChatModeChange.cs
@@ -1275,7 +1268,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantKeyPro
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantOptionsValidator.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantProviderCatalog.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantReferenceDataSeed.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Export/AssistantExportRenderer.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/AssistantMessageAudioQuery.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/AssistantModelContributor.cs
@@ -1320,8 +1312,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Con
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Configurations/PlatformAssistantUsageDailyConfiguration.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantModelReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantNoticeReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantOperationsReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantSettingsReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AiKeyRingControlRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantAgentRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantAttachmentRepository.cs
@@ -1441,7 +1431,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/What
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppBotReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppBotRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppBroadcastDeliveryReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppBroadcastRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChannelRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChannelUsageConfiguration.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChatAudioReader.cs
@@ -1479,9 +1468,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/What
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Webhook/WhatsAppSignatureValidator.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Webhook/WhatsAppWebhookReplay.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppChannelSender.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppCloudClient.Broadcast.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppCloudClient.FormNotices.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppMediaClient.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptionsValidator.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppTemplateRenderer.cs

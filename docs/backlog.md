@@ -112,7 +112,7 @@ Van con el despliegue (I1 de la E10), con el número de una organización de pru
 
 **Antes de abrir el servicio**
 
-- **Si alguien pide sus datos, hoy no hay con qué sacarlos.** El [procedimiento](operations/runbook.md) manda detenerse si no hay una herramienta autorizada, y B5 del [plan de despliegue](plans/despliegue/10-despliegue/plan.md) solo lo documenta y lo ensaya. Falta una extracción mínima, con permiso propio, segundo factor, motivo y evento de seguridad.
+- **Quien no puede entrar a su cuenta no tiene cómo recibir sus datos.** Los demás los van a pedir desde [Mi cuenta](plans/despliegue/10-despliegue/exportar-mis-datos.md), que entra antes de abrir. El [procedimiento manual](operations/runbook.md) manda detenerse si no hay una herramienta autorizada, y no la hay.
 - **Al cerrar una organización, sus respuestas y archivos quedan guardados.** La decisión 23 de la [hoja de ruta](plans/formularios/hoja-de-ruta.md) dice que se borran. `PlatformTenantStateWriter` solo cambia el estado. Va con KAN-573, que hoy mira la pérdida de un módulo y no el cierre.
 
 <a id="verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire"></a><a id="verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo"></a>
@@ -218,7 +218,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 **Chats y atención**
 
 - **El ofrecimiento de vincular la cuenta puede salir antes que la bienvenida** (3 de 150 veces, simulado). `WhatsAppAttentionBotWriter.cs`.
-- **«Chats esperando» le llega también a quien ya no puede atender,** incluso a un ex operador: mira que la cuenta esté activa y no sus permisos. `WhatsAppWaitingNotifier.cs`.
+- **Mientras conviven dos versiones, un correo de la nueva puede perderse.** Si la copia anterior toma uno de «Chats esperando» o del tope del Asistente, no conoce la clave con la que se vuelve a comprobar y lo descarta sin reintentar. La [0060](decisions/0060-dos-versiones-conviven.md) pide que vuelva a la cola con espera y tope. Hace falta antes del segundo despliegue. `EmailChannelSender.cs`.
 - **Si al suspender a alguien falla la liberación de sus chats, no se reintenta** y hay que pasarlos a mano. `WhatsAppAccountSuspensionObserver.cs` (KAN-82).
 - **En la ficha de un contacto no se puede ordenar por quién atendió.** El módulo no lee identidad: hace falta un puerto del núcleo o guardar el nombre en el chat. `WhatsAppContactReader.cs`.
 - **Un caso puede decir «No se pudo leer el nombre» si hay muchos formularios.** El servidor manda solo su identificador. `AgentCaseFields.tsx`.
@@ -238,7 +238,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Al cancelar una difusión, un mensaje que ya estaba saliendo puede llegar igual.** La ventana es de milisegundos. `WhatsAppCloudClient`.
 - **En Números no se puede ordenar la lista.** La ruta no acepta `sort`. `NumbersPage.tsx`.
 - **Evaluar la versión 5 del alta de números de Meta** antes del despliegue ([versiones](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/versions)). Se usa la 4. En la 5 la versión va en `extras` y el alta desde la aplicación WhatsApp Business viene prendida. `F/src/modules/whatsapp/numbers/signup/embeddedSignup.ts`.
-- **Se acepta con pocas copias, y se revisa si se pasa de dos:** una difusión con problemas puede tardar más en pausarse (hasta 3×N vueltas, `WhatsAppBroadcastLimitGuard.cs`), y el estado del número de Plataforma puede quedar 30 s viejo.
+- **Se acepta con pocas copias, y se revisa si se pasa de dos:** el estado del número de Plataforma puede quedar 30 s viejo.
 
 ## Asistente
 
@@ -265,6 +265,8 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Si se apaga el inglés o se suma otro idioma, la ayuda por MCP no se entera.** Tiene fijos `es` y `en`: van `ICultureCatalog` y `CultureProfiles`, como en el Asistente. `McpHelpTool.cs`.
 - **Una conversación guardada puede fallar mientras conviven dos versiones:** el turno nuevo no saltea un rol o un estado que no conoce ([ADR 0064](decisions/0064-reglas-de-toda-la-ia.md) §6). `AssistantTurnWriter.cs`.
 - **Un programa que exporta un reporte sin decir el formato recibe un Excel y no un error.** `AssistantReportExportHttpRequest.cs`.
+- **Quien administra se entera por correo de que el gasto del mes llegó al 80 %, y no en la campana.** Si no abre el correo, el Asistente se corta sin que lo haya visto venir. Falta su `INotificationSource`. `AssistantBudgetAlertService.cs`.
+- **En la auditoría, un cambio en un asistente dice «un registro» y no qué se cambió.** Al módulo le falta su `IAuditTextSource`. Pasa lo mismo con los equipos, las plantillas y las difusiones de WhatsApp, que tiene la pieza pero no esas palabras. `AssistantModule.cs`, `WhatsAppTexts.resx`.
 - **Volver a una respuesta en camino tardó una vez casi 9 segundos,** con la red lenta simulada.
 
 ## Cuentas, organizaciones y Plataforma
@@ -277,6 +279,8 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **En el Inicio, con un panel del menú abierto a 1440, «Borrador» se parte en dos renglones en «Para resolver».** A la columna Estado le quedan unos 77 px. `F/src/areas/business/home/components/ToResolve.tsx`.
 - **En la auditoría de la organización, la baja de un formulario puede salir sin categoría y sin nombre.** El núcleo no lee formularios. `OrganizationAuditCategories.cs`, `OrganizationAuditReader.cs`.
 - **Al ordenar Empresas por zona horaria, el orden no sigue las ciudades que ves.** Ordena por el id IANA. `CompanyReader.cs`.
+- **No se le puede preguntar al Asistente «¿qué dominio tenemos verificado?» ni «¿qué zona horaria usamos?».** Hay que entrar a Configuración. Falta una lectura con el permiso de esa pantalla. `Application/Services/OrganizationSettings/`.
+- **No se le puede preguntar al Asistente «¿está publicada nuestra página y qué teléfono muestra?».** Hoy solo cuenta si quedó en borrador o despublicada, entre lo pendiente. Falta su lectura. `Application/Services/PublicSite/`.
 - **Los dominios de una organización solo se ordenan por dominio,** no por Estado ni TXT. `TenantDomainReader.cs`.
 - **«Datos de las personas» no está junto a Usuarios y Roles en el menú, como en el dibujo.** Un módulo no puede sumar enlaces a una sección del núcleo. `useNavigation.ts`.
 - **Si se borra `Email:AppName`, cambia el nombre que muestran las aplicaciones autenticadoras nuevas.** Darle su clave propia. `PlatformFactorSecrets.cs`.

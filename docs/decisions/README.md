@@ -106,7 +106,7 @@ Estas diez explican casi todo el sistema:
 | [0076](0076-mensajeria-y-trabajos-programados.md) | Los eventos se guardan en la misma transacción para RabbitMQ (0083). Hangfire revisa el calendario cada minuto por defecto y ejecuta cada trabajo una vez entre copias. Un operador va a poder cambiar un horario o correr uno a pedido (sin programar). | enmendada | parcial |
 | [0083](0083-transporte-rabbitmq.md) | Las diez familias de mensajes usan RabbitMQ con outbox local a cada base y señal transaccional. El mantenimiento por calendario sigue en Hangfire. | vigente | parcial (E10) |
 | [0077](0077-patrones-transversales-pre-e18.md) | Costuras comunes: el turno del Asistente despierta por señal, los trabajos recurrentes descubren antes qué organizaciones tienen trabajo, una sola pieza de idempotencia durable y un solo registro de clientes HTTP externos. | enmendada | parcial (E10) |
-| [0080](0080-turno-por-organizacion-en-las-colas.md) | Lo que una organización puede mandar en ráfaga se encola como un turno por organización, con lo pendiente en la tabla del módulo, así ninguna frena a las demás. Cada mensaje declara su reparto. | vigente | parcial |
+| [0080](0080-turno-por-organizacion-en-las-colas.md) | Lo que una organización puede mandar en ráfaga se encola como un turno por organización, con lo pendiente en la tabla del módulo, así ninguna frena a las demás. Cada mensaje declara su reparto. | enmendada | parcial |
 
 ## Caché, resiliencia y avisos en vivo
 

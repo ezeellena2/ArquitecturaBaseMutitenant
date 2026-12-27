@@ -99,26 +99,6 @@ public sealed class WhatsAppBroadcastRuleTests
         Assert.Equal(WhatsAppErrors.TemplateNotApprovedCode, resolution.Error?.Code);
     }
 
-    [Fact]
-    public void The_guard_pauses_a_broadcast_only_after_its_runs_fail_in_a_row()
-    {
-        var guard = new WhatsAppBroadcastLimitGuard();
-        var first = Guid.NewGuid();
-        var second = Guid.NewGuid();
-
-        for (var run = 1; run < WhatsAppBroadcastLimitGuard.FailedRunsBeforePause; run++)
-        {
-            Assert.False(guard.FailedTooOften(first));
-            Assert.False(guard.FailedTooOften(second));
-        }
-        // Meta respondió por la segunda: su cuenta vuelve a cero, y la de la primera sigue.
-        guard.Forget(second);
-        Assert.True(guard.FailedTooOften(first));
-        Assert.False(guard.FailedTooOften(second));
-        // Pausada, la primera empieza de cero si vuelve a salir.
-        Assert.False(guard.FailedTooOften(first));
-    }
-
     private static WhatsAppTemplateRow Template(WhatsAppTemplateStatus status = WhatsAppTemplateStatus.Approved,
         WhatsAppTemplateCategory category = WhatsAppTemplateCategory.Marketing) =>
         new(Guid.NewGuid(), "Promo", "promo", "es-AR", "es_AR", category, true, "Hola", [], status, null, NowUtc, 1);

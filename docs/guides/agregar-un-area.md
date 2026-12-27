@@ -48,6 +48,7 @@ flowchart TD
 | una tabla | el [inventario de almacenamiento](../plans/almacenamiento/10-almacenamiento-hibrido/inventario.md#tablas) | `StorageLocationTests` |
 | una entidad auditada | `Entity.<X>`, `AuditSummary.<X>` y `Field.<dato>`, en `Audit.resx` y `Audit.en.resx` | **nada avisa:** el historial dice «un registro» en lugar de «una sucursal» |
 | una carpeta en `src/` | `TEMAS`, en [`destinos.mjs`](../../scripts/tocado/destinos.mjs) | `destinos.test.mjs` |
+| una carpeta en `Application/Services` o un módulo | su área y sus respuestas a cada pieza común, en `CommonPieces.txt` ([la regla](../rules/integrarse-con-lo-comun.md)) | `CommonPieceIntegrationTests` |
 | un `AGENTS.md` de carpeta | su fila en el [mapa](../architecture/arbol.md#mapa-de-carpetas--punteros) de ese repo | `HarnessTests` y, en el front, `harness.test.ts` |
 | una ruta con un id | su caso ajeno en `RouteIsolationMatrixTests` | ese mismo test |
 | una escritura de empresa | su acción y su escritor MCP | `CapabilityCoverageTests` |

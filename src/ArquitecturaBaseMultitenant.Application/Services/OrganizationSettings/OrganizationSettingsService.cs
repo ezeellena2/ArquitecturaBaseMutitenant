@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -40,6 +41,7 @@ internal sealed class OrganizationSettingsService(
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdateOrganizationSettings", async () =>
         {
+            request = request with { Name = TextNormalizer.CleanName(request.Name) };
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var tenantId = tenantContext.RequiredTenantId;
             var result = await unitOfWork.ExecuteInTransactionAsync(ct => UpdateCoreAsync(request, tenantId, ct),

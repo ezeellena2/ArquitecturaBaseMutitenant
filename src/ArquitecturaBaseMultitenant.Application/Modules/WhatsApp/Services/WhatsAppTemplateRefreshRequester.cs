@@ -8,8 +8,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// Pide sincronizar las plantillas de las cuentas de la organización o de Plataforma cuando algo cambia (KAN-703): al conectar
-/// un número y al abrir la pantalla, esto último como mucho una vez cada <see cref="MinimumInterval"/> por cuenta. La respuesta
-/// muestra lo guardado y no espera a Meta. Corre dentro de la transacción que abre el servicio.
+/// un número y al abrir la pantalla, esto último como mucho una vez cada <see cref="MinimumInterval"/> por cuenta. También lo pide la
+/// pasada diaria, si la toma una copia que no puede hacerla. La respuesta muestra lo guardado y no espera a Meta. Corre
+/// dentro de la transacción que abre el servicio.
 /// </summary>
 internal sealed class WhatsAppTemplateRefreshRequester(IWhatsAppChannelReader channels, IWhatsAppTemplateRefreshRepository refreshes,
     IMessageQueue queue, ITenantContext tenant, TimeProvider clock)
@@ -44,7 +45,8 @@ internal sealed class WhatsAppTemplateRefreshRequester(IWhatsAppChannelReader ch
         return connected;
     }
 
-    private Task SendAsync(bool platform, IReadOnlyList<Guid> channelIds, CancellationToken cancellationToken) =>
+    /// <summary>El aviso general de esas cuentas, con la hora del pedido: insiste pocos minutos.</summary>
+    internal Task SendAsync(bool platform, IReadOnlyList<Guid> channelIds, CancellationToken cancellationToken) =>
         queue.SendAsync(new SyncWhatsAppTemplates(platform ? null : tenant.RequiredTenantId, channelIds) { RequestedAtUtc = clock.GetUtcNow().UtcDateTime },
             cancellationToken);
 }

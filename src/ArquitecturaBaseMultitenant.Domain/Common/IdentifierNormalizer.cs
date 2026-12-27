@@ -43,6 +43,13 @@ public static class IdentifierNormalizer
         return value.Trim().Normalize(NormalizationForm.FormC).ToUpperInvariant().Normalize(NormalizationForm.FormC);
     }
 
+    /// <summary>Recorta bordes y colapsa cualquier secuencia de espacios Unicode internos a un solo espacio ASCII.</summary>
+    public static string CollapseWhitespace(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
     /// <summary>
     /// Clave única de un nombre visible: como <see cref="NormalizeKey"/>, pero con los espacios internos colapsados a uno, así
     /// «Delta Ventas» y «Delta  Ventas» chocan.
@@ -50,7 +57,7 @@ public static class IdentifierNormalizer
     public static string NormalizeNameKey(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
-        return NormalizeKey(string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        return NormalizeKey(CollapseWhitespace(value));
     }
 
     /// <summary>
@@ -60,9 +67,7 @@ public static class IdentifierNormalizer
     public static string FoldDiacritics(string? value, bool collapseWhitespace = false)
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;
-        var prepared = collapseWhitespace
-            ? string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-            : value.Trim();
+        var prepared = collapseWhitespace ? CollapseWhitespace(value) : value.Trim();
         var decomposed = prepared.Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(decomposed.Length);
         foreach (var character in decomposed)

@@ -45,6 +45,45 @@ public sealed partial class WhatsAppBroadcastTests
         }, CommitPolicy.OnSuccess, Ct);
     }
 
+    /// <summary>
+    /// Un aviso manda varias tandas con el mismo contexto. Si otra copia devolvió a los que encoló la primera, la segunda los tiene que ver
+    /// pendientes: con la instancia de antes, su mensaje quedaría en la cola sin dueño.
+    /// </summary>
+    [Fact]
+    public async Task A_later_batch_sees_the_recipients_that_another_copy_returned()
+    {
+        await using var host = MetaHost(new FakeMeta());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var id = await StageDueBroadcastAsync(host, owner, anonymous, "Promo devuelta", "promo_devuelta", WhatsAppAttentionJourney.NewPhone());
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await using var scope = host.Services.CreateAsyncScope();
+        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var repository = scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastRepository>();
+
+        await OnPendingAsync(recipient => recipient.MarkQueued(Guid.NewGuid(), nowUtc, 1));
+        await using (var copy = host.Services.CreateAsyncScope())
+        {
+            using var _ = copy.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var db = copy.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await copy.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                (await db.Set<WhatsAppBroadcastRecipient>().AsTracking().SingleAsync(value => value.BroadcastId == id, ct)).ReturnToPending(nowUtc);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await OnPendingAsync(recipient => Assert.Equal((WhatsAppRecipientStatus.Pending, null), (recipient.Status, recipient.OutboxMessageId)));
+
+        async Task OnPendingAsync(Action<WhatsAppBroadcastRecipient> use) =>
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                use(Assert.Single(await repository.ListPendingAsync(id, 5, ct)));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -160,7 +199,9 @@ public sealed partial class WhatsAppBroadcastTests
             var service = scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastDispatchService>();
             Assert.True((await service.PauseNextAsync(Ct, new TriggerWhatsAppBroadcast(tenantId, id, revision, Closing: true))).IsSuccess);
         }
-        await DispatchAsync(host);
+        // Con el cierre y el resultado perdidos, nada la vuelve a mirar hasta que arranca una copia.
+        if (loseClosing) await RecoverAsync(host, tenantId);
+        else await DispatchAsync(host);
         var detail = await DetailAsync(owner, id);
         Assert.Equal(0, meta.Count(phone, "promo_limite"));
         Assert.Equal("Paused", Status(detail));
@@ -183,8 +224,14 @@ public sealed partial class WhatsAppBroadcastTests
         Assert.Equal(0, meta.Count(phone, "promo_limite"));
     }
 
-    [Fact]
-    public async Task Missed_close_recovers_only_safe_recipients_and_waits_for_the_other_replica()
+    /// <summary>
+    /// El cierre retira lo que nadie tomó, concilia lo que terminó y deja quieto lo que otra copia tiene reservado: vuelve a mirarlo cuando esa
+    /// reserva se resuelve, sin que nadie lo busque. También si el cierre se perdió y lo retoma el arranque.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_close_recovers_only_safe_recipients_and_comes_back_for_what_another_replica_reserved(bool lost)
     {
         var meta = new FakeMeta();
         await using var host = MetaHost(meta);
@@ -196,6 +243,7 @@ public sealed partial class WhatsAppBroadcastTests
         await DispatchAsync(host);
 
         var lease = Guid.NewGuid();
+        var revision = 0;
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var services = scope.ServiceProvider;
@@ -214,14 +262,16 @@ public sealed partial class WhatsAppBroadcastTests
                     Assert.Equal(OutboxClaimResult.Claimed, rows[i].TryClaim(leases[i], nowUtc, TimeSpan.FromMinutes(2), 3));
                 Assert.True(rows[0].TryComplete(leases[0], OutboxAttemptOutcome.Accepted, "wamid.accepted", null, nowUtc, TimeSpan.FromSeconds(1), 3));
                 Assert.True(rows[1].TryComplete(leases[1], OutboxAttemptOutcome.Uncertain, null, null, nowUtc, TimeSpan.FromSeconds(1), 3));
-                db.Entry(campaign!).Property(row => row.EffectiveSendUntilUtc).CurrentValue = nowUtc;
+                revision = campaign!.ScheduleRevision;
+                db.Entry(campaign).Property(row => row.EffectiveSendUntilUtc).CurrentValue = nowUtc;
                 services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
                     AuditActorKind.System, Guid.Empty, tenantId, "Mixed delivery deadline fixture", nowUtc));
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        await DispatchAsync(host);
+        if (lost) await RecoverAsync(host, tenantId);
+        else await SignalQueue.ConsumeAsync(host, new TriggerWhatsAppBroadcast(tenantId, id, revision, Closing: true), Ct);
         var waiting = (await DetailAsync(owner, id)).GetProperty("broadcast");
         Assert.Equal(1, waiting.GetProperty("queued").GetInt32());
         Assert.Equal(1, waiting.GetProperty("pending").GetInt32());
@@ -239,7 +289,7 @@ public sealed partial class WhatsAppBroadcastTests
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
-        await DispatchAsync(host);
+        await DispatchAsync(host, TimeSpan.FromMinutes(6));
         var detail = await DetailAsync(owner, id);
         Assert.True(detail.GetProperty("broadcast").GetProperty("canReschedule").GetBoolean());
         Assert.Equal(new[] { "Pending", "Pending", "Sent", "Uncertain" }, Recipients(detail).Select(r => r.Item2).Order().ToArray());
@@ -250,7 +300,7 @@ public sealed partial class WhatsAppBroadcastTests
     public async Task An_ambiguous_meta_response_is_never_put_back_on_the_broadcast_queue()
     {
         var meta = new MissingReceiptMeta();
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates())
+        await using var host = SignalHost()
             .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
                 services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => meta)));
         using var owner = WhatsAppAttentionJourney.Client(host);

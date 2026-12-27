@@ -10,6 +10,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
+/// <summary>
+/// Las difusiones y sus destinatarios, siempre dentro de la transacción del caso de uso. Varias copias atienden avisos de la misma difusión: lo
+/// que el contexto ya seguía se vuelve a leer, así ninguna decide con lo que vio antes del bloqueo.
+/// </summary>
 internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppBroadcastRepository
 {
     public async Task LockDailyLimitAsync(Guid channelId, CancellationToken ct)
@@ -46,10 +50,19 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
     public async Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListPendingAsync(Guid broadcastId, int limit, CancellationToken ct)
     {
         context.RequireTransaction();
+        ForgetRecipients();
         var tenantId = tenant.RequiredTenantId;
         return await context.Set<WhatsAppBroadcastRecipient>()
             .Where(value => value.TenantId == tenantId && value.BroadcastId == broadcastId && value.Status == WhatsAppRecipientStatus.Pending)
             .OrderBy(value => value.Id).Take(limit).ToArrayAsync(ct);
+    }
+
+    // Un aviso manda varias tandas con el mismo contexto. A los que encoló una, otra copia los puede haber devuelto: sin soltarlos, EF entrega la
+    // instancia de antes (guardado.md) y su mensaje quedaría en la cola sin dueño.
+    private void ForgetRecipients()
+    {
+        foreach (var entry in context.ChangeTracker.Entries<WhatsAppBroadcastRecipient>().Where(entry => entry.State == EntityState.Unchanged).ToArray())
+            entry.State = EntityState.Detached;
     }
 
     public Task<bool> HasQueuedAsync(Guid broadcastId, CancellationToken ct) =>
@@ -60,13 +73,14 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
         CancellationToken ct, bool onlyHeldByNumber = false)
     {
         context.RequireTransaction();
+        ForgetRecipients();
         var tenantId = tenant.RequiredTenantId;
         return await (from recipient in context.Set<WhatsAppBroadcastRecipient>()
                           .Where(value => value.TenantId == tenantId && value.BroadcastId == broadcastId
                               && (value.Status == WhatsAppRecipientStatus.Queued || value.Status == WhatsAppRecipientStatus.Sent
                                   || value.Status == WhatsAppRecipientStatus.Replied)
                               && (afterRecipientId == null || value.Id.CompareTo(afterRecipientId.Value) > 0))
-                      // Sin AsNoTracking: en EF vale para toda la consulta, y los destinatarios tienen que quedar seguidos.
+                          // Sin AsNoTracking: en EF vale para toda la consulta, y los destinatarios tienen que quedar seguidos.
                       join outbox in context.OutboxMessages
                           .Where(outbox => (outbox.Status == OutboxStatus.Pending || outbox.Status == OutboxStatus.Failed)
                               && outbox.NextAttemptAtUtc != null && outbox.LeaseId == null

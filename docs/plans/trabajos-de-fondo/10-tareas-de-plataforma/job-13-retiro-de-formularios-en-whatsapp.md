@@ -28,7 +28,7 @@ _Fecha de origen · 2026-12-18_
 - **Toda señal de algo vencido lleva la fecha que espera, también si ya pasó.** Quien la deja y quien la toma son copias distintas. Con el reloj apenas atrasado, la segunda no vería nada vencido y la daría por hecha. Así se vuelve a agendar en lugar de perderse. Lo prueba `WhatsAppFlowRetirementClockTests`.
 - **Una respuesta de una cuenta borrada despierta el retiro al minuto.** Sin el contacto no se sabe a qué envíos retenía, así que la señal espera lo que otra copia pudo haber visto vencido.
 - **Al arrancar reparte la misma copia.** La versión anterior no sabe leer una señal sin organización, así que la única es la de una hora después.
-- **`messaging.route_message` sigue sin clave de efecto ni revisión.** Cada señal vuelve a mirar las filas con su bloqueo: una repetida o vieja no hace nada. Las difusiones la siguen necesitando (J12.4).
+- **`messaging.route_message` sigue sin clave de efecto ni revisión.** Cada señal vuelve a mirar las filas con su bloqueo: una repetida o vieja no hace nada. Las [difusiones](job-12-difusiones-de-whatsapp.md#decisiones) tampoco la necesitaron.
 
 ## Un retiro trabado
 
@@ -41,7 +41,6 @@ _Fecha de origen · 2026-12-18_
 
 ## Pendiente
 
-- **Texto del front.** `forms.json` (es y en, `needsAttentionHelp`) dice «WhatsApp lo rechazó después de cuatro intentos». Ahora también se llega sin un rechazo, después de tres días sin confirmación: hay que cambiarlo.
 - **Carga con catálogo y archivos.** La medición de mil respuestas usa envíos con ubicación. No midió catálogo ni archivos, que pedía J13.5.
 - **Borrar la función vieja.** `tenant.list_whatsapp_organizations_with_due_flow_deprecations` la lee la versión anterior mientras conviven. Se borra en el despliegue siguiente.
 - **En destino.** Comprobar en I1 qué hace Meta con una respuesta mandada antes del vencimiento y procesada después del retiro, y repetir con la imagen final y dos revisiones activas lo que ya se probó en local ([I1–I2](../10-mensajeria/plan.md#escala-revisión-y-verificación)).

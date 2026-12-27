@@ -31,6 +31,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/2026121711
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261225193625_AssistantBudgetRecheckRoute.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261226122235_WhatsAppWaitingNoticeRoute.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261226180000_ScheduledNoticeRoutes.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261226210000_WhatsAppBroadcastNoticeRoutes.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261216012125_DispatchTurnReservations.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountDeletionRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountRecoveryRepository.cs | 1

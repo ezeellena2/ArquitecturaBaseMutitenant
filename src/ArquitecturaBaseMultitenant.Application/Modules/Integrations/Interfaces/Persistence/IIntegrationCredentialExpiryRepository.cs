@@ -6,7 +6,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interface
 /// <summary>Qué credenciales están por vencer: las que muestra la campana y las que todavía no se avisaron.</summary>
 public interface IIntegrationCredentialExpiryRepository
 {
-    /// <summary>Las organizaciones activas con el módulo prendido y alguna credencial vigente sin avisar que vence hasta esa hora.</summary>
+    /// <summary>
+    /// Las organizaciones con el módulo prendido, también las suspendidas, y alguna credencial vigente sin avisar que vence hasta esa hora.
+    /// </summary>
     Task<IReadOnlyList<Guid>> ListOrganizationsAsync(DateTime nowUtc, DateTime cutoffUtc, CancellationToken cancellationToken);
 
     /// <summary>Cuándo vencen las credenciales vigentes de la organización que todavía no se avisaron, sin repetir.</summary>

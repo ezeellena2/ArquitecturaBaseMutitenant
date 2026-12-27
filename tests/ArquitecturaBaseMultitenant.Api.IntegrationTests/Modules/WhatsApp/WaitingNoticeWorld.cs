@@ -6,8 +6,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -242,6 +244,26 @@ internal sealed class WaitingNoticeWorld : IMessageQueue, IAsyncDisposable
         {
             var chatId = await ReceiveAsync(minutesAgo, ct);
             await TransferAsync(chatId, ct, teamId: team.Id);
+            return chatId;
+        }
+
+        /// <summary>
+        /// Un chat que atiende el Asistente ya encaminado al equipo por el bot, esperando desde hace <paramref name="minutesAgo"/>
+        /// minutos sin pasarlo a atención manual.
+        /// </summary>
+        public async Task<Guid> RouteToTeamAsync(Team team, int minutesAgo, CancellationToken ct)
+        {
+            var chatId = await ReceiveAsync(minutesAgo, ct);
+            await using var scope = world.Host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            using var organization = services.GetRequiredService<ITenantScope>().Enter(TenantId);
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async innerCt =>
+            {
+                var chat = await services.GetRequiredService<IWhatsAppChatRepository>().GetByIdForUpdateAsync(chatId, innerCt);
+                Assert.NotNull(chat);
+                chat.RouteToTeam(team.Id);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct)).IsSuccess);
             return chatId;
         }
 

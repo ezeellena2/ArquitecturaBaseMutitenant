@@ -15,6 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// <summary>Consulta y modifica las reglas globales con evento en el mismo commit y caché posterior.</summary>
 internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IPlatformSettingsRepository repository,
     IUnitOfWork unitOfWork, IRequestValidator validator, PlatformSettingsAuditWriter audit, IEmailBrandingDefaults branding,
+    IEnumerable<IOutboxValidityObserver> validityObservers,
     TimeProvider timeProvider, ILogger<PlatformSettingsService> logger) : IPlatformSettingsService
 {
     public Task<Result<PlatformSettingsResponse>> GetAsync(CancellationToken cancellationToken) =>
@@ -75,8 +76,11 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                     request.ClosedInvitationRetentionDays, request.AppName, request.SenderName, request.EmailLogoUrl,
                     request.IntegrationFeedbackRetentionDays);
                 if (changed.IsFailure) return changed.Error;
+                var broadcastsHours = settings.OutboxBroadcastsHours;
                 changed = UpdateOutboxValidity(changes, settings, request.OutboxValidity);
                 if (changed.IsFailure) return changed.Error;
+                if (settings.OutboxBroadcastsHours < broadcastsHours)
+                    foreach (var observer in validityObservers) await observer.OnValidityShortenedAsync(OutboxValidityCategory.Broadcasts, ct);
                 repository.MarkUpdated(settings);
                 audit.Record(request.Reason!, changes);
                 return settings;
