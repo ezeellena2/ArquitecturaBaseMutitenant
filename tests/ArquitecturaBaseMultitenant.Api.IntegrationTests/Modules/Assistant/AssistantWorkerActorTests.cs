@@ -221,6 +221,10 @@ public sealed class AssistantWorkerActorTests
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(["broadcastPaused", "numberPaymentMissing", "numberReconnectRequired", "numberRestricted"], kinds);
+        // El número es de la organización y no de una persona: se nombra, porque es lo que hay que resolver.
+        Assert.Contains(parsed.RootElement.GetProperty("data").GetProperty("pending").EnumerateArray(),
+            entry => entry.GetProperty("kind").GetString() == "numberPaymentMissing"
+                && entry.GetProperty("subject").GetString() == displayNumber.Value);
     }
 
     /// <summary>

@@ -190,7 +190,7 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
             {
                 row.Area,
                 row.Kind,
-                Subject = unnamed.Contains(row) ? null : VisibleSubject(row.Subject),
+                Subject = unnamed.Contains(row) ? null : VisibleSubject(row),
                 row.Urgent,
             }).ToArray(),
             HasMore = all.Count > CapabilityLimits.PageRows,
@@ -234,7 +234,9 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
     private static bool InvitedByPhone(OrganizationUserResponse row) =>
         row.State is OrganizationUserState.Invited or OrganizationUserState.Expired && PhoneNamePolicy.IsPhone(row.DisplayName);
 
-    private static string? VisibleSubject(string? subject) => subject is null ? null : PhoneNamePolicy.Visible(subject);
+    // El número de WhatsApp de la organización sí se nombra: no es de una persona y es justo lo que hay que resolver.
+    private static string? VisibleSubject(PendingItem item) =>
+        item is { Area: OrganizationUserPendingItems.Area, Subject: { } subject } ? PhoneNamePolicy.Visible(subject) : item.Subject;
 
     private static object[] ProjectRoles(IReadOnlyList<OrganizationUserRoleRow> roles) =>
         [.. roles.Select(role => new { role.Id, role.Name, Scope = role.Scope.ToString(), role.CompanyId })];
