@@ -360,7 +360,7 @@ Llamada `{"name":"org_form_folder_v1","arguments":{"folderId":"00000000-0000-400
 
 ### `org_form_folder_menu_v1`
 
-Dice dónde se abre un formulario, con cualquiera de `forms.manage`, `forms.read`, `formrecords.read`, `formrecords.create` o `formapprovals.decide`. Con `search` devuelve una fila por cada carpeta donde está un formulario activo que coincide, de a una página (`page` y `pageSize`), y `folderId` limita la búsqueda a una carpeta raíz. Sin `search` devuelve las carpetas raíz que la credencial puede ver o, con `folderId`, el panel de una con sus formularios y subcarpetas.
+Dice dónde se abre un formulario, con cualquiera de `forms.manage`, `forms.read`, `formrecords.read`, `formrecords.create` o `formapprovals.decide`. Con `search` devuelve una fila por cada carpeta donde está un formulario activo que coincide, de a una página (`page` y `pageSize`), y `folderId` limita la búsqueda a una carpeta raíz. Sin `search` devuelve las carpetas raíz que la credencial puede ver o, con `folderId`, el panel de esa carpeta con sus formularios y subcarpetas; el de una subcarpeta trae solo sus formularios.
 
 Llamada `{"name":"org_form_folder_menu_v1","arguments":{"search":"Remito"}}`. Respuesta `{"value":{"items":[{"formId":"00000000-0000-4000-8000-000000000010","formName":"Remito","folderId":"00000000-0000-4000-8000-000000000002","folderName":"Despacho","parentFolderId":"00000000-0000-4000-8000-000000000001","parentFolderName":"Operaciones","openTarget":"Entry","canAddRecord":true}],"totalCount":1,"page":1,"pageSize":20}}`.
 

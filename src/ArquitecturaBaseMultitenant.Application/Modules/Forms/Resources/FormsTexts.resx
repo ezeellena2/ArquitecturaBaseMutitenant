@@ -562,7 +562,7 @@
   <data name="Read.org_form_folder@1.Description" xml:space="preserve"><value>Consulta una carpeta por folderId: su version y cuántas subcarpetas, formularios y catálogos tiene. Leela antes de editarla, moverla o borrarla.</value></data>
   <data name="Read.org_form_folder@1.Subject" xml:space="preserve"><value>la carpeta</value></data>
   <data name="Read.org_form_folder@1.Example" xml:space="preserve"><value>¿Cuántos formularios hay dentro de la carpeta Ventas?</value></data>
-  <data name="Read.org_form_folder_menu@1.Description" xml:space="preserve"><value>Dice dónde se abre un formulario. Con search, en qué carpeta está cada uno que coincide, de a una página. Sin search, las carpetas del menú o, con folderId, los formularios de una carpeta de primer nivel.</value></data>
+  <data name="Read.org_form_folder_menu@1.Description" xml:space="preserve"><value>Dice dónde se abre un formulario. Con search, en qué carpeta está cada uno que coincide, de a una página. Sin search, las carpetas del menú o, con folderId, los formularios de esa carpeta o subcarpeta.</value></data>
   <data name="Read.org_form_folder_menu@1.Subject" xml:space="preserve"><value>el menú de formularios</value></data>
   <data name="Read.org_form_folder_menu@1.Example" xml:space="preserve"><value>¿En qué carpeta está el formulario de remitos?</value></data>
   <data name="Read.org_form_catalogs@1.Description" xml:space="preserve"><value>Lista catálogos con sus carpetas: hasta 20 en folders, y folderCount dice cuántas son. withoutFolder trae los que no tienen carpeta. foldersVersion es la version que pide formcatalogs_folders_assign_v1.</value></data>

@@ -562,7 +562,7 @@
   <data name="Read.org_form_folder@1.Description" xml:space="preserve"><value>Reads a folder by folderId: its version and how many subfolders, forms, and catalogs it has. Read it before editing, moving, or deleting it.</value></data>
   <data name="Read.org_form_folder@1.Subject" xml:space="preserve"><value>the folder</value></data>
   <data name="Read.org_form_folder@1.Example" xml:space="preserve"><value>How many forms are inside the Sales folder?</value></data>
-  <data name="Read.org_form_folder_menu@1.Description" xml:space="preserve"><value>Tells where a form is opened. With search, the folder of each matching form, one page at a time. Without search, the menu folders or, with folderId, the forms in a top-level folder.</value></data>
+  <data name="Read.org_form_folder_menu@1.Description" xml:space="preserve"><value>Tells where a form is opened. With search, the folder of each matching form, one page at a time. Without search, the menu folders or, with folderId, the forms in that folder or subfolder.</value></data>
   <data name="Read.org_form_folder_menu@1.Subject" xml:space="preserve"><value>the forms menu</value></data>
   <data name="Read.org_form_folder_menu@1.Example" xml:space="preserve"><value>Which folder holds the delivery note form?</value></data>
   <data name="Read.org_form_catalogs@1.Description" xml:space="preserve"><value>Lists catalogs with their folders: up to 20 in folders, and folderCount says how many there are. withoutFolder returns the ones without a folder. foldersVersion is the version that formcatalogs_folders_assign_v1 asks for.</value></data>

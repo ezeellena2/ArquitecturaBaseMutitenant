@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
@@ -158,7 +159,7 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
 
         if (arguments.Id("folderId") is { } folderId)
         {
-            var panel = await folders.GetPanelAsync(folderId, ct);
+            var panel = await PanelOfFolderOrSubfolderAsync(folderId, ct);
             return panel.IsFailure ? panel.Error : CapabilityValue.Of(panel.Value, new(PanelPage(panel.Value, arguments), []));
         }
 
@@ -170,6 +171,24 @@ internal sealed class FormFolderReadSource(IFormFolderQueryService folders, IFor
                 .Map(folder => new { folder.Id, folder.Name, folder.Icon }),
             Partial = false,
         }, []));
+    }
+
+    // La ruta del panel solo abre carpetas principales. Una subcarpeta sale de la de su principal, así nadie ve de ella más que ahí.
+    private async Task<Result<FormFolderPanelResponse>> PanelOfFolderOrSubfolderAsync(Guid folderId, CancellationToken ct)
+    {
+        var panel = await folders.GetPanelAsync(folderId, ct);
+        if (panel.IsSuccess || panel.Error.Code != FormFolderErrors.NotFoundCode) return panel;
+
+        var all = await reader.ListAllMetaAsync(ct);
+        if (all.SingleOrDefault(folder => folder.Id == folderId)?.ParentFolderId is not { } parentId) return panel;
+
+        var parent = await folders.GetPanelAsync(parentId, ct);
+        if (parent.IsFailure) return parent.Error;
+
+        return parent.Value.Subfolders.SingleOrDefault(folder => folder.Id == folderId) is { } sub
+            ? new FormFolderPanelResponse(sub.Id, sub.Name, sub.Icon, sub.SystemKey, sub.Version, parent.Value.CanManage,
+                CatalogCount: null, sub.Forms, sub.TotalFormCount, sub.HasMoreForms, [])
+            : panel.Error;
     }
 
     private static object PanelPage(FormFolderPanelResponse panel, CapabilityArguments arguments)
