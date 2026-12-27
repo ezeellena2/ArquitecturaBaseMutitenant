@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -96,6 +97,25 @@ public sealed partial class IdentityStorageAccessTests
             .ToArray();
 
         Assert.Equal(AllowedReaders.Order(StringComparer.Ordinal), readers);
+    }
+
+    [Fact]
+    public void Modules_do_not_access_global_identity_tables_through_SQL()
+    {
+        // Los literales compilados incluyen el SQL interpolado, sin comentarios ni escapes de C#.
+        var tables = ArchitectureModel.EntityTypes()
+            .Where(entity => entity.ClrType.FullName is { } name && IdentityEntityTypes.Contains(name))
+            .Select(entity => $"\"{entity.GetTableName()}\"")
+            .Distinct(StringComparer.Ordinal).ToArray();
+        Assert.Contains("\"AspNetUsers\"", tables);
+        var literals = CallSites.Literals(typeof(ApplicationDbContext).Assembly);
+        Assert.Contains(literals, literal => literal.Owner == Infrastructure + "Identity.UserStatusReader"
+            && literal.Value.Contains("\"AspNetUsers\"", StringComparison.Ordinal));
+        var violations = literals.Where(literal => literal.Owner.StartsWith(Infrastructure + "Modules.", StringComparison.Ordinal))
+            .SelectMany(literal => tables.Where(table => literal.Value.Contains(table, StringComparison.Ordinal))
+                .Select(table => $"{literal.Owner} -> {table}"))
+            .Distinct(StringComparer.Ordinal);
+        Assert.Empty(violations);
     }
 
     [Fact]

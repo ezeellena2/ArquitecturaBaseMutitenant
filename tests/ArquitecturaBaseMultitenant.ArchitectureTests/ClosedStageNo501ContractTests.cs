@@ -31,6 +31,8 @@ public sealed class ClosedStageNo501ContractTests
         ["GET /api/platform/scheduled-jobs/runs"] = 10,
         ["GET /api/platform/stuck-work"] = 10,
         ["GET /api/platform/stuck-work/technical"] = 10,
+        ["GET /api/organization/brand"] = 10,
+        ["PUT /api/organization/brand"] = 10,
     };
 
     private static readonly Lazy<HashSet<string>> TemporaryPlaceholderKeys = new(() =>

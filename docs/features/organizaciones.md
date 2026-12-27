@@ -96,7 +96,8 @@ Estados de una persona (`OrganizationUserState`, en orden de precedencia; los ca
 - **Quien tiene datos que guarda un módulo no sale solo.** Antes de purgar la invitación vencida de quien no entró, se le pregunta a cada `IMembershipRetentionParticipant`. Hoy contesta Formularios, por los [datos de las personas](formularios-personas.md). La que se conserva sigue como «Invitación vencida», con sus roles y sus empresas, hasta que alguien la revoque, la quite o la reenvíe, o hasta que le vacíen los datos.
 - **Cómo recorre la purga.** `InvitationRetentionJob` lee las vencidas de a páginas de 100, le pregunta a cada módulo por la página entera y purga de a una las que quedan. El cursor pasa también por las que se conservan. Purgar una toma, en este orden, el destino (la identidad, las cuentas dueñas y el destino), la invitación, el miembro y el bloqueo de cada módulo. Ahí vuelve a preguntar, y recién después borra la fila. Revocar y reenviar siguen el mismo orden y leen la invitación recién con esos bloqueos: si alguien acaba de quitar a la persona, reenviar responde 400 `Invitations.Invitation.Invalid` y no la vuelve a invitar. La baja de una cuenta toma sus destinos, las personas invitadas a ellos y después sus invitaciones. «Quitar» toma la cuenta, el miembro y el bloqueo de cada módulo, y guarda la fila al final.
 - **Al revocar o purgar la última invitación de quien no entró**, sin cuenta sale de la organización y con cuenta queda invitado, sin ninguna pendiente. En los dos casos pierde sus roles y sus empresas y no figura más en Usuarios ni entre los miembros de una empresa: el rol queda libre para borrarlo o cambiar dónde vale. Volver a invitarlo le da solo lo de la invitación nueva. Reenviar una invitación, o reemplazarla desde «Cargar teléfonos», no pasa por ahí.
-- **El fin de una membresía** (quitar a alguien, revocar o purgar la última invitación de quien no entró, la baja de su cuenta) avisa a los módulos por `IMembershipEndParticipant`, en la misma transacción; Formularios borra ahí los datos de esa persona. Lo avisan `OrganizationUserAccessRemover` y `MembershipDeletionParticipant`.
+- **El fin de una membresía** (quitar a alguien, revocar o purgar la última invitación de quien no entró, la baja de su cuenta) avisa a los módulos por `IMembershipEndParticipant`, en la misma transacción; Formularios borra ahí los datos de esa persona. Antes de quitar al miembro se conserva el [período](../rules/multitenancy.md#período-de-membresía) que terminó para entregarlo a los módulos. El Asistente borra las [conversaciones](asistente-conversaciones.md) de la persona en esa organización. Cuando se elimina la cuenta, el espacio personal también pierde la fila de miembro.
+- **Dar de baja y reactivar** conserva el período. Volver a entrar después de que te quiten abre otro, aunque se conserven la fila y la primera fecha de ingreso. La invitación por sí sola no abre un período. Lo prueban `MembershipPeriodTests` y `AssistantMembershipEndTests`.
 - Dar de baja, quitar o cambiarle los roles a alguien avisa a los `IMemberAccessObserver` igual que editar un rol ([roles](roles.md#escrituras)).
 - La ficha suma las pestañas que aporta un módulo (`userDetailTabs`), como «Datos» de Formularios.
 
@@ -189,6 +190,14 @@ flowchart TD
 - Publicar registra `PublishedAtUtc` la primera vez y después de cada retiro. Una página despublicada por Plataforma no se vuelve a publicar hasta que la habilite: 409 `PublicSite.PublicPage.PublishBlocked`.
 - Inicio muestra la página en borrador o despublicada a quien tiene `publicpage.manage` (`PublicPagePendingItems`). Lo que ve el visitante está en [sitio público](sitio-publico.md).
 
+## Marca
+
+**Todavía nadie puede cargar una marca.** Están el contrato y la regla de los colores. Falta guardar, la pantalla y aplicarla: el orden está en el [plan](../plans/marca/plan.md), y la ficha propia llega con la primera entrega.
+
+- `GET /api/organization/brand` (`settings.read`) y `PUT` (`settings.manage`) responden 501, y `organizationBrand` de `/api/me` no trae nada.
+- `BrandPaletteRule.Derive` recibe los colores elegidos y devuelve solo los tokens que cambian y lo que corrigió para que se lea. Lo que no devuelve vale el de fábrica.
+- Un color que no se lee no se rechaza: se corrige y se avisa. Se rechaza lo que no es un color (`Branding.Brand.ColorInvalid`, en `colors.{piece}`) y una letra que no está en la lista (`Branding.Brand.FontUnknown`, en `font`).
+
 ## Auditoría
 
 | Ruta | Permiso | Qué hace |
@@ -231,6 +240,7 @@ flowchart TD
 |---|---|
 | `src/ArquitecturaBaseMultitenant.Domain/Tenancy` | organización, miembros, empresas, membresías, dirección y dominios |
 | `src/ArquitecturaBaseMultitenant.Domain/PublicSite` | contenido, logo y publicación de la página |
+| `src/ArquitecturaBaseMultitenant.Domain/Branding` | la regla de los colores de la marca, sus letras y sus errores |
 | `src/ArquitecturaBaseMultitenant.Domain/Invitations` | invitaciones |
 | `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers` | usuarios, estados, pendientes, acciones y lecturas |
 | `src/ArquitecturaBaseMultitenant.Application/Services/Companies` | empresas, miembros, candidatos e invitaciones de empresa |
@@ -255,7 +265,7 @@ flowchart TD
 
 ## Lo verifica
 
-- Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests` (transiciones y valores válidos).
+- Domain: `TenantTests`, `MemberTests`, `CompanyTests`, `TenantDomainTests` y `ReservedTenantSlugTests` (transiciones y valores válidos), y `BrandPaletteRuleTests` (ningún color deja un texto ilegible).
 - Application: `OrganizationUserStatePolicyTests` (el estado y su precedencia), `CompanyServiceTests` y `LastCompanyAdminGuardTests` (el último Administrador), e `InvitationExpiryServiceTests` (las tandas del vencimiento y qué lleva cada entrada).
 - API (Docker): `OrganizationUsersTests` (rutas, la última Dueña, 404 ajeno), `MemberStateParityTests` (el SQL y la política dan el mismo estado), `CompaniesTests` y `CompanyAdminTests` (empresas, miembros e invitaciones de empresa) y `DelegatedAdministrationTests` (los 403 de delegación).
 - API, invitaciones, configuración y auditoría (Docker): `InvitationDeliveryTests` (el estado de entrega), `InvitationRetentionTests` e `InvitationRetentionAdversarialTests` (qué se borra, qué queda, a quién conserva un módulo y qué roles se liberan, también sin estar activa), `OrganizationSettingsTests`, `OrganizationDomainsTests`, `PublicPagesTests` (borrador, dirección y publicación), `OrganizationAuditTests` (entradas, filtros, «Quién» y vencimiento) y `ListSortTests` (los órdenes).

@@ -56,6 +56,16 @@ flowchart TD
 | una ruta del front | `docs/contracts/frontend-routes.json`. Se regenera desde el front con `UPDATE_FRONTEND_ROUTES=1` y `npx vitest run src/test/frontend-routes-contract.test.ts` | ese mismo test |
 | una ficha en `docs/features/` | el menú de la web, en [`menu.mjs`](../../scripts/docs-site/menu.mjs), con su nombre corto, su ícono y una línea | el trabajo «Manual y QA» del CI |
 
+## Cuando el área guarda datos privados de una membresía
+
+1. Leé el período vigente por `IMemberReader` y seguí la [regla de membresía](../rules/multitenancy.md#período-de-membresía) para guardarlo y revalidarlo. El período queda en el servidor.
+2. Implementá `IMembershipEndParticipant` en tu área y registralo como en `Application/Modules/Assistant/Services/AssistantMembershipEndParticipant.cs` y `AssistantModule.AddRetention`. Usá el contexto que entrega `OrganizationUserAccessRemover` dentro de la transacción de salida.
+3. Si puede entrar una escritura privada durante la salida, coordiná ambos caminos sobre la misma fila y revalidá el acceso después del bloqueo. Copiá el caso de carrera de `AssistantMembershipEndTests`. Verificá también la baja de cuenta y el reingreso en la misma organización.
+
+Usuarios y la baja de cuenta comunican la salida. El chat limpia conversaciones y Formularios limpia datos de la persona sin cambiar la conservación de respuestas. Las primeras copias del período corresponden al [historial de avisos](../plans/notificaciones/etapas/n01-bandeja/plan.md) y a [Soporte](../plans/soporte/spec.md). La marca de leído de un pendiente y las preferencias del tablero de Formularios (tarjetas ocultas y forma de contar) conservan su alcance actual. No guardan el contenido de una conversación ni de una respuesta.
+
+Al adaptar un área anterior, separá lo que pertenece a la organización de lo privado de cada persona. Conservá los registros de la organización con sus controles de acceso. No adjudiques datos privados antiguos al período actual solo porque coincide la cuenta o el miembro. Si no podés comprobar que pertenecen al período vigente, excluilos de la lectura y de los envíos y aplicá la política de retención del área. Probalo con una salida y un reingreso.
+
 ## Cuando el área genera avisos
 
 Identificá el hecho, quién decide si sigue vigente y qué ve cada parte. Para una tarea de Inicio usá el flujo de [pendientes](../features/inicio.md). Para la campana y la invalidación después del commit seguí [Notificaciones](../features/notificaciones.md). La [ficha de integración](../features/notificaciones-integracion.md) separa lo disponible de las extensiones planificadas y trae un ejemplo de alta de un origen. Registrá en la ficha del área el dueño del efecto y la prueba de que retirar el módulo no deja emisiones activas.

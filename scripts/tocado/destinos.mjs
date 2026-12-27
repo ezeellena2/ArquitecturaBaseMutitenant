@@ -52,7 +52,7 @@ const TEMAS = {
   Account: ['Identity', 'Auth'], Auth: ['Auth', 'Identity'], Authentication: ['Auth', 'Identity', 'Security'],
   Identity: ['Identity', 'Auth'], Personal: ['Identity'], Phones: ['Identity'], Profile: ['Identity'],
   Users: ['Identity', 'Auth', 'Organization'],
-  Auditing: ['Organization', 'Platform'], Companies: ['Organization'], Home: ['Organization'], Invitations: ['Organization'],
+  Auditing: ['Organization', 'Platform'], Branding: ['Organization', 'Auth'], Companies: ['Organization'], Home: ['Organization'], Invitations: ['Organization'],
   Organization: ['Organization'], OrganizationSettings: ['Organization'], OrganizationUsers: ['Organization'],
   Roles: ['Organization'], Settings: ['Organization', 'Platform'],
   Platform: ['Platform'], Features: ['Features'], Legal: ['Legal'], Retention: ['Legal'],

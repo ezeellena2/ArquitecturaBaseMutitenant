@@ -37,7 +37,7 @@ Los nombres son los de [Tema](../../../../ArquitecturaBaseMutitenantFront/docs/a
 | `menu` | `--lateral` | `--lateral-titulo`, `-texto`, `-tenue`, `-borde`, `-hover`, `-activo`, `-separador`, `-seleccion` |
 | `menuAccent` | `--lateral-acento` | — |
 | `topBar` | `--cabecera-fondo` | `--cabecera-titulo` (nuevo), `-texto`, `-tenue`, `-borde`, `-hover`, `-acento` |
-| `header` | `--cab` | `--borde-cab`, `--cab-acento` (nuevo: la columna que ordena) |
+| `header` | `--cab` | `--borde-cab`, `--cab-acento` (nuevo: la columna que ordena y cualquier texto en el color de la marca que vaya sobre un encabezado) |
 | `alternateRow` | `--fila-alterna` | — |
 
 **La decisión que ahorra trabajo:** `--marca` sigue siendo un color que se lee sobre blanco y que aguanta letra blanca. Hoy lo usan 48 archivos, casi 30 veces como fondo. Si pasara a ser el color elegido, habría que revisarlos uno por uno y cada pantalla nueva podría romperse. El color elegido va solo en `--marca-boton`, que usan el botón principal y unos pocos lugares más, como el «+» del celular.
@@ -77,7 +77,7 @@ Está escrita y probada en `escenas.js` de los tableros, entre `<regla>` y `</re
 - **`superficie(color, acento)`** arma el menú y la barra. Corrige el acento hacia **la letra de esa superficie,** y no hacia el negro o el blanco: en un tono medio esos no llegan.
 - **`derivar(marca)`** devuelve los tokens y los avisos. Siempre colores en `#RRGGBB`.
 
-[casos-de-color.json](casos-de-color.json) es lo que comparten los dos repos. Trae veinte marcas con cada token y cada aviso, los 22 pares de contraste que la regla promete y la lista cerrada de tokens que puede devolver. Si uno cambia la cuenta y el otro no, falla una prueba. Al programar pasa a `docs/contracts/brand-palette.json`.
+[brand-palette.json](../../contracts/brand-palette.json) es lo que comparten los dos repos. Trae veinte marcas con cada token y cada aviso, los 22 pares de contraste que la regla promete y la lista cerrada de tokens que puede devolver. Si uno cambia la cuenta y el otro no, falla una prueba.
 
 ## Cómo se probó
 
@@ -87,13 +87,15 @@ Antes de escribir esto, sin tocar el código del producto. Las dos pruebas queda
 |---|---|
 | **La app real,** compilada con datos ficticios y pintada con diez marcas difíciles: amarillo, lima, naranja, blanco, negro, gris medio, menú amarillo, menú y barra de color, rojo con encabezados oscuros. Quince pantallas, a 1440 y 390 | 13.500 textos medidos, **ninguno nuevo por debajo del mínimo** |
 | **Marcas al azar,** con los 22 pares | 20.000 marcas, **ninguna falla** |
+| **La regla de C# contra la de los tableros** (con la primera mitad programada) | 65.832 marcas, **ninguna diferencia** |
+| **Los diálogos, los paneles y los menús abiertos** de las galerías, con cinco marcas, sobre los estilos ya programados | 641 abiertos y 325.560 textos: **tres quedaban en 3,2** con un encabezado propio, porque van en `--marca-tx` sobre `--cab`. Ya no: ahí adentro ese color vale `--cab-acento` |
 
 Las dos encontraron errores que después se corrigieron, y por eso quedan como pruebas del producto:
 
 - la app real mostró los botones translúcidos de la franja, que perdían contraste (de ahí `--portada-fin`), y el logo sobre una barra de color;
 - el azar mostró que el acento se corregía hacia el lado equivocado en menús de tono medio, en 1 de cada 8 marcas.
 
-**Qué no midió:** lo deshabilitado, que las normas exceptúan, los íconos sin texto, las imágenes, los diálogos y las pantallas que no se abrieron. Leyendo el código aparecieron dos usos de hoy que con otra marca quedan apenas por debajo. La primera entrega los corrige:
+**Qué no midió:** lo deshabilitado, que las normas exceptúan, los íconos sin texto, las imágenes y las pantallas que no se abrieron. Leyendo el código aparecieron dos usos de hoy que con otra marca quedan apenas por debajo. La primera entrega los corrige:
 
 - el saludo del Inicio de un miembro, en el celular: blanco al 80 % sobre `--marca` (`PhoneHomeSheet.tsx`). Da entre 4,0 y 4,5 en diez de los veinte casos. Va sin transparencia;
 - las cantidades en gris tenue sobre un encabezado (`OptionsDialog.tsx`, `CatalogFieldsDialog.tsx` y la flecha de ordenar de `DataTable.tsx`): dan 3,2 con un encabezado propio. Pasan a `--t2`, y una prueba prohíbe `--t3` sobre `--cab`.
@@ -112,7 +114,8 @@ Las dos encontraron errores que después se corrigieron, y por eso quedan como p
 
 ## La letra
 
-- Se baja **solo la elegida,** desde el mismo servidor. Inter ya viene. Mientras baja se ve Inter y después cambia, sin saltos.
-- **Cada letra entra con su ajuste de tamaño** (`size-adjust`) para que ocupe lo mismo que Inter. Así cambiarla no corta ningún texto. Medido: Public Sans ocupa 2,4 % menos. Las otras cinco se miden al sumarlas, y Poppins es la más ancha.
-- Un número tiene que alinearse en una tabla: la que no traiga cifras del mismo ancho no entra.
-- Todas tienen licencia abierta (OFL) y se guardan con ella.
+- Se baja **solo la elegida,** desde el mismo servidor: entre 25 y 46 KB, y de 17 a 58 más si aparece una letra poco común, como «ł». Inter ya viene. Mientras baja se ve Inter y después cambia, sin saltos.
+- **La letra va en `--font-sans`,** y la app entera la toma de ahí. Por eso se declara en `@theme` y no en `@theme inline`, que deja una copia fija del valor.
+- **Cada letra entra ajustada a Inter:** en ancho (`size-adjust`), para no cortar ningún texto, y en alto (`ascent-override`, `descent-override` y `line-gap-override`), para que un renglón mida lo mismo. Medido en el navegador con 2.925 textos de la app: de 400 a 700, ninguna se aparta más de 1 % de Inter. En 700, Source Sans 3 y Hanken Grotesk llevan un ajuste propio, con el mismo archivo, que se baja una sola vez. Sin el ajuste de alto, hasta 59 de 267 vistas cambian de tamaño; con él, hasta 4.
+- **Un número tiene que alinearse en una tabla.** Poppins no trae cifras del mismo ancho (el 1 mide la mitad que el 6): sus números se muestran con los de Inter (Ezequiel, 27/12/2026).
+- **Todas tienen licencia abierta (OFL),** que pide viajar con cada copia: el texto de cada una se publica con la app.

@@ -242,4 +242,6 @@
   <data name="Conversation.Agent.Retryable" xml:space="preserve"><value>La respuesta todavía se está preparando.</value></data>
   <data name="Conversation.Agent.Uncertain" xml:space="preserve"><value>No se pudo confirmar la respuesta.</value></data>
   <data name="Conversation.Agent.ProviderFailed" xml:space="preserve"><value>No se pudo preparar una respuesta.</value></data>
+  <data name="Branding.Brand.ColorInvalid" xml:space="preserve"><value>Escribí un código de color válido, como #1D5FBF.</value></data>
+  <data name="Branding.Brand.FontUnknown" xml:space="preserve"><value>Elegí una letra de la lista disponible.</value></data>
 </root>

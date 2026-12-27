@@ -54,6 +54,29 @@ public sealed class MemberTests
     }
 
     [Fact]
+    public void Only_leaving_ends_the_period_and_rejoining_preserves_the_first_join_date()
+    {
+        var member = Member.Invite(Guid.CreateVersion7());
+        var first = new DateTime(2026, 9, 28, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Null(member.PeriodId);
+        Assert.True(member.Activate(first).IsSuccess);
+        var period = Assert.IsType<Guid>(member.PeriodId);
+        Assert.NotEqual(Guid.Empty, period);
+        Assert.True(member.Deactivate().IsSuccess);
+        Assert.Equal(period, member.PeriodId);
+        Assert.True(member.Activate(first.AddDays(1)).IsSuccess);
+        Assert.Equal(period, member.PeriodId);
+
+        Assert.True(member.Remove().IsSuccess);
+        Assert.Null(member.PeriodId);
+        Assert.True(member.PrepareForInvitation().IsSuccess);
+        Assert.Null(member.PeriodId);
+        Assert.True(member.Activate(first.AddDays(2)).IsSuccess);
+        Assert.NotEqual(period, Assert.IsType<Guid>(member.PeriodId));
+        Assert.Equal(first, member.JoinedAtUtc);
+    }
+
+    [Fact]
     public void Member_rejects_invalid_transitions()
     {
         var member = Member.Invite(Guid.CreateVersion7());

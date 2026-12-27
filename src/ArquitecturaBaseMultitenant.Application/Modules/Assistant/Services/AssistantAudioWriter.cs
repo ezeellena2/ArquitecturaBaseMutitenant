@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
@@ -25,8 +26,6 @@ internal sealed class AssistantAudioWriter(IAssistantAudioRepository audio, ISto
     internal async Task<Result<AssistantAudioSaved>> SaveAsync(Guid requestId, Guid owner, VerifiedFile file,
         AssistantFinanceAdmission? finance, CancellationToken ct)
     {
-        var visible = await privacy.LockAsync(owner, [], ct);
-        if (visible.IsFailure) return AssistantAudioErrors.NotFound;
         await audio.LockRequestAsync(requestId, ct);
         if (await audio.FindAsync(requestId, true, ct) is { } previous)
         {
@@ -91,21 +90,27 @@ internal sealed class AssistantAudioWriter(IAssistantAudioRepository audio, ISto
         return Result.Success();
     }
 
-    /// <summary>Saca juntas las de una conversación, o todas las de la cuenta. No cierra ningún cobro.</summary>
-    internal async Task RemoveOwnedAsync(Guid owner, Guid? conversationId, CancellationToken ct)
+    /// <summary>Suelta los archivos de una vez y devuelve los cobros pendientes para quien termina la membresía o la cuenta.</summary>
+    internal async Task<IReadOnlyList<Guid>> RemoveOwnedAsync(Guid owner, Guid? conversationId, CancellationToken ct)
     {
-        if (await audio.RemoveOwnedAsync(owner, conversationId, ct) is { Count: > 0 } removed) await stored.ReleaseAsync(removed, ct);
+        var removed = await audio.RemoveOwnedAsync(owner, conversationId, ct);
+        if (removed.Count == 0) return [];
+        await stored.ReleaseAsync(removed.Select(row => row.FileId).ToArray(), ct);
+        return removed.Where(row => row.PendingOperationId.HasValue).Select(row => row.PendingOperationId!.Value).Order().ToArray();
     }
 
     internal async Task RemoveAsync(AssistantAudio audioRow, CancellationToken ct)
     {
         if (audioRow.State == AssistantAudioState.Pending)
-        {
-            var complete = await usage.CompleteAsync(Binding(audioRow), audioRow.Id, ct);
-            if (complete.IsFailure) throw new InvalidOperationException("An admitted audio could not be closed.");
-        }
+            await CompletePendingAsync(Binding(audioRow), audioRow.Id, ct);
         audio.Remove(audioRow);
         await stored.ReleaseAsync([audioRow.FileId], ct);
+    }
+
+    internal async Task CompletePendingAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct)
+    {
+        var complete = await usage.CompleteAsync(binding, operationId, ct);
+        if (complete.IsFailure) throw Invariant.Broken("An admitted audio could not be closed.");
     }
 
     private async Task<Result> FinishLockedAsync(AssistantAudio row, AssistantChannelProviderResponse result, CancellationToken ct)

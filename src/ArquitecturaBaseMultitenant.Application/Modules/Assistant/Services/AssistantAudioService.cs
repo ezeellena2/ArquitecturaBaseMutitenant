@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Recibe una grabación para transcribirla una sola vez y permite a su dueño consultar el resultado y descargar el audio.</summary>
 internal sealed partial class AssistantAudioService(AssistantAudioPolicy policy, AssistantAudioAccessPolicy access, AssistantAudioWriter writer,
     IFileIntake intake, IStoredFileService files, IDurableIdempotencyWriter idempotency, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantAudioService> logger)
     : IAssistantAudioService
@@ -74,9 +75,8 @@ internal sealed partial class AssistantAudioService(AssistantAudioPolicy policy,
         var saved = await unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {
-                var current = await access.AuthorizeAsync(token);
+                var current = await access.LockUploadAsync(allowed.Value, token);
                 if (current.IsFailure) return Result.Failure<AssistantAudioSaved>(current.Error);
-                if (current.Value != allowed.Value) return Result.Failure<AssistantAudioSaved>(AssistantAudioErrors.NotFound);
                 var committed = await writer.SaveAsync(requestId, allowed.Value, file, finance, token);
                 if (committed.IsSuccess) idempotency.Bind(AssistantAudioDurableContributor.ReferenceKind, requestId);
                 return committed;
