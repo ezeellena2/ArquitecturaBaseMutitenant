@@ -10,6 +10,8 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ModelContextProtocol.Protocol;
@@ -19,13 +21,69 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 /// <summary>Proyecta el catálogo vivo a los nombres y esquemas del protocolo MCP.</summary>
 internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> reads, ReportQueryPolicy reports,
     IntegrationCapabilityCaller caller, ICapabilityReadOnlyScope readOnly, IEnumerable<IAssistantActionSource> actions,
-    IEnumerable<IMcpActionWriter> writers, IHelpArticleReader help)
+    IEnumerable<IMcpActionWriter> writers, IHelpArticleReader help) : IIntegrationToolCatalog
 {
+    private IEnumerable<(IReadCapabilitySource Source, ReadCapability Read)> PublishedReads =>
+        reads.SelectMany(source => source.Capabilities.Select(read => (source, read)))
+            .Where(pair => pair.read.Access is null or Access.Business && pair.read.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
+
+    private IEnumerable<ReportDatasetDefinition> PublishedReports => reports.All
+        .Where(dataset => dataset.Access == Access.Business && dataset.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
+
+    private IEnumerable<McpAction> PublishedActions => actions.OfType<IAssistantActionSaveSource>()
+        .SelectMany(source => source.Definitions.Select(action => new McpAction(source, action)))
+        .Where(entry => entry.Definition.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)
+            && writers.Any(writer => writer.SaveRoutes.Contains(entry.Definition.SaveRoute, StringComparer.Ordinal)));
+
+    private bool HasHelp => help.Catalog.Any(article => article.ForIntegrations && article.Accesses.Contains(Access.Business));
+
+    public async Task<IReadOnlyList<IntegrationToolResponse>> DescribeAsync(IntegrationCapabilityCaller.Discovery? discovery,
+        bool selected, CancellationToken cancellationToken)
+    {
+        var visible = discovery is null ? new HashSet<string>(StringComparer.Ordinal)
+            : (await ProjectAsync(discovery, null, cancellationToken)).Select(entry => entry.Tool.Name).ToHashSet(StringComparer.Ordinal);
+        var result = new List<IntegrationToolResponse>();
+        var culture = CultureInfo.CurrentUICulture;
+        void Add(string name, string title, string description, bool saves, string? permission, string example) =>
+            result.Add(new(name, title, description, saves, permission, example, selected ? visible.Contains(name) : null));
+
+        foreach (var (source, read) in PublishedReads)
+            Add(Name(read.Key, read.Version), CapabilityTexts.ReadSubject(source, read, culture),
+                CapabilityTexts.ReadDescription(source, read, culture), false, Required(read.Permissions, read.AnyOfPermissions),
+                CapabilityTexts.ReadExample(source, read, culture));
+        foreach (var report in PublishedReports)
+            Add(Name(report.Key, report.Version), ReportTexts.Name(report, culture), ReportDescription(report), false,
+                Required(report.Permissions), ReportTexts.Example(report, culture) ?? ReportTexts.Name(report, culture));
+        foreach (var (source, action) in PublishedActions)
+        {
+            string Text(string key) => source.Texts.GetString(key, culture) ?? action.Id;
+            Add(Name(action.Id, action.Version), Text(ActionTexts.NameKey(action)), Text(ActionTexts.DescriptionKey(action)),
+                true, Required([], [.. new[] { action.Requirement.Permission, action.Requirement.OrganizationPermission }.OfType<string>()]),
+                Text(ActionTexts.ExampleKey(action)));
+        }
+        Add(McpFeedbackTool.Name, McpTexts.Get("FeedbackTitle"), McpTexts.Get("Feedback"), true, null, McpTexts.Get("FeedbackExample"));
+        if (HasHelp) Add(McpHelpTool.Name, McpTexts.Get("HelpTitle"), McpTexts.Get("Help"), false, null, McpTexts.Get("HelpExample"));
+        return result.OrderBy(entry => entry.Name, StringComparer.Ordinal).ToArray();
+
+        static string? Required(IReadOnlyList<string> permissions, IReadOnlyList<string>? alternatives = null)
+        {
+            var labels = permissions.Select(PermissionTexts.Permission).ToList();
+            if (alternatives is { Count: > 0 })
+                labels.Add(string.Join(" / ", alternatives.Select(PermissionTexts.Permission)));
+            return labels.Count == 0 ? null : string.Join(" + ", labels);
+        }
+    }
+
     public async Task<IReadOnlyList<McpCapability>> ListAsync(CancellationToken ct, string? toolName = null)
     {
         var discovery = toolName is null ? await caller.ForDiscoveryAsync(ct) : null;
         if (toolName is null && discovery is null) return [];
+        return await ProjectAsync(discovery, toolName, ct);
+    }
 
+    private async Task<IReadOnlyList<McpCapability>> ProjectAsync(IntegrationCapabilityCaller.Discovery? discovery,
+        string? toolName, CancellationToken ct)
+    {
         var liveCompany = caller.ForRequiredCompany();
         var organization = discovery?.Organization ?? caller;
         var company = discovery?.RequiredCompany ?? liveCompany;
@@ -47,8 +105,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
         CapabilityInvoker availableForCompany, CapabilityInvoker liveInvoker, CapabilityInvoker liveCompanyInvoker, CancellationToken ct)
     {
         var culture = CultureInfo.CurrentUICulture;
-        foreach (var (source, read) in reads.SelectMany(source => source.Capabilities.Select(read => (source, read)))
-            .Where(pair => pair.read.Access is null or Access.Business && pair.read.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)))
+        foreach (var (source, read) in PublishedReads)
         {
             var name = Name(read.Key, read.Version);
             if (toolName is not null && toolName != name) continue;
@@ -67,8 +124,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
     private async Task AddReportsAsync(List<McpCapability> list, string? toolName, CapabilityInvoker available,
         CapabilityInvoker availableForCompany, CapabilityInvoker liveInvoker, CapabilityInvoker liveCompanyInvoker, CancellationToken ct)
     {
-        foreach (var report in reports.All
-            .Where(dataset => dataset.Access == Access.Business && dataset.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)))
+        foreach (var report in PublishedReports)
         {
             var name = Name(report.Key, report.Version);
             if (toolName is not null && toolName != name) continue;
@@ -87,21 +143,18 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
     private async Task AddActionsAsync(List<McpCapability> list, string? toolName, ICapabilityCaller organization,
         ICapabilityCaller company, CancellationToken ct)
     {
-        foreach (var source in actions.OfType<IAssistantActionSaveSource>())
-            foreach (var action in source.Definitions)
+        foreach (var (source, action) in PublishedActions)
+        {
+            var name = Name(action.Id, action.Version);
+            if (toolName is not null && toolName != name) continue;
+            if (!await CanDiscoverAsync(action, organization, company, ct)) continue;
+            list.Add(new McpCapability(new Tool
             {
-                var name = Name(action.Id, action.Version);
-                if (toolName is not null && toolName != name) continue;
-                if (!action.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)
-                    || !writers.Any(writer => writer.SaveRoutes.Contains(action.SaveRoute, StringComparer.Ordinal))
-                    || !await CanDiscoverAsync(action, organization, company, ct)) continue;
-                list.Add(new McpCapability(new Tool
-                {
-                    Name = name,
-                    Description = source.Texts.GetString(ActionTexts.DescriptionKey(action), CultureInfo.CurrentUICulture),
-                    InputSchema = McpActionSchema.Of(action, source.Texts),
-                }, Action: new McpAction(source, action)));
-            }
+                Name = name,
+                Description = source.Texts.GetString(ActionTexts.DescriptionKey(action), CultureInfo.CurrentUICulture),
+                InputSchema = McpActionSchema.Of(action, source.Texts),
+            }, Action: new McpAction(source, action)));
+        }
     }
 
     private async Task AddBuiltInToolsAsync(List<McpCapability> list, string? toolName,
@@ -111,7 +164,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
             || !await organization.CanInvokeAsync(Access.Business, [], null, null, ct)) return;
         if (toolName is null or McpFeedbackTool.Name) list.Add(new McpCapability(McpFeedbackTool.Describe()));
         // Los artículos vienen con un módulo que puede no estar instalado: sin ninguno para la organización, no hay qué consultar.
-        if (toolName is null or McpHelpTool.Name && help.Catalog.Any(article => article.Accesses.Contains(Access.Business)))
+        if (toolName is null or McpHelpTool.Name && HasHelp)
             list.Add(new McpCapability(McpHelpTool.Describe()));
     }
 

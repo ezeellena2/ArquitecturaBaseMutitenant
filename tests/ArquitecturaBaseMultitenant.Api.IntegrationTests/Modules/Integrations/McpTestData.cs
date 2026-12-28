@@ -38,7 +38,10 @@ internal static class McpTestData
     }
 
     /// <summary>El secreto de una credencial nueva con un rol que da exactamente esos permisos.</summary>
-    internal static async Task<string> IssueAsync(HttpClient owner, params string[] permissions)
+    internal static async Task<string> IssueAsync(HttpClient owner, params string[] permissions) =>
+        (await IssueWithIdAsync(owner, permissions)).Secret;
+
+    internal static async Task<(Guid Id, string Secret)> IssueWithIdAsync(HttpClient owner, params string[] permissions)
     {
         var name = "Integración " + Guid.NewGuid().ToString("N")[..8];
         using var role = await AccountJourney.PostAsync(owner, "/api/roles",
@@ -48,7 +51,8 @@ internal static class McpTestData
         using var created = await AccountJourney.PostAsync(owner, "/api/organization/integrations",
             new { name, roles = new[] { new { roleId } }, expiresInDays = 90 }, Ct);
         Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
-        return (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("secret").GetString()!;
+        var value = await created.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        return (value.GetProperty("id").GetGuid(), value.GetProperty("secret").GetString()!);
     }
 
     internal static async Task<string[]> ToolsAsync(HttpClient client, string token) =>

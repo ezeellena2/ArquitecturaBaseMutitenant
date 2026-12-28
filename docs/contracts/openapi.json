@@ -51809,6 +51809,291 @@
         ]
       }
     },
+    "/api/organization/integrations/tools": {
+      "get": {
+        "tags": [
+          "Integraciones de la organización"
+        ],
+        "description": "Administra integraciones de la organización del token. Con el módulo apagado responde 404.",
+        "parameters": [
+          {
+            "name": "credentialId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationToolsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationToolsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationToolsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Integrations.Credential.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.Credential.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos la integración.",
+                      "code": "Integrations.Credential.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "The integration was not found.",
+                      "code": "Integrations.Credential.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 404,
+            "code": "Integrations.Credential.NotFound",
+            "field": null,
+            "es": "No encontramos la integración.",
+            "en": "The integration was not found."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "integrations.manage"
+        ],
+        "x-module-gate": "feature:integrations"
+      }
+    },
     "/api/organization/integrations": {
       "get": {
         "tags": [
@@ -249840,6 +250125,71 @@
             "type": "string"
           }
         }
+      },
+      "IntegrationToolResponse": {
+        "required": [
+          "name",
+          "title",
+          "description",
+          "saves",
+          "example"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "saves": {
+            "type": "boolean"
+          },
+          "permission": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "example": {
+            "type": "string"
+          },
+          "visible": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "IntegrationToolsResponse": {
+        "required": [
+          "address",
+          "tools"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "lastUsedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrationToolResponse"
+            }
+          }
+        },
+        "description": "Datos para conectar un cliente. La vista previa nunca contiene una credencial ni sus secretos."
       },
       "InvitationDeliveryStatus": {
         "enum": [

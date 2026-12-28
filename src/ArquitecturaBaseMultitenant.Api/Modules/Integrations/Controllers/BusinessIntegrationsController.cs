@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Api.Authorization;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Contracts;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
@@ -21,8 +22,19 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Controllers;
 [Access(Access.Business)]
 [FeatureGate(IntegrationsFeature.Key)]
 [HasPermission(Permissions.Integrations.Manage)]
-public sealed class BusinessIntegrationsController(IIntegrationCredentialService service, IIntegrationFeedbackService feedback) : ControllerBase
+public sealed class BusinessIntegrationsController(IIntegrationCredentialService service, IIntegrationFeedbackService feedback,
+    IIntegrationToolsService tools) : ControllerBase
 {
+    [HttpGet("tools")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<IntegrationToolsResponse>(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Tools([FromQuery] Guid? credentialId, CancellationToken ct) =>
+        (await tools.ListAsync(credentialId, ct)).ToActionResult(this);
+
     [HttpGet]
     [ProducesResponseType<PagedResult<IntegrationCredentialRowHttpResponse>>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]

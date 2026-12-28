@@ -39,6 +39,7 @@ flowchart TD
 | Método y ruta | Permiso | Qué hace |
 |---|---|---|
 | `GET /api/organization/integrations` | `integrations.manage` | Lista paginada, con filtro por estado. |
+| `GET /api/organization/integrations/tools?credentialId=` | `integrations.manage` | Dirección pública y catálogo de herramientas instaladas. Con una credencial propia, indica el último uso y cuáles descubriría en `tools/list`. Una ajena da 404. Una vencida o revocada no ve ninguna. |
 | `GET /api/organization/integrations/{id}` | `integrations.manage` | La ficha de una credencial. |
 | `POST /api/organization/integrations` | `integrations.manage` | Crea y devuelve el secreto una sola vez (201, con `Idempotency-Key`). |
 | `PUT /api/organization/integrations/{id}` | `integrations.manage` | Edita nombre, descripción y roles, con `version`. |

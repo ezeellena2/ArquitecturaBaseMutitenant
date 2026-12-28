@@ -8,4 +8,8 @@
   <data name="ResourceNotFound" xml:space="preserve"><value>El recurso no está disponible. Listá los recursos para ver los que podés leer.</value></data>
   <data name="Feedback" xml:space="preserve"><value>Usá esta herramienta si te faltó una capacidad, recibiste un resultado que no esperabas o una descripción quedó poco clara. Evitá copiar datos de personas y enviá el comentario solo si te impidió completar la tarea.</value></data>
   <data name="Help" xml:space="preserve"><value>Lee las guías de uso de lo que esta credencial puede usar. Pedí un tema con topicKey o buscá por una palabra del título con search. Sin ninguno de los dos, o si nada coincide, devuelve los temas disponibles.</value></data>
+  <data name="FeedbackTitle" xml:space="preserve"><value>Enviar un comentario</value></data>
+  <data name="FeedbackExample" xml:space="preserve"><value>Avisá que una descripción fue poco clara.</value></data>
+  <data name="HelpTitle" xml:space="preserve"><value>Consultar la ayuda</value></data>
+  <data name="HelpExample" xml:space="preserve"><value>¿Qué guías puedo consultar?</value></data>
 </root>

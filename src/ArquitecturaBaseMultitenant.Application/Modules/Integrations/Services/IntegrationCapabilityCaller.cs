@@ -32,6 +32,12 @@ public sealed class IntegrationCapabilityCaller(ICurrentUser currentUser, IPermi
         if (currentUser.IntegrationCredentialId is not { } credentialId || Access != Domain.Users.Access.Business
             || !await features.IsEnabledAsync(IntegrationsFeature.Key, ct)) return null;
 
+        return await ForDiscoveryAsync(credentialId, ct);
+    }
+
+    // La pantalla ya verificó integrations.manage y el ámbito. Estas vistas solo se usan para descubrir.
+    internal async Task<Discovery?> ForDiscoveryAsync(Guid credentialId, CancellationToken ct)
+    {
         var granted = await permissionService.GetIntegrationPermissionsAsync(credentialId, ct);
         return granted.TenantId is null ? null : new Discovery(this, granted);
     }
@@ -39,13 +45,12 @@ public sealed class IntegrationCapabilityCaller(ICurrentUser currentUser, IPermi
     private async Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
         bool requiredCompany, BusinessPermissions? listed, CancellationToken ct)
     {
-        if (currentUser.IntegrationCredentialId is not { } credentialId || Access != Domain.Users.Access.Business
+        if (currentUser.Access != Domain.Users.Access.Business
             || access is not (null or Domain.Users.Access.Business)
-            || (listed is null && !await features.IsEnabledAsync(IntegrationsFeature.Key, ct))
             || (module is not null && !await features.IsEnabledAsync(module, ct))) return false;
 
-        var granted = listed ?? await permissionService.GetIntegrationPermissionsAsync(credentialId, ct);
-        if (granted.TenantId is null) return false;
+        var granted = listed ?? await CurrentGrantsAsync(ct);
+        if (granted?.TenantId is null) return false;
         bool HasAll(IReadOnlyList<string> place) => permissions.All(permission => place.Contains(permission, StringComparer.Ordinal));
 
         if (companyId is { } company)
@@ -57,14 +62,17 @@ public sealed class IntegrationCapabilityCaller(ICurrentUser currentUser, IPermi
     private async Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
         BusinessPermissions? listed, CancellationToken ct)
     {
-        if (currentUser.IntegrationCredentialId is not { } credentialId || Access != Domain.Users.Access.Business
+        if (currentUser.Access != Domain.Users.Access.Business
             || access is not (null or Domain.Users.Access.Business)
-            || (listed is null && !await features.IsEnabledAsync(IntegrationsFeature.Key, ct))
             || (module is not null && !await features.IsEnabledAsync(module, ct))) return new HashSet<Guid>();
 
-        var granted = listed ?? await permissionService.GetIntegrationPermissionsAsync(credentialId, ct);
-        return granted.TenantId is null ? new HashSet<Guid>() : granted.PermittedCompanyIds(permissions);
+        var granted = listed ?? await CurrentGrantsAsync(ct);
+        return granted?.TenantId is null ? new HashSet<Guid>() : granted.PermittedCompanyIds(permissions);
     }
+
+    private async Task<BusinessPermissions?> CurrentGrantsAsync(CancellationToken ct) =>
+        currentUser.IntegrationCredentialId is { } id && await features.IsEnabledAsync(IntegrationsFeature.Key, ct)
+            ? await permissionService.GetIntegrationPermissionsAsync(id, ct) : null;
 
     public sealed class Discovery
     {
@@ -81,7 +89,7 @@ public sealed class IntegrationCapabilityCaller(ICurrentUser currentUser, IPermi
     private sealed class CompanyAwareCaller(IntegrationCapabilityCaller caller, bool requiredCompany, BusinessPermissions? listed)
         : ICapabilityCaller
     {
-        public Access? Access => caller.Access;
+        public Access? Access => listed is null ? caller.Access : Domain.Users.Access.Business;
 
         public CapabilityChannel Channel => CapabilityChannel.Mcp;
 
