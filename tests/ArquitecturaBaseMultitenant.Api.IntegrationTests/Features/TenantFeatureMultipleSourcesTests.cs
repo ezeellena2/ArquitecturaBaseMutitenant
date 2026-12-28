@@ -240,7 +240,8 @@ public sealed class TenantFeatureMultipleSourcesTests
         // En el mismo instante Madrid ya está a medianoche del 2 y Buenos Aires todavía en el 1.
         await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
-        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 23, 0, 0, TimeSpan.Zero));
+        var year = isolated.Services.GetRequiredService<TimeProvider>().GetUtcNow().Year + 1;
+        var clock = new FakeTimeProvider(new DateTimeOffset(year, 1, 1, 23, 0, 0, TimeSpan.Zero));
         using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()));
@@ -254,7 +255,7 @@ public sealed class TenantFeatureMultipleSourcesTests
         var op = await AccountJourney.RegisterAsync(host, manager, Ct);
         await PlatformOperators.GrantAsync(host.Services, op.UserId, PlatformOperators.All, Ct);
         await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
-        var today = new DateOnly(2027, 1, localDay);
+        var today = new DateOnly(year, 1, localDay);
         var midnight = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(midnightOffset);
         const string key = "test-business";
         await AddAsync(host.Services, tenantId, key, true, TenantFeatureSource.Trial, midnight, today.AddDays(-1));
