@@ -8,6 +8,7 @@ Trae cuatro módulos que se pueden sacar: WhatsApp, Asistente, Formularios e Int
 
 | Quiero… | Abrí |
 |---|---|
+| trabajar con mi IA desde un clon nuevo | [Instrucciones del repositorio](AGENTS.md) y [crear un plan con Premisas](docs/guides/nuevo-desarrollo.md#premisas-del-plan) |
 | levantarlo en mi máquina | [Levantar en local](docs/despliegue/levantar-en-local.md) |
 | entender cómo viaja un pedido | [Desarrollo](docs/architecture/README.md) |
 | leer el código sin perderme | [Cómo leer un flujo del backend](docs/guides/leer-backend.md) |

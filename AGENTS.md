@@ -1,4 +1,7 @@
 # ArquitecturaBaseMultitenant: reglas para agentes
+
+**Antes de armar un desarrollo nuevo**, incluso solo de front, consultá el manual y el [índice por área](docs/plans/README.md). Desde el back creá el plan con `node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/<área>/plan.md --crear "Título"` o retomá el existente con `--actualizar`. Seguí los [diez pasos](docs/guides/nuevo-desarrollo.md#premisas-del-plan) antes de escribir la spec o programar. Mostrá los bloqueos y avisos. Antes de cerrar, ejecutá `--cierre` y contrastá cada fila con el cambio y las pruebas. No generes planes para bugs ni arreglos. En cada clon verificá `git config --get core.hooksPath` y [cómo activar los avisos locales](scripts/hooks/README.md).
+
 **Tickets KAN individuales, para cualquier agente.** Antes de tomar o editar, leé la [guía única de tickets](.agents/skills/ticket/SKILL.md) y ejecutá desde el back `node scripts/arneses/coordinador/ticket.mjs preparar KAN-<n>`. Seguí la reserva, la revisión del cambio y la verificación de esa guía. Si una copia local difiere, manda la versionada. [Comandos y límites](scripts/arneses/README.md#flujo-de-un-ticket).
 
 Plantilla multitenant **B2B + B2C** de `../ArquitecturaBase` para cualquier negocio, sin módulos de negocio. Cada persona tiene una sola cuenta con dos accesos separados, como persona (B2C) y como empresa (B2B). Cada organización puede tener un subdominio público para interactuar con las personas. Usa .NET 10, Aspire 13.6 y PostgreSQL. Front en `../ArquitecturaBaseMutitenantFront`.

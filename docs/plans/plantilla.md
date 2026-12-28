@@ -1,6 +1,6 @@
 # E<N> · <Nombre> (spec)
 
-Guardá esta plantilla como `spec.md` junto al plan del área y enlazala en el índice. Ajustá los enlaces relativos y borrá estas instrucciones. Sirve para programar sin adivinar: quien la toma no tiene que preguntar qué leer, qué pantallas copiar ni qué hacer primero. Tiene unas 4.000 palabras como mucho; si no entra, sigue en `spec-parte-<tema>.md` ([documentacion](../rules/documentacion.md)). `alinear-etapas` controla que estén las siete secciones marcadas con ✓.
+Primero creá el [plan con sus premisas](../guides/nuevo-desarrollo.md#premisas-del-plan). Guardá esta plantilla como `spec.md` a su lado y enlazala en el índice. Ajustá los enlaces relativos y borrá estas instrucciones. Si supera unas 4.000 palabras, seguí en `spec-parte-<tema>.md` ([documentación](../rules/documentacion.md)). `alinear-etapas` revisa las secciones con ✓ en la spec y las Premisas en el plan.
 
 **Estado:** pendiente · spec de la etapa N del bloque (decisiones …). Se contrasta con el código real con `/plan-etapa` cuando le toque, después de la E<N-1>.
 
@@ -74,12 +74,64 @@ Completá la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-op
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | WhatsApp: empleado y cliente | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|---|
 
-## Con qué se integra
+## Premisas ✓
 
-Recorré la tabla «Preguntate» de [integrarse con lo común](../rules/integrarse-con-lo-comun.md#preguntate) y contestá cada pieza. Si esta etapa entrega una pieza que otros pueden usar, sumá una tabla igual con la respuesta de cada área.
+En la spec enlazá el plan. Borrá esta tabla de la copia. El [comando de planificación](../guides/nuevo-desarrollo.md#premisas-del-plan) toma de esta plantilla los diez pasos de `plan.md`. 🔴 indica una pregunta obligatoria y 🟡 una optativa. Las respuestas se revisan en el mismo plan al cerrar. Cada pregunta remite a sus fichas, a [una pieza común](../rules/integrarse-con-lo-comun.md#preguntate) o a la [condición de cierre](../guides/condicion-de-cierre.md).
 
-| Pieza | Sí, no o pendiente | Con qué clase, por qué no o qué tarea lo hace |
-| --- | --- | --- |
+| Paso | Pregunta | Nivel | Fichas | Piezas | Cierre |
+|---|---|---|---|---|---|
+| 1. Qué es | Qué resuelve y para quién | 🔴 | [documentacion](../rules/documentacion.md) | — | — |
+| 1. Qué es | Qué queda afuera | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | — | — |
+| 1. Qué es | Qué puede fallar | 🔴 | [result-y-errores](../rules/result-y-errores.md) | — | — |
+| 2. Módulo | Va en el núcleo o es un módulo | 🔴 | [modulos](../rules/modulos.md) | modulo | Módulos que se apagan o se quitan |
+| 2. Módulo | Se quita sin romper nada | 🔴 | [modulos](../rules/modulos.md) | — | — |
+| 2. Módulo | A quién necesita y quién lo necesita | 🔴 | [modulos](../rules/modulos.md) | — | — |
+| 2. Módulo | Se prende por organización | 🟡 | [modulos-habilitados](../rules/modulos-habilitados.md) | — | — |
+| 2. Módulo | Podría separarse como servicio | 🟡 | [capas-y-flujo](../rules/capas-y-flujo.md) | — | — |
+| 3. Datos y seguridad | De quién es cada dato | 🔴 | [multitenancy](../rules/multitenancy.md) | — | — |
+| 3. Datos y seguridad | Permisos | 🔴 | [permisos](../rules/permisos.md) | — | Organizaciones, permisos y datos personales |
+| 3. Datos y seguridad | Base y migración, con dos versiones a la vez | 🔴 | [persistencia-ef](../rules/persistencia-ef.md) | — | Base de datos y migraciones |
+| 3. Datos y seguridad | Datos personales, exportar, baja de la cuenta y fin de la membresía | 🔴 | [datos-personales](../rules/datos-personales.md) | baja-de-cuenta, fin-de-membresia | — |
+| 3. Datos y seguridad | Auditoría | 🔴 | [auditoria](../rules/auditoria.md) | auditoria | — |
+| 4. Reglas del negocio | Validaciones y errores | 🔴 | [validacion](../rules/validacion.md) [result-y-errores](../rules/result-y-errores.md) [guardado](../rules/guardado.md) [textos-libres](../rules/textos-libres.md) | — | Guardado, errores y validación |
+| 4. Reglas del negocio | Dos personas a la vez y no repetir | 🔴 | [concurrencia](../rules/concurrencia.md) [idempotencia](../rules/idempotencia.md) | no-repetir | — |
+| 4. Reglas del negocio | Fechas, montos, monedas, teléfonos e identificación fiscal | 🟡 | [fechas-y-zonas](../rules/fechas-y-zonas.md) [numeros-y-moneda](../rules/numeros-y-moneda.md) [telefonos](../rules/telefonos.md) [identificacion-fiscal](../rules/identificacion-fiscal.md) [datos-de-referencia](../rules/datos-de-referencia.md) | — | Fechas, montos, teléfonos y formatos |
+| 4. Reglas del negocio | Límites que se cambian en pantalla | 🟡 | [validacion](../rules/validacion.md) | — | — |
+| 5. Pantallas | Diseño aprobado | 🔴 | [documentacion](../rules/documentacion.md) | — | Pantallas y diseño |
+| 5. Pantallas | Textos y traducciones | 🔴 | [textos-y-traducciones](../rules/textos-y-traducciones.md) | — | Textos y traducciones |
+| 5. Pantallas | Paginado, búsqueda y filtros | 🔴 | [paginado-y-busqueda](../rules/paginado-y-busqueda.md) | — | Paginado y volumen |
+| 5. Pantallas | Celular y accesibilidad | 🔴 | [tests](../rules/tests.md) | — | — |
+| 5. Pantallas | Marca | 🟡 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | — | — |
+| 5. Pantallas | Inicio | 🟡 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | inicio | — |
+| 5. Pantallas | Ver cambios sin recargar | 🟡 | [concurrencia](../rules/concurrencia.md) | en-vivo | — |
+| 6. Avisos | Campana y «Para resolver» | 🔴 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | resolver | Integrarse con lo común |
+| 6. Avisos | Correo | 🟡 | [emails](../rules/emails.md) | — | — |
+| 6. Avisos | WhatsApp | 🟡 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | whatsapp | — |
+| 6. Avisos | Recordatorios y demoras | 🟡 | [trabajos-de-fondo](../rules/trabajos-de-fondo.md) | — | — |
+| 7. IA | Preguntar | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | preguntar | Asistente, WhatsApp y MCP |
+| 7. IA | Pedir que lo haga | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | hacer | — |
+| 7. IA | Ícono en la pantalla | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | icono | — |
+| 7. IA | Ayuda | 🔴 | [documentacion](../rules/documentacion.md) | ayuda | — |
+| 7. IA | MCP | 🔴 | [api-http](../rules/api-http.md) [permisos](../rules/permisos.md) | — | — |
+| 7. IA | Por WhatsApp | 🟡 | [permisos](../rules/permisos.md) | — | — |
+| 7. IA | Reportes | 🟡 | [paginado-y-busqueda](../rules/paginado-y-busqueda.md) | reportes | — |
+| 8. Por detrás | RabbitMQ | 🟡 | [rabbitmq](../rules/rabbitmq.md) | trabajos | Trabajos de fondo, caché y cuotas |
+| 8. Por detrás | Hangfire | 🟡 | [trabajos-de-fondo](../rules/trabajos-de-fondo.md) | — | — |
+| 8. Por detrás | Caché en Redis | 🟡 | [cache](../rules/cache.md) | — | — |
+| 8. Por detrás | Cuotas | 🟡 | [cuotas](../rules/cuotas.md) | — | — |
+| 8. Por detrás | Archivos | 🟡 | [archivos](../rules/archivos.md) | archivos | — |
+| 8. Por detrás | Formularios | 🟡 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | formularios | — |
+| 8. Por detrás | Paneles de Plataforma, si hay trabajos | 🔴 | [trabajos-de-fondo](../rules/trabajos-de-fondo.md) | paneles | — |
+| 8. Por detrás | Registros | 🔴 | [logs](../rules/logs.md) | — | Registros |
+| 8. Por detrás | Volumen y varias copias | 🔴 | [rendimiento](../rules/rendimiento.md) | — | — |
+| 9. Código | Capas | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | — | Arquitectura limpia y capas |
+| 9. Código | SOLID y responsabilidades | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | — | SOLID, clean code y responsabilidades |
+| 9. Código | Patrones y piezas que ya existen | 🔴 | [duplicacion](../rules/duplicacion.md) | — | Patrones y helpers |
+| 9. Código | Inyección de dependencias | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | — | — |
+| 9. Código | Librería antes que código propio | 🟡 | [duplicacion](../rules/duplicacion.md) | — | — |
+| 10. Cierre | Pruebas que pueden fallar | 🔴 | [tests](../rules/tests.md) | — | Pruebas |
+| 10. Cierre | Manual y documentación | 🔴 | [documentacion](../rules/documentacion.md) | — | Documentación · Carpetas con su AGENTS.md y su CLAUDE.md · Resumen en cada archivo |
+| 10. Cierre | Qué se le muestra a Ezequiel | 🔴 | [tests](../rules/tests.md) | — | — |
 
 ## Qué verificar al arrancar ✓
 
