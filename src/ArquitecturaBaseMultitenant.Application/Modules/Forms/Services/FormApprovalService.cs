@@ -41,7 +41,7 @@ internal sealed class FormApprovalService(IFormRecordRepository records, IFormAp
                 var heldRoles = await roles.ApprovalRolesAsync(userId, token);
                 if (heldRoles is null) return Forbidden;
                 if (!heldRoles.Contains(task.RoleId)) return FormApprovalErrors.RoleRequired;
-                if (task.Excludes(userId, record))
+                if (await roles.ExcludesAsync(task, record, userId, token))
                     return FormApprovalErrors.OwnRecord;
                 if (task.State != FormApprovalState.Open || record.State != FormRecordState.PendingApproval)
                     return FormApprovalErrors.AlreadyDecided;

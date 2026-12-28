@@ -29,22 +29,22 @@ internal sealed partial class FormRecordReader
         context.Database.SqlQuery<HistoryRevision>($"""
             WITH RECURSIVE history AS (
                 SELECT r."Id", r."CorrectedAtUtc", r."CorrectedByUserId", r."CorrectionReason", r."CorrectionOfRecordId",
-                    r."SourceKey", 0 AS "Depth"
+                    r."SourceKey", r."Number", 0 AS "Depth"
                 FROM tenant."FormRecords" AS r
                 WHERE r."TenantId" = {tenantId} AND r."DefinitionId" = {definitionId} AND r."Id" = {headId}
                     AND ({ownerId}::uuid IS NULL OR r."RespondentUserId" = {ownerId})
                 UNION ALL
                 SELECT r."Id", r."CorrectedAtUtc", r."CorrectedByUserId", r."CorrectionReason", r."CorrectionOfRecordId",
-                    r."SourceKey", history."Depth" + 1
+                    r."SourceKey", r."Number", history."Depth" + 1
                 FROM history JOIN tenant."FormRecords" AS r ON r."Id" = history."CorrectionOfRecordId"
-                WHERE r."TenantId" = {tenantId} AND r."DefinitionId" = {definitionId}
+                WHERE r."TenantId" = {tenantId} AND r."DefinitionId" = {definitionId} AND r."Number" = history."Number"
                     AND ({ownerId}::uuid IS NULL OR r."RespondentUserId" = {ownerId})
             )
             SELECT * FROM history
             """);
 
     private sealed record HistoryRevision(Guid Id, DateTime? CorrectedAtUtc, Guid? CorrectedByUserId, string? CorrectionReason,
-        Guid? CorrectionOfRecordId, string SourceKey, int Depth)
+        Guid? CorrectionOfRecordId, string SourceKey, int Number, int Depth)
     {
         public override string ToString() => nameof(HistoryRevision);
     }
