@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -19,6 +20,17 @@ internal static class LegalRegistration
         services.AddScoped<ILegalAcceptanceService, LegalAcceptanceService>();
         services.AddScoped<LegalAcceptanceGuard>();
         services.AddScoped<LegalAcceptanceWriter>();
+        services.AddScoped<IDataExportService, DataExportService>();
+        services.AddScoped<IDataExportProcessingService, DataExportProcessingService>();
+        services.AddScoped<IDataExportPreparationService, DataExportPreparationService>();
+        services.AddScoped<DataExportWriter>();
+        services.AddScoped<DataExportNotifier>();
+        services.AddScoped<IEmailDispatchPolicy, DataExportDeliveryPolicy>();
+        services.AddScoped<DataExportFileUseContributor>();
+        services.AddScoped<IFileUseContributor>(provider => provider.GetRequiredService<DataExportFileUseContributor>());
+        services.AddScoped<IAccountDeletionParticipant, DataExportDeletionParticipant>();
+        services.AddScoped<IQueuedMessageConsumer<PrepareDataExport>>(provider => provider.GetRequiredService<IDataExportProcessingService>());
+        services.AddScoped<IQueuedMessageConsumer<ExpireDataExport>>(provider => provider.GetRequiredService<IDataExportProcessingService>());
         services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         services.AddScoped<AccountDeletionRequester>();
         services.AddScoped<AccountDeletionScheduler>();

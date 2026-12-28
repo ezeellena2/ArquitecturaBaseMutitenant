@@ -364,7 +364,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantEx
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantFailedStatus.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantFeedbackRequest.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantFileResponse.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantHelpArticleResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantInteractionsQuickDataResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantInvitationRowResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantInvitationsQuickDataResponse.cs
@@ -913,7 +912,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/PersonalWh
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/PersonalWhatsAppLinkCodeIssuer.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/PersonalWhatsAppMembershipResolver.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/ProposeAuthoringConversationAction.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAccountNoticeChannel.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionDraftPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionFields.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppAgentActionRowsPolicy.cs
@@ -1111,8 +1109,6 @@ src/ArquitecturaBaseMultitenant.Domain/Authorization/RoleErrors.cs
 src/ArquitecturaBaseMultitenant.Domain/Common/ConversationAgentContractLimits.cs
 src/ArquitecturaBaseMultitenant.Domain/Common/ConversationAgentErrors.cs
 src/ArquitecturaBaseMultitenant.Domain/Common/ConversationTopic.cs
-src/ArquitecturaBaseMultitenant.Domain/Common/FileNamePolicy.cs
-src/ArquitecturaBaseMultitenant.Domain/Common/FileSignaturePolicy.cs
 src/ArquitecturaBaseMultitenant.Domain/Common/RequestErrors.cs
 src/ArquitecturaBaseMultitenant.Domain/Features/TenantFeatureSourceExtensions.cs
 src/ArquitecturaBaseMultitenant.Domain/Files/PlatformStoredFile.cs
@@ -1428,7 +1424,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/ConversationT
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/NotificationReadReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/PublicPageReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/StoredFileCleanupReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/StoredFileReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/TenantProvisioningReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/TenantSlugAvailabilityReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/CompanyMembershipRepository.cs

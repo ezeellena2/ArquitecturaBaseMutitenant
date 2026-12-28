@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities
 /// tiene y de los módulos prendidos, en su idioma, cada uno vuelto a autorizar antes de devolverlo.
 /// </summary>
 internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpArticleReader help, IProfileService profiles,
-    AssistantHelpAvailabilityPolicy availability, ICultureCatalog cultures) : IReadCapabilitySource
+    AssistantHelpAvailabilityPolicy availability, ICultureCatalog cultures, ICapabilityCaller caller) : IReadCapabilitySource
 {
     internal const string Help = "help_article";
 
@@ -48,19 +48,22 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         var modules = new List<string>();
         foreach (var key in help.Catalog.SelectMany(article => article.RequiredModules).Distinct(StringComparer.Ordinal))
             if (await availability.IsAvailableAsync(key, cancellationToken)) modules.Add(key);
-        var routes = help.Catalog.Where(article => article.IsVisibleTo(me.Access, granted, modules))
+        var routes = help.Catalog.Where(article => article.IsVisibleTo(me.Access, granted, modules, caller.Channel))
             .Select(article => article.RouteKey).Distinct(StringComparer.Ordinal).ToArray();
         var language = (await new CultureProfiles(cultures).LoadAsync(me.Culture, cancellationToken)).Entry.LanguageCode;
         var articles = await help.SearchAsync(new HelpArticleRequest(arguments.Text("topicKey"), arguments.Text("search")),
-            new HelpArticleContext(me.Access, language, routes, granted, modules), cancellationToken);
+            new HelpArticleContext(me.Access, language, routes, granted, modules) { Channel = caller.Channel }, cancellationToken);
         var authorized = new List<AssistantHelpArticleResponse>();
         var requirements = new List<AssistantReadRequirement>();
         foreach (var article in articles)
         {
             var metadata = help.Catalog.SingleOrDefault(row => row.TopicKey == article.TopicKey && row.RouteKey == article.RouteKey);
-            if (metadata is null || !metadata.Accesses.Contains(me.Access)
+            if (metadata is null || !metadata.IsVisibleTo(me.Access, granted, modules, caller.Channel)
                 || !await IsStillAllowedAsync(me.Access, metadata, cancellationToken)) continue;
-            authorized.Add(new AssistantHelpArticleResponse(article.TopicKey, article.Title, article.Text));
+            authorized.Add(new AssistantHelpArticleResponse(article.TopicKey, article.Title, article.Text)
+            {
+                Screen = metadata.OpenScreen ? metadata.RouteKey : null,
+            });
             // Una búsqueda puede devolver varios temas. Cada uno conserva sus propias alternativas hasta la entrega.
             if (metadata.Permission is not null || metadata.AnyOfPermissions.Count > 0 || metadata.Module is not null)
                 requirements.Add(new(metadata.Permission is { } permission ? [permission] : [],

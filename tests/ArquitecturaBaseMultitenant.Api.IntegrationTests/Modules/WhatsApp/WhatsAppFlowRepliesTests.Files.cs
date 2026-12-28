@@ -232,6 +232,9 @@ public sealed partial class WhatsAppFlowRepliesTests
 
     private sealed class FlowIntakeFake : IFileIntake
     {
+        public Task<VerifiedFile> StoreDataExportAsync(Func<Utf8JsonWriter, CancellationToken, Task> write, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public List<VerifiedFile> Staged { get; } = [];
         public List<VerifiedFile> Discarded { get; } = [];
 

@@ -151,7 +151,7 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        return new HelpArticleContext(Access.Business, ResolveLanguage(language), routes, business.Assigned, modules) { Credential = business };
+        return new HelpArticleContext(Access.Business, ResolveLanguage(language), routes, business.Assigned, modules) { Credential = business, Channel = CapabilityChannel.Mcp };
     }
 
     private static string ResolveLanguage(string? requested)

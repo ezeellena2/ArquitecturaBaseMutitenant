@@ -34,11 +34,8 @@ internal sealed class WhatsAppConversationLinkReader(ApplicationDbContext contex
             ? row : row with { LastMessagePreview = null, LastFormName = null };
 
     private Task<Dictionary<Guid, DateTime>> CutoffsAsync(Guid[] ids, CancellationToken ct) =>
-        context.Database.SqlQuery<LinkCutoff>($"""
-            SELECT "LinkId", "CutoffUtc" FROM engagement.whatsapp_link_cutoffs({ids}, {clock.GetUtcNow().UtcDateTime})
-            """).ToDictionaryAsync(row => row.LinkId, row => row.CutoffUtc, ct);
-
-    private sealed record LinkCutoff(Guid LinkId, DateTime CutoffUtc);
+        WhatsAppLinkCutoff.Query(context, ids, clock.GetUtcNow().UtcDateTime)
+            .ToDictionaryAsync(row => row.LinkId, row => row.CutoffUtc, ct);
 
     public async Task<PagedResult<WhatsAppChatMessageResponse>> ListMessagesAsync(Guid linkId, PagedRequest request, CancellationToken ct)
     {

@@ -36,4 +36,5 @@
   <data name="DownloadFileName" xml:space="preserve"><value>archivo</value></data>
   <data name="TimeZone.CountryTime" xml:space="preserve"><value>hora de {country}</value></data>
   <data name="MonthRange.Sentence" xml:space="preserve"><value>del {0} al {1}</value></data>
+  <data name="DataExportOrganizationNotice" xml:space="preserve"><value>Pedile a esta organización los demás datos que compartiste con ella.</value></data>
 </root>

@@ -1,6 +1,6 @@
 # Atención manual de solicitudes de datos personales
 
-En el lanzamiento de [E10](../plans/despliegue/10-despliegue/plan.md#archivos-y-privacidad), cada persona va a pedir sus datos desde [Mi cuenta](../plans/despliegue/10-despliegue/exportar-mis-datos.md) (pendiente). Soporte recibe el pedido y coordina la respuesta de quien no puede entrar. Este procedimiento no concede permisos ni habilita a un operador a actuar como la persona.
+En el lanzamiento de [E10](../plans/despliegue/10-despliegue/plan.md#archivos-y-privacidad), cada persona pide sus datos desde [Mi cuenta](../manual/identidad/mi-cuenta.mdx#exportar-mis-datos). Soporte recibe el pedido y coordina la respuesta de quien no puede entrar. Este procedimiento no concede permisos ni habilita a un operador a actuar como la persona.
 
 ## Antes de abrir el servicio
 

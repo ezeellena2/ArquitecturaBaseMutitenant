@@ -66,7 +66,7 @@ internal sealed class AssistantScreenContextResolver(
             return context.Record is not null ? Unavailable(culture) : null;
 
         var screenName = AssistantScreenCatalog.DisplayName(entry, culture);
-        var helpTitles = await ResolveHelpTitlesAsync(entry.Screen, actor.Access, culture, ct);
+        var helpTitles = await ResolveHelpTitlesAsync(entry.Screen, actor.Access, actor.Channel, culture, ct);
 
         if (context.Record is not { } record
             || entry.Screen.Record is not { } spec
@@ -139,7 +139,8 @@ internal sealed class AssistantScreenContextResolver(
     /// <summary>Lo que va sin ningún registro leído: no anota personas, ni enlace, ni permisos que volver a mirar.</summary>
     private static AssistantScreenContextResolution Unread(string payload) => new(payload, [], [], [], null, null);
 
-    internal async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen? screen, Access access, CultureInfo culture, CancellationToken ct)
+    internal async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen? screen, Access access, CapabilityChannel channel,
+        CultureInfo culture, CancellationToken ct)
     {
         if (screen is { HelpTopics.Count: 0 }) return [];
         var candidates = help.Catalog
@@ -160,7 +161,7 @@ internal sealed class AssistantScreenContextResolver(
         var titles = new List<string>(candidates.Length);
         foreach (var article in candidates)
         {
-            if (!article.IsVisibleTo(access, granted, modules)) continue;
+            if (!article.IsVisibleTo(access, granted, modules, channel)) continue;
             if (article.Titles.TryGetValue(lang, out var title) || article.Titles.TryGetValue("es", out title))
             {
                 if (!string.IsNullOrWhiteSpace(title) && !titles.Contains(title, StringComparer.Ordinal))
@@ -171,13 +172,13 @@ internal sealed class AssistantScreenContextResolver(
         return titles;
     }
 
-    internal AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments)
+    internal AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments, string? helpScreen = null)
     {
         if (actors.Actor?.Access is not { } currentAccess) return null;
-        var screenKey = capability.Screen?.ForAccess(currentAccess);
+        var screenKey = helpScreen ?? capability.Screen?.ForAccess(currentAccess);
         if (string.IsNullOrWhiteSpace(screenKey)) return null;
         var entry = screens.FindByKey(currentAccess, screenKey);
-        if (entry is null) return null;
+        if (entry is null || (helpScreen is not null && entry.Screen.Record is not null)) return null;
         string? id = null;
         string? parentId = null;
         if (entry.Screen.Record is { } spec && arguments.ValueKind == JsonValueKind.Object)

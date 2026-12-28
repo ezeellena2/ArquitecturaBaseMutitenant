@@ -6,7 +6,8 @@
       "route": "/cuenta",
       "permissions": [],
       "helpTopics": [
-        "business.account"
+        "business.account",
+        "business.dataExport"
       ],
       "texts": {
         "es": {
@@ -1771,7 +1772,8 @@
       "permissions": [],
       "helpTopics": [
         "personal.account",
-        "identity.signin"
+        "identity.signin",
+        "personal.dataExport"
       ],
       "texts": {
         "es": {

@@ -36,6 +36,10 @@ internal sealed class FakeMessageQuotaRepository : IMessageQuotaRepository
 /// <summary>Una clave legible por alcance y valor: los tests ven qué contador sumó.</summary>
 internal sealed class FakePrivacyKeyHasher : IPrivacyKeyHasher
 {
+    public string ForDataExportRecipient(Guid userId, Guid methodId, string destination) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"export:{userId:D}:{methodId:D}:{destination}")));
+
     public string ForRequestAddress(string? ipAddress) => ForAddress(ipAddress);
 
     public string ForWhatsAppCodeAddress(string? ipAddress, string phoneNumberId, DateOnly dayUtc) =>

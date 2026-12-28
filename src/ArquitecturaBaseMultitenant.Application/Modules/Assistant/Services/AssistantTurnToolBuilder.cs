@@ -39,9 +39,9 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
             foreach (var tool in await catalog.ListAsync(ct))
             {
                 var description = tool.Description(culture);
-                if (tool.Key == HelpArticleReadSource.Help && actors.Actor?.Access is { } access)
+                if (tool.Key == HelpArticleReadSource.Help && actors.Actor is { } actor)
                 {
-                    var titles = await context.ResolveHelpTitlesAsync(null, access, culture, ct);
+                    var titles = await context.ResolveHelpTitlesAsync(null, actor.Access, actor.Channel, culture, ct);
                     if (titles.Count > 0) description += "\n" + string.Join(" · ", titles);
                 }
                 tools.Add(AIFunctionFactory.CreateDeclaration(tool.Key, description, tool.Schema(culture)));
@@ -204,7 +204,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
                 && data.Error.Code != Domain.Tenancy.CompanyErrors.NotFoundCode
                 ? Execution(new AssistantToolRejectionData(data.Error.Code) { Errors = (data.Error as ValidationError)?.Errors })
                 : data.Error;
-        var source = context.ResolveSource(tool.Capability, arguments);
+        var helpScreen = data.Value is AssistantHelpToolData { Articles: [{ Screen: { } screen }] } ? screen : null;
+        var source = context.ResolveSource(tool.Capability, arguments, helpScreen);
         return Execution(data.Value, source, $"{tool.Capability.Key}@{tool.Capability.Version}");
     }
 

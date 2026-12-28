@@ -78,6 +78,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<LoginMethod> LoginMethods => Set<LoginMethod>();
     public DbSet<LoginCode> LoginCodes => Set<LoginCode>();
+    public DbSet<DataExport> DataExports => Set<DataExport>();
     public DbSet<AccountDeletionCancelTicket> AccountDeletionCancelTickets => Set<AccountDeletionCancelTicket>();
     public DbSet<ConsumerDataRetention> ConsumerDataRetentions => Set<ConsumerDataRetention>();
     public DbSet<LoginAudit> LoginAudits => Set<LoginAudit>();

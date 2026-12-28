@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -89,7 +90,8 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
 
     private sealed record ManifestArticle(string TopicKey, string RouteKey, IReadOnlyList<Access> Accesses, string? Permission,
         string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files, Dictionary<string, string[]> Keywords,
-        IReadOnlyList<string>? AnyOfPermissions = null, bool ForIntegrations = false, IReadOnlyList<string>? AlsoRequires = null)
+        IReadOnlyList<string>? AnyOfPermissions = null, bool ForIntegrations = false, IReadOnlyList<string>? AlsoRequires = null,
+        bool Personal = false, bool OpenScreen = false)
     {
         internal Dictionary<string, IndexedArticle> Documents { get; } = Files.ToDictionary(pair => pair.Key,
             pair => IndexedArticle.Read(TopicKey, RouteKey, Titles[pair.Key], Keywords[pair.Key], pair.Value), StringComparer.Ordinal);
@@ -100,6 +102,8 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
             ForIntegrations = ForIntegrations,
             AlsoRequires = AlsoRequires ?? [],
             Titles = Titles,
+            Exposure = Personal ? CapabilityExposure.Person : CapabilityExposure.Organization,
+            OpenScreen = OpenScreen,
         };
     }
 }

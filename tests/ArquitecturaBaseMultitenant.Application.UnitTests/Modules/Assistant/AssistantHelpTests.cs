@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -18,6 +19,34 @@ public sealed class AssistantHelpTests
         services.AddSingleton<ICultureCatalog>(cultures ?? new JsonReferenceDataCatalog());
         ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantModule.AddAssistantModule(services);
         return services.BuildServiceProvider();
+    }
+
+    [Theory]
+    [InlineData("es", "Exportar mis datos", "correo verificado", "Privacidad")]
+    [InlineData("en", "Export my data", "verified email", "Privacy")]
+    public async Task Export_help_is_searchable_from_both_account_screens_but_not_platform(
+        string language, string search, string requirement, string section)
+    {
+        using var provider = Provider();
+        var reader = provider.GetRequiredService<IHelpArticleReader>();
+        var context = new HelpArticleContext(Access.Consumer, language, ["personal.account", "business.account"], [], []);
+        var query = new HelpArticleRequest(null, search);
+        foreach (var access in new[] { Access.Consumer, Access.Business })
+        {
+            var article = Assert.Single(await reader.SearchAsync(query, context with { Access = access }, Ct));
+            Assert.Equal(access == Access.Consumer ? "personal.account" : "business.account", article.RouteKey);
+            var topic = Assert.Single(reader.Catalog, entry => entry.TopicKey == article.TopicKey);
+            Assert.True(topic.OpenScreen);
+            var request = new HelpArticleRequest(article.TopicKey, null);
+            Assert.Empty(await reader.SearchAsync(request, context with { Access = access, Channel = CapabilityChannel.Mcp }, Ct));
+            var linked = await reader.SearchAsync(request, context with { Access = access, Channel = CapabilityChannel.WhatsApp }, Ct);
+            if (access == Access.Business) Assert.Equal(article, Assert.Single(linked));
+            else Assert.Empty(linked);
+            Assert.Contains(requirement, article.Text, StringComparison.Ordinal);
+            Assert.Contains(section, article.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("dataExport=", article.Text, StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.Empty(await reader.SearchAsync(query, context with { Access = Access.Platform }, Ct));
     }
 
     [Theory]

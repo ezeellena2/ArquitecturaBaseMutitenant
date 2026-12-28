@@ -56,5 +56,69 @@
         "personal"
       ]
     }
+  },
+  {
+    "topicKey": "personal.dataExport",
+    "routeKey": "personal.account",
+    "accesses": [
+      "Consumer"
+    ],
+    "permission": null,
+    "module": null,
+    "personal": true,
+    "openScreen": true,
+    "titles": {
+      "es": "Exportar mis datos",
+      "en": "Export my data"
+    },
+    "files": {
+      "es": "personal/data-export.es.md",
+      "en": "personal/data-export.en.md"
+    },
+    "keywords": {
+      "es": [
+        "exportar mis datos",
+        "copia de datos personales",
+        "privacidad",
+        "export"
+      ],
+      "en": [
+        "export my data",
+        "personal data copy",
+        "privacy"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.dataExport",
+    "routeKey": "business.account",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "module": null,
+    "personal": true,
+    "openScreen": true,
+    "titles": {
+      "es": "Exportar mis datos",
+      "en": "Export my data"
+    },
+    "files": {
+      "es": "personal/data-export.es.md",
+      "en": "personal/data-export.en.md"
+    },
+    "keywords": {
+      "es": [
+        "exportar mis datos",
+        "copia de datos personales",
+        "privacidad",
+        "export"
+      ],
+      "en": [
+        "export my data",
+        "personal data copy",
+        "privacy"
+      ]
+    }
   }
 ]

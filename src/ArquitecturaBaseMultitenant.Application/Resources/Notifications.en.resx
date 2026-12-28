@@ -14,6 +14,11 @@
   <data name="Action.MyAccount" xml:space="preserve"><value>Go to My Account</value></data>
   <data name="Action.Login" xml:space="preserve"><value>Sign in</value></data>
   <data name="Notice.NotMe" xml:space="preserve"><value>If this wasn't you, sign in and review your sign-in methods. If you can't sign in, use “Recover your account”.</value></data>
+  <data name="DataExportReady.Subject" xml:space="preserve"><value>Your data is ready</value></data>
+  <data name="DataExportReady.Title" xml:space="preserve"><value>You can now download your data</value></data>
+  <data name="DataExportReady.Body" xml:space="preserve"><value>{0} To download the copy you requested from {1}, sign in with the same account.</value></data>
+  <data name="DataExportReady.Expiry" xml:space="preserve"><value>You can use the link more than once. It expires on {0}.</value></data>
+  <data name="DataExportReady.Action" xml:space="preserve"><value>Download my data</value></data>
   <data name="ReviewLoginMethods.Subject" xml:space="preserve"><value>Review your sign-in methods</value></data>
   <data name="ReviewLoginMethods.Title" xml:space="preserve"><value>Review your sign-in methods</value></data>
   <data name="ReviewLoginMethods.Body" xml:space="preserve"><value>{0} You are no longer a member of {1}. Your {2} account is still active.</value></data>

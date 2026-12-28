@@ -93,7 +93,7 @@ public static class DependencyInjection
         services.AddPersistence(configuration);
         services.AddFeatures(configuration);
         services.AddIdentityServices(configuration, environment);
-        services.AddScoped<IAccountDeletionParticipant, LegalAcceptanceDeletionParticipant>();
+        AddLegalDataServices(services);
         services.AddScoped<IAccountDeletionParticipant, OutboxDeletionParticipant>();
         services.AddScoped<EngagementCopyDeletion>();
         services.AddScoped<IConsumerCopyDeletion>(provider => provider.GetRequiredService<EngagementCopyDeletion>());
@@ -151,9 +151,16 @@ public static class DependencyInjection
         return services;
     }
 
+    private static void AddLegalDataServices(IServiceCollection services)
+    {
+        services.AddScoped<IAccountDataExportSource, AccountDataExportSource>();
+        services.AddScoped<IAccountDeletionParticipant, LegalAcceptanceDeletionParticipant>();
+    }
+
     // Lo que cada copia retoma al arrancar. Un módulo suma el suyo.
     private static void AddStartupRecovery(IServiceCollection services)
     {
+        services.AddScoped<IBackgroundSafetyNetParticipant, DataExportSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, AccountDeletionSafetyNetParticipant>();
         services.AddScoped<IBackgroundSafetyNetParticipant, InvitationExpirySafetyNetParticipant>();

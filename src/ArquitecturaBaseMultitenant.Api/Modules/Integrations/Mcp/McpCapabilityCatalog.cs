@@ -38,7 +38,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
         .Where(entry => entry.Definition.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)
             && writers.Any(writer => writer.SaveRoutes.Contains(entry.Definition.SaveRoute, StringComparer.Ordinal)));
 
-    private bool HasHelp => help.Catalog.Any(article => article.ForIntegrations && article.Accesses.Contains(Access.Business));
+    private bool HasHelp => help.Catalog.Any(article => article.ForIntegrations && article.Exposure.Allows(CapabilityChannel.Mcp, Access.Business) && article.Accesses.Contains(Access.Business));
 
     public async Task<IReadOnlyList<IntegrationToolResponse>> DescribeAsync(IntegrationCapabilityCaller.Discovery? discovery,
         bool selected, CancellationToken cancellationToken)

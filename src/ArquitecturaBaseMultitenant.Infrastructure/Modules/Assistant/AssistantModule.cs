@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Infrastructure.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -35,7 +36,7 @@ public static class AssistantModule
 
     public static IServiceCollection AddAssistantModule(this IServiceCollection services)
     {
-        services.AddSingleton<IPersistenceModelContributor, AssistantModelContributor>();
+        AddModelAndDataExport(services);
         AddSettingsReaders(services);
         services.AddScoped<IAssistantTurnRepository, AssistantTurnRepository>();
         services.AddScoped<AssistantTurnStore, TenantAssistantTurnStore>();
@@ -103,6 +104,12 @@ public static class AssistantModule
             Help.RepositoryHelpArticleReader>();
         services.AddScoped<IModuleDataSeedContributor, AssistantReferenceDataSeed>();
         return services;
+    }
+
+    private static void AddModelAndDataExport(IServiceCollection services)
+    {
+        services.AddSingleton<IPersistenceModelContributor, AssistantModelContributor>();
+        services.AddScoped<IAccountDataExportSource, AssistantDataExportSource>();
     }
 
     private static void AddBudgetNotices(IServiceCollection services)

@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -28,7 +30,7 @@ public static class WhatsAppInfrastructureModule
 {
     public static IServiceCollection AddWhatsAppModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IPersistenceModelContributor, WhatsAppModelContributor>();
+        AddModelAndDataExport(services);
         services.AddSingleton<IWhatsAppSignatureValidator, Webhook.WhatsAppSignatureValidator>();
         services.AddScoped<IWhatsAppWebhookReader, Webhook.WhatsAppWebhookReader>();
         services.AddSingleton<IWhatsAppWebhookReplay, Webhook.WhatsAppWebhookReplay>();
@@ -180,6 +182,13 @@ public static class WhatsAppInfrastructureModule
         services.AddHealthChecks().AddCheck<WhatsAppHealthCheck>("whatsapp");
         if (configured && !webhook) services.AddHostedService<WhatsAppWebhookOffNotice>();
         return services;
+    }
+
+    private static void AddModelAndDataExport(IServiceCollection services)
+    {
+        services.AddSingleton<IPersistenceModelContributor, WhatsAppModelContributor>();
+        services.AddScoped<IAccountDataExportSource, WhatsAppDataExportSource>();
+        services.AddScoped<IExportOrganizationSource, WhatsAppDataExportSource>();
     }
 
     // Las colas y los turnos por organización del bot, las descargas, las transcripciones y los avisos copiados (KAN-706).

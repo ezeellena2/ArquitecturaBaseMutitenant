@@ -45,6 +45,14 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             "identity.process-account-deletion",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             requiresKeyRing: false, executionTimeout: TimeSpan.FromMinutes(5)),
+        ExpectedQueuedMessage.For<PrepareDataExport>(
+            "identity.prepare-data-export",
+            [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)],
+            queue: "files", executionTimeout: TimeSpan.FromMinutes(5)),
+        ExpectedQueuedMessage.For<ExpireDataExport>(
+            "identity.expire-data-export",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: false),
         ExpectedQueuedMessage.For<CheckInvitationExpiries>(
             "invitations.check-expiries",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),

@@ -79,6 +79,7 @@ public sealed class CapabilityCoverageTests
             .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes())
             .Append("POST api/organization/modules/{key}/requests")
             .Append("DELETE api/organization/modules/requests/{id}")
+            .Append("POST api/me/data-export")
             .Append("DELETE api/organization/forms/catalogs/{id}/deletion")
             .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions));

@@ -13,8 +13,8 @@ internal sealed class ProfileScreenSource : IAssistantScreenSource
 
     public IReadOnlyList<AssistantScreen> Screens { get; } =
     [
-        new("personal.account", Access.Consumer, "/cuenta") { HelpTopics = ["personal.account", "identity.signin"] },
-        new("business.account", Access.Business, "/cuenta") { HelpTopics = ["business.account"] },
+        new("personal.account", Access.Consumer, "/cuenta") { HelpTopics = ["personal.account", "identity.signin", "personal.dataExport"] },
+        new("business.account", Access.Business, "/cuenta") { HelpTopics = ["business.account", "business.dataExport"] },
         new("platform.account", Access.Platform, "/cuenta") { HelpTopics = ["platform.account"] },
         new("personal.more", Access.Consumer, "/mas") { HelpTopics = ["identity.more"] },
         new("business.more", Access.Business, "/mas") { HelpTopics = ["identity.more"] },

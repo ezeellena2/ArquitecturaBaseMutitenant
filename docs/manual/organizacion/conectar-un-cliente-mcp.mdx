@@ -233,6 +233,10 @@ Antes de modificar un asistente de WhatsApp, consultá su ficha con `assistantId
 | Una lista o un reporte vuelven vacíos | La integración ve solo las empresas de sus roles. | Revisá en la integración qué empresas y roles tiene. |
 | Un cambio da conflicto | Alguien cambió lo mismo antes: la versión que mandó el agente ya no es la vigente. | Que el agente vuelva a leer el dato y repita el cambio con la versión nueva. |
 
+## La copia de datos personales
+
+Las credenciales de una integración de la organización no dan acceso a la copia personal de ningún miembro. Incluso quien creó la integración tiene que entrar por su cuenta a [Mi cuenta](/manual/identidad/mi-cuenta) › **Privacidad** para pedir su propia copia.
+
 ## Para probar
 
 Con una credencial de prueba, buscá un catálogo y usá su identificador para consultar las opciones. Volvé a leerlo después de un cambio y comprobá que el programa detecte el conflicto si intenta editarlo con la versión anterior.
@@ -252,6 +256,8 @@ Elegí una credencial de lectura. Compará las herramientas disponibles con las 
 Con una credencial que solo pueda consultar auditoría, pedí los temas de ayuda. Deben aparecer Inicio y Auditoría. Pedí la guía de Mi cuenta por su nombre y comprobá que tampoco se pueda leer de esa forma.
 
 Creá una integración de prueba con un rol de solo lectura y conectala desde Claude Code. Pedí la lista de herramientas y comprobá que solo haya consultas y `submit_feedback_v1`. Sumale un rol que permita invitar y volvé a pedir la lista sin reconectar. Debe aparecer `users_invite_v1`. Rotá el secreto y comprobá que el cliente deje de conectar hasta que cargues el nuevo.
+
+Con una integración que pueda consultar usuarios, comprobá que puedas listar miembros y que entre las herramientas y los recursos disponibles no figure la exportación de datos personales. Intentá pedirla desde ese cliente y verificá que no se genere una copia.
 
 Con un rol que tenga **Diseñar formularios**, pedile al agente: «Ordená en una carpeta Compras los formularios que no tienen carpeta». Tiene que leerlos, crear la carpeta y ponerlos adentro; el resultado se ve en el menú y en la auditoría, a nombre de la integración. Sacale ese rol y pedile que la borre: la herramienta ya no está.
 

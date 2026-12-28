@@ -147,7 +147,7 @@ internal sealed class AssistantCapabilityCatalogBuilder(IEnumerable<IReadCapabil
             var title = article.Titles[language];
             yield return new("explain", article.TopicKey, 1, Text("Help"), DisplayFormatter.FormatResource(how, culture, title),
                 title, article.RequiredModules, article.Permission is null ? [] : [article.Permission], article.AnyOfPermissions,
-                CapabilityExposure.Organization, article.ForIntegrations);
+                article.Exposure, article.ForIntegrations);
         }
         foreach (var source in reads)
             foreach (var read in source.Capabilities)
