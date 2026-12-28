@@ -1,0 +1,16 @@
+POST api/organization/modules/{key}/requests	mcp	El pedido compromete a la organización y lo confirma una persona (ADR 0069, D7).
+DELETE api/organization/modules/requests/{id}	mcp	Cancelar un pedido exige confirmación de la persona en la aplicación (ADR 0069, D7).
+PUT api/platform/modules/{key}	mcp	Una credencial nunca autoriza un cambio de la oferta de Plataforma.
+PUT api/platform/modules/{key}	whatsapp	Ofrecer un módulo exige confirmar la identidad del operador en la web.
+GET api/platform/modules/requests/paged	mcp	La bandeja nombra a las personas que hicieron pedidos.
+GET api/platform/modules/requests/paged	whatsapp	Las consultas de Plataforma con nombres de personas quedan en la web.
+GET api/platform/modules/requests/filter-counts	mcp	Los filtros de la bandeja acompañan consultas sobre personas.
+GET api/platform/modules/requests/filter-counts	whatsapp	Los filtros de la bandeja acompañan consultas sobre personas.
+POST api/platform/modules/requests/{id}/approve	mcp	Una credencial no puede decidir un pedido en nombre de Plataforma.
+POST api/platform/modules/requests/{id}/approve	whatsapp	Aprobar exige la confirmación del operador en la web y segundo factor.
+POST api/platform/modules/requests/{id}/reject	mcp	Una credencial no puede decidir un pedido en nombre de Plataforma.
+POST api/platform/modules/requests/{id}/reject	whatsapp	Rechazar exige la confirmación del operador en la web y segundo factor.
+GET api/platform/tenants/{id}/features	mcp	La ficha se consulta solo en la web. Fuera de la web se limita al estado de la organización.
+GET api/platform/tenants/{id}/features	whatsapp	La ficha se consulta solo en la web. Fuera de la web se limita al estado de la organización.
+PUT api/platform/tenants/{id}/features/{featureKey}	mcp	Una credencial no cambia las habilitaciones de una organización.
+PUT api/platform/tenants/{id}/features/{featureKey}	whatsapp	Editar habilitaciones exige segundo factor y la pantalla de Plataforma.

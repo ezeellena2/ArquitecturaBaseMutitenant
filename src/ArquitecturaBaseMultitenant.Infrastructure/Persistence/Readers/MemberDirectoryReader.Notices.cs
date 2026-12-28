@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -8,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 
+/// <summary>Consulta en lote miembros activos, sus permisos de organización y contactos aptos para avisos.</summary>
 internal sealed partial class MemberDirectoryReader
 {
     public Task<MemberDocumentPreferencesRow?> FindDocumentPreferencesAsync(Guid userId, CancellationToken ct)
@@ -36,6 +38,27 @@ internal sealed partial class MemberDirectoryReader
             members = members.Where(member => holders.Contains(member.MemberId));
         }
         return await NoticeRecipients(members.OrderBy(row => row.UserId)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<MemberNoticeContactRow>> ListNoticeContactsAsync(string permission, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(permission);
+        var tenantId = tenantContext.RequiredTenantId;
+        var grants = from assignment in context.RoleAssignments.AsNoTracking()
+                     join role in context.Roles.AsNoTracking()
+                         on new { assignment.TenantId, RoleId = assignment.RoleId } equals new { role.TenantId, RoleId = role.Id }
+                     where assignment.TenantId == tenantId && assignment.CompanyId == null
+                         && role.Scope == RoleScope.Organization && role.Permissions.Contains(permission)
+                     select assignment.MemberId;
+        var contacts = from member in ActiveNoticeMembers(tenantId)
+                       join method in context.LoginMethods.AsNoTracking() on member.UserId equals method.UserId
+                       where grants.Contains(member.MemberId) && method.VerifiedAtUtc != null
+                           && (method.ManagedByTenantId == null || method.ManagedByTenantId == tenantId)
+                           && (method.Type == LoginMethodType.Email || method.Type == LoginMethodType.Google && method.ContactEmail != null)
+                       select new MemberNoticeContactRow(member.UserId, member.Name, member.Culture, method.Type,
+                           method.Type == LoginMethodType.Google ? method.ContactEmail!.Value : method.Value,
+                           method.IsPrimary, method.ManagedByTenantId, method.VerifiedAtUtc);
+        return await contacts.ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<MemberNoticeRow>> ListRoleNoticeRecipientsAsync(Guid roleId, Guid? afterUserId, int limit, CancellationToken ct)

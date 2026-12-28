@@ -67,7 +67,7 @@ internal sealed class PlatformTenantNotifier(IPlatformReader reader, IUserReposi
 
     private static bool CanReceive(LoginMethod method, Guid tenantId, HashSet<LoginMethodType> availableTypes)
     {
-        if (method.VerifiedAtUtc is null || (method.ManagedByTenantId is not null && method.ManagedByTenantId != tenantId)
+        if (!NoticeEmailPolicy.Available(tenantId, method.ManagedByTenantId, method.VerifiedAtUtc)
             || (method.Type == LoginMethodType.Google && method.ContactEmail is null)) return false;
         var type = method.Type == LoginMethodType.Google ? LoginMethodType.Email : method.Type;
         return availableTypes.Contains(type);

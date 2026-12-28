@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 
+/// <summary>Comprueba el destinatario y su permiso vigente antes de entregar una señal en vivo.</summary>
 internal sealed class LiveNoticeService(ILiveNoticeFeed feed, IEnumerable<ILiveNoticeTopicGuard> topicGuards,
     IPlatformPermissionService platformPermissions, TimeProvider clock, ILogger<LiveNoticeService> logger) : ILiveNoticeService
 {
@@ -38,10 +39,14 @@ internal sealed class LiveNoticeService(ILiveNoticeFeed feed, IEnumerable<ILiveN
             return address.Audience == LiveNoticeAudience.User;
         }
 
-        if (notice.Kind is LiveNoticeKind.PlatformOrganization or LiveNoticeKind.PlatformRecovery)
+        if (notice.Kind is LiveNoticeKind.PlatformOrganization or LiveNoticeKind.PlatformRecovery or LiveNoticeKind.PlatformModuleRequest)
         {
-            var permission = notice.Kind == LiveNoticeKind.PlatformOrganization
-                ? PlatformPermissions.Tenants.Read : PlatformPermissions.Recoveries.Manage;
+            var permission = notice.Kind switch
+            {
+                LiveNoticeKind.PlatformOrganization => PlatformPermissions.Tenants.Read,
+                LiveNoticeKind.PlatformModuleRequest => PlatformPermissions.Modules.Manage,
+                _ => PlatformPermissions.Recoveries.Manage,
+            };
             return address.Audience == LiveNoticeAudience.Platform
                 && await platformPermissions.HasPermissionAsync(userId, permission, ct);
         }

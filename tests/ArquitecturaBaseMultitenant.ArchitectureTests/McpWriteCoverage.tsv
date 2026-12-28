@@ -5,6 +5,7 @@ DELETE api/organization/assistant/conversations/{id}	Exclusión: ciclo de vida d
 DELETE api/organization/assistant/conversations/{id}/attachments/{attachmentid}	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
 DELETE api/organization/forms/catalogs/{id}/deletion	Exclusión: el borrado irreversible del catálogo requiere confirmación humana de la versión revisada y solo se habilita en Development (320).
 DELETE api/organization/forms/{id}	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+DELETE api/organization/modules/requests/{id}	ADR 0069 D7: cancelar un pedido requiere a la persona. MCP solo consulta módulos.
 DELETE api/organization/settings/domains/{domainid}	KAN-334: nivelación de Configuración, Dominios y Página pública.
 DELETE api/organization/whatsapp/numbers/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 DELETE api/organization/whatsapp/teams/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
@@ -85,6 +86,7 @@ POST api/organization/integrations/{id}/revoke	Exclusión: administrar credencia
 POST api/organization/integrations/{id}/rotate	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
 POST api/organization/public-page/publish	KAN-334: nivelación de Configuración, Dominios y Página pública.
 POST api/organization/public-page/unpublish	KAN-334: nivelación de Configuración, Dominios y Página pública.
+POST api/organization/modules/{key}/requests	ADR 0069 D7: pedir compromete a la organización. MCP solo consulta módulos.
 POST api/organization/settings/domains	KAN-334: nivelación de Configuración, Dominios y Página pública.
 POST api/organization/settings/domains/{domainid}/verify	KAN-334: nivelación de Configuración, Dominios y Página pública.
 POST api/organization/whatsapp/broadcasts	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.

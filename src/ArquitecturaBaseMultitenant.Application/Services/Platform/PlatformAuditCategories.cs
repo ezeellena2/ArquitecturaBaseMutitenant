@@ -16,15 +16,7 @@ internal static class PlatformAuditCategories
 
     public static string Of(SecurityEventType type) => type switch
     {
-        SecurityEventType.OrganizationRejected or SecurityEventType.OrganizationSuspended
-            or SecurityEventType.OrganizationReactivated or SecurityEventType.OrganizationClosed
-            or SecurityEventType.OrganizationApproved or SecurityEventType.OrganizationCreated
-            or SecurityEventType.OrganizationProvisioningRetried or SecurityEventType.PlatformTenantEntered
-            or SecurityEventType.TenantFeaturesChanged or SecurityEventType.PublicPageUnpublished
-            or SecurityEventType.PublicPagePublicationAllowed or SecurityEventType.OrganizationDomainVerified
-            or SecurityEventType.OrganizationDomainRemoved or SecurityEventType.OrganizationMembershipEnded
-            or SecurityEventType.IntegrationCredentialCreatedByOperator or SecurityEventType.IntegrationCredentialRotatedByOperator
-            or SecurityEventType.IntegrationCredentialRevokedByOperator => Organizations,
+        _ when IsOrganization(type) => Organizations,
         // Los automáticos del segundo factor (E9) son ingresos, como en el tablero; el restablecimiento es de una cuenta.
         SecurityEventType.PlatformAuthenticatorConfigured or SecurityEventType.PlatformReauthenticated
             or SecurityEventType.PlatformRecoveryCodeUsed => SignIns,
@@ -36,9 +28,22 @@ internal static class PlatformAuditCategories
         SecurityEventType.PlatformOperatorGranted or SecurityEventType.PlatformOperatorInvited
             or SecurityEventType.PlatformOperatorInvitationResent or SecurityEventType.PlatformOperatorInvitationRevoked
             or SecurityEventType.PlatformOperatorPermissionsChanged or SecurityEventType.PlatformOperatorRemoved => Operators,
-        SecurityEventType.PlatformSettingsChanged or SecurityEventType.LegalDocumentPublished => Settings,
+        SecurityEventType.PlatformSettingsChanged or SecurityEventType.LegalDocumentPublished
+            or SecurityEventType.ModuleOfferChanged => Settings,
         _ => Other,
     };
+
+    private static bool IsOrganization(SecurityEventType type) => type is
+        SecurityEventType.OrganizationRejected or SecurityEventType.OrganizationSuspended
+            or SecurityEventType.OrganizationReactivated or SecurityEventType.OrganizationClosed
+            or SecurityEventType.OrganizationApproved or SecurityEventType.OrganizationCreated
+            or SecurityEventType.OrganizationProvisioningRetried or SecurityEventType.PlatformTenantEntered
+            or SecurityEventType.ModuleRequestApproved or SecurityEventType.ModuleRequestRejected
+            or SecurityEventType.TenantFeaturesChanged or SecurityEventType.PublicPageUnpublished
+            or SecurityEventType.PublicPagePublicationAllowed or SecurityEventType.OrganizationDomainVerified
+            or SecurityEventType.OrganizationDomainRemoved or SecurityEventType.OrganizationMembershipEnded
+            or SecurityEventType.IntegrationCredentialCreatedByOperator or SecurityEventType.IntegrationCredentialRotatedByOperator
+            or SecurityEventType.IntegrationCredentialRevokedByOperator;
 
     /// <summary>Los tipos de evento de una categoría. Los ingresos suman a LoginAudits los automáticos del segundo factor.</summary>
     public static IReadOnlyCollection<SecurityEventType> TypesOf(string category) =>

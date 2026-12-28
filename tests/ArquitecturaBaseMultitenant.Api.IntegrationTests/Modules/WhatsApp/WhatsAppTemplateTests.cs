@@ -80,6 +80,9 @@ public sealed class WhatsAppTemplateTests
         var allowed = await renderer.RenderNoticeAsync(Phone, new AccountNotice.PublicPageModerated("Delta", false), culture, Ct);
         Assert.Equal(["Delta", WhatsAppTexts.Get("Page.Allowed", culture)], allowed!.BodyParameters);
         Assert.Null(allowed.ButtonParameter);
+        Assert.Null(await renderer.RenderNoticeAsync(Phone,
+            new AccountNotice.ModuleRequestDecided("Delta", "Formularios", true, false, null, null, new("Portal", "Portal", null)),
+            culture, Ct));
         Assert.Null(await renderer.RenderNoticeAsync(Phone, new AccountNotice.OperatorInvited(null, [], Instant, Zone, "https://example.test/platform"), culture, Ct));
     }
     [Fact]

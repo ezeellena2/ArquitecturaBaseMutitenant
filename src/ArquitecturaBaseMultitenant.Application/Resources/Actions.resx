@@ -39,4 +39,11 @@
   <data name="Action.roles.create@1.Example" xml:space="preserve"><value>Creá el rol Vendedores para consultar usuarios</value></data>
   <data name="Action.roles.edit@1.Example" xml:space="preserve"><value>Sumale el permiso de ver auditoría al rol Vendedores</value></data>
   <data name="Action.roles.remove@1.Example" xml:space="preserve"><value>Da de baja el rol Vendedores</value></data>
+  <data name="Action.modules.request@1.Name" xml:space="preserve"><value>Pedir un módulo</value></data>
+  <data name="Action.modules.request@1.Description" xml:space="preserve"><value>Solicita un módulo para toda la organización o pide seguir usándolo. No tiene cargo. Plataforma lo revisa y responde. Elegí el módulo de la lista y confirmá solo con el botón.</value></data>
+  <data name="Action.modules.request@1.Example" xml:space="preserve"><value>Quiero pedir un módulo</value></data>
+  <data name="Action.modules.request@1.Field.module" xml:space="preserve"><value>Módulo</value></data>
+  <data name="Action.modules.withdraw@1.Name" xml:space="preserve"><value>Cancelar un pedido de módulo</value></data>
+  <data name="Action.modules.withdraw@1.Description" xml:space="preserve"><value>Abre la pantalla para cancelar el pedido pendiente. Identificá el módulo por su nombre o su clave.</value></data>
+  <data name="Action.modules.withdraw@1.Example" xml:space="preserve"><value>Cancelá el pedido de ese módulo</value></data>
 </root>

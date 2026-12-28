@@ -1062,4 +1062,7 @@
   <data name="Action.assistants.create@1.Example" xml:space="preserve"><value>Creá un asistente de WhatsApp llamado Posventa</value></data>
   <data name="Action.assistants.remove@1.Example" xml:space="preserve"><value>Da de baja el asistente de WhatsApp Posventa</value></data>
   <data name="Action.whatsappteams.assistant.edit@1.Example" xml:space="preserve"><value>Asigná el asistente Posventa al equipo Soporte</value></data>
+  <data name="Module.whatsapp.Name" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Module.whatsapp.Description" xml:space="preserve"><value>Atendé a tus clientes y a tu equipo con chats, contactos y difusiones.</value></data>
+  <data name="Module.whatsapp.WhenOff" xml:space="preserve"><value>Los chats quedan guardados. Lo que te escriban mientras tanto no entra.</value></data>
 </root>

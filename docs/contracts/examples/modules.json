@@ -1,0 +1,644 @@
+{
+  "examples": [
+    {
+      "name": "O01",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 200,
+      "body": []
+    },
+    {
+      "name": "O01-missing",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el módulo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Module.NotFound"
+      }
+    },
+    {
+      "name": "O03-missing",
+      "method": "POST",
+      "path": "/api/organization/modules/{key}/requests",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el módulo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Module.NotFound"
+      }
+    },
+    {
+      "name": "O04-missing",
+      "method": "DELETE",
+      "path": "/api/organization/modules/requests/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el pedido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.NotFound"
+      }
+    },
+    {
+      "name": "P01-denied",
+      "method": "GET",
+      "path": "/api/platform/modules",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No tenés permiso para realizar esta acción.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Http.Forbidden"
+      }
+    },
+    {
+      "name": "P01",
+      "method": "GET",
+      "path": "/api/platform/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "offered": false,
+          "organizationsOn": 0,
+          "pendingRequests": 0,
+          "version": 1,
+          "lastChange": null
+        }
+      ]
+    },
+    {
+      "name": "P03-missing",
+      "method": "PUT",
+      "path": "/api/platform/modules/{key}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el módulo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Module.NotFound"
+      }
+    },
+    {
+      "name": "P05",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/paged",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "P05-invalid",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/paged",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "P06",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/filter-counts",
+      "status": 200,
+      "body": {
+        "total": 0,
+        "statuses": [],
+        "modules": []
+      }
+    },
+    {
+      "name": "P07-missing",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/approve",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el pedido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.NotFound"
+      }
+    },
+    {
+      "name": "P08-missing",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/reject",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el pedido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.NotFound"
+      }
+    },
+    {
+      "name": "P12",
+      "method": "GET",
+      "path": "/api/platform/tenants/{id}/features",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "enabled": false,
+          "source": "Plan",
+          "expiresOn": null,
+          "version": 1,
+          "name": "Widgets de prueba",
+          "on": false,
+          "endsOn": null,
+          "approvedVersion": null,
+          "rows": [],
+          "can": [
+            "enable"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "P20",
+      "method": "PUT",
+      "path": "/api/platform/tenants/{id}/features/{featureKey}",
+      "status": 200,
+      "body": {
+        "version": 2
+      }
+    },
+    {
+      "name": "P03",
+      "method": "PUT",
+      "path": "/api/platform/modules/{key}",
+      "status": 200,
+      "body": {
+        "version": 3
+      }
+    },
+    {
+      "name": "P01-offered",
+      "method": "GET",
+      "path": "/api/platform/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "offered": true,
+          "organizationsOn": 1,
+          "pendingRequests": 0,
+          "version": 3,
+          "lastChange": {
+            "atUtc": "2026-11-27T12:00:00Z",
+            "by": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": null
+            },
+            "reason": "Oferta de ejemplo"
+          }
+        }
+      ]
+    },
+    {
+      "name": "P03-stale",
+      "method": "PUT",
+      "path": "/api/platform/modules/{key}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "O03",
+      "method": "POST",
+      "path": "/api/organization/modules/{key}/requests",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000002"
+      }
+    },
+    {
+      "name": "O03-duplicate",
+      "method": "POST",
+      "path": "/api/organization/modules/{key}/requests",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya hay un pedido pendiente para este módulo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.AlreadyPending"
+      }
+    },
+    {
+      "name": "O01-pending",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "whenOff": "No podés consultar widgets.",
+          "offered": true,
+          "state": "On",
+          "available": true,
+          "endsOn": "2099-01-15",
+          "endedOn": null,
+          "endedBy": null,
+          "sources": [
+            {
+              "source": "Platform",
+              "endsOn": "2099-01-15"
+            }
+          ],
+          "request": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "state": "Pending",
+            "requestedAtUtc": "2026-11-27T12:00:00Z",
+            "decidedAtUtc": null,
+            "publicReason": null,
+            "version": 4
+          },
+          "can": [
+            "cancelRequest"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "P01-pending",
+      "method": "GET",
+      "path": "/api/platform/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "offered": true,
+          "organizationsOn": 1,
+          "pendingRequests": 1,
+          "version": 3,
+          "lastChange": {
+            "atUtc": "2026-11-27T12:00:00Z",
+            "by": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": null
+            },
+            "reason": "Oferta de ejemplo"
+          }
+        }
+      ]
+    },
+    {
+      "name": "O04",
+      "method": "DELETE",
+      "path": "/api/organization/modules/requests/{id}",
+      "status": 204
+    },
+    {
+      "name": "O01-canceled",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "whenOff": "No podés consultar widgets.",
+          "offered": true,
+          "state": "On",
+          "available": true,
+          "endsOn": "2099-01-15",
+          "endedOn": null,
+          "endedBy": null,
+          "sources": [
+            {
+              "source": "Platform",
+              "endsOn": "2099-01-15"
+            }
+          ],
+          "request": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "state": "Canceled",
+            "requestedAtUtc": "2026-11-27T12:00:00Z",
+            "decidedAtUtc": null,
+            "publicReason": null,
+            "version": 5
+          },
+          "can": [
+            "request"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "O03-reopen",
+      "method": "POST",
+      "path": "/api/organization/modules/{key}/requests",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000002"
+      }
+    },
+    {
+      "name": "O04-stale",
+      "method": "DELETE",
+      "path": "/api/organization/modules/requests/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "P05-pending",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/paged",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "tenantId": "00000000-0000-4000-8000-000000000003",
+            "organizationName": "Ejemplo de módulos",
+            "organizationSlug": "",
+            "organizationStatus": "Active",
+            "key": "testwidgets",
+            "moduleName": "Widgets de prueba",
+            "offered": true,
+            "state": "Pending",
+            "requestedBy": {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "name": null
+            },
+            "requestedAtUtc": "2026-11-27T12:00:00Z",
+            "decidedBy": null,
+            "decidedAtUtc": null,
+            "reason": null,
+            "publicReason": null,
+            "expiresOn": null,
+            "on": true,
+            "endsOn": "2099-01-15",
+            "previous": null,
+            "version": 6,
+            "can": [
+              "approve",
+              "reject"
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "P06-pending",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/filter-counts",
+      "status": 200,
+      "body": {
+        "total": 1,
+        "statuses": [
+          {
+            "status": "Pending",
+            "count": 1
+          }
+        ],
+        "modules": [
+          {
+            "key": "testwidgets",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "P08-stale",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/reject",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "P08",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/reject",
+      "status": 200,
+      "body": {
+        "version": 7
+      }
+    },
+    {
+      "name": "O01-rejected",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "whenOff": "No podés consultar widgets.",
+          "offered": true,
+          "state": "On",
+          "available": true,
+          "endsOn": "2099-01-15",
+          "endedOn": null,
+          "endedBy": null,
+          "sources": [
+            {
+              "source": "Platform",
+              "endsOn": "2099-01-15"
+            }
+          ],
+          "request": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "state": "Rejected",
+            "requestedAtUtc": "2026-11-27T12:00:00Z",
+            "decidedAtUtc": "2026-11-27T12:00:00Z",
+            "publicReason": "Revisá la configuración",
+            "version": 7
+          },
+          "can": [
+            "request"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "O03-again",
+      "method": "POST",
+      "path": "/api/organization/modules/{key}/requests",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000005"
+      }
+    },
+    {
+      "name": "O01-again",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "whenOff": "No podés consultar widgets.",
+          "offered": true,
+          "state": "On",
+          "available": true,
+          "endsOn": "2099-01-15",
+          "endedOn": null,
+          "endedBy": null,
+          "sources": [
+            {
+              "source": "Platform",
+              "endsOn": "2099-01-15"
+            }
+          ],
+          "request": {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "state": "Pending",
+            "requestedAtUtc": "2026-11-27T12:00:00Z",
+            "decidedAtUtc": null,
+            "publicReason": null,
+            "version": 8
+          },
+          "can": [
+            "cancelRequest"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "P07-short",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/approve",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí una fecha que mantenga o extienda el plazo actual.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.ExpiryShortens",
+        "errors": {
+          "expiresOn": [
+            "El módulo ya está prendido hasta el 15/01/2099. Elegí esa fecha o una posterior."
+          ]
+        }
+      }
+    },
+    {
+      "name": "P07",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/approve",
+      "status": 200,
+      "body": {
+        "version": 9
+      }
+    },
+    {
+      "name": "O01-approved",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "whenOff": "No podés consultar widgets.",
+          "offered": true,
+          "state": "On",
+          "available": true,
+          "endsOn": "2099-01-31",
+          "endedOn": null,
+          "endedBy": null,
+          "sources": [
+            {
+              "source": "Request",
+              "endsOn": "2099-01-31"
+            },
+            {
+              "source": "Platform",
+              "endsOn": "2099-01-15"
+            }
+          ],
+          "request": {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "state": "Approved",
+            "requestedAtUtc": "2026-11-27T12:00:00Z",
+            "decidedAtUtc": "2026-11-27T12:00:00Z",
+            "publicReason": null,
+            "version": 9
+          },
+          "can": [
+            "request"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -16,6 +16,14 @@ public sealed record AssistantActionField
 
     public bool Required { get; init; }
 
+    /// <summary>En un alta, parámetro de ruta que recibe la clave de una elección obligatoria resuelta por el servidor.</summary>
+    [JsonIgnore]
+    public string? RouteParameter { get; init; }
+
+    /// <summary>Location del alta que confirma la elección final si la persona corrigió la propuesta.</summary>
+    [JsonIgnore]
+    public string? ChoiceReceipt { get; init; }
+
     /// <summary>El largo máximo de un texto.</summary>
     public int? MaxLength { get; init; }
 

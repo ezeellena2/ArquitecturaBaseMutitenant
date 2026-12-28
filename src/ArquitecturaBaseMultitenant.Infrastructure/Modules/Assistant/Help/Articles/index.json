@@ -375,12 +375,29 @@
     }
   },
   {
-    "topicKey": "platform.modules",
+    "topicKey": "modules.organization",
+    "routeKey": "business.modules",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "modules.read",
+    "module": null,
+    "titles": {
+      "es": "Módulos de la organización",
+      "en": "Organization modules"
+    },
+    "files": {
+      "es": "business/modules.es.md",
+      "en": "business/modules.en.md"
+    }
+  },
+  {
+    "topicKey": "modules.platform",
     "routeKey": "platform.modules",
     "accesses": [
       "Platform"
     ],
-    "permission": "platform.tenants.manage",
+    "permission": "platform.modules.read",
     "module": null,
     "titles": {
       "es": "Módulos",

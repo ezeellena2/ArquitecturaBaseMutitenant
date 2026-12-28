@@ -110,6 +110,7 @@ public sealed class SecurityEvent : Entity, IGrowsWithoutBound
     {
         if (type is not (SecurityEventType.OrganizationRejected or SecurityEventType.OrganizationSuspended
             or SecurityEventType.OrganizationReactivated or SecurityEventType.OrganizationClosed
+            or SecurityEventType.ModuleRequestApproved or SecurityEventType.ModuleRequestRejected
             or SecurityEventType.OrganizationApproved or SecurityEventType.OrganizationCreated
             or SecurityEventType.OrganizationProvisioningRetried
             or SecurityEventType.PublicPageUnpublished or SecurityEventType.PublicPagePublicationAllowed
@@ -135,6 +136,10 @@ public sealed class SecurityEvent : Entity, IGrowsWithoutBound
         ev.TargetAccountId = accountId;
         return ev;
     }
+
+    /// <summary>Un operador cambió la oferta global. El detalle identifica la clave y la decisión.</summary>
+    public static SecurityEvent ForModuleOffer(Guid operatorId, string reason, DateTime occurredAtUtc) =>
+        ForPlatformAction(SecurityEventType.ModuleOfferChanged, AuditActorKind.PlatformOperator, operatorId, reason, occurredAtUtc);
 
     /// <summary>Un operador publicó una versión nueva de un documento legal; no tiene destino.</summary>
     public static SecurityEvent ForLegalPublication(Guid operatorId, string reason, DateTime occurredAtUtc) =>

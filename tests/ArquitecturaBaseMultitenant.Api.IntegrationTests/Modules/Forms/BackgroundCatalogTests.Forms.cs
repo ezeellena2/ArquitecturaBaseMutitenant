@@ -19,7 +19,7 @@ public sealed partial class BackgroundCatalogTests
             executionTimeout: TimeSpan.FromMinutes(30)));
         messages.Add(ExpectedQueuedMessage.For<ResumeFormActivation>(
             "forms.resume-activation",
-            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             queue: "forms", runsAsPlatform: false));
         messages.Add(ExpectedQueuedMessage.For<ExecuteFormAction>(
             "forms.execute-action",

@@ -23,9 +23,9 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Features;
 
 /// <summary>
-/// Una fila por origen (ADR 0069), cargadas directo en la base porque nadie escribe todavía Approved ni Subscription: el
-/// módulo está prendido si alguna fila de esa organización está vigente, en <c>[FeatureGate]</c>, en <c>/api/me</c> y en
-/// la política de WhatsApp sin sesión; la pestaña de Plataforma y su <c>PUT</c> ven y editan solo la fila de Plataforma.
+/// Una fila por origen (ADR 0069). Cualquier vía vigente habilita el módulo en <c>[FeatureGate]</c>, en <c>/api/me</c>
+/// y en la política de WhatsApp sin sesión. La ficha distingue la fila de Plataforma de la aprobada y valida ambas
+/// versiones cuando al apagar o fijar una fecha también termina la aprobación.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class TenantFeatureMultipleSourcesTests
@@ -172,11 +172,191 @@ public sealed class TenantFeatureMultipleSourcesTests
         Assert.Equal((false, manualVersion), (manual.Enabled, manual.Version));
         // La suscripción ya lo mantenía activo, por lo que extender la prueba no vuelve a despertar el módulo.
         Assert.Empty(activation.Calls);
+        Assert.Equal([(tenantId, "test-business"), (tenantId, "test-business")], activation.Changes);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_sheet_requires_the_current_approval_to_end_it_without_a_second_activation(bool replaceWithDate)
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var activation = new ActivationProbe();
+        using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()));
+            services.AddSingleton<IModuleActivationObserver>(activation);
+        }));
+        using var manager = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var op = await AccountJourney.RegisterAsync(host, manager, Ct);
+        var tenantId = await CreateBusinessAsync(host.Services, "Organización con pedido aprobado");
+        await PlatformOperators.GrantAsync(host.Services, op.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+        var basePath = $"/api/platform/tenants/{tenantId:D}";
+        var path = basePath + "/features/test-business";
+        var start = new DateTime(2026, 1, 6, 1, 30, 0, DateTimeKind.Utc);
+        var today = DateOnly.FromDateTime(host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+        var original = today.AddDays(30);
+        var end = original.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(1).AddHours(3);
+        await AddAsync(host.Services, tenantId, "test-business", true, TenantFeatureSource.Approved, end, original, start);
+        var tab = await FeatureDetailAsync(manager, basePath);
+        Assert.True(tab.GetProperty("on").GetBoolean());
+        Assert.False(tab.GetProperty("enabled").GetBoolean());
+        Assert.Equal(0u, tab.GetProperty("version").GetUInt32());
+        var approval = tab.GetProperty("approvedVersion").GetUInt32();
+        var grant = Assert.Single(tab.GetProperty("rows").EnumerateArray());
+        Assert.Equal("Request", grant.GetProperty("source").GetString());
+        Assert.Equal("2026-01-05", grant.GetProperty("since").GetString());
+        DateOnly? expiresOn = replaceWithDate ? today.AddDays(5) : null;
+        var change = new { enabled = replaceWithDate, source = replaceWithDate ? "Trial" : "Manual", expiresOn, version = 0u, reason = "Auditoría" };
+        using var legacy = await manager.PutAsJsonAsync(path, change, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, legacy.StatusCode);
+        using var stale = await manager.PutAsJsonAsync(path,
+            new { change.enabled, change.source, expiresOn, change.version, change.reason, approvedVersion = approval + 1 }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using var succeeded = await manager.PutAsJsonAsync(path,
+            new { change.enabled, change.source, expiresOn, change.version, change.reason, approvedVersion = approval }, Ct);
+        var version = await SavedVersion.ReadAsync(succeeded, Ct);
+        var updated = await FeatureDetailAsync(manager, basePath);
+        Assert.Equal(version, updated.GetProperty("version").GetUInt32());
+        Assert.Equal(replaceWithDate, updated.GetProperty("on").GetBoolean());
+        var stopped = Assert.Single(updated.GetProperty("rows").EnumerateArray(), row => row.GetProperty("source").GetString() == "Request");
+        Assert.False(stopped.GetProperty("active").GetBoolean());
+        Assert.False(stopped.TryGetProperty("endsOn", out var planned) && planned.ValueKind != JsonValueKind.Null);
+        var persisted = await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Approved);
+        Assert.False(persisted.Enabled);
+        Assert.Equal(end, persisted.ExpiresAtUtc);
+        Assert.Empty(activation.Calls);
+        Assert.Single(activation.Changes);
+    }
+
+    [Theory]
+    [InlineData("America/Argentina/Buenos_Aires", 1, 3)]
+    [InlineData("Europe/Madrid", 2, -1)]
+    public async Task Sheet_checks_the_last_local_day_before_changing_either_grant_or_the_pending_request(
+        string zone, int localDay, int midnightOffset)
+    {
+        // En el mismo instante Madrid ya está a medianoche del 2 y Buenos Aires todavía en el 1.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var year = isolated.Services.GetRequiredService<TimeProvider>().GetUtcNow().Year + 1;
+        var clock = new FakeTimeProvider(new DateTimeOffset(year, 1, 1, 23, 0, 0, TimeSpan.Zero));
+        using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()));
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+        }));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(host, owner, "Taller con aprobación", Ct, zone);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        using var manager = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var op = await AccountJourney.RegisterAsync(host, manager, Ct);
+        await PlatformOperators.GrantAsync(host.Services, op.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+        var today = new DateOnly(year, 1, localDay);
+        var midnight = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(midnightOffset);
+        const string key = "test-business";
+        await AddAsync(host.Services, tenantId, key, true, TenantFeatureSource.Trial, midnight, today.AddDays(-1));
+        await AddAsync(host.Services, tenantId, key, true, TenantFeatureSource.Approved, midnight.AddDays(31), today.AddDays(30));
+        using var offer = await manager.PutAsJsonAsync("/api/platform/modules/" + key,
+            new { offered = true, version = 0, reason = "Habilitar pedidos" }, Ct);
+        await SavedVersion.ReadAsync(offer, Ct);
+        using var pending = await AccountJourney.PostAsync(client, "/api/organization/modules/" + key + "/requests", new { }, Ct);
+        Assert.Equal(HttpStatusCode.Created, pending.StatusCode);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var request = db.ModuleRequests.AsNoTracking().Where(row => row.TenantId == tenantId && row.FeatureKey == key);
+        var original = (await request.SingleAsync(Ct)).Version;
+        var path = $"/api/platform/tenants/{tenantId:D}";
+        var target = path + "/features/" + key;
+        var initial = await FeatureDetailAsync(manager, path);
+        var version = initial.GetProperty("version").GetUInt32();
+        var approvedVersion = initial.GetProperty("approvedVersion").GetUInt32();
+        var expired = Assert.Single(initial.GetProperty("rows").EnumerateArray(), row => !row.GetProperty("active").GetBoolean());
+        Assert.Equal(today.AddDays(-1), expired.GetProperty("endsOn").Deserialize<DateOnly>());
+
+        using var invalid = await manager.PutAsJsonAsync(target, new
+        { enabled = true, source = "Trial", version, approvedVersion, expiresOn = today.AddDays(-1), reason = "Fecha pasada" }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var error = await invalid.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        Assert.Equal(ModuleRequestErrors.ExpiryInPastCode, error!.RootElement.GetProperty("code").GetString());
+        var unchanged = await FeatureDetailAsync(manager, path);
+        Assert.True(unchanged.GetProperty("on").GetBoolean());
+        Assert.Equal(approvedVersion, unchanged.GetProperty("approvedVersion").GetUInt32());
+        Assert.Equal(version, unchanged.GetProperty("version").GetUInt32());
+        Assert.Equal(original, (await request.SingleAsync(Ct)).Version);
+
+        using var unlimited = await manager.PutAsJsonAsync(target, new
+        { enabled = true, source = "Manual", version, expiresOn = (DateOnly?)null, reason = "Sin fecha" }, Ct);
+        var next = await SavedVersion.ReadAsync(unlimited, Ct);
+        var permanent = await FeatureDetailAsync(manager, path);
+        Assert.True(permanent.GetProperty("on").GetBoolean());
+        Assert.Equal(approvedVersion, permanent.GetProperty("approvedVersion").GetUInt32());
+        Assert.False(permanent.TryGetProperty("endsOn", out var end) && end.ValueKind != JsonValueKind.Null);
+        Assert.NotEqual(original, (await request.SingleAsync(Ct)).Version);
+
+        using var shorten = await manager.PutAsJsonAsync(target, new
+        { enabled = true, source = "Trial", version = next, approvedVersion, expiresOn = today, reason = "Hasta hoy" }, Ct);
+        await SavedVersion.ReadAsync(shorten, Ct);
+        var current = await FeatureDetailAsync(manager, path);
+        Assert.True(current.GetProperty("on").GetBoolean());
+        Assert.Equal(today, current.GetProperty("endsOn").Deserialize<DateOnly>());
+        var trial = await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Trial);
+        Assert.Equal(midnight.AddDays(1), trial.ExpiresAtUtc);
+    }
+
+    [Fact]
+    public async Task Disabling_an_approval_without_redis_revokes_the_next_request_on_the_other_copy()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var reader = isolated.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("FeatureManagement:test-business:EnabledFor:0:Name", "Tenant");
+            builder.ConfigureTestServices(services =>
+                services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog())));
+        });
+        using var writer = reader.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:cache", "127.0.0.1:1"));
+        using var client = reader.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(reader, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(reader, owner, "Nueva sede", Ct);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        await AddAsync(reader.Services, tenantId, "test-business", true, TenantFeatureSource.Approved, null);
+        using var manager = writer.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var op = await AccountJourney.RegisterAsync(writer, manager, Ct);
+        await PlatformOperators.GrantAsync(writer.Services, op.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+
+        // La réplica conserva sus entradas. La copia que escribe no puede invalidarlas por Redis.
+        var basePath = $"/api/platform/tenants/{tenantId:D}";
+        var tab = await FeatureDetailAsync(manager, basePath);
+        var approvedVersion = tab.GetProperty("approvedVersion").GetUInt32();
+        await AssertBusinessModuleAsync(client, true);
+        using var saved = await manager.PutAsJsonAsync(basePath + "/features/test-business",
+            new { enabled = false, source = "Manual", version = 0u, approvedVersion, reason = "Fin del acceso" }, Ct);
+        await SavedVersion.ReadAsync(saved, Ct);
+        await AssertBusinessModuleAsync(client, false);
+    }
+
+    private static async Task<JsonElement> FeatureDetailAsync(HttpClient manager, string basePath)
+    {
+        using var json = await manager.GetFromJsonAsync<JsonDocument>(basePath + "/features", Ct);
+        return json!.RootElement.EnumerateArray().Single(row => row.GetProperty("key").GetString() == "test-business").Clone();
     }
 
     private sealed class ActivationProbe : IModuleActivationObserver
     {
         public List<(Guid TenantId, string FeatureKey)> Calls { get; } = [];
+
+        public List<(Guid TenantId, string FeatureKey)> Changes { get; } = [];
+
+        public Task OnModuleChangedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken)
+        {
+            Changes.Add((tenantId, featureKey));
+            return Task.CompletedTask;
+        }
 
         public Task OnModuleActivatedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken)
         {
@@ -218,13 +398,13 @@ public sealed class TenantFeatureMultipleSourcesTests
 
     /// <summary>Carga una fila directo en la base, con su evento en el mismo commit, como haría el writer de su origen.</summary>
     private static async Task AddAsync(IServiceProvider provider, Guid tenantId, string key, bool enabled, TenantFeatureSource source,
-        DateTime? expiresAtUtc)
+        DateTime? expiresAtUtc, DateOnly? expiresOn = null, DateTime? changedAtUtc = null)
     {
         await using var scope = provider.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            services.GetRequiredService<ITenantFeatureRepository>().Add(TenantFeature.Create(tenantId, key, enabled, source, expiresAtUtc).Value);
+            services.GetRequiredService<ITenantFeatureRepository>().Add(TenantFeature.Create(tenantId, key, enabled, source, expiresAtUtc, expiresOn, changedAtUtc).Value);
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty,
                 tenantId, "Fila cargada por el test", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
             return Task.FromResult(Result.Success());

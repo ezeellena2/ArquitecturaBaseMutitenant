@@ -16,6 +16,7 @@ internal static class NotificationsRegistration
         services.AddScoped<INotificationSource, PersonalLoginMethodNotificationSource>();
         services.AddScoped<INotificationSource, OrganizationPendingNotificationSource>();
         services.AddScoped<INotificationSource, RecoveryRequestedNotificationSource>();
+        services.AddScoped<INotificationSource, ModuleRequestNotificationSource>();
         services.AddScoped<IAccountDeletionParticipant, NotificationReadDeletionParticipant>();
         return services;
     }

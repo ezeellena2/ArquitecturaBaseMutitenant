@@ -13,6 +13,7 @@ internal sealed class TenantFeatureReader(ApplicationDbContext context) : ITenan
     public async Task<IReadOnlyList<TenantFeatureRow>> ListAsync(Guid tenantId, CancellationToken cancellationToken) =>
         await context.TenantFeatures.AsNoTracking().Where(row => row.TenantId == tenantId)
             .OrderBy(row => row.FeatureKey).ThenByDescending(row => row.ModifiedAtUtc ?? row.CreatedAtUtc).ThenBy(row => row.Source)
-            .Select(row => new TenantFeatureRow(row.FeatureKey, row.Enabled, row.Source, row.ExpiresAtUtc, row.Version, row.ExpiresOn))
+            .Select(row => new TenantFeatureRow(row.FeatureKey, row.Enabled, row.Source, row.ExpiresAtUtc, row.Version, row.ExpiresOn,
+                row.EnabledSinceUtc, row.EndedAtUtc))
             .ToArrayAsync(cancellationToken);
 }

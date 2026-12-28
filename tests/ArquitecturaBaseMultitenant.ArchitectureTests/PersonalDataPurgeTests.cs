@@ -58,6 +58,7 @@ public sealed class PersonalDataPurgeTests
         ["tenant.Members"] = Kept("la auditoría nombra al miembro y el contacto enmascarado identifica a quien no entró. Member.Remove vacía el período al salir, también por baja de la cuenta"),
         ["platform.Tenants"] = Kept("la organización, con la cuenta que la registró"),
         ["platform.SecurityEvents"] = Kept("la auditoría de seguridad es append-only (0015) y guarda la IP enmascarada"),
+        ["platform.ModuleRequests"] = Kept("historial de las decisiones con ids de cuentas que la baja anonimiza"),
         ["platform.PlatformPermissionAssignments"] = Kept("los permisos de un operador de Plataforma, mientras lo sea"),
         ["platform.PlatformSettings"] = Kept("los correos de contacto de la plataforma, que no son de una persona"),
         ["public_site.PublicPages"] = Kept("los datos de contacto que la organización publica en su página"),

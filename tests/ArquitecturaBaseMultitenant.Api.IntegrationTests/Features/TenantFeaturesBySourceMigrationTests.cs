@@ -33,7 +33,9 @@ public sealed class TenantFeaturesBySourceMigrationTests
         var saved = await InsertFeatureAsync(context, tenantId, "whatsapp", "Manual", ct);
 
         await migrator.MigrateAsync(Current, ct);
-        var row = await context.TenantFeatures.AsNoTracking().SingleAsync(value => value.Id == saved, ct);
+        var row = await context.TenantFeatures.AsNoTracking().Where(value => value.Id == saved)
+            .Select(value => new { value.TenantId, value.FeatureKey, value.Enabled, value.Source, value.ExpiresAtUtc, value.Version })
+            .SingleAsync(ct);
         Assert.Equal((tenantId, "whatsapp", true, TenantFeatureSource.Manual), (row.TenantId, row.FeatureKey, row.Enabled, row.Source));
         Assert.Null(row.ExpiresAtUtc);
         Assert.NotEqual(0u, row.Version);
@@ -78,6 +80,56 @@ public sealed class TenantFeaturesBySourceMigrationTests
         await migrator.MigrateAsync(Current, ct);
         Assert.Equal([UniqueKeys.TenantFeature], await UniqueIndexesAsync(context, ct));
         Assert.Equal(3, await context.TenantFeatures.CountAsync(value => value.TenantId == tenantId || value.TenantId == otherTenantId, ct));
+    }
+
+    [Fact]
+    public async Task Activation_dates_start_unknown_and_block_downgrade_only_when_recorded()
+    {
+        const string beforeDates = "20261228150708_PlatformOperatorModulePermissions";
+        const string withDates = "20261228150806_ModuleOffersAndRequests";
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory { ManualDispatch = true };
+        await isolated.InitializeAsync();
+        await using var context = CreateContext(isolated);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync(beforeDates, ct);
+        var tenantId = await InsertTenantAsync(context, ct);
+        var saved = await InsertFeatureAsync(context, tenantId, "forms", "Manual", ct);
+        await migrator.MigrateAsync(withDates, ct);
+        var legacy = await context.TenantFeatures.AsNoTracking().SingleAsync(row => row.Id == saved, ct);
+        Assert.Null(legacy.EnabledSinceUtc);
+        Assert.Null(legacy.EndedAtUtc);
+        await migrator.MigrateAsync(beforeDates, ct);
+        await migrator.MigrateAsync(withDates, ct);
+
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE platform."TenantFeatures" SET "Enabled" = FALSE, "EndedAtUtc" = "CreatedAtUtc" WHERE "Id" = {saved}
+            """, ct);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(beforeDates, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, error.SqlState);
+        var preserved = await context.TenantFeatures.AsNoTracking().SingleAsync(row => row.Id == saved, ct);
+        Assert.Equal(legacy.CreatedAtUtc, preserved.EndedAtUtc);
+
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE platform."TenantFeatures" SET "EndedAtUtc" = NULL WHERE "Id" = {saved}
+            """, ct);
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO platform."ModuleOffers" ("Id", "FeatureKey", "IsOffered", "Reason", "CreatedAtUtc")
+            VALUES ({Guid.CreateVersion7()}, 'forms', TRUE, 'Oferta de prueba', {legacy.CreatedAtUtc})
+            """, ct);
+        var protectedOffer = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(beforeDates, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, protectedOffer.SqlState);
+        Assert.True(await context.ModuleOffers.AnyAsync(row => row.FeatureKey == "forms", ct));
+
+        var request = Guid.CreateVersion7();
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM platform."ModuleOffers" WHERE "FeatureKey" = 'forms';
+            INSERT INTO platform."ModuleRequests" ("Id", "TenantId", "FeatureKey", "State", "RequestedByUserId", "RequestedAtUtc")
+            VALUES ({request}, {tenantId}, 'forms', 'Canceled', {Guid.CreateVersion7()}, {legacy.CreatedAtUtc})
+            """, ct);
+        var protectedRequest = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(beforeDates, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, protectedRequest.SqlState);
+        Assert.True(await context.ModuleRequests.AnyAsync(row => row.Id == request, ct));
     }
 
     private static ApplicationDbContext CreateContext(ApiFactory isolated)

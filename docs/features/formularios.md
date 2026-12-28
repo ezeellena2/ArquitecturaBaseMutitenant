@@ -117,7 +117,7 @@ El front vive en `ArquitecturaBaseMutitenantFront/src/modules/forms`.
 
 ## Lo verifica
 
-- Al reactivar Formularios, `FormActivationWriter` reanuda por páginas las publicaciones y las acciones pendientes de la organización. `FormActionFairnessTests` comprueba la continuación de 101 acciones y la paginación de publicaciones entre réplicas.
+- Al reactivar Formularios, Plataforma guarda el mensaje `forms.resume-activation` junto con la habilitación. `FormActivationService` comprueba que siga vigente y llama a `FormActivationWriter` desde la primera página para reanudar publicaciones y acciones pendientes de esa organización. `FormActionFairnessTests` comprueba la continuación de 101 acciones y la paginación de publicaciones entre réplicas.
 
 - Domain: `FormCatalogTests`, `FormCatalogFieldTests`, `FormDefinitionStateTests`, `FormDraftLogicTests`, `FormFormulaTests`, `FormApprovalDocumentTests`, `FormIconTests` y `FormFolderTests` frenan las reglas puras; `PermissionInclusionsTests`, las inclusiones de `Permissions.Forms`.
 - Application: `FormCatalogFiltersPolicyTests` (qué ve cada permiso), `FormCatalogImportPolicyTests`, `FormRecipientFilterPolicyTests`, `FormLogicPolicyTests`, `FormRecordSheetBuilderTests`, `FormSuggestionPolicyTests`, `FormFolderQueryServiceTests` y `FormFolderActionSourceTests`.

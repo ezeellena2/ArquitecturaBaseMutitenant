@@ -14,8 +14,6 @@ public interface IFormPublicationRepository
 
     Task<IReadOnlyList<RecoveryPosition>> ListRescuableAsync(DateTime nowUtc, DateTime readyBeforeUtc, RecoveryPosition? after, int take, CancellationToken ct);
 
-    Task<Guid?> LastOpenWorkIdAsync(DateTime activatedAtUtc, CancellationToken ct);
-
     Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorkPageAsync(DateTime activatedAtUtc, Guid after, Guid through,
         int take, CancellationToken ct);
 

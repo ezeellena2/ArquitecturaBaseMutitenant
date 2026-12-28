@@ -896,6 +896,35 @@
       }
     },
     {
+      "key": "business.modules",
+      "access": "business",
+      "route": "/org/modulos",
+      "permissions": [
+        "modules.read"
+      ],
+      "helpTopics": [
+        "modules.organization"
+      ],
+      "texts": {
+        "es": {
+          "name": "M\u00F3dulos",
+          "asks": [
+            "\u00BFQu\u00E9 m\u00F3dulos tenemos y hasta cu\u00E1ndo?",
+            "\u00BFEn qu\u00E9 qued\u00F3 nuestro \u00FAltimo pedido?",
+            "\u00BFQu\u00E9 m\u00E1s podemos sumar?"
+          ]
+        },
+        "en": {
+          "name": "Modules",
+          "asks": [
+            "What modules do we have and when do they expire?",
+            "What happened to our latest request?",
+            "What else can we add?"
+          ]
+        }
+      }
+    },
+    {
       "key": "business.more",
       "access": "business",
       "route": "/mas",
@@ -2222,6 +2251,60 @@
           "asks": [
             "What details are required to publish a new version?",
             "When does it become mandatory for active sessions?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.modules",
+      "access": "platform",
+      "route": "/plataforma/modulos",
+      "permissions": [
+        "platform.modules.read"
+      ],
+      "helpTopics": [
+        "modules.platform"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cat\u00E1logo de m\u00F3dulos",
+          "asks": [
+            "\u00BFQu\u00E9 m\u00F3dulos se ofrecen?",
+            "\u00BFCu\u00E1ntas organizaciones usan cada m\u00F3dulo?"
+          ]
+        },
+        "en": {
+          "name": "Module catalog",
+          "asks": [
+            "Which modules are on offer?",
+            "How many organizations use each module?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.modules.requests",
+      "access": "platform",
+      "route": "/plataforma/modulos/pedidos",
+      "permissions": [
+        "platform.modules.read"
+      ],
+      "helpTopics": [
+        "modules.platform"
+      ],
+      "texts": {
+        "es": {
+          "name": "Pedidos de m\u00F3dulos",
+          "asks": [
+            "\u00BFQu\u00E9 pedidos siguen esperando?",
+            "\u00BFQu\u00E9 m\u00F3dulos pidi\u00F3 Grupo Delta?"
+          ]
+        },
+        "en": {
+          "name": "Module requests",
+          "asks": [
+            "Which requests are still pending?",
+            "Which modules did Grupo Delta request?"
           ]
         }
       }

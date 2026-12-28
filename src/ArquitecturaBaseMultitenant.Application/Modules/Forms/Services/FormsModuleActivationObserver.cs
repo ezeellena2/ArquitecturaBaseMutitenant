@@ -1,12 +1,15 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-/// <summary>La primera página y su continuación se confirman con la habilitación que hizo Plataforma.</summary>
-internal sealed class FormsModuleActivationObserver(FormActivationWriter writer) : IModuleActivationObserver
+/// <summary>Confirma solo el aviso con la habilitación. El consumidor vuelve a comprobar la vigencia antes de trabajar.</summary>
+internal sealed class FormsModuleActivationObserver(IMessageQueue queue, TimeProvider clock) : IModuleActivationObserver
 {
     public Task OnModuleActivatedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken) =>
         string.Equals(featureKey, "forms", StringComparison.Ordinal)
-            ? writer.StartAsync(tenantId, cancellationToken)
+            ? queue.SendAsync(new ResumeFormActivation(tenantId, clock.GetUtcNow().UtcDateTime, Guid.Empty,
+                Guid.AllBitsSet, Guid.Empty), cancellationToken)
             : Task.CompletedTask;
 }

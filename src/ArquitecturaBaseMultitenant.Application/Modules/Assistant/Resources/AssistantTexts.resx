@@ -204,4 +204,7 @@
   <data name="Read.help_article@1.Description" xml:space="preserve"><value>Lee guías de ayuda del producto visibles para el acceso, los permisos y los módulos de quien pregunta.</value></data>
   <data name="Read.help_article@1.Subject" xml:space="preserve"><value>ayuda</value></data>
   <data name="Read.help_article@1.Example" xml:space="preserve"><value>¿Cómo invito a una persona nueva?</value></data>
+  <data name="Module.assistant.Name" xml:space="preserve"><value>Asistente</value></data>
+  <data name="Module.assistant.Description" xml:space="preserve"><value>Consultá sobre el sistema y prepará tareas con tus permisos.</value></data>
+  <data name="Module.assistant.WhenOff" xml:space="preserve"><value>El Asistente no aparece y el bot de WhatsApp deja de contestar con IA.</value></data>
 </root>

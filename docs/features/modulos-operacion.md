@@ -1,6 +1,15 @@
 # Módulos · operación e integración
 
-**Alcance previsto.** Guía técnica de la [contratación de módulos](modulos-y-suscripciones.md) para desarrollo y validación. Las garantías de esta página todavía se deben demostrar. La [spec](../plans/modulos-y-suscripciones/spec.md) y su [matriz de canales](../plans/modulos-y-suscripciones/spec-parte-canales.md) definen contrato y acceso.
+Guía técnica de [Módulos](modulos-y-suscripciones.md). La entrega 1 cubre consultar, ofrecer, pedir y decidir. Los apartados de cobros, exportación y retiro describen las entregas siguientes. La [spec](../plans/modulos-y-suscripciones/spec.md) y su [matriz de canales](../plans/modulos-y-suscripciones/spec-parte-canales.md) definen contrato y acceso.
+
+## Ver y pedir
+
+Las tres tablas están en la base central. `ModuleOffers` registra qué deja pedir Plataforma. Si falta la fila, no se ofrece. `ModuleRequests` admite un único pendiente por organización y clave, incluso con varias réplicas. `TenantFeatures` conserva las vías de acceso. La fecha inicial de una habilitación anterior queda desconocida.
+
+- La organización se toma de la sesión. Para pedir o cancelar se verifica de nuevo quién administra sus módulos. El último pedido solo proyecta el motivo público. Repetir una operación con la misma clave de idempotencia conserva el resultado.
+- Plataforma consulta solo las claves instaladas. Al decidir, autoriza y registra la entrada en la organización antes de abrir la transacción. Al guardar se comprueban el pedido, la oferta si va a aprobar y las vías vigentes. `TenantFeatureWriter` cambia la versión del pendiente al editar la ficha. Una decisión con la versión anterior recibe 409.
+- La campana y los pendientes del inicio se restringen a `platform.modules.manage`. La campana emite una señal sin nombres al crear, revalida el permiso en la entrega y mantiene el identificador al reabrir. El inicio consulta el conteo por separado.
+- Una decisión para una organización activa encola el correo en la misma transacción. `NoticeEmailPolicy` descarta los contactos administrados por terceros y elige uno verificado por persona. Los contactos se leen en lote y el vencimiento del envío se calcula una sola vez. WhatsApp queda pendiente de su plantilla.
 
 ## Añadir un módulo
 
@@ -77,10 +86,30 @@ Aplicar los [límites de auditoría](../operations/auditoria-tecnica.md#límites
 | A15.4 · trabajos y archivos | Pérdida de réplica y restauración total con cobros y archivos identificables | Operación verifica cero confirmaciones perdidas ante caída de réplica. Recuperación ante desastre hasta 60 minutos y pérdida admisible hasta 5 minutos. |
 | A16.3–4 · servicio y destinos | Inyectar alerta, agotar una partición y recuperar. Medir segundos, errores, gasto mensual y costo por 1.000 solicitudes | Operación verifica aviso crítico en 120 s, margen mínimo 30 %, al menos 50 operadores y menos de 1 % de errores. Objetivo de infraestructura USD 100, máximo USD 150 mensuales. Separar proveedores y consumo por organización. |
 
+## Asistente y consultas externas de la entrega 1
+
+La [matriz de la entrega](../plans/modulos-y-suscripciones/spec-parte-canales.md) separa el acceso de la organización del de Plataforma. La lectura de la organización consulta el mismo servicio que la página. Expone la vigencia, las vías, el estado del último pedido y el motivo que Plataforma comunicó. Omite las versiones, los identificadores del pedido y el motivo interno. La credencial no puede pedir ni cancelar aunque tenga asignado el permiso de administración.
+
+### `org_modules_v1`
+
+Consulta los módulos visibles de la organización con `modules.read`. El parámetro opcional `module` filtra por clave. Una lista vacía significa que no hay módulos visibles.
+
+Llamada `{"name":"org_modules_v1","arguments":{}}`. Respuesta `{"value":{"timeZoneId":"America/Argentina/Buenos_Aires","items":[],"partial":false}}`.
+
+### Alcance por canal
+
+- El ícono de la organización lleva a `business.modules`. En Plataforma, `platform.modules` y `platform.modules.requests` consultan el catálogo y los pedidos. La lectura `platform_modules` omite el último cambio para no nombrar operadores. `platform_module_requests` asocia cada nombre con su cuenta y `platform_organization_modules` exige permiso para ver organizaciones. Ambas se restringen a la web.
+- `modules.request@1` y `modules.withdraw@1` preparan una propuesta sin cambiar la organización. El catálogo las ofrece solo con un modelo calificado. Hasta entonces se consulta la ayuda y se confirma desde la página. La cancelación siempre exige abrir la pantalla.
+- La creación de un pedido lleva la clave elegida en la ruta. La declaración indica qué elección obligatoria resuelve ese segmento con `RouteParameter`. La propuesta se reconoce como aplicada solo si coincide la ruta exacta del resultado exitoso de la misma persona y organización. Si la persona cambia el módulo antes de confirmar, se reconoce la corrección solo si la clave concreta coincide con el enlace de respuesta de ese mismo intento que guardó la API. Una clave escapada, sin declarar o de otra ruta no sirve.
+- La Base de IA incorpora el control automático de preguntas en E1b, las consultas de empleados por WhatsApp en E2, el botón y su escritor en E3 y las propuestas de Plataforma con segundo factor en E4. La consulta externa de operadores depende de E5. La primera entrega de Módulos conserva esas restricciones. Los motivos por canal están en `CapabilityCoverage/modules.tsv` y los catorce casos en `TestFeatures/ChannelQuestions/modules.tsv`.
+- El catálogo tiene una fila por módulo instalado y la bandeja ya pagina y cuenta por estado y módulo. No se publica un conjunto de datos adicional para combinar pedidos con personas o información de cobro.
+
 ## Carpetas
 
 Las costuras se localizan en `Application/Services/Features`, `Infrastructure/Features` y `Api/Features`. Los archivos nuevos de cada entrega están en el [plan](../plans/modulos-y-suscripciones/plan.md). La recuperación se cruza con el inventario de despliegue y el [plan de mensajería](../plans/trabajos-de-fondo/10-mensajeria/plan.md).
 
 ## Lo verifica
+
+`ModuleOfferTests`, `OrganizationModuleTests`, `PlatformModuleRequestTests`, `TenantFeatureMultipleSourcesTests` y `ModuleRequestNoticeTests` cubren las escrituras, sus versiones y los avisos. `ModuleChannelsTests` controla la información que se entrega al modelo y las exclusiones de canal. `McpModuleTests` consulta con una credencial y comprueba que ni pedir ni cancelar se descubren o ejecutan por nombre. `AssistantActionContractTests` usa una calificación simulada para probar las propuestas y la pérdida de permisos. `ModuleChannelQuestionsTests` fija la herramienta y sus argumentos en el proveedor simulado. Comprueba los datos que se entregan en la web. La interpretación de la pregunta y la elección de herramienta requieren calificar al modelo por separado. `AssistantTurnRevocationTests` cubre el retiro del permiso antes de entregar. El caso de cliente comprueba que el acceso personal no ofrece la consulta interna. El control entre canales queda sujeto a las entregas de la Base de IA. `AssistantActionDeclarationTests`, `CapabilityDeclarationTests` y `McpDocumentationTests` cruzan permisos, pantallas, recursos y ejemplos.
 
 La validación documental cubre trazabilidad e inventario. La etapa deberá ejecutar las pruebas dirigidas, integración con aislamiento real, revisión de seguridad, ensayos de restauración y recorrido comercial. Solo el entorno de prueba autorizado puede acreditar la compatibilidad del proveedor. El modo Real tiene su condición fiscal independiente.

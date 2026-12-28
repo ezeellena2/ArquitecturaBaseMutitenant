@@ -94,6 +94,9 @@ internal sealed class TestAreaCapabilitySource : IReadCapabilitySource, IAssista
     {
         private static readonly Dictionary<string, string> Spanish = new(StringComparer.Ordinal)
         {
+            [$"Module.{ModuleKey}.Name"] = "Widgets de prueba",
+            [$"Module.{ModuleKey}.Description"] = "Consultá los widgets de tu organización.",
+            [$"Module.{ModuleKey}.WhenOff"] = "No podés consultar widgets.",
             [$"Read.{ReadKey}@1.Description"] = "Lista los widgets del área de prueba.",
             [$"Read.{ReadKey}@1.Subject"] = "widgets de prueba",
             [$"Read.{ReadKey}@1.Example"] = "¿Qué widgets de prueba hay?",
@@ -104,6 +107,9 @@ internal sealed class TestAreaCapabilitySource : IReadCapabilitySource, IAssista
 
         private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
         {
+            [$"Module.{ModuleKey}.Name"] = "Test widgets",
+            [$"Module.{ModuleKey}.Description"] = "View your organization’s widgets.",
+            [$"Module.{ModuleKey}.WhenOff"] = "You can’t view widgets.",
             [$"Read.{ReadKey}@1.Description"] = "Lists widgets from the test area.",
             [$"Read.{ReadKey}@1.Subject"] = "test widgets",
             [$"Read.{ReadKey}@1.Example"] = "Which test widgets exist?",

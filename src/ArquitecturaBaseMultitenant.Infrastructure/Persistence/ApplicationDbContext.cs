@@ -103,9 +103,11 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
+    public DbSet<ModuleRequest> ModuleRequests => Set<ModuleRequest>();
     public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();
     public DbSet<PublicPage> PublicPages => Set<PublicPage>();
     public DbSet<PlatformSettings> PlatformSettings => Set<PlatformSettings>();
+    public DbSet<ModuleOffer> ModuleOffers => Set<ModuleOffer>();
     public DbSet<TenantFeature> TenantFeatures => Set<TenantFeature>();
     public DbSet<PlatformPermissionAssignment> PlatformPermissionAssignments => Set<PlatformPermissionAssignment>();
     public DbSet<AccountRecoveryRequest> AccountRecoveryRequests => Set<AccountRecoveryRequest>();

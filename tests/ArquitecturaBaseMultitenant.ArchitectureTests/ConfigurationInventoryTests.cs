@@ -50,7 +50,7 @@ public sealed partial class ConfigurationInventoryTests
     /// <summary>Lecturas con un nombre que este test no resuelve; cada una dice por qué igual quedan cubiertas.</summary>
     private static readonly (string File, string Expression, string Reason)[] DynamicReads =
     [
-        ("FeatureService.cs", "$\"FeatureManagement:{key}\"", "las claves salen de los IFeatureDefinitionContributor, que este test recorre"),
+        ("FeatureEmergencySwitch.cs", "$\"FeatureManagement:{key}\"", "las claves salen de los IFeatureDefinitionContributor, que este test recorre"),
         ("QueuesRegistration.cs", "sectionName", "lee QueueOptions y DatabasePoolOptions, que se recorren por su SectionName"),
     ];
 

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
@@ -180,6 +181,20 @@ public sealed class FormActionFairnessTests(ApiFactory factory)
                     await observer.OnModuleActivatedAsync(tenantId, "forms", ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct));
+            // El guardado central solo emite la señal. La primera página la arma el consumidor.
+            Assert.Equal(0, await DueAsync(producer, tenantId));
+            Assert.Equal(0, await TurnsAsync(producer, tenantId));
+            Assert.Equal(0, await PublicationCountAsync());
+            var first = Assert.Single(await DispatchTestEvents.PendingAsync(producer.Services, "forms.resume-activation", Ct));
+            var message = first.Message.Deserialize<ResumeFormActivation>()!;
+            Assert.Equal(tenantId, message.TenantId);
+            Assert.Equal(Guid.Empty, message.AfterPublicationId);
+            Assert.Equal(Guid.AllBitsSet, message.LastPublicationId);
+            Assert.Equal(Guid.Empty, message.AfterActionId);
+            var applied = await InTenantAsync(producer, tenantId, sp =>
+                sp.GetRequiredService<IQueuedMessageConsumer<ResumeFormActivation>>().ConsumeAsync(message, Ct));
+            Assert.True(applied.IsSuccess, applied.Error.Code);
+            await DispatchTestEvents.TakeAsync(producer.Services, "forms.resume-activation", first.EventId, Ct);
         }
         Assert.Equal(100, await DueAsync(producer, tenantId));
         Assert.Equal(1, await TurnsAsync(producer, tenantId));

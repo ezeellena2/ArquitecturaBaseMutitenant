@@ -20,7 +20,7 @@ internal sealed class WhatsAppModuleActivationObserver(
     IMessageQueue messageQueue,
     TimeProvider clock) : IModuleActivationObserver
 {
-    public Task OnModuleChangedAsync(Guid tenantId, string featureKey, bool enabled, DateTime? expiresAtUtc, CancellationToken cancellationToken) =>
+    public Task OnModuleChangedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken) =>
         featureKey switch
         {
             "assistant" => messageQueue.SendAsync(new CheckWhatsAppWaitingNotices(tenantId, Rearm: true), cancellationToken),

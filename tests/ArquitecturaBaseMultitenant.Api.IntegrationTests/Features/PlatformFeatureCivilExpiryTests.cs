@@ -30,12 +30,12 @@ public sealed class PlatformFeatureCivilExpiryTests(ApiFactory factory)
     [InlineData("America/New_York", 3, 8, 4)]
     [InlineData("America/New_York", 11, 1, 5)]
     public async Task Civil_expiry_uses_the_organization_zone_including_dst_and_readers_need_no_private_scope(
-        string zone, int month, int day, int endHourUtc)
+        string zone, int month, int firstPossibleDay, int endHourUtc)
     {
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()))));
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var account = await AccountJourney.RegisterAsync(host, client, Ct);
         await PlatformOperators.GrantAsync(host.Services, account.UserId, PlatformOperators.All, Ct);
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
         var tenant = Tenant.CreateBusiness("Fecha civil " + Guid.NewGuid().ToString("N"), false);
@@ -51,8 +51,12 @@ public sealed class PlatformFeatureCivilExpiryTests(ApiFactory factory)
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
-        var expiresOn = new DateOnly(2026, month, day);
-        var expectedUtc = new DateTime(2026, month, day + 1, endHourUtc, 0, 0, DateTimeKind.Utc);
+        // Nueva York cambia el segundo domingo de marzo y el primero de noviembre. El año próximo evita
+        // que el vencimiento quede en el pasado, sin cambiar el reloj de autenticación del operador.
+        var year = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().Year + 1;
+        var first = new DateOnly(year, month, firstPossibleDay);
+        var expiresOn = first.AddDays((7 - (int)first.DayOfWeek) % 7);
+        var expectedUtc = expiresOn.AddDays(1).ToDateTime(new TimeOnly(endHourUtc, 0), DateTimeKind.Utc);
         var path = $"/api/platform/tenants/{tenant.Id:D}/features";
         using var updated = await client.PutAsJsonAsync(path + "/test-business",
             new { enabled = true, source = "Trial", expiresOn, version = 0u, reason = "Hasta el final del día" }, Ct);

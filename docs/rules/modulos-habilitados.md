@@ -17,7 +17,7 @@ flowchart TD
 ```
 
 ## Cómo se hace
-1. **Declararlo:** un `IFeatureDefinitionContributor` registrado en Application, como `AssistantFeatureDefinitionContributor`, con la clave, de qué lado vive (`FeatureScope`: `Consumer`, `Business` o `Both`) y si arranca prendido. El núcleo no declara módulos (`Features.All` está vacío); cada módulo instalado aporta el suyo, y `IFeatureCatalog` rechaza claves repetidas.
+1. **Declararlo:** un `IFeatureDefinitionContributor` registrado en Application, como `AssistantFeatureDefinitionContributor`, con la clave, de qué lado vive (`FeatureScope`: `Consumer`, `Business` o `Both`) y si arranca prendido. El núcleo no declara módulos (`Features.All` está vacío); cada módulo instalado aporta el suyo, y `IFeatureCatalog` rechaza claves repetidas. El módulo entrega su `ResourceManager` en `IFeatureDefinitionContributor.Texts`. En sus recursos de español e inglés declara `Module.<clave>.Name`, `.Description` y `.WhenOff` (qué pasa mientras está apagado). `ModuleTexts` los lee en la cultura que recibe. `ModuleTextsTests` exige los tres textos en ambos idiomas, aun si existe una traducción de respaldo.
 2. **Configuración.** `FeaturesRegistration` genera `EnabledFor` con el filtro `Tenant` para cada clave del catálogo. No hace falta repetirlo en `appsettings`. `FeatureManagement:<clave>` en `false` es el apagado de emergencia en `FeatureService`. La disponibilidad de las rutas globales se decide por separado.
 3. **Controller por organización.** Declará `[FeatureGate("clave")]` en la clase, además del acceso y los permisos. Si requiere dos módulos, usá `RequirementType.All` con las dos claves. `FeatureGateMiddleware` comprueba la disponibilidad antes de los permisos y devuelve 404 con ProblemDetails cuando corresponde.
 4. **Sus trabajos de fondo, consumidores y correos** preguntan `IFeatureService.IsEnabledAsync(clave, ct)`, con la clave del módulo (como `IntegrationsFeature.Key`), antes de hacer algo por una organización.
@@ -25,7 +25,7 @@ flowchart TD
 6. **Sus topes** con máximo de Plataforma: un `IModuleLimitContributor` (como `AssistantModuleLimitContributor`) declara la clave `<módulo>.<campo>`, su clase (`Count` o `Amount`), el valor de entrada, el mínimo y de dónde lee su máximo. Se leen solo con `ModuleLimitResolver.ResolveAsync(key, organizationId, ct)`, y en cada uso vale `Effective(lo elegido)`, que solo existe para un `Count`: pedírselo a un `Amount` es un bug y lanza.
 
 ### Dónde se decide
-- **`platform.TenantFeatures`** tiene una fila por origen ([ADR 0069](../decisions/0069-modulos-y-suscripciones.md)): `Manual` y `Trial`, que edita Plataforma; `Approved` y `Subscription`, que escribe la etapa del cobro; y `Plan`, solo para leer filas viejas.
+- **`platform.TenantFeatures`** tiene una fila por origen ([ADR 0069](../decisions/0069-modulos-y-suscripciones.md)): `Manual` y `Trial`, que edita Plataforma; `Approved`, que escribe la aprobación de un pedido de la organización, y `Subscription`, reservada para el cobro; y `Plan`, solo para leer filas viejas.
 - **La regla, en un solo lugar:** `TenantFeatureRow.IsModuleEnabled(rows, key, defaultEnabled, nowUtc)`. Sin filas vale el valor de entrada; con filas, está prendido si **alguna** está vigente. La usan el filtro, `FeatureService`, `[FeatureGate]`, `/api/me` y la política de WhatsApp para los trabajos sin sesión. Un trabajo que descubre organizaciones la aplica dentro de su consulta con `WithModule` (`TenantModuleExtensions`), así no entra a las que tienen el módulo apagado.
 - **El filtro:** `TenantFeatureFilter` lee los módulos de la organización activa con la caché `t:{tenantId}:features`. Guarda filas y fechas, nunca el resultado: una prueba vence en su instante aunque siga cacheada. La comprobación HTTP corre después de resolver el acceso y antes de los permisos.
 - **Por acceso:** `IFeatureAvailabilityPolicy` decide la disponibilidad de su clave (`true` o `false`), o delega en `TenantFeatures` (`null`). Sin política, Plataforma queda apagado.
@@ -33,11 +33,13 @@ flowchart TD
 
 ### Plataforma
 - La ficha de una organización tiene la sección «Módulos», para prenderlos, apagarlos y fijar el fin de una prueba, con motivo y `SecurityEvent`.
-- `GET /api/platform/tenants/{id}/features` devuelve, de cada módulo, solo la fila de Plataforma (`IsPlatformManaged()`), o sus valores iniciales con versión 0. El `PUT` edita esa fila y nunca otra.
+- `GET /api/platform/tenants/{id}/features` conserva en los campos originales la fila de Plataforma (`IsPlatformManaged()`) o sus valores iniciales con versión 0. Para decidir si está prendido se usa `on`, que reúne todas las vías. `rows` muestra cada una. El `PUT` edita la de Plataforma. Si apaga o fija una fecha, también termina una aprobación vigente y para eso exige su `approvedVersion`. Prender sin fecha la conserva. La suscripción nunca se toca.
 - El `PUT` acepta solo `Plan`, `Manual` y `Trial` (`PlatformFeatureSource`, separado del `TenantFeatureSource` del dominio y publicado con ese nombre de esquema por `OpenApiExtensions`, así los orígenes del cobro no cambian el contrato); `Approved` o `Subscription` dan 400, y `Trial` exige vencimiento. Una edición vieja o una carrera da 409.
 - El contrato usa la fecha civil `expiresOn`, que se convierte al fin del día en la zona de la organización; los gates comparan en UTC.
 
 ### Cuándo cambia algo
+- `TenantFeatureWriter` toma los bloqueos del estado de la organización y del módulo, lee todas las vías y edita la que corresponde. Registra `TenantFeaturesChanged` con el motivo en la misma transacción. Avisa cada cambio con `OnModuleChangedAsync` y solo dispara `OnModuleActivatedAsync` al pasar de apagado a prendido. Los observadores dejan mensajes para volver a comprobar la vigencia al consumirlos.
+- `EnabledSinceUtc` marca el inicio sin interrupciones de esa vía. `EndedAtUtc` registra el apagado manual de una vía vigente. Repetir el apagado o apagar después del vencimiento conserva el fin original. Una fecha anterior desconocida sigue en blanco.
 - **Apagar no toca los roles:** los permisos del módulo siguen guardados y vuelven a valer al prenderlo.
 - **Apagar conserva los datos.** Las rutas sujetas a la habilitación responden 404 y los trabajos funcionales omiten esa organización. La purga sigue corriendo. Una ruta global de gestión puede seguir disponible para administrar el módulo.
 - **El núcleo no es un módulo:** usuarios, roles, empresas, configuración, auditoría y la página pública están siempre prendidos; publicar la página es su estado (`Draft` o `Published`).
@@ -56,7 +58,10 @@ flowchart TD
 
 ## Lo verifica
 - `ModuleControllersTests` (E5): los controllers de un módulo declaran su clave del catálogo y las rutas globales, su categoría.
-- `TenantFeatureRowTests` (E12) y `TenantFeatureMultipleSourcesTests` (E12): varias filas por módulo y la de Plataforma.
+- `TenantFeatureRowTests` (E1) y `TenantFeatureMultipleSourcesTests` (E1) comprueban la vigencia conjunta y que una extensión con otra vía activa avise el cambio sin reactivar.
+- `PlatformModuleRequestTests` (E1) y `TenantFeatureMultipleSourcesTests` (E1) comprueban que la ficha invalide una decisión abierta, que una edición vieja no termine una aprobación y que apagar o fijar una fecha lo haga una sola vez.
+- `TenantFeatureTests` (E1) y `PlatformFeatureAdministrationTests` (E1) comprueban fechas, versión y motivo. `TenantFeaturesBySourceMigrationTests` (E1) protege las fechas al volver atrás.
+- `FormActionFairnessTests` (E1), `FormPublicationExecutionTests` (E1) y `StorageLocationTests` (E1) comprueban que el guardado encole la señal y que Formularios trabaje desde el consumidor. En cada nueva vía se revisa que la escritura pase por `TenantFeatureWriter`.
 - `WhatsAppModuleOffKeepsDataTests` (E12) y `FormsModuleOffKeepsDataTests` (E12): apagar no borra; al prender se ve igual.
 - `ModuleLimitArchitectureTests` (E12) y `ModuleLimitResolverTests` (E12): cada máximo leído solo por su aporte, y el tope efectivo.
 - `IntegrationCredentialExpiryNoticeTests` (E10): con el módulo apagado o su prueba vencida, un aviso no hace nada y prenderlo lo vuelve a dejar. Al recuperar, `WithModule` deja afuera a esas organizaciones. Que un trabajo nuevo lo use lo mira la revisión.
