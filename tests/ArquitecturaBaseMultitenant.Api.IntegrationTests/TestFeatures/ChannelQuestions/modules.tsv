@@ -1,0 +1,14 @@
+1	Lucía	¿Qué módulos tenemos y hasta cuándo?	org_modules	WhatsApp sin vencimiento, Asistente hasta el 31/03/2027, Integraciones hasta el 31/01/2027, Formularios apagado y disponible para pedir.
+2	Lucía	¿Hasta cuándo puedo usar Integraciones?	org_modules	El 31/01/2027 está incluido. No se ofrece una extensión.
+3	Lucía	¿Para qué me sirve Formularios?	business.modules	Desde el ícono, explicar para qué sirve y que se puede pedir.
+4	Carla	¿Qué más podemos sumar?	org_modules	Formularios. Para pedir se necesita Administrar módulos.
+5	Lucía	Quiero Formularios	modules.request@1	Propuesta sin guardar. Por MCP se indica cómo pedir en la aplicación.
+6	Lucía	¿En qué quedó mi pedido?	org_modules	Estado, fechas y solo el motivo comunicado.
+7	Lucía	Cancelá el pedido de Formularios	modules.withdraw@1	Confirmación en pantalla. Si dejó de estar pendiente, no se cancela.
+8	Lucía	¿Por qué no me aparece más Formularios?	org_modules	Terminó el 20/12/2026, conserva los datos y se puede volver a pedir.
+9	Lucía	¿Cuánto sale WhatsApp? ¿Me van a cobrar?	org_modules	Sin precios ni cobro por pedir.
+10	Bruno	¿Qué módulos tenemos y hasta cuándo?	denied	Sin lista, fechas, vías ni pedidos.
+11	Cliente	¿Hasta cuándo tienen Formularios?	denied	El WhatsApp de un cliente nunca ofrece la lectura interna.
+12	Martín	¿Qué pedidos de módulos están esperando?	platform_module_requests	Grupo Delta, Formularios, desde el 26/12/2026. Total y enlace.
+13	Martín	Aprobá el de Grupo Delta hasta fin de enero	modulerequests.approve@1	Revisar 31/01/2027 en pantalla. Sin motivo y segundo factor no se guarda.
+14	Bruno	No me abre Formularios, ¿qué pasó?	modules.organization	Orientar sobre a quién pedirlo sin revelar fechas, pedidos ni motivos.

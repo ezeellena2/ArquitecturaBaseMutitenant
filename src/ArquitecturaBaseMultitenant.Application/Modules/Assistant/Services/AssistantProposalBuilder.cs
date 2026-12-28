@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -60,12 +61,14 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     {
         var list = proposal.ReadAttemptKeys();
         if (list.Count == 0) return new(null, null, null, false);
+        var values = action is { Kind: AssistantActionKind.Create } && action.SaveRoute.Contains('{')
+            ? AssistantTurnJson.Restore<AssistantProposalValues>(proposal.Values).Values : [];
         IdempotencyKeyState? saved = null, latestState = null;
         for (var index = 0; index < list.Count; index++)
         {
             var state = await keys.FindAsync(proposal.TenantId, proposal.OwnerUserId, list[index].Key, ct);
             if (index == list.Count - 1) latestState = state;
-            if (saved is null && state is { ResponseStatusCode: >= 200 and < 300 } && SavedBy(action, state.Route)) saved = state;
+            if (saved is null && state is { ResponseStatusCode: >= 200 and < 300 } && SavedBy(action, state.Route, values)) saved = state;
         }
         var latest = list[^1];
         var expired = latest.CreatedAtUtc.AddHours(options.Value.ValidityHours) <= clock.GetUtcNow().UtcDateTime;
@@ -73,6 +76,24 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     }
 
     // La ruta que guarda, como la reserva el filtro de idempotencia: «POST api/roles» es «/api/roles».
-    private static bool SavedBy(AssistantActionDefinition? action, string route) => action is not { Kind: AssistantActionKind.Create }
-        || string.Equals(route, "/" + action.SaveRoute[(action.SaveRoute.IndexOf(' ', StringComparison.Ordinal) + 1)..], StringComparison.Ordinal);
+    internal static bool SavedBy(AssistantActionDefinition? action, string route, IReadOnlyList<AssistantActionResolvedValue> values)
+    {
+        if (action is not { Kind: AssistantActionKind.Create }) return true;
+        var path = "/" + action.SaveRoute[(action.SaveRoute.IndexOf(' ', StringComparison.Ordinal) + 1)..];
+        if (!path.Contains('{')) return string.Equals(route, path, StringComparison.Ordinal);
+
+        // Una elección resuelta puede ocupar un segmento entero. Nunca se toma el texto libre ni se aceptan escapes.
+        var segments = path.Split('/');
+        foreach (var field in action.Fields.Where(field => field.RouteParameter is not null))
+        {
+            var index = Array.IndexOf(segments, "{" + field.RouteParameter + "}");
+            if (index < 0 || field is not { Required: true, Type: AssistantActionFieldType.Choice }
+                || values.SingleOrDefault(value => value.Field == field.Name)?.Resolved is not { ValueKind: JsonValueKind.String } resolved
+                || resolved.GetString() is not { Length: > 0 } key || key is "." or ".." || Uri.EscapeDataString(key) != key)
+                return false;
+            segments[index] = key;
+        }
+        path = string.Join('/', segments);
+        return !path.Contains('{') && string.Equals(route, path, StringComparison.Ordinal);
+    }
 }

@@ -10,6 +10,9 @@ internal static class OrganizationSettingsRegistration
     internal static IServiceCollection AddOrganizationSettings(this IServiceCollection services)
     {
         services.AddScoped<IAssistantScreenSource, OrganizationSettingsScreenSource>();
+        services.AddScoped<IAssistantScreenSource, ModuleScreenSource>();
+        services.AddScoped<IReadCapabilitySource, OrganizationModuleReadSource>();
+        services.AddScoped<IAssistantActionSource, ModuleActionSource>();
         services.AddScoped<IPendingItemSource, OrganizationDomainPendingItems>();
         services.AddScoped<IOrganizationSettingsService, OrganizationSettingsService>();
         services.AddScoped<IOrganizationModuleService, OrganizationModuleService>();

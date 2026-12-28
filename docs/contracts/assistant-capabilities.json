@@ -615,6 +615,33 @@
       ]
     },
     {
+      "key": "org_modules",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "modules.read"
+      ],
+      "routes": [
+        "GET api/organization/modules"
+      ],
+      "screen": "business.modules",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_pending",
       "version": 1,
       "access": "business",
@@ -866,6 +893,63 @@
       ]
     },
     {
+      "key": "platform_module_requests",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.modules.read"
+      ],
+      "routes": [
+        "GET api/platform/modules/requests/paged",
+        "GET api/platform/modules/requests/filter-counts"
+      ],
+      "screen": "platform.modules.requests",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_modules",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.modules.read"
+      ],
+      "routes": [
+        "GET api/platform/modules"
+      ],
+      "screen": "platform.modules",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "platform_organization",
       "version": 1,
       "access": "platform",
@@ -874,6 +958,35 @@
       ],
       "routes": [
         "GET api/platform/tenants/{id}"
+      ],
+      "screen": "platform.organizations.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_organization_modules",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "routes": [
+        "GET api/platform/tenants/{id}/features"
       ],
       "screen": "platform.organizations.detail",
       "exposure": "platform",
@@ -1866,6 +1979,66 @@
         {
           "channel": "mcp",
           "on": true
+        }
+      ]
+    },
+    {
+      "id": "modules.request",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "modules.manage"
+      },
+      "saveRoute": "POST api/organization/modules/{key}/requests",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.modules",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Solo una persona puede pedir un m\u00F3dulo para la organizaci\u00F3n."
+        }
+      ]
+    },
+    {
+      "id": "modules.withdraw",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "modules.manage"
+      },
+      "saveRoute": "DELETE api/organization/modules/requests/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.modules",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Cancelar un pedido exige confirmaci\u00F3n en la pantalla."
         }
       ]
     },

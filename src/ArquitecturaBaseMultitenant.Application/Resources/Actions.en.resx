@@ -39,4 +39,11 @@
   <data name="Action.roles.create@1.Example" xml:space="preserve"><value>Create a Sales role that can read users</value></data>
   <data name="Action.roles.edit@1.Example" xml:space="preserve"><value>Add audit read permission to the Sales role</value></data>
   <data name="Action.roles.remove@1.Example" xml:space="preserve"><value>Deactivate the Sales role</value></data>
+  <data name="Action.modules.request@1.Name" xml:space="preserve"><value>Request a module</value></data>
+  <data name="Action.modules.request@1.Description" xml:space="preserve"><value>Requests a new module or continued access for the whole organization at no charge. Platform reviews and responds. Select the module from the list and confirm only with the button.</value></data>
+  <data name="Action.modules.request@1.Example" xml:space="preserve"><value>Request a module</value></data>
+  <data name="Action.modules.request@1.Field.module" xml:space="preserve"><value>Module</value></data>
+  <data name="Action.modules.withdraw@1.Name" xml:space="preserve"><value>Cancel a module request</value></data>
+  <data name="Action.modules.withdraw@1.Description" xml:space="preserve"><value>Opens the screen to cancel a pending request. Identify the module by its name or key.</value></data>
+  <data name="Action.modules.withdraw@1.Example" xml:space="preserve"><value>Cancel our request for that module</value></data>
 </root>

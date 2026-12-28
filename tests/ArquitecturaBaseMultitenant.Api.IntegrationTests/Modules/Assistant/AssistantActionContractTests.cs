@@ -42,7 +42,7 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
     private const string Model = "assistant-action-battery";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new FormCatalogActionScenarios(), new FormCatalogProposalActionScenarios(),
+    private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new ModuleActionScenarios(), new FormCatalogActionScenarios(), new FormCatalogProposalActionScenarios(),
         new FormPersonDataActionScenarios(), new FormDefinitionActionScenarios(), new FormSettingsActionScenarios(), new FormRecordActionScenarios(), new FormDocumentActionScenarios(), new FormFolderActionScenarios(),
         new WhatsAppConfigurationActionScenarios(), new WhatsAppAgentManagementActionScenarios(), new ConversationTopicActionScenarios()];
 

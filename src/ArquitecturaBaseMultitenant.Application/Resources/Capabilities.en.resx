@@ -160,4 +160,26 @@
   <data name="Screen.platform.account.Ask.1" xml:space="preserve"><value>How do I set up or renew my two-factor authentication?</value></data>
   <data name="Screen.platform.account.Ask.2" xml:space="preserve"><value>How do I sign out active sessions on other devices?</value></data>
   <data name="Read.platform_security@1.Example" xml:space="preserve"><value>What security events happened on Platform today?</value></data>
+  <data name="Screen.business.modules.Name" xml:space="preserve"><value>Modules</value></data>
+  <data name="Screen.business.modules.Ask.1" xml:space="preserve"><value>What modules do we have and when do they expire?</value></data>
+  <data name="Screen.business.modules.Ask.2" xml:space="preserve"><value>What happened to our latest request?</value></data>
+  <data name="Screen.business.modules.Ask.3" xml:space="preserve"><value>What else can we add?</value></data>
+  <data name="Screen.platform.modules.Name" xml:space="preserve"><value>Module catalog</value></data>
+  <data name="Screen.platform.modules.Ask.1" xml:space="preserve"><value>Which modules are on offer?</value></data>
+  <data name="Screen.platform.modules.Ask.2" xml:space="preserve"><value>How many organizations use each module?</value></data>
+  <data name="Screen.platform.modules.requests.Name" xml:space="preserve"><value>Module requests</value></data>
+  <data name="Screen.platform.modules.requests.Ask.1" xml:space="preserve"><value>Which requests are still pending?</value></data>
+  <data name="Screen.platform.modules.requests.Ask.2" xml:space="preserve"><value>Which modules did Grupo Delta request?</value></data>
+  <data name="Read.org_modules@1.Description" xml:space="preserve"><value>Lists organization modules, availability, terms, last request and public reason. Use module for a single module key. Prices are not available yet. Requesting in the app is free. An empty list means no visible modules. If the call fails, say you could not check.</value></data>
+  <data name="Read.org_modules@1.Subject" xml:space="preserve"><value>organization modules</value></data>
+  <data name="Read.org_modules@1.Example" xml:space="preserve"><value>When does each module expire?</value></data>
+  <data name="Read.platform_modules@1.Description" xml:space="preserve"><value>Lists installed modules, whether each is offered, how many organizations use it and how many requests are pending.</value></data>
+  <data name="Read.platform_modules@1.Subject" xml:space="preserve"><value>module catalog</value></data>
+  <data name="Read.platform_modules@1.Example" xml:space="preserve"><value>Which modules can be requested?</value></data>
+  <data name="Read.platform_module_requests@1.Description" xml:space="preserve"><value>Lists module requests by status, module key and organization. Returns up to twenty requests per page, the total and the previous decision.</value></data>
+  <data name="Read.platform_module_requests@1.Subject" xml:space="preserve"><value>module requests</value></data>
+  <data name="Read.platform_module_requests@1.Example" xml:space="preserve"><value>Which module requests are pending?</value></data>
+  <data name="Read.platform_organization_modules@1.Description" xml:space="preserve"><value>Lists access sources and dates for a single organization using the organizationId from platform_find_organization.</value></data>
+  <data name="Read.platform_organization_modules@1.Subject" xml:space="preserve"><value>modules for an organization</value></data>
+  <data name="Read.platform_organization_modules@1.Example" xml:space="preserve"><value>Which modules does Grupo Delta have?</value></data>
 </root>

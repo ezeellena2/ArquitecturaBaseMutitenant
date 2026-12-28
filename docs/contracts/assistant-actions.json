@@ -895,6 +895,47 @@
       "fields": []
     },
     {
+      "id": "modules.request",
+      "version": 1,
+      "kind": "create",
+      "requirement": {
+        "kind": "organization",
+        "permission": "modules.manage"
+      },
+      "saveRoute": "POST api/organization/modules/{key}/requests",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.modules",
+      "effect": "none",
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "module",
+          "type": "choice",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "modules.withdraw",
+      "version": 1,
+      "kind": "remove",
+      "requirement": {
+        "kind": "organization",
+        "permission": "modules.manage"
+      },
+      "saveRoute": "DELETE api/organization/modules/requests/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.modules",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/modules"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
       "id": "roles.create",
       "version": 1,
       "kind": "create",

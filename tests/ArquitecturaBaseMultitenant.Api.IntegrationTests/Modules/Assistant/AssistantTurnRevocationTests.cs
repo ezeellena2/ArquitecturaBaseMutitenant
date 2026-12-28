@@ -35,6 +35,33 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
     private AssistantTurnTestProvider Provider => stage.Session.Provider;
     private Guid TenantId => stage.Session.TenantId!.Value;
 
+    [Fact]
+    public async Task Module_questions_require_read_permission_until_delivery_and_reading_never_grants_management()
+    {
+        using var asker = await AskerAsync();
+        var revoke = await GrantAsync(asker, Permissions.Modules.Read);
+        Ask("org_modules", []);
+        var read = await asker.AskAsync(await asker.ConversationAsync(), question: ModuleChannelQuestionsTests.Question(4));
+        Assert.True(read.Terminal.Event == "done", read.Terminal.Data.ToString());
+        Assert.Contains("\"canRequest\":false", Session.LastToolResult(), StringComparison.OrdinalIgnoreCase);
+
+        var stopped = await asker.AskAsync(await asker.ConversationAsync(), Moment.BeforeText, revoke,
+            question: ModuleChannelQuestionsTests.Question(1));
+        await AssertCutAsync(asker, stopped, string.Empty);
+
+        foreach (var number in new[] { 10, 14 })
+        {
+            Provider.OfferedTools.Clear();
+            Provider.ToolResults.Clear();
+            Ask(null, []);
+            var denied = await asker.AskAsync(await asker.ConversationAsync(), question: ModuleChannelQuestionsTests.Question(number));
+            Assert.Equal("done", denied.Terminal.Event);
+            Assert.NotEmpty(Provider.OfferedTools);
+            Assert.All(Provider.OfferedTools, offered => Assert.DoesNotContain("org_modules", offered));
+            Assert.Empty(Provider.ToolResults);
+        }
+    }
+
     [Theory]
     [InlineData(nameof(Moment.BeforeText), "")]
     [InlineData(nameof(Moment.BetweenTexts), AssistantTurnTestProvider.Prefix)]
@@ -203,12 +230,12 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
 
         /// <summary>Pregunta y lee hasta el final; en <paramref name="moment"/> el proveedor espera a que pase <paramref name="change"/>.</summary>
         internal async Task<Answer> AskAsync(AssistantConversationSummaryResponse conversation, Moment? moment = null, Func<Task>? change = null,
-            object? context = null)
+            object? context = null, string question = "¿Qué hay?")
         {
             session.Provider.Reached = reached => reached == moment ? OutsideAsync(change!) : Task.CompletedTask;
             var body = JsonSerializer.Serialize(new
             {
-                text = "¿Qué hay?",
+                text = question,
                 attachmentIds = Array.Empty<Guid>(),
                 conversationVersion = conversation.Version,
                 context,

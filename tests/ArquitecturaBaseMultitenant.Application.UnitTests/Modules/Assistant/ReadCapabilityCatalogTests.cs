@@ -36,16 +36,17 @@ public sealed class ReadCapabilityCatalogTests
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(23, capabilities.Count(capability => capability.Access == Access.Business));
-        Assert.Equal(8, capabilities.Count(capability => capability.Access == Access.Platform));
+        Assert.Equal(24, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(11, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Equal(
             ["help_article", "my_account", "my_interactions", "my_organizations", "org_assistant_usage", "org_audit", "org_companies", "org_company", "org_company_members",
              "org_find_person", "org_form", "org_form_catalogs", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
              "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_forms", "org_invitations",
-             "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "platform_account", "platform_accounts", "platform_assistant_usage",
-             "platform_find_organization", "platform_organization", "platform_organizations", "platform_recoveries", "platform_security"],
+             "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "platform_account", "platform_accounts", "platform_assistant_usage",
+             "platform_find_organization", "platform_module_requests", "platform_modules", "platform_organization",
+             "platform_organization_modules", "platform_organizations", "platform_recoveries", "platform_security"],
             capabilities.Select(capability => capability.Key).Order(StringComparer.Ordinal));
         Assert.All(capabilities, capability =>
         {
@@ -61,6 +62,8 @@ public sealed class ReadCapabilityCatalogTests
             Assert.False(fields.TryGetProperty("sql", out _));
             if (fields.TryGetProperty("pageSize", out var size)) Assert.Equal(CapabilityLimits.PageRows, size.GetProperty("maximum").GetInt32());
         });
+        Assert.Equal(["modules.read"], capabilities.Single(capability => capability.Key == "org_modules").Permissions);
+        Assert.Equal(["platform.modules.read"], capabilities.Single(capability => capability.Key == "platform_module_requests").Permissions);
         Assert.Equal(["roles.read", "users.read"], capabilities.Single(capability => capability.Key == "org_role_members").Permissions);
         Assert.All(capabilities.Where(capability => capability.Key.StartsWith("org_form", StringComparison.Ordinal)), capability =>
         {

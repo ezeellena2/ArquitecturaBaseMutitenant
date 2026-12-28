@@ -11,6 +11,7 @@ internal static class PlatformRegistration
     internal static IServiceCollection AddPlatform(this IServiceCollection services)
     {
         services.AddScoped<IReadCapabilitySource, PlatformOrganizationReadSource>();
+        services.AddScoped<IReadCapabilitySource, PlatformModuleReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformAccountReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformRecoveryReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformSecurityReadSource>();
