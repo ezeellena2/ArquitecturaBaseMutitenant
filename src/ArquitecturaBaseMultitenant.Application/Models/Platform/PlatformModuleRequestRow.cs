@@ -11,4 +11,4 @@ public sealed record PlatformModuleRequestRow(Guid Id, Guid TenantId, string Org
     DateOnly? ExpiresOn, ModulePreviousDecision? Previous, uint Version, IReadOnlyList<TenantFeatureRow> Grants);
 
 /// <summary>Destino de una decisión. El escritor relee el pedido después de tomar los bloqueos.</summary>
-public sealed record ModuleRequestTarget(Guid TenantId, string Key);
+public sealed record ModuleRequestTargetRow(Guid TenantId, string Key);

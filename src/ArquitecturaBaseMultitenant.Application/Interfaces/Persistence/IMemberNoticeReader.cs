@@ -11,7 +11,7 @@ public interface IMemberNoticeReader
     Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
     Task<IReadOnlyList<MemberNoticeRow>> ListNoticeRecipientsAsync(IReadOnlyCollection<Guid> userIds, Guid? organizationRoleId, CancellationToken ct);
     /// <summary>Una consulta por decisión. Solo cuentas y miembros activos con el permiso en toda la organización.</summary>
-    Task<IReadOnlyList<MemberNoticeContact>> ListNoticeContactsAsync(string permission, CancellationToken ct);
+    Task<IReadOnlyList<MemberNoticeContactRow>> ListNoticeContactsAsync(string permission, CancellationToken ct);
     Task<IReadOnlyList<MemberNoticeRow>> ListRoleNoticeRecipientsAsync(Guid roleId, Guid? afterUserId, int limit, CancellationToken ct);
     Task<bool> HasActiveRoleHolderWithPermissionAsync(Guid roleId, string permission, IReadOnlyCollection<Guid> excludedUsers,
         CancellationToken ct);

@@ -19,9 +19,9 @@ internal sealed class PlatformModuleRequestReader(ApplicationDbContext context) 
         ["requestedAtUtc"] = row => row.Request.RequestedAtUtc,
     };
 
-    public Task<ModuleRequestTarget?> FindTargetAsync(Guid id, string[] keys, CancellationToken ct) =>
+    public Task<ModuleRequestTargetRow?> FindTargetAsync(Guid id, string[] keys, CancellationToken ct) =>
         context.ModuleRequests.AsNoTracking().Where(row => row.Id == id && keys.Contains(row.FeatureKey))
-            .Select(row => new ModuleRequestTarget(row.TenantId, row.FeatureKey)).SingleOrDefaultAsync(ct);
+            .Select(row => new ModuleRequestTargetRow(row.TenantId, row.FeatureKey)).SingleOrDefaultAsync(ct);
 
     public Task<PagedResult<PlatformModuleRequestRow>> ListAsync(ListModuleRequestsRequest request, string[] keys, CancellationToken ct)
     {

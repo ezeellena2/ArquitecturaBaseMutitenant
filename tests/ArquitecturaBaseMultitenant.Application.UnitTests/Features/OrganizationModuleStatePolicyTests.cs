@@ -72,9 +72,9 @@ public sealed class OrganizationModuleStatePolicyTests
         Assert.Empty(View(Sample(), NowUtc, manage: false).Can);
     }
 
-    private static OrganizationModuleSnapshot Sample() => new(Module, "Módulo", "Uso", "Corte", true, false, [], null, "Taller");
+    private static OrganizationModuleStateRow Sample() => new(Module, "Módulo", "Uso", "Corte", true, false, [], null, "Taller");
     private static DateOnly Local(DateTime instantUtc, string _) => DateOnly.FromDateTime(instantUtc.AddHours(-3));
 
-    private static OrganizationModuleResponse View(OrganizationModuleSnapshot data, DateTime instantUtc, bool manage = true) =>
+    private static OrganizationModuleResponse View(OrganizationModuleStateRow data, DateTime instantUtc, bool manage = true) =>
         OrganizationModuleStatePolicy.Describe(data, instantUtc, manage, Local)!;
 }

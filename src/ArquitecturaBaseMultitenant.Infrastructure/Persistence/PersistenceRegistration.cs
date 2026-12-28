@@ -125,8 +125,6 @@ internal static class PersistenceRegistration
         services.AddScoped<IPlatformReader, PlatformReader>();
         services.AddScoped<IPlatformAccountReader, PlatformAccountReader>();
         services.AddScoped<IPendingTenantOwnerRepository, PendingTenantOwnerRepository>();
-        services.AddScoped<IPlatformModuleRequestReader, PlatformModuleRequestReader>();
-        services.AddScoped<IPlatformModuleRequestRepository, PlatformModuleRequestRepository>();
         services.AddScoped<IAccountRecoveryRepository, AccountRecoveryRepository>();
         services.AddScoped<IAccountRecoveryReader, AccountRecoveryReader>();
         services.AddScoped<ISecurityEventReader, SecurityEventReader>();
@@ -168,12 +166,7 @@ internal static class PersistenceRegistration
         services.AddPlatformPersistence();
         services.AddScoped<IRateLimitCounterRepository, RateLimitCounterRepository>();
         services.AddScoped<IWindowQuotaCounterRepository, WindowQuotaCounterRepository>();
-        services.AddScoped<ITenantFeatureRepository, TenantFeatureRepository>();
-        services.AddScoped<ITenantFeatureReader, TenantFeatureReader>();
-        services.AddScoped<IOrganizationModuleStateReader, OrganizationModuleStateReader>();
-        services.AddScoped<IOrganizationModuleRequestRepository, OrganizationModuleRequestRepository>();
-        services.AddScoped<IModuleOfferRepository, ModuleOfferRepository>();
-        services.AddScoped<IModuleOfferReader, ModuleOfferReader>();
+        services.AddFeaturePersistence();
         services.AddScoped<ISecurityEventRepository, SecurityEventRepository>();
         services.AddScoped<ILegalRepository, LegalRepository>();
         services.AddScoped<ILegalReader, LegalReader>();
@@ -227,6 +220,18 @@ internal static class PersistenceRegistration
     // solo al abrirla (multitenancy.md).
     private static bool HasOpenConnection(IServiceProvider provider) =>
         provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
+
+    private static void AddFeaturePersistence(this IServiceCollection services)
+    {
+        services.AddScoped<ITenantFeatureRepository, TenantFeatureRepository>();
+        services.AddScoped<ITenantFeatureReader, TenantFeatureReader>();
+        services.AddScoped<IOrganizationModuleStateReader, OrganizationModuleStateReader>();
+        services.AddScoped<IOrganizationModuleRequestRepository, OrganizationModuleRequestRepository>();
+        services.AddScoped<IModuleOfferRepository, ModuleOfferRepository>();
+        services.AddScoped<IModuleOfferReader, ModuleOfferReader>();
+        services.AddScoped<IPlatformModuleRequestReader, PlatformModuleRequestReader>();
+        services.AddScoped<IPlatformModuleRequestRepository, PlatformModuleRequestRepository>();
+    }
 
     private static void AddPlatformPersistence(this IServiceCollection services)
     {

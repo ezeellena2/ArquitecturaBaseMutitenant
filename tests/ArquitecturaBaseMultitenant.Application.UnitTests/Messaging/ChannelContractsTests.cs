@@ -19,7 +19,7 @@ public sealed class ChannelContractsTests
             .ToArray();
 
         Assert.True(typeof(AccountNotice).IsAbstract);
-        Assert.Equal(13, notices.Length);
+        Assert.Equal(14, notices.Length);
         Assert.All(notices, type => Assert.True(type.IsSealed));
         Assert.Equal(["AccountDeleted", "DeletionCancelled", "DeletionRequested",
                 "LoginMethodChanged", "ModuleRequestDecided", "OperatorInvited", "OrganizationApproved", "OrganizationRejected", "PublicPageModerated", "RecoveryApproved",

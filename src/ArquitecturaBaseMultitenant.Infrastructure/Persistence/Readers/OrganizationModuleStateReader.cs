@@ -22,7 +22,7 @@ internal sealed class OrganizationModuleStateReader(ApplicationDbContext context
     public DateOnly LocalDate(DateTime instantUtc, string timeZoneId) =>
         DateOnly.FromDateTime(timeZones.ConvertToLocal(instantUtc, timeZoneId));
 
-    public async Task<IReadOnlyList<OrganizationModuleSnapshot>> ListAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<OrganizationModuleStateRow>> ListAsync(CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         var installed = catalog.All.Where(module => module.Supports(TenantKind.Business)).ToArray();
@@ -46,7 +46,7 @@ internal sealed class OrganizationModuleStateReader(ApplicationDbContext context
         var preferences = await settings.FindCurrentAsync(ct);
         if (preferences is null) return [];
         var culture = CultureInfo.CurrentUICulture;
-        return installed.Select(module => new OrganizationModuleSnapshot(module, texts.Name(module.Key, culture),
+        return installed.Select(module => new OrganizationModuleStateRow(module, texts.Name(module.Key, culture),
             texts.Description(module.Key, culture), texts.WhenOff(module.Key, culture), offered.Contains(module.Key),
             emergency.IsDisabled(module.Key), grants[module.Key].ToArray(), requests.GetValueOrDefault(module.Key),
             preferences.DefaultTimeZoneId)).ToArray();

@@ -8,5 +8,5 @@ public interface IPlatformModuleRequestReader
 {
     Task<PagedResult<PlatformModuleRequestRow>> ListAsync(ListModuleRequestsRequest request, string[] keys, CancellationToken ct);
     Task<ModuleRequestFilterCounts> CountAsync(ListModuleRequestsRequest request, string[] keys, CancellationToken ct);
-    Task<ModuleRequestTarget?> FindTargetAsync(Guid id, string[] keys, CancellationToken ct);
+    Task<ModuleRequestTargetRow?> FindTargetAsync(Guid id, string[] keys, CancellationToken ct);
 }

@@ -9,7 +9,7 @@ internal static class NoticeEmailPolicy
     internal static bool Available(Guid tenantId, Guid? managedByTenantId, DateTime? verifiedAtUtc) =>
         verifiedAtUtc.HasValue && (managedByTenantId is null || managedByTenantId == tenantId);
 
-    internal static MemberNoticeContact? Choose(Guid tenantId, IEnumerable<MemberNoticeContact> candidates) =>
+    internal static MemberNoticeContactRow? Choose(Guid tenantId, IEnumerable<MemberNoticeContactRow> candidates) =>
         candidates.Where(contact => Available(tenantId, contact.ManagedByTenantId, contact.VerifiedAtUtc)
                 && contact.Type is LoginMethodType.Email or LoginMethodType.Google && !string.IsNullOrWhiteSpace(contact.Address))
             .OrderByDescending(contact => contact.IsPrimary).ThenByDescending(contact => contact.VerifiedAtUtc)

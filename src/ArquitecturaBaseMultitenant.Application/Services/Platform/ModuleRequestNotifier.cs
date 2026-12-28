@@ -23,7 +23,7 @@ internal sealed class ModuleRequestNotifier(IMemberNoticeReader members, IOutbox
         if (organization.Status != TenantStatus.Active || request.TenantId != organization.Id) return;
         var contacts = await members.ListNoticeContactsAsync(Permissions.Modules.Manage, ct);
         var recipients = contacts.GroupBy(row => row.UserId).Select(group => NoticeEmailPolicy.Choose(organization.Id, group))
-            .OfType<MemberNoticeContact>().ToArray();
+            .OfType<MemberNoticeContactRow>().ToArray();
         if (recipients.Length == 0) return;
 
         var branding = await settings.FindBrandingAsync(ct);

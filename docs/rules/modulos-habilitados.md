@@ -58,10 +58,10 @@ flowchart TD
 
 ## Lo verifica
 - `ModuleControllersTests` (E5): los controllers de un módulo declaran su clave del catálogo y las rutas globales, su categoría.
-- `TenantFeatureRowTests` y `TenantFeatureMultipleSourcesTests` comprueban la vigencia conjunta y que una extensión con otra vía activa avise el cambio sin reactivar.
-- `PlatformModuleRequestTests` y `TenantFeatureMultipleSourcesTests` comprueban que la ficha invalide una decisión abierta, que una edición vieja no termine una aprobación y que apagar o fijar una fecha lo haga una sola vez.
-- `TenantFeatureTests` y `PlatformFeatureAdministrationTests` comprueban fechas, versión y motivo. `TenantFeaturesBySourceMigrationTests` protege las fechas al volver atrás.
-- `FormActionFairnessTests`, `FormPublicationExecutionTests` y `StorageLocationTests` comprueban que el guardado encole la señal y que Formularios trabaje desde el consumidor. En cada nueva vía se revisa que la escritura pase por `TenantFeatureWriter`.
+- `TenantFeatureRowTests` (E1) y `TenantFeatureMultipleSourcesTests` (E1) comprueban la vigencia conjunta y que una extensión con otra vía activa avise el cambio sin reactivar.
+- `PlatformModuleRequestTests` (E1) y `TenantFeatureMultipleSourcesTests` (E1) comprueban que la ficha invalide una decisión abierta, que una edición vieja no termine una aprobación y que apagar o fijar una fecha lo haga una sola vez.
+- `TenantFeatureTests` (E1) y `PlatformFeatureAdministrationTests` (E1) comprueban fechas, versión y motivo. `TenantFeaturesBySourceMigrationTests` (E1) protege las fechas al volver atrás.
+- `FormActionFairnessTests` (E1), `FormPublicationExecutionTests` (E1) y `StorageLocationTests` (E1) comprueban que el guardado encole la señal y que Formularios trabaje desde el consumidor. En cada nueva vía se revisa que la escritura pase por `TenantFeatureWriter`.
 - `WhatsAppModuleOffKeepsDataTests` (E12) y `FormsModuleOffKeepsDataTests` (E12): apagar no borra; al prender se ve igual.
 - `ModuleLimitArchitectureTests` (E12) y `ModuleLimitResolverTests` (E12): cada máximo leído solo por su aporte, y el tope efectivo.
 - `IntegrationCredentialExpiryNoticeTests` (E10): con el módulo apagado o su prueba vencida, un aviso no hace nada y prenderlo lo vuelve a dejar. Al recuperar, `WithModule` deja afuera a esas organizaciones. Que un trabajo nuevo lo use lo mira la revisión.

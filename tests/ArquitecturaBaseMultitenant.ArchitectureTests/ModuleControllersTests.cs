@@ -27,6 +27,11 @@ public sealed partial class ModuleControllersTests
         "ArquitecturaBaseMultitenant.Api.Controllers.PublicSite",
     ];
 
+    private sealed class EnabledFeatures : ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IFeatureEmergencySwitch
+    {
+        public bool IsDisabled(string key) => false;
+    }
+
     static partial void AddWhatsAppControllers(Microsoft.Extensions.DependencyInjection.IServiceCollection registrations);
     static partial void AddAssistantControllers(Microsoft.Extensions.DependencyInjection.IServiceCollection registrations);
     static partial void AddFormsControllers(Microsoft.Extensions.DependencyInjection.IServiceCollection registrations);
@@ -36,6 +41,7 @@ public sealed partial class ModuleControllersTests
     {
         var registrations = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
         Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(registrations, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IFeatureEmergencySwitch>(registrations, new EnabledFeatures());
         AddWhatsAppControllers(registrations);
         AddAssistantControllers(registrations);
         AddFormsControllers(registrations);

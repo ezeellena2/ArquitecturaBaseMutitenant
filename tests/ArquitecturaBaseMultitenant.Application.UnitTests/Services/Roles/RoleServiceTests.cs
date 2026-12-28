@@ -61,6 +61,8 @@ public sealed class RoleServiceTests
         Assert.Equal(Permissions.All, result.Value.SelectMany(group => group.Permissions)
             .Select(permission => permission.Code));
         Assert.Equal("Usuarios", result.Value[0].Name);
+        var modules = Assert.Single(result.Value, group => group.Name == "Módulos");
+        Assert.Equal([Permissions.Modules.Read, Permissions.Modules.Manage], modules.Permissions.Select(item => item.Code));
         Assert.Contains(result.Value.SelectMany(group => group.Permissions),
             permission => permission.Code == Permissions.Roles.Manage && permission.Name == "Administrar roles");
         // 260: cada permiso trae lo que incluye, de su misma área.

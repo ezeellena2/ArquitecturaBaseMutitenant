@@ -33,7 +33,16 @@ internal static partial class OrganizationModuleStatePolicy
         return null;
     }
 
-    internal static OrganizationModuleResponse? Describe(OrganizationModuleSnapshot item, DateTime nowUtc,
+    private static OrganizationModuleState State(bool on, OrganizationModuleRequestResponse? request, DateTime? finishedAt) =>
+        on ? OrganizationModuleState.On : request switch
+        {
+            { State: ModuleRequestState.Pending } => OrganizationModuleState.Requested,
+            { State: ModuleRequestState.Rejected, DecidedAtUtc: { } decided } when finishedAt is null || decided > finishedAt =>
+                OrganizationModuleState.Rejected,
+            _ => OrganizationModuleState.Off,
+        };
+
+    internal static OrganizationModuleResponse? Describe(OrganizationModuleStateRow item, DateTime nowUtc,
         bool manage, Func<DateTime, string, DateOnly> localDate)
     {
         var (on, endsOn) = Effective(item.Module, item.Grants, nowUtc);
@@ -43,13 +52,7 @@ internal static partial class OrganizationModuleStatePolicy
         var finishedAt = last?.EndedAtUtc ?? last?.ExpiresAtUtc;
         if (!on && !item.Offered && item.Request is null && last is null) return null;
 
-        var state = on ? OrganizationModuleState.On : item.Request switch
-        {
-            { State: ModuleRequestState.Pending } => OrganizationModuleState.Requested,
-            { State: ModuleRequestState.Rejected, DecidedAtUtc: { } decided } when finishedAt is null || decided > finishedAt =>
-                OrganizationModuleState.Rejected,
-            _ => OrganizationModuleState.Off,
-        };
+        var state = State(on, item.Request, finishedAt);
         var endedOn = last?.EndedAtUtc is { } manual ? localDate(manual, item.TimeZoneId)
             : last?.ExpiresOn ?? (finishedAt is { } end ? localDate(end.AddTicks(-1), item.TimeZoneId) : (DateOnly?)null);
         ModuleEndReason? endedBy = last is null ? null : last.EndedAtUtc is null ? ModuleEndReason.Date : ModuleEndReason.Platform;

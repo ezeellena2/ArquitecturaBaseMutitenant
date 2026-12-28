@@ -65,7 +65,12 @@ internal sealed class PlatformModuleReadSource(IPlatformModuleService modules, I
         {
             Items = result.Value.Select(row => new
             {
-                row.Key, row.Name, row.Description, row.Offered, row.OrganizationsOn, row.PendingRequests,
+                row.Key,
+                row.Name,
+                row.Description,
+                row.Offered,
+                row.OrganizationsOn,
+                row.PendingRequests,
             }).ToArray(),
             Partial = false,
         };
@@ -91,12 +96,23 @@ internal sealed class PlatformModuleReadSource(IPlatformModuleService modules, I
         {
             Items = rows.Select(row => new
             {
-                row.OrganizationName, row.OrganizationSlug, OrganizationStatus = row.OrganizationStatus.ToString(),
-                row.Key, row.ModuleName, State = row.State.ToString(), row.RequestedBy, row.RequestedAtUtc,
-                row.On, row.EndsOn, row.Offered,
+                row.OrganizationName,
+                row.OrganizationSlug,
+                OrganizationStatus = row.OrganizationStatus.ToString(),
+                row.Key,
+                row.ModuleName,
+                State = row.State.ToString(),
+                row.RequestedBy,
+                row.RequestedAtUtc,
+                row.On,
+                row.EndsOn,
+                row.Offered,
                 Previous = row.Previous is { } previous ? new
                 {
-                    State = previous.State.ToString(), previous.DecidedAtUtc, previous.ExpiresOn, previous.PublicReason,
+                    State = previous.State.ToString(),
+                    previous.DecidedAtUtc,
+                    previous.ExpiresOn,
+                    previous.PublicReason,
                 } : null,
             }).ToArray(),
             page.TotalCount,
@@ -114,10 +130,16 @@ internal sealed class PlatformModuleReadSource(IPlatformModuleService modules, I
         {
             Items = result.Value.Select(row => new
             {
-                row.Key, row.Name, row.On, row.EndsOn,
+                row.Key,
+                row.Name,
+                row.On,
+                row.EndsOn,
                 Sources = row.Rows.Select(grant => new
                 {
-                    Source = grant.Source.ToString(), grant.Active, grant.Since, grant.EndsOn,
+                    Source = grant.Source.ToString(),
+                    grant.Active,
+                    grant.Since,
+                    grant.EndsOn,
                 }).ToArray(),
             }).ToArray(),
             Partial = false,

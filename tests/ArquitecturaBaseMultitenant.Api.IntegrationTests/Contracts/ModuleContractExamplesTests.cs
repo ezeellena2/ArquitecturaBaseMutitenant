@@ -118,11 +118,19 @@ public sealed class ModuleContractExamplesTests(ApiFactory factory)
         var next = again.GetProperty("id").GetGuid();
         var detail = Assert.Single((await RecordAsync("O01-again", Organization, owner.GetAsync(Organization, Ct))).EnumerateArray());
         await RecordAsync("P07-short", Requests + "/{id}/approve", PlatformJourney.PostAsync(manager, $"{Requests}/{next:D}/approve",
-            new { version = detail.GetProperty("request").GetProperty("version").GetUInt32(), reason = "Fecha demasiado corta",
-                expiresOn = "2099-01-14" }, Ct), HttpStatusCode.BadRequest);
+            new
+            {
+                version = detail.GetProperty("request").GetProperty("version").GetUInt32(),
+                reason = "Fecha demasiado corta",
+                expiresOn = "2099-01-14"
+            }, Ct), HttpStatusCode.BadRequest);
         await RecordAsync("P07", Requests + "/{id}/approve", PlatformJourney.PostAsync(manager, $"{Requests}/{next:D}/approve",
-            new { version = detail.GetProperty("request").GetProperty("version").GetUInt32(), reason = "Continuidad autorizada",
-                expiresOn = "2099-01-31" }, Ct));
+            new
+            {
+                version = detail.GetProperty("request").GetProperty("version").GetUInt32(),
+                reason = "Continuidad autorizada",
+                expiresOn = "2099-01-31"
+            }, Ct));
         var final = Assert.Single((await RecordAsync("O01-approved", Organization, owner.GetAsync(Organization, Ct))).EnumerateArray());
         Assert.Equal("2099-01-31", final.GetProperty("endsOn").GetString());
         Assert.DoesNotContain("Continuidad autorizada", final.GetRawText());

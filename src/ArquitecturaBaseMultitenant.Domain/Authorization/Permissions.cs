@@ -99,8 +99,6 @@ public static class Permissions
 
     public static IReadOnlyCollection<string> OrganizationScoped { get; } =
     [
-        Modules.Read,
-        Modules.Manage,
         Users.Read,
         Users.Invite,
         Users.Manage,
@@ -111,6 +109,8 @@ public static class Permissions
         Companies.Manage,
         Settings.Read,
         Settings.Manage,
+        Modules.Read,
+        Modules.Manage,
         Audit.Read,
         PublicPage.Manage,
         Assistant.Use,

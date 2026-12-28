@@ -40,7 +40,7 @@ internal sealed partial class MemberDirectoryReader
         return await NoticeRecipients(members.OrderBy(row => row.UserId)).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<MemberNoticeContact>> ListNoticeContactsAsync(string permission, CancellationToken ct)
+    public async Task<IReadOnlyList<MemberNoticeContactRow>> ListNoticeContactsAsync(string permission, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(permission);
         var tenantId = tenantContext.RequiredTenantId;
@@ -55,7 +55,7 @@ internal sealed partial class MemberDirectoryReader
                        where grants.Contains(member.MemberId) && method.VerifiedAtUtc != null
                            && (method.ManagedByTenantId == null || method.ManagedByTenantId == tenantId)
                            && (method.Type == LoginMethodType.Email || method.Type == LoginMethodType.Google && method.ContactEmail != null)
-                       select new MemberNoticeContact(member.UserId, member.Name, member.Culture, method.Type,
+                       select new MemberNoticeContactRow(member.UserId, member.Name, member.Culture, method.Type,
                            method.Type == LoginMethodType.Google ? method.ContactEmail!.Value : method.Value,
                            method.IsPrimary, method.ManagedByTenantId, method.VerifiedAtUtc);
         return await contacts.ToArrayAsync(ct);
