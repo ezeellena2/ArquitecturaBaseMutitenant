@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Hangfire;
 using Hangfire.Common;
@@ -207,6 +208,56 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         Assert.True(delayed.NeedsAttention);
         Assert.True(delayed.NextRunAtUtc > list.ObservedAtUtc);
         Assert.Null(delayed.LastRun);
+    }
+
+    [Fact]
+    public async Task A_replica_running_without_history_can_return_after_the_upgrade_without_erasing_any_run()
+    {
+        await using var current = new ApiFactory { BackgroundJobs = false };
+        await current.InitializeAsync();
+        await using var previous = current.WithWebHostBuilder(_ => { });
+        using var client = await OperatorAsync(current);
+        await current.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+
+        await RunWithoutHistoryAsync();
+        Assert.Equal(WorkState.NoData, (await JobAsync(client, Cleanup)).State);
+        Assert.Empty((await HistoryAsync(client, $"jobId={Cleanup}")).Items);
+
+        var first = await RunWithHistoryAsync();
+        var second = await RunWithHistoryAsync();
+        Assert.True(first < second);
+        await RunWithoutHistoryAsync();
+        var rolledBack = await JobAsync(client, Cleanup);
+        Assert.Equal(WorkState.NoData, rolledBack.State);
+        Assert.Null(rolledBack.LastRun);
+        Assert.NotNull(rolledBack.LastCompletedAtUtc);
+        var third = await RunWithHistoryAsync();
+        var history = await HistoryAsync(client, $"jobId={Cleanup}");
+        Assert.Equal(new[] { third, second, first }, history.Items.Select(row => row.Number));
+        Assert.All(history.Items, row => Assert.Equal(WorkState.Completed, row.Outcome));
+
+        async Task<long> RunWithHistoryAsync()
+        {
+            await using var scope = current.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ScheduledJobDispatcher>().RunAsync(Cleanup, Ct);
+            var row = await JobAsync(client, Cleanup);
+            Assert.Equal(WorkState.Completed, row.State);
+            return row.LastRun!.Number;
+        }
+
+        async Task RunWithoutHistoryAsync()
+        {
+            // Como en la versión anterior, Hangfire deja su fecha y el dispatcher invoca directamente el trabajo.
+            await using var scope = previous.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            using var connection = services.GetRequiredService<JobStorage>().GetConnection();
+            using var transaction = connection.CreateWriteTransaction();
+            var instant = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            transaction.SetRangeInHash($"recurring-job:{Cleanup}",
+                [new KeyValuePair<string, string>("LastExecution", JobHelper.SerializeDateTime(instant))]);
+            transaction.Commit();
+            await services.GetRequiredService<RateLimitCounterCleanupJob>().RunAsync(Ct);
+        }
     }
 
     [Fact]

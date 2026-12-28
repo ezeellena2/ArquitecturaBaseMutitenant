@@ -30,6 +30,37 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_locked_history_table_costs_one_recording_timeout_but_does_not_stop_the_job()
+    {
+        var state = new ClusterProbeState();
+        await using var node = BuildClusterNode(state, includeObsolete: false);
+        await using var scope = node.Services.CreateAsyncScope();
+        var dispatcher = scope.ServiceProvider.GetRequiredService<ScheduledJobDispatcher>();
+        await using var db = new NpgsqlConnection(factory.AdminConnectionString);
+        await db.OpenAsync(Ct);
+        await using var control = await db.BeginTransactionAsync(Ct);
+        await using var block = new NpgsqlCommand("""LOCK TABLE platform."ScheduledJobRuns" IN SHARE MODE""", db, control);
+        await block.ExecuteNonQueryAsync(Ct);
+        await using var count = new NpgsqlCommand("""
+            SELECT count(*) FROM platform."ScheduledJobRuns" WHERE "JobId" = @id
+            """, db, control);
+        count.Parameters.AddWithValue("id", OnceProbeJob.Id);
+        var before = Assert.IsType<long>(await count.ExecuteScalarAsync(Ct));
+        var timer = Stopwatch.StartNew();
+        await dispatcher.RunAsync(OnceProbeJob.Id, Ct).WaitAsync(WaitTimeout, Ct);
+        timer.Stop();
+        // Tres segundos para guardar, con margen solo para la activación del trabajo y la vuelta del reloj.
+        Assert.InRange(timer.Elapsed, TimeSpan.FromSeconds(2.8), TimeSpan.FromSeconds(4));
+        Assert.Equal(1, state.OnceExecutions);
+        Assert.Equal(before, await count.ExecuteScalarAsync(Ct));
+        await control.RollbackAsync(Ct);
+
+        await dispatcher.RunAsync(OnceProbeJob.Id, Ct);
+        Assert.Equal(2, state.OnceExecutions);
+        await AssertLastRunAsync(OnceProbeJob.Id, state.OnceResult);
+    }
+
+    [Fact]
     public void Duplicate_or_malformed_job_ids_fail_at_startup()
     {
         var duplicateServices = new ServiceCollection();

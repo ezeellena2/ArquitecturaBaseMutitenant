@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Platform;
@@ -82,6 +83,32 @@ public sealed partial class PlatformStuckWorkTests(ApiFactory factory)
         Assert.Contains(added.Jobs, job => job.Id == "rate-limit.counter-cleanup");
         Assert.Equal(WorkState.UpToDate, added.State);
         Assert.False(added.NeedsAttention);
+    }
+
+    [Fact]
+    public async Task Without_redis_both_views_remain_available_and_a_delivery_disappears_when_sent()
+    {
+        await using var host = new ApiFactory { BackgroundJobs = false };
+        await host.InitializeAsync();
+        await using var isolated = host.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:cache", "127.0.0.1:1"));
+        using var client = await OperatorAsync(isolated);
+        var checks = isolated.Services.GetRequiredService<HealthCheckService>();
+        Assert.Equal(HealthStatus.Degraded, (await checks.CheckHealthAsync(entry => entry.Name == "cache", Ct)).Status);
+        var now = isolated.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var waiting = Delivery(now.AddMinutes(-12), now.AddHours(1));
+        await using var scope = isolated.Services.CreateAsyncScope();
+        await SaveAsync(scope.ServiceProvider, db => db.Add(waiting));
+        var jobs = await client.GetFromJsonAsync<ScheduledJobsResponse>("/api/platform/scheduled-jobs", Json, Ct);
+        Assert.NotEmpty(jobs!.Jobs);
+        var delayed = Function(await SummaryAsync(client), "deliveries");
+        Assert.Equal(WorkState.Late, delayed.State);
+        Assert.Equal(1, delayed.Items);
+
+        await SaveAsync(scope.ServiceProvider, _ => waiting.MarkSent(now));
+        using var recovered = await OperatorAsync(host);
+        var delivered = Function(await SummaryAsync(recovered), "deliveries");
+        Assert.Equal(0, delivered.Items);
+        Assert.Equal(WorkState.UpToDate, delivered.State);
     }
 
     [Fact]
