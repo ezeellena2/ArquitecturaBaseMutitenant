@@ -55,6 +55,16 @@ public sealed class ModuleChannelsTests
         const string saved = "/api/organization/modules/example/requests";
         Assert.True(AssistantProposalBuilder.SavedBy(action, saved, [Choice("example")]));
         Assert.False(AssistantProposalBuilder.SavedBy(action, saved, [Choice("other")]));
+        const string receipt = "/api/organization/modules?key=example";
+        Assert.True(AssistantProposalBuilder.SavedBy(action, saved, [Choice("other")], receipt));
+        Assert.True(AssistantProposalBuilder.SavedBy(action, saved, [Choice("other")], "https://localhost" + receipt));
+        Assert.False(AssistantProposalBuilder.SavedBy(action, saved, [Choice("other")], "/api/organization/modules?key=other"));
+        Assert.False(AssistantProposalBuilder.SavedBy(action, saved, [Choice("example")], "/api/organization/modules?key=other"));
+        Assert.False(AssistantProposalBuilder.SavedBy(action, saved, [Choice("other")], receipt + "&key=other"));
+        Assert.False(AssistantProposalBuilder.SavedBy(action, saved, [Choice("other")], "/api/roles?key=example"));
+        Assert.False(AssistantProposalBuilder.SavedBy(action, saved, [], receipt));
+        Assert.False(AssistantProposalBuilder.SavedBy(action, "/api/organization/modules/a%2Fb/requests",
+            [Choice("other")], "/api/organization/modules?key=a%2Fb"));
         Assert.False(AssistantProposalBuilder.SavedBy(action, "/api/organization/modules/%65xample/requests", [Choice("example")]));
         Assert.False(AssistantProposalBuilder.SavedBy(action, "/api/organization/modules/a%2Fb/requests", [Choice("a%2Fb")]));
         Assert.False(AssistantProposalBuilder.SavedBy(action, saved, []));

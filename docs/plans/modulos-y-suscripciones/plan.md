@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** entrega 1 en verificación · 28/12/2026.
+**Estado:** en curso · entrega 1 en revisión · 28/12/2026.
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -197,11 +197,11 @@ Módulos les deja:
 
 B6 · En la ficha, `rows[].since` muestra el día del operador para el instante de alta que conoce Plataforma. El vencimiento conserva el último día civil de uso en la organización.
 
-B8 · El pedido se identifica por su ruta concreta. El campo obligatorio de módulo aporta `RouteParameter` para comprobar el resultado guardado de la misma operación. La [ficha de operación](../../features/modulos-operacion.md#alcance-por-canal) detalla las consultas y cuándo se habilita cada acción.
+B8 · El pedido se identifica por su ruta concreta. El comparador de altas solo admitía rutas fijas. Como excepción acotada a B8 se amplió `AssistantActionField` y `AssistantProposalBuilder` para reconocer una elección obligatoria en la ruta (`RouteParameter`) y su recibo (`ChoiceReceipt`). Si se corrige la elección, deben coincidir la ruta y el `Location` guardados para la misma persona, organización e intento. El comparador sigue siendo común y desconoce los módulos. La [ficha de operación](../../features/modulos-operacion.md#alcance-por-canal) detalla las consultas y cuándo se habilita cada acción.
 
 B1 y F1 · P01 suma `description` para «Para qué sirve» en el detalle de `MS-E1-Catalogo`. Los dos accesos usan el mismo texto localizado del módulo, como en `MS-Entrega1/escenas.js` del front.
 
-K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleChangedAsync` en cada escritura y a `OnModuleActivatedAsync` al activarse. WhatsApp ya reintenta hasta un día. Están `ConfirmIn`, `Exposure`, `Routes` y `Screen`. Para la pantalla ya se puede copiar `RoleScreenSource`. GitHub solo registra despliegues de `docs-site`, sin versión de la aplicación publicada. La última migración es `20261227215321_AssistantMessageContext`. Si los paneles entran antes, se regeneran las de esta entrega.
+K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleChangedAsync` en cada escritura y a `OnModuleActivatedAsync` al activarse. WhatsApp ya reintenta hasta un día. Están `ConfirmIn`, `Exposure`, `Routes` y `Screen`. Para la pantalla ya se puede copiar `RoleScreenSource`. GitHub solo registra despliegues de `docs-site`, sin versión de la aplicación publicada. Al comenzar, la última migración era `20261227215321_AssistantMessageContext`. Con Paneles en `main` se regeneraron las dos de permisos y `20261228150806_ModuleOffersAndRequests` sobre `20261228112142_PlatformStuckWorkFunctions`.
 
 ## Para decidir
 

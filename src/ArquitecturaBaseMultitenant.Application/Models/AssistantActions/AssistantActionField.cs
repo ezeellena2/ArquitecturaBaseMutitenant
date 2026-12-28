@@ -20,6 +20,10 @@ public sealed record AssistantActionField
     [JsonIgnore]
     public string? RouteParameter { get; init; }
 
+    /// <summary>Location del alta que confirma la elección final si la persona corrigió la propuesta.</summary>
+    [JsonIgnore]
+    public string? ChoiceReceipt { get; init; }
+
     /// <summary>El largo máximo de un texto.</summary>
     public int? MaxLength { get; init; }
 

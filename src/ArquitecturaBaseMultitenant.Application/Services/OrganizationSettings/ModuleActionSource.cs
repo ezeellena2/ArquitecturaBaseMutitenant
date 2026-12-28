@@ -30,7 +30,11 @@ internal sealed class ModuleActionSource(OrganizationModuleResolver modules) : I
             ConfirmIn = AssistantActionConfirmIn.Chat,
             Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp, "Solo una persona puede pedir un módulo para la organización."),
             Screen = "business.modules",
-            Fields = [new() { Name = Module, Type = AssistantActionFieldType.Choice, Required = true, RouteParameter = "key" }],
+            Fields = [new()
+            {
+                Name = Module, Type = AssistantActionFieldType.Choice, Required = true, RouteParameter = "key",
+                ChoiceReceipt = "/api/organization/modules?key={key}",
+            }],
         },
         new()
         {

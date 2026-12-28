@@ -71,6 +71,7 @@ public sealed class OrganizationModuleTests(ApiFactory factory)
         using var replay = await SendAsync(index == 0 ? alice : ana, keys[index]);
         Assert.Equal(id, (await replay.Content.ReadFromJsonAsync<ModuleRequestedResponse>(Ct))!.Id);
         Assert.Equal("true", Assert.Single(replay.Headers.GetValues("Idempotent-Replayed")));
+        Assert.Equal(created.Headers.Location, replay.Headers.Location);
 
         await AssertBellPermissionsAsync(one, manager, op.UserId, id);
         var pending = await ReadAsync(ana);

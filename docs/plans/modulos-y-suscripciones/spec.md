@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** entrega 1 en curso desde el 28/12/2026. Avance y comprobaciones en el [plan](plan.md).
+**Estado:** en curso · entrega 1 desde el 28/12/2026. Avance y comprobaciones en el [plan](plan.md).
 
 La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma lo aprueba o lo rechaza. Después se suman la prueba gratis, los precios y los topes, y al final el cobro.
 

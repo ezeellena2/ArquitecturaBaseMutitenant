@@ -68,7 +68,7 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
         {
             var state = await keys.FindAsync(proposal.TenantId, proposal.OwnerUserId, list[index].Key, ct);
             if (index == list.Count - 1) latestState = state;
-            if (saved is null && state is { ResponseStatusCode: >= 200 and < 300 } && SavedBy(action, state.Route, values)) saved = state;
+            if (saved is null && state is { ResponseStatusCode: >= 200 and < 300 } && SavedBy(action, state.Route, values, state.ResponseLocation)) saved = state;
         }
         var latest = list[^1];
         var expired = latest.CreatedAtUtc.AddHours(options.Value.ValidityHours) <= clock.GetUtcNow().UtcDateTime;
@@ -76,7 +76,8 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     }
 
     // La ruta que guarda, como la reserva el filtro de idempotencia: «POST api/roles» es «/api/roles».
-    internal static bool SavedBy(AssistantActionDefinition? action, string route, IReadOnlyList<AssistantActionResolvedValue> values)
+    internal static bool SavedBy(AssistantActionDefinition? action, string route, IReadOnlyList<AssistantActionResolvedValue> values,
+        string? location = null)
     {
         if (action is not { Kind: AssistantActionKind.Create }) return true;
         var path = "/" + action.SaveRoute[(action.SaveRoute.IndexOf(' ', StringComparison.Ordinal) + 1)..];
@@ -91,9 +92,24 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
                 || values.SingleOrDefault(value => value.Field == field.Name)?.Resolved is not { ValueKind: JsonValueKind.String } resolved
                 || resolved.GetString() is not { Length: > 0 } key || key is "." or ".." || Uri.EscapeDataString(key) != key)
                 return false;
-            segments[index] = key;
+            // El recibo y la ruta pertenecen a la misma clave de intento, cuenta y organización.
+            if (ConfirmedChoice(field, key, route, index, location) is not { } confirmed) return false;
+            segments[index] = confirmed;
         }
         path = string.Join('/', segments);
         return !path.Contains('{') && string.Equals(route, path, StringComparison.Ordinal);
+    }
+
+    private static string? ConfirmedChoice(AssistantActionField field, string original, string route, int index, string? location)
+    {
+        if (location is null || field.ChoiceReceipt is not { } template) return original;
+        var parameter = "{" + field.RouteParameter + "}";
+        var actual = route.Split('/').ElementAtOrDefault(index);
+        if (actual is null or "" or "." or ".." || Uri.EscapeDataString(actual) != actual
+            || !template.Contains(parameter, StringComparison.Ordinal)) return null;
+        var receipt = Uri.TryCreate(location, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            ? uri.PathAndQuery : location;
+        return string.Equals(receipt, template.Replace(parameter, actual, StringComparison.Ordinal), StringComparison.Ordinal)
+            ? actual : null;
     }
 }
