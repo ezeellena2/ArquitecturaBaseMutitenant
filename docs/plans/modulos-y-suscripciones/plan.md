@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · rehecho el 26/12/2026. La entrega 1 está lista para programarse: el trabajo 11 ya está en `main`. Ninguna tarea empezó.
+**Estado:** entrega 1 en curso · K0 comprobado el 28/12/2026. K1 en curso.
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -193,7 +193,7 @@ Módulos les deja:
 
 ## Cambios al contrato
 
-Vacía.
+K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleChangedAsync` en cada escritura y a `OnModuleActivatedAsync` al activarse. WhatsApp ya reintenta hasta un día. Están `ConfirmIn`, `Exposure`, `Routes` y `Screen`. Para la pantalla ya se puede copiar `RoleScreenSource`. GitHub solo registra despliegues de `docs-site`, sin versión de la aplicación publicada. La última migración es `20261227215321_AssistantMessageContext`. Si los paneles entran antes, se regeneran las de esta entrega.
 
 ## Para decidir
 
