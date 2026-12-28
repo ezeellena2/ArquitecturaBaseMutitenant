@@ -85,8 +85,8 @@ public sealed class TenantFeaturesBySourceMigrationTests
     [Fact]
     public async Task Activation_dates_start_unknown_and_block_downgrade_only_when_recorded()
     {
-        const string beforeDates = "20261228121055_PlatformOperatorModulePermissions";
-        const string withDates = "20261228140109_ModuleOffersAndRequests";
+        const string beforeDates = "20261228150708_PlatformOperatorModulePermissions";
+        const string withDates = "20261228150806_ModuleOffersAndRequests";
         var ct = TestContext.Current.CancellationToken;
         await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();
@@ -120,6 +120,16 @@ public sealed class TenantFeaturesBySourceMigrationTests
         var protectedOffer = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(beforeDates, ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, protectedOffer.SqlState);
         Assert.True(await context.ModuleOffers.AnyAsync(row => row.FeatureKey == "forms", ct));
+
+        var request = Guid.CreateVersion7();
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM platform."ModuleOffers" WHERE "FeatureKey" = 'forms';
+            INSERT INTO platform."ModuleRequests" ("Id", "TenantId", "FeatureKey", "State", "RequestedByUserId", "RequestedAtUtc")
+            VALUES ({request}, {tenantId}, 'forms', 'Canceled', {Guid.CreateVersion7()}, {legacy.CreatedAtUtc})
+            """, ct);
+        var protectedRequest = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(beforeDates, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, protectedRequest.SqlState);
+        Assert.True(await context.ModuleRequests.AnyAsync(row => row.Id == request, ct));
     }
 
     private static ApplicationDbContext CreateContext(ApiFactory isolated)
