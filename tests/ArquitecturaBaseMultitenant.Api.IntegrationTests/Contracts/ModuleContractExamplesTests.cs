@@ -71,7 +71,7 @@ public sealed class ModuleContractExamplesTests(ApiFactory factory)
         Assert.Equal(TestAreaCapabilitySource.ModuleKey, row.GetProperty("key").GetString());
         Assert.Equal("Widgets de prueba", row.GetProperty("name").GetString());
         await RecordAsync("P20", features + "/{featureKey}", manager.PutAsJsonAsync($"{path}/{TestAreaCapabilitySource.ModuleKey}",
-            new { enabled = true, source = "Manual", version = row.GetProperty("version").GetUInt32(), reason = "Alta de ejemplo" }, Ct));
+            new { enabled = true, source = "Manual", expiresOn = "2099-01-15", version = row.GetProperty("version").GetUInt32(), reason = "Alta de ejemplo" }, Ct));
         var updated = await RecordAsync("P03", Platform + "/{key}", manager.PutAsJsonAsync(
             $"{Platform}/{TestAreaCapabilitySource.ModuleKey}", new { offered = true, version = 0, reason = "Oferta de ejemplo" }, Ct));
         var offered = Assert.Single((await RecordAsync("P01-offered", Platform, manager.GetAsync(Platform, Ct))).EnumerateArray());
@@ -79,7 +79,53 @@ public sealed class ModuleContractExamplesTests(ApiFactory factory)
         Assert.Equal(1, offered.GetProperty("organizationsOn").GetInt32());
         Assert.Equal(updated.GetProperty("version").GetUInt32(), offered.GetProperty("version").GetUInt32());
         Assert.Equal(op.UserId, offered.GetProperty("lastChange").GetProperty("by").GetProperty("id").GetGuid());
+        await RecordAsync("P03-stale", Platform + "/{key}", manager.PutAsJsonAsync(
+            $"{Platform}/{TestAreaCapabilitySource.ModuleKey}", new { offered = false, version = 0, reason = "Oferta desactualizada" }, Ct),
+            HttpStatusCode.Conflict);
+        await RecordRequestsAsync(owner, manager);
         examples.Publish();
+    }
+
+    private async Task RecordRequestsAsync(HttpClient owner, HttpClient manager)
+    {
+        const string create = Organization + "/" + TestAreaCapabilitySource.ModuleKey + "/requests";
+        const string createPath = Organization + "/{key}/requests";
+        var created = await RecordAsync("O03", createPath, AccountJourney.PostAsync(owner, create, new { }, Ct), HttpStatusCode.Created);
+        var id = created.GetProperty("id").GetGuid();
+        await RecordAsync("O03-duplicate", createPath, AccountJourney.PostAsync(owner, create, new { }, Ct), HttpStatusCode.Conflict);
+        var pending = Assert.Single((await RecordAsync("O01-pending", Organization, owner.GetAsync(Organization, Ct))).EnumerateArray());
+        var version = pending.GetProperty("request").GetProperty("version").GetUInt32();
+        var catalog = Assert.Single((await RecordAsync("P01-pending", Platform, manager.GetAsync(Platform, Ct))).EnumerateArray());
+        Assert.Equal(1, catalog.GetProperty("pendingRequests").GetInt32());
+        await RecordAsync("O04", Organization + "/requests/{id}",
+            owner.DeleteAsync($"{Organization}/requests/{id:D}?version={version}", Ct), HttpStatusCode.NoContent);
+        await RecordAsync("O01-canceled", Organization, owner.GetAsync(Organization, Ct));
+
+        var reopened = await RecordAsync("O03-reopen", createPath, AccountJourney.PostAsync(owner, create, new { }, Ct), HttpStatusCode.Created);
+        Assert.Equal(id, reopened.GetProperty("id").GetGuid());
+        await RecordAsync("O04-stale", Organization + "/requests/{id}",
+            owner.DeleteAsync($"{Organization}/requests/{id:D}?version={version}", Ct), HttpStatusCode.Conflict);
+        var page = await RecordAsync("P05-pending", Requests + "/paged", manager.GetAsync(Requests + "/paged", Ct));
+        await RecordAsync("P06-pending", Requests + "/filter-counts", manager.GetAsync(Requests + "/filter-counts", Ct));
+        var request = Assert.Single(page.GetProperty("items").EnumerateArray());
+        await RecordAsync("P08-stale", Requests + "/{id}/reject", PlatformJourney.PostAsync(manager, $"{Requests}/{id:D}/reject",
+            new { version, publicReason = "Respuesta desactualizada" }, Ct), HttpStatusCode.Conflict);
+        await RecordAsync("P08", Requests + "/{id}/reject", PlatformJourney.PostAsync(manager, $"{Requests}/{id:D}/reject",
+            new { version = request.GetProperty("version").GetUInt32(), publicReason = "Revisá la configuración" }, Ct));
+        await RecordAsync("O01-rejected", Organization, owner.GetAsync(Organization, Ct));
+
+        var again = await RecordAsync("O03-again", createPath, AccountJourney.PostAsync(owner, create, new { }, Ct), HttpStatusCode.Created);
+        var next = again.GetProperty("id").GetGuid();
+        var detail = Assert.Single((await RecordAsync("O01-again", Organization, owner.GetAsync(Organization, Ct))).EnumerateArray());
+        await RecordAsync("P07-short", Requests + "/{id}/approve", PlatformJourney.PostAsync(manager, $"{Requests}/{next:D}/approve",
+            new { version = detail.GetProperty("request").GetProperty("version").GetUInt32(), reason = "Fecha demasiado corta",
+                expiresOn = "2099-01-14" }, Ct), HttpStatusCode.BadRequest);
+        await RecordAsync("P07", Requests + "/{id}/approve", PlatformJourney.PostAsync(manager, $"{Requests}/{next:D}/approve",
+            new { version = detail.GetProperty("request").GetProperty("version").GetUInt32(), reason = "Continuidad autorizada",
+                expiresOn = "2099-01-31" }, Ct));
+        var final = Assert.Single((await RecordAsync("O01-approved", Organization, owner.GetAsync(Organization, Ct))).EnumerateArray());
+        Assert.Equal("2099-01-31", final.GetProperty("endsOn").GetString());
+        Assert.DoesNotContain("Continuidad autorizada", final.GetRawText());
     }
 
     private async Task<JsonElement> RecordAsync(string name, string path, Task<HttpResponseMessage> send,

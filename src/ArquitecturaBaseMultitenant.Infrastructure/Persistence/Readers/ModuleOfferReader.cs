@@ -34,13 +34,18 @@ internal sealed class ModuleOfferReader(ApplicationDbContext context) : IModuleO
             .Aggregate((left, right) => left.Concat(right));
         var counts = await active.GroupBy(key => key).Select(group => new { Key = group.Key, Total = group.Count() })
             .ToDictionaryAsync(row => row.Key, row => row.Total, ct);
+        var pending = await context.ModuleRequests.AsNoTracking()
+            .Where(row => keys.Contains(row.FeatureKey) && row.State == ModuleRequestState.Pending)
+            .GroupBy(row => row.FeatureKey).Select(group => new { Key = group.Key, Total = group.Count() })
+            .ToDictionaryAsync(row => row.Key, row => row.Total, ct);
         return keys.ToDictionary(key => key, key =>
         {
             var offer = offers.GetValueOrDefault(key);
             var change = offer?.By is { } id
                 ? new ModuleOfferChange(offer.AtUtc, new ModuleRequestActor(id, offer.Name), offer.Reason)
                 : null;
-            return new ModuleOfferRow(offer?.IsOffered ?? false, offer?.Version ?? 0, change, counts.GetValueOrDefault(key), 0);
+            return new ModuleOfferRow(offer?.IsOffered ?? false, offer?.Version ?? 0, change, counts.GetValueOrDefault(key),
+                pending.GetValueOrDefault(key));
         }, StringComparer.Ordinal);
     }
 }
