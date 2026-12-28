@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · nada programado. Arranca con la [tanda 0](../../../plan-de-desarrollo.md#seis-desarrollos-en-tandas) completa y el aviso del coordinador.
 
-**Quién:** lo programa Antigravity, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md).
+**Responsable:** equipo de IA. Revisión independiente según la [condición de cierre](../../../../guides/condicion-de-cierre.md).
 
 **Spec:** [principal](spec.md) · [cómo declara un área lo suyo](spec-parte-declaracion.md) · [canales](spec-parte-canales.md) · [ícono](spec-parte-icono.md) · [catálogo y MCP](spec-parte-catalogo.md) · [WhatsApp](spec-parte-whatsapp.md) · [hacer con un botón](spec-parte-acciones.md) · [operadores](spec-parte-operadores.md) · [casos](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
@@ -20,7 +20,7 @@ Seis entregas. Cada una deja algo que se puede usar y entra sola, con su PR del 
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | un operador consulta por WhatsApp o desde su propio Claude | E2 |
 
-E1b precede al motor y este a E2. Un responsable a la vez para el catálogo y `McpToolEndpoint` y para la entrada de WhatsApp. E3 en la app y los reportes de E4 conservan sus dependencias. Regenerar en orden las migraciones necesarias, sin reservar una para el motor por anticipado.
+Un dueño por vez para catálogo, `McpToolEndpoint` y entrada de WhatsApp. Regenerar migraciones en orden. E1b no requiere migración.
 
 ### K0 · Al arrancar
 
@@ -60,11 +60,7 @@ Las rutas de `Application`, `Api`, `Infrastructure` y `Domain` son de `src/Arqui
 
 ### Motor
 
-**Pendiente · autorizado el 28/12 a las 16:22.** Chat IA, después del cierre del día y E1b, antes de E2. [Contrato y pruebas](spec-parte-casos.md#motor-de-respuestas) · [decisión 340](../../../formularios/hoja-de-ruta.md#traspaso-23). Incorporar aquí el contraste de Auditoría al recibirlo, sin abrir otra etapa.
-
-1. Medir con el examen existente, antes y después. Reutilizar H5 y el registro por paso. Comparar aciertos, duración, pasos y costo de cada respuesta.
-2. En la selección de caso y el armado de la respuesta, contestar con fuentes habilitadas también sin caso configurado. Ofrecer opciones. Pase solo a pedido o por configuración explícita. Reusar los resultados de 876 y 877.
-3. Validar el dibujo y después incorporar «Ver menú» con opciones y formularios de la organización. Verificar falla y tope con dobles, sin cobro adicional. La propuesta visual aún requiere confirmación.
+**Autorizado el 28/12 a las 16:22.** Tras E1b, medir con H5, responder con fuentes permitidas y ofrecer menú. Pase solo a pedido o por configuración. Reusar 876/877. Incorporar aquí el contraste de Auditoría. [Contrato, dibujo pendiente y pruebas](spec-parte-casos.md#motor-de-respuestas).
 
 ### E2
 
@@ -166,15 +162,14 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 
 ## Cómo arrancar cada parte
 
-**Todas las partes.** Leé AGENTS, spec, tu entrega y «Reglas que cruzan las tareas» de ia-base-comun. Solo archivos asignados. Prueba dirigida y build por tarea. Sin WhatsApp, correo ni IA reales. Avisos al coordinador.
+**En cada entrega**, leer AGENTS, spec y reglas transversales. Respetar asignaciones. Prueba dirigida, build y aviso al coordinador. Sin proveedores reales.
 
-- **E1a, back:** «Hacé A1, A3 y A4 en ese orden; A2 y A5, después de A1. A1 cambia todas las fuentes: avisale al coordinador al empezar y al terminar, porque las demás áreas esperan eso.»
-- **E1a, front:** «Hacé F1, F2 y F3 desde el contrato generado. Ninguna página se edita para el ícono: si te hace falta, algo está mal declarado en el back.»
-- **E1b:** «Hacé B1 a B5 y después F4 y F5. Mientras dure, nadie más toca el catálogo ni `McpToolEndpoint`.»
-- **E2:** «Comprobá primero el motor y KAN-876/877 integrados. Después hacé W1 a W6 y F6. La respuesta vive en la conversación de la persona: si te encontrás escondiendo un texto en el chat, pará. Queda apagado por configuración y por organización.»
-- **E3:** «Hacé H1, H2 y F7; después H3 y, con E2 adentro, H4. H5 deja todo listo y no llama al modelo real.»
-- **E4:** «Hacé P1 y, con H1 adentro, P2 y F8. Ninguna acción guarda desde el chat.»
-- **E5:** «Hacé O1, O2, O3 y F9. Solo consultas, y ninguna que nombre personas.»
+- **E1a**. A1, A3 y A4 en orden. A2 y A5 tras A1. Avisar inicio y fin de A1. F1–F3 desde contrato generado, sin editar páginas para el ícono.
+- **E1b**. B1–B5, luego F4 y F5. Reservar catálogo y `McpToolEndpoint`.
+- **E2**. Tras motor y 876/877, W1–W6 y F6. Respuesta en conversación personal, sin ocultar mensajes. Apagado global y por organización.
+- **E3**. H1, H2, F7, luego H3. H4 espera E2. H5 sin proveedor real.
+- **E4**. P1, luego P2 y F8 tras H1. Sin guardar desde el chat.
+- **E5**. O1–O3 y F9. Solo consultas sin nombres de personas.
 
 ## Revisión y cierre
 
