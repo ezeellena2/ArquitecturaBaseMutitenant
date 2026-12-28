@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
@@ -39,11 +41,11 @@ internal sealed partial class AssistantRetentionProgress(ILogger logger, string 
         ExceptionLog.Write(logger, job, exception);
     }
 
-    public int Finish()
+    public ScheduledJobResult Finish()
     {
         if (!Completed || _failures > 0 || _skipped > 0)
             LogPartial(logger, job, _cleared, _skipped, _failures, !Completed);
-        return _cleared;
+        return CleanupProgress.Result(_failures, !Completed, _cleared, retained: _skipped > 0);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Assistant retention {Job} failed: {Code}")]

@@ -9,6 +9,15 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 /// <summary>Registra el despacho del outbox y los topes de correo (ADR 0063), con sus opciones.</summary>
 internal static class MessagingRegistration
 {
+    /// <summary>El mismo aporte declara sus funciones y los mensajes que las sostienen.</summary>
+    internal static void AddWorkContributor<TContributor>(this IServiceCollection services)
+        where TContributor : class, IQueuedMessageContributor, IWorkFunctionContributor
+    {
+        services.AddSingleton<TContributor>();
+        services.AddSingleton<IQueuedMessageContributor>(provider => provider.GetRequiredService<TContributor>());
+        services.AddSingleton<IWorkFunctionContributor>(provider => provider.GetRequiredService<TContributor>());
+    }
+
     internal static IServiceCollection AddMessaging(this IServiceCollection services)
     {
         services.AddOptions<OutboxOptions>()
@@ -20,7 +29,7 @@ internal static class MessagingRegistration
         services.AddScoped<IOutboxDrainService, OutboxDrainService>();
         services.AddScoped<IQueuedMessageConsumer<DrainOutbox>>(provider =>
             provider.GetRequiredService<IOutboxDrainService>());
-        services.AddSingleton<IQueuedMessageContributor, MessagingQueuedMessageContributor>();
+        services.AddWorkContributor<MessagingQueuedMessageContributor>();
         services.AddScoped<IOutboxRetentionService, OutboxRetentionService>();
         services.AddScoped<OrganizationTurnIssuer>();
         services.AddOptions<EmailQuotaOptions>()

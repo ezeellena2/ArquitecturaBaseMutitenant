@@ -1,6 +1,9 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -20,6 +23,8 @@ internal sealed partial class AssistantSnapshotRetentionJob(
 {
     public static string Id => "assistant.snapshot-retention";
 
+    public static string Function => "assistant.conversations";
+    public static ResourceManager Texts => AssistantTexts.ResourceManager;
     public static string Cron => "7 * * * *";
 
     /// <summary>
@@ -31,9 +36,12 @@ internal sealed partial class AssistantSnapshotRetentionJob(
     /// <summary>Cuántas de una misma organización se vacían en una transacción.</summary>
     private const int BatchSize = 100;
 
-    public async Task RunAsync(CancellationToken ct) => await RunOnceAsync(ct);
+    public Task<ScheduledJobResult> RunAsync(CancellationToken ct) => CleanAsync(PageSize, ct);
 
-    internal async Task<int> RunOnceAsync(CancellationToken ct, int pageSize = PageSize)
+    internal async Task<int> RunOnceAsync(CancellationToken ct, int pageSize = PageSize) =>
+        checked((int)(await CleanAsync(pageSize, ct)).Affected.GetValueOrDefault());
+
+    private async Task<ScheduledJobResult> CleanAsync(int pageSize, CancellationToken ct)
     {
         // A fixed cutoff makes the pass finite. Cursor advancement also skips busy rows so the oldest locked
         // page cannot starve the rest; every later pass starts at the beginning and retries those rows.
@@ -60,9 +68,9 @@ internal sealed partial class AssistantSnapshotRetentionJob(
         };
         progress.Completed = await CleanupDrain.RunAsync(clock, [next], ct);
 
-        var cleared = progress.Finish();
-        if (cleared != 0) LogCleared(logger, cleared);
-        return cleared;
+        var result = progress.Finish();
+        if (result.Affected is > 0) LogCleared(logger, checked((int)result.Affected.Value));
+        return result;
     }
 
     private async Task PurgeAsync(AssistantSnapshotRetentionCandidate[] batch, AssistantRetentionProgress progress, CancellationToken ct)

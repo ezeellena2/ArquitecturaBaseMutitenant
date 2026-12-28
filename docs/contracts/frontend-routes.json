@@ -530,6 +530,24 @@
     ]
   },
   {
+    "path": "/plataforma/trabajos",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/trabajos/tecnico",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/trabajos/trabados",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
     "path": "/plataforma/whatsapp",
     "accesses": [
       "platform"

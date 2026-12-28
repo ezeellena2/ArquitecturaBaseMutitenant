@@ -84,17 +84,7 @@ internal static class TenantIsolationModelValidator
         type == typeof(UserTenantAccess) ||
         type == typeof(LoginInvitation) ||
         type == typeof(MemberAccessRole) ||
-        type == typeof(Tenant) ||
-        type == typeof(TenantCounters) ||
-        type == typeof(PendingTenantOwner) ||
-        type == typeof(ReservedTenantSlug) ||
-        type == typeof(TenantDomain) ||
-        type == typeof(PlatformSettings) ||
-        type == typeof(TenantFeature) ||
-        type == typeof(PlatformPermissionAssignment) ||
-        type == typeof(AccountRecoveryRequest) ||
-        type == typeof(AccountRecoveryNotice) ||
-        type == typeof(SecurityEvent) ||
+        IsPlatformGlobal(type) ||
         type == typeof(OutboxMessage) ||
         type == typeof(LegalDocument) ||
         type == typeof(LegalDocumentContent) ||
@@ -111,4 +101,18 @@ internal static class TenantIsolationModelValidator
         type.FullName == "ArquitecturaBaseMultitenant.Infrastructure.Caching.CacheTagVersion" ||
         type.FullName == "ArquitecturaBaseMultitenant.Infrastructure.Persistence.RateLimitCounter" ||
         type == typeof(MessageQuotaBucket);
+
+    private static bool IsPlatformGlobal(Type type) =>
+        type == typeof(Tenant) ||
+        type == typeof(TenantCounters) ||
+        type == typeof(PendingTenantOwner) ||
+        type == typeof(ReservedTenantSlug) ||
+        type == typeof(TenantDomain) ||
+        type == typeof(PlatformSettings) ||
+        type == typeof(TenantFeature) ||
+        type == typeof(PlatformPermissionAssignment) ||
+        type == typeof(AccountRecoveryRequest) ||
+        type == typeof(AccountRecoveryNotice) ||
+        type == typeof(ScheduledJobRun) ||
+        type == typeof(SecurityEvent);
 }

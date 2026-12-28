@@ -94,7 +94,7 @@ internal sealed partial class DispatchHost(
         await using var source = NpgsqlDataSource.Create(DatabaseConnections.DispatchReceiver(settings.Receiver));
         var receiver = new DispatchReceiver(source, new DispatchMessageReader(catalog), runner, clock, options);
         var health = services.GetRequiredService<RabbitMqHealthCheck>();
-        health.Expect(subscriptions.Values.Count(value => value > 0));
+        health.Expect(subscriptions);
         var consumer = new DispatchSubscription(settings.Broker, metrics, clock, runner.SharedSubscriptions(catalog),
             environment.IsDevelopment() || environment.IsEnvironment("Testing"), health,
             services.GetService<BackgroundWakeupBootstrap>() is { } wakeup ? wakeup.RecoverAfterReconnection : null);

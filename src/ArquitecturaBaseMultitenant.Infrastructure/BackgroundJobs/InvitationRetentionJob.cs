@@ -1,6 +1,9 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,9 +24,11 @@ internal sealed partial class InvitationRetentionJob(
 {
     public static string Id => "invitations.retention";
 
+    public static string Function => "invitations";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "20 3 * * *";
 
-    public async Task RunAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
         IReadOnlyList<Guid> tenantIds;
         await using (var discovery = scopes.CreateAsyncScope())
@@ -34,26 +39,30 @@ internal sealed partial class InvitationRetentionJob(
             if (discovered.IsFailure)
             {
                 LogFailed(logger, discovered.Error.Code);
-                return;
+                return new(JobRunOutcome.Failed, JobRunReason.ExecutionFailed);
             }
 
             tenantIds = discovered.Value;
         }
 
-        await PurgeAsync(tenantIds, ct);
+        return await PurgeAsync(tenantIds, ct);
     }
 
     /// <summary>Las de esas organizaciones, un lote de cada una por vuelta, hasta recorrerlas todas o gastar el presupuesto.</summary>
-    internal async Task PurgeAsync(IReadOnlyList<Guid> tenantIds, CancellationToken ct)
+    internal async Task<ScheduledJobResult> PurgeAsync(IReadOnlyList<Guid> tenantIds, CancellationToken ct)
     {
         TimeProvider clock;
         await using (var clockScope = scopes.CreateAsyncScope())
             clock = clockScope.ServiceProvider.GetRequiredService<TimeProvider>();
         Sweep[] sweeps = [.. tenantIds.Select(_ => new Sweep())];
-        if (!await CleanupDrain.RunAsync(clock, [.. tenantIds.Select((tenantId, index) =>
-            runner.Lane(tenantId, (services, token) => PurgeBatchAsync(services, sweeps[index], token)))], ct))
-            CleanupDrain.LogUnfinished(logger, Id);
+        var progress = new CleanupProgress();
+        var completed = await CleanupDrain.RunScheduledAsync(clock, [.. tenantIds.Select((tenantId, index) =>
+            runner.Lane(tenantId, (services, token) => PurgeBatchAsync(services, sweeps[index], token), rethrow: true))],
+            progress, logger, Id, ct);
         foreach (var sweep in sweeps) LogRemoved(sweep);
+        progress.Failures += sweeps.Count(sweep => sweep.Failed);
+        progress.Affected = sweeps.Sum(sweep => (long)sweep.Removed);
+        return progress.Finish(completed);
     }
 
     /// <summary>
@@ -67,7 +76,7 @@ internal sealed partial class InvitationRetentionJob(
         if (!sweep.ClosedDone)
         {
             var closed = await retention.PurgeClosedAsync(sweep.After, ct);
-            if (closed.IsFailure) return Stop(closed.Error);
+            if (closed.IsFailure) return Stop(sweep, closed.Error);
             sweep.Removed += closed.Value.Removed;
             sweep.After = closed.Value.Next;
             sweep.ClosedDone = sweep.After is null;
@@ -77,13 +86,13 @@ internal sealed partial class InvitationRetentionJob(
         if (sweep.Expired.TryDequeue(out var expired))
         {
             var purged = await retention.PurgeExpiredAsync(expired, ct);
-            if (purged.IsFailure) return Stop(purged.Error);
+            if (purged.IsFailure) return Stop(sweep, purged.Error);
             if (purged.Value) sweep.Removed++;
         }
         else
         {
             var page = await retention.ListExpiredAsync(sweep.After, ct);
-            if (page.IsFailure) return Stop(page.Error);
+            if (page.IsFailure) return Stop(sweep, page.Error);
             foreach (var row in page.Value.Items) sweep.Expired.Enqueue(row);
             sweep.After = page.Value.Next;
         }
@@ -91,8 +100,9 @@ internal sealed partial class InvitationRetentionJob(
         return sweep.Expired.Count > 0 || sweep.After is not null;
     }
 
-    private bool Stop(Error error)
+    private bool Stop(Sweep sweep, Error error)
     {
+        sweep.Failed = true;
         LogFailed(logger, error.Code);
         return false;
     }
@@ -105,6 +115,8 @@ internal sealed partial class InvitationRetentionJob(
     /// <summary>Por dónde va el recorrido de una organización: cada lote corre en su propio scope.</summary>
     private sealed class Sweep
     {
+        public bool Failed { get; set; }
+
         public bool ClosedDone { get; set; }
 
         public RetentionCursor? After { get; set; }

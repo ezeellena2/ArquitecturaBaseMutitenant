@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversati
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
@@ -72,7 +73,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantTurnExecutionService, AssistantTurnExecutionService>();
         services.AddScoped<IQueuedMessageConsumer<ExecuteAssistantTurn>>(provider =>
             provider.GetRequiredService<IAssistantTurnExecutionService>());
-        services.AddSingleton<IQueuedMessageContributor, AssistantQueuedMessageContributor>();
+        services.AddWorkContributor<AssistantQueuedMessageContributor>();
         AddTurnPieces(services);
         services.AddScoped<ILiveNoticeTopicGuard, AssistantLiveNoticeGuard>();
         services.AddScoped<AssistantTurnWriter>();

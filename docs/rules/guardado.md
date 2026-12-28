@@ -60,6 +60,7 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 | Llamar a un proveedor externo dentro del límite | deja la transacción abierta mientras espera | `NoExternalCallInsideTransactionTests` |
 | Abrir una unidad de trabajo de escritura para una consulta ordinaria | las lecturas comunes no la requieren. `CapabilityReadOnlyScope` usa una transacción técnica de solo lectura con tiempo limitado y rollback | la revisión del caso de uso y `TransactionBoundaryTests` para los dueños de transacciones |
 | Publicar directamente en RabbitMQ desde el caso de uso | puede salir un aviso de un cambio revertido o quedar un cambio sin aviso. `IMessageQueue` guarda el evento junto con el cambio | `OutboxDrainSignalTests` y revisión del caso de uso |
+**Excepción del filtro síncrono de Hangfire.** Si otra copia ya tiene el bloqueo, `SkipWhenRunningAttribute` no llega al servicio. Solo para esa omisión, `ScheduledJobLocks` hace un único `INSERT` parametrizado en `platform."ScheduledJobRuns"` por la conexión del bloqueo antes de cerrarla. Tiene tres segundos de tope y si falla se registra el error y se omite igual. Lo prueba `ScheduledJobClusterTests`.
 ## Copiá de
 - `Application/Services/Roles/RoleService.cs`, métodos `UpdateAsync` y `UpdateCoreAsync`.
 ## Lo verifica

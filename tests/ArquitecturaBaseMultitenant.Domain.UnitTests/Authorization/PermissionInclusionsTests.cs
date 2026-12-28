@@ -20,6 +20,16 @@ public sealed class PermissionInclusionsTests
     }
 
     [Fact]
+    public void Viewing_jobs_is_independent_from_auditing_and_managing_operators()
+    {
+        const string read = "platform.jobs.read";
+        Assert.Equal([read], PlatformPermissions.Inclusions.Effective([read]));
+        Assert.DoesNotContain(read, PlatformPermissions.Inclusions.Effective(
+            [PlatformPermissions.Audit.Read, PlatformPermissions.Operators.Manage]));
+        Assert.DoesNotContain(read, PlatformPermissions.RequiringRecentProof);
+    }
+
+    [Fact]
     public void The_pairs_of_the_decision_are_declared_and_nothing_else()
     {
         Assert.Equal(new Dictionary<string, string[]>

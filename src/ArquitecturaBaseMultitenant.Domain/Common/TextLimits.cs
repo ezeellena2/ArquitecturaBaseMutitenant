@@ -32,6 +32,7 @@ public static class TextLimits
     public const int IdempotencyBodyHash = 64;
     public const int FileUse = 80;
     public const int StorageKey = 32;
+    public const int ScheduledJobId = 128;
     public const int FileMediaType = 128;
     public const int FileSha256 = 64;
     public const int FileDownloadName = 160;

@@ -1,9 +1,12 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,40 +23,45 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
 {
     public static string Id => "files.safety-net";
 
+    public static string Function => "files";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "15 4 * * *";
 
-    public async Task RunAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
+        var progress = new CleanupProgress();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        try { await ReconcileJournalAsync(nowUtc - StoredFileCleanupPolicy.JournalGrace, ct); }
+        try { await ReconcileJournalAsync(progress, nowUtc - StoredFileCleanupPolicy.JournalGrace, ct); }
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            progress.Failures++;
             ExceptionLog.Write(logger, "StoredFileJournalEnumerate", error);
         }
-        await RequeueReleasedAsync(ct);
+        return await RequeueReleasedAsync(ct, progress: progress);
     }
 
-    private async Task ReconcileJournalAsync(DateTime cutoffUtc, CancellationToken ct)
+    private async Task ReconcileJournalAsync(CleanupProgress progress, DateTime cutoffUtc, CancellationToken ct)
     {
         await foreach (var page in journal.ReadUnconfirmedFilePagesAsync(cutoffUtc, ct))
         {
             var platformKeys = page.Where(item => item.OrganizationId is null).Select(item => item.StorageKey).ToArray();
             if (platformKeys.Length > 0)
-                await RunPlatformAsync((services, token) => ReconcileKeysAsync(services, platformKeys, token), ct);
+                await RunPlatformAsync(progress, (services, token) => ReconcileKeysAsync(progress, services, platformKeys, token), ct);
 
             var byOwner = page.Where(item => item.OrganizationId is not null).GroupBy(item => item.OrganizationId!.Value)
                 .ToDictionary(group => group.Key, group => group.Select(item => item.StorageKey).ToArray());
-            await scopes.RunAsync(byOwner.Keys, (services, token) =>
+            var failed = await scopes.RunAsync(byOwner.Keys, (services, token) =>
             {
                 var tenant = services.GetRequiredService<ITenantContext>();
-                return ReconcileKeysAsync(services, byOwner[tenant.RequiredTenantId], token);
+                return ReconcileKeysAsync(progress, services, byOwner[tenant.RequiredTenantId], token);
             }, ct);
+            progress.Failures += failed;
         }
 
         await journal.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, ct);
     }
 
-    private async Task ReconcileKeysAsync(IServiceProvider services, string[] keys, CancellationToken ct)
+    private async Task ReconcileKeysAsync(CleanupProgress progress, IServiceProvider services, string[] keys, CancellationToken ct)
     {
         var reader = services.GetRequiredService<IStoredFileCleanupReader>();
         var referenced = (await reader.ListReferencedKeysAsync(keys, ct)).ToHashSet(StringComparer.Ordinal);
@@ -63,9 +71,11 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
             {
                 if (referenced.Contains(key)) await journal.ConfirmAsync(key, FileJournal.Category, ct);
                 else await files.DeleteAsync(key, ct);
+                progress.Affected++;
             }
             catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
             {
+                progress.Failures++;
                 ExceptionLog.Write(logger, "StoredFileJournalReconcile", error);
             }
         }
@@ -75,7 +85,8 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
     /// Lo que falló, quedó en revisión, reservó una copia que no volvió o se perdió con la cola de RabbitMQ. Una falla no frena a los demás
     /// dueños, y al final se propaga: la pasada figura fallida y, si fue la base, el rescate del arranque se repite.
     /// </summary>
-    internal async Task RequeueReleasedAsync(CancellationToken ct, TimeSpan? budget = null)
+    internal async Task<ScheduledJobResult> RequeueReleasedAsync(CancellationToken ct, TimeSpan? budget = null,
+        CleanupProgress? progress = null)
     {
         var cutoffUtc = clock.GetUtcNow().UtcDateTime - StoredFileCleanupPolicy.ReleasedGrace;
         var owners = await scopes.RunInScopeAsync(null, (services, token) => services
@@ -85,23 +96,33 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         // Una página por turno y por dueño: después de una caída larga del almacén, uno con miles de archivos no deja sin turno a los demás.
         List<CleanupLane> lanes = [.. owners.OrganizationIds.Select(id => scopes.Lane(id, RequeuePageAsync, rethrow: true))];
         if (owners.PlatformDue) lanes.Insert(0, token => scopes.RunInScopeAsync(null, RequeuePageAsync, token));
-        if (!await CleanupDrain.RunAllAsync(clock, lanes, error => ExceptionLog.Write(logger, nameof(StoredFileSafetyNetJob), error), ct, budget))
-            CleanupDrain.LogUnfinished(logger, Id);
+        if (progress is not null)
+        {
+            var completed = await CleanupDrain.RunScheduledAsync(clock, lanes, progress, logger, Id, ct, budget);
+            return progress.Finish(completed);
+        }
+
+        // El rescate de arranque sigue necesitando la excepción de base para decidir si vuelve a intentar.
+        var finished = await CleanupDrain.RunAllAsync(clock, lanes, error => ExceptionLog.Write(logger, nameof(StoredFileSafetyNetJob), error), ct, budget);
+        if (!finished) CleanupDrain.LogUnfinished(logger, Id);
+        return CleanupProgress.Result(0, !finished, null);
 
         async Task<bool> RequeuePageAsync(IServiceProvider services, CancellationToken token)
         {
             var requeued = await services.GetRequiredService<IStoredFileCleanupService>().RequeueReleasedPageAsync(cutoffUtc, token);
             if (requeued.IsFailure) throw new InvalidOperationException(requeued.Error.Code);
+            if (progress is not null) progress.Affected += requeued.Value;
             return requeued.Value >= StoredFileCleanupPolicy.BatchSize;
         }
     }
 
     // Una falla de Plataforma no frena la limpieza de las organizaciones descubiertas.
-    private async Task RunPlatformAsync(Func<IServiceProvider, CancellationToken, Task> job, CancellationToken ct)
+    private async Task RunPlatformAsync(CleanupProgress progress, Func<IServiceProvider, CancellationToken, Task> job, CancellationToken ct)
     {
         try { await scopes.RunInScopeAsync(null, job, ct); }
         catch (Exception error) when (error is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            progress.Failures++;
             ExceptionLog.Write(logger, nameof(StoredFileSafetyNetJob), error);
         }
     }

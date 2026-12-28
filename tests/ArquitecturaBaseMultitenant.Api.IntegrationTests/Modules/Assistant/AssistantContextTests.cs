@@ -35,7 +35,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 /// y migración aditiva con guarda de pérdida de datos.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class AssistantContextTests
+public sealed partial class AssistantContextTests
 {
     private const string PreviousMigration = "20261227200849_MembershipPeriodIndex";
     private const string CurrentMigration = "20261227215321_AssistantMessageContext";

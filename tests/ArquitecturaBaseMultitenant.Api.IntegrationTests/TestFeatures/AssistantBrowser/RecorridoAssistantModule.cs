@@ -24,6 +24,7 @@ public static class RecorridoAssistantModule
             ["Assistant:Channel:ProviderModelId"] = RecorridoChannelProvider.ModelId,
             ["Assistant:Authoring:ProviderModelId"] = RecorridoChannelProvider.ModelId,
             ["Assistant:Authoring:HomeHandoffWritesEnabled"] = "true",
+            ["Assistant:Context:WritesEnabled"] = "true",
             ["Speech:OpenAI:ApiKey"] = "isolated-speech-provider-key",
             ["Assistant:Platform:ApiKey"] = "isolated-assistant-provider-key",
         }))

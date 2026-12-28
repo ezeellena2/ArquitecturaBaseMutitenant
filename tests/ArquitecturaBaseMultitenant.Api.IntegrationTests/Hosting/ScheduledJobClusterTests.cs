@@ -1,5 +1,9 @@
+using System.Resources;
 using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Hangfire;
 using Hangfire.AspNetCore;
@@ -24,6 +28,37 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(15);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_locked_history_table_costs_one_recording_timeout_but_does_not_stop_the_job()
+    {
+        var state = new ClusterProbeState();
+        await using var node = BuildClusterNode(state, includeObsolete: false);
+        await using var scope = node.Services.CreateAsyncScope();
+        var dispatcher = scope.ServiceProvider.GetRequiredService<ScheduledJobDispatcher>();
+        await using var db = new NpgsqlConnection(factory.AdminConnectionString);
+        await db.OpenAsync(Ct);
+        await using var control = await db.BeginTransactionAsync(Ct);
+        await using var block = new NpgsqlCommand("""LOCK TABLE platform."ScheduledJobRuns" IN SHARE MODE""", db, control);
+        await block.ExecuteNonQueryAsync(Ct);
+        await using var count = new NpgsqlCommand("""
+            SELECT count(*) FROM platform."ScheduledJobRuns" WHERE "JobId" = @id
+            """, db, control);
+        count.Parameters.AddWithValue("id", OnceProbeJob.Id);
+        var before = Assert.IsType<long>(await count.ExecuteScalarAsync(Ct));
+        var timer = Stopwatch.StartNew();
+        await dispatcher.RunAsync(OnceProbeJob.Id, Ct).WaitAsync(WaitTimeout, Ct);
+        timer.Stop();
+        // Tres segundos para guardar, con margen solo para la activación del trabajo y la vuelta del reloj.
+        Assert.InRange(timer.Elapsed, TimeSpan.FromSeconds(2.8), TimeSpan.FromSeconds(4));
+        Assert.Equal(1, state.OnceExecutions);
+        Assert.Equal(before, await count.ExecuteScalarAsync(Ct));
+        await control.RollbackAsync(Ct);
+
+        await dispatcher.RunAsync(OnceProbeJob.Id, Ct);
+        Assert.Equal(2, state.OnceExecutions);
+        await AssertLastRunAsync(OnceProbeJob.Id, state.OnceResult);
+    }
 
     [Fact]
     public void Duplicate_or_malformed_job_ids_fail_at_startup()
@@ -55,6 +90,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         var singleState = await WaitForTerminalStateAsync(nodeA.Storage, singleJobId, Ct);
         Assert.Equal("Succeeded", singleState);
         Assert.Equal(1, state.OnceExecutions);
+        await AssertLastRunAsync(OnceProbeJob.Id, state.OnceResult);
 
         // Caso 2: mientras una corrida está en curso, una segunda vez se saltea con Canceled (Deleted) sin esperar ni fallar.
         var firstBlockingId = manager.TriggerJob(BlockingProbeJob.Id);
@@ -62,9 +98,11 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         {
             await state.BlockingEntered.Task.WaitAsync(WaitTimeout, Ct);
 
+            var skippedBefore = await CountOverlapsAsync();
             var secondBlockingId = manager.TriggerJob(BlockingProbeJob.Id);
             var skippedState = await WaitForTerminalStateAsync(nodeA.Storage, secondBlockingId, Ct);
             Assert.Equal("Deleted", skippedState);
+            Assert.Equal(skippedBefore + 1, await CountOverlapsAsync());
             Assert.Equal(1, state.BlockingExecutions);
             Assert.Equal(1, state.MaxConcurrentBlocking);
         }
@@ -205,6 +243,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         var terminal = await WaitForTerminalStateAsync(node.Storage, failingJobId, Ct);
         Assert.Equal("Failed", terminal);
         Assert.Equal(1, state.FailingExecutions);
+        await AssertLastRunAsync(FailingProbeJob.Id, new(JobRunOutcome.Failed, JobRunReason.ExecutionFailed));
 
         await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
         await admin.OpenAsync(Ct);
@@ -399,6 +438,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
                 // El vigía del lock detecta la sesión caída y cancela el CancellationToken del trabajo en curso.
                 var terminalAfterDrop = await WaitForTerminalStateAsync(node.Storage, runningJobId, Ct);
                 Assert.Equal("Failed", terminalAfterDrop);
+                await AssertLastRunAsync(BlockingProbeJob.Id, new(JobRunOutcome.Failed, JobRunReason.Interrupted));
             }
             finally
             {
@@ -428,6 +468,58 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         Assert.Contains(nameof(ScheduledJobFailedException), brokenPayload, StringComparison.Ordinal);
         Assert.DoesNotContain("secreto-lock-password", brokenPayload, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("127.0.0.1", brokenPayload, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1, true, "Failed")]
+    [InlineData(1, false, "Failed")]
+    [InlineData(0, true, "Succeeded")]
+    public async Task Partial_runs_preserve_failures_and_budget_and_only_failures_are_red(int failures, bool pending, string expectedState)
+    {
+        var result = failures == 0
+            ? new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.TimeBudgetExhausted, HasPendingWork: true, Affected: 2)
+            : new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, failures, pending, 2);
+        await using var node = BuildClusterNode(new ClusterProbeState { OnceResult = result }, includeObsolete: false);
+        await node.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        using var server = StartServer(node.Services, "node-partial");
+        var manager = (IRecurringJobManagerV2)node.Services.GetRequiredService<IRecurringJobManager>();
+        var occurrence = manager.TriggerJob(OnceProbeJob.Id);
+
+        Assert.Equal(expectedState, await WaitForTerminalStateAsync(node.Storage, occurrence, Ct));
+        await AssertLastRunAsync(OnceProbeJob.Id, result);
+    }
+
+    private async Task AssertLastRunAsync(string id, ScheduledJobResult result)
+    {
+        await using var connection = new NpgsqlConnection(factory.RuntimeConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT "Outcome", "Reason", "FailedScopes", "HasPendingWork", "Affected", "FinishedAtUtc"
+            FROM platform."ScheduledJobRuns"
+            WHERE "JobId" = @id AND "Origin" = 'Scheduled' ORDER BY "Number" DESC LIMIT 1
+            """, connection);
+        command.Parameters.AddWithValue("id", id);
+        await using var row = await command.ExecuteReaderAsync(Ct);
+        Assert.True(await row.ReadAsync(Ct));
+        Assert.Equal(result.Outcome.ToString(), row.GetString(0));
+        Assert.Equal(result.Reason?.ToString(), row.IsDBNull(1) ? null : row.GetString(1));
+        Assert.Equal(result.FailedScopes, row.IsDBNull(2) ? null : row.GetInt32(2));
+        Assert.Equal(result.HasPendingWork, row.GetBoolean(3));
+        Assert.Equal(result.Affected, row.IsDBNull(4) ? null : row.GetInt64(4));
+        Assert.False(row.IsDBNull(5));
+    }
+
+    private async Task<long> CountOverlapsAsync()
+    {
+        await using var connection = new NpgsqlConnection(factory.RuntimeConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT COUNT(*) FROM platform."ScheduledJobRuns"
+            WHERE "JobId" = @id AND "Outcome" = 'Skipped' AND "Reason" = 'AlreadyRunning'
+                AND "StartedAtUtc" = "FinishedAtUtc"
+            """, connection);
+        command.Parameters.AddWithValue("id", BlockingProbeJob.Id);
+        return (long)(await command.ExecuteScalarAsync(Ct))!;
     }
 
     private ClusterNode BuildClusterNode(
@@ -475,6 +567,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(state);
+        services.AddScoped(_ => new RecordingScope(factory.Services));
+        services.AddScoped(provider => provider.GetRequiredService<RecordingScope>().Runs);
         services.AddSingleton<JobStorage>(storage);
         // Los nodos de prueba comparten proceso y pueden apagarse en cualquier orden.
         // Sus clientes no deben instalar un ILoggerFactory de vida limitada en Hangfire.
@@ -547,6 +641,13 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         public ValueTask DisposeAsync() => provider.DisposeAsync();
     }
 
+    private sealed class RecordingScope(IServiceProvider services) : IAsyncDisposable
+    {
+        private readonly AsyncServiceScope _scope = services.CreateAsyncScope();
+        public IScheduledJobRunService Runs => _scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
+        public ValueTask DisposeAsync() => _scope.DisposeAsync();
+    }
+
     private sealed class ClusterProbeState
     {
         private int _onceExecutions;
@@ -554,6 +655,8 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         private int _currentBlocking;
         private int _maxConcurrentBlocking;
         private int _failingExecutions;
+
+        public ScheduledJobResult OnceResult { get; init; } = new(JobRunOutcome.Completed);
 
         public int OnceExecutions => Volatile.Read(ref _onceExecutions);
 
@@ -614,12 +717,14 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-once";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 3 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken)
+        public Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
         {
             state.RecordOnce();
-            return Task.CompletedTask;
+            return Task.FromResult(state.OnceResult);
         }
     }
 
@@ -628,36 +733,53 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => OnceProbeJob.Id;
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "35 * * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new ScheduledJobResult(JobRunOutcome.Completed));
     }
 
     private sealed class BlockingProbeJob(ClusterProbeState state) : IScheduledJob
     {
         public static string Id => "test.cluster-blocking";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 4 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => state.RunBlockingAsync(cancellationToken);
+        public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
+        {
+            await state.RunBlockingAsync(cancellationToken);
+            return new(JobRunOutcome.Completed);
+        }
     }
 
     private sealed class SecondBlockingProbeJob(ClusterProbeState state) : IScheduledJob
     {
         public static string Id => "test.cluster-second-blocking";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 9 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => state.RunSecondBlockingAsync(cancellationToken);
+        public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
+        {
+            await state.RunSecondBlockingAsync(cancellationToken);
+            return new(JobRunOutcome.Completed);
+        }
     }
 
     private sealed class FailingProbeJob(ClusterProbeState state) : IScheduledJob
     {
         public static string Id => "test.cluster-failing";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 5 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken)
+        public Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
         {
             state.RecordFailure();
             throw new HttpRequestException(state.FailureMessage);
@@ -668,35 +790,47 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         public static string Id => "test.cluster-obsolete";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 6 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new ScheduledJobResult(JobRunOutcome.Completed));
     }
 
     private sealed class NewReleaseProbeJob : IScheduledJob
     {
         public static string Id => "test.cluster-new-release";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "30 2 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new ScheduledJobResult(JobRunOutcome.Completed));
     }
 
     private sealed class DuplicateIdProbeJob : IScheduledJob
     {
         public static string Id => OnceProbeJob.Id;
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 7 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new ScheduledJobResult(JobRunOutcome.Completed));
     }
 
     private sealed class MalformedIdProbeJob : IScheduledJob
     {
         public static string Id => "Invalid_Job_Id";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 8 * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new ScheduledJobResult(JobRunOutcome.Completed));
     }
 }

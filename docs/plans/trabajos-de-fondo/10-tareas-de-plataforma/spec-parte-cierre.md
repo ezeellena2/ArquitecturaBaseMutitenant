@@ -18,6 +18,7 @@ Qué tarea del [plan](plan.md) cumple cada regla de la [condición de cierre](..
 | Fechas, montos, teléfonos y formatos | La hora de un horario va en la zona de quien mira: contrato, B7 y F1. Montos, teléfonos y correos no aplican: no se muestran |
 | Asistente, WhatsApp y MCP | [Canales](spec-parte-canales.md), operación por operación, B7 y B11 |
 | Pantallas y diseño | F1 a F5 y S1. Cada pantalla, con axe y con teclado |
+| Integrarse con lo común | B3 y `WorkFunctionCatalogTests`. [Alta de otra área y próximas incorporaciones](spec-parte-catalogo.md#cómo-sumar-una-función-a-los-paneles). Inicio en F1 y consultas de IA en B7. |
 | Módulos que se apagan o se quitan | B3, TR-06 y S1. Lo de una organización con el módulo apagado no cuenta: B5, B6 y TR-05 |
 | Trabajos de fondo, caché y cuotas | B2, B8, B10 y S1, con RabbitMQ y Redis caídos. Sin caché ni cuota propias |
 | Base de datos y migraciones | B1, B5 y B8, con la vuelta atrás probada |

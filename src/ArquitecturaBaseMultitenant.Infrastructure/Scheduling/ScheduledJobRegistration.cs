@@ -1,3 +1,4 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -5,8 +6,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 
-internal sealed record ScheduledJobDescriptor(string Id, string Cron, Type JobType);
+/// <summary>Identidad, horario y recursos del trabajo instalado por el núcleo o por un módulo.</summary>
+public sealed record ScheduledJobDescriptor(string Id, string Cron, Type JobType, string Function, ResourceManager Texts);
 
+/// <summary>Indexa los trabajos instalados por identidad para ejecutar cada horario con su implementación.</summary>
 internal sealed class ScheduledJobCatalog
 {
     private readonly Dictionary<string, ScheduledJobDescriptor> _byId;
@@ -68,7 +71,7 @@ public static class ScheduledJobRegistration
                 $"Duplicate scheduled job id '{id}'. Scheduled job ids must be unique.");
         }
 
-        services.AddSingleton(new ScheduledJobDescriptor(id, cron, typeof(TJob)));
+        services.AddSingleton(new ScheduledJobDescriptor(id, cron, typeof(TJob), TJob.Function, TJob.Texts));
         services.TryAddScoped<TJob>();
         return services;
     }

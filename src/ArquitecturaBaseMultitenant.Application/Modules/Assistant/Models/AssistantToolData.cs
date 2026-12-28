@@ -23,7 +23,11 @@ public sealed record AssistantQuickToolData(AssistantQuickDataResponse Data) : A
     [JsonIgnore]
     public IReadOnlyList<AssistantSnapshotSubjectCopy> SubjectCopies { get; init; } = [];
 }
-public sealed record AssistantHelpToolData(IReadOnlyList<AssistantHelpArticleResponse> Articles) : AssistantToolData;
+public sealed record AssistantHelpToolData(IReadOnlyList<AssistantHelpArticleResponse> Articles) : AssistantToolData
+{
+    [JsonIgnore]
+    internal IReadOnlyList<AssistantReadRequirement> ArticleRequirements { get; init; } = [];
+}
 // Las personas van en el constructor y no en una propiedad `required`: ignorada al escribir, esa hace fallar la serialización.
 public sealed record AssistantCapabilityProjectionToolData(object Data, [property: JsonIgnore] IReadOnlyList<Guid> SubjectUserIds) : AssistantToolData;
 

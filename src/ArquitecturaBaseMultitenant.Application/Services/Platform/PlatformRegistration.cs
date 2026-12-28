@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,8 @@ internal static class PlatformRegistration
         services.AddScoped<IReadCapabilitySource, PlatformRecoveryReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformSecurityReadSource>();
         services.AddScoped<IAssistantScreenSource, PlatformScreenSource>();
+        services.AddScoped<IReadCapabilitySource, PlatformJobReadSource>();
+        services.AddScoped<IAssistantScreenSource, PlatformJobScreenSource>();
         services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
         services.AddScoped<PlatformSettingsAuditWriter>();
         services.AddScoped<IRateLimitService, RateLimitService>();
@@ -43,7 +46,11 @@ internal static class PlatformRegistration
         services.AddScoped<IPlatformAuthenticatorService, PlatformAuthenticatorService>();
         services.AddScoped<PlatformOperatorProvisioner>();
         services.AddScoped<PlatformOperatorInvitationNotifier>();
+        services.AddScoped<IScheduledJobRunService, ScheduledJobRunService>();
         services.AddScoped<IPlatformAuditService, PlatformAuditService>();
+        services.AddScoped<IPlatformScheduledJobService, PlatformScheduledJobService>();
+        services.AddScoped<IWorkSummaryReader, WorkSummaryBuilder>();
+        services.AddScoped<IPlatformStuckWorkService, PlatformStuckWorkService>();
         services.AddScoped<IPlatformLegalService, PlatformLegalService>();
         services.AddScoped<PlatformOperatorGuard>();
         services.AddScoped<PlatformAccessNotifier>();

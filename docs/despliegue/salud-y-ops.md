@@ -49,6 +49,8 @@ Una respuesta sana de `/health` no acredita la entrega de mensajes. Revisá las 
 
 ## El tablero de Hangfire
 
+Empezá por [Trabajos de Plataforma](../manual/plataforma/trabajos.mdx). Horarios conserva las corridas de los últimos 90 días. Si hay mensajes demorados, revisá **Qué está trabado** y su detalle técnico en la copia consultada.
+
 En `/ops/hangfire` podés consultar las copias vivas, los trabajos recurrentes con su cron en UTC, las corridas y las fallas. El tablero está en inglés y es de solo lectura.
 
 Para entrar:

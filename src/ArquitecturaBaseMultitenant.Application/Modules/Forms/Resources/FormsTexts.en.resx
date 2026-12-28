@@ -448,6 +448,37 @@
   <data name="Action.formcatalogs.folders.assign@1.Name" xml:space="preserve"><value>Assign folders to a catalog</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Description" xml:space="preserve"><value>Adds or removes folders assigned to a catalog. Do not add and remove the same one in a single request. Over MCP, version is the foldersVersion from org_form_catalogs or the version returned by the last assignment.</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Field.folders" xml:space="preserve"><value>Folders</value></data>
+  <data name="WorkFunction.forms.publications.Name" xml:space="preserve"><value>Form publishing</value></data>
+  <data name="WorkFunction.forms.publications.Includes" xml:space="preserve"><value>Publishing and activating forms</value></data>
+  <data name="WorkFunction.forms.publications.Meanwhile" xml:space="preserve"><value>The new version of the form is not available yet.</value></data>
+  <data name="WorkFunction.forms.publications.NextStep" xml:space="preserve"><value>Check the publishing status of the form.</value></data>
+  <data name="WorkFunction.forms.publications.Unit" xml:space="preserve"><value>publications</value></data>
+  <data name="WorkFunction.forms.publications.UnitOne" xml:space="preserve"><value>publication</value></data>
+  <data name="WorkFunction.forms.publications.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="WorkFunction.forms.actions.Name" xml:space="preserve"><value>Form actions</value></data>
+  <data name="WorkFunction.forms.actions.Includes" xml:space="preserve"><value>What happens after a response is approved</value></data>
+  <data name="WorkFunction.forms.actions.Meanwhile" xml:space="preserve"><value>An action may remain unconfirmed after approval.</value></data>
+  <data name="WorkFunction.forms.actions.NextStep" xml:space="preserve"><value>Check the result of the action before repeating it.</value></data>
+  <data name="WorkFunction.forms.actions.Unit" xml:space="preserve"><value>actions</value></data>
+  <data name="WorkFunction.forms.actions.UnitOne" xml:space="preserve"><value>action</value></data>
+  <data name="WorkFunction.forms.actions.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="WorkFunction.forms.documents.Name" xml:space="preserve"><value>Form documents</value></data>
+  <data name="WorkFunction.forms.documents.Includes" xml:space="preserve"><value>Reading a photo, PDF or spreadsheet</value></data>
+  <data name="WorkFunction.forms.documents.Meanwhile" xml:space="preserve"><value>Reading the document or importing its data may take longer.</value></data>
+  <data name="WorkFunction.forms.documents.NextStep" xml:space="preserve"><value>Check pending documents for the form.</value></data>
+  <data name="WorkFunction.forms.documents.Unit" xml:space="preserve"><value>documents</value></data>
+  <data name="WorkFunction.forms.documents.UnitOne" xml:space="preserve"><value>document</value></data>
+  <data name="WorkFunction.forms.documents.Measurement" xml:space="preserve"><value>We check queued requests. We do not verify the final outcome of each request.</value></data>
+  <data name="Job.forms.document-retention.Name" xml:space="preserve"><value>Form document cleanup</value></data>
+  <data name="Job.forms.document-retention.Purpose" xml:space="preserve"><value>Expires proposals and deletes documents past each organization’s retention period.</value></data>
+  <data name="Job.forms.document-retention.Meanwhile" xml:space="preserve"><value>Documents stay in storage longer than expected.</value></data>
+  <data name="Job.forms.document-retention.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
+  <data name="Job.forms.document-retention.Unit" xml:space="preserve"><value>documents</value></data>
+  <data name="Job.forms.document-retention.UnitOne" xml:space="preserve"><value>document</value></data>
+  <data name="Job.forms.document-retention.Result" xml:space="preserve"><value>Deleted {0} {1}.</value></data>
+  <data name="Job.forms.document-retention.Zero" xml:space="preserve"><value>No documents were deleted.</value></data>
+  <data name="Job.forms.document-retention.FailedOne" xml:space="preserve"><value>Failed in 1 organization.</value></data>
+  <data name="Job.forms.document-retention.Failed" xml:space="preserve"><value>Failed in {0} organizations.</value></data>
   <data name="Screen.business.forms.Name" xml:space="preserve"><value>Forms</value></data>
   <data name="Screen.business.forms.Ask.1" xml:space="preserve"><value>Which published forms do we have?</value></data>
   <data name="Screen.business.forms.Ask.2" xml:space="preserve"><value>How do I organize forms into folders?</value></data>

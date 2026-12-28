@@ -15,6 +15,6 @@ internal sealed class InvitationQueuedMessageContributor : IQueuedMessageContrib
             requiresKeyRing: false,
             fairness: QueuedMessageFairness.Bounded("Una por minuto y organización en que vence alguna invitación. Cada una anota hasta cien de su organización y, si queda más, deja otra: las que llegan juntas no repiten nada."))
             // Repetirla no anota dos veces: cada invitación se reclama con su bloqueo y su marca se confirma con la entrada.
-            with { OnInterruption = QueuedMessageInterruption.Retry },
+            with { Function = "invitations", OnInterruption = QueuedMessageInterruption.Retry },
     ];
 }

@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
@@ -121,10 +122,19 @@ public sealed class SafetyNetParticipantTests
             .BuildServiceProvider();
         var job = new StoredFileSafetyNetJob(
             new TenantJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance),
-            InterfaceStub.Of<IFileStoreMaintenance>([]), InterfaceStub.Of<IFileStore>([]), TimeProvider.System, NullLogger<StoredFileSafetyNetJob>.Instance);
+            InterfaceStub.Of<IFileStoreMaintenance>(new()
+            {
+                [nameof(IFileStoreMaintenance.ReadUnconfirmedFilePagesAsync)] = _ => AsyncEnumerable.Empty<IReadOnlyList<UnconfirmedFile>>(),
+                [nameof(IFileStoreMaintenance.DiscardInterruptedAsync)] = _ => Task.CompletedTask,
+            }), InterfaceStub.Of<IFileStore>([]), TimeProvider.System, NullLogger<StoredFileSafetyNetJob>.Instance);
 
         await Assert.ThrowsAsync<IOException>(() => new StoredFileSafetyNetParticipant(job).RunAsync(startedAtUtc: null, Ct));
 
+        Assert.Equal([null, organizations[0], organizations[1]], asked);
+
+        asked.Clear();
+        var scheduled = await job.RunAsync(Ct);
+        Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, 1, Affected: 0), scheduled);
         Assert.Equal([null, organizations[0], organizations[1]], asked);
     }
 

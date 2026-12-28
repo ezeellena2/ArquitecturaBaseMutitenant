@@ -33,6 +33,8 @@
   <data name="Permission.platform.recoveries.manage" xml:space="preserve"><value>Resolve account recoveries</value></data>
   <data name="Permission.platform.legal.manage" xml:space="preserve"><value>Manage legal documents</value></data>
   <data name="Permission.platform.operators.manage" xml:space="preserve"><value>Manage operators</value></data>
+  <data name="Permission.platform.jobs.read" xml:space="preserve"><value>View jobs</value></data>
+  <data name="PermissionDescription.platform.jobs.read" xml:space="preserve"><value>View schedules, run history, stuck work and technical queue details.</value></data>
   <data name="Permission.platform.audit.read" xml:space="preserve"><value>View platform audit log</value></data>
   <data name="Permission.platform.settings.manage" xml:space="preserve"><value>Manage platform settings</value></data>
   <data name="PermissionDescription.users.read" xml:space="preserve"><value>View the organization member list and each member's details.</value></data>

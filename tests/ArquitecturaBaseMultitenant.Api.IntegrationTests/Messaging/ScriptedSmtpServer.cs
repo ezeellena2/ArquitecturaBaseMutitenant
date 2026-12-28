@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
+using MailKit.Security;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
@@ -29,6 +33,17 @@ internal sealed class ScriptedSmtpServer : IAsyncDisposable
     }
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+    internal SmtpEmailTransport Transport(EmailHealth health) => new(Options.Create(new SmtpOptions
+    {
+        Host = "127.0.0.1",
+        Port = this.Port,
+        Security = SecureSocketOptions.None,
+        UserName = "sender@example.test",
+        Password = "test-password",
+        FromAddress = "sender@example.test",
+        FromName = "Test",
+    }), health, NullLogger<SmtpEmailTransport>.Instance);
 
     public bool ReceivedBody { get; private set; }
 

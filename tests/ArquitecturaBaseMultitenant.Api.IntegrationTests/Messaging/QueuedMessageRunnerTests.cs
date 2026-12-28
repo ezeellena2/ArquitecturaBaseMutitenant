@@ -319,23 +319,27 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         {
             get
             {
-                yield return QueuedMessageDefinition.For<RlsProbeMessage>(RlsIdentity, []);
-                yield return QueuedMessageDefinition.For<SystemRoutedProbeMessage>(SystemRoutedIdentity, [], allowsSystemRouting: true);
+                yield return QueuedMessageDefinition.For<RlsProbeMessage>(RlsIdentity, []) with { Function = "deliveries" };
+                yield return QueuedMessageDefinition.For<SystemRoutedProbeMessage>(SystemRoutedIdentity, [], allowsSystemRouting: true) with { Function = "deliveries" };
                 yield return QueuedMessageDefinition.For<KeyRingProbeMessage>(
                     KeyRingIdentity,
                     [TimeSpan.FromMilliseconds(150)],
-                    requiresKeyRing: true);
+                    requiresKeyRing: true) with
+                { Function = "deliveries" };
                 yield return QueuedMessageDefinition.For<BusinessFailureProbeMessage>(
                     BusinessFailureIdentity,
-                    [TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150)]);
+                    [TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150)]) with
+                { Function = "deliveries" };
                 yield return QueuedMessageDefinition.For<ThrowingProbeMessage>(
                     ThrowingIdentity,
                     [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(150), LongRetryCount)],
-                    requiresKeyRing: true);
+                    requiresKeyRing: true) with
+                { Function = "deliveries" };
                 yield return QueuedMessageDefinition.For<PlatformActorProbeMessage>(
                     PlatformActorIdentity,
                     [],
-                    runsAsPlatform: true);
+                    runsAsPlatform: true) with
+                { Function = "deliveries" };
             }
         }
     }

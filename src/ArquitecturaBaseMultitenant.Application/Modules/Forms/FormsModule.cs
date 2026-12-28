@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
+using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -134,7 +135,7 @@ public static class FormsModule
         services.AddScoped<FormFilePublicationPolicy>();
         services.AddScoped<FormPublicationChannelGuard>();
         services.AddScoped<FormVersionCreator>();
-        services.AddSingleton<IQueuedMessageContributor, FormsQueuedMessageContributor>();
+        services.AddWorkContributor<FormsQueuedMessageContributor>();
         services.AddScoped<IFormPublicationExecutionService, FormPublicationExecutionService>();
         services.AddScoped<IQueuedMessageConsumer<ExecuteFormPublication>>(provider =>
             provider.GetRequiredService<IFormPublicationExecutionService>());

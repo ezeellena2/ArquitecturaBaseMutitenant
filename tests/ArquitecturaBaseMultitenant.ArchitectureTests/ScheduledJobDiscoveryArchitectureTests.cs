@@ -1,5 +1,8 @@
+using System.Resources;
 using System.Reflection;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 
@@ -92,20 +95,30 @@ public sealed class ScheduledJobDiscoveryArchitectureTests
     {
         public static string Id => "fixture.blind-direct";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken) =>
-            runner.RunBusinessesAsync((_, _) => Task.CompletedTask, cancellationToken);
+        public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
+        {
+            await runner.RunBusinessesAsync((_, _) => Task.CompletedTask, cancellationToken);
+            return new(JobRunOutcome.Completed);
+        }
     }
 
     private sealed class BlindIndirectScheduledJobFixture(TenantJobRunner runner) : IScheduledJob
     {
         public static string Id => "fixture.blind-indirect";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
-        public async Task RunAsync(CancellationToken cancellationToken) =>
+        public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
+        {
             await ScanThroughHelperAsync(cancellationToken);
+            return new(JobRunOutcome.Completed);
+        }
 
         private Task ScanThroughHelperAsync(CancellationToken cancellationToken) =>
             runner.RunActiveBusinessesAsync((_, _) => Task.CompletedTask, cancellationToken);
@@ -115,12 +128,15 @@ public sealed class ScheduledJobDiscoveryArchitectureTests
     {
         public static string Id => "fixture.discovered";
 
+        public static string Function => "limits";
+        public static ResourceManager Texts => WorkTexts.ResourceManager;
         public static string Cron => "0 * * * *";
 
-        public Task RunAsync(CancellationToken cancellationToken)
+        public async Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken)
         {
             Guid[] discoveredTenantIds = [];
-            return runner.RunAsync(discoveredTenantIds, (_, _) => Task.CompletedTask, cancellationToken);
+            await runner.RunAsync(discoveredTenantIds, (_, _) => Task.CompletedTask, cancellationToken);
+            return new(JobRunOutcome.Completed);
         }
     }
 }

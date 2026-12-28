@@ -1,4 +1,7 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -16,11 +19,13 @@ internal sealed partial class NotificationReadCleanupJob(
 {
     public static string Id => "notifications.read-cleanup";
 
+    public static string Function => "notifications";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "25 3 * * *";
 
-    public async Task RunAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
-        long total = 0;
+        var progress = new CleanupProgress();
         CleanupLane reads = async token =>
         {
             await using var scope = scopes.CreateAsyncScope();
@@ -28,20 +33,22 @@ internal sealed partial class NotificationReadCleanupJob(
             if (removed.IsFailure)
             {
                 LogFailed(logger, removed.Error.Code);
-                return false;
+                return progress.StopFailed();
             }
 
-            total += removed.Value;
+            progress.Affected += removed.Value;
             return removed.Value != 0;
         };
 
         try
         {
-            if (!await CleanupDrain.RunAsync(clock, [reads], ct)) CleanupDrain.LogUnfinished(logger, Id);
+            var completed = await CleanupDrain.RunAsync(clock, [reads], ct);
+            if (!completed) CleanupDrain.LogUnfinished(logger, Id);
+            return progress.Finish(completed);
         }
         finally
         {
-            if (total > 0) LogRemoved(logger, total);
+            if (progress.Affected > 0) LogRemoved(logger, progress.Affected);
         }
     }
 

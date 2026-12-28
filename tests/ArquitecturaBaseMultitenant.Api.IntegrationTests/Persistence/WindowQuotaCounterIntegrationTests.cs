@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Quotas;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Quotas;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -270,7 +271,7 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_failing_purge_does_not_stop_the_others_and_leaves_the_run_failed(bool inAnOrganization)
+    public async Task A_failing_purge_does_not_stop_the_others_and_reports_one_failed_scope(bool inAnOrganization)
     {
         var clock = new FakeTimeProvider(Now);
         await using var replica = Replica(clock);
@@ -279,12 +280,21 @@ public sealed class WindowQuotaCounterIntegrationTests(ApiFactory factory)
             services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(
                 new FailingPurge(inAnOrganization ? broken : null)))));
         var tenantId = await TenantAsync();
+        var another = await TenantAsync();
+        Assert.True((await ReserveAsync(host, another, [Bucket(host, 'a', 1, false)])).Admitted);
         Assert.True((await ReserveAsync(host, broken, [Bucket(host, 'a', 1, false)])).Admitted);
         Assert.True((await ReserveAsync(host, tenantId, [Bucket(host, 'a', 1, false)])).Admitted);
         clock.Advance(TimeSpan.FromMinutes(2));
 
         var job = ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(host.Services);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => job.RunAsync(Ct));
+        var result = await job.RunAsync(Ct);
+
+        Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+        Assert.Equal(JobRunReason.ScopesFailed, result.Reason);
+        Assert.Equal(1, result.FailedScopes);
+        Assert.False(result.HasPendingWork);
+        Assert.True(result.Affected >= (inAnOrganization ? 2 : 3));
+        Assert.Equal(0, await BucketsAsync(another));
 
         Assert.Equal(inAnOrganization ? 1 : 0, await BucketsAsync(broken));
         Assert.Equal(0, await BucketsAsync(tenantId));

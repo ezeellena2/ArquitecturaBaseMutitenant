@@ -218,6 +218,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                 execution.SubjectMemberIds, execution.ScreenSource, execution.QueryKey, execution.Choices), CommitPolicy.OnSuccess, ct);
             if (bound.IsFailure) return bound.Error;
             writer.Remember(execution.Requirement);
+            foreach (var requirement in execution.ArticleRequirements) writer.Remember(requirement);
             return execution;
         });
 

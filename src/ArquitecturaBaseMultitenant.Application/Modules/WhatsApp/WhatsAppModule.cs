@@ -13,6 +13,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
+using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -51,7 +52,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppChatUploadService, WhatsAppChatUploadService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency.IDurableIdempotencyContributor,
             WhatsAppChatFileDurableContributor>();
-        services.AddSingleton<IQueuedMessageContributor, WhatsAppQueuedMessageContributor>();
+        services.AddWorkContributor<WhatsAppQueuedMessageContributor>();
         services.AddScoped<IWhatsAppInboundDrainService, WhatsAppInboundDrainService>();
         services.AddSingleton<ConversationActionCatalog>();
         services.AddSingleton<IConversationAction, OfferFormConversationAction>();

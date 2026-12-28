@@ -1,4 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Platform;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -11,6 +14,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 /// </summary>
 public sealed partial class ScheduledJobDispatcher
 {
+    private static readonly Func<ILogger, long, IDisposable?> RunScope =
+        LoggerMessage.DefineScope<long>("ScheduledJobRun:{ScheduledJobRun}");
+
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ScheduledJobCatalog _catalog;
     private readonly ILogger<ScheduledJobDispatcher> _logger;
@@ -44,27 +50,72 @@ public sealed partial class ScheduledJobDispatcher
             : null;
         var effectiveToken = linkedCts?.Token ?? cancellationToken;
 
+        var number = await RecordAsync(jobId, (service, token) => service.StartAsync(jobId, token));
+        using var run = number is { } id ? RunScope(_logger, id) : null;
+        var result = new ScheduledJobResult(JobRunOutcome.Failed, JobRunReason.ExecutionFailed);
         try
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
             var job = (IScheduledJob)scope.ServiceProvider.GetRequiredService(descriptor.JobType);
-            await job.RunAsync(effectiveToken);
+            var reported = await job.RunAsync(effectiveToken);
 
             if (leaseToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
                 throw new InvalidOperationException("Scheduled job advisory lock session dropped before completion.");
             }
+
+            result = reported;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            result = new(JobRunOutcome.Failed, JobRunReason.Interrupted);
             throw;
         }
         catch (Exception exception)
         {
+            result = new(JobRunOutcome.Failed, leaseToken.IsCancellationRequested
+                ? JobRunReason.Interrupted
+                : JobRunReason.ExecutionFailed);
             ExceptionLog.Write(_logger, jobId, exception);
             throw new ScheduledJobFailedException(jobId, exception.GetType().Name);
         }
+        finally
+        {
+            if (number is { } started)
+                await RecordAsync(jobId, (service, token) => service.FinishAsync(started, result, token));
+        }
+
+        if (result.Outcome == JobRunOutcome.Failed || result.FailedScopes > 0)
+            throw new ScheduledJobFailedException(jobId, result.Reason?.ToString() ?? nameof(JobRunOutcome.Failed));
     }
+
+    // El cierre también se intenta al apagar la copia. El registro nunca comparte el alcance ni el token del trabajo.
+    private async Task<long?> RecordAsync<TResult>(
+        string jobId, Func<IScheduledJobRunService, CancellationToken, Task<TResult>> write) where TResult : Result
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var result = await InScopeAsync(timeout.Token).WaitAsync(timeout.Token);
+            if (result.IsFailure) LogRecordingFailure(_logger, jobId, result.Error.Code);
+            else if (result is Result<long> started) return started.Value;
+        }
+        catch (Exception exception)
+        {
+            ExceptionLog.Write(_logger, jobId, exception);
+        }
+
+        return null;
+
+        async Task<TResult> InScopeAsync(CancellationToken token)
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            return await write(scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>(), token);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Unable to record scheduled job {JobId}: {Code}")]
+    private static partial void LogRecordingFailure(ILogger logger, string jobId, string code);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

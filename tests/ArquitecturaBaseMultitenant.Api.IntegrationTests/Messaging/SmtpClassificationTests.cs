@@ -2,13 +2,10 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
-using MailKit.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
@@ -36,7 +33,7 @@ public sealed class SmtpClassificationTests
         string greeting, string auth, string sender, string recipient, string? afterBody, string expected, bool body)
     {
         await using var server = new ScriptedSmtpServer(greeting, auth, recipient, afterBody, sender);
-        using var transport = Transport(server.Port, new EmailHealth());
+        using var transport = server.Transport(new EmailHealth());
 
         Assert.Equal(Enum.Parse<EmailSendOutcome>(expected), await transport.SendAsync(Message(), Ct));
         // Lo que no llegó a aceptar al destinatario nunca mandó el cuerpo.
@@ -47,7 +44,7 @@ public sealed class SmtpClassificationTests
     public async Task The_wait_running_out_before_the_recipient_goes_back_to_pending()
     {
         await using var server = new ScriptedSmtpServer(greeting: null);
-        using var transport = Transport(server.Port, new EmailHealth());
+        using var transport = server.Transport(new EmailHealth());
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         wait.CancelAfter(TimeSpan.FromSeconds(1));
 
@@ -58,7 +55,7 @@ public sealed class SmtpClassificationTests
     public async Task The_wait_running_out_after_the_recipient_is_uncertain()
     {
         await using var server = new ScriptedSmtpServer(holdData: true);
-        using var transport = Transport(server.Port, new EmailHealth());
+        using var transport = server.Transport(new EmailHealth());
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         wait.CancelAfter(TimeSpan.FromSeconds(1));
 
@@ -73,18 +70,18 @@ public sealed class SmtpClassificationTests
         Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Ct)).Status);
 
         await using (var rejecting = new ScriptedSmtpServer(auth: "535 5.7.8 Username and Password not accepted"))
-        using (var transport = Transport(rejecting.Port, health))
+        using (var transport = rejecting.Transport(health))
             Assert.Equal(EmailSendOutcome.CredentialsRejected, await transport.SendAsync(Message(), Ct));
         Assert.Equal(HealthStatus.Degraded, (await check.CheckHealthAsync(new HealthCheckContext(), Ct)).Status);
 
         // Un rechazo de un destinatario no dice nada de las credenciales.
         await using (var recipient = new ScriptedSmtpServer(recipient: "550 5.1.1 No such user"))
-        using (var transport = Transport(recipient.Port, health))
+        using (var transport = recipient.Transport(health))
             Assert.Equal(EmailSendOutcome.RecipientRejected, await transport.SendAsync(Message(), Ct));
         Assert.Equal(HealthStatus.Degraded, (await check.CheckHealthAsync(new HealthCheckContext(), Ct)).Status);
 
         await using (var accepting = new ScriptedSmtpServer())
-        using (var transport = Transport(accepting.Port, health))
+        using (var transport = accepting.Transport(health))
             Assert.Equal(EmailSendOutcome.Sent, await transport.SendAsync(Message(), Ct));
         Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Ct)).Status);
     }
@@ -137,17 +134,6 @@ public sealed class SmtpClassificationTests
     }
 
     private static EmailMessage Message() => new("recipient@example.test", "Subject", "<b>Body</b>", "Body");
-
-    private static SmtpEmailTransport Transport(int port, EmailHealth health) => new(Options.Create(new SmtpOptions
-    {
-        Host = "127.0.0.1",
-        Port = port,
-        Security = SecureSocketOptions.None,
-        UserName = "sender@example.test",
-        Password = "test-password",
-        FromAddress = "sender@example.test",
-        FromName = "Test",
-    }), health, NullLogger<SmtpEmailTransport>.Instance);
 
     private sealed class TestingEnvironment(string root) : IHostEnvironment
     {

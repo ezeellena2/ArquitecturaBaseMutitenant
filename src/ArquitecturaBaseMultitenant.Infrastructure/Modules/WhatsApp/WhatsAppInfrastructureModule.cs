@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
+using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Disabled;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -196,6 +197,9 @@ public static class WhatsAppInfrastructureModule
 
     private static void AddChannelReaders(IServiceCollection services)
     {
+        services.AddSingleton(new ChannelServiceFailures("whatsapp",
+            [WhatsAppSendFailures.Unavailable, WhatsAppSendFailures.RateLimited,
+                WhatsAppSendFailures.TokenInvalid, WhatsAppSendFailures.PermissionMissing]));
         services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
         services.AddScoped<IWhatsAppAccountReader, WhatsAppFlowAccountReader>();
     }
@@ -205,6 +209,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
         services.AddScoped<IWhatsAppBroadcastDeliveryReader, WhatsAppBroadcastDeliveryReader>();
         services.AddScoped<IWhatsAppBroadcastReader, WhatsAppBroadcastReader>();
+        services.AddScoped<IWorkBacklogReader, WhatsAppBroadcastBacklogReader>();
         services.AddScoped<WhatsAppBroadcastPacer>();
     }
 
