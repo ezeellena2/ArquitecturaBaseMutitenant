@@ -73,9 +73,20 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
         var items = result.Value.Jobs.Where(row => attention is null || row.NeedsAttention == attention)
             .Select(row => new
             {
-                JobId = row.Id, row.Name, row.Purpose, Function = row.Function.Name, row.State, row.NeedsAttention,
-                row.Meanwhile, row.NextStep, LastRun = Execution(row.LastRun), row.LastExecutionAtUtc,
-                row.LastCompletedAtUtc, row.FailuresLast30Days, row.PartialLast30Days, row.NextRunAtUtc,
+                JobId = row.Id,
+                row.Name,
+                row.Purpose,
+                Function = row.Function.Name,
+                row.State,
+                row.NeedsAttention,
+                row.Meanwhile,
+                row.NextStep,
+                LastRun = Execution(row.LastRun),
+                row.LastExecutionAtUtc,
+                row.LastCompletedAtUtc,
+                row.FailuresLast30Days,
+                row.PartialLast30Days,
+                row.NextRunAtUtc,
             }).ToArray();
         return Project(new { result.Value.ObservedAtUtc, Total = items.Length, Items = items });
     }
@@ -89,15 +100,37 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
         if (runs.IsFailure) return runs.Error;
         var history = runs.Value.Items.Select(run => new
         {
-            run.Number, run.StartedAtUtc, run.FinishedAtUtc, run.Outcome, run.ReasonText, run.FailedScopes,
-            run.Affected, run.Unit, run.HasPendingWork, run.LimitReached, run.FailedScopesLimitReached,
+            run.Number,
+            run.StartedAtUtc,
+            run.FinishedAtUtc,
+            run.Outcome,
+            run.ReasonText,
+            run.FailedScopes,
+            run.Affected,
+            run.Unit,
+            run.HasPendingWork,
+            run.LimitReached,
+            run.FailedScopesLimitReached,
         }).ToArray();
         return Project(new
         {
-            ObservedAtUtc = clock.GetUtcNow().UtcDateTime, Total = history.Length, job.Name, job.Purpose,
-            Function = job.Function.Name, job.State, job.NeedsAttention, job.Meanwhile, job.NextStep,
-            LastRun = Execution(job.LastRun), job.LastExecutionAtUtc,
-            job.LastCompletedAtUtc, job.FailuresLast30Days, job.PartialLast30Days, job.NextRunAtUtc, History = history, runs.Value.HasMore,
+            ObservedAtUtc = clock.GetUtcNow().UtcDateTime,
+            Total = history.Length,
+            job.Name,
+            job.Purpose,
+            Function = job.Function.Name,
+            job.State,
+            job.NeedsAttention,
+            job.Meanwhile,
+            job.NextStep,
+            LastRun = Execution(job.LastRun),
+            job.LastExecutionAtUtc,
+            job.LastCompletedAtUtc,
+            job.FailuresLast30Days,
+            job.PartialLast30Days,
+            job.NextRunAtUtc,
+            History = history,
+            runs.Value.HasMore,
         });
     }
 
@@ -110,9 +143,23 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
             && (function is null || function == row.Key || string.Equals(row.Name, function, StringComparison.OrdinalIgnoreCase)))
             .Select(row => new
             {
-                row.Name, row.Includes, row.Measurement, row.State, row.NeedsAttention, row.Noticed, row.SinceUtc,
-                row.Items, row.Unit, row.LimitReached, row.Organizations, row.People, row.Meanwhile, row.NextStep,
-                row.Breakdown, row.PeopleLimitReached, row.OrganizationsLimitReached,
+                row.Name,
+                row.Includes,
+                row.Measurement,
+                row.State,
+                row.NeedsAttention,
+                row.Noticed,
+                row.SinceUtc,
+                row.Items,
+                row.Unit,
+                row.LimitReached,
+                row.Organizations,
+                row.People,
+                row.Meanwhile,
+                row.NextStep,
+                row.Breakdown,
+                row.PeopleLimitReached,
+                row.OrganizationsLimitReached,
             }).ToArray();
         return Project(new { view.ObservedAtUtc, Total = items.Length, Items = items, view.Older, view.LimitReached });
     }
@@ -124,15 +171,29 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
         var view = result.Value;
         return Project(new
         {
-            view.ObservedAtUtc, Total = view.Queues.Count, view.PublisherConnected, view.Queues, view.Messages,
-            view.Older, view.LimitReached,
+            view.ObservedAtUtc,
+            Total = view.Queues.Count,
+            view.PublisherConnected,
+            view.Queues,
+            view.Messages,
+            view.Older,
+            view.LimitReached,
         });
     }
 
     private static object? Execution(JobExecutionResponse? run) => run is null ? null : new
     {
-        run.Number, run.StartedAtUtc, run.FinishedAtUtc, run.Outcome, run.ReasonText, run.FailedScopes,
-        run.Affected, run.Unit, run.HasPendingWork, run.LimitReached, run.FailedScopesLimitReached,
+        run.Number,
+        run.StartedAtUtc,
+        run.FinishedAtUtc,
+        run.Outcome,
+        run.ReasonText,
+        run.FailedScopes,
+        run.Affected,
+        run.Unit,
+        run.HasPendingWork,
+        run.LimitReached,
+        run.FailedScopesLimitReached,
     };
 
     private static CapabilityValue<T> Project<T>(T data) where T : notnull =>
