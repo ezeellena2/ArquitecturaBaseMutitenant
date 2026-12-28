@@ -12,26 +12,28 @@ _Fecha de origen · 2026-12-28_
 
 ## Qué se construye
 
-En un chat ya iniciado y atendido por el Asistente, una foto o PDF válido sin formulario posible debe tener salida verificable. Si nadie puede responder la consulta o procesar el archivo, dejarlo en «Necesita una persona» con el motivo permitido y avisar por el canal si la ventana lo permite. Nunca prometer una carga. Ante «Hola, quiero cargar gastos» conservar una oferta válida única. No ejecutar saludo y formulario como dos acciones.
+En un chat ya iniciado y atendido por el Asistente, si una foto o un PDF válido no tiene formulario posible, explicar que no se pudo asociar y ofrecer una vez la lista vigente. Nunca anunciar una carga inexistente. Pasar a una persona solo si se lo piden o si existe una regla explícita aplicable de la organización. «Hola, quiero cargar gastos» conserva una oferta válida única, sin ejecutar dos acciones.
 
 ## Pantallas ✓
 
 | Tablero | Qué muestra |
 |---|---|
-| T23-Atencion | Adjunto sin destino, espera humana, oferta única y ventana cerrada |
-| T23-Aclaracion | Referencia de P3 para consulta vaga y dato faltante, fuera de estos dos arreglos |
+| T23-Atencion | Adjunto sin destino con «Ver opciones», oferta única y ventana cerrada |
+| T23-Aclaracion | Propuesta del motor y P3 para consulta vaga, dato faltante, menú, falla y tope, fuera de estos dos arreglos |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3b6909b89b5d64a8e2c2b6e0dfe00e4fa2718b8d/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
 
 ## Contrato ✓
 
 No agregar endpoint. WhatsAppChatMediaWriter encola PrepareWhatsAppFormDocument tras adjuntar al chat. WhatsAppFormDocumentService distingue recibo existente, autoría aplicada, caso atendido, propuesta de documento y ausencia de destino. Un recibo con Guid.Empty sin atención previa no confirma una carga. Si el chat ya es humano, no abrir turno automático. Si un caso ya derivó, no derivar otra vez. Conservar para el equipo únicamente un documento autorizado que tenga destino válido. Sin permiso para cargar, conservar solo el adjunto permitido por la política del chat. Si hay texto al pie, incorporarlo como dato no confiable del mismo mensaje, sin otro turno. Verificar duplicado propio antes de referir número y fecha. Sin confirmación real no afirmar «cargado». No revelar duplicado ajeno.
 
-Con Formularios retirado, DisabledStructuredDocumentSink devuelve NotImplemented. Con el módulo apagado, FormDocumentReceiveService puede devolver NotFound. No convertir cualquier 404 en derivación. Verificar disponibilidad y contexto vigente. Si el chat sigue bajo atención automática de WhatsApp y solo falta Formularios, pasar una vez a una persona sin conservar el archivo como documento. Si cambió el ámbito, se revocó el acceso o se apagó WhatsApp, detener la operación. Recuperar fallas transitorias con la política actual del evento antes de dar salida definitiva.
+Con Formularios retirado, DisabledStructuredDocumentSink devuelve NotImplemented. Con el módulo apagado, FormDocumentReceiveService puede devolver NotFound. No convertir cualquier 404 en derivación. Verificar disponibilidad y contexto vigente. Si el chat sigue bajo atención automática de WhatsApp y solo falta Formularios, ofrecer la lista actual sin opciones de Formularios y sin conservar el archivo como documento. Si cambió el ámbito, se revocó el acceso o se apagó WhatsApp, detener la operación. Recuperar fallas transitorias con la política actual del evento antes de dar salida definitiva.
 
-AssistantChannelTurnBuilder ya pide que OfferForm vaya solo. Concretar en las instrucciones y ejemplos del productor que un saludo o agradecimiento accesorio del mensaje de entrada se omite cuando acompaña a una oferta, y que no recibe acción propia. No hay un tipo «saludo» en el contrato actual. No intentar identificarlo por el texto libre de ExactReply. Exigir una sola oferta válida en la respuesta estructurada. Conservar el rechazo de dos acciones reales o ambiguas en Parse y Restore, con derivación segura. Un saludo con una consulta sin formulario conserva la consulta. Si se pide a una persona, esa petición tiene prioridad. Incluir el caso en la calificación con IA simulada, sin un segundo llamado automático.
+AssistantChannelTurnBuilder ya pide que OfferForm vaya solo. Concretar en las instrucciones y ejemplos del productor que un saludo o agradecimiento accesorio del mensaje de entrada se omite cuando acompaña a una oferta, y que no recibe acción propia. No hay un tipo «saludo» en el contrato actual. No intentar identificarlo por el texto libre de ExactReply. Exigir una sola oferta válida en la respuesta estructurada. Conservar el rechazo de dos acciones reales o ambiguas en Parse y Restore, sin ejecutar la oferta ambigua ni solicitar atención humana por ese solo motivo. Un saludo con una consulta sin formulario conserva la consulta. Si se pide a una persona, esa petición tiene prioridad. Incluir el caso en la calificación con IA simulada, sin un segundo llamado automático.
 
-Tope o falla final llevan a persona. Respetar prioridad de operador, toma concurrente y ventana de 24 horas. Fuera de ventana registrar necesidad humana sin texto libre ni envío automático de plantilla. Conservar decisión 321. El indicador de 880 se trata aparte, nunca cuenta como respuesta. En WA-01 simular que la ventana vence al procesar el archivo y verificar la derivación interna sin ningún envío al contacto. Las tildes de la maqueta no acreditan entrega.
+**Lista vigente en KAN-876.** Usar el emisor de listas de WhatsApp y las opciones activas del número y la bandeja. Respetar idioma, límites, equipo y destino autorizado. Al seleccionar, validar que la opción ofrecida siga disponible. No reiniciar la bienvenida ni cambiar a la persona de equipo por mostrar la lista. Si no hay opciones, explicar la limitación y cómo pedir a una persona, sin botón vacío, formulario inventado ni pase. Si hay pedido de persona en el pie o una regla expresa de pase, respetar ese destino una sola vez, sin otra respuesta automática.
+
+La toma humana prevalece en cualquier momento. Fuera de las 24 horas, cero mensajes y cero plantillas automáticas, sin generar un pase por vencimiento. Conservar el motivo interno y la opción manual de 321. El indicador de 880 va aparte. Una falla o un tope tampoco provocan un pase automático. El [motor posterior a E1b](../../inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) propone su salida visual y el menú nuevo. Ambos quedan fuera de 876 y 877.
 
 Antes de descubrir, ejecutar y entregar, revalidar cuenta registrada, sesión, acceso, organización, empresa aplicable, suscripción, módulo y permisos. El canal solo restringe. Fuera de ámbito, 404 sin pistas. Denegación de operación propia, 403. Conservar el contrato de mantenimiento y cuotas de la ruta. La interfaz cancela respuestas tardías, borra datos privados al perder acceso y no ofrece datos viejos en otro contexto.
 
@@ -45,7 +47,7 @@ Hoy una base. El tenant sale del contexto autenticado, nunca del cuerpo. Datos o
 
 | # | Qué hace | Archivos | Copia de | Test |
 |---|---|---|---|---|
-| B1 | Resolver recibo vacío y derivar una vez | WhatsAppFormDocumentService.cs, FormDocumentReceiveService.cs | WhatsAppAssistantTurnService.cs | Foto sin candidato y carrera con toma |
+| B1 | Resolver recibo vacío y ofrecer la lista una vez | WhatsAppFormDocumentService.cs, FormDocumentReceiveService.cs | WhatsAppAssistantTurnService.cs | Foto sin candidato y carrera con toma |
 | B2 | Conservar oferta única | AssistantChannelTurnBuilder.cs, AssistantChannelProposalPolicy.cs, AssistantChannelExecutionRequester.cs | ConversationCasePolicy.cs | AssistantChannelProposalTests, rechazo real y saludo |
 | F1 | Contrastar textos de chat, motivo y lector, sin operación extra | MessageThread.tsx | AssistantActionDetails.tsx | Mensaje único y permisos |
 
@@ -55,9 +57,9 @@ Hoy una base. El tenant sale del contexto autenticado, nunca del cuerpo. Datos o
 
 **Cambio.** Modificado
 
-**Prueba.** En chat automático ya abierto sin destino enviar foto con pie. En otro turno autorizado ingresar «Hola, quiero cargar gastos» y verificar el contrato enviado al productor y una respuesta de oferta única. Mantener un tercer caso con una pregunta real y una oferta.
+**Prueba.** En chat automático ya abierto sin destino enviar foto con pie y PDF sin pie. Repetir el mismo evento en otra copia. Probar número con y sin opciones, opción retirada, pedido de persona, configuración de pase, toma concurrente y ventana vencida. En otro turno ingresar «Hola, quiero cargar gastos» y verificar el contrato enviado al productor y una respuesta de oferta única. Mantener un tercer caso con una pregunta real y una oferta.
 
-**Resultado exigido.** Primero falla si el éxito vacío deja el chat sin atención. Luego debe quedar una sola derivación o respuesta. En el segundo caso una oferta y ningún saludo separado. En el tercero no se ejecutan juntas. Una salida ambigua de dos acciones sigue rechazada incluso al recuperar el turno.
+**Resultado exigido.** Primero falla si el éxito vacío deja el chat sin atención. Dentro de ventana, una respuesta con la lista autorizada cuando exista, ninguna carga y cero pases salvo solicitud o regla expresa. En esas dos excepciones, un pase sin lista adicional. Tras una toma o fuera de ventana, ningún envío automático. En el segundo caso una oferta y ningún saludo separado. En el tercero no se ejecutan juntas. Una salida ambigua de dos acciones sigue rechazada incluso al recuperar el turno.
 
 ### WA-02 · Aislamiento y continuidad
 
@@ -97,7 +99,7 @@ Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma opera
 
 ## Decisiones tomadas
 
-Alcance 344. La orientación única ante mensaje vago llega en P3. Este arreglo conserva la derivación segura actual.
+Rigen 340 y 344. Corregir la falta de respuesta dentro del circuito actual. P3 amplía el trabajo del asesor, sin redefinir cuándo pasar.
 
 ## Fuera de esta etapa
 
@@ -105,7 +107,7 @@ Nuevos casos configurables, carga conversacional completa, cambios a plantillas 
 
 ## Cómo se cierra ✓
 
-Primero la regresión, después prueba dirigida y build por tarea. Revisar arquitectura limpia, SOLID, patrones compartidos y los tres cazadores. Verificar dos versiones, reintento, retiro de módulos, idioma es/en y accesibilidad. Actualizar docs/features/asistente-whatsapp.md, whatsapp-atencion.md y formularios-documentos.md y docs/manual/whatsapp/asistentes.mdx y formularios/por-whatsapp.mdx con el destino del archivo, cuándo se pasa a una persona y qué se ofrece ante un saludo. No cambiar ficha o manual antes del PR de producto. Probar con dobles. Separar código listo de verificación de la etapa.
+Primero la regresión, después prueba dirigida y build por tarea. Revisar arquitectura limpia, SOLID, patrones compartidos y los tres cazadores. Verificar dos versiones, reintento, retiro de módulos, idioma es/en y accesibilidad. Actualizar docs/features/asistente-whatsapp.md, whatsapp-atencion.md y formularios-documentos.md y docs/manual/whatsapp/asistentes.mdx y formularios/por-whatsapp.mdx con la lista actual ante archivo sin destino, las dos causas permitidas de pase y qué se ofrece ante un saludo. No cambiar ficha o manual antes del PR de producto. Probar con dobles. Separar código listo de verificación de la etapa.
 
 ## Requisitos previos
 

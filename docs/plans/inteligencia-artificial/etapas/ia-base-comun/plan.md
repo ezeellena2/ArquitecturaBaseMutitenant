@@ -14,12 +14,13 @@ Seis entregas. Cada una deja algo que se puede usar y entra sola, con su PR del 
 |---|---|---|
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
-| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | E1a |
+| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y cierre de las entregas del 28/12 |
+| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | Motor y KAN-876/877 integrados |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a; su parte de WhatsApp, E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | un operador consulta por WhatsApp o desde su propio Claude | E2 |
 
-E1b, E2, E3 en la app y los reportes de E4 pueden ir a la vez. **Un solo dueño** en cada momento para el catálogo y `McpToolEndpoint` (E1b) y para la entrada de WhatsApp (E2, después E3 y E5). Cada entrega tiene **una migración,** menos E1b: se regeneran en el orden en que entran.
+E1b precede al motor y este a E2. Un responsable a la vez para el catálogo y `McpToolEndpoint` y para la entrada de WhatsApp. E3 en la app y los reportes de E4 conservan sus dependencias. Regenerar en orden las migraciones necesarias, sin reservar una para el motor por anticipado.
 
 ### K0 · Al arrancar
 
@@ -56,6 +57,14 @@ Las rutas de `Application`, `Api`, `Infrastructure` y `Domain` son de `src/Arqui
 | B3 · Cuando no se puede | `CapabilityInvoker` completa `companyId` si hay una sola empresa posible y, si hay varias, devuelve `Capability.CompanyRequired` con ellas. `Choices` en la proyección, guardadas con la respuesta. Los textos fijos de [canales](spec-parte-canales.md#qué-contesta-cada-canal-cuando-no-puede) | `CapabilityInvokerTests`: ninguna, una, dos y una ajena; la pregunta 6 | A1 |
 | B4 · El control | `McpWriteCoverage.tsv` se reparte en `CapabilityCoverage/<área>.tsv`. `CapabilityCoverageTests` suma los `GET` y las rutas de Plataforma, con la lista de partida que solo baja. La batería de preguntas en `TestFeatures/ChannelQuestions/<área>` por Asistente y MCP | las mismas pruebas, con una infracción de cada tipo; la función inventada, también personal: `tools/list` no la muestra y `tools/call` la rechaza | A2 |
 | B5 · Que MCP pueda completar lo que guarda | Las [nueve lecturas](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar), en las `ReadSource` de Formularios y en una nueva de WhatsApp, con el servicio de su pantalla. `McpActionArguments` acepta `version` optativa en las acciones de clase `Other` con destino. `McpCapabilityCatalog` suma `readOnlyHint` y `destructiveHint`, y marca los campos con texto de terceros | por cada acción que edita o quita: MCP lista, toma `id` y `version` y guarda, sin otro dato; una versión vieja no guarda, y sin versión las tres `Other` siguen como hoy; `CapabilityDeclarationTests` cruza `Target` con `Routes` | A1, A2 |
+
+### Motor
+
+**Pendiente · autorizado el 28/12 a las 16:22.** Chat IA, después del cierre del día y E1b, antes de E2. [Contrato y pruebas](spec-parte-casos.md#motor-de-respuestas) · [decisión 340](../../../formularios/hoja-de-ruta.md#traspaso-23). Incorporar aquí el contraste de Auditoría al recibirlo, sin abrir otra etapa.
+
+1. Medir con el examen existente, antes y después. Reutilizar H5 y el registro por paso. Comparar aciertos, duración, pasos y costo de cada respuesta.
+2. En la selección de caso y el armado de la respuesta, contestar con fuentes habilitadas también sin caso configurado. Ofrecer opciones. Pase solo a pedido o por configuración explícita. Reusar los resultados de 876 y 877.
+3. Validar el dibujo y después incorporar «Ver menú» con opciones y formularios de la organización. Verificar falla y tope con dobles, sin cobro adicional. La propuesta visual aún requiere confirmación.
 
 ### E2
 
@@ -162,7 +171,7 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 - **E1a, back:** «Hacé A1, A3 y A4 en ese orden; A2 y A5, después de A1. A1 cambia todas las fuentes: avisale al coordinador al empezar y al terminar, porque las demás áreas esperan eso.»
 - **E1a, front:** «Hacé F1, F2 y F3 desde el contrato generado. Ninguna página se edita para el ícono: si te hace falta, algo está mal declarado en el back.»
 - **E1b:** «Hacé B1 a B5 y después F4 y F5. Mientras dure, nadie más toca el catálogo ni `McpToolEndpoint`.»
-- **E2:** «Hacé W1 a W5 y F6; W6, con E1b adentro. La respuesta vive en la conversación de la persona: si te encontrás escondiendo un texto en el chat, pará. Queda apagado por configuración y por organización.»
+- **E2:** «Comprobá primero el motor y KAN-876/877 integrados. Después hacé W1 a W6 y F6. La respuesta vive en la conversación de la persona: si te encontrás escondiendo un texto en el chat, pará. Queda apagado por configuración y por organización.»
 - **E3:** «Hacé H1, H2 y F7; después H3 y, con E2 adentro, H4. H5 deja todo listo y no llama al modelo real.»
 - **E4:** «Hacé P1 y, con H1 adentro, P2 y F8. Ninguna acción guarda desde el chat.»
 - **E5:** «Hacé O1, O2, O3 y F9. Solo consultas, y ninguna que nombre personas.»

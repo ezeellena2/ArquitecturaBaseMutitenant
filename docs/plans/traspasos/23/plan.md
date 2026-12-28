@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · Solo se autorizan KAN-875 a 878. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3b6909b89b5d64a8e2c2b6e0dfe00e4fa2718b8d/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
+**Estado:** pendiente · Solo se autorizan KAN-875 a 878. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
 
 ## Qué leer
 
@@ -20,14 +20,14 @@ Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los 
 | KAN-883 y 884 · errores y borradores | T23-Servicio, T23-Asistente y T23-Borrador |
 | KAN-887 · roles | T23-Roles |
 | KAN-882 · emoji | T23-Formulario, T23-Catalogo y T23-Canal |
-| [P3](../../inteligencia-artificial/etapas/ia-p3-atencion/spec.md) · orientación y pase | T23-Aclaracion |
+| Motor y [P3](../../inteligencia-artificial/etapas/ia-p3-atencion/spec.md) · orientación y pase | T23-Aclaracion |
 
 ## Alcance y dependencias
 
 El 28/12/2026 se reemplazó el orden anterior. Después de Manual, Exportar e IA E1b, avanzar un error por vez en ramas separadas de estos planes y sobre la base que incluye Módulos. Cada integración se autoriza aparte.
 
 1. **KAN-875**. Excluir a quienes corrigieron del circuito de decisión. Probar cadena histórica, cola y falta de decisores antes de 820.
-2. **KAN-876**. Foto o PDF sin respuesta. Coordinar con IA, lectura genérica de planillas y reenvíos de 872 y 776.
+2. **KAN-876**. Foto o PDF sin formulario posible. Ofrecer la lista actual una vez, sin pase automático. Coordinar con IA, lectura genérica de planillas y reenvíos de 872 y 776.
 3. **KAN-877**. Saludo accesorio con una única oferta válida. Los dos [errores del canal](spec.md) deben entrar antes de que E2 modifique la entrada de WhatsApp.
 4. **KAN-878**. Corregir un dígito de ingreso sin desplazar los demás. Probar teclado, pegado y teléfono. Verificar el contraste del logo de Nexobyte sobre el fondo real.
 
@@ -97,7 +97,7 @@ Usar esta tabla junto a la matriz de cada spec. El riesgo determina la prueba. N
 
 ## Lo que ya tiene destino
 
-- IA es dueña de E1b. H5 añade examen y medición. P0 y KAN-477/784 prueban partición, túneles y tempdb. P2 separa proveedor, gasto y cuota. P3 aplica la decisión 340. P5 mantiene delegación separada de KAN-341. P6 revalida datos, definiciones verificadas y acceso del operador. [KAN-476](../22/plan.md#kan-476--mcp-saliente) cubre cliente externo. No habilitar SQL libre, red abierta ni búsqueda de tablas por el modelo.
+- IA es dueña de E1b. H5 añade examen y medición. P0 y KAN-477/784 prueban partición, túneles y tempdb. P2 separa proveedor, gasto y cuota. El [motor](../../inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) aplica la decisión 340 tras E1b y antes de E2. P3 conserva el criterio y prueba continuidad y toma humana sin reimplementar el menú. P5 mantiene delegación separada de KAN-341. P6 revalida datos, definiciones verificadas y acceso del operador. [KAN-476](../22/plan.md#kan-476--mcp-saliente) cubre cliente externo. No habilitar SQL libre, red abierta ni búsqueda de tablas por el modelo.
 - En 9, 13 y 22 usar KAN-853/854, una sola medición en E10 autorizada. Comparar 10 y 35 minutos de silencio tras estabilizar, con una y dos réplicas, versiones distintas, sin sesión y con una pantalla abierta. Separar viajes, CPU, latidos y temporizadores sin SQL por proceso de descubrimiento periódico, que sigue en cero para las familias migradas. Verificar primera entrega tras silencio. Informar USD evitables al mes y porcentaje del total atribuible según tarifa y región. Decide el titular antes de cambiar algo. 835 mide un turno en curso y 856 espera bases adicionales.
 - 810 para vigencia por número. 792 para reentrada en catálogo. 65 para conservación y baja. 811 y 812 para borrador y páginas parciales de Jira. 795 para constancia, IVA y PDF. 808 solo datos, permisos, módulos y corte reversible. Los arreglos chicos ya repartidos mantienen dueño.
 - Conservar controles de campos ocultos, bajas, invitación con vista previa, URL de Chats, cierre del menú, motivo a pedido, RabbitMQ, distribución del CI, YamlDotNet y complejidad. Solo revisar compatibilidad de planillas sin destinatario en 872. Sin reporte concreto no diseñar motor de pantalla. Conservar administración, avisos y correo N3/282. Circuitos esperan 827. Sin código privado ni cálculo sectorial. La reorganización de origen ya publicada, las pruebas de estadísticas, JIT y retiro de módulos son referencias técnicas, no cambios de plataforma.
@@ -106,7 +106,7 @@ Usar esta tabla junto a la matriz de cada spec. El riesgo determina la prueba. N
 
 | Tarea | Alcance |
 |---|---|
-| B1 | Recibo vacío y atención en KAN-876 |
+| B1 | Recibo vacío y lista vigente sin pase automático en KAN-876 |
 | B2 | Validación de cortesía en KAN-877 |
 | F1 | Contrastar respuesta y motivo en los dos casos |
 

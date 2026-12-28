@@ -23,7 +23,7 @@ Selección inmediata con tilde y nombre, sin conteo por opción. Buscar dentro d
 | T23-Respuestas | Estado con dos valores y empresa, opciones, filtros aplicados y sin resultados |
 | T23-Documentos | Formularios, estados, remitentes y error de facetas con reintento |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3b6909b89b5d64a8e2c2b6e0dfe00e4fa2718b8d/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
 
 ## Contrato ✓
 

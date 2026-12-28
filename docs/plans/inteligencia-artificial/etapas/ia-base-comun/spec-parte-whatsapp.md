@@ -72,7 +72,7 @@ Si la organización usa el mismo número en la app WhatsApp Business de un celul
 - **La organización,** con el presupuesto mensual del Asistente que ya tiene. Una consulta cuesta lo mismo que en el Inicio: unos USD 0,035, medidos el 21/12, más menos de un centavo para clasificar.
 - **El cupo diario es el de siempre,** por persona y organización, sumando Inicio, ícono y WhatsApp. Otro canal no da más consultas.
 - **No gasta** el tope de respuestas del asistente de Internos ni usa plantillas: siempre contesta dentro de la ventana de 24 horas.
-- Sin lugar, contesta un texto fijo, sin IA: «Usaste tus 50 consultas de hoy en Grupo Delta. Vuelven mañana.» o «Grupo Delta llegó al tope del mes del Asistente.»
+- Si se agota el cupo, no volver a invocar IA. Para el empleado autenticado, explicar el límite que puede ver. Para el cliente, no exponer el gasto ni el cupo de la organización. Ofrecer el menú sin pase automático según el [motor](spec-parte-casos.md#motor-de-respuestas). Presentación por confirmar.
 
 ## Si ve varias empresas
 
