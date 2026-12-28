@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Valida las propuestas y sus recibos contra el turno y distingue una oferta mezclada sin interpretar texto libre.</summary>
 internal static class AssistantChannelProposalPolicy
 {
     private static readonly ConversationProposedAction IgnoreAction = new(null, ConversationActionKind.Ignore, null, null, null, [], []);
@@ -33,21 +34,49 @@ internal static class AssistantChannelProposalPolicy
         return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input, AssistantChannelTurnBuilder.Json)));
     }
 
-    internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config)
-    {
-        if (string.IsNullOrWhiteSpace(text) || text.Length > TextLimits.LegalDocument) return null;
-        return Restore(text, turn, config);
-    }
+    internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config) =>
+        Parse(text, turn, config, out _);
+
+    internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config, out bool mixedOffer) =>
+        Read(text, turn, config, receipt: false, out mixedOffer);
 
     // La copia autenticada ya pasó el límite del proveedor. El escape JSON puede ampliar su representación
     // sin cambiar la respuesta. Se revalidan igualmente las acciones y el contexto actual del canal.
-    internal static ConversationProposal? Restore(string text, ConversationTurn turn, ConversationAgentConfig config)
+    internal static ConversationProposal? Restore(string text, ConversationTurn turn, ConversationAgentConfig config) =>
+        Restore(text, turn, config, out _);
+
+    internal static ConversationProposal? Restore(string text, ConversationTurn turn, ConversationAgentConfig config, out bool noAction) =>
+        Read(text, turn, config, receipt: true, out noAction);
+
+    private static ConversationProposal? Read(string? text, ConversationTurn turn, ConversationAgentConfig config,
+        bool receipt, out bool noAction)
     {
+        noAction = false;
+        if (string.IsNullOrWhiteSpace(text) || (!receipt && text.Length > TextLimits.LegalDocument)) return null;
         ConversationProposal? supplied;
         try { supplied = JsonSerializer.Deserialize<ConversationProposal>(text, AssistantChannelTurnBuilder.Json); }
         catch (JsonException) { return null; }
 
         if (supplied?.Actions is not { Count: >= 1 and <= 3 } actions) return null;
+        if (actions.Count > 1 && actions.Any(item => item?.Kind == ConversationActionKind.OfferForm))
+        {
+            noAction = true;
+            return null;
+        }
+
+        // Un recibo interno sin efectos no habilita Ignore si la bandeja no permite esa acción.
+        var validated = Validate(supplied, turn, config);
+        noAction = receipt && validated is null && actions is [
+            {
+                Kind: ConversationActionKind.Ignore, CaseId: null, DefinitionId: null,
+                Reply: null, Why: null, Used.Count: 0, Prefill.Count: 0
+            }] && supplied.MissingForm is null && supplied.UnansweredTopic is null;
+        return validated;
+    }
+
+    private static ConversationProposal? Validate(ConversationProposal supplied, ConversationTurn turn, ConversationAgentConfig config)
+    {
+        var actions = supplied.Actions;
         var message = AssistantChannelTurnBuilder.StableMessages(turn.Messages, turn.TurnId).LastOrDefault(item => item.IsIncoming);
         var cases = ConversationCasePolicy.WithOfferedForms(
             ConversationCasePolicy.ActiveCases(config, turn.Inbox, message?.Kind), turn.Candidates).ToDictionary(item => item.Id);
@@ -63,7 +92,7 @@ internal static class AssistantChannelProposalPolicy
             if (item.Kind is ConversationActionKind.ExactReply or ConversationActionKind.AskButtons && item.CaseId is null) return null;
             if (item.Kind is ConversationActionKind.OfferForm)
             {
-                if (actions.Count != 1 || item.DefinitionId is not { } definition || !candidates.ContainsKey(definition)) return null;
+                if (item.DefinitionId is not { } definition || !candidates.ContainsKey(definition)) return null;
                 if (item.CaseId is { } declared && cases[declared].Action.FormId != definition) return null;
             }
             else if (item.DefinitionId is not null) return null;

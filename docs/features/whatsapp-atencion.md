@@ -1,6 +1,6 @@
 # Atención
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-28
 
 Cubre el bot, los equipos y la atención de las bandejas, el modo de atención con asistentes y los archivos del chat. Lo común del módulo (rutas, permisos y puertos) está en el [resumen](whatsapp.md).
 
@@ -96,6 +96,8 @@ flowchart TD
 - Cada bandeja de organización tiene su modo inicial y su regla de retorno (`WhatsAppInboxAttention`; «por inactividad», de 5 a 1440 minutos). Una conversación fijada conserva su modo.
 - Tomar, responder o pasar (a una persona o a un equipo) pasa el chat a atención manual e invalida el turno y cualquier respuesta del Asistente en camino; tomar, responder o pasar a una persona quita además «Necesita una persona», y pasar a un equipo empieza la espera de una persona desde ese momento. Pasar a Asistente pide `whatsapp.manage` además del permiso de la bandeja. El menú del bot se usa en Clientes en atención manual.
 - Los mensajes entrantes agrupan la ráfaga; el turno es el mensaje durable `RunWhatsAppAssistantTurn`, que comprueba ventana, módulo, modo y la entrada que abrió la ráfaga. Si una persona tomó o pasó el chat mientras tanto, la respuesta del Asistente no sale (si quedó en atención manual con borrador sugerido, solo queda como borrador).
+- **Saludo y formulario.** En «Hola, quiero cargar gastos» o «Quiero cargar gastos, gracias», la cortesía no requiere otra respuesta. Se ofrece una vez el formulario habilitado para esa persona. Una pregunta conserva su sentido y pedir atención humana tiene prioridad. Ver [Asistentes](../manual/whatsapp/asistentes.mdx) y [Formularios por WhatsApp](../manual/formularios/por-whatsapp.mdx).
+- Si el modelo combina una oferta con otra acción, se descarta todo el conjunto. En la ráfaga automática se conserva solo un recibo sin efectos (`Ignore`), sin volver a llamar al modelo. Si esa acción no está permitida, el puerto devuelve `Conversation.Agent.NoAction` y el chat termina la ráfaga sin aplicarla. En ambos casos sigue en atención automática, sin envío ni pase por esa mezcla. Lo verifican `AssistantChannelProposalTests`, `AssistantConversationAgentTests` y `WhatsAppAssistantTurnTests`.
 - Los topes de respuestas y ofrecimientos se cuentan por chat y día en la zona de la organización; el de IA, por organización y mes. Cada derivación muestra su motivo. Los audios se transcriben antes de evaluar el caso (`ISpeechTranscriber`) y el texto vence con el chat.
 - El historial de cambios de modo guarda fecha, motivo y cuenta cuando intervino una persona; la baja de cuenta borra esa atribución.
 - «Preguntas sin respuesta» agrupa temas sin nombres ni mensajes; quien tiene `whatsapp.manage` los revisa o descarta con su versión, y una consulta posterior puede reabrir uno descartado.

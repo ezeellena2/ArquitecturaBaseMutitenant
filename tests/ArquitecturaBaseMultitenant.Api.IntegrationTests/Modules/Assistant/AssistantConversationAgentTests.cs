@@ -107,6 +107,83 @@ public sealed class AssistantConversationAgentTests
         Assert.False(await db.Set<AssistantPlatformKeyDailyQuota>().AnyAsync(row => row.OrganizationId == tenantId, Ct));
     }
 
+    [Fact]
+    public async Task A_greeting_preserves_the_request_and_a_mixed_offer_cannot_cause_a_handoff_or_a_second_call()
+    {
+        var probe = new ProviderProbe();
+        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAssistantChannelProvider>();
+                services.AddSingleton(probe);
+                services.AddScoped<IAssistantChannelProvider, FakeChannelProvider>();
+            }));
+        var host = session.Host.Services;
+        var tenantId = session.TenantId!.Value;
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
+        await ConfigureAgentAsync(host, tenantId);
+        var candidate = new StructuredFormOfferCandidate(Guid.NewGuid(), Guid.NewGuid(), "Gastos", "Cargar gastos", []);
+        var channel = Guid.CreateVersion7();
+        var offer = $$"""{"kind":"OfferForm","definitionId":"{{candidate.DefinitionId}}"}""";
+        const string answer = """{"kind":"AnswerFromKnowledge","reply":"A las nueve"}""";
+        const string mixedInput = "Hola, quiero cargar gastos y saber a qué hora abren";
+        var mixed = $$"""{"actions":[{{answer}},{{offer}}]}""";
+        var allowed = new ConversationAllowedAction[]
+        {
+            new(ConversationActionKind.OfferForm, ""), new(ConversationActionKind.AnswerFromKnowledge, ""),
+            new(ConversationActionKind.Handoff, ""), new(ConversationActionKind.Ignore, ""),
+        };
+        var calls = 0;
+        foreach (var (input, response, expected) in new[]
+        {
+            ("Hola, quiero cargar gastos", $$"""{"actions":[{{offer}}]}""", ConversationActionKind.OfferForm),
+            ("Quiero cargar gastos, gracias", $$"""{"actions":[{{offer}}]}""", ConversationActionKind.OfferForm),
+            ("Hola, ¿a qué hora abren?", $$"""{"actions":[{{answer}}]}""", ConversationActionKind.AnswerFromKnowledge),
+            ("Quiero cargar gastos y hablar con una persona", """{"actions":[{"kind":"Handoff"}]}""", ConversationActionKind.Handoff),
+            (mixedInput, mixed, ConversationActionKind.Ignore),
+        })
+        {
+            var turn = Burst(input);
+            probe.Response = response;
+            var pending = ProposeAsync(host, tenantId, turn);
+            if (calls == 0)
+            {
+                try
+                {
+                    await probe.FirstStarted.Task.WaitAsync(TimeSpan.FromSeconds(20), Ct);
+                    var competing = await ProposeAsync(host, tenantId, turn);
+                    Assert.Equal(ConversationAgentErrors.RetryableCode, competing.Error.Code);
+                }
+                finally { probe.Release.TrySetResult(); }
+            }
+            foreach (var result in new[] { await pending, await ProposeAsync(host, tenantId, turn) })
+            {
+                Assert.Equal(Error.None, result.Error);
+                var action = Assert.Single(result.Value.Actions);
+                Assert.Equal(expected, action.Kind);
+                Assert.Equal(expected == ConversationActionKind.OfferForm ? candidate.DefinitionId : (Guid?)null, action.DefinitionId);
+                if (expected == ConversationActionKind.Ignore) Assert.Null(action.Reply);
+            }
+            Assert.Equal(++calls, probe.Contexts.Count);
+            Assert.Equal(input, Assert.Single(probe.Contexts.Last().Messages));
+        }
+
+        var restricted = Burst(mixedInput) with { AllowedActions = allowed[..^1] };
+        foreach (var result in new[] { await ProposeAsync(host, tenantId, restricted), await ProposeAsync(host, tenantId, restricted) })
+            Assert.Equal("Conversation.Agent.NoAction", result.Error.Code);
+        Assert.Equal(calls + 1, probe.Contexts.Count);
+        Assert.Contains("Hola, quiero cargar gastos", probe.Instructions, StringComparison.Ordinal);
+        Assert.Contains("OfferForm alone", probe.Instructions, StringComparison.Ordinal);
+        Assert.Contains("Handoff takes priority", probe.Instructions, StringComparison.Ordinal);
+
+        ConversationTurn Burst(string text)
+        {
+            var original = CreateTurn(host, channel, text);
+            var message = Assert.Single(original.Messages);
+            return original with { TurnId = message.Id, BurstDueAtUtc = message.AtUtc, Candidates = [candidate], AllowedActions = allowed };
+        }
+    }
+
     private static async Task AssertReceiptIsolationAsync(IServiceProvider provider, Guid tenantId, ConversationTurn turn)
     {
         await using var scope = provider.CreateAsyncScope();
@@ -305,6 +382,9 @@ public sealed class AssistantConversationAgentTests
         internal ConcurrentQueue<RecordedContext> Contexts { get; } = new();
         internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource AllStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource FirstStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal string? Response { get; set; }
+        internal string? Instructions { get; set; }
 
         internal void Add(string text)
         {
@@ -330,9 +410,11 @@ public sealed class AssistantConversationAgentTests
             Assert.Null(user.UserId);
             Assert.Null(actor.Actor);
             Assert.Null(db.Database.CurrentTransaction);
+            probe.Instructions = Assert.Single(messages, message => message.Role == ChatRole.System).Text;
             probe.Add(Assert.Single(messages, message => message.Role == ChatRole.User).Text);
+            probe.FirstStarted.TrySetResult();
             await probe.Release.Task.WaitAsync(ct);
-            return new("""
+            return new(probe.Response ?? """
                 {"actions":[{"kind":"AnswerFromKnowledge","reply":"Respuesta corta","used":[],"prefill":[]}]}
                 """, new(10, 2, 0, 0, 0, 0, 0, true), null);
         }

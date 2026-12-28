@@ -1,9 +1,15 @@
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Infrastructure.Phones;
+using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
+using ArquitecturaBaseMultitenant.Infrastructure.Time;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
@@ -100,15 +106,68 @@ public sealed class AssistantChannelProposalTests
     }
 
     [Fact]
-    public void Rejects_a_form_combined_with_a_second_action()
+    public async Task The_producer_keeps_courtesy_in_the_input_and_requests_only_one_permitted_offer()
+    {
+        var catalog = new JsonReferenceDataCatalog();
+        var clock = new FakeTimeProvider(new DateTimeOffset(Now));
+        var formatter = new DisplayFormatter(catalog, catalog, catalog, catalog, catalog,
+            new LibPhoneNumberDisplayFormatter(), new TimeZoneService(clock), clock);
+        var builder = new AssistantChannelTurnBuilder(new AssistantRequestTimeBuilder(formatter));
+        var greeting = new ConversationAgentCase(Guid.NewGuid(), "Saludo", "Saluda", ConversationCaseAudience.Customers,
+            ConversationInputKind.Text, new(ConversationActionKind.ExactReply, null, "¡Hola!", null), 0, true);
+        var config = new ConversationAgentConfig(null, [greeting], new(Limits, Limits), 1, null, null);
+        var candidate = new StructuredFormOfferCandidate(Guid.NewGuid(), Guid.NewGuid(), "Gastos", "Cargar gastos", []);
+        var turn = Turn(ConversationActionKind.ExactReply, ConversationActionKind.OfferForm);
+        const string input = "Hola, quiero cargar gastos";
+        turn = turn with { Candidates = [candidate], Messages = [turn.Messages[0] with { Text = input }] };
+
+        var messages = await builder.BuildAsync(turn, config, new("es-AR", "America/Argentina/Buenos_Aires"), Now,
+            TestContext.Current.CancellationToken);
+        var instructions = Assert.Single(messages, message => message.Role == ChatRole.System).Text;
+        Assert.Contains(input, instructions, StringComparison.Ordinal);
+        Assert.Contains("OfferForm alone", instructions, StringComparison.Ordinal);
+        Assert.Contains("greeting or thanks", instructions, StringComparison.Ordinal);
+        Assert.Contains("Handoff", instructions, StringComparison.Ordinal);
+        var data = Assert.Single(messages, message => message.Role == ChatRole.User).Text;
+        Assert.Contains(input, data, StringComparison.Ordinal);
+        Assert.Contains(greeting.Id.ToString(), data, StringComparison.Ordinal);
+        Assert.Contains(candidate.DefinitionId.ToString(), data, StringComparison.Ordinal);
+
+        var offer = $$"""{"actions":[{"kind":"OfferForm","definitionId":"{{candidate.DefinitionId}}"}]}""";
+        var action = Assert.Single(AssistantChannelProposalPolicy.Parse(offer, turn, config)!.Actions);
+        Assert.Equal(ConversationActionKind.OfferForm, action.Kind);
+        Assert.Equal(candidate.DefinitionId, action.DefinitionId);
+        Assert.Single(AssistantChannelProposalPolicy.Restore(offer, turn, config)!.Actions);
+        foreach (var revoked in new[] { turn with { Candidates = [] }, turn with { AllowedActions = [] } })
+        {
+            Assert.Null(AssistantChannelProposalPolicy.Parse(offer, revoked, config));
+            Assert.Null(AssistantChannelProposalPolicy.Restore(offer, revoked, config));
+        }
+    }
+
+    [Theory]
+    [InlineData(ConversationActionKind.ExactReply, "Hola")]
+    [InlineData(ConversationActionKind.AnswerFromKnowledge, "Abrimos a las nueve")]
+    [InlineData(ConversationActionKind.AskButtons, "Elegí un horario")]
+    [InlineData(ConversationActionKind.Handoff, null)]
+    [InlineData(ConversationActionKind.Ignore, null)]
+    public void Rejects_a_form_combined_with_a_second_action(ConversationActionKind other, string? text)
     {
         var candidate = new StructuredFormOfferCandidate(Guid.NewGuid(), Guid.NewGuid(), "Test", "On request", []);
-        var test = Turn(ConversationActionKind.OfferForm, ConversationActionKind.Ignore) with { Candidates = [candidate] };
-        var proposal = new ConversationProposal([new(null, ConversationActionKind.OfferForm, candidate.DefinitionId, null, null, [], []),
-            new(null, ConversationActionKind.Ignore, null, null, null, [], [])]);
-
-        Assert.Null(AssistantChannelProposalPolicy.Parse(JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json),
-            test, new(null, [], new(Limits, Limits), 0, null, null)));
+        var turn = Turn(ConversationActionKind.OfferForm, other) with { Candidates = [candidate] };
+        var item = new ConversationAgentCase(Guid.NewGuid(), "Caso", "Consulta", ConversationCaseAudience.Customers,
+            ConversationInputKind.Text, new(other, null, text, other == ConversationActionKind.AskButtons ? [new("a", "Mañana")] : null), 0, true);
+        var config = new ConversationAgentConfig(null, [item], new(Limits, Limits), 1, null, null);
+        var second = new ConversationProposedAction(item.Id, other, null, text, null, [], []);
+        var offer = new ConversationProposedAction(null, ConversationActionKind.OfferForm, candidate.DefinitionId, null, null, [], []);
+        var single = JsonSerializer.Serialize(new ConversationProposal([second]), AssistantChannelTurnBuilder.Json);
+        Assert.Equal(other, Assert.Single(AssistantChannelProposalPolicy.Parse(single, turn, config)!.Actions).Kind);
+        foreach (var pair in new[] { new[] { offer, second }, new[] { second, offer } })
+        {
+            var mixed = JsonSerializer.Serialize(new ConversationProposal(pair), AssistantChannelTurnBuilder.Json);
+            Assert.Null(AssistantChannelProposalPolicy.Parse(mixed, turn, config));
+            Assert.Null(AssistantChannelProposalPolicy.Restore(mixed, turn, config));
+        }
     }
 
     [Fact]
