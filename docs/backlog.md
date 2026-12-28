@@ -252,7 +252,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Puede nombrar opciones en otro idioma que el tuyo.** `ListChoicesAsync` no recibe la cultura. `IAssistantActionSource.cs`.
 - **La tarjeta aplicada de dar de baja un formulario no tiene «Ver el formulario».** `F/src/modules/forms/registration.ts`.
 - **La propuesta de un formulario queda angosta en una tableta,** y «Nueva» va debajo del nombre, contra la decisión 263. Pide un diseño. `ProposalPreviewBody.tsx`.
-- **La lista de modelos dice «US$ 0,13» y el editor «US$ 0,125».** `ModelCatalog.tsx`.
 - **No se puede ordenar por columnas el uso del Asistente ni el catálogo de modelos.** Las rutas no aceptan `sort`. `AssistantUsageRows.tsx`, `ModelCatalog.tsx`.
 - **Quien solo puede ver la configuración de WhatsApp no recibe la ayuda «Administrar WhatsApp».** Pide `whatsapp.manage`. `Help/Articles/index.json`.
 - **Si se apaga el inglés o se suma otro idioma, la ayuda por MCP no se entera.** Tiene fijos `es` y `en`: van `ICultureCatalog` y `CultureProfiles`, como en el Asistente. `McpHelpTool.cs`.
