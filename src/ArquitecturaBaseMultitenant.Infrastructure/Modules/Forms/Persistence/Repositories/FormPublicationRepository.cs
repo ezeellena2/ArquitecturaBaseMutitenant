@@ -54,9 +54,6 @@ internal sealed class FormPublicationRepository(
                 && (work.Status == FormPublicationWorkStatus.Pending
                     || (work.Status == FormPublicationWorkStatus.Running && work.LeaseExpiresAtUtc <= nowUtc)));
 
-    public Task<Guid?> LastOpenWorkIdAsync(DateTime activatedAtUtc, CancellationToken ct) =>
-        OpenWorks(activatedAtUtc).OrderByDescending(work => work.Id).Select(work => (Guid?)work.Id).FirstOrDefaultAsync(ct);
-
     public async Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorkPageAsync(DateTime activatedAtUtc, Guid after, Guid through,
         int take, CancellationToken ct) =>
         await OpenWorks(activatedAtUtc)

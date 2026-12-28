@@ -1,6 +1,8 @@
 # Módulos y suscripciones
 
-Un módulo es una parte del sistema que se prende por organización, como Formularios, WhatsApp o el Asistente. **Hoy lo prende Plataforma**, con o sin fecha de fin, y la organización no tiene dónde verlo ni cómo pedirlo. Verlo, pedirlo, probarlo y pagarlo desde la aplicación tiene el diseño aprobado y **todavía no está programado**: es la [etapa MS](../plans/modulos-y-suscripciones/plan.md), y es lo que describe esta página. Qué se puede comprobar hoy y qué no está en [operación y pruebas](modulos-operacion.md). Va en cinco entregas:
+Un módulo es una parte del sistema que se prende por organización, como Formularios, WhatsApp o el Asistente. **Hoy lo prende Plataforma**, con o sin fecha de fin. En la primera entrega de la [etapa MS](../plans/modulos-y-suscripciones/plan.md), **Administración → Módulos** permite consultar la lista y abrir el detalle. Hasta conectar el catálogo y los pedidos, la consulta devuelve una lista vacía. [Ver el manual](/manual/organizacion/modulos).
+
+La tabla describe el alcance previsto de las cinco entregas. Consultá [operación y pruebas](modulos-operacion.md) para comprobar cada parte.
 
 | Entrega | Qué suma |
 | --- | --- |

@@ -218,7 +218,7 @@ Para no rehacer nada cuando una organización tenga su propia base:
 | Suscripción, cobros, bandeja y conexión (entrega 4) | central | — |
 | Exportación y avance del borrado (entrega 5) | operativa | Intención en la central y recibo en la operativa |
 
-**Un cruce menos.** Hoy prender un módulo escribe `tenant.FormActionExecutions` dentro del guardado de Plataforma. Es el corte `activar-modulo` del inventario. Aprobar sumaría otro igual. En su lugar, Formularios manda su mensaje de siempre y arma la primera página al consumirlo. `StorageCrossings.txt` baja una línea.
+**Un cruce menos.** En el corte `activar-modulo` del inventario, el guardado de Plataforma encola `forms.resume-activation`. El consumidor arma la primera página y actualiza `tenant.FormActionExecutions` en su propia transacción. Así se elimina ese cruce de `StorageCrossings.txt`.
 
 ### Quién puede escribir el derecho
 

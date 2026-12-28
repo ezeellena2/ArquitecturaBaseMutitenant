@@ -38,6 +38,8 @@ internal static class AdvisoryLockKeys
         return "global:tenant-domain:" + domain;
     }
 
+    public static string TenantState(Guid tenantId) => For(tenantId, "platform-administration", "state");
+
     /// <summary>Un lock por organización y módulo: dos altas a la vez, aun con distinto origen, no dejan dos filas (ADR 0069).</summary>
     public static string TenantFeature(Guid tenantId, string key) => For(tenantId, "feature", key);
 

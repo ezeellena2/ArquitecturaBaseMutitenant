@@ -190,7 +190,6 @@ transacción | OutboxDispatchService.RecordExpiredAsync -> engagement.WhatsAppLi
 transacción | OutboxDispatchService.RecordSettlementAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | OutboxDispatchService.RecordSettlementAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | PlatformAccountStateService.ChangeAsync -> tenant.WhatsAppChats | aparente
-transacción | PlatformFeatureService.UpdateAsync -> tenant.FormActionExecutions | activar-modulo
 transacción | PlatformOperatorService.ChangePermissionsAsync -> tenant.WhatsAppChats | aparente
 transacción | PlatformOperatorService.RemoveAsync -> tenant.WhatsAppChats | aparente
 transacción | PlatformWhatsAppConversationService.SendAsync -> tenant.WhatsAppChatMessages | aparente

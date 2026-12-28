@@ -7,9 +7,10 @@ public interface ITenantFeatureRepository
 {
     /// <summary>Serializa las escrituras de un módulo de una organización, dentro de la transacción y antes de leer.</summary>
     Task LockAsync(Guid tenantId, string key, CancellationToken cancellationToken);
-    /// <summary>Devuelve la fila de Plataforma y si el módulo está vigente por algún origen, o null si no tiene filas.</summary>
-    Task<(TenantFeature? PlatformGrant, bool? IsEnabled)> GetForUpdateAsync(Guid tenantId, string key,
-        uint expectedVersion, DateTime nowUtc, CancellationToken cancellationToken);
+    /// <summary>La ficha y los pedidos toman juntas la clave del cierre y la del módulo, antes de leer.</summary>
+    Task LockForChangeAsync(Guid tenantId, string key, CancellationToken cancellationToken);
+    /// <summary>Una fila por origen, con la última edición primero y seguimiento para el guardado.</summary>
+    Task<IReadOnlyList<TenantFeature>> ListForUpdateAsync(Guid tenantId, string key, CancellationToken cancellationToken);
     void Add(TenantFeature feature);
-    void MarkUpdated(TenantFeature feature);
+    void MarkUpdated(TenantFeature feature, uint? expectedVersion = null);
 }

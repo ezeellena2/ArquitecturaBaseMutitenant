@@ -172,11 +172,20 @@ public sealed class TenantFeatureMultipleSourcesTests
         Assert.Equal((false, manualVersion), (manual.Enabled, manual.Version));
         // La suscripción ya lo mantenía activo, por lo que extender la prueba no vuelve a despertar el módulo.
         Assert.Empty(activation.Calls);
+        Assert.Equal([(tenantId, "test-business"), (tenantId, "test-business")], activation.Changes);
     }
 
     private sealed class ActivationProbe : IModuleActivationObserver
     {
         public List<(Guid TenantId, string FeatureKey)> Calls { get; } = [];
+
+        public List<(Guid TenantId, string FeatureKey)> Changes { get; } = [];
+
+        public Task OnModuleChangedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken)
+        {
+            Changes.Add((tenantId, featureKey));
+            return Task.CompletedTask;
+        }
 
         public Task OnModuleActivatedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken)
         {

@@ -1237,7 +1237,7 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
             // Avisa como Plataforma, que lo cambia desde su pantalla.
             foreach (var observer in services.GetServices<IModuleActivationObserver>())
             {
-                await observer.OnModuleChangedAsync(tenantId, WhatsAppFeature.Key, enabled, null, ct);
+                await observer.OnModuleChangedAsync(tenantId, WhatsAppFeature.Key, ct);
                 if (enabled) await observer.OnModuleActivatedAsync(tenantId, WhatsAppFeature.Key, ct);
             }
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(

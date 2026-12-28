@@ -49,7 +49,8 @@ internal sealed class FormsQueuedMessageContributor : IQueuedMessageContributor
             executionTimeout: PublicationExecutionTimeout,
             fairness: QueuedMessageFairness.Bounded("Una publicación por formulario, con su lease; una organización no publica en ráfaga.")),
         QueuedMessageDefinition.For<ResumeFormActivation>("forms.resume-activation",
-            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)], requiresKeyRing: true, queue: "forms",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true, queue: "forms",
             fairness: QueuedMessageFairness.Bounded("Una continuación por página al habilitar Formularios en una organización.")) with
             { OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<ExecuteFormAction>(

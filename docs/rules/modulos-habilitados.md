@@ -38,6 +38,8 @@ flowchart TD
 - El contrato usa la fecha civil `expiresOn`, que se convierte al fin del día en la zona de la organización; los gates comparan en UTC.
 
 ### Cuándo cambia algo
+- `TenantFeatureWriter` toma los bloqueos del estado de la organización y del módulo, lee todas las vías y edita la que corresponde. Registra `TenantFeaturesChanged` con el motivo en la misma transacción. Avisa cada cambio con `OnModuleChangedAsync` y solo dispara `OnModuleActivatedAsync` al pasar de apagado a prendido. Los observadores dejan mensajes para volver a comprobar la vigencia al consumirlos.
+- `EnabledSinceUtc` marca el inicio sin interrupciones de esa vía. `EndedAtUtc` registra el apagado manual de una vía vigente. Repetir el apagado o apagar después del vencimiento conserva el fin original. Una fecha anterior desconocida sigue en blanco.
 - **Apagar no toca los roles:** los permisos del módulo siguen guardados y vuelven a valer al prenderlo.
 - **Apagar conserva los datos.** Las rutas sujetas a la habilitación responden 404 y los trabajos funcionales omiten esa organización. La purga sigue corriendo. Una ruta global de gestión puede seguir disponible para administrar el módulo.
 - **El núcleo no es un módulo:** usuarios, roles, empresas, configuración, auditoría y la página pública están siempre prendidos; publicar la página es su estado (`Draft` o `Published`).
@@ -56,7 +58,9 @@ flowchart TD
 
 ## Lo verifica
 - `ModuleControllersTests` (E5): los controllers de un módulo declaran su clave del catálogo y las rutas globales, su categoría.
-- `TenantFeatureRowTests` (E12) y `TenantFeatureMultipleSourcesTests` (E12): varias filas por módulo y la de Plataforma.
+- `TenantFeatureRowTests` y `TenantFeatureMultipleSourcesTests` comprueban la vigencia conjunta y que una extensión con otra vía activa avise el cambio sin reactivar.
+- `TenantFeatureTests` y `PlatformFeatureAdministrationTests` comprueban fechas, versión y motivo. `TenantFeaturesBySourceMigrationTests` protege las fechas al volver atrás.
+- `FormActionFairnessTests`, `FormPublicationExecutionTests` y `StorageLocationTests` comprueban que el guardado encole la señal y que Formularios trabaje desde el consumidor. En cada nueva vía se revisa que la escritura pase por `TenantFeatureWriter`.
 - `WhatsAppModuleOffKeepsDataTests` (E12) y `FormsModuleOffKeepsDataTests` (E12): apagar no borra; al prender se ve igual.
 - `ModuleLimitArchitectureTests` (E12) y `ModuleLimitResolverTests` (E12): cada máximo leído solo por su aporte, y el tope efectivo.
 - `IntegrationCredentialExpiryNoticeTests` (E10): con el módulo apagado o su prueba vencida, un aviso no hace nada y prenderlo lo vuelve a dejar. Al recuperar, `WithModule` deja afuera a esas organizaciones. Que un trabajo nuevo lo use lo mira la revisión.
