@@ -263741,7 +263741,8 @@
             ],
             "format": "uint32"
           }
-        }
+        },
+        "description": "Recibe el cambio de vigencia y las versiones de las vías que el operador revisó en la ficha."
       },
       "UpdatePlatformSettingsHttpRequest": {
         "type": "object",
