@@ -189,7 +189,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **La fecha de una opción se escribe a mano, sin calendario.** Va `DateField`; hay que decidir cómo se conserva una fecha a medio escribir. `OptionsDialog.tsx`, `OptionsSection.tsx`.
 - **Un catálogo que se apoya en muchos otros tarda en exportar o importar.** Hasta tres lecturas por fuente; conviene una para todas. `FormCatalogImportService.AddExportTextsAsync` e `ImportOptionsAsync` (KAN-168).
 - **Buscar una opción se pone más lento a medida que todas las organizaciones cargan catálogos.** Los índices `IX_FormCatalogItems_Search_*` no llevan `TenantId`, y resolver un nombre recorre la fuente (14 ms cada 10.000). Una columna `TextNormalized`, en dos despliegues, lo resuelve.
-- **El cartel de un catálogo de contactos dice «WhatsApp no está disponible.», y el dibujo, «La organización no tiene WhatsApp.».** `F/src/modules/forms/locales/{es,en}/enums.json`.
 - **Si otra persona cambió para qué se usa un campo, la comparación no lo muestra.** `CatalogConflictDialog.tsx` (`fieldSummary`).
 
 **Carpetas** (de la revisión de la E26)
