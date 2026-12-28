@@ -278,3 +278,46 @@ test('la comprobación pública distingue una versión vieja y no consulta archi
   assert.ok(!coincide(pagina,actual.replace('Para probar','Otro')));
   assert.ok(!coincide(pagina,'<html>Iniciar sesión</html>'));
 });
+
+test('la comprobación pública avisa si la versión anterior también satisface la estructura', async () => {
+  const { paginas, contrastar }=await import('./publicado.mjs');
+  const enlace='Consultá [los permisos de los operadores]';
+  for (const cambio of [
+    '-Vence en 7 días\n+Vence en 5 días',
+    '-Esta explicación ya no corresponde.',
+    '-'+enlace+'(/antes)\n+'+enlace+'(/ahora)',
+  ]) {
+    const lista=paginas('+++ b/docs/manual/plataforma/operadores.mdx\n'+cambio,
+      ()=>'---\ntitle: "Operadores"\n---\n## Para probar\n');
+    const anterior='# Operadores\n## Para probar\n'+cambio.split('\n')[0].slice(1);
+    const avisos=[];
+    let pedidos=0;
+    await contrastar(lista,{
+      pedir:async ()=>{ pedidos++; return {ok:true,text:async ()=>anterior}; },
+      avisar:aviso=>avisos.push(aviso), pausa:async ()=>{},
+    });
+    assert.equal(pedidos,1);
+    assert.equal(avisos.length,1);
+    assert.match(avisos[0],/^::warning::.*parcial.*manual\/plataforma\/operadores/i);
+  }
+});
+
+test('la comprobación pública avisa las 13 páginas pendientes antes del corte de cuatro minutos', async () => {
+  const { contrastar }=await import('./publicado.mjs');
+  const lista=Array.from({length:13},(_,i)=>({ruta:'manual/pagina-'+i}));
+  const avisos=[];
+  let tiempo=0, pedidos=0;
+  await contrastar(lista,{
+    ahora:()=>tiempo,
+    pausa:async ms=>{ tiempo+=ms; },
+    pedir:async ()=>{
+      if (pedidos++%13%4===0) tiempo+=8000; // Cada lote concurrente agota su espera.
+      throw new Error('Sin respuesta');
+    },
+    avisar:aviso=>avisos.push(aviso),
+  });
+  assert.ok(pedidos>13);
+  assert.ok(tiempo<=180000);
+  assert.equal(avisos.length,13);
+  for (const p of lista) assert.ok(avisos.some(a=>a.startsWith('::warning::') && a.endsWith('/'+p.ruta)));
+});

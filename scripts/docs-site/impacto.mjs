@@ -24,7 +24,10 @@ export const tareas = [
   [/\/areas\/public\/auth\/pages\/SignupPage\.tsx$/, 'identidad/crear-tu-cuenta'],
   [/\/areas\/public\/auth\/pages\/RecoverAccountPage\.tsx$/, 'identidad/recuperar-tu-cuenta'],
   [/\/areas\/public\/auth\/pages\/InvitationPage\.tsx$/, 'identidad/aceptar-una-invitacion'],
-  [/\/areas\/platform\/accounts\//, guia['plataforma-cuentas']],
+  // La lista, la ficha y AccountDialogs combinan acciones de Cuentas y Operadores.
+  [/\/areas\/platform\/accounts\/components\/(?:InviteOperator|RemoveOperator|OperatorAction|OperatorPermissions|ResetAuthenticator)Dialog\.tsx$/, guia['plataforma-operadores']],
+  [/\/areas\/platform\/accounts\/(?:api\/operators\.ts|lib\/permissionCatalog\.ts|tabs\/AccountPermissionsTab\.tsx)$/, guia['plataforma-operadores']],
+  [/\/areas\/platform\/accounts\/tabs\/Account(?:Methods|Organizations)Tab\.tsx$/, guia['plataforma-cuentas']],
   [/\/areas\/platform\/audit\//, 'plataforma/auditoria'],
   [/\/areas\/platform\/jobs\//, guia['plataforma-trabajos']],
   [/\/areas\/platform\/recoveries\//, guia['plataforma-recuperaciones']],
