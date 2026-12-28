@@ -1,0 +1,191 @@
+{
+  "examples": [
+    {
+      "name": "O01",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 200,
+      "body": []
+    },
+    {
+      "name": "O01-missing",
+      "method": "GET",
+      "path": "/api/organization/modules",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el módulo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Module.NotFound"
+      }
+    },
+    {
+      "name": "O03-missing",
+      "method": "POST",
+      "path": "/api/organization/modules/{key}/requests",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el módulo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Module.NotFound"
+      }
+    },
+    {
+      "name": "O04-missing",
+      "method": "DELETE",
+      "path": "/api/organization/modules/requests/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el pedido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.NotFound"
+      }
+    },
+    {
+      "name": "P01-denied",
+      "method": "GET",
+      "path": "/api/platform/modules",
+      "status": 403,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+        "title": "Acceso denegado",
+        "status": 403,
+        "detail": "No tenés permiso para realizar esta acción.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Http.Forbidden"
+      }
+    },
+    {
+      "name": "P01",
+      "method": "GET",
+      "path": "/api/platform/modules",
+      "status": 200,
+      "body": []
+    },
+    {
+      "name": "P03-missing",
+      "method": "PUT",
+      "path": "/api/platform/modules/{key}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el módulo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Module.NotFound"
+      }
+    },
+    {
+      "name": "P05",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/paged",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "P05-invalid",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/paged",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "P06",
+      "method": "GET",
+      "path": "/api/platform/modules/requests/filter-counts",
+      "status": 200,
+      "body": {
+        "total": 0,
+        "statuses": [],
+        "modules": []
+      }
+    },
+    {
+      "name": "P07-missing",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/approve",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el pedido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.NotFound"
+      }
+    },
+    {
+      "name": "P08-missing",
+      "method": "POST",
+      "path": "/api/platform/modules/requests/{id}/reject",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el pedido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Features.Request.NotFound"
+      }
+    },
+    {
+      "name": "P12",
+      "method": "GET",
+      "path": "/api/platform/tenants/{id}/features",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "enabled": false,
+          "source": "Plan",
+          "expiresOn": null,
+          "version": 1,
+          "name": "Widgets de prueba",
+          "on": false,
+          "endsOn": null,
+          "approvedVersion": null,
+          "rows": [],
+          "can": []
+        }
+      ]
+    },
+    {
+      "name": "P20",
+      "method": "PUT",
+      "path": "/api/platform/tenants/{id}/features/{featureKey}",
+      "status": 200,
+      "body": {
+        "version": 2
+      }
+    }
+  ]
+}

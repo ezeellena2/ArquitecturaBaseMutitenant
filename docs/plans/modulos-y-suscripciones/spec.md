@@ -158,7 +158,7 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 - `request`: el último de ese módulo, `{id, state, requestedAtUtc, decidedAtUtc?, publicReason?, version}`, también si se canceló. Nunca lleva el motivo interno ni quién decidió. Quién lo pidió está en la Auditoría.
 - `can`: `request` y `cancelRequest`. Vacío para quien solo puede ver y para una credencial, aunque tenga «Administrar módulos».
 
-**`PlatformModuleResponse`:** `{key, name, offered, organizationsOn, pendingRequests, version, lastChange?: {atUtc, by, reason}}`. Versión 0 si nunca se tocó.
+**`PlatformModuleResponse`:** `{key, name, description, offered, organizationsOn, pendingRequests, version, lastChange?: {atUtc, by, reason}}`. Versión 0 si nunca se tocó.
 
 **Un pedido en la bandeja:** `{id, tenantId, organizationName, organizationSlug, organizationStatus, key, moduleName, offered, state, requestedBy, requestedAtUtc, decidedBy?, decidedAtUtc?, reason?, publicReason?, expiresOn?, on, endsOn?, previous?, version, can[]}`. `requestedBy` y `decidedBy` son `{id, name?}`: sin nombre, la cuenta se dio de baja. `on` y `endsOn` son del módulo hoy. `previous` es la última respuesta a esa organización por ese módulo. Ordena por organización, estado y fecha del pedido.
 

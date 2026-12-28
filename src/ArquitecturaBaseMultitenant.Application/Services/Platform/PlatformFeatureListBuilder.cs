@@ -1,15 +1,18 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
+/// <summary>Arma la ficha de módulos con el nombre traducido y conserva la fila que edita Plataforma.</summary>
 internal sealed class PlatformFeatureListBuilder(ITenantReader tenants, ITenantFeatureReader features, IFeatureCatalog catalog,
-    TimeProvider clock)
+    ModuleTexts texts, TimeProvider clock)
 {
     internal async Task<Result<IReadOnlyList<PlatformFeatureResponse>>> ListAsync(Guid tenantId, CancellationToken ct)
     {
@@ -25,6 +28,7 @@ internal sealed class PlatformFeatureListBuilder(ITenantReader tenants, ITenantF
             return PlatformFeatureResponse.From(definition.Key, grant?.Enabled ?? definition.DefaultEnabled,
                 grant?.Source ?? TenantFeatureSource.Plan, grant?.ExpiresOn, grant?.Version ?? 0) with
             {
+                Name = texts.Name(definition.Key, CultureInfo.CurrentUICulture),
                 On = TenantFeatureRow.IsModuleEnabled(grants, definition.Key, definition.DefaultEnabled, nowUtc),
                 EndsOn = grants.Where(row => row.Key == definition.Key && row.IsEnabledAt(nowUtc))
                     .OrderByDescending(row => row.ExpiresOn is null).ThenByDescending(row => row.ExpiresOn)

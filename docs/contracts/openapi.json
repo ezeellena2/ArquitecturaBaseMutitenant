@@ -257477,6 +257477,7 @@
         "required": [
           "key",
           "name",
+          "description",
           "offered",
           "organizationsOn",
           "pendingRequests",
@@ -257488,6 +257489,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "description": {
             "type": "string"
           },
           "offered": {

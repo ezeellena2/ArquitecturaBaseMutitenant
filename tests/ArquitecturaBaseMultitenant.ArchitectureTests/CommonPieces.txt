@@ -220,12 +220,12 @@ auditoria | Integrations | sí | IntegrationCredential, IntegrationCredentialAud
 
 # no-repetir: que un doble toque o un reintento no lo cree ni lo mande dos veces.
 no-repetir | cuenta | sí | SignupController, LoginCodeController, AccountRecoveryController, AccountDeletionController
-no-repetir | organizacion | sí | OrganizationDomainsController
+no-repetir | organizacion | sí | OrganizationDomainsController, OrganizationModulesController
 no-repetir | usuarios | sí | OrganizationUsersController, RolesController, cuenta/InvitationsController
 no-repetir | empresas | sí | CompaniesController, CompanyMembersController, CompanyInvitationsController
 no-repetir | pagina-publica | no | Hay una sola página, y guardar o publicar pide la versión que se está viendo: un segundo toque no pisa nada
 no-repetir | personal | no | No tiene rutas propias que creen o manden algo: las de sus chats son de WhatsApp
-no-repetir | plataforma | sí | PlatformTenantsController, PlatformOperatorsController, PlatformAccountsController, PlatformRecoveriesController
+no-repetir | plataforma | sí | PlatformTenantsController, PlatformOperatorsController, PlatformAccountsController, PlatformRecoveriesController, PlatformModulesController
 no-repetir | WhatsApp | sí | WhatsAppChatFileDurableContributor, WhatsAppAgentCreationIdempotencyContributor
 no-repetir | Assistant | sí | AssistantAudioDurableContributor
 no-repetir | Forms | sí | FormEntryIdempotencyContributor, FormDocumentRecordIdempotencyContributor

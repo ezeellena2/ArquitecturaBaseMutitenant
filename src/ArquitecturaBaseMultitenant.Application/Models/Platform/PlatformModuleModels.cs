@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 namespace ArquitecturaBaseMultitenant.Application.Models.Platform;
 
 /// <summary>Catálogo y pedidos de Plataforma. Los motivos internos solo se devuelven al operador autorizado.</summary>
-public sealed record PlatformModuleResponse(string Key, string Name, bool Offered, int OrganizationsOn,
+public sealed record PlatformModuleResponse(string Key, string Name, string Description, bool Offered, int OrganizationsOn,
     int PendingRequests, uint Version, ModuleOfferChange? LastChange);
 public sealed record ModuleOfferChange(DateTime AtUtc, ModuleRequestActor By, string Reason);
 public sealed record ModuleRequestActor(Guid Id, string? Name);
