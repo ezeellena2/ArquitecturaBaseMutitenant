@@ -11,6 +11,7 @@ Esta es la guía única para Codex, Claude, Antigravity y cualquier otro agente.
 
 - **Jira** en `ezequielellena0003.atlassian.net`, proyecto `KAN`. Usá el conector disponible o `twg` en Antigravity. Confirmá autorización antes de publicar comentarios, evidencia o transiciones.
 - **Cómo se escribe y se carga un ticket:** [estandar.md](estandar.md), en esta carpeta.
+- **Al delimitar el cambio,** [consultá la documentación de la tarea](../../../docs/rules/documentacion.md#entregables-de-un-desarrollo) para incluir la página y sus pruebas en la reserva.
 - **Reglas del código:** el `AGENTS.md` de los dos repos y las fichas de `docs/rules/`.
 - **Si sos Antigravity,** además: `.local/antigravity/desarrollo.md`.
 

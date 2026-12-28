@@ -13,6 +13,8 @@ test('el menú muestra el tema y el artículo conserva el identificador de la de
 });
 
 test('del área técnica se llega a la tarea y al recorrido de QA', () => {
+  const trabajos = convert('# Trabajos de Plataforma\n', 'features/plataforma-trabajos.md');
+  assert.ok(trabajos.includes('(/manual/plataforma/trabajos)'));
   const page = convert('# Identidad e ingreso\n', 'features/identidad.md');
   assert.match(page, /\(\/manual\/identidad\/index\)/);
   assert.match(page, /\(\/manual\/pruebas\/index\)/);
@@ -257,4 +259,65 @@ test('la fecha de revisión va al pie y el renglón «Parte de…» pasa abajo d
   const page = convert('# T\n\n**Revisado:** 2026-12-13\n\nDe qué trata.\n', 'features/t.md');
   assert.match(page, /---\n\nDe qué trata\.\n\n---\n\n\*Revisado el 13\/12\/2026\.\*\n$/);
   assert.match(convert('# T\n\nParte de la [arquitectura](backend.md). Las herramientas.\n\n## 1\n', 'architecture/t.md'), /description: "Las herramientas\."\n---\n\n## 1/);
+});
+
+test('la comprobación pública distingue una versión vieja y no consulta archivos ajenos al sitio', async () => {
+  const { paginas, coincide }=await import('./publicado.mjs');
+  const cambios=[
+    '+++ b/docs/plans/privado/plan.md','+Una decisión pendiente de implementación.',
+    '+++ b/docs/manual/organizacion/usuarios.mdx','+**Consultar.** Elegí la acción [Ver detalle](/otra).',
+    '+++ b/docs/manual/organizacion/img/foto.jpg','+++ /dev/null',
+  ].join('\n');
+  const lista=paginas(cambios, ruta=>ruta==='manual/organizacion/usuarios.mdx' ? '---\ntitle: "Usuarios"\n---\n## Para probar\n' : null);
+  assert.equal(lista.length,1);
+  const [pagina]=lista;
+  assert.equal(pagina.ruta,'manual/organizacion/usuarios');
+  const actual='# Usuarios\n## Para probar\n> **Consultar.** Elegí la acción [Ver detalle](https://ejemplo.test/otra.md).';
+  assert.ok(coincide(pagina,actual));
+  assert.ok(!coincide(pagina,actual.replace('Ver detalle','Editar')));
+  assert.ok(!coincide(pagina,actual.replace('Para probar','Otro')));
+  assert.ok(!coincide(pagina,'<html>Iniciar sesión</html>'));
+});
+
+test('la comprobación pública avisa si la versión anterior también satisface la estructura', async () => {
+  const { paginas, contrastar }=await import('./publicado.mjs');
+  const enlace='Consultá [los permisos de los operadores]';
+  for (const cambio of [
+    '-Vence en 7 días\n+Vence en 5 días',
+    '-Esta explicación ya no corresponde.',
+    '-'+enlace+'(/antes)\n+'+enlace+'(/ahora)',
+  ]) {
+    const lista=paginas('+++ b/docs/manual/plataforma/operadores.mdx\n'+cambio,
+      ()=>'---\ntitle: "Operadores"\n---\n## Para probar\n');
+    const anterior='# Operadores\n## Para probar\n'+cambio.split('\n')[0].slice(1);
+    const avisos=[];
+    let pedidos=0;
+    await contrastar(lista,{
+      pedir:async ()=>{ pedidos++; return {ok:true,text:async ()=>anterior}; },
+      avisar:aviso=>avisos.push(aviso), pausa:async ()=>{},
+    });
+    assert.equal(pedidos,1);
+    assert.equal(avisos.length,1);
+    assert.match(avisos[0],/^::warning::.*parcial.*manual\/plataforma\/operadores/i);
+  }
+});
+
+test('la comprobación pública avisa las 13 páginas pendientes antes del corte de cuatro minutos', async () => {
+  const { contrastar }=await import('./publicado.mjs');
+  const lista=Array.from({length:13},(_,i)=>({ruta:'manual/pagina-'+i}));
+  const avisos=[];
+  let tiempo=0, pedidos=0;
+  await contrastar(lista,{
+    ahora:()=>tiempo,
+    pausa:async ms=>{ tiempo+=ms; },
+    pedir:async ()=>{
+      if (pedidos++%13%4===0) tiempo+=8000; // Cada lote concurrente agota su espera.
+      throw new Error('Sin respuesta');
+    },
+    avisar:aviso=>avisos.push(aviso),
+  });
+  assert.ok(pedidos>13);
+  assert.ok(tiempo<=180000);
+  assert.equal(avisos.length,13);
+  for (const p of lista) assert.ok(avisos.some(a=>a.startsWith('::warning::') && a.endsWith('/'+p.ruta)));
 });

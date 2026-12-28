@@ -2,3 +2,7 @@
 url = "https://mcp.facebook.com/whatsapp_business_tools"
 auth = "oauth"
 default_tools_approval_mode = "writes"
+
+[mcp_servers.mint]
+url = "https://arquitectura-base-multitenant.mintlify.site/mcp"
+enabled_tools = ["search_arquitectura_base_multitenant", "query_docs_filesystem_arquitectura_base_multitenant"]
