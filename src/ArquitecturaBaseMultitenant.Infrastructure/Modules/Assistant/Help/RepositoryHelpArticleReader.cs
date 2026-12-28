@@ -28,10 +28,13 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
             throw new InvalidOperationException("Each enabled catalog language requires a help translation.");
         var words = Words(request.Search ?? string.Empty);
         if (words.Length == 0 && !string.IsNullOrWhiteSpace(request.Search)) return [];
-        var matches = Articles.Where(article => context.Allows(article.Metadata)
+        var available = Articles.Where(article => context.Allows(article.Metadata)
             && context.AllowedRoutes.Contains(article.RouteKey, StringComparer.Ordinal)
             && (request.TopicKey is null || article.TopicKey == request.TopicKey))
-            .Select(article => article.Documents[context.Language])
+            .Select(article => article.Documents[context.Language]).ToArray();
+        var title = request.Search?.Trim();
+        var exact = available.Where(entry => string.Equals(entry.Document.Title, title, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var matches = (exact.Length > 0 ? exact : available)
             .Select(entry => (entry.Document, Relevance: entry.Score(words)))
             .Where(match => words.Length == 0 || match.Relevance > 0)
             .OrderByDescending(match => match.Relevance).ThenBy(match => match.Document.TopicKey, StringComparer.Ordinal)

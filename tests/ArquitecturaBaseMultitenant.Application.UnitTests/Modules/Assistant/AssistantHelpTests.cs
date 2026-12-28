@@ -33,7 +33,13 @@ public sealed class AssistantHelpTests
         var query = new HelpArticleRequest(null, search);
         foreach (var access in new[] { Access.Consumer, Access.Business })
         {
-            var article = Assert.Single(await reader.SearchAsync(query, context with { Access = access }, Ct));
+            var current = context with { Access = access };
+            var article = Assert.Single(await reader.SearchAsync(query, current, Ct));
+            Assert.Equal(search, article.Title);
+            Assert.Equal(article, Assert.Single(await reader.SearchAsync(new(null, $" {search.ToUpperInvariant()} "), current, Ct)));
+            var related = await reader.SearchAsync(new(null, language == "es" ? "cuenta" : "account"), current, Ct);
+            Assert.Contains(article, related);
+            Assert.Contains(related, entry => entry.TopicKey == article.RouteKey);
             Assert.Equal(access == Access.Consumer ? "personal.account" : "business.account", article.RouteKey);
             var topic = Assert.Single(reader.Catalog, entry => entry.TopicKey == article.TopicKey);
             Assert.True(topic.OpenScreen);
