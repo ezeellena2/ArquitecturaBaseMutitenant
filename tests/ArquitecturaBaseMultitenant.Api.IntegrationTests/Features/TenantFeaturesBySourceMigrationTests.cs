@@ -109,6 +109,17 @@ public sealed class TenantFeaturesBySourceMigrationTests
         Assert.Equal(PostgresErrorCodes.RaiseException, error.SqlState);
         var preserved = await context.TenantFeatures.AsNoTracking().SingleAsync(row => row.Id == saved, ct);
         Assert.Equal(legacy.CreatedAtUtc, preserved.EndedAtUtc);
+
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE platform."TenantFeatures" SET "EndedAtUtc" = NULL WHERE "Id" = {saved}
+            """, ct);
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO platform."ModuleOffers" ("Id", "FeatureKey", "IsOffered", "Reason", "CreatedAtUtc")
+            VALUES ({Guid.CreateVersion7()}, 'forms', TRUE, 'Oferta de prueba', {legacy.CreatedAtUtc})
+            """, ct);
+        var protectedOffer = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(beforeDates, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, protectedOffer.SqlState);
+        Assert.True(await context.ModuleOffers.AnyAsync(row => row.FeatureKey == "forms", ct));
     }
 
     private static ApplicationDbContext CreateContext(ApiFactory isolated)
