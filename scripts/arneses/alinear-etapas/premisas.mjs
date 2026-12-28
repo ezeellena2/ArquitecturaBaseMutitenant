@@ -30,8 +30,12 @@ function respuestasDe(area, texto) {
 function nueva(p,ruta,respuestas) {
   const fuente = posix.relative(posix.dirname(ruta),'docs/rules/'+p.fuentes[0]);
   const pregunta = (p.opcional?'☆ ':'★ ')+'['+p.titulo+']('+fuente+')';
-  const [decision,motivo,ejemplo] = p.piezas.length===1 && respuestas.has(p.piezas[0])
-    ? respuestas.get(p.piezas[0]) : ['','',''];
+  if (p.piezas.length>1) {
+    const referencias = p.piezas.filter(pieza=>respuestas.has(pieza))
+      .map(pieza=>[pieza,...respuestas.get(pieza)].filter(Boolean).join(' · '));
+    return fila([pregunta,'','',referencias.join(' / '),'','']);
+  }
+  const [decision,motivo,ejemplo] = respuestas.get(p.piezas[0]) ?? ['','',''];
   return fila([pregunta,decision,motivo,ejemplo,'','']);
 }
 
@@ -52,7 +56,7 @@ function numerar(texto,salto) {
 }
 
 export function generar(texto,lista,{ruta,titulo,area,registro}) {
-  if (terminado(ruta,texto)) throw new Error('No se modifica un plan cerrado ni un insumo');
+  if (terminado(texto)) throw new Error('No se modifica un plan cerrado ni un insumo');
   const salto = texto.includes('\r\n') ? '\r\n' : '\n';
   const respuestas = respuestasDe(area,registro);
   if (!texto) texto = '# '+titulo+salto+salto+'**Estado:** pendiente'+salto;

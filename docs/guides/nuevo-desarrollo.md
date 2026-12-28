@@ -6,7 +6,7 @@ Usá esta guía para pasar de un pedido a una implementación comprobable. En Co
 
 En un clon nuevo, verificá que tu IA lea `AGENTS.md`. Claude lo importa desde `CLAUDE.md`. Si tu herramienta no lo carga, adjuntalo como instrucciones del proyecto. Desde el back, comprobá que `git config --get core.hooksPath` devuelva `scripts/hooks`. Para activar los controles antes del commit usá `pwsh scripts/hooks/instalar.ps1 -SoloHooks` una vez para ambos clones vecinos o `git config --local core.hooksPath scripts/hooks` en cada clon.
 
-Después de consultar el manual, toda funcionalidad nueva empieza con el plan de su área, incluso para una spec o ficha nueva o un desarrollo de front. Bugs y arreglos puntuales quedan fuera. En el back, adaptá la ruta y el título del ejemplo.
+Después de consultar el manual, toda funcionalidad nueva empieza con el plan de su área, incluso para una spec o ficha nueva o un desarrollo de front. Enlazá el plan desde cada ficha principal nueva aunque el cambio incluya otros planes. Las subpáginas pueden compartir el plan de la ficha principal. Bugs y arreglos puntuales quedan fuera. En el back, adaptá la ruta y el título del ejemplo.
 
 ```sh
 node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/ejemplo/plan.md --crear "Invitaciones de hoy" --area usuarios
@@ -20,13 +20,15 @@ El comando genera diez pasos y muestra el conteo arriba del plan y en la termina
 | No | Explicá por qué queda afuera. | `Revisado · motivo que sigue vigente` |
 | Después | Identificá la tarea, por ejemplo `B3 · Avisar a quien invitó`. | `Derivado · B3`. Sigue pendiente y no cuenta como implementada. |
 
+Si una pregunta reúne varias piezas, como la baja de cuenta y el fin de la membresía en Usuarios, el borrador conserva las referencias en «Ejemplo». Revisalas y completá la decisión para tu caso.
+
 ★ es obligatoria y ☆ optativa. Para una pregunta optativa sin decidir dejá las celdas vacías. Si respondés, completá la fila. El enlace lleva a la ficha y la plantilla reúne las demás referencias.
 
 Usá el mismo comando con la ruta del plan y una de estas opciones en lugar de `--crear "Título"`.
 
 - **`--actualizar`** agrega preguntas, numera tareas y recalcula el encabezado. Usalo al retomar y después de editar. Conserva respuestas previas. Cada responsable actualiza sus planes abiertos.
 - **`--verificar`** muestra los pendientes sin escribir. El hook lee el índice y el PR recalcula los resultados en **Compilar y probar → Summary → Reglas del cambio**. Los planes anteriores sin el formato reciben un aviso.
-- **`--cierre`** vuelve a recorrer las decisiones. Indicá rutas relativas al back o con prefijo `front/`. En local se comprueban los archivos de ambos clones. GitHub verifica la versión del back y el revisor contrasta las referencias del front con su PR. Al pasar a `**Estado:** cerrado`, el control es obligatorio. Retirá el plan después de integrar el cierre.
+- **`--cierre`** vuelve a recorrer las decisiones. Indicá rutas relativas al back o con prefijo `front/`. En local se comprueban los archivos de ambos clones. GitHub verifica la versión del back y el revisor contrasta las referencias del front con su PR. Verificar una entrega deja abierto el plan mientras queden otras. Al pasar el plan a `**Estado:** cerrado`, el control es obligatorio. Retirá el plan después de integrar el cierre.
 
 Autor y revisor contrastan cada resultado con el código y la prueba ejecutada. Una ruta existente por sí sola no demuestra que la prueba pasó. Si el resultado difiere, corregí la implementación o revisá la decisión antes de cerrar.
 

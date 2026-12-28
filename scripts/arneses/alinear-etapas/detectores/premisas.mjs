@@ -9,7 +9,7 @@ export async function detectar(ctx) {
   let lista;
   for (const archivo of ctx.archivos.archivos.filter(esPlan)) {
     const texto = await ctx.leer(archivo);
-    if (terminado(archivo,texto)) continue;
+    if (terminado(texto)) continue;
     if (!adoptado(texto)) {
       ctx.avisar?.(archivo+' · Premisas · plan anterior al formato, retomalo con --actualizar');
       continue;

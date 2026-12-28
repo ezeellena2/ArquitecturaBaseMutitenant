@@ -1,7 +1,6 @@
 /** El orden y las preguntas se mantienen en la plantilla. El mismo lector sirve para crear, revisar y cerrar. */
 import { filasDeTabla, secciones, enlaces } from '../comun/markdown.mjs';
 import { lineaDeEstado, palabraDe } from '../estado-docs/clases.mjs';
-import { porPlan } from '../coordinador/programa.mjs';
 
 export const plantilla = 'docs/plans/plantilla.md';
 export const piezas = 'docs/rules/integrarse-con-lo-comun.md';
@@ -14,8 +13,8 @@ export const estado = texto => {
   return linea ? palabraDe(linea) : '';
 };
 export const adoptado = texto => /^> Premisas · |^## 1\. Qué es\r?$/m.test(texto ?? '');
-export const terminado = (ruta,texto) => ['cerrado','insumo'].includes(estado(texto)) ||
-  ['verificada','código listo'].includes(porPlan(ruta)?.estado);
+// El hito del coordinador puede cubrir solo la primera entrega. Cada revisión tiene su propio Estado.
+export const terminado = texto => ['cerrado','insumo'].includes(estado(texto));
 
 export function catalogo(texto) {
   const seccion = secciones(texto).find(s=>s.titulo==='Premisas ✓');

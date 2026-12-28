@@ -16,15 +16,15 @@ export async function revisarPremisas(raiz,revision,cambios) {
   }
   for (const {archivo,antes,despues} of cambios) {
     if (esPlan(archivo)) {
-      if (!despues && (!adoptado(antes) || terminado(archivo,antes))) continue;
-      if (antes && terminado(archivo,antes) && terminado(archivo,despues)) continue;
+      if (!despues && (!adoptado(antes) || terminado(antes))) continue;
+      if (antes && terminado(antes) && terminado(despues)) continue;
       if (estado(despues)==='insumo' && !adoptado(antes)) continue;
       if (antes && !adoptado(antes) && !adoptado(despues)) {
-        if (!terminado(archivo,despues)) aviso(archivo,'plan anterior al formato, completalo antes de programar lo que falta',true);
+        if (!terminado(despues)) aviso(archivo,'plan anterior al formato, completalo antes de programar lo que falta',true);
         continue;
       }
       planes.set(archivo,despues);
-    } else if (!antes && archivo.endsWith('/spec.md') && !terminado(archivo,despues)) {
+    } else if (!antes && archivo.endsWith('/spec.md') && !terminado(despues)) {
       const ruta = posix.join(posix.dirname(archivo),'plan.md');
       if (!planes.has(ruta)) planes.set(ruta,await leerRecurso(raiz,revision,ruta));
       if (!planes.get(ruta)) aviso(archivo,'falta el plan de la nueva especificación');
@@ -36,7 +36,7 @@ export async function revisarPremisas(raiz,revision,cambios) {
     if (antes || !ficha(archivo) || !secciones(despues).some(s=>s.titulo==='Carpetas')) continue;
     const vinculo = enlaces(despues).map(e=>posix.join(posix.dirname(archivo),e.ruta)).find(esPlan);
     if (vinculo && !planes.has(vinculo)) planes.set(vinculo,await leerRecurso(raiz,revision,vinculo));
-    if (!vinculo && !planes.size && await leerRecurso(raiz,revision,plantilla))
+    if (!vinculo && await leerRecurso(raiz,revision,plantilla))
       aviso(archivo,'enlazá el plan de la funcionalidad desde la ficha nueva');
   }
   if (!planes.size) return salida;

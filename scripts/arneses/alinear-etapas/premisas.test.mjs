@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { git } from '../comun/git.mjs';
+import { porPlan } from '../coordinador/programa.mjs';
 import { controlar } from '../reglas/cambio.mjs';
 import { detectar } from './detectores/premisas.mjs';
 import { plantilla, piezas, cierre, catalogo, cobertura, evaluar } from './preguntas.mjs';
@@ -112,7 +113,7 @@ test('alinear-etapas separa alertas, omite cerrados y no habilita trabajos por s
   assert.equal(avisos.filter(a=>a.includes('--actualizar')).length,1);
 });
 
-test('el comando limita la escritura al plan y el hook y el PR leen índice y commit, nunca cambios sueltos', async t=>{
+async function repositorio(t) {
   const raiz = await mkdtemp(join(tmpdir(),'premisas-'));
   t.after(()=>rm(raiz,{recursive:true,force:true}));
   const guardar = async (archivo,texto)=>{
@@ -123,6 +124,13 @@ test('el comando limita la escritura al plan y el hook y el PR leen índice y co
   await git(raiz,['init','-q']);
   await guardar(plantilla,formato);
   await guardar('docs/plans/otro/plan.md','# Existente\n**Estado:** en curso');
+  const preparar = async ()=>git(raiz,['add','.']);
+  const rojos = async revisiones=>(await controlar(raiz,revisiones)).filter(h=>!h.aviso && /Premisas/.test(h.real));
+  return {raiz,guardar,preparar,confirmar,rojos};
+}
+
+test('el comando limita la escritura al plan y el hook y el PR leen índice y commit, nunca cambios sueltos', async t=>{
+  const {raiz,guardar,confirmar,rojos}=await repositorio(t);
   await git(raiz,['add','.']);
   await confirmar();
   await assert.rejects(ejecutar(raiz,['../afuera/plan.md']));
@@ -130,7 +138,6 @@ test('el comando limita la escritura al plan y el hook y el PR leen índice y co
   assert.equal(await ejecutar(raiz,[ruta,'--crear','Ejemplo'],()=>{}),2);
   await git(raiz,['add',ruta]);
   await guardar(ruta,completo);
-  const rojos = async revisiones=>(await controlar(raiz,revisiones)).filter(h=>!h.aviso && /Premisas/.test(h.real));
   assert.ok((await rojos()).length);
   await confirmar();
   assert.ok((await rojos(['HEAD^','HEAD'])).length);
@@ -160,6 +167,86 @@ test('el comando limita la escritura al plan y el hook y el PR leen índice y co
   await guardar('docs/plans/nuevo/spec.md','# Algo\n**Estado:** pendiente');
   await git(raiz,['add','docs/plans/nuevo']);
   assert.ok((await rojos()).some(h=>h.archivo.endsWith('/spec.md')));
+});
+
+test('una entrega verificada no excluye un plan en curso del generador ni del detector', async t=>{
+  const ruta = 'docs/plans/modulos-y-suscripciones/plan.md';
+  const entrega = porPlan(ruta), previo = entrega.estado;
+  t.after(()=>{ entrega.estado=previo; });
+  const texto = '# Módulos\n**Estado:** en curso · faltan cuatro entregas\n';
+  const datos = {[plantilla]:formato,[ruta]:texto,'docs/plans/antes/plan.md':'**Estado:** insumo'};
+  const ctx = {archivos:{archivos:Object.keys(datos)},leer:async r=>datos[r],crear:h=>h};
+  for (const estado of ['código listo','verificada']) {
+    entrega.estado=estado;
+    datos[ruta]=crear(texto,{ruta});
+    const errores=await detectar(ctx);
+    assert.ok(errores.length && errores.every(h=>h.archivo===ruta));
+  }
+});
+
+test('cerrar un hito no sustituye revisar las evidencias del plan antes de retirarlo', async t=>{
+  const {raiz,guardar,preparar,confirmar,rojos}=await repositorio(t);
+  const ruta = 'docs/plans/soporte/plan.md';
+  const hito = porPlan(ruta), previo = hito.estado;
+  t.after(()=>{ hito.estado=previo; });
+  await guardar(ruta,completo.replace('pendiente','en curso'));
+  const historico = 'docs/plans/antiguo/plan.md', insumo = 'docs/plans/fuente/plan.md';
+  await guardar(historico,'**Estado:** cerrado\n');
+  await guardar(insumo,'**Estado:** insumo\n');
+  await preparar();
+  await confirmar();
+  hito.estado='verificada';
+  const cerrado = completo.replace('pendiente','cerrado');
+  await guardar(ruta,cerrado);
+  await guardar(historico,'**Estado:** cerrado\nNota antigua');
+  await guardar(insumo,'**Estado:** insumo\nReferencia');
+  await preparar();
+  assert.deepEqual(new Set((await rojos()).map(h=>h.archivo)),new Set([ruta]));
+  await git(raiz,['rm','-q','-f',ruta]);
+  assert.ok((await rojos()).some(h=>h.archivo===ruta));
+  await guardar(ruta,cerrado.replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |'));
+  await preparar();
+  assert.deepEqual(await rojos(),[]);
+  await confirmar();
+  await git(raiz,['rm','-q',ruta]);
+  assert.deepEqual(await rojos(),[]);
+  await confirmar();
+  assert.deepEqual(await rojos(['HEAD^','HEAD']),[]);
+  assert.ok((await rojos(['HEAD~2','HEAD'])).length, 'el PR debe partir de un cierre ya integrado');
+});
+
+test('cada ficha nueva exige su vínculo, aunque cambie otro plan en el índice o en el PR',async t=>{
+  const {guardar,preparar,confirmar,rojos}=await repositorio(t);
+  const pagos='docs/features/pagos.md', marca='docs/plans/marca/plan.md';
+  const ficha='# Pagos\n## Carpetas\nÁrea\n## Lo verifica\nPrueba de lectura\n';
+  await guardar('docs/plans/pagos/plan.md',completo);
+  await guardar(marca,completo);
+  await preparar();
+  await confirmar();
+  await guardar(marca,completo+'\n## Cambios de Marca\n');
+  await guardar(pagos,ficha);
+  await guardar('docs/features/pagos-canales.md','# Canales de Pagos');
+  await guardar('docs/features/pagos/consulta.md',ficha);
+  await preparar();
+  await guardar(pagos,ficha+'[Plan de Pagos](../plans/pagos/plan.md)');
+  assert.deepEqual((await rojos()).map(h=>h.archivo),[pagos]);
+  await confirmar();
+  assert.deepEqual((await rojos(['HEAD^','HEAD'])).map(h=>h.archivo),[pagos]);
+  await preparar();
+  assert.deepEqual(await rojos(),[]);
+  await confirmar();
+  assert.deepEqual(await rojos(['HEAD~2','HEAD']),[]);
+});
+
+test('las referencias de baja y fin de membresía se conservan juntas y el autor decide si corresponden',()=>{
+  const opciones={area:'usuarios',registro:'baja-de-cuenta | usuarios | sí | cuenta/MembershipDeletionParticipant\n'+
+    'fin-de-membresia | usuarios | sí | OrganizationUserAccessRemover, ExpiredInvitationRemover'};
+  const texto=crear('',opciones);
+  assert.match(texto,/Datos personales.*MembershipDeletionParticipant.*OrganizationUserAccessRemover.*ExpiredInvitationRemover/);
+  const cambio=texto.replace('OrganizationUserAccessRemover','Mi referencia');
+  assert.equal(crear(cambio,opciones),cambio);
+  const mixto=crear('',{...opciones,registro:opciones.registro.replace('sí | OrganizationUserAccessRemover','no | Sin altas')});
+  assert.match(mixto,/Datos personales.*\|  \|.*MembershipDeletionParticipant.*Sin altas/);
 });
 
 test('el arranque local indica el comando y el cierre desde el índice y las dos skills', async ()=>{
