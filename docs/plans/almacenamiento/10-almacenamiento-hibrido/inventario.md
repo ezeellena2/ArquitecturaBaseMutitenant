@@ -48,6 +48,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 |---|---|---|---|
 | `platform.Tenants` | central | Registro de organizaciones y espacios personales. Cada operativa necesita solo su **ancla** | `empresa` · quién la registró |
 | `platform.TenantCounters`, `platform.PendingTenantOwners` | central | Resúmenes que mantienen los triggers de miembros, empresas e invitaciones | `empresa` · contacto del Dueño invitado |
+| `platform.ModuleRequests` | central | Pedidos de cada organización y decisión de Plataforma sobre su derecho de uso | — |
 | `platform.ReservedTenantSlugs`, `platform.TenantDomains` | central | Dirección pública y dominio, únicos en todo el sistema | — |
 | `platform.ModuleOffers` | central | Oferta global de Plataforma por módulo, con motivo y autoría | — |
 | `platform.TenantFeatures` | central | Derecho a usar cada módulo: lo decide Plataforma | — |
