@@ -18,51 +18,63 @@ public static class CapabilitySchema
     }
 
     /// <summary>Esquema de una lectura enriquecido con las descripciones <c>.Param.*</c> de los recursos del área.</summary>
-    public static JsonElement ForRead(ReadCapability capability, ResourceManager texts, CultureInfo culture)
+    public static JsonElement ForRead(ReadCapability capability, ResourceManager texts, CultureInfo culture, bool compact = false)
     {
         ArgumentNullException.ThrowIfNull(capability);
         ArgumentNullException.ThrowIfNull(texts);
         ArgumentNullException.ThrowIfNull(culture);
-        return JsonSerializer.SerializeToElement(ObjectSchema(capability.Parameters, texts, capability, culture), Options);
+        return JsonSerializer.SerializeToElement(ObjectSchema(capability.Parameters, texts, capability, culture, compact), Options);
     }
 
     private static object ObjectSchema(IReadOnlyList<CapabilityParameter> parameters, ResourceManager? texts,
-        ReadCapability? capability, CultureInfo culture) => new
+        ReadCapability? capability, CultureInfo culture, bool compact = false) => new
         {
             type = "object",
             additionalProperties = false,
             properties = parameters.ToDictionary(parameter => parameter.Name,
                 parameter => ParameterSchema(parameter,
                     texts is not null && capability is not null
-                        ? CapabilityTexts.ReadParameterDescription(texts, capability, parameter.Name, culture) : null)),
+                        ? CapabilityTexts.ReadParameterDescription(texts, capability, parameter.Name, culture) : null, compact)),
             required = parameters.Where(parameter => parameter.Required).Select(parameter => parameter.Name).ToArray(),
         };
 
-    private static object ParameterSchema(CapabilityParameter parameter, string? description = null) => parameter.Type switch
+    private static object ParameterSchema(CapabilityParameter parameter, string? description = null, bool compact = false) => parameter.Type switch
     {
+        // El esquema viaja en cada consulta. Una enumeración cerrada ya expresa los límites y los dos únicos tamaños.
+        "integer" when compact && parameter.Name == "pageSize" => new
+        {
+            type = "integer",
+            description,
+            @enum = new[] { CapabilityLimits.SmallPageRows, CapabilityLimits.PageRows },
+        },
         "object" => new
         {
             type = "object",
             description,
             additionalProperties = false,
-            properties = parameter.Fields!.ToDictionary(field => field.Name, field => ParameterSchema(field)),
+            properties = parameter.Fields!.ToDictionary(field => field.Name, field => ParameterSchema(field, compact: compact)),
             required = parameter.Fields!.Where(field => field.Required).Select(field => field.Name).ToArray(),
         },
-        "array" => new { type = "array", description, items = ParameterSchema(parameter.Item!), maxItems = parameter.MaxItems },
-        _ => ScalarSchema(parameter, description),
+        "array" => new { type = "array", description, items = ParameterSchema(parameter.Item!, compact: compact), maxItems = parameter.MaxItems },
+        _ => ScalarSchema(parameter, description, compact),
     };
 
-    private static object ScalarSchema(CapabilityParameter parameter, string? description) => new
+    private static object ScalarSchema(CapabilityParameter parameter, string? description, bool compact) => new
     {
         type = parameter.Type switch { "integer" => "integer", "boolean" => "boolean", _ => "string" },
         description,
         format = parameter.Type == "uuid" ? "uuid" : parameter.Type == "utc" ? "date-time" : null,
         minimum = parameter.Type == "integer" ? 1 : (int?)null,
         maximum = parameter.Name == "pageSize" ? CapabilityLimits.PageRows : parameter.Type == "integer" ? MaxInteger(parameter) : (int?)null,
-        maxLength = parameter.Type is "integer" or "boolean" ? (int?)null : MaxLength(parameter),
+        maxLength = parameter.Type is "integer" or "boolean" || compact && HasImplicitLength(parameter)
+            ? (int?)null : MaxLength(parameter),
         anyOf = parameter.Name == "pageSize" ? new[] { new { @const = CapabilityLimits.SmallPageRows }, new { @const = CapabilityLimits.PageRows } } : null,
         @enum = parameter.Values,
     };
+
+    private static bool HasImplicitLength(CapabilityParameter parameter) =>
+        parameter.Type == "uuid" && MaxLength(parameter) >= 36
+        || parameter.Values is { Length: > 0 } values && values.All(value => value.Length <= MaxLength(parameter));
 
     internal static int MaxInteger(CapabilityParameter parameter) => parameter.IntegerLimit ?? CapabilityLimits.MaxInteger;
 

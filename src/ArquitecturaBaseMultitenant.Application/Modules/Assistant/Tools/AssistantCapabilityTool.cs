@@ -29,7 +29,7 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
     public string LabelKey => "Tool." + capability.Key;
     public string Description(CultureInfo culture) => CapabilityTexts.ReadDescription(source, capability, culture);
     public string Subject(CultureInfo culture) => CapabilityTexts.ReadSubject(source, capability, culture);
-    public JsonElement Schema(CultureInfo culture) => CapabilitySchema.ForRead(capability, source.Texts, culture);
+    public JsonElement Schema(CultureInfo culture) => CapabilitySchema.ForRead(capability, source.Texts, culture, compact: true);
 
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => invoker.IsAvailableAsync(capability, cancellationToken);
 
