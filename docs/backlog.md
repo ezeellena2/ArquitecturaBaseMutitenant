@@ -165,9 +165,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 **Cargar y revisar respuestas**
 
 - **«Enviada» no dice si quedó por aprobar o por resolver.** La respuesta del envío no trae el estado (O23). `FormEntryResponses.cs`, `EntrySent.tsx`.
-- **Si te sacan solo el permiso de aprobar mientras corregís desde la planilla, la pantalla se arma de nuevo y perdés lo escrito.** `FormRecordsPage.tsx`.
 - **Si se corta la conexión al guardar una corrección y la repetís cambiada, dice que fue otra persona.** El servidor no dice quién la reemplazó. `RecordCorrection.tsx`.
-- **En el celular, al volver de «Por aprobar» aparecés en la primera página.** `ApprovalQueue.tsx`.
 - **Si un número no entra, el error no dice en qué pregunta está.** `FormDocumentReviewService.Prepare`, la salida por `InvalidFieldIds`.
 - **Después de guardar reglas sin permiso, en el celular el motivo queda arriba, fuera de vista.** Editor de reglas.
 - **Un número del tablero puede no cerrar con otro si entran respuestas mientras lo mirás.** Lee en varias consultas: va una transacción de solo lectura `RepeatableRead`. `ListDashboardAsync`, `ListDashboardBreakdownAsync`.
@@ -191,14 +189,10 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **La fecha de una opción se escribe a mano, sin calendario.** Va `DateField`; hay que decidir cómo se conserva una fecha a medio escribir. `OptionsDialog.tsx`, `OptionsSection.tsx`.
 - **Un catálogo que se apoya en muchos otros tarda en exportar o importar.** Hasta tres lecturas por fuente; conviene una para todas. `FormCatalogImportService.AddExportTextsAsync` e `ImportOptionsAsync` (KAN-168).
 - **Buscar una opción se pone más lento a medida que todas las organizaciones cargan catálogos.** Los índices `IX_FormCatalogItems_Search_*` no llevan `TenantId`, y resolver un nombre recorre la fuente (14 ms cada 10.000). Una columna `TextNormalized`, en dos despliegues, lo resuelve.
-- **El cartel de un catálogo de contactos dice «WhatsApp no está disponible.», y el dibujo, «La organización no tiene WhatsApp.».** `F/src/modules/forms/locales/{es,en}/enums.json`.
 - **Si otra persona cambió para qué se usa un campo, la comparación no lo muestra.** `CatalogConflictDialog.tsx` (`fieldSummary`).
-- **En la Biblioteca de la organización no se pueden ordenar los catálogos por cantidad de opciones;** en Plataforma, sí. `TemplatePage.tsx`.
 
 **Carpetas** (de la revisión de la E26)
 
-- **Al pasar de «Respuestas» a «Diseño», las migas dejan de nombrar la carpeta por la que entraste.** Las pestañas navegan sin llevar de dónde se vino. `FormRecordsPage.tsx`, `FormEditorPage.tsx`, `folderNavigation.ts`.
-- **Si alguien le cambia el nombre a una carpeta, el menú se actualiza solo pero las etiquetas de «Cargar», «Pendientes» y «Catálogos», no.** Se corrigen al volver a la ventana. El tema `forms` no refresca esas listas. `F/src/shared/api/liveNotices.ts`.
 - **En «Más», la primera vez, las carpetas aparecen tarde y corren «Mi cuenta» y «Cerrar sesión».** No se guarda el lugar mientras se leen. `MorePage.tsx`, `FormsFolderMoreSection.tsx`.
 - **Si borrás un catálogo con el panel de su carpeta abierto, editar la carpeta avisa que cambió, y la cambiaste vos.** Borrar un catálogo no manda aviso ni refresca las carpetas. Hoy solo se puede en desarrollo. `CatalogDeletionDialog.tsx`, `FormCatalogDeletionService.cs`.
 - **Una plantilla estándar se queda con tu carpeta del mismo nombre, y ya no la podés mover ni borrar.** Falta avisarlo antes en el diálogo y devolver su id en la propuesta. Hoy ninguna plantilla la usa: va con ARCA. `FormTemplateFolderWriter.cs`.
@@ -223,7 +217,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **En la ficha de un contacto no se puede ordenar por quién atendió.** El módulo no lee identidad: hace falta un puerto del núcleo o guardar el nombre en el chat. `WhatsAppContactReader.cs`.
 - **Un caso puede decir «No se pudo leer el nombre» si hay muchos formularios.** El servidor manda solo su identificador. `AgentCaseFields.tsx`.
 - **Si se perdiera la clave de cifrado, dejarían de entrar los mensajes en lugar de verse vacíos.** Falta `TryUnprotect` en el nombre y el texto ([ADR 0065](decisions/0065-contenido-del-chat-cifrado.md) §6). `WhatsAppOrganizationInboundWriter.cs`.
-- **La (i) del plazo de los chats se abre hacia arriba y tapa el título.** `WhatsAppSettingsPage.tsx`.
 
 **Números, plantillas y difusiones**
 
@@ -259,7 +252,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Puede nombrar opciones en otro idioma que el tuyo.** `ListChoicesAsync` no recibe la cultura. `IAssistantActionSource.cs`.
 - **La tarjeta aplicada de dar de baja un formulario no tiene «Ver el formulario».** `F/src/modules/forms/registration.ts`.
 - **La propuesta de un formulario queda angosta en una tableta,** y «Nueva» va debajo del nombre, contra la decisión 263. Pide un diseño. `ProposalPreviewBody.tsx`.
-- **La lista de modelos dice «US$ 0,13» y el editor «US$ 0,125».** `ModelCatalog.tsx`.
 - **No se puede ordenar por columnas el uso del Asistente ni el catálogo de modelos.** Las rutas no aceptan `sort`. `AssistantUsageRows.tsx`, `ModelCatalog.tsx`.
 - **Si se apaga el inglés o se suma otro idioma, la ayuda por MCP no se entera.** Tiene fijos `es` y `en`: van `ICultureCatalog` y `CultureProfiles`, como en el Asistente. `McpHelpTool.cs`.
 - **Una conversación guardada puede fallar mientras conviven dos versiones:** el turno nuevo no saltea un rol o un estado que no conoce ([ADR 0064](decisions/0064-reglas-de-toda-la-ia.md) §6). `AssistantTurnWriter.cs`.
@@ -275,7 +267,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Después de un código equivocado, escribir encima de una casilla puede no hacer nada** (O5). Confirmarlo con el teclado.
 - **Un correo con acentos o ñ en el dominio puede salir cambiado o rechazado.** `type="email"` lo altera y no normaliza a NFC. `EmailField`.
 - **Un número internacional de 7 dígitos no se puede cargar,** aunque es válido. `PhoneNumber`.
-- **En el Inicio, con un panel del menú abierto a 1440, «Borrador» se parte en dos renglones en «Para resolver».** A la columna Estado le quedan unos 77 px. `F/src/areas/business/home/components/ToResolve.tsx`.
 - **En la auditoría de la organización, la baja de un formulario puede salir sin categoría y sin nombre.** El núcleo no lee formularios. `OrganizationAuditCategories.cs`, `OrganizationAuditReader.cs`.
 - **Al ordenar Empresas por zona horaria, el orden no sigue las ciudades que ves.** Ordena por el id IANA. `CompanyReader.cs`.
 - **No se le puede preguntar al Asistente «¿qué dominio tenemos verificado?» ni «¿qué zona horaria usamos?».** Hay que entrar a Configuración. Falta una lectura con el permiso de esa pantalla. `Application/Services/OrganizationSettings/`.
