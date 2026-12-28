@@ -71,7 +71,15 @@ Los ingresos correctos y fallidos no muestran dirección IP ni motivo administra
 - **Nada coincide con los filtros**. Ampliá el período o quitá filtros.
 - **No hay movimientos para mostrar**. Todavía no pasó nada en ese período.
 
+Si alcanzás el límite de consultas al buscar eventos anteriores, **Cargar más** desaparece mientras se muestra el error. Cuando termine la cuenta, tocá **Reintentar**. Una vez recuperada la lista, podés volver a pedir eventos anteriores.
+
+<Frame caption="Durante la espera, la tabla muestra el tiempo restante.">
+  <img src="/manual/plataforma/img/auditoria-espera.jpg" alt="Auditoría con el botón Reintentar en espera y sin la opción Cargar más." />
+</Frame>
+
 ## Para probar
+
+Elegí un período con más de una tanda de eventos. Simulá un límite al tocar **Cargar más**. Verificá que la opción desaparezca, que **Reintentar** respete la espera y que no haya una consulta automática. Tocá **Reintentar** y después **Cargar más**. Comprobá que se mantenga el período y se agreguen los eventos anteriores sin duplicados.
 
 Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre. Abrí cada evento y verificá la cuenta afectada y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
 
