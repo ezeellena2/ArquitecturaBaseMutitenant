@@ -43,7 +43,7 @@ public sealed class ModuleRequestNoticeTests(ApiFactory factory)
         var now = clock.GetUtcNow().UtcDateTime;
         var tenant = Tenant.CreateBusiness("Avisos de módulos", false);
         Assert.True(tenant.Activate().IsSuccess);
-        var users = Enumerable.Range(0, 503).Select(index =>
+        var users = Enumerable.Range(0, 504).Select(index =>
             ApplicationUser.Create(null, index == 1 ? "en-US" : "es-AR", Zone).Value).ToArray();
         var other = Tenant.CreateBusiness("Otra organización", false);
         Assert.True(other.Activate().IsSuccess);
@@ -55,6 +55,8 @@ public sealed class ModuleRequestNoticeTests(ApiFactory factory)
             Assert.True(method.MakePrimary().IsSuccess);
         }
         emails[0].AssignManagedByOrganization(other.Id);
+        emails[503].AssignManagedByOrganization(other.Id);
+        var unverified = LoginMethod.CreateEmail(users[503].Id, Email.Create($"propio-{users[503].Id:N}@example.test").Value);
         var fallback = LoginMethod.CreateEmail(users[0].Id, Email.Create($"propio-{users[0].Id:N}@example.test").Value);
         Assert.True(fallback.Verify(now).IsSuccess);
         var google = LoginMethod.CreateGoogle(users[1].Id, Guid.NewGuid().ToString("N"), Email.Create("alternativo@example.test").Value);
@@ -68,7 +70,7 @@ public sealed class ModuleRequestNoticeTests(ApiFactory factory)
         {
             db.Users.AddRange(users);
             db.LoginMethods.AddRange(emails);
-            db.LoginMethods.AddRange(fallback, google);
+            db.LoginMethods.AddRange(fallback, google, unverified);
             services.GetRequiredService<ITenantRepository>().Add(other);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
@@ -95,6 +97,7 @@ public sealed class ModuleRequestNoticeTests(ApiFactory factory)
         var contacts = await services.GetRequiredService<IMemberNoticeReader>().ListNoticeContactsAsync(Permissions.Modules.Manage, Ct);
         Assert.Equal(1, sql.Count);
         Assert.Equal(500, contacts.Select(row => row.UserId).Distinct().Count());
+        Assert.DoesNotContain(contacts, row => row.UserId == users[503].Id);
         var request = ModuleRequest.Create(tenant.Id, "testwidgets", users[0].Id, now);
         Assert.True(request.Approve(Guid.NewGuid(), now, "MARCA-PRIVADA", new DateOnly(2027, 3, 31)).IsSuccess);
         var organization = new TenantRow(tenant.Id, TenantKind.Business, TenantStatus.Active, tenant.Name);
@@ -113,6 +116,7 @@ public sealed class ModuleRequestNoticeTests(ApiFactory factory)
         var byUser = messages.ToDictionary(row => row.UserId!.Value,
             row => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(row.EncryptedPayload))!);
         Assert.Equal(fallback.Value, byUser[users[0].Id].To);
+        Assert.DoesNotContain(users[503].Id, byUser.Keys);
         Assert.Equal(emails[1].Value, byUser[users[1].Id].To);
         Assert.Contains("31/03/2027", byUser[users[0].Id].TextBody);
         Assert.Contains("03/31/2027", byUser[users[1].Id].TextBody);

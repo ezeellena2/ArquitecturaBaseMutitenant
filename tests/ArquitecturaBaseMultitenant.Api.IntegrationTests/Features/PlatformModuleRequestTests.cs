@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Features;
 
 /// <summary>Una decisión en la bandeja cambia el derecho de esa organización y conserva la privacidad del motivo.</summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class PlatformModuleRequestTests
+public sealed partial class PlatformModuleRequestTests
 {
     private const string Organization = "/api/organization/modules";
     private const string Catalog = "/api/platform/modules";
