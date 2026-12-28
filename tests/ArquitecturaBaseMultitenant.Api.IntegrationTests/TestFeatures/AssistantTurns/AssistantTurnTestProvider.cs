@@ -32,6 +32,8 @@ internal sealed class AssistantTurnTestProvider
     internal string? ToolKey { get; set; }
     /// <summary>Los argumentos de cada llamada a <see cref="ToolKey"/>; sin ninguno, por defecto.</summary>
     internal Dictionary<string, object?> ToolArguments { get; set; } = [];
+    /// <summary>La herramienta de la llamada número N, si no son todas la misma.</summary>
+    internal Func<int, string>? ToolKeyAt { get; set; }
     /// <summary>Los argumentos de la llamada número N, si cada una pide algo distinto.</summary>
     internal Func<int, Dictionary<string, object?>>? ToolArgumentsAt { get; set; }
     internal int ToolCycles { get; set; } = 1;
@@ -41,6 +43,8 @@ internal sealed class AssistantTurnTestProvider
     internal ConcurrentQueue<string> PreloadedScreenContexts { get; } = new();
     internal ConcurrentQueue<string[]> OfferedTools { get; } = new();
     internal ConcurrentQueue<string> Contexts { get; } = new();
+    /// <summary>Cada pedido como le llega al proveedor, con lo que trae y las herramientas que ofrece.</summary>
+    internal ConcurrentQueue<(IReadOnlyList<ChatMessage> Messages, IReadOnlyList<AITool> Tools)> Requests { get; } = new();
     internal bool FailAfterPartial { get; set; }
     internal string? ReplyText { get; set; }
     internal bool OmitUsage { get; set; }
@@ -120,6 +124,7 @@ internal sealed class AssistantTurnTestProvider
             probe.Record(services, title: false);
             probe.OfferedTools.Enqueue(options?.Tools?.Select(tool => tool.Name).ToArray() ?? []);
             probe.Contexts.Enqueue(string.Join("\n", messages.Select(message => message.Text)));
+            probe.Requests.Enqueue(([.. messages], [.. options?.Tools ?? []]));
             foreach (var preloaded in messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>()
                 .Where(result => result.CallId == Application.Modules.Assistant.Services.AssistantScreenContextResolver.PreloadCallId))
             {
@@ -139,7 +144,7 @@ internal sealed class AssistantTurnTestProvider
                         var callId = probe.ToolCallIdSize == 0
                             ? (probe.ToolCallsPerRound == 1 ? "isolated-turn-tool" : "isolated-turn-tool-" + ordinal)
                             : new string('x', probe.ToolCallIdSize) + "-" + ordinal;
-                        return (AIContent)new FunctionCallContent(callId, toolKey,
+                        return (AIContent)new FunctionCallContent(callId, probe.ToolKeyAt?.Invoke(number) ?? toolKey,
                             new Dictionary<string, object?>(probe.ToolArgumentsAt?.Invoke(number) ?? probe.ToolArguments));
                     }).ToList();
                     yield return new ChatResponseUpdate

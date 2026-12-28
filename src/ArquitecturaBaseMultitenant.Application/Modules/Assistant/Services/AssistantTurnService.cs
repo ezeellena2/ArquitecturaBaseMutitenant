@@ -184,13 +184,15 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             return saved;
         });
     public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid id, Guid lease, string key, JsonElement arguments, CancellationToken ct) =>
-        ExecuteToolCoreAsync(id, lease, key, arguments, null, ct);
+        ExecuteToolCoreAsync(id, lease, key, arguments, null, execution => execution, ct);
 
     public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid id, Guid lease, string key, JsonElement arguments,
-        StructuredAuthoringExampleOffer? example, CancellationToken ct) => ExecuteToolCoreAsync(id, lease, key, arguments, example, ct);
+        StructuredAuthoringExampleOffer? example, Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct) =>
+        ExecuteToolCoreAsync(id, lease, key, arguments, example, admit, ct);
 
     private Task<Result<AssistantToolExecution>> ExecuteToolCoreAsync(Guid id, Guid lease, string key, JsonElement arguments,
-        StructuredAuthoringExampleOffer? example, CancellationToken ct) => OperationLog.RunAsync<AssistantToolExecution>(logger, clock, "AssistantTurnTool", async () =>
+        StructuredAuthoringExampleOffer? example, Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct) =>
+        OperationLog.RunAsync<AssistantToolExecution>(logger, clock, "AssistantTurnTool", async () =>
         {
             var allowed = await builder.CheckAsync(id, lease, ct);
             if (allowed.IsFailure) return allowed.Error;
@@ -205,21 +207,23 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                 : await readOnly.RunAsync<AssistantTurnToolBuilder, Result<AssistantToolExecution>>(
                     (inner, c) => inner.ExecuteAsync(key, arguments, actions, reported, c), ct);
             if (result.IsFailure) return result;
+            var execution = admit(result.Value);
             allowed = await builder.CheckAsync(id, lease, ct);
             if (allowed.IsFailure) return allowed.Error;
             if (!allowed.Value) return Domain.Assistant.AssistantErrors.TurnInProgress;
             // 0068 §8 y ADR 0074 (pilar 2): la propuesta o el reporte aceptado se guarda con el mensaje, en la misma transacción
             // que ata sus sujetos.
-            var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(id, lease, result.Value.SubjectUserIds,
-                result.Value.SubjectLabels, results.SaveOf(result.Value), c,
-                result.Value.SubjectMemberIds, result.Value.ScreenSource, result.Value.QueryKey, result.Value.Choices), CommitPolicy.OnSuccess, ct);
+            var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(id, lease, execution.SubjectUserIds,
+                execution.SubjectLabels, results.SaveOf(execution), c,
+                execution.SubjectMemberIds, execution.ScreenSource, execution.QueryKey, execution.Choices), CommitPolicy.OnSuccess, ct);
             if (bound.IsFailure) return bound.Error;
-            writer.Remember(result.Value.Requirement);
-            return result;
+            writer.Remember(execution.Requirement);
+            return execution;
         });
 
     public Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(
-        Guid turnId, Guid lease, AssistantMessageContextResponse screenContext, CancellationToken ct) =>
+        Guid turnId, Guid lease, AssistantMessageContextResponse screenContext,
+        Func<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>, bool> fits, CancellationToken ct) =>
         OperationLog.RunAsync<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>(logger, clock, "AssistantTurnScreenContext", async () =>
         {
             var allowed = await builder.CheckAsync(turnId, lease, ct);
@@ -227,7 +231,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             if (!allowed.Value) return AssistantErrors.TurnInProgress;
 
             var resolved = await readOnly.RunAsync<AssistantScreenContextResolver, AssistantScreenContextResolution?>(
-                (resolver, c) => resolver.ResolveAsync(screenContext, c), ct);
+                (resolver, c) => resolver.ResolveAsync(screenContext, data => fits(ScreenMessages(data)), c), ct);
             if (resolved is null) return Result.Success<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>([]);
             if (resolved.SubjectUserIds.Count > 0 || resolved.SubjectMemberIds.Count > 0 || resolved.SubjectLabels.Count > 0
                 || resolved.Source is not null || resolved.QueryKey is not null)
@@ -238,16 +242,17 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                 if (bound.IsFailure) return bound.Error;
             }
             writer.Remember(resolved.Requirement);
-
-            IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> preloaded =
-            [
-                new(Microsoft.Extensions.AI.ChatRole.Assistant,
-                    [new Microsoft.Extensions.AI.FunctionCallContent(AssistantScreenContextResolver.PreloadCallId, AssistantScreenContextResolver.PreloadKey)]),
-                new(Microsoft.Extensions.AI.ChatRole.Tool,
-                    [new Microsoft.Extensions.AI.FunctionResultContent(AssistantScreenContextResolver.PreloadCallId, resolved.DataJson)]),
-            ];
-            return Result.Success(preloaded);
+            return Result.Success(ScreenMessages(resolved.DataJson));
         });
+
+    private static IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> ScreenMessages(string data) =>
+    [
+        new(Microsoft.Extensions.AI.ChatRole.Assistant,
+            [new Microsoft.Extensions.AI.FunctionCallContent(AssistantScreenContextResolver.PreloadCallId, AssistantScreenContextResolver.PreloadKey)]),
+        new(Microsoft.Extensions.AI.ChatRole.Tool,
+            [new Microsoft.Extensions.AI.FunctionResultContent(AssistantScreenContextResolver.PreloadCallId, data)]),
+    ];
+
     public Task<Result> CompleteAsync(Guid id, Guid lease, string status, string? code, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnComplete", async () =>
         {

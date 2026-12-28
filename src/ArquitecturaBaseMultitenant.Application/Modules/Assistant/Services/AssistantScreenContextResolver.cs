@@ -50,7 +50,12 @@ internal sealed class AssistantScreenContextResolver(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    internal async Task<AssistantScreenContextResolution?> ResolveAsync(AssistantMessageContextResponse context, CancellationToken ct)
+    /// <summary>
+    /// Lo que va al modelo sobre la pantalla. Un registro que <paramref name="fits"/> no admite va solo con su identificador: con él la IA
+    /// lo pide si le hace falta, y no queda anotado como leído.
+    /// </summary>
+    internal async Task<AssistantScreenContextResolution?> ResolveAsync(AssistantMessageContextResponse context, Func<string, bool> fits,
+        CancellationToken ct)
     {
         var actor = actors.Actor ?? throw Invariant.Broken("A worker actor is required.");
         var culture = CultureInfo.GetCultureInfo(actor.Culture);
@@ -93,17 +98,15 @@ internal sealed class AssistantScreenContextResolver(
 
         var memberSubjects = AssistantTurnToolBuilder.MemberSubjectsOf(data.Value);
         var labels = AssistantTurnToolBuilder.LabelsOf(data.Value);
-        var payload = new ScreenContextPayload(
-            entry.Screen.Key,
-            screenName,
-            context.Filtered == true ? true : null,
-            context.Unsaved == true ? true : null,
-            helpTitles.Count > 0 ? helpTitles : null,
-            new ScreenContextRecordPayload("loaded", record.Type, Sent(spec.Parameter), Sent(spec.ParentParameter),
-                AssistantProviderJson.ToNode(data.Value), null));
+        var loaded = new ScreenContextRecordPayload("loaded", record.Type, Sent(spec.Parameter), Sent(spec.ParentParameter),
+            AssistantProviderJson.ToNode(data.Value), null);
+        var payload = Payload(entry.Screen.Key, screenName, context, helpTitles, loaded);
+        if (!fits(payload))
+            return Unread(Payload(entry.Screen.Key, screenName, context, helpTitles,
+                loaded with { Status = "tooLarge", Data = null, Message = AssistantTexts.GetIn("Context.RecordTooLarge", culture) }));
 
         return new AssistantScreenContextResolution(
-            JsonSerializer.Serialize(payload, PayloadJson),
+            payload,
             subjects,
             memberSubjects,
             labels,
@@ -115,28 +118,26 @@ internal sealed class AssistantScreenContextResolver(
         string? Sent(string? parameter) => parameter is null ? null : arguments.Value.GetProperty(parameter).ToString();
     }
 
-    private static AssistantScreenContextResolution ScreenOnly(string screenKey, string screenName,
-        AssistantMessageContextResponse context, IReadOnlyList<string> helpTitles)
-    {
-        var payload = new ScreenContextPayload(
+    private static string Payload(string screenKey, string screenName, AssistantMessageContextResponse context,
+        IReadOnlyList<string> helpTitles, ScreenContextRecordPayload? record) =>
+        JsonSerializer.Serialize(new ScreenContextPayload(
             screenKey,
             screenName,
             context.Filtered == true ? true : null,
             context.Unsaved == true ? true : null,
             helpTitles.Count > 0 ? helpTitles : null,
-            null);
-        return new AssistantScreenContextResolution(
-            JsonSerializer.Serialize(payload, PayloadJson), [], [], [], null, null);
-    }
+            record), PayloadJson);
 
-    private static AssistantScreenContextResolution Unavailable(CultureInfo culture, string reason = "Context.Unavailable")
-    {
-        var message = AssistantTexts.GetIn(reason, culture);
-        var payload = new ScreenContextPayload(null, null, null, null, null,
-            new ScreenContextRecordPayload("unavailable", null, null, null, null, message));
-        return new AssistantScreenContextResolution(
-            JsonSerializer.Serialize(payload, PayloadJson), [], [], [], null, null);
-    }
+    private static AssistantScreenContextResolution ScreenOnly(string screenKey, string screenName,
+        AssistantMessageContextResponse context, IReadOnlyList<string> helpTitles) =>
+        Unread(Payload(screenKey, screenName, context, helpTitles, null));
+
+    private static AssistantScreenContextResolution Unavailable(CultureInfo culture, string reason = "Context.Unavailable") =>
+        Unread(JsonSerializer.Serialize(new ScreenContextPayload(null, null, null, null, null,
+            new ScreenContextRecordPayload("unavailable", null, null, null, null, AssistantTexts.GetIn(reason, culture))), PayloadJson));
+
+    /// <summary>Lo que va sin ningún registro leído: no anota personas, ni enlace, ni permisos que volver a mirar.</summary>
+    private static AssistantScreenContextResolution Unread(string payload) => new(payload, [], [], [], null, null);
 
     private async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen screen, Access access, CultureInfo culture, CancellationToken ct)
     {

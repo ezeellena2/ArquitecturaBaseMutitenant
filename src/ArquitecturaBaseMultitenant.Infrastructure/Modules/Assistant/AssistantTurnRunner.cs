@@ -114,7 +114,7 @@ internal sealed partial class AssistantTurnRunner(
     {
         try
         {
-            var preloaded = await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, screen, hostToken);
+            var preloaded = await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, screen, added => LeavesRoom(run, added), hostToken);
             if (preloaded.IsSuccess) return run.Turn with { Messages = [.. run.Turn.Messages, .. preloaded.Value], PendingScreenContext = null };
             if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code) await RecoverAsync(run.Candidate, run.Lease, activity);
         }
@@ -233,10 +233,10 @@ internal sealed partial class AssistantTurnRunner(
             if (calls.Any(call => call.Name == AssistantHomeAuthoringTool.Name))
                 return await StartHomeAuthoringAsync(run, sequence, calls, outcome, execution.Token);
             messages.AddMessages(response);
-            if (await RunToolsAsync(run, calls, outcome, execution.Token) is not { } results) return null;
+            if (await RunToolsAsync(run, messages, calls, sequence + 1, outcome, execution.Token) is not { } results) return null;
             foreach (var call in calls)
                 if (turn.OfferedAuthoring?.Contains(call.Name) == true) forwardedAuthoring.Add(call.Name);
-            messages.Add(new ChatMessage(ChatRole.Tool, results));
+            messages.Add(results);
         }
         return null;
     }
@@ -348,34 +348,6 @@ internal sealed partial class AssistantTurnRunner(
         }
 
         return (updates, counts, pending.Length > 0 ? pending.ToString() : null);
-    }
-
-    /// <summary>Las herramientas que pidió el proveedor, de a una y anotadas; null si una falla, con el turno fallado.</summary>
-    private static async Task<List<AIContent>?> RunToolsAsync(TurnRun run, IReadOnlyList<FunctionCallContent> calls, TurnOutcome outcome,
-        CancellationToken ct)
-    {
-        var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
-        var results = new List<AIContent>();
-        foreach (var function in calls)
-        {
-            if (!turn.Tools.Any(tool => tool.Name == function.Name)) { outcome.Fail(AssistantErrors.QuickQueryNotAvailable.Code); return null; }
-            var running = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Running, ct);
-            if (running.IsFailure) { outcome.Fail(running.Error.Code); return null; }
-            var arguments = JsonSerializer.SerializeToElement(function.Arguments ?? new Dictionary<string, object?>());
-            var result = await service.ExecuteToolAsync(turn.TurnId, lease, function.Name, arguments, turn.DocumentAuthoringExample, ct);
-            if (result.IsFailure)
-            {
-                outcome.Fail(result.Error.Code);
-                await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Failed, ct);
-                return null;
-            }
-
-            var completed = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Complete, ct);
-            if (completed.IsFailure) { outcome.Fail(completed.Error.Code); return null; }
-            results.Add(new FunctionResultContent(function.CallId, result.Value.Data));
-        }
-
-        return results;
     }
 
     /// <summary>

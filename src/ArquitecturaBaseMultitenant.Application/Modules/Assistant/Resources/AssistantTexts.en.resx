@@ -72,6 +72,9 @@
   <data name="Export.FromScreen" xml:space="preserve"><value>From {0}</value></data>
   <data name="Context.Unavailable" xml:space="preserve"><value>I can no longer see that.</value></data>
   <data name="Context.ReadTimedOut" xml:space="preserve"><value>I couldn't read it right now.</value></data>
+  <data name="Context.RecordTooLarge" xml:space="preserve"><value>It's too large to bring here. If you need it to answer, ask for it by its identifier.</value></data>
+  <data name="Context.ResultTooLarge" xml:space="preserve"><value>What you asked for doesn't fit in full. Ask for it again with fewer rows, one page at a time or with a filter. If you already did and it still doesn't fit, tell the person it's too much for one question: they can narrow it down or start a new conversation.</value></data>
+  <data name="Context.ResultTooLargeLastCall" xml:space="preserve"><value>What you asked for doesn't fit in full and you can't ask for it again in this answer. Tell the person it's too much for one question: they can narrow it down or start a new conversation.</value></data>
   <data name="Source.ViewLabel" xml:space="preserve"><value>View {0}</value></data>
   <data name="Budget.Alert.OwnKey.Near.Subject" xml:space="preserve"><value>{0}'s assistant used {1} of the monthly limit</value></data>
   <data name="Budget.Alert.OwnKey.Near.Title" xml:space="preserve"><value>The assistant used {1} of the monthly limit</value></data>
