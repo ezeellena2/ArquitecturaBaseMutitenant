@@ -249,6 +249,11 @@ public static class WhatsAppModule
     private static void AddAssistantTurn(IServiceCollection services)
     {
         services.AddScoped<WhatsAppAssistantCounterGuard>();
+        services.AddScoped<WhatsAppDocumentMenuGuard>();
+        // ADR 0060. Solo el inicio de ofertas espera a que todas las copias sepan leerlas.
+        services.AddSingleton<Predicate<Models.PrepareWhatsAppFormDocument>>(static _ => false);
+        services.AddScoped<WhatsAppDocumentMenuWriter>();
+        services.AddScoped<WhatsAppDocumentMenuIssuer>();
         services.AddScoped<WhatsAppAssistantTurnIssuer>();
         services.AddScoped<WhatsAppAssistantTurnPolicy>();
         services.AddScoped<WhatsAppAgentResolver>();
