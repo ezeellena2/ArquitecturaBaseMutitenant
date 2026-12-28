@@ -1,9 +1,7 @@
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
 /// <summary>
-/// main estuvo días en rojo sin que nadie lo viera, con 11 commits que nunca se subieron (13/12). Lo cuidan tres piezas:
-/// el formato antes de cada commit, la subida de main después de cada uno (y cada 15 minutos) y el aviso del CI cuando
-/// main falla. Ver scripts/hooks/README.md.
+/// Comprueba el formato local, la separación de la sincronización opcional y el aviso de CI en main.
 /// </summary>
 public sealed class MainBranchGuardTests
 {
@@ -23,9 +21,12 @@ public sealed class MainBranchGuardTests
     }
 
     [Fact]
-    public void Every_commit_on_main_syncs_and_pushes_main_without_touching_uncommitted_work()
+    public void Quality_hooks_never_publish_and_synchronization_is_installed_separately()
     {
-        Assert.Contains("scripts/hooks/sincronizar-main.sh", Hook("post-commit"), StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(SolutionRoot.FullPath, "scripts", "hooks", "post-commit")));
+        Assert.DoesNotContain("Register-ScheduledTask", Hook("instalar.ps1"), StringComparison.Ordinal);
+        Assert.Contains("Register-ScheduledTask", Hook("instalar-sincronizacion.ps1"), StringComparison.Ordinal);
+        Assert.Contains("scripts/hooks/sincronizar-main.sh", Hook("instalar-sincronizacion.ps1"), StringComparison.Ordinal);
 
         var sync = Hook("sincronizar-main.sh");
         Assert.Contains("git merge --ff-only", sync, StringComparison.Ordinal);

@@ -1,5 +1,18 @@
 {
   "permissions": {
     "deny": ["mcp__mint__submit_feedback"]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/hooks/activar.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

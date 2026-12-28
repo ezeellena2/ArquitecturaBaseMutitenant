@@ -13,6 +13,8 @@ Rigen este índice y las [fichas de reglas](docs/rules/README.md). Consultá [ca
 Antes de cambiar la conducta o los límites de un área, leé su ficha en `docs/features/`, como [Identidad e ingreso](docs/features/identidad.md). Para copiar código, usá como referencia [Roles y permisos](docs/features/roles.md).
 
 ## Antes de escribir código: el arnés
+
+**Al iniciar la sesión y al cambiar de copia**, verificá en la raíz del clon de confianza que `node scripts/hooks/activar.mjs` haya informado «Hooks de calidad activos». Si falta el mensaje, ejecutalo ahí antes de editar. Si hay hooks propios, avisá y conservalos. No fuerces la configuración ni instales sincronización. El control se repite en cada repositorio que toques.
 **Identidad por canal.** Toda operación en nombre de una persona exige su cuenta registrada, autenticada y autorizada. El canal solo puede restringir los permisos vigentes. Revalidá antes de descubrir, ejecutar y entregar, incluso si la operación ya estaba en curso. El teléfono, el modelo y la clave del proveedor no otorgan permisos. [Regla y matriz por operación](docs/guides/nuevo-desarrollo.md#matriz-por-operación).
 
 **[Regla del asistente contextual](docs/rules/capas-y-flujo.md).** Toda funcionalidad debe poder descubrirse, entenderse y utilizarse mediante el Asistente, por voz o texto, con el contexto de la tarea, los permisos vigentes y los canales habilitados. Agregar una función o conectar una herramienta compatible no debe requerir reprogramar el agente. Revisá la matriz por operación y las exclusiones antes de planificar y al cerrar.

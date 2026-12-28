@@ -1,29 +1,32 @@
-# Guarda de main
-
-Los cambios entran a main [por PR](../../AGENTS.md#forma-de-trabajo). Estas cinco piezas mantienen el main de la PC igual al de
-GitHub y avisan si queda en rojo:
-
-| Pieza | Qué hace |
-|---|---|
-| `pre-commit` | Comprueba las [reglas del cambio](../arneses/README.md#reglas-del-cambio) sobre el índice. Ejecuta las pruebas de comportamiento asociadas a las fuentes preparadas y comprueba el formato de los `.cs` que entran (`dotnet format whitespace --folder` sobre una copia de esos archivos y sus `.editorconfig` del índice). |
-| `commit-msg` | Comprueba el manual y la justificación de QA del commit con `impacto.mjs`. En una copia usá el [control por rango](../arneses/README.md#flujo-de-un-ticket). |
-| `post-commit` | Solo actúa si alguien commitea en main, que no corresponde: corre `sincronizar-main.sh` y ese commit **se sube a GitHub sin PR**. |
-| `sincronizar-main.sh` | Deja main local igual a GitHub sin tocar el trabajo sin commitear: adelanta main si GitHub tiene commits nuevos, mezcla si los dos tienen commits propios y no hay conflictos ni archivos traídos con cambios sin commitear, y sube lo que falta. Si no puede, no toca nada y lo anota. |
-| `aviso-main` (en `ci.yml`) | Si el CI de un push a main falla, abre el issue «main en rojo» en GitHub (o le suma la corrida). También si falla la pasada completa de la noche. Lo cierra el verde que vuelve a probar lo que falló. |
-
-El estado de la última sincronización, con el último CI de main, queda en `.local/hooks/estado-main.txt`, y el
-historial en `.local/hooks/sincronizar.log`.
+# Controles locales y sincronización de main
 
 ## Instalación
 
-Una vez, en las carpetas principales y no en las copias de trabajo, en PowerShell:
+El [inicio guiado](../../docs/despliegue/levantar-en-local.md#requisitos) clona el back y usa `pwsh scripts/hooks/instalar.ps1 -ClonarFront` desde el back para descargar el front si falta y preparar los dos. Si ya tenés las carpetas, `pwsh scripts/hooks/instalar.ps1` prepara el back y el front que esté al lado. `-SoloHooks` sigue funcionando.
 
-```powershell
-pwsh scripts/hooks/instalar.ps1
-```
+Cada clon tiene su propio `scripts/hooks/activar.mjs`. Usa Node y Git sin dependencias ni red. El único ajuste que escribe es `core.hooksPath = scripts/hooks` en el `.git/config` de ese clon. Así Git encuentra los controles versionados al hacer commit. Se puede repetir en cualquier copia.
 
-Activa los hooks en el back y en el front si está al lado. Con `pwsh scripts/hooks/instalar.ps1 -SoloHooks` solo activa los hooks. Sin ese parámetro registra además la tarea programada
-«ArquitecturaBase · sincronizar main», que corre `sincronizar-main.sh` cada 15 minutos en el back y en el front.
+| Cuándo | Qué se comprueba |
+|---|---|
+| Compilación local de la solución o el AppHost de Aspire | El back ejecuta el activador desde `Directory.Build.targets` solo para el AppHost. |
+| `npm ci` o `npm install` con scripts habilitados | El front lo ejecuta desde `prepare` de `package.json`. |
+| Inicio de Codex o Claude Code | `SessionStart` en `.codex/hooks.json` y `.claude/settings.json` ejecuta el mismo control desde la raíz Git. La sesión necesita confiar en el proyecto y permitir el hook. Revisá la definición antes de aceptarla. |
+| Otro agente o una copia nueva en una sesión abierta | `AGENTS.md` pide verificarlo antes de editar. `CLAUDE.md` importa esa regla. |
+| CI | Omite la instalación local y ejecuta sus propios controles. |
+
+Un clon hecho con Git a secas necesita una de esas entradas. Para comprobarlo a mano en la copia elegida, ejecutá `node scripts/hooks/activar.mjs`. Buscá «Hooks de calidad activos» y la carpeta correcta. Si ya hay otro directorio configurado o hooks en `.git/hooks`, los conserva y explica el conflicto. La preparación automática avisa sin interrumpir la instalación o la compilación. El comando directo devuelve error para que revises la combinación de controles. No cambies la configuración global. El front necesita el back al lado para comprobar el manual.
+
+## Al hacer commit
+
+- `pre-commit` comprueba las [reglas del cambio](../arneses/README.md#reglas-del-cambio) y las pruebas asociadas al índice. En el back también verifica el formato de los archivos C# preparados.
+- `commit-msg` comprueba el manual y la justificación de QA con `impacto.mjs`.
+- Los errores aparecen en la terminal del commit. Los cambios llegan a GitHub [por PR](../../AGENTS.md#forma-de-trabajo).
+
+## Sincronización opcional
+
+Solo en la PC de coordinación y por decisión explícita, `pwsh scripts/hooks/instalar-sincronizacion.ps1` registra o reemplaza la tarea de Windows «ArquitecturaBase · sincronizar main». Cada 15 minutos ejecuta `sincronizar-main.sh` en las carpetas principales. Puede mezclar cambios y **subir commits locales de main a GitHub**. No la instales en copias de trabajo. Una tarea anterior sigue activa hasta que su responsable la deshabilite en el Programador de tareas.
+
+Los controles de calidad no crean ni cambian esa tarea. Consultá `.local/hooks/estado-main.txt` y `.local/hooks/sincronizar.log` para ver el resultado de la sincronización. Si el CI de main falla, `aviso-main` abre o actualiza el aviso en GitHub.
 
 ## Limpieza de las copias locales en Windows
 
@@ -40,5 +43,5 @@ La limpieza consulta la fila compartida del back, la fila local del front, las r
 
 ## Lo que no cubre
 
-- Una copia de trabajo no tiene los hooks. Ahí las reglas del cambio y el formato los comprueba [`tocado.mjs`](../arneses/README.md#turnos-de-pruebas), antes de subir.
+- Antes de subir, ejecutá también [lo que tocaste](../arneses/README.md#turnos-de-pruebas) con turno.
 - La suite completa corre de noche en CI; al subir, solo [lo que toca el cambio](../../docs/architecture/backend-hosting.md#22-qué-corre-el-ci). El control de reglas compara la punta anterior del push con la nueva. En un PR usa el primer padre del merge.
