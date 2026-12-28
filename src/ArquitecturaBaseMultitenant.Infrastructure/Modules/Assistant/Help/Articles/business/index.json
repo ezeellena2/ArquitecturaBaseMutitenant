@@ -1,0 +1,286 @@
+[
+  {
+    "topicKey": "business.home",
+    "routeKey": "business.home",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Inicio y pendientes",
+      "en": "Home and pending items"
+    },
+    "files": {
+      "es": "business/home.es.md",
+      "en": "business/home.en.md"
+    },
+    "keywords": {
+      "es": [
+        "pendientes",
+        "para resolver",
+        "inicio"
+      ],
+      "en": [
+        "pending items",
+        "home",
+        "resolve"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.users",
+    "routeKey": "business.users",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "users.read",
+    "module": null,
+    "titles": {
+      "es": "Usuarios e invitaciones",
+      "en": "Users and invitations"
+    },
+    "files": {
+      "es": "business/users.es.md",
+      "en": "business/users.en.md"
+    },
+    "keywords": {
+      "es": [
+        "invitar",
+        "agregar usuario",
+        "invitación vencida",
+        "reenviar"
+      ],
+      "en": [
+        "invite a user",
+        "expired invitation",
+        "resend"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.roles",
+    "routeKey": "business.roles",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "roles.read",
+    "module": null,
+    "titles": {
+      "es": "Roles y permisos",
+      "en": "Roles and permissions"
+    },
+    "files": {
+      "es": "business/roles.es.md",
+      "en": "business/roles.en.md"
+    },
+    "keywords": {
+      "es": [
+        "crear rol",
+        "asignar permisos",
+        "alcance"
+      ],
+      "en": [
+        "create role",
+        "assign permissions",
+        "scope"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.companies",
+    "routeKey": "business.companies",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "companies.read",
+    "module": null,
+    "titles": {
+      "es": "Empresas",
+      "en": "Companies"
+    },
+    "files": {
+      "es": "business/companies.es.md",
+      "en": "business/companies.en.md"
+    },
+    "keywords": {
+      "es": [
+        "crear empresa",
+        "miembros",
+        "zona de negocio"
+      ],
+      "en": [
+        "create company",
+        "members",
+        "business time zone"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.settings",
+    "routeKey": "business.settings",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "settings.read",
+    "module": null,
+    "titles": {
+      "es": "Configuración de la organización",
+      "en": "Organization settings"
+    },
+    "files": {
+      "es": "business/settings.es.md",
+      "en": "business/settings.en.md"
+    },
+    "keywords": {
+      "es": [
+        "dominio de correo",
+        "verificar dominio",
+        "DNS"
+      ],
+      "en": [
+        "email domain",
+        "verify domain",
+        "DNS"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.publicpage",
+    "routeKey": "business.publicpage",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "publicpage.manage",
+    "module": null,
+    "titles": {
+      "es": "Página pública",
+      "en": "Public page"
+    },
+    "files": {
+      "es": "business/publicpage.es.md",
+      "en": "business/publicpage.en.md"
+    },
+    "keywords": {
+      "es": [
+        "cambiar logo",
+        "logotipo",
+        "subir imagen",
+        "publicar"
+      ],
+      "en": [
+        "change logo",
+        "upload image",
+        "publish"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.audit",
+    "routeKey": "business.audit",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "audit.read",
+    "module": null,
+    "titles": {
+      "es": "Auditoría de la organización",
+      "en": "Organization audit"
+    },
+    "files": {
+      "es": "business/audit.es.md",
+      "en": "business/audit.en.md"
+    },
+    "keywords": {
+      "es": [
+        "auditoria",
+        "historial de cambios",
+        "quién modificó"
+      ],
+      "en": [
+        "audit",
+        "change history",
+        "who changed"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.account",
+    "routeKey": "business.account",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Mi cuenta en la organización",
+      "en": "My account in the organization"
+    },
+    "files": {
+      "es": "business/account.es.md",
+      "en": "business/account.en.md"
+    },
+    "keywords": {
+      "es": [
+        "mi cuenta",
+        "método de ingreso"
+      ],
+      "en": [
+        "my account",
+        "sign-in method"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.members",
+    "routeKey": "business.companies.detail",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "company.members.read",
+    "module": null,
+    "titles": {
+      "es": "Miembros de una empresa",
+      "en": "Company members"
+    },
+    "files": {
+      "es": "business/members.es.md",
+      "en": "business/members.en.md"
+    },
+    "keywords": {
+      "es": [
+        "consultar miembros",
+        "roles por empresa"
+      ],
+      "en": [
+        "company members",
+        "roles by company"
+      ]
+    }
+  },
+  {
+    "topicKey": "business.connections",
+    "routeKey": "business.settings",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "integrations.manage",
+    "module": null,
+    "titles": {
+      "es": "Acceso a las integraciones",
+      "en": "Access to integrations"
+    },
+    "files": {
+      "es": "business/connections.es.md",
+      "en": "business/connections.en.md"
+    },
+    "keywords": {
+      "es": [
+        "configuración de integraciones"
+      ],
+      "en": [
+        "integration settings"
+      ]
+    }
+  }
+]

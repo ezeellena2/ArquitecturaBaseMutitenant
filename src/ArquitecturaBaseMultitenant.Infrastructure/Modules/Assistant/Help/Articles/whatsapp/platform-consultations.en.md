@@ -1,3 +1,9 @@
 # WhatsApp inquiries
 
-Inquiries gathers what people write to the platform number when inquiries are on. They are taken, transferred and answered like an organization's chats. If the number is a verified phone of an account, the inquiry shows it.
+You need permission to handle inquiries sent to the Platform WhatsApp number.
+
+1. In Platform, open WhatsApp **Inquiries** and select a conversation.
+2. Select **Take** and check who owns the conversation.
+3. Read the history, write a message and select **Send**. To transfer the inquiry, choose **Transfer**.
+
+If there are no inquiries, check your permission and whether the Platform number is set up to receive them.

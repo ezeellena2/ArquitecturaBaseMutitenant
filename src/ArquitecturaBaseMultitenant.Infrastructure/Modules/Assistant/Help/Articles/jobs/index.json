@@ -1,0 +1,35 @@
+[
+  {
+    "topicKey": "platform.jobs",
+    "routeKey": "platform.jobs",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.jobs.read",
+    "module": null,
+    "titles": {
+      "es": "Trabajos de Plataforma",
+      "en": "Platform jobs"
+    },
+    "files": {
+      "es": "jobs/jobs.es.md",
+      "en": "jobs/jobs.en.md"
+    },
+    "keywords": {
+      "es": [
+        "trabajos",
+        "horarios",
+        "historial",
+        "qué está trabado",
+        "colas"
+      ],
+      "en": [
+        "jobs",
+        "schedules",
+        "history",
+        "stuck work",
+        "queues"
+      ]
+    }
+  }
+]

@@ -6,8 +6,7 @@
       "route": "/cuenta",
       "permissions": [],
       "helpTopics": [
-        "personal.account",
-        "identity.signin"
+        "business.account"
       ],
       "texts": {
         "es": {
@@ -37,7 +36,7 @@
         "assistant.configure"
       ],
       "helpTopics": [
-        "assistant.business"
+        "assistant.configure"
       ],
       "texts": {
         "es": {
@@ -65,7 +64,7 @@
         "assistant.configure"
       ],
       "helpTopics": [
-        "assistant.business"
+        "assistant.configure"
       ],
       "texts": {
         "es": {
@@ -155,7 +154,8 @@
         "type": "company"
       },
       "helpTopics": [
-        "business.companies"
+        "business.companies",
+        "business.members"
       ],
       "texts": {
         "es": {
@@ -246,6 +246,9 @@
       "permissions": [
         "formcatalogs.read"
       ],
+      "helpTopics": [
+        "forms.catalogs"
+      ],
       "texts": {
         "es": {
           "name": "Cat\u00E1logo",
@@ -270,6 +273,9 @@
       "module": "forms",
       "permissions": [
         "formcatalogs.manage"
+      ],
+      "helpTopics": [
+        "forms.catalogs.new"
       ],
       "texts": {
         "es": {
@@ -299,6 +305,9 @@
       "record": {
         "type": "form"
       },
+      "helpTopics": [
+        "forms.dashboard"
+      ],
       "texts": {
         "es": {
           "name": "Tablero de respuestas",
@@ -327,6 +336,9 @@
       "record": {
         "type": "form"
       },
+      "helpTopics": [
+        "forms.detail"
+      ],
       "texts": {
         "es": {
           "name": "Formulario",
@@ -470,6 +482,9 @@
       "permissions": [
         "formrecords.create"
       ],
+      "helpTopics": [
+        "forms.entry"
+      ],
       "texts": {
         "es": {
           "name": "Cargar respuesta",
@@ -590,6 +605,9 @@
       "permissions": [
         "forms.manage"
       ],
+      "helpTopics": [
+        "forms.missing"
+      ],
       "texts": {
         "es": {
           "name": "Formularios que faltan",
@@ -614,6 +632,9 @@
       "module": "forms",
       "permissions": [
         "forms.manage"
+      ],
+      "helpTopics": [
+        "forms.new"
       ],
       "texts": {
         "es": {
@@ -640,6 +661,9 @@
       "permissions": [
         "formrules.manage"
       ],
+      "helpTopics": [
+        "forms.pdf"
+      ],
       "texts": {
         "es": {
           "name": "Dise\u00F1o de PDF",
@@ -664,6 +688,9 @@
       "module": "forms",
       "permissions": [
         "formpersondata.manage"
+      ],
+      "helpTopics": [
+        "forms.people"
       ],
       "texts": {
         "es": {
@@ -696,6 +723,9 @@
       "record": {
         "type": "form"
       },
+      "helpTopics": [
+        "forms.records"
+      ],
       "texts": {
         "es": {
           "name": "Respuestas del formulario",
@@ -728,6 +758,9 @@
       "record": {
         "type": "formRecord"
       },
+      "helpTopics": [
+        "forms.response"
+      ],
       "texts": {
         "es": {
           "name": "Respuesta completa",
@@ -752,6 +785,9 @@
       "module": "forms",
       "permissions": [
         "formrules.manage"
+      ],
+      "helpTopics": [
+        "forms.rules"
       ],
       "texts": {
         "es": {
@@ -778,6 +814,9 @@
       "permissions": [
         "forms.read"
       ],
+      "helpTopics": [
+        "forms.settings"
+      ],
       "texts": {
         "es": {
           "name": "Configuraci\u00F3n de Formularios",
@@ -802,6 +841,9 @@
       "module": "forms",
       "permissions": [
         "formsuggestions.manage"
+      ],
+      "helpTopics": [
+        "forms.suggestions"
       ],
       "texts": {
         "es": {
@@ -828,6 +870,9 @@
       "permissions": [
         "integrations.manage"
       ],
+      "helpTopics": [
+        "integrations.list"
+      ],
       "texts": {
         "es": {
           "name": "Integraciones",
@@ -852,6 +897,9 @@
       "module": "integrations",
       "permissions": [
         "integrations.manage"
+      ],
+      "helpTopics": [
+        "integrations.detail"
       ],
       "texts": {
         "es": {
@@ -878,6 +926,9 @@
       "permissions": [
         "integrations.manage"
       ],
+      "helpTopics": [
+        "integrations.new"
+      ],
       "texts": {
         "es": {
           "name": "Nueva integraci\u00F3n",
@@ -900,6 +951,9 @@
       "access": "business",
       "route": "/mas",
       "permissions": [],
+      "helpTopics": [
+        "identity.more"
+      ],
       "texts": {
         "es": {
           "name": "M\u00E1s",
@@ -922,6 +976,9 @@
       "access": "business",
       "route": "/avisos",
       "permissions": [],
+      "helpTopics": [
+        "identity.notices"
+      ],
       "texts": {
         "es": {
           "name": "Avisos",
@@ -1064,7 +1121,8 @@
         "integrations.manage"
       ],
       "helpTopics": [
-        "business.settings"
+        "business.settings",
+        "business.connections"
       ],
       "texts": {
         "es": {
@@ -1466,7 +1524,7 @@
         "users.invite"
       ],
       "helpTopics": [
-        "whatsapp.contacts"
+        "whatsapp.phones"
       ],
       "texts": {
         "es": {
@@ -1520,7 +1578,7 @@
         "settings.manage"
       ],
       "helpTopics": [
-        "whatsapp.admin"
+        "whatsapp.settings"
       ],
       "texts": {
         "es": {
@@ -1651,6 +1709,9 @@
       "access": "consumer",
       "route": "/mas",
       "permissions": [],
+      "helpTopics": [
+        "identity.more"
+      ],
       "texts": {
         "es": {
           "name": "M\u00E1s",
@@ -1673,6 +1734,9 @@
       "access": "consumer",
       "route": "/avisos",
       "permissions": [],
+      "helpTopics": [
+        "identity.notices"
+      ],
       "texts": {
         "es": {
           "name": "Avisos",
@@ -1746,8 +1810,7 @@
       "route": "/cuenta",
       "permissions": [],
       "helpTopics": [
-        "personal.account",
-        "identity.signin"
+        "platform.account"
       ],
       "texts": {
         "es": {
@@ -1910,6 +1973,9 @@
       "route": "/plataforma/formularios/configuracion",
       "permissions": [
         "platform.settings.manage"
+      ],
+      "helpTopics": [
+        "platform.forms"
       ],
       "texts": {
         "es": {
@@ -2231,6 +2297,9 @@
       "access": "platform",
       "route": "/plataforma/mas",
       "permissions": [],
+      "helpTopics": [
+        "identity.more"
+      ],
       "texts": {
         "es": {
           "name": "M\u00E1s",
@@ -2253,6 +2322,9 @@
       "access": "platform",
       "route": "/plataforma/avisos",
       "permissions": [],
+      "helpTopics": [
+        "identity.notices"
+      ],
       "texts": {
         "es": {
           "name": "Avisos",
@@ -2366,6 +2438,7 @@
         "platform.settings.read"
       ],
       "helpTopics": [
+        "platform.settings.view",
         "platform.settings"
       ],
       "texts": {

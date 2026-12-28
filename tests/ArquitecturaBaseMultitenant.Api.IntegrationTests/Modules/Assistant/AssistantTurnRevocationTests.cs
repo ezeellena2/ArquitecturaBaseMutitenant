@@ -52,6 +52,27 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
         Assert.DoesNotContain("Título de prueba", answer.Titles);
     }
 
+    [Fact]
+    public async Task Help_titles_follow_current_permissions_even_without_a_screen()
+    {
+        using var asker = await AskerAsync();
+        var revoke = await GrantAsync(asker, Permissions.Roles.Read);
+        await GrantAsync(asker, Permissions.Company.Members.Read, await stage.CompanyAsync("Ayuda de miembros"));
+        Ask(null, []);
+        var first = await asker.AskAsync(await asker.ConversationAsync());
+        Assert.Equal("done", first.Terminal.Event);
+        var offered = Provider.Requests.Last().Tools.Single(tool => tool.Name == "help_article").Description;
+        Assert.Contains("Roles y permisos", offered, StringComparison.Ordinal);
+        Assert.Contains("Miembros de una empresa", offered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Usuarios e invitaciones", offered, StringComparison.Ordinal);
+
+        await revoke();
+        var second = await asker.AskAsync(await asker.ConversationAsync());
+        Assert.Equal("done", second.Terminal.Event);
+        Assert.DoesNotContain("Roles y permisos", Provider.Requests.Last().Tools.Single(tool => tool.Name == "help_article").Description,
+            StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

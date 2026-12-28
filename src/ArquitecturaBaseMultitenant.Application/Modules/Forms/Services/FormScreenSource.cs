@@ -39,12 +39,14 @@ internal sealed class FormScreenSource : IAssistantScreenSource
         {
             Permissions = [Permissions.Forms.Manage],
             Module = ModuleKey,
+            HelpTopics = ["forms.new"],
         },
         new("business.forms.detail", Access.Business, "/org/formularios/{id}")
         {
             Permissions = [Permissions.Forms.Read],
             Module = ModuleKey,
             Record = new("form", FormReadSource.Get, 1, "formId"),
+            HelpTopics = ["forms.detail"],
         },
         new("business.forms.records", Access.Business, "/org/formularios/{id}/respuestas")
         {
@@ -56,38 +58,45 @@ internal sealed class FormScreenSource : IAssistantScreenSource
             ],
             Module = ModuleKey,
             Record = new("form", FormRecordReadSource.Columns, 1, "formId"),
+            HelpTopics = ["forms.records"],
         },
         new("business.forms.entry", Access.Business, "/org/formularios/{id}/cargar")
         {
             Permissions = [Permissions.Forms.RecordsCreate],
             Module = ModuleKey,
+            HelpTopics = ["forms.entry"],
         },
         new("business.forms.records.detail", Access.Business, "/org/formularios/{parentId}/respuestas/{id}/completa")
         {
             AnyOfPermissions = [Permissions.Forms.RecordsRead, Permissions.Forms.RecordsCreate],
             Module = ModuleKey,
             Record = new("formRecord", FormRecordReadSource.Get, 1, "recordId", "formId"),
+            HelpTopics = ["forms.response"],
         },
         new("business.forms.dashboard", Access.Business, "/org/formularios/{id}/tablero")
         {
             Permissions = [Permissions.Forms.RecordsRead],
             Module = ModuleKey,
             Record = new("form", FormRecordReadSource.Columns, 1, "formId"),
+            HelpTopics = ["forms.dashboard"],
         },
         new("business.forms.rules", Access.Business, "/org/formularios/{id}/reglas")
         {
             Permissions = [Permissions.Forms.RulesManage],
             Module = ModuleKey,
+            HelpTopics = ["forms.rules"],
         },
         new("business.forms.suggestions", Access.Business, "/org/formularios/{id}/sugerencias")
         {
             Permissions = [Permissions.Forms.SuggestionsManage],
             Module = ModuleKey,
+            HelpTopics = ["forms.suggestions"],
         },
         new("business.forms.pdf", Access.Business, "/org/formularios/{id}/pdf")
         {
             Permissions = [Permissions.Forms.RulesManage],
             Module = ModuleKey,
+            HelpTopics = ["forms.pdf"],
         },
         new("business.forms.catalogs", Access.Business, "/org/formularios/catalogos")
         {
@@ -99,11 +108,13 @@ internal sealed class FormScreenSource : IAssistantScreenSource
         {
             Permissions = [Permissions.Forms.CatalogsManage],
             Module = ModuleKey,
+            HelpTopics = ["forms.catalogs.new"],
         },
         new("business.forms.catalogs.detail", Access.Business, "/org/formularios/catalogos/{id}")
         {
             Permissions = [Permissions.Forms.CatalogsRead],
             Module = ModuleKey,
+            HelpTopics = ["forms.catalogs"],
         },
         new("business.forms.library", Access.Business, "/org/formularios/biblioteca")
         {
@@ -147,16 +158,19 @@ internal sealed class FormScreenSource : IAssistantScreenSource
             Permissions = [Permissions.Forms.Manage],
             Module = ModuleKey,
             AlsoRequires = ["assistant"],
+            HelpTopics = ["forms.missing"],
         },
         new("business.forms.settings", Access.Business, "/org/formularios/configuracion")
         {
             Permissions = [Permissions.Forms.Read],
             Module = ModuleKey,
+            HelpTopics = ["forms.settings"],
         },
         new("business.forms.person-data", Access.Business, "/org/datos-de-las-personas")
         {
             Permissions = [Permissions.Forms.PersonDataManage],
             Module = ModuleKey,
+            HelpTopics = ["forms.people"],
         },
         new("platform.forms.templates", Access.Platform, "/plataforma/formularios")
         {
@@ -186,6 +200,7 @@ internal sealed class FormScreenSource : IAssistantScreenSource
         new("platform.forms.settings", Access.Platform, "/plataforma/formularios/configuracion")
         {
             Permissions = [PlatformPermissions.Settings.Manage],
+            HelpTopics = ["platform.forms"],
         },
     ];
 }

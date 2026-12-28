@@ -1,3 +1,9 @@
 # Auditoría de la organización
 
-Auditoría muestra los cambios de tu organización, con quién los realizó y cuándo. Podés filtrar por período, área y actor. Los cambios de otras organizaciones no aparecen.
+Con **Ver la auditoría** podés consultar los movimientos de tu organización.
+
+1. En **Administración**, abrí **Auditoría**.
+2. Elegí el **Período** y acotá la lista por **Tema** o por **Quién**. Para buscar texto, usá **Buscar en la auditoría**.
+3. Abrí el movimiento para revisar quién hizo el cambio y cuándo.
+
+Si no lo encontrás, ampliá el período y quitá filtros. Comprobá que elegiste la organización correcta.

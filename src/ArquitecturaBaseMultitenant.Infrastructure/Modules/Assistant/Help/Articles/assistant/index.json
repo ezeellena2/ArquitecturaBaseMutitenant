@@ -1,0 +1,91 @@
+[
+  {
+    "topicKey": "assistant.business",
+    "routeKey": "business.home",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "assistant.use",
+    "module": "assistant",
+    "titles": {
+      "es": "Alcance del asistente",
+      "en": "Assistant scope"
+    },
+    "files": {
+      "es": "assistant/business.es.md",
+      "en": "assistant/business.en.md"
+    },
+    "keywords": {
+      "es": [
+        "preguntar",
+        "consulta rápida",
+        "detener consulta"
+      ],
+      "en": [
+        "ask",
+        "quick query",
+        "stop answer"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.platform",
+    "routeKey": "platform.assistant.usage",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.assistant.read",
+    "module": "assistant",
+    "titles": {
+      "es": "Configuración y uso del asistente",
+      "en": "Assistant settings and usage"
+    },
+    "files": {
+      "es": "assistant/platform.es.md",
+      "en": "assistant/platform.en.md"
+    },
+    "keywords": {
+      "es": [
+        "uso del asistente",
+        "costos",
+        "topes",
+        "modelos"
+      ],
+      "en": [
+        "assistant usage",
+        "costs",
+        "limits",
+        "models"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.configure",
+    "routeKey": "business.assistant.settings",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "assistant.configure",
+    "module": "assistant",
+    "titles": {
+      "es": "Configuración y uso en la organización",
+      "en": "Organization Assistant settings and usage"
+    },
+    "files": {
+      "es": "assistant/configure.es.md",
+      "en": "assistant/configure.en.md"
+    },
+    "keywords": {
+      "es": [
+        "configurar asistente",
+        "consumo",
+        "tope"
+      ],
+      "en": [
+        "configure assistant",
+        "usage",
+        "limit"
+      ]
+    }
+  }
+]

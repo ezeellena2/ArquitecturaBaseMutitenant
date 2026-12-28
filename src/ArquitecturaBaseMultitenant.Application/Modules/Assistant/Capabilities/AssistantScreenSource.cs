@@ -18,13 +18,13 @@ internal sealed class AssistantScreenSource : IAssistantScreenSource
         {
             Permissions = [Permissions.Assistant.Configure],
             Module = "assistant",
-            HelpTopics = ["assistant.business"],
+            HelpTopics = ["assistant.configure"],
         },
         new("business.assistant.usage", Access.Business, "/org/asistente/uso")
         {
             Permissions = [Permissions.Assistant.Configure],
             Module = "assistant",
-            HelpTopics = ["assistant.business"],
+            HelpTopics = ["assistant.configure"],
         },
         new("platform.assistant.settings", Access.Platform, "/plataforma/asistente/configuracion")
         {

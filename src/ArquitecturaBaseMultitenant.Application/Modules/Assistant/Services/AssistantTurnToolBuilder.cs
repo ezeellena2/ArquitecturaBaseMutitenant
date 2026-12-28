@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// </summary>
 internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, AssistantActionTools actions, AssistantConversationPolicy policy,
     IExecutionActorContext actors, AssistantReportBuilder reports, AssistantAuthoringTools authoring, AssistantTurnAuthoringResolver authoringFiles,
-    AssistantScreenCatalog screens)
+    AssistantScreenContextResolver context)
 {
     /// <summary>
     /// Las herramientas del turno; con acciones selladas que se siguen ofreciendo, también las tres de las acciones (0068 §7), y con
@@ -31,8 +31,20 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         bool canContinueAuthoring = false, bool handoffAuthoringOnly = false)
     {
         var culture = Culture();
-        var tools = handoffAuthoringOnly ? [] : (await catalog.ListAsync(ct))
-            .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Key, tool.Description(culture), tool.Schema(culture))).ToList();
+        var tools = new List<AITool>();
+        if (!handoffAuthoringOnly)
+        {
+            foreach (var tool in await catalog.ListAsync(ct))
+            {
+                var description = tool.Description(culture);
+                if (tool.Key == HelpArticleReadSource.Help && actors.Actor?.Access is { } access)
+                {
+                    var titles = await context.ResolveHelpTitlesAsync(null, access, culture, ct);
+                    if (titles.Count > 0) description += "\n" + string.Join(" · ", titles);
+                }
+                tools.Add(AIFunctionFactory.CreateDeclaration(tool.Key, description, tool.Schema(culture)));
+            }
+        }
         if (offeredHomeHandoff is { Count: > 0 })
         {
             var live = await authoring.HomeOfferedAsync(ct);
@@ -178,7 +190,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
                 && data.Error.Code != Domain.Tenancy.CompanyErrors.NotFoundCode
                 ? Execution(new AssistantToolRejectionData(data.Error.Code) { Errors = (data.Error as ValidationError)?.Errors })
                 : data.Error;
-        var source = ResolveSource(tool.Capability, arguments);
+        var source = context.ResolveSource(tool.Capability, arguments);
         return Execution(data.Value, source, $"{tool.Capability.Key}@{tool.Capability.Version}");
     }
 
@@ -229,27 +241,6 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         _ => data.SubjectLabels,
     };
 
-    private AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments)
-    {
-        if (actors.Actor?.Access is not { } currentAccess) return null;
-        var screenKey = capability.Screen?.ForAccess(currentAccess);
-        if (string.IsNullOrWhiteSpace(screenKey)) return null;
-        var entry = screens.FindByKey(currentAccess, screenKey);
-        if (entry is null) return null;
-        string? id = null;
-        string? parentId = null;
-        if (entry.Screen.Record is { } spec && arguments.ValueKind == JsonValueKind.Object)
-        {
-            id = ReadArgumentString(arguments, spec.Parameter);
-            if (spec.ParentParameter is { } parentParam)
-                parentId = ReadArgumentString(arguments, parentParam);
-        }
-        return new AssistantStoredSource(entry.Screen.Key, id, parentId);
-    }
-
-    private static string? ReadArgumentString(JsonElement arguments, string name) =>
-        arguments.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
-            ? value.ToString() : null;
     private CultureInfo Culture() => CultureInfo.GetCultureInfo(actors.Actor?.Culture ?? throw new InvalidOperationException("A worker actor is required."));
     private AIFunctionDeclaration Declare(string key, string descriptionKey, JsonElement schema) => AIFunctionFactory.CreateDeclaration(key,
         Resources.AssistantToolTexts.ResourceManager.GetString(descriptionKey, Culture())

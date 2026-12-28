@@ -1,10 +1,14 @@
 # Lecturas y acciones
 
-**Revisado:** 2026-12-27
+**Revisado:** 2026-12-28
 
 Lo que el chat del Inicio puede leer, las propuestas de crear, editar y eliminar que confirma una persona, y la autoría y el audio en el Inicio. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
 ## Lecturas y reportes
+
+- **Ayuda con pasos.** Cada área declara sus temas en `Help/Articles/<área>/index.json`, con títulos, palabras clave y archivos en español e inglés. La descripción de `help_article` incluye los títulos visibles al armar el turno. La búsqueda ignora mayúsculas y acentos y prioriza las coincidencias en la clave, el título y las palabras clave sobre las del texto. Devuelve hasta tres guías y vuelve a comprobar los permisos antes de entregarlas.
+- **Para resolver.** El turno conserva en memoria el área, tipo e identificadores de los pendientes consultados. Antes de continuar, cada fuente vuelve a verificar el acceso a sus filas. Si deja de autorizar alguna, se corta la respuesta.
+- **Respuestas de formularios.** En la búsqueda y en el detalle, `partial` avisa si el Asistente recibió una proyección sin textos, opciones o detalle de filas. Un valor omitido puede estar contestado.
 
 - **Las lecturas** salen del catálogo de capacidades ([Reportes](reportes.md#catálogo-de-capacidades)): cada `ReadSource` de área declara las suyas (con `Exposure`, `Routes`, `Screen` y `Texts`) y devuelve su `CapabilityAssistantProjection` con `partial` y `CapabilitySubject` (`Account` y `Member`); `AssistantToolCatalog` arma una herramienta por lectura con `AssistantCapabilityTool`, y `AssistantToolDataBuilder` queda solo para los accesos rápidos fijos del Inicio. `CapabilityInvoker` autoriza canal, acceso, permisos (incluidos los de empresa) y módulo antes y después de leer, en una transacción de solo lectura. Cada área declara sus pantallas privadas en `<Área>ScreenSource` (`IAssistantScreenSource`), y el build genera `docs/contracts/assistant-screens.json` y `docs/contracts/assistant-capabilities.json`. El módulo aporta `help_article` y las lecturas de uso (`org_assistant_usage`, `platform_assistant_usage`) e interacciones; WhatsApp aporta su fuente de interacciones de personas (`WhatsAppConsumerInteractionSource`).
 - **Un rechazo vuelve como dato:** un error de validación o de algo que no existe, con quien pregunta todavía autorizado, vuelve al modelo como `{code, outcome: "rejected"}`, con `errors` y el motivo de cada argumento si el problema está en uno, y el turno sigue; perder el acceso, el permiso o el turno lo corta.

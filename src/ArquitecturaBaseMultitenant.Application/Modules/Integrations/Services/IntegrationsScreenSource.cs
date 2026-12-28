@@ -19,16 +19,19 @@ internal sealed class IntegrationsScreenSource : IAssistantScreenSource
         {
             Permissions = [Permissions.Integrations.Manage],
             Module = IntegrationsFeature.Key,
+            HelpTopics = ["integrations.list"],
         },
         new("business.integrations.new", Access.Business, "/org/configuracion/integraciones/nueva")
         {
             Permissions = [Permissions.Integrations.Manage],
             Module = IntegrationsFeature.Key,
+            HelpTopics = ["integrations.new"],
         },
         new("business.integrations.detail", Access.Business, "/org/configuracion/integraciones/{id}")
         {
             Permissions = [Permissions.Integrations.Manage],
             Module = IntegrationsFeature.Key,
+            HelpTopics = ["integrations.detail"],
         },
     ];
 }

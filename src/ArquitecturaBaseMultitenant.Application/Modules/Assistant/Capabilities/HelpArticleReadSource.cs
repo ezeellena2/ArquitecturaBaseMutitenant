@@ -44,7 +44,7 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         var profile = await profiles.GetAsync(cancellationToken);
         if (profile.IsFailure) return profile.Error;
         var me = profile.Value;
-        var granted = me.Access == Access.Platform ? me.EffectivePermissions.Platform : me.EffectivePermissions.Organization;
+        var granted = AssistantHelpAvailabilityPolicy.ForHelp(me.Access, me.EffectivePermissions);
         var modules = new List<string>();
         foreach (var key in help.Catalog.Select(article => article.Module).OfType<string>().Distinct(StringComparer.Ordinal))
             if (await availability.IsAvailableAsync(key, cancellationToken)) modules.Add(key);

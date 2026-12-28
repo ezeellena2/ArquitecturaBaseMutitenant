@@ -1,7 +1,9 @@
 # Documentos recibidos
 
-Abrí **Formularios › Documentos recibidos** para ver los archivos que llegaron por WhatsApp y sus lecturas. Filtrá por formulario, persona, fecha, estado o empresa. Podés buscar un monto, un CUIT o el número de una operación.
+Con **Ver respuestas** podés consultar los documentos recibidos. Para corregir o pasar datos al formulario necesitás los permisos de esa tarea.
 
-Abrí un documento para comparar cada campo con el original. Si atendés esa bandeja, podés corregir los datos, pedir una nueva lectura, pasarlo al formulario o descartarlo. Revisá el número que queda al cargarlo. Si ya figura como cargado, abrí la respuesta existente desde el detalle.
+1. En **Gestión de formularios**, abrí **Documentos recibidos**. Filtrá por estado, empresa o fecha y elegí el documento.
+2. Compará **Documento original** con **Lo leído**. Si está sin clasificar, usá **Elegí un formulario**.
+3. Corregí cualquier error antes de tocar **Pasar al formulario**. Si ya figura **Cargado**, abrí la respuesta existente.
 
-Elegí **Volver a abrir** en el menú de un documento descartado que todavía se conserva. Si la propuesta venció, revisá de nuevo lo que falta antes de pasarla a un formulario. Los plazos vigentes están en **Configuración de Formularios › Documentos recibidos**.
+Para volver a abrir un documento descartado que aún se conserva, elegí **Volver a abrir** en su menú. Si la lectura venció, revisá nuevamente los datos.

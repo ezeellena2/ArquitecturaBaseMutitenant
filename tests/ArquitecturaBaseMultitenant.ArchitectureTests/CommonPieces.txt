@@ -43,18 +43,18 @@ reportes | Assistant | no | Su consumo ya viene sumado por mes en su pantalla de
 reportes | Forms | sí | FormSubmissionDatasetSource, FormCatalogDatasetSource
 reportes | Integrations | no | Son pocas credenciales y se ven enteras en su pantalla: lo que cambian se busca en la auditoría
 
-# ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/index.json.
-ayuda | cuenta | sí | identity.signin, personal.account
-ayuda | organizacion | sí | business.settings, business.home
+# ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/<área>/index.json.
+ayuda | cuenta | sí | identity.signin, identity.more, identity.notices, personal.account, business.account, platform.account
+ayuda | organizacion | sí | business.settings, business.home, business.connections
 ayuda | usuarios | sí | business.users, business.roles
-ayuda | empresas | sí | business.companies
+ayuda | empresas | sí | business.companies, business.members
 ayuda | pagina-publica | sí | business.publicpage
 ayuda | personal | sí | personal.organizations
-ayuda | plataforma | sí | platform.organizations, platform.accounts, platform.recoveries, platform.audit, platform.jobs, platform.operators, platform.legal, platform.settings, platform.modules, platform.formTemplates, business.audit
+ayuda | plataforma | sí | platform.organizations, platform.accounts, platform.recoveries, platform.audit, platform.jobs, platform.operators, platform.legal, platform.settings, platform.settings.view, platform.modules, platform.formTemplates, platform.forms, business.audit
 ayuda | WhatsApp | sí | whatsapp.chats, whatsapp.contacts, whatsapp.broadcasts, whatsapp.admin
 ayuda | Assistant | sí | assistant.business, assistant.platform
 ayuda | Forms | sí | forms.library, forms.folders, forms.documents
-ayuda | Integrations | pendiente | Preguntar «¿cómo conecto un programa?» y recibir los pasos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B1
+ayuda | Integrations | sí | integrations.list, integrations.new, integrations.detail
 
 # icono: preguntarle a la IA desde la pantalla que está abierta, sin explicarle cuál es.
 icono | comun | sí | NotificationScreenSource

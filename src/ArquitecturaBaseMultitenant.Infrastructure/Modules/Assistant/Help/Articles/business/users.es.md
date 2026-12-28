@@ -1,5 +1,9 @@
 # Usuarios e invitaciones
 
-Usuarios lista los miembros de esta organización. Los filtros distinguen activos, baja programada, invitados, invitaciones vencidas e inactivos. Reenviar o revocar exige los permisos de la acción. El asistente sólo lee.
+Con **Ver usuarios** podés consultar miembros. Para invitar necesitás **Invitar usuarios**.
 
-Al quitar a alguien de la organización, se borran sus conversaciones privadas de esa organización, incluso las guardadas, y no se pueden recuperar aunque vuelva. Dar de baja el acceso conserva el historial. Quitar a la persona de una sola empresa también lo conserva.
+1. En **Administración**, abrí **Usuarios** y tocá **Invitar usuario**.
+2. Indicá el correo o el teléfono habilitado y elegí los roles de la organización o de la empresa que correspondan.
+3. Tocá **Invitar**. En **Detalle del usuario** revisá la entrega y el vencimiento. Si la invitación está **Vencida**, revisá las opciones de reenvío.
+
+Si no podés invitar, revisá tus permisos. Al quitar a alguien de la organización se borran sus conversaciones privadas allí, incluso las guardadas, y no se pueden recuperar. Dar de baja el acceso o quitar solo una empresa conserva el historial.

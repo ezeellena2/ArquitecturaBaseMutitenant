@@ -1,3 +1,9 @@
 # Chats de WhatsApp
 
-Chats tiene dos bandejas: Clientes e Internos, que es donde caen los empleados que escriben desde su teléfono verificado. Ves cada bandeja si tenés su permiso. Tomar un chat lo asigna a vos; si otra persona lo tomó antes, tu mensaje no sale. Podés pasarlo a un equipo o a una persona y dejar notas, que el cliente nunca ve. Pasadas 24 horas del último mensaje del cliente, solo se le puede escribir con una plantilla aprobada.
+En **WhatsApp** necesitás **Atender clientes** o **Atender internos** para usar la bandeja correspondiente.
+
+1. Abrí **Chats**, elegí **Clientes** o **Internos** y buscá la conversación.
+2. Tocá **Tomar** y verificá que el chat quede asignado a vos.
+3. En **Mensaje**, escribí la respuesta y tocá **Enviar**. Para comunicarte con tu equipo sin escribirle al cliente, elegí **Nota interna**.
+
+Si otra persona lo tomó primero, tu mensaje no sale. Pasadas 24 horas del último mensaje del cliente, solo podés escribirle con una plantilla aprobada.

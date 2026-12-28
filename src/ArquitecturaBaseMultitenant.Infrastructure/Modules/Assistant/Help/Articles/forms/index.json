@@ -1,0 +1,495 @@
+[
+  {
+    "topicKey": "forms.library",
+    "routeKey": "business.forms",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "forms.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Biblioteca de formularios",
+      "en": "Form library"
+    },
+    "files": {
+      "es": "forms/library.es.md",
+      "en": "forms/library.en.md"
+    },
+    "keywords": {
+      "es": [
+        "usar plantilla",
+        "biblioteca",
+        "crear formulario"
+      ],
+      "en": [
+        "use template",
+        "library",
+        "create form"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.folders",
+    "routeKey": "business.forms",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "anyOfPermissions": [
+      "forms.manage",
+      "forms.read",
+      "formrecords.read",
+      "formrecords.create",
+      "formapprovals.decide",
+      "formcatalogs.read",
+      "formcatalogs.manage"
+    ],
+    "module": "forms",
+    "titles": {
+      "es": "Carpetas de formularios y catálogos",
+      "en": "Form and catalog folders"
+    },
+    "files": {
+      "es": "forms/folders.es.md",
+      "en": "forms/folders.en.md"
+    },
+    "keywords": {
+      "es": [
+        "carpetas de catálogos",
+        "subcarpeta",
+        "organizar formularios"
+      ],
+      "en": [
+        "catalog folders",
+        "subfolder",
+        "organize forms"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.documents",
+    "routeKey": "business.forms.documents",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formrecords.read",
+    "module": "forms",
+    "titles": {
+      "es": "Documentos recibidos",
+      "en": "Received documents"
+    },
+    "files": {
+      "es": "forms/documents.es.md",
+      "en": "forms/documents.en.md"
+    },
+    "keywords": {
+      "es": [
+        "documentos recibidos",
+        "volver a abrir",
+        "descartado",
+        "lectura"
+      ],
+      "en": [
+        "received documents",
+        "reopen",
+        "discarded",
+        "extraction"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.records",
+    "routeKey": "business.forms.records",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "anyOfPermissions": [
+      "formrecords.read",
+      "formrecords.create",
+      "formapprovals.decide"
+    ],
+    "module": "forms",
+    "titles": {
+      "es": "Respuestas del formulario",
+      "en": "Form responses"
+    },
+    "files": {
+      "es": "forms/records.es.md",
+      "en": "forms/records.en.md"
+    },
+    "keywords": {
+      "es": [
+        "exportar respuestas",
+        "excel",
+        "filtrar respuestas"
+      ],
+      "en": [
+        "export responses",
+        "excel",
+        "filter responses"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.catalogs",
+    "routeKey": "business.forms.catalogs.detail",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formcatalogs.read",
+    "module": "forms",
+    "titles": {
+      "es": "Consultar un catálogo",
+      "en": "View a catalog"
+    },
+    "files": {
+      "es": "forms/catalogs.es.md",
+      "en": "forms/catalogs.en.md"
+    },
+    "keywords": {
+      "es": [
+        "opciones",
+        "ver usos"
+      ],
+      "en": [
+        "options",
+        "view usage"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.catalogs.new",
+    "routeKey": "business.forms.catalogs.new",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formcatalogs.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Crear un catálogo",
+      "en": "Create a catalog"
+    },
+    "files": {
+      "es": "forms/catalogs-new.es.md",
+      "en": "forms/catalogs-new.en.md"
+    },
+    "keywords": {
+      "es": [
+        "nuevo catálogo",
+        "importar opciones"
+      ],
+      "en": [
+        "new catalog",
+        "import options"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.dashboard",
+    "routeKey": "business.forms.dashboard",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formrecords.read",
+    "module": "forms",
+    "titles": {
+      "es": "Tablero de respuestas",
+      "en": "Responses dashboard"
+    },
+    "files": {
+      "es": "forms/dashboard.es.md",
+      "en": "forms/dashboard.en.md"
+    },
+    "keywords": {
+      "es": [
+        "gráficos",
+        "totales",
+        "tabla"
+      ],
+      "en": [
+        "charts",
+        "totals",
+        "table"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.detail",
+    "routeKey": "business.forms.detail",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "forms.read",
+    "module": "forms",
+    "titles": {
+      "es": "Consultar un formulario",
+      "en": "View a form"
+    },
+    "files": {
+      "es": "forms/detail.es.md",
+      "en": "forms/detail.en.md"
+    },
+    "keywords": {
+      "es": [
+        "preguntas",
+        "canales"
+      ],
+      "en": [
+        "questions",
+        "channels"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.entry",
+    "routeKey": "business.forms.entry",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formrecords.create",
+    "module": "forms",
+    "titles": {
+      "es": "Cargar una respuesta",
+      "en": "Submit a response"
+    },
+    "files": {
+      "es": "forms/entry.es.md",
+      "en": "forms/entry.en.md"
+    },
+    "keywords": {
+      "es": [
+        "responder formulario",
+        "adjuntar archivo"
+      ],
+      "en": [
+        "answer form",
+        "attach file"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.missing",
+    "routeKey": "business.forms.missing",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "forms.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Formularios que faltan",
+      "en": "Missing forms"
+    },
+    "files": {
+      "es": "forms/missing.es.md",
+      "en": "forms/missing.en.md"
+    },
+    "keywords": {
+      "es": [
+        "pedidos",
+        "sin revisar"
+      ],
+      "en": [
+        "requests",
+        "unreviewed"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.new",
+    "routeKey": "business.forms.new",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "forms.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Crear un formulario",
+      "en": "Create a form"
+    },
+    "files": {
+      "es": "forms/new.es.md",
+      "en": "forms/new.en.md"
+    },
+    "keywords": {
+      "es": [
+        "diseñar",
+        "nuevo formulario"
+      ],
+      "en": [
+        "design",
+        "new form"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.pdf",
+    "routeKey": "business.forms.pdf",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formrules.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Diseñar el PDF",
+      "en": "Design a PDF"
+    },
+    "files": {
+      "es": "forms/pdf.es.md",
+      "en": "forms/pdf.en.md"
+    },
+    "keywords": {
+      "es": [
+        "comprobante",
+        "diseño de PDF"
+      ],
+      "en": [
+        "receipt",
+        "PDF layout"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.people",
+    "routeKey": "business.forms.person-data",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formpersondata.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Datos de las personas",
+      "en": "People data"
+    },
+    "files": {
+      "es": "forms/people.es.md",
+      "en": "forms/people.en.md"
+    },
+    "keywords": {
+      "es": [
+        "agregar dato",
+        "opciones por persona"
+      ],
+      "en": [
+        "add field",
+        "options per person"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.response",
+    "routeKey": "business.forms.records.detail",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "module": "forms",
+    "titles": {
+      "es": "Detalle de una respuesta",
+      "en": "Response details"
+    },
+    "files": {
+      "es": "forms/response.es.md",
+      "en": "forms/response.en.md"
+    },
+    "anyOfPermissions": [
+      "formrecords.read",
+      "formrecords.create"
+    ],
+    "keywords": {
+      "es": [
+        "respuesta completa",
+        "fotos y documentos"
+      ],
+      "en": [
+        "full response",
+        "photos and documents"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.rules",
+    "routeKey": "business.forms.rules",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formrules.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Reglas del formulario",
+      "en": "Form rules"
+    },
+    "files": {
+      "es": "forms/rules.es.md",
+      "en": "forms/rules.en.md"
+    },
+    "keywords": {
+      "es": [
+        "aprobación",
+        "avisar",
+        "PDF"
+      ],
+      "en": [
+        "approval",
+        "notify",
+        "PDF"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.settings",
+    "routeKey": "business.forms.settings",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "forms.read",
+    "module": "forms",
+    "titles": {
+      "es": "Configuración de Formularios",
+      "en": "Form settings"
+    },
+    "files": {
+      "es": "forms/settings.es.md",
+      "en": "forms/settings.en.md"
+    },
+    "keywords": {
+      "es": [
+        "límites",
+        "archivos",
+        "documentos"
+      ],
+      "en": [
+        "limits",
+        "files",
+        "documents"
+      ]
+    }
+  },
+  {
+    "topicKey": "forms.suggestions",
+    "routeKey": "business.forms.suggestions",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "formsuggestions.manage",
+    "module": "forms",
+    "titles": {
+      "es": "Sugerencias entre formularios",
+      "en": "Form suggestions"
+    },
+    "files": {
+      "es": "forms/suggestions.es.md",
+      "en": "forms/suggestions.en.md"
+    },
+    "keywords": {
+      "es": [
+        "sugerir otro formulario",
+        "prellenar"
+      ],
+      "en": [
+        "suggest another form",
+        "prefill"
+      ]
+    }
+  }
+]
