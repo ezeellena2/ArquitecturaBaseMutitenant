@@ -217,7 +217,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **En la ficha de un contacto no se puede ordenar por quién atendió.** El módulo no lee identidad: hace falta un puerto del núcleo o guardar el nombre en el chat. `WhatsAppContactReader.cs`.
 - **Un caso puede decir «No se pudo leer el nombre» si hay muchos formularios.** El servidor manda solo su identificador. `AgentCaseFields.tsx`.
 - **Si se perdiera la clave de cifrado, dejarían de entrar los mensajes en lugar de verse vacíos.** Falta `TryUnprotect` en el nombre y el texto ([ADR 0065](decisions/0065-contenido-del-chat-cifrado.md) §6). `WhatsAppOrganizationInboundWriter.cs`.
-- **La (i) del plazo de los chats se abre hacia arriba y tapa el título.** `WhatsAppSettingsPage.tsx`.
 
 **Números, plantillas y difusiones**
 
