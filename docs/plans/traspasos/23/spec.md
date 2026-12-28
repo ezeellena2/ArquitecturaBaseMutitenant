@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-876 y KAN-877. Producto decidido, maquetas por aprobar. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
+**Estado:** pendiente · KAN-876 y KAN-877. Producto decidido y diseño aprobado el 28/12/2026. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
 
 ## Qué leer ✓
 
@@ -21,7 +21,7 @@ En un chat ya iniciado y atendido por el Asistente, una foto o PDF válido sin f
 | T23-Atencion | Adjunto sin destino, espera humana, oferta única y ventana cerrada |
 | T23-Aclaracion | Referencia de P3 para consulta vaga y dato faltante, fuera de estos dos arreglos |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/9229b16673195fa81bafd3a9880046a950345658/docs/design/estudio/T23-Respuestas). Cada ID tiene pareja M-, cuatro marcas y revisión humana pendiente. No sustituye el diseño vigente.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas). La decisión 347 cubre cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud. Verificar el comportamiento real al implementar.
 
 ## Contrato ✓
 
@@ -109,4 +109,4 @@ Primero la regresión, después prueba dirigida y build por tarea. Revisar arqui
 
 ## Requisitos previos
 
-Coordinar catálogo con IA y la recepción con el dueño de planillas. Aprobar la pareja de atención antes de tocar el producto.
+Coordinar catálogo con IA y la recepción con el dueño de planillas.

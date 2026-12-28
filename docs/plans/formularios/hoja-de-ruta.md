@@ -1010,7 +1010,7 @@ Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-ap
 
 ### Traspaso 23
 
-**28/12/2026.** [Orden y alcance](../traspasos/23/plan.md). Las decisiones de producto y el orden están resueltos. Cada tablero nuevo se revisa por separado.
+**28/12/2026.** [Orden y alcance](../traspasos/23/plan.md). Producto, orden y diseño aprobados. Implementación pendiente.
 
 337. **100 · Filtros.** Varias opciones en Respuestas y Documentos recibidos primero. Alcanza una del mismo filtro y deben coincidir todos los filtros. Extender solo donde sirva. Cambia 143.
 338. **101 · Reportes en pantalla.** Esperar un reporte concreto pedido. Usar los mismos datos y permisos del Asistente. Sin plan detallado ni otro motor.
@@ -1022,6 +1022,7 @@ Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-ap
 344. **Orden de trabajo.** Aprobado el orden de siete pasos del [plan](../traspasos/23/plan.md#orden-aprobado) sin mover trabajos en curso.
 345. **Explicaciones seguras.** Por delegación del titular, mostrar la causa conocida y el próximo paso mediante textos propios. Conservar mensaje general ante error desconocido. Si no se conoce el resultado de un envío, indicar que se compruebe antes de repetirlo.
 346. **Borradores.** En Asistente y chats de WhatsApp avisar antes de cambiar de conversación solo cuando haya contenido pendiente de envío. Permitir seguir escribiendo o descartar y cambiar.
+347. **Aprobación visual del traspaso 23 · 28/12/2026.** Ezequiel aprobó los [24 tableros del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas), 12 parejas de escritorio y teléfono en Genérico, Nexobyte, Tower Travel y Del Sud. La aprobación cubre los cambios y estados de esas parejas. Se mantienen las dependencias del [plan](../traspasos/23/plan.md#orden-aprobado) y las pruebas de producto antes del cierre.
 
 La pregunta 107 no requiere decisión. MethodSizeTests ya exige un máximo de 25 caminos en métodos nuevos.
 

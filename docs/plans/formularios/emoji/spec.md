@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-882. Producto decidido, maquetas por aprobar. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
+**Estado:** pendiente · KAN-882. Producto decidido y diseño aprobado el 28/12/2026. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
 
 ## Qué leer ✓
 
@@ -23,7 +23,7 @@ En el segundo tramo mostrarlo en las ofertas, listas y botones del canal en que 
 | T23-Formulario y T23-Catalogo | Elegir, cambiar, quitar, sin permiso y conflicto |
 | T23-Canal | Oferta con emoji y variante sin emoji ante límite del canal |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/9229b16673195fa81bafd3a9880046a950345658/docs/design/estudio/T23-Respuestas). Cada ID tiene pareja M-, cuatro marcas y revisión humana pendiente. No sustituye el diseño vigente.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas). La decisión 347 cubre cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud. Verificar el comportamiento real al implementar.
 
 ## Contrato ✓
 
@@ -110,4 +110,4 @@ Primero la regresión, después prueba dirigida y build por tarea. Revisar arqui
 
 ## Requisitos previos
 
-Turno del coordinador y aprobación de los tableros respectivos. B3 espera medición en simulador y contrato de límites por superficie.
+Turno de migración del coordinador. B3 espera medición en simulador y contrato de límites por superficie.

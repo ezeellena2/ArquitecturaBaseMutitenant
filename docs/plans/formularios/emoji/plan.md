@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-882. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Diseño por aprobar.
+**Estado:** pendiente · KAN-882. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Diseño aprobado el 28/12/2026 (decisión 347).
 
 ## Forma de trabajo
 
@@ -38,7 +38,7 @@ Composición segura del canal tras F1 y B2 en WhatsAppFormCardBuilder.cs y adapt
 
 Editor, quitar, conflicto y etiquetas. Listas de formularios y catálogos y selector. FolderFields.tsx y EmojiField.tsx. Teclado, 409, sin permiso.
 
-**Texto para Front.** Implementá F1 de KAN-882 solo tras aprobación visual y K1. Reutilizá la pareja y piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
+**Texto para Front.** Implementá F1 de KAN-882 tras K1 y la asignación del coordinador. Reutilizá las parejas aprobadas y las piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
 
 ## IA, reportes y MCP
 
@@ -59,7 +59,7 @@ Con el corte de los dos repos, recorrido Playwright de la galería del área en 
 
 ## Relación con otras etapas
 
-**Usa de las anteriores.** Turno del coordinador y aprobación de los tableros respectivos. B3 espera medición en simulador y contrato de límites por superficie.
+**Usa de las anteriores.** Turno de migración del coordinador. B3 espera medición en simulador y contrato de límites por superficie.
 
 **Deja para las siguientes.** Compuesto de etiqueta acotado del canal y editor común con versión.
 
@@ -69,4 +69,4 @@ Sin diferencias registradas.
 
 ## Para decidir
 
-Solo aprobación visual de las parejas de la spec. El orden ya se aprobó.
+Sin decisiones visuales pendientes. El orden y el diseño están aprobados.

@@ -14,7 +14,7 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
-**Aceptación T23 · 28/12/2026.** Continuidad y Pase incluyen la decisión 340. Primero probar ConversationCasePolicy.KeepFallback, tope, falla, aclaración repetida desde otra copia, toma humana y cierre de ventana. Al implementar actualizar docs/features/asistente-whatsapp.md y docs/manual/whatsapp/asistentes.mdx con cuándo pregunta y cuándo pasa a una persona.
+**Aceptación T23 · 28/12/2026.** La pareja [T23-Aclaracion y M-T23-Aclaracion](../../../traspasos/23/plan.md#diseños-aprobados) está aprobada para las cuatro marcas (decisión 347). La orientación y el pase siguen en P3. Continuidad y Pase incluyen la decisión 340. Primero probar ConversationCasePolicy.KeepFallback, tope, falla, aclaración repetida desde otra copia, toma humana y cierre de ventana. Al implementar actualizar docs/features/asistente-whatsapp.md y docs/manual/whatsapp/asistentes.mdx con cuándo pregunta y cuándo pasa a una persona.
 
 Aplicar el [contrato transversal de identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md) en la tarea «Teléfono».
 

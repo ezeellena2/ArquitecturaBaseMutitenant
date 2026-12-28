@@ -8,9 +8,9 @@ _Fecha de origen · 2026-09-27_
 
 [Adopción visual V7B a V7H](modernizacion-visual/README.md) · Código listo e integrado para las funciones que ya existen. [Resultado del cierre](modernizacion-visual/README.md#resultado-del-cierre). Sigue diferido el control en teléfono físico con lector de pantalla, con [lo que espera otra etapa](../backlog.md#rediseño-v7b-a-v7h).
 
-## Traspaso 23 · orden aprobado el 28/12/2026
+## Traspaso 23 · orden y diseño aprobados el 28/12/2026
 
-[Plan y 18 tickets](traspasos/23/plan.md) · [Atención](traspasos/23/spec.md) · [Decisiones 337–346](formularios/hoja-de-ruta.md#traspaso-23). Sin mover las tandas actuales ni los 23 puntos. Diseños pendientes de aprobación.
+[Plan y 18 tickets](traspasos/23/plan.md) · [Atención](traspasos/23/spec.md) · [Decisiones 337–347](formularios/hoja-de-ruta.md#traspaso-23). Sin mover las tandas actuales ni los 23 puntos. Aprobados los 24 tableros en las cuatro marcas, escritorio y teléfono. Implementación pendiente de autorización y reparto.
 
 | Cuándo queda libre el área | Qué sigue, en este orden |
 |---|---|

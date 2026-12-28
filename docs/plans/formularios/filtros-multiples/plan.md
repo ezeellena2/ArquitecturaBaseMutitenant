@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-881. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Diseño por aprobar.
+**Estado:** pendiente · KAN-881. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Diseño aprobado el 28/12/2026 (decisión 347).
 
 ## Forma de trabajo
 
@@ -35,7 +35,7 @@ Ampliar el esquema y el mapeo de state en FormRecordReadSource.cs. Para Document
 
 Reutilizar selección múltiple, chips y retorno. RecordFacetControl.tsx, recordFilters.ts, DocumentsPage.tsx, documentFilters.ts. Picker, RecordsFilterBar.tsx y FilterChip.tsx. Dos cambios rápidos, vacío y retiro.
 
-**Texto para Front.** Implementá F1 de KAN-881 solo tras aprobación visual y K1. Reutilizá la pareja y piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
+**Texto para Front.** Implementá F1 de KAN-881 tras K1 y la asignación del coordinador. Reutilizá las parejas aprobadas y las piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
 
 ## IA, reportes y MCP
 
@@ -56,7 +56,7 @@ Con el corte de los dos repos, recorrido Playwright de la galería del área en 
 
 ## Relación con otras etapas
 
-**Usa de las anteriores.** Resolver o descartar con prueba KAN-879. Aprobar ambas parejas y coordinar B2 con IA.
+**Usa de las anteriores.** Resolver o descartar con prueba KAN-879. Coordinar B2 con IA.
 
 **Deja para las siguientes.** Selección común reutilizable solo en listados que justifiquen varias opciones.
 
@@ -66,4 +66,4 @@ Sin diferencias registradas.
 
 ## Para decidir
 
-Solo aprobación visual de las parejas de la spec. El orden ya se aprobó.
+Sin decisiones visuales pendientes. El orden y el diseño están aprobados.

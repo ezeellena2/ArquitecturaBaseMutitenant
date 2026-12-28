@@ -2,11 +2,25 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · Orden aprobado el 28/12. Las propuestas del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/9229b16673195fa81bafd3a9880046a950345658/docs/design/estudio/T23-Respuestas) esperan aprobación individual. No habilita programación.
+**Estado:** pendiente · Orden y diseño aprobados el 28/12/2026. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas) son la referencia visual para las cuatro marcas en escritorio y teléfono según la decisión 347. La programación espera autorización y reparto.
 
 ## Qué leer
 
-[Decisiones 337–346](../../formularios/hoja-de-ruta.md#traspaso-23) y [ruta general](../../plan-de-desarrollo.md). [Origen](https://github.com/ezeellena2/ArquitecturaBase/blob/9ec96b24e/docs/plans/2026-12-28-traspaso-multitenant.md). Evaluación estática de [back](https://github.com/ezeellena2/ArquitecturaBase/compare/5407226e8...c3ca5d66c) y [front](https://github.com/ezeellena2/ArquitecturaBaseFront/compare/8e59b0d7...afc439c5) contra fc6931873 y 09a981ea4. Se conservan 317–324 y los dueños actuales.
+[Decisiones 337–347](../../formularios/hoja-de-ruta.md#traspaso-23) y [ruta general](../../plan-de-desarrollo.md). [Origen](https://github.com/ezeellena2/ArquitecturaBase/blob/9ec96b24e/docs/plans/2026-12-28-traspaso-multitenant.md). Evaluación estática de [back](https://github.com/ezeellena2/ArquitecturaBase/compare/5407226e8...c3ca5d66c) y [front](https://github.com/ezeellena2/ArquitecturaBaseFront/compare/8e59b0d7...afc439c5) contra fc6931873 y 09a981ea4. Se conservan 317–324 y los dueños actuales.
+
+## Diseños aprobados
+
+Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los accesos, estados y componentes de cada recorrido.
+
+| Trabajo existente | Parejas aprobadas |
+|---|---|
+| KAN-876, 877 y 880 · atención | T23-Atencion |
+| KAN-878 · ingreso | T23-Codigo |
+| KAN-881 · filtros | T23-Respuestas y T23-Documentos |
+| KAN-883 y 884 · errores y borradores | T23-Servicio, T23-Asistente y T23-Borrador |
+| KAN-887 · roles | T23-Roles |
+| KAN-882 · emoji | T23-Formulario, T23-Catalogo y T23-Canal |
+| [P3](../../inteligencia-artificial/etapas/ia-p3-atencion/spec.md) · orientación y pase | T23-Aclaracion |
 
 ## Orden aprobado
 
