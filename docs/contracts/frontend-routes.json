@@ -122,6 +122,12 @@
     ]
   },
   {
+    "path": "/org/configuracion/integraciones/conectar",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
     "path": "/org/configuracion/integraciones/nueva",
     "accesses": [
       "business"

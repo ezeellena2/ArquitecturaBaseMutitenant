@@ -49,4 +49,7 @@
   <data name="Screen.business.integrations.detail.Name" xml:space="preserve"><value>Integration</value></data>
   <data name="Screen.business.integrations.detail.Ask.1" xml:space="preserve"><value>How do I rotate the secret without breaking access?</value></data>
   <data name="Screen.business.integrations.detail.Ask.2" xml:space="preserve"><value>What happens if I suspend or revoke this credential?</value></data>
+  <data name="Screen.business.integrations.connect.Name" xml:space="preserve"><value>Connect via MCP</value></data>
+  <data name="Screen.business.integrations.connect.Ask.1" xml:space="preserve"><value>How can I check the connection?</value></data>
+  <data name="Screen.business.integrations.connect.Ask.2" xml:space="preserve"><value>When should I use separate credentials?</value></data>
 </root>

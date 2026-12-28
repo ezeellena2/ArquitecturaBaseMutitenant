@@ -12,6 +12,8 @@ Trabajá en copias descartables de los dos `HEAD` dentro de `.local/`, con una b
 
 ## Permisos y referencias externas
 
+Al retirar las guías de Integraciones, quitá únicamente la prueba `Connecting_a_client_is_explained_only_to_the_person_managing_integrations` de `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/HelpArticleCatalogTests.cs`. Las demás pruebas siguen cubriendo la ayuda de los módulos instalados.
+
 En `Domain/Authorization/Permissions.cs`, sacá `Integrations`, su entrada en `OrganizationScoped` y `IntegrationEffective`. En `Domain/Authorization/PlatformPermissions.cs`, sacá `Integrations`, sus entradas en `All`, `Includes` y `RequiringRecentProof`, y retirales las claves `Area.integrations`, `Area.platformIntegrations`, `Permission.*` y `PermissionDescription.*` a ambos `Permissions*.resx`. En `DropIntegrations` quitá el permiso `integrations.manage` de los roles bajo el alcance RLS de cada organización, preservando los demás códigos, las asignaciones y la generación `t:<organización>:roles`. Retirá de los operadores los códigos `platform.integrations.read` y `platform.integrations.manage`, incluyendo los otorgados por `PlatformOperatorIntegrationPermissions`, que conserva su auditoría histórica.
 
 | Qué queda afuera | Qué hacés |

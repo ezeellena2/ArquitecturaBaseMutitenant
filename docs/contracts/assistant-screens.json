@@ -891,6 +891,34 @@
       }
     },
     {
+      "key": "business.integrations.connect",
+      "access": "business",
+      "route": "/org/configuracion/integraciones/conectar",
+      "module": "integrations",
+      "permissions": [
+        "integrations.manage"
+      ],
+      "helpTopics": [
+        "integrations.connect"
+      ],
+      "texts": {
+        "es": {
+          "name": "Conectar por MCP",
+          "asks": [
+            "\u00BFC\u00F3mo compruebo la conexi\u00F3n?",
+            "\u00BFCu\u00E1ndo conviene separar las credenciales?"
+          ]
+        },
+        "en": {
+          "name": "Connect via MCP",
+          "asks": [
+            "How can I check the connection?",
+            "When should I use separate credentials?"
+          ]
+        }
+      }
+    },
+    {
       "key": "business.integrations.detail",
       "access": "business",
       "route": "/org/configuracion/integraciones/{id}",

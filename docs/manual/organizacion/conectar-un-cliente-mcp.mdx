@@ -23,6 +23,8 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
 ## Conectalo
 
+Desde **Configuración → Integraciones**, tocá **Conectar por MCP**. También podés entrar desde la ficha de una credencial. Elegí el programa y tocá **Copiar configuración**. El ejemplo lleva la dirección del servidor y deja pendiente el secreto. Completalo únicamente en tu cliente.
+
 <Tabs>
   <Tab title="Claude (app o navegador)">
     1. En Pro o Max, andá a **Customize → Connectors**, tocá **+ Add** y elegí **Add custom connector**. En Team y Enterprise lo agrega un Owner desde **Organization settings → Connectors**.
@@ -123,6 +125,8 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
 ## Comprobá que anda
 
+Al crear o rotar una credencial, tocá **Probar la conexión** mientras el secreto esté a la vista. Vas a ver cuántas herramientas consultan y cuántas guardan cambios. Si ya cerraste esa pantalla, hacé una consulta desde tu cliente y tocá **Volver a mirar** en **Conectar por MCP** para revisar el último uso.
+
 <Steps>
   <Step title="Pedí la lista de herramientas">
     Preguntale: «¿Qué herramientas tenés de mi organización?». En Claude Code, además, `/mcp` muestra el servidor y sus herramientas. Tiene que nombrar las que permiten los roles de la integración.
@@ -202,6 +206,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Un cambio da conflicto | Alguien cambió lo mismo antes: la versión que mandó el agente ya no es la vigente. | Que el agente vuelva a leer el dato y repita el cambio con la versión nueva. |
 
 ## Para probar
+
+Desde la ficha, abrí **Conectar por MCP** y comprobá que la credencial quede seleccionada. Abrí el Asistente de esa pantalla y preguntá cómo probar la conexión. Verificá que la guía explique las dos opciones sin pedirte el secreto.
 
 Compará una consulta de respuestas, la creación de una carpeta y su eliminación. Solo la primera se anuncia como lectura y solo la última como eliminación. Verificá que la configuración copiada para Codex incluya la dirección y el nombre de la variable, sin el secreto.
 

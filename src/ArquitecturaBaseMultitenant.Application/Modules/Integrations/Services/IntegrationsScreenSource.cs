@@ -27,6 +27,12 @@ internal sealed class IntegrationsScreenSource : IAssistantScreenSource
             Module = IntegrationsFeature.Key,
             HelpTopics = ["integrations.new"],
         },
+        new("business.integrations.connect", Access.Business, "/org/configuracion/integraciones/conectar")
+        {
+            Permissions = [Permissions.Integrations.Manage],
+            Module = IntegrationsFeature.Key,
+            HelpTopics = ["integrations.connect"],
+        },
         new("business.integrations.detail", Access.Business, "/org/configuracion/integraciones/{id}")
         {
             Permissions = [Permissions.Integrations.Manage],

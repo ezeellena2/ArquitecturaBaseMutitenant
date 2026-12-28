@@ -16,6 +16,21 @@ public sealed class HelpArticleCatalogTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Connecting_a_client_is_explained_only_to_the_person_managing_integrations()
+    {
+        using var provider = Provider();
+        var reader = provider.GetRequiredService<IHelpArticleReader>();
+        var topic = reader.Catalog.Single(row => row.TopicKey == "integrations.connect");
+        var context = new HelpArticleContext(Access.Business, "es", ["business.integrations.connect"],
+            [Permissions.Integrations.Manage], ["integrations"]);
+        var request = new HelpArticleRequest(topic.TopicKey, null);
+        var document = Assert.Single(await reader.SearchAsync(request, context, Ct));
+        Assert.Contains("Probar la conexión", document.Text, StringComparison.Ordinal);
+        Assert.Empty(await reader.SearchAsync(request, context with { Permissions = [] }, Ct));
+        Assert.False(topic.ForIntegrations);
+    }
+
+    [Fact]
     public void Integration_help_requires_explicit_publication_and_one_complete_company_grant()
     {
         using var provider = Provider();
