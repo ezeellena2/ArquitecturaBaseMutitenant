@@ -169,12 +169,16 @@
   <data name="Job.assistant.retention.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
   <data name="Job.assistant.retention.Unit" xml:space="preserve"><value>conversations</value></data>
   <data name="Job.assistant.retention.UnitOne" xml:space="preserve"><value>conversation</value></data>
+  <data name="Job.assistant.retention.Result" xml:space="preserve"><value>Deleted {0} {1}.</value></data>
+  <data name="Job.assistant.retention.Zero" xml:space="preserve"><value>No conversations were deleted.</value></data>
   <data name="Job.assistant.snapshot-retention.Name" xml:space="preserve"><value>Assistant copy cleanup</value></data>
   <data name="Job.assistant.snapshot-retention.Purpose" xml:space="preserve"><value>Clears working copies older than a day.</value></data>
   <data name="Job.assistant.snapshot-retention.Meanwhile" xml:space="preserve"><value>Nobody notices.</value></data>
   <data name="Job.assistant.snapshot-retention.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
   <data name="Job.assistant.snapshot-retention.Unit" xml:space="preserve"><value>copies</value></data>
   <data name="Job.assistant.snapshot-retention.UnitOne" xml:space="preserve"><value>copy</value></data>
+  <data name="Job.assistant.snapshot-retention.Result" xml:space="preserve"><value>Cleared {0} {1}.</value></data>
+  <data name="Job.assistant.snapshot-retention.Zero" xml:space="preserve"><value>No copies were cleared.</value></data>
   <data name="Screen.business.assistant.settings.Name" xml:space="preserve"><value>Assistant settings</value></data>
   <data name="Screen.business.assistant.settings.Ask.1" xml:space="preserve"><value>How do I set up our own AI key?</value></data>
   <data name="Screen.business.assistant.settings.Ask.2" xml:space="preserve"><value>What happens when the monthly budget is reached?</value></data>

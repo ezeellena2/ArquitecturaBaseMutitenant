@@ -66,12 +66,17 @@ internal sealed class WorkSummaryBuilder(IStuckWorkReader reader, IEnumerable<IW
         var priority = WorkStatePolicy.Priority(state, sinceUtc, window.NowUtc, function.Noticed);
         var unit = items == 1 ? "UnitOne" : "Unit";
         var queueOnly = backlog is { Items: 0 } && items > 0;
-        var healthy = state == WorkState.UpToDate;
+        string Advice(string field) => state switch
+        {
+            WorkState.UpToDate => Common(field),
+            WorkState.Retrying when priority is null => Common($"Retrying{field}"),
+            _ => Text(field)
+        };
         var response = new WorkFunctionResponse(function.Key, Text("Name"), Text("Includes"), Text("Measurement"),
             state, priority.HasValue, function.Noticed, sinceUtc, StuckWorkPolicy.Cap(items),
             queueOnly ? Common(unit) : Text(unit), items > window.Limit,
             StuckWorkPolicy.Known(organizations), StuckWorkPolicy.Known(people),
-            healthy ? Common("Meanwhile") : Text("Meanwhile"), healthy ? Common("NextStep") : Text("NextStep"), groups, entry.Jobs,
+            Advice("Meanwhile"), Advice("NextStep"), groups, entry.Jobs,
             people > window.Limit, organizations > window.Limit);
         return (priority, response);
     }

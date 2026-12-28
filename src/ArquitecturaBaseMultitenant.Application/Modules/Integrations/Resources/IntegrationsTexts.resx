@@ -36,6 +36,10 @@
   <data name="Job.integrations.feedback-retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.integrations.feedback-retention.Unit" xml:space="preserve"><value>comentarios</value></data>
   <data name="Job.integrations.feedback-retention.UnitOne" xml:space="preserve"><value>comentario</value></data>
+  <data name="Job.integrations.feedback-retention.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.integrations.feedback-retention.Zero" xml:space="preserve"><value>No encontró nada para borrar.</value></data>
+  <data name="Job.integrations.feedback-retention.FailedOne" xml:space="preserve"><value>Falló en 1 organización.</value></data>
+  <data name="Job.integrations.feedback-retention.Failed" xml:space="preserve"><value>Falló en {0} organizaciones.</value></data>
   <data name="Screen.business.integrations.Name" xml:space="preserve"><value>Integraciones</value></data>
   <data name="Screen.business.integrations.Ask.1" xml:space="preserve"><value>¿Cómo creo una integración para conectar por MCP?</value></data>
   <data name="Screen.business.integrations.Ask.2" xml:space="preserve"><value>¿Qué permisos hereda una credencial de integración?</value></data>

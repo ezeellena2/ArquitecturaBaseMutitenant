@@ -971,18 +971,33 @@
   <data name="Job.whatsapp.flow-session-cleanup.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
   <data name="Job.whatsapp.flow-session-cleanup.Unit" xml:space="preserve"><value>sessions</value></data>
   <data name="Job.whatsapp.flow-session-cleanup.UnitOne" xml:space="preserve"><value>session</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Result" xml:space="preserve"><value>Cleared {0} {1}.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Zero" xml:space="preserve"><value>No sessions were cleared.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.FailedOne" xml:space="preserve"><value>Failed in 1 organization.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Failed" xml:space="preserve"><value>Failed in {0} organizations.</value></data>
   <data name="Job.whatsapp.template-sync.Name" xml:space="preserve"><value>WhatsApp template review</value></data>
   <data name="Job.whatsapp.template-sync.Purpose" xml:space="preserve"><value>Compares our templates with the ones at Meta.</value></data>
   <data name="Job.whatsapp.template-sync.Meanwhile" xml:space="preserve"><value>Templates may still show the status they had before Meta changed them.</value></data>
   <data name="Job.whatsapp.template-sync.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
   <data name="Job.whatsapp.template-sync.Unit" xml:space="preserve"><value>accounts</value></data>
   <data name="Job.whatsapp.template-sync.UnitOne" xml:space="preserve"><value>account</value></data>
+  <data name="Job.whatsapp.template-sync.Result" xml:space="preserve"><value>Reviewed {0} {1}.</value></data>
+  <data name="Job.whatsapp.template-sync.Zero" xml:space="preserve"><value>No accounts were reviewed.</value></data>
+  <data name="Job.whatsapp.template-sync.FailedOne" xml:space="preserve"><value>Failed in 1 account.</value></data>
+  <data name="Job.whatsapp.template-sync.Failed" xml:space="preserve"><value>Failed in {0} accounts.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOver" xml:space="preserve"><value>Queued {0} {1}.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverZero" xml:space="preserve"><value>There were no accounts to queue.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverNone" xml:space="preserve"><value>No accounts were queued.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverFailedOne" xml:space="preserve"><value>Could not queue 1 account.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverFailed" xml:space="preserve"><value>Could not queue {0} accounts.</value></data>
   <data name="Job.whatsapp.message-retention.Name" xml:space="preserve"><value>WhatsApp message cleanup</value></data>
   <data name="Job.whatsapp.message-retention.Purpose" xml:space="preserve"><value>Deletes chats past each organization’s retention period.</value></data>
   <data name="Job.whatsapp.message-retention.Meanwhile" xml:space="preserve"><value>Messages stay in storage longer than expected.</value></data>
   <data name="Job.whatsapp.message-retention.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
   <data name="Job.whatsapp.message-retention.Unit" xml:space="preserve"><value>messages</value></data>
   <data name="Job.whatsapp.message-retention.UnitOne" xml:space="preserve"><value>message</value></data>
+  <data name="Job.whatsapp.message-retention.Result" xml:space="preserve"><value>Deleted {0} {1}.</value></data>
+  <data name="Job.whatsapp.message-retention.Zero" xml:space="preserve"><value>No messages were deleted.</value></data>
   <data name="Screen.personal.whatsapp.messages.Name" xml:space="preserve"><value>Messages</value></data>
   <data name="Screen.personal.whatsapp.messages.Ask.1" xml:space="preserve"><value>How do I link my WhatsApp number to my account?</value></data>
   <data name="Screen.personal.whatsapp.messages.Ask.2" xml:space="preserve"><value>Which organizations can message me here?</value></data>

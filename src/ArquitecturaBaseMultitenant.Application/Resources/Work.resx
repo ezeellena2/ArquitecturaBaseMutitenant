@@ -10,7 +10,7 @@
   <data name="WorkFunction.deliveries.NextStep" xml:space="preserve"><value>Avisale ya a quien mantiene el servicio para que revise la conexión y las credenciales del correo.</value></data>
   <data name="WorkFunction.deliveries.Unit" xml:space="preserve"><value>envíos</value></data>
   <data name="WorkFunction.deliveries.UnitOne" xml:space="preserve"><value>envío</value></data>
-  <data name="WorkFunction.deliveries.Measurement" xml:space="preserve"><value>Revisamos la cola, los envíos que esperan hace más de diez minutos y los que vencieron sin salir en las últimas 24 horas.</value></data>
+  <data name="WorkFunction.deliveries.Measurement" xml:space="preserve"><value>Revisamos la cola, los envíos que esperan hace más de diez minutos y los que vencieron o se cerraron por una falla del servicio en las últimas 24 horas.</value></data>
   <data name="WorkFunction.accounts.Name" xml:space="preserve"><value>Cuentas y bajas</value></data>
   <data name="WorkFunction.accounts.Includes" xml:space="preserve"><value>Recuperar el acceso y borrar una cuenta</value></data>
   <data name="WorkFunction.accounts.Meanwhile" xml:space="preserve"><value>La recuperación del acceso o el borrado de la cuenta puede demorar.</value></data>
@@ -59,56 +59,85 @@
   <data name="Job.messaging.outbox-retention.NotEditableReason" xml:space="preserve"><value>El plazo de conservación es fijo.</value></data>
   <data name="Job.messaging.outbox-retention.Unit" xml:space="preserve"><value>envíos</value></data>
   <data name="Job.messaging.outbox-retention.UnitOne" xml:space="preserve"><value>envío</value></data>
+  <data name="Job.messaging.outbox-retention.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.messaging.outbox-retention.Zero" xml:space="preserve"><value>No borró ningún envío.</value></data>
   <data name="Job.identity.retention.Name" xml:space="preserve"><value>Limpieza de códigos y sesiones</value></data>
   <data name="Job.identity.retention.Purpose" xml:space="preserve"><value>Borra códigos, ingresos y sesiones vencidos. El plazo se elige en Configuración.</value></data>
   <data name="Job.identity.retention.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Un código vencido no sirve igual.</value></data>
   <data name="Job.identity.retention.NotEditableReason" xml:space="preserve"><value>Protege los datos de ingreso de las personas.</value></data>
   <data name="Job.identity.retention.Unit" xml:space="preserve"><value>registros</value></data>
   <data name="Job.identity.retention.UnitOne" xml:space="preserve"><value>registro</value></data>
+  <data name="Job.identity.retention.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.identity.retention.Zero" xml:space="preserve"><value>No borró ningún registro.</value></data>
   <data name="Job.invitations.retention.Name" xml:space="preserve"><value>Limpieza de invitaciones</value></data>
   <data name="Job.invitations.retention.Purpose" xml:space="preserve"><value>Borra las invitaciones cerradas o vencidas que pasaron el plazo de Configuración.</value></data>
   <data name="Job.invitations.retention.Meanwhile" xml:space="preserve"><value>Quien nunca aceptó sigue figurando en Usuarios.</value></data>
   <data name="Job.invitations.retention.NotEditableReason" xml:space="preserve"><value>Primero tiene que quedar registrado el vencimiento.</value></data>
   <data name="Job.invitations.retention.Unit" xml:space="preserve"><value>invitaciones</value></data>
   <data name="Job.invitations.retention.UnitOne" xml:space="preserve"><value>invitación</value></data>
+  <data name="Job.invitations.retention.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.invitations.retention.Zero" xml:space="preserve"><value>No borró ninguna invitación.</value></data>
+  <data name="Job.invitations.retention.FailedOne" xml:space="preserve"><value>Falló en 1 organización.</value></data>
+  <data name="Job.invitations.retention.Failed" xml:space="preserve"><value>Falló en {0} organizaciones.</value></data>
   <data name="Job.notifications.read-cleanup.Name" xml:space="preserve"><value>Limpieza de avisos leídos</value></data>
   <data name="Job.notifications.read-cleanup.Purpose" xml:space="preserve"><value>Olvida qué avisos se abrieron hace más de 90 días.</value></data>
   <data name="Job.notifications.read-cleanup.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Un aviso muy viejo puede volver a verse sin leer después de la limpieza.</value></data>
   <data name="Job.notifications.read-cleanup.NotEditableReason" xml:space="preserve"><value>El plazo de conservación es fijo.</value></data>
   <data name="Job.notifications.read-cleanup.Unit" xml:space="preserve"><value>marcas</value></data>
   <data name="Job.notifications.read-cleanup.UnitOne" xml:space="preserve"><value>marca</value></data>
+  <data name="Job.notifications.read-cleanup.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.notifications.read-cleanup.Zero" xml:space="preserve"><value>No borró ninguna marca de lectura.</value></data>
   <data name="Job.rate-limit.counter-cleanup.Name" xml:space="preserve"><value>Limpieza de límites de uso</value></data>
   <data name="Job.rate-limit.counter-cleanup.Purpose" xml:space="preserve"><value>Borra los contadores que ya no cuentan.</value></data>
   <data name="Job.rate-limit.counter-cleanup.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Los límites siguen andando.</value></data>
   <data name="Job.rate-limit.counter-cleanup.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.rate-limit.counter-cleanup.Unit" xml:space="preserve"><value>contadores</value></data>
   <data name="Job.rate-limit.counter-cleanup.UnitOne" xml:space="preserve"><value>contador</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Zero" xml:space="preserve"><value>No borró ningún contador.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.FailedOne" xml:space="preserve"><value>Falló en 1 organización.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Failed" xml:space="preserve"><value>Falló en {0} organizaciones.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.OtherResult" xml:space="preserve"><value>En las demás borró {0} {1}.</value></data>
   <data name="Job.idempotency.cleanup.Name" xml:space="preserve"><value>Limpieza de respuestas guardadas</value></data>
   <data name="Job.idempotency.cleanup.Purpose" xml:space="preserve"><value>Borra las respuestas que se guardan un día para no hacer dos veces el mismo pedido.</value></data>
   <data name="Job.idempotency.cleanup.Meanwhile" xml:space="preserve"><value>Nadie lo nota, pero quedan textos de chats sin cifrar.</value></data>
   <data name="Job.idempotency.cleanup.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.idempotency.cleanup.Unit" xml:space="preserve"><value>respuestas</value></data>
   <data name="Job.idempotency.cleanup.UnitOne" xml:space="preserve"><value>respuesta</value></data>
+  <data name="Job.idempotency.cleanup.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.idempotency.cleanup.Zero" xml:space="preserve"><value>No borró ninguna respuesta.</value></data>
   <data name="Job.files.safety-net.Name" xml:space="preserve"><value>Limpieza de cargas sin confirmar</value></data>
   <data name="Job.files.safety-net.Purpose" xml:space="preserve"><value>Borra los archivos que alguien empezó a subir y no terminó.</value></data>
   <data name="Job.files.safety-net.Meanwhile" xml:space="preserve"><value>Nadie lo nota. Ocupan lugar.</value></data>
   <data name="Job.files.safety-net.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.files.safety-net.Unit" xml:space="preserve"><value>archivos</value></data>
   <data name="Job.files.safety-net.UnitOne" xml:space="preserve"><value>archivo</value></data>
-  <data name="Jobs.Reason.AlreadyRunning" xml:space="preserve"><value>La corrida anterior todavía estaba en curso.</value></data>
+  <data name="Job.files.safety-net.Result" xml:space="preserve"><value>Revisó {0} {1}.</value></data>
+  <data name="Job.files.safety-net.Zero" xml:space="preserve"><value>No encontró nada para borrar.</value></data>
+  <data name="Jobs.Reason.AlreadyRunning" xml:space="preserve"><value>La ejecución anterior todavía estaba en curso.</value></data>
   <data name="Jobs.Reason.ScopesFailed" xml:space="preserve"><value>No se pudo completar una parte del trabajo.</value></data>
-  <data name="Jobs.Reason.TimeBudgetExhausted" xml:space="preserve"><value>Se terminó el tiempo de esta corrida y quedó trabajo pendiente.</value></data>
-  <data name="Jobs.Reason.Interrupted" xml:space="preserve"><value>La corrida se cortó antes de terminar.</value></data>
-  <data name="Jobs.Reason.ExecutionFailed" xml:space="preserve"><value>La corrida terminó con un error.</value></data>
-  <data name="Jobs.Reason.NotStarted" xml:space="preserve"><value>El trabajo no empezó a la hora prevista.</value></data>
+  <data name="Jobs.Reason.TimeBudgetExhausted" xml:space="preserve"><value>Se terminó el tiempo de esta ejecución y quedó trabajo pendiente.</value></data>
+  <data name="Jobs.Reason.Interrupted" xml:space="preserve"><value>La ejecución se cortó antes de terminar.</value></data>
+  <data name="Jobs.Reason.ExecutionFailed" xml:space="preserve"><value>La ejecución terminó con un error.</value></data>
+  <data name="Jobs.Reason.NotStarted" xml:space="preserve"><value>Tenía que correr a las {0} y no corrió.</value></data>
+  <data name="Jobs.Reason.NotScheduled" xml:space="preserve"><value>El trabajo no tiene un próximo turno.</value></data>
+  <data name="Jobs.Reason.UnrecordedEnd" xml:space="preserve"><value>La ejecución empezó, pero no se registró cómo terminó.</value></data>
+  <data name="Jobs.Reason.Retained" xml:space="preserve"><value>Todavía no se podían borrar algunos registros.</value></data>
+  <data name="Jobs.NextStep.NotScheduled" xml:space="preserve"><value>Avisale a quien mantiene el servicio para que revise el horario del trabajo.</value></data>
+  <data name="Jobs.Result.MoreThan" xml:space="preserve"><value>más de {0}</value></data>
+  <data name="Jobs.Result.FailedOne" xml:space="preserve"><value>Hubo 1 falla.</value></data>
+  <data name="Jobs.Result.Failed" xml:space="preserve"><value>Hubo {0} fallas.</value></data>
+  <data name="Jobs.Result.Pending" xml:space="preserve"><value>Quedó trabajo pendiente.</value></data>
   <data name="Jobs.NextStep.Partial" xml:space="preserve"><value>Nada por ahora. A la próxima vuelve a probar. Si mañana sigue igual, avisale a quien mantiene el servicio.</value></data>
   <data name="Jobs.NextStep.Late" xml:space="preserve"><value>Avisale a quien mantiene el servicio para que revise por qué no arrancó el trabajo.</value></data>
-  <data name="Jobs.NextStep.NoData" xml:space="preserve"><value>Revisá de nuevo después de la próxima corrida.</value></data>
+  <data name="Jobs.NextStep.NoData" xml:space="preserve"><value>Revisá de nuevo después de la próxima ejecución.</value></data>
   <data name="Jobs.NextStep.Keys" xml:space="preserve"><value>Avisale a quien mantiene el servicio para que revise las claves de esta copia.</value></data>
-  <data name="Jobs.NextStep.Review" xml:space="preserve"><value>Pasale el número de corrida a quien mantiene el servicio para que la revise.</value></data>
+  <data name="Jobs.NextStep.Review" xml:space="preserve"><value>Pasale el número de ejecución a quien mantiene el servicio para que la revise.</value></data>
   <data name="Jobs.NextStep.None" xml:space="preserve"><value>No tenés que hacer nada.</value></data>
   <data name="StuckWork.UnitOne" xml:space="preserve"><value>pedido</value></data>
   <data name="StuckWork.Unit" xml:space="preserve"><value>pedidos</value></data>
   <data name="StuckWork.Meanwhile" xml:space="preserve"><value>No encontramos demoras en lo que revisamos.</value></data>
+  <data name="StuckWork.RetryingMeanwhile" xml:space="preserve"><value>El sistema está esperando el próximo intento.</value></data>
+  <data name="StuckWork.RetryingNextStep" xml:space="preserve"><value>Nada. Se vuelve a intentar solo.</value></data>
   <data name="StuckWork.NextStep" xml:space="preserve"><value>Por ahora no tenés que hacer nada.</value></data>
 </root>

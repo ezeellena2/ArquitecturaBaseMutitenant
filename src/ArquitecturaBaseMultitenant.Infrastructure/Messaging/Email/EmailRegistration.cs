@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -36,6 +37,8 @@ internal static class EmailRegistration
                 ? ActivatorUtilities.CreateInstance<SmtpEmailTransport>(provider)
                 : ActivatorUtilities.CreateInstance<PickupDirectoryEmailTransport>(provider));
         services.AddScoped<IChannelSender, EmailChannelSender>();
+        services.AddSingleton(new ChannelServiceFailures(OutboxChannel.Email,
+            [EmailChannelSender.NotSentCode, EmailChannelSender.CredentialsRejectedCode]));
         services.AddSingleton<EmailHealth>();
         services.AddHealthChecks().AddCheck<EmailHealthCheck>(EmailHealthCheck.Name);
         services.AddSingleton<IEmailBrandingDefaults, EmailBrandingDefaults>();

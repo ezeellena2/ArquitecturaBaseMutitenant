@@ -174,7 +174,7 @@
   <data name="Screen.platform.jobs.stuck.Ask.3" xml:space="preserve"><value>Will it recover on its own?</value></data>
   <data name="Screen.platform.jobs.technical.Name" xml:space="preserve"><value>Technical details</value></data>
   <data name="Screen.platform.jobs.technical.Ask.1" xml:space="preserve"><value>Are there any queues without a listener?</value></data>
-  <data name="Read.platform_jobs@1.Description" xml:space="preserve"><value>Schedules, last run and failures in 30 days.</value></data>
+  <data name="Read.platform_jobs@1.Description" xml:space="preserve"><value>Schedules, status and failures in 30 days.</value></data>
   <data name="Read.platform_jobs@1.Subject" xml:space="preserve"><value>jobs</value></data>
   <data name="Read.platform_jobs@1.Example" xml:space="preserve"><value>Did everything go well last night?</value></data>
   <data name="Read.platform_job@1.Description" xml:space="preserve"><value>Details and last ten runs by jobId.</value></data>

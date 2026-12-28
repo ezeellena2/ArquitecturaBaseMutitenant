@@ -250130,6 +250130,12 @@
           },
           "failedScopesLimitReached": {
             "type": "boolean"
+          },
+          "resultText": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "Una ejecución sin datos de cuentas ni de organizaciones. El motivo se traduce antes de entregarlo."
@@ -258757,6 +258763,16 @@
                 "$ref": "#/components/schemas/WorkFunctionResponse"
               }
             ]
+          },
+          "partialLast30Days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reasonText": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "La ficha conserva los campos de la lista y solo enlaza la función si tiene cola."
@@ -258843,6 +258859,16 @@
             "type": "boolean"
           },
           "notEditableReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partialLast30Days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reasonText": {
             "type": [
               "null",
               "string"
@@ -258937,6 +258963,12 @@
           },
           "failedScopesLimitReached": {
             "type": "boolean"
+          },
+          "resultText": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

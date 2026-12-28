@@ -62,7 +62,12 @@ internal static class WorkStatePolicy
     };
 
     public static bool IsLate(ScheduledJobCalendarRow job, DateTime nowUtc) =>
-        job.NextRunAtUtc < nowUtc - Late || job.WaitingSinceUtc <= nowUtc - Late;
+        job.NextRunAtUtc is null || MissedStartUtc(job, nowUtc).HasValue;
+
+    // El calendario puede haber avanzado al próximo turno mientras el anterior todavía espera.
+    public static DateTime? MissedStartUtc(ScheduledJobCalendarRow job, DateTime nowUtc) =>
+        job.WaitingSinceUtc <= nowUtc - Late ? job.WaitingSinceUtc
+        : job.NextRunAtUtc < nowUtc - Late ? job.NextRunAtUtc : null;
 
     public static ScheduledJobRunRow? VisibleRun(IEnumerable<ScheduledJobRunRow> runs)
     {

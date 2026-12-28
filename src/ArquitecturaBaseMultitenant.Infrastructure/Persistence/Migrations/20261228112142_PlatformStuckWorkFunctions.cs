@@ -13,7 +13,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_unpublished;""", suppressTransaction: true);
             migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY ix_stuck_unpublished ON dispatch.dispatch_events ((coalesce(delivery_at,inserted_at))) WHERE published_at IS NULL;""", suppressTransaction: true);
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_replacement;""", suppressTransaction: true);
-            migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY ix_stuck_replacement ON dispatch.dispatch_events (contract,fairness_key,inserted_at DESC);""", suppressTransaction: true);
+            // Solo se lee el cuerpo de los contratos con identificador. Los demás se sustituyen por alcance.
+            migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ix_stuck_replacement ON dispatch.dispatch_events (contract,fairness_key, " +
+                "(CASE WHEN contract IN ('assistant.execute-turn','forms.execute-publication','whatsapp.trigger-broadcast') " +
+                "THEN dispatch.work_id(contract,payload) ELSE fairness_key END), inserted_at DESC);", suppressTransaction: true);
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS dispatch.ix_stuck_effects;""", suppressTransaction: true);
             migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY ix_stuck_effects ON dispatch.dispatch_effects (origin,effect_key,revision) WHERE status<>'done';""", suppressTransaction: true);
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
@@ -28,19 +31,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 ") ON CONFLICT DO NOTHING; ");
             migrationBuilder.Sql("DELETE FROM dispatch.unclaimed_events u USING dispatch.dispatch_effects f " +
                 "WHERE (f.origin,f.effect_key,f.revision)=(u.origin,u.effect_key,u.revision); ");
-
-            // El índice ix_dispatch_work_signal solo comprende los dos contratos previos, cuyo resultado se conserva.
-            migrationBuilder.Sql("CREATE OR REPLACE FUNCTION dispatch.work_id(identity_name text, body bytea) RETURNS uuid " +
-                "LANGUAGE plpgsql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$ " +
-                "BEGIN " +
-                "RETURN (convert_from(body, 'UTF8')::jsonb ->> CASE identity_name " +
-                "WHEN 'assistant.execute-turn' THEN 'TurnId' " +
-                "WHEN 'forms.execute-publication' THEN 'PublicationId' " +
-                "WHEN 'whatsapp.trigger-broadcast' THEN 'BroadcastId' " +
-                "END)::uuid; " +
-                "EXCEPTION WHEN data_exception THEN " +
-                "RETURN NULL; " +
-                "END $$;");
 
             // La señal vence cuando le tocaba salir. Para decidir si se rehízo agrupamos solo los contratos y alcances pendientes.
             migrationBuilder.Sql("CREATE FUNCTION messaging.read_stuck_work( " +
@@ -89,7 +79,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 "        SELECT e.contract,e.queue,e.tenant_id,e.fairness_key,e.inserted_at,c.problem,coalesce(e.delivery_at,e.inserted_at) AS due, " +
                 "            catalog->e.contract->>'resolution' AS resolution, " +
                 "            CASE WHEN catalog->e.contract->>'resolution' IN ('SameWork','SameSubject') " +
-                "                THEN dispatch.work_id(e.contract,e.payload) END AS subject, " +
+                "                THEN dispatch.work_id(e.contract,e.payload) ELSE e.fairness_key END AS subject, " +
                 "            coalesce(catalog->e.contract->>'function','other') AS function_key " +
                 "        FROM candidates c JOIN dispatch.dispatch_events e ON e.event_id=c.event_id " +
                 "        WHERE c.problem IS NOT NULL " +
@@ -122,23 +112,25 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 "            ELSE true " +
                 "        END " +
                 "    ), sought AS ( " +
-                "        SELECT DISTINCT i.contract,i.fairness_key,i.resolution,i.subject " +
+                "        SELECT i.contract,i.fairness_key,i.subject,min(i.inserted_at) AS earliest " +
                 "        FROM issues i WHERE i.resolution IN ('LaterByOrganization','SameWork','SameSubject') " +
+                "        GROUP BY i.contract,i.fairness_key,i.subject " +
                 "    ), completed AS ( " +
                 "        SELECT s.contract,s.fairness_key,s.subject,last_done.latest " +
                 "        FROM sought s CROSS JOIN LATERAL ( " +
                 "            SELECT n.inserted_at AS latest FROM dispatch.dispatch_events n " +
                 "            JOIN dispatch.dispatch_effects f USING(origin,effect_key,revision) " +
                 "            WHERE n.contract=s.contract AND n.fairness_key=s.fairness_key " +
+                "            AND (CASE WHEN n.contract IN ('assistant.execute-turn','forms.execute-publication','whatsapp.trigger-broadcast') " +
+                "                THEN dispatch.work_id(n.contract,n.payload) ELSE n.fairness_key END)=s.subject " +
+                "            AND n.inserted_at>s.earliest " +
                 "            AND f.status='done' AND f.tenant_id IS NOT DISTINCT FROM n.tenant_id " +
-                "            AND (s.resolution='LaterByOrganization' OR dispatch.work_id(n.contract,n.payload)=s.subject) " +
                 "            ORDER BY n.inserted_at DESC LIMIT 1 " +
                 "        ) last_done " +
                 "    ), pending AS MATERIALIZED ( " +
                 "        SELECT i.* FROM issues i WHERE NOT EXISTS ( " +
                 "            SELECT FROM completed d WHERE d.contract=i.contract AND d.fairness_key=i.fairness_key " +
-                "                AND (i.resolution='SameWork' OR d.latest>i.inserted_at) " +
-                "                AND (i.resolution='LaterByOrganization' OR d.subject=i.subject) " +
+                "                AND d.subject=i.subject AND d.latest>i.inserted_at " +
                 "        ) " +
                 "    ), scopes AS ( " +
                 "        SELECT p.function_key, CASE WHEN count(p.tenant_id)=count(*) THEN " +
@@ -223,18 +215,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql("""DROP FUNCTION messaging.read_stuck_work(timestamptz,timestamptz,timestamptz,timestamptz,timestamptz,jsonb,integer);""");
             migrationBuilder.Sql("""DROP FUNCTION tenant.read_stuck_files(timestamptz,timestamptz,integer);""");
             migrationBuilder.Sql("""DROP FUNCTION tenant.read_stuck_broadcasts(timestamptz,timestamptz,integer,boolean);""");
-
-            // Recuperar la función de DispatchWorkIdentity sin tocar las entregas ni los cuerpos.
-            migrationBuilder.Sql("CREATE OR REPLACE FUNCTION dispatch.work_id(identity_name text, body bytea) RETURNS uuid " +
-                "LANGUAGE plpgsql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$ " +
-                "BEGIN " +
-                "RETURN (convert_from(body, 'UTF8')::jsonb ->> CASE identity_name " +
-                "WHEN 'assistant.execute-turn' THEN 'TurnId' " +
-                "WHEN 'forms.execute-publication' THEN 'PublicationId' " +
-                "END)::uuid; " +
-                "EXCEPTION WHEN data_exception THEN " +
-                "RETURN NULL; " +
-                "END $$;");
         }
     }
 }

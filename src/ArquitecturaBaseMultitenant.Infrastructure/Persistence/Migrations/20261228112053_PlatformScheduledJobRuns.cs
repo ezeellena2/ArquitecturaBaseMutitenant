@@ -111,6 +111,20 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 "    EXECUTE FUNCTION dispatch.track_unclaimed(); " +
                 "CREATE TRIGGER dispatch_claimed AFTER INSERT ON dispatch.dispatch_effects " +
                 "    FOR EACH ROW EXECUTE FUNCTION dispatch.track_unclaimed(); ");
+
+            // El índice concurrente de B5 debe reconocer también las difusiones del histórico.
+            // ix_dispatch_work_signal solo usa los dos contratos anteriores, cuyos valores se conservan.
+            migrationBuilder.Sql("CREATE OR REPLACE FUNCTION dispatch.work_id(identity_name text, body bytea) RETURNS uuid " +
+                "LANGUAGE plpgsql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$ " +
+                "BEGIN " +
+                "RETURN (convert_from(body, 'UTF8')::jsonb ->> CASE identity_name " +
+                "WHEN 'assistant.execute-turn' THEN 'TurnId' " +
+                "WHEN 'forms.execute-publication' THEN 'PublicationId' " +
+                "WHEN 'whatsapp.trigger-broadcast' THEN 'BroadcastId' " +
+                "END)::uuid; " +
+                "EXCEPTION WHEN data_exception THEN " +
+                "RETURN NULL; " +
+                "END $$;");
         }
 
         /// <inheritdoc />
@@ -125,6 +139,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "ScheduledJobRuns",
                 schema: "platform");
+
+            // Recuperar la función de DispatchWorkIdentity sin tocar las entregas ni los cuerpos.
+            migrationBuilder.Sql("CREATE OR REPLACE FUNCTION dispatch.work_id(identity_name text, body bytea) RETURNS uuid " +
+                "LANGUAGE plpgsql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$ " +
+                "BEGIN " +
+                "RETURN (convert_from(body, 'UTF8')::jsonb ->> CASE identity_name " +
+                "WHEN 'assistant.execute-turn' THEN 'TurnId' " +
+                "WHEN 'forms.execute-publication' THEN 'PublicationId' " +
+                "END)::uuid; " +
+                "EXCEPTION WHEN data_exception THEN " +
+                "RETURN NULL; " +
+                "END $$;");
         }
     }
 }

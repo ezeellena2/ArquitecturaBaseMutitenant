@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
-/// <summary>Anota la corrida que obtuvo el bloqueo, conserva los intentos superpuestos y purga una tanda por final.</summary>
+/// <summary>Anota la ejecución que obtuvo el bloqueo y purga una tanda por final. El filtro registra las superposiciones.</summary>
 internal sealed class ScheduledJobRunService(IScheduledJobRunRepository runs, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<ScheduledJobRunService> logger) : IScheduledJobRunService
 {
@@ -33,18 +33,6 @@ internal sealed class ScheduledJobRunService(IScheduledJobRunRepository runs, IU
                 if (run is null) return Result.Success();
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 run.Finish(result, nowUtc);
-                await runs.DeleteExpiredAsync(nowUtc.AddDays(-RetentionDays), BatchSize, token);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, ct));
-
-    public Task<Result> SkipAsync(string jobId, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "SkipScheduledJobRun", () =>
-            unitOfWork.ExecuteInTransactionAsync(async token =>
-            {
-                var nowUtc = clock.GetUtcNow().UtcDateTime;
-                var run = ScheduledJobRun.Start(await runs.NextNumberAsync(token), jobId, nowUtc);
-                run.Finish(new ScheduledJobResult(JobRunOutcome.Skipped, JobRunReason.AlreadyRunning), nowUtc);
-                runs.Add(run);
                 await runs.DeleteExpiredAsync(nowUtc.AddDays(-RetentionDays), BatchSize, token);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));

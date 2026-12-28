@@ -9,7 +9,7 @@ La tabla es la foto de lo que habría al arrancar, después del punto 7. **Nunca
 1. Identificá lo que reconoce quien opera el servicio. Si ya existe una función para eso, usá su clave. Si hace falta otra, declará un `WorkFunction` con clave estable, si la demora la nota la gente y los recursos del área. Copiá el aporte de `Application/Modules/Forms/Services/FormsQueuedMessageContributor.cs`. Registrá el aporte una sola vez con `AddWorkContributor<TContributor>()` en el módulo que lo instala.
 2. Para un mensaje, indicá su `Function` en `QueuedMessageDefinition` y revisá `ResolvedBy` con la tabla de abajo. La señal o el turno ya dicen cuándo alcanza otra ejecución de la organización. Si hace falta identificar el mismo trabajo o la misma difusión, prevalece esa condición más específica.
 3. Para un horario, copiá `Infrastructure/Modules/Forms/Retention/FormDocumentRetentionJob.cs`. Declarale `Function` y `Texts` a su `IScheduledJob`. El registro habitual con `AddScheduledJob` lo lleva al calendario.
-4. En los recursos en español e inglés del área, completá `WorkFunction.<clave>.*` con nombre, qué incluye, qué se mide, efecto, qué hacer y unidad. Para `Job.<id>.*` agregá el nombre, para qué sirve, efecto, por qué no se edita y unidad. Usá `UnitOne` para una unidad y `Unit` para las demás cantidades. Conservá los nombres de los módulos en sus propios archivos.
+4. En los recursos en español e inglés del área, completá `WorkFunction.<clave>.*` con nombre, qué incluye, qué se mide, efecto, qué hacer y unidad. Para `Job.<id>.*` agregá el nombre, para qué sirve, efecto, por qué no se edita y unidad. Usá `UnitOne` para una unidad y `Unit` para las demás cantidades. En `Job.<id>.Result` contá qué hizo el trabajo con su verbo, `{0}` para la cantidad y `{1}` para la unidad. En `Job.<id>.Zero` explicá qué pasó cuando la cantidad fue cero. Conservá los nombres de los módulos en sus propios archivos.
 5. Probá el alta y el retiro con `WorkFunctionCatalogTests`. El catálogo valida lo instalado al iniciar. Si llega trabajo de otra versión, «Otros» conserva la cantidad sin exponer el identificador técnico en el resumen.
 
 **Próximas altas.** Soporte declara `helpdesk.sync-requests` y `helpdesk.daily` en S1. El historial de avisos declara `notifications.run-due` en N1 y Automatizaciones declara `automations.run-due` en N2. Exportar mis datos declara sus dos mensajes en KAN-65. Cada área lo hace al registrar el trabajo o mensaje, con su propia prueba. Las vistas leen el catálogo instalado.
@@ -46,7 +46,7 @@ Por defecto, los pedidos de su cola. Cuatro leen además lo suyo, y con algo par
 
 | Función | Qué cuenta | Mientras tanto | Qué hacer |
 |---|---|---|---|
-| `deliveries` | Lo que espera salir hace más de 10 minutos y lo que venció sin salir en las últimas 24 horas. No cuenta lo que se rechazó por el destinatario: eso lo ve quien lo mandó | Hay gente que no recibe códigos ni avisos | Avisarle ya a quien mantiene el servicio. Lo más común es que el servidor de correo haya rechazado la clave |
+| `deliveries` | Lo que espera salir hace más de 10 minutos y lo que, en las últimas 24 horas, venció sin salir o se cerró por una falla del servicio. Quedan afuera los rechazos por el destinatario y los correos que no se sabe si llegaron | Hay gente que no recibe códigos ni avisos | Avisarle ya a quien mantiene el servicio. Lo más común es que el servidor de correo haya rechazado la clave |
 | `files` | Archivos liberados hace más de una hora que siguen en el almacén | Siguen ocupando lugar. No los ve nadie | Avisarle a quien mantiene el servicio |
 | `whatsapp.broadcasts` | Difusiones en pausa, que siempre las pausa el sistema, y a cuántas personas les falta. Deja afuera las de una organización suspendida o con WhatsApp apagado: esperan a propósito y la organización no puede verlas | Esas personas no la recibieron, y no sigue sola | La organización la ve Pausada en WhatsApp › Difusiones, con el motivo y el botón |
 | `assistant.budget` | Avisos del mes sin encolar ni vencer. Deja afuera los de una organización suspendida o con el Asistente apagado | El Asistente sigue andando. Nadie se enteró del aviso | Si la IA la paga la organización, que alguien suyo verifique su correo. Si la paga Plataforma, cargar el correo de soporte en Configuración |
@@ -58,7 +58,7 @@ Si una función tiene tanto pedidos en la cola como pendientes propios, muestra 
 | Mensajes | Se resuelve con |
 |---|---|
 | Los avisos que solo despiertan (`IsDrainSignal`), los cinco turnos por organización, `check-broadcasts` y `sync-templates` | Otro posterior del mismo mensaje y la misma organización que terminó |
-| `execute-turn` y `execute-publication` | Otro del mismo turno o la misma publicación (`dispatch.work_id`) |
+| `execute-turn` y `execute-publication` | Otro pedido posterior del mismo turno o la misma publicación (`dispatch.work_id`) que terminó. Si los dos se pidieron a la misma hora exacta, el pendiente sigue visible |
 | `trigger-broadcast` | Otro posterior de la misma difusión. Que otra salga no resuelve la que falló |
 | `delete-stored-files` | Que sus archivos ya no estén (`dispatch.file_members`) |
 | Los demás | Ellos mismos, o su revisión siguiente |

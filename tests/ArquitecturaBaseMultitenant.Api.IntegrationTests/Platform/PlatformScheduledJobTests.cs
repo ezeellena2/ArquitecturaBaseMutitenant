@@ -35,9 +35,121 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Partial_runs_and_results_are_public_in_both_languages_without_disclosing_uncapped_counts()
+    {
+        await using var host = new ApiFactory { BackgroundJobs = false };
+        await host.InitializeAsync();
+        using var client = await OperatorAsync(host);
+        await host.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        await RecordAsync(host, Cleanup, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed, FailedScopes: 2, Affected: 1));
+        var number = await RecordAsync(host, Cleanup, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed, FailedScopes: 1, Affected: 1240));
+        var list = await client.GetFromJsonAsync<JsonElement>(Path, Ct);
+        var row = Assert.Single(list.GetProperty("jobs").EnumerateArray(), job => job.GetProperty("id").GetString() == Cleanup);
+        var detail = await client.GetFromJsonAsync<JsonElement>($"{Path}/{Cleanup}", Ct);
+        foreach (var item in new[] { row, detail })
+        {
+            Assert.Equal(0, item.GetProperty("failuresLast30Days").GetInt32());
+            Assert.Equal(2, item.GetProperty("partialLast30Days").GetInt32());
+            Assert.Equal("Falló en 1 organización. En las demás borró más de 1.000 contadores.",
+                item.GetProperty("lastRun").GetProperty("resultText").GetString());
+        }
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en-US");
+        var history = await client.GetFromJsonAsync<JsonElement>($"{Path}/runs?jobId={Cleanup}&number={number}", Ct);
+        Assert.Equal("Failed in 1 organization. Deleted more than 1,000 counters in the others.",
+            Assert.Single(history.GetProperty("items").EnumerateArray()).GetProperty("resultText").GetString());
+    }
+
+    [Fact]
+    public async Task A_missing_schedule_and_a_missed_start_explain_why_the_last_success_is_not_enough()
+    {
+        await using var host = new ApiFactory { BackgroundJobs = false };
+        await host.InitializeAsync();
+        using var client = await OperatorAsync(host);
+        var number = await RecordAsync(host, Files, new(JobRunOutcome.Completed, Affected: 0));
+        var unscheduled = await JobAsync(client, Files);
+        Assert.True(unscheduled.NeedsAttention);
+        Assert.Equal(WorkState.Late, unscheduled.State);
+        Assert.Equal("El trabajo no tiene un próximo turno.", unscheduled.ReasonText);
+        await host.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        var missedUtc = (await ListAsync(client)).ObservedAtUtc.Date.AddDays(-1).AddMinutes(220);
+        using var connection = host.Services.GetRequiredService<JobStorage>().GetConnection();
+        using (var transaction = connection.CreateWriteTransaction())
+        {
+            transaction.SetRangeInHash($"recurring-job:{Files}",
+                [new KeyValuePair<string, string>("NextExecution", JobHelper.SerializeDateTime(missedUtc))]);
+            transaction.Commit();
+        }
+        var detail = await client.GetFromJsonAsync<JsonElement>($"{Path}/{Files}", Ct);
+        Assert.Equal("Tenía que correr a las 00:40 y no corrió.", detail.GetProperty("reasonText").GetString());
+        Assert.Equal(detail.GetProperty("reasonText").GetString(), (await JobAsync(client, Files)).ReasonText);
+        var previous = detail.GetProperty("lastRun");
+        Assert.Equal(number, previous.GetProperty("number").GetInt64());
+        Assert.Equal("No encontró nada para borrar.", previous.GetProperty("resultText").GetString());
+    }
+
+    [Fact]
+    public async Task Handovers_count_accounts_and_a_retained_record_is_not_a_failure_or_a_timeout()
+    {
+        using var client = await OperatorAsync(factory);
+        var disabled = await RecordAsync(factory, Templates, new(JobRunOutcome.Skipped, JobRunReason.ProcessingDisabled, Affected: 0));
+        var keys = await RecordAsync(factory, Templates, new(JobRunOutcome.Skipped, JobRunReason.KeyRingMismatch, Affected: 3));
+        var failed = await RecordAsync(factory, Templates, new(JobRunOutcome.Partial, JobRunReason.HandOverFailed, FailedScopes: 1, Affected: 2));
+        var retained = await RecordAsync(factory, "assistant.retention", new(JobRunOutcome.Partial, HasPendingWork: true, Affected: 0));
+        Assert.Contains("No había cuentas para pasar a la cola.", await ResultTextAsync(disabled), StringComparison.Ordinal);
+        Assert.Contains("Pasó 3 cuentas a la cola.", await ResultTextAsync(keys), StringComparison.Ordinal);
+        Assert.Equal("No pudo pasar 1 cuenta a la cola. Pasó 2 cuentas a la cola.", await ResultTextAsync(failed));
+        Assert.Contains("Todavía no se podían borrar algunos registros.", await ResultTextAsync(retained), StringComparison.Ordinal);
+
+        async Task<string?> ResultTextAsync(long number)
+        {
+            var page = await client.GetFromJsonAsync<JsonElement>($"{Path}/runs?number={number}", Ct);
+            return Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("resultText").GetString();
+        }
+    }
+
+    [Fact]
+    public async Task Every_installed_job_distinguishes_a_zero_from_an_unmeasured_result_in_both_languages()
+    {
+        await using var host = new ApiFactory { BackgroundJobs = false };
+        await host.InitializeAsync();
+        using var client = await OperatorAsync(host);
+        var ids = (await ListAsync(client)).Jobs.Select(job => job.Id).ToArray();
+        Assert.NotEmpty(ids);
+        foreach (var count in new long?[] { null, 0, 1, 1000 })
+        {
+            foreach (var id in ids) await RecordAsync(host, id, new(JobRunOutcome.Completed, Affected: count));
+            foreach (var culture in new[] { "es-AR", "en-US" })
+            {
+                client.DefaultRequestHeaders.AcceptLanguage.Clear();
+                client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(culture);
+                var page = await client.GetFromJsonAsync<JsonElement>(Path, Ct);
+                foreach (var job in page.GetProperty("jobs").EnumerateArray())
+                {
+                    var run = job.GetProperty("lastRun");
+                    var text = run.GetProperty("resultText").GetString();
+                    if (count is null) Assert.Null(text);
+                    else if (count == 0)
+                    {
+                        Assert.False(string.IsNullOrWhiteSpace(text));
+                        Assert.DoesNotContain("0", text, StringComparison.Ordinal);
+                    }
+                    else
+                    {
+                        var value = count == 1 ? "1" : culture == "es-AR" ? "1.000" : "1,000";
+                        Assert.Contains($"{value} {run.GetProperty("unit").GetString()}", text, StringComparison.Ordinal);
+                        Assert.DoesNotContain("more than", text, StringComparison.Ordinal);
+                        Assert.DoesNotContain("más de", text, StringComparison.Ordinal);
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
     public async Task The_list_orders_failures_before_partial_runs_and_exposes_only_safe_counts()
     {
         using var client = await OperatorAsync(factory);
+        await factory.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
         await RecordAsync(factory, Cleanup, new(JobRunOutcome.Completed, Affected: 1));
         var number = await RecordAsync(factory, Cleanup, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
             FailedScopes: 1, HasPendingWork: true, Affected: 1240));
@@ -87,6 +199,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
     public async Task A_skip_only_requires_attention_when_the_keys_differ_and_the_reason_comes_from_the_module()
     {
         using var client = await OperatorAsync(factory);
+        await factory.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
         await RecordAsync(factory, Templates, new(JobRunOutcome.Completed));
         await RecordAsync(factory, Templates, new(JobRunOutcome.Skipped, JobRunReason.ProcessingDisabled, Affected: 0));
         var disabled = await JobAsync(client, Templates);
@@ -110,6 +223,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
     {
         const string id = "identity.retention";
         using var client = await OperatorAsync(factory);
+        await factory.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
         await using var lease = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(factory.RuntimeConnectionString)
         {
             Pooling = false
@@ -119,7 +233,9 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         take.Parameters.AddWithValue("key", "scheduled-job:" + id);
         Assert.True(await take.ExecuteScalarAsync(Ct) is true);
         var running = await RecordAsync(factory, id, null);
-        await RecordSkipAsync(factory, id);
+        var locks = Assert.IsType<ScheduledJobStorage>(factory.Services.GetRequiredService<JobStorage>()).Locks;
+        using var overlap = locks.TryAcquire(id, recordOverlap: true);
+        Assert.Null(overlap);
         var open = await JobAsync(client, id);
         Assert.Equal(WorkState.Running, open.State);
         Assert.Equal(running, open.LastRun!.Number);
@@ -130,6 +246,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         var interrupted = await JobAsync(client, id);
         Assert.Equal(WorkState.Failed, interrupted.State);
         Assert.Equal(JobRunReason.Interrupted, interrupted.LastRun!.Reason);
+        Assert.Equal("La ejecución empezó, pero no se registró cómo terminó.", interrupted.LastRun.ReasonText);
         var history = await HistoryAsync(client, $"jobId={id}&number={running}&attention=true");
         Assert.Equal(JobRunReason.Interrupted, Assert.Single(history.Items).Reason);
         var next = await RecordAsync(factory, id, new(JobRunOutcome.Completed));
@@ -184,7 +301,13 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         Assert.Equal(WorkState.Late, (await JobAsync(client, "identity.retention")).State);
 
         var failed = await RecordAsync(isolated, Files, new(JobRunOutcome.Failed, JobRunReason.ExecutionFailed));
-        await RecordSkipAsync(isolated, Files);
+        var locks = Assert.IsType<ScheduledJobStorage>(isolated.Services.GetRequiredService<JobStorage>()).Locks;
+        using (var active = locks.TryAcquire(Files))
+        {
+            Assert.NotNull(active);
+            using var omitted = locks.TryAcquire(Files, recordOverlap: true);
+            Assert.Null(omitted);
+        }
         var overlap = (await HistoryAsync(client, $"jobId={Files}")).Items[0];
         Assert.Equal(JobRunReason.AlreadyRunning, overlap.Reason);
         using (var transaction = connection.CreateWriteTransaction())
@@ -210,6 +333,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         Assert.Equal(WorkState.Late, delayed.State);
         Assert.True(delayed.NeedsAttention);
         Assert.True(delayed.NextRunAtUtc > list.ObservedAtUtc);
+        Assert.Contains("Tenía que correr a las", delayed.ReasonText, StringComparison.Ordinal);
         Assert.Null(delayed.LastRun);
     }
 
@@ -379,12 +503,5 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         if (result is not null)
             Assert.True((await runs.FinishAsync(start.Value, result, Ct)).IsSuccess);
         return start.Value;
-    }
-
-    private static async Task RecordSkipAsync(ApiFactory host, string id)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        var runs = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
-        Assert.True((await runs.SkipAsync(id, Ct)).IsSuccess);
     }
 }

@@ -15,7 +15,7 @@ public sealed class WorkFunctionCatalog
 {
     private static readonly WorkFunction Other = new("other", false, WorkTexts.ResourceManager);
     private static readonly string[] FunctionFields = ["Name", "Includes", "Meanwhile", "NextStep", "UnitOne", "Unit", "Measurement"];
-    private static readonly string[] JobFields = ["Name", "Purpose", "Meanwhile", "NotEditableReason", "UnitOne", "Unit"];
+    private static readonly string[] JobFields = ["Name", "Purpose", "Meanwhile", "NotEditableReason", "UnitOne", "Unit", "Result", "Zero"];
 
     private readonly Dictionary<string, WorkFunction> _functions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WorkFunction> _byJob = new(StringComparer.Ordinal);

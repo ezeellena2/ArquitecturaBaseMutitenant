@@ -1,12 +1,16 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 
-/// <summary>Un rechazo de credenciales deja correos en espera. Un destinatario rechazado, en cambio, ya cerró el envío.</summary>
-internal sealed class DeliveryBacklogReader(ApplicationDbContext context) : IWorkBacklogReader
+/// <summary>Cuenta esperas prolongadas, vencimientos y cierres recientes por falla del servicio de entrega.</summary>
+internal sealed class DeliveryBacklogReader(ApplicationDbContext context,
+    IEnumerable<ChannelServiceFailures> channels) : IWorkBacklogReader
 {
     public async Task<WorkBacklogRow> ReadAsync(StuckWorkWindow window, CancellationToken ct)
     {
@@ -24,7 +28,12 @@ internal sealed class DeliveryBacklogReader(ApplicationDbContext context) : IWor
         var expired = outbox.Where(message => message.NextAttemptAtUtc == null && message.LastErrorCode == OutboxMessage.ExpiredCode
                 && message.DiscardAfterUtc >= window.ExpiredSinceUtc && message.DiscardAfterUtc <= window.NowUtc)
             .Select(message => new { message.TenantId, SinceUtc = message.DiscardAfterUtc!.Value });
-        var rows = pending.Concat(expired);
+        // Los intentos pueden agotarse antes de que el envío llegue a figurar entre los demorados.
+        var failed = outbox.Where(message => message.Status == OutboxStatus.Failed && message.NextAttemptAtUtc == null
+                && message.ClosedAtUtc >= window.ExpiredSinceUtc && message.ClosedAtUtc <= window.NowUtc)
+            .Where(ServiceFailure())
+            .Select(message => new { message.TenantId, SinceUtc = message.ClosedAtUtc!.Value });
+        var rows = pending.Concat(expired).Concat(failed);
         var counts = await rows.GroupBy(row => 1).Select(group => new
         {
             Items = group.LongCount(row => row.SinceUtc >= window.WindowStartUtc),
@@ -38,5 +47,21 @@ internal sealed class DeliveryBacklogReader(ApplicationDbContext context) : IWor
             : new("deliveries", (int)Math.Min(counts.Items, max),
                 counts.Missing ? null : (int)Math.Min(counts.Organizations, max), null,
                 counts.SinceUtc, (int)Math.Min(counts.Older, max));
+    }
+
+    // Una sola condición en SQL para todos los canales, sin multiplicar las filas ni recorrer el historial por canal.
+    private Expression<Func<OutboxMessage, bool>> ServiceFailure()
+    {
+        Expression<Func<OutboxMessage, bool>> common = message => message.LastErrorCode == OutboxMessage.ExhaustedCode
+            || message.LastErrorCode == OutboxDeliveryProcessor.NotStartedCode;
+        var predicate = common.Body;
+        foreach (var channel in channels)
+        {
+            Expression<Func<OutboxMessage, bool>> matches = message => message.Channel == channel.Channel
+                && channel.Codes.Contains(message.LastErrorCode!);
+            var body = new ReplacingExpressionVisitor(matches.Parameters, common.Parameters).Visit(matches.Body);
+            predicate = Expression.OrElse(predicate, body);
+        }
+        return Expression.Lambda<Func<OutboxMessage, bool>>(predicate, common.Parameters);
     }
 }

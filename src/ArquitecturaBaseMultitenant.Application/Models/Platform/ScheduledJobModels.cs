@@ -36,11 +36,17 @@ public sealed record JobFunctionResponse(string Key, string Name);
 /// <summary>Una ejecución sin datos de cuentas ni de organizaciones. El motivo se traduce antes de entregarlo.</summary>
 public sealed record JobExecutionResponse(long Number, DateTime? StartedAtUtc, DateTime? FinishedAtUtc,
     WorkState Outcome, JobRunReason? Reason, string? ReasonText, int? FailedScopes, long? Affected,
-    string? Unit, bool HasPendingWork, bool LimitReached, bool FailedScopesLimitReached);
+    string? Unit, bool HasPendingWork, bool LimitReached, bool FailedScopesLimitReached)
+{
+    public string? ResultText { get; init; }
+}
 
 public sealed record ScheduledJobRunResponse(string JobId, string JobName, JobRunOrigin Origin,
     long Number, DateTime? StartedAtUtc, DateTime? FinishedAtUtc, WorkState Outcome, JobRunReason? Reason,
-    string? ReasonText, int? FailedScopes, long? Affected, string? Unit, bool HasPendingWork, bool LimitReached, bool FailedScopesLimitReached);
+    string? ReasonText, int? FailedScopes, long? Affected, string? Unit, bool HasPendingWork, bool LimitReached, bool FailedScopesLimitReached)
+{
+    public string? ResultText { get; init; }
+}
 
 public sealed record ScheduledJobsResponse(DateTime ObservedAtUtc, int Attention, int? FirstPriority, IReadOnlyList<ScheduledJobResponse> Jobs);
 
@@ -49,8 +55,8 @@ public sealed record ScheduledJobResponse(string Id, string Name, string Purpose
     JobExecutionResponse? LastRun, DateTime? LastExecutionAtUtc,
     DateTime? LastCompletedAtUtc, int FailuresLast30Days, DateTime? NextRunAtUtc, bool Editable, string? NotEditableReason)
 {
-    // Para la pregunta sobre corridas a medias. La pantalla mantiene su contador de fallas.
-    internal int PartialLast30Days { get; init; }
+    public int PartialLast30Days { get; init; }
+    public string? ReasonText { get; init; }
 }
 
 /// <summary>La ficha conserva los campos de la lista y solo enlaza la función si tiene cola.</summary>
@@ -60,6 +66,6 @@ public sealed record ScheduledJobDetailResponse(string Id, string Name, JobFunct
     DateTime? LastCompletedAtUtc, int FailuresLast30Days, DateTime? NextRunAtUtc,
     bool Editable, string? NotEditableReason, string Purpose, WorkFunctionResponse? Work)
 {
-    // Para la pregunta sobre corridas a medias. La pantalla mantiene su contador de fallas.
-    internal int PartialLast30Days { get; init; }
+    public int PartialLast30Days { get; init; }
+    public string? ReasonText { get; init; }
 }

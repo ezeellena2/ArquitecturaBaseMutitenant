@@ -87,9 +87,12 @@ public sealed class StuckWorkFunctionTests
         Assert.True(index > 0);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(migrations[index - 1], Ct);
+        var broadcastId = Guid.NewGuid();
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new { BroadcastId = broadcastId });
         Assert.True(await db.Database.SqlQuery<bool>($"""
             SELECT NOT EXISTS (SELECT FROM pg_proc WHERE proname IN ('read_stuck_work','read_stuck_files','read_stuck_broadcasts'))
               AND NOT EXISTS (SELECT FROM pg_indexes WHERE indexname LIKE 'ix_stuck_%')
+              AND dispatch.work_id('whatsapp.trigger-broadcast',{payload}) IS NULL
               AND to_regclass('dispatch.unclaimed_events') IS NULL
               AND EXISTS (SELECT FROM dispatch.dispatch_events WHERE origin='panel' AND payload='private') AS "Value"
             """).SingleAsync(Ct));
@@ -98,6 +101,11 @@ public sealed class StuckWorkFunctionTests
             UPDATE dispatch.dispatch_events SET inserted_at={Now.AddDays(-32)},published_at={Now.AddDays(-31)},published_by=1
             WHERE origin='panel';
             """, Ct);
+        // El índice concurrente de la segunda migración tiene que reconocer las difusiones ya guardadas.
+        await migrator.MigrateAsync(migrations[index], Ct);
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT dispatch.work_id('whatsapp.trigger-broadcast',{payload})={broadcastId} AS "Value"
+            """).SingleAsync(Ct));
         await migrator.MigrateAsync(cancellationToken: Ct);
         var old = Assert.Single(await ReadAsync(runtime));
         Assert.Equal("unclaimed", old.Kind);
@@ -226,6 +234,32 @@ public sealed class StuckWorkFunctionTests
             FROM dispatch.dispatch_events WHERE origin='panel' AND queue='replacement';
             """, Ct);
         Assert.Equal("invalid", Assert.Single(await ReadAsync(runtime)).Queue);
+    }
+
+    [Theory]
+    [InlineData("assistant.execute-turn", "TurnId")]
+    [InlineData("forms.execute-publication", "PublicationId")]
+    public async Task Only_a_later_completed_request_can_resolve_the_same_work(string contract, string property)
+    {
+        await using var app = new ApiFactory { ManualDispatch = true, BackgroundJobs = false };
+        await app.InitializeAsync();
+        await using var db = Owner(app);
+        var work = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('panel');
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,
+                inserted_at,published_at,published_by)
+            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,{contract},1,queue,
+                convert_to(jsonb_build_object({property}::text,{work}::uuid)::text,'UTF8'),{Now}-age,{Now}-age,1
+            FROM (VALUES ('first',interval '4 hours'),('done',interval '3 hours'),
+                ('same-time',interval '3 hours'),('last',interval '2 hours')) AS requests(queue,age);
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,status,resolved_at)
+            SELECT origin,effect_key,revision,'done',{Now.AddHours(-3)}
+            FROM dispatch.dispatch_events WHERE origin='panel' AND queue='done';
+            """, Ct);
+        await using var runtime = await RuntimeRoleConnection.OpenAsync(app.RuntimeConnectionString, null, Ct);
+        var pending = await ReadAsync(runtime);
+        Assert.Equal(["last", "same-time"], pending.Select(row => row.Queue).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -368,6 +402,9 @@ public sealed class StuckWorkFunctionTests
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         var result = await ReadAsync(connection);
         Assert.Contains(result, item => item.Contract == "signal" && item.Items == 1);
+        var turns = Assert.Single(result, item => item.Contract == "assistant.execute-turn");
+        Assert.Equal(200, turns.Items);
+        Assert.Null(turns.Organizations);
         var row = Assert.Single(result, item => item.Contract == "fast");
         Assert.Equal(1001, row.Items);
         Assert.Equal(100, row.Organizations);
@@ -376,6 +413,7 @@ public sealed class StuckWorkFunctionTests
         var json = Assert.IsType<string>(await explain.ExecuteScalarAsync(Ct));
         using var plan = JsonDocument.Parse(json);
         var duration = plan.RootElement[0].GetProperty("Execution Time").GetDouble();
+        TestContext.Current.TestOutputHelper?.WriteLine($"100.000 mensajes, 30.000 turnos terminados y 200 pendientes: {duration} ms.");
         Assert.True(duration < 500, $"Con 100.000 mensajes tardó {duration.ToString(CultureInfo.InvariantCulture)} ms.");
         Assert.Contains(plans, text => text.Contains("ix_stuck_effects", StringComparison.Ordinal));
         Assert.Contains(plans, text => text.Contains("ix_stuck_replacement", StringComparison.Ordinal));
@@ -387,6 +425,9 @@ public sealed class StuckWorkFunctionTests
         Assert.DoesNotContain(scans, node => node.GetProperty("Relation Name").GetString() is "dispatch_events" or "dispatch_effects"
             && node.GetProperty("Node Type").GetString() is "Seq Scan" or "Parallel Seq Scan");
         Assert.Contains(scans, node => node.GetProperty("Relation Name").GetString() == "unclaimed_events");
+        Assert.Contains(scans, node => node.TryGetProperty("Index Cond", out var condition)
+            && condition.GetString()!.Contains("work_id", StringComparison.Ordinal)
+            && condition.GetString()!.Contains("inserted_at >", StringComparison.Ordinal));
     }
 
     // S1, en un servidor propio. El tiempo de espera es real y no alarga las corridas normales.
@@ -456,10 +497,20 @@ public sealed class StuckWorkFunctionTests
             INSERT INTO dispatch.dispatch_owner(origin) VALUES ('panel');
             INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,
                 tenant_id,inserted_at,published_at,published_by)
-            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,CASE WHEN n=1003 THEN 'signal' ELSE 'fast' END,1,'queue','private',
-                ('00000000-0000-0000-0000-' || lpad(CASE WHEN n%10<>0 THEN '100' ELSE ((n/10)%99+1)::text END,12,'0'))::uuid,
-                {nowUtc.AddHours(-3)},CASE WHEN n>1003 THEN {nowUtc.AddHours(-2)} END,CASE WHEN n>1003 THEN 1 END
-            FROM generate_series(1,100000) n;
+            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,contract,1,'queue',
+                CASE WHEN contract='assistant.execute-turn'
+                    THEN convert_to(jsonb_build_object('TurnId',gen_random_uuid())::text,'UTF8') ELSE 'private' END,
+                CASE WHEN contract<>'assistant.execute-turn' THEN
+                    ('00000000-0000-0000-0000-' || lpad(CASE WHEN n%10<>0 THEN '100' ELSE ((n/10)%99+1)::text END,12,'0'))::uuid END,
+                {nowUtc}-age,CASE WHEN done THEN {nowUtc.AddHours(-2)} END,CASE WHEN done THEN 1 END
+            FROM (VALUES
+                ('fast',1002,false,interval '3 hours'),
+                ('signal',1,false,interval '3 hours'),
+                ('fast',68797,true,interval '3 hours'),
+                ('assistant.execute-turn',200,false,interval '4 hours'),
+                ('assistant.execute-turn',30000,true,interval '3 hours')
+            ) AS traffic(contract,items,done,age)
+            CROSS JOIN LATERAL generate_series(1,items) n;
             INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,resolved_at)
             SELECT origin,effect_key,revision,tenant_id,'done',{nowUtc.AddHours(-1)}
             FROM dispatch.dispatch_events WHERE origin='panel' AND published_at IS NOT NULL;

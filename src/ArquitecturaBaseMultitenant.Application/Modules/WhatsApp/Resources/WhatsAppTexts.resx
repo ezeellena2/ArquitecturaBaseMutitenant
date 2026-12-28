@@ -971,18 +971,33 @@
   <data name="Job.whatsapp.flow-session-cleanup.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.whatsapp.flow-session-cleanup.Unit" xml:space="preserve"><value>sesiones</value></data>
   <data name="Job.whatsapp.flow-session-cleanup.UnitOne" xml:space="preserve"><value>sesión</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Result" xml:space="preserve"><value>Limpió {0} {1}.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Zero" xml:space="preserve"><value>No limpió ninguna sesión.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.FailedOne" xml:space="preserve"><value>Falló en 1 organización.</value></data>
+  <data name="Job.whatsapp.flow-session-cleanup.Failed" xml:space="preserve"><value>Falló en {0} organizaciones.</value></data>
   <data name="Job.whatsapp.template-sync.Name" xml:space="preserve"><value>Revisión de plantillas de WhatsApp</value></data>
   <data name="Job.whatsapp.template-sync.Purpose" xml:space="preserve"><value>Compara nuestras plantillas con las de Meta.</value></data>
   <data name="Job.whatsapp.template-sync.Meanwhile" xml:space="preserve"><value>Una plantilla que Meta cambió se sigue viendo como antes.</value></data>
   <data name="Job.whatsapp.template-sync.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.whatsapp.template-sync.Unit" xml:space="preserve"><value>cuentas</value></data>
   <data name="Job.whatsapp.template-sync.UnitOne" xml:space="preserve"><value>cuenta</value></data>
+  <data name="Job.whatsapp.template-sync.Result" xml:space="preserve"><value>Revisó {0} {1}.</value></data>
+  <data name="Job.whatsapp.template-sync.Zero" xml:space="preserve"><value>No revisó ninguna cuenta.</value></data>
+  <data name="Job.whatsapp.template-sync.FailedOne" xml:space="preserve"><value>Falló en 1 cuenta.</value></data>
+  <data name="Job.whatsapp.template-sync.Failed" xml:space="preserve"><value>Falló en {0} cuentas.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOver" xml:space="preserve"><value>Pasó {0} {1} a la cola.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverZero" xml:space="preserve"><value>No había cuentas para pasar a la cola.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverNone" xml:space="preserve"><value>No pasó ninguna cuenta a la cola.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverFailedOne" xml:space="preserve"><value>No pudo pasar 1 cuenta a la cola.</value></data>
+  <data name="Job.whatsapp.template-sync.HandOverFailed" xml:space="preserve"><value>No pudo pasar {0} cuentas a la cola.</value></data>
   <data name="Job.whatsapp.message-retention.Name" xml:space="preserve"><value>Limpieza de mensajes de WhatsApp</value></data>
   <data name="Job.whatsapp.message-retention.Purpose" xml:space="preserve"><value>Borra los chats que pasaron el plazo de cada organización.</value></data>
   <data name="Job.whatsapp.message-retention.Meanwhile" xml:space="preserve"><value>Los mensajes quedan guardados más tiempo del previsto.</value></data>
   <data name="Job.whatsapp.message-retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.whatsapp.message-retention.Unit" xml:space="preserve"><value>mensajes</value></data>
   <data name="Job.whatsapp.message-retention.UnitOne" xml:space="preserve"><value>mensaje</value></data>
+  <data name="Job.whatsapp.message-retention.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.whatsapp.message-retention.Zero" xml:space="preserve"><value>No borró ningún mensaje.</value></data>
   <data name="Screen.personal.whatsapp.messages.Name" xml:space="preserve"><value>Mensajes</value></data>
   <data name="Screen.personal.whatsapp.messages.Ask.1" xml:space="preserve"><value>¿Cómo vinculo mi WhatsApp con mi cuenta?</value></data>
   <data name="Screen.personal.whatsapp.messages.Ask.2" xml:space="preserve"><value>¿Qué organizaciones pueden escribirme por acá?</value></data>

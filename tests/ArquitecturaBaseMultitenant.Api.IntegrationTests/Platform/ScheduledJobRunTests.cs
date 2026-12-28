@@ -4,6 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
+using Hangfire;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,11 +73,11 @@ public sealed class ScheduledJobRunTests(ApiFactory factory)
     {
         const string jobId = "tests.overlap";
         var running = await StartAsync(factory.Services, jobId);
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var service = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
-            Assert.True((await service.SkipAsync(jobId, Ct)).IsSuccess);
-        }
+        var locks = Assert.IsType<ScheduledJobStorage>(factory.Services.GetRequiredService<JobStorage>()).Locks;
+        using var lease = locks.TryAcquire(jobId);
+        Assert.NotNull(lease);
+        using var overlap = locks.TryAcquire(jobId, recordOverlap: true);
+        Assert.Null(overlap);
 
         await using var reader = factory.Services.CreateAsyncScope();
         var rows = await Runs(reader.ServiceProvider).Where(row => row.JobId == jobId)

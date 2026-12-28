@@ -1,7 +1,9 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
@@ -15,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// <summary>Combina el catálogo instalado con el calendario y las corridas. Las tres lecturas usan la misma política.</summary>
 internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader calendar, IScheduledJobRunReader runs,
     IRequestValidator validator, TimeProvider clock, ILogger<PlatformScheduledJobService> logger,
-    IWorkSummaryReader summary) : IPlatformScheduledJobService
+    IWorkSummaryReader summary, ICurrentUser currentUser, IUserRepository users, DisplayFormatter formatter) : IPlatformScheduledJobService
 {
     public Task<Result<ScheduledJobsResponse>> ListAsync(CancellationToken ct) =>
         OperationLog.RunAsync<ScheduledJobsResponse>(logger, clock, "ListScheduledJobs", async () =>
@@ -34,6 +36,7 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
                 row.NextRunAtUtc, row.Editable, row.NotEditableReason, row.Purpose, work)
             {
                 PartialLast30Days = row.PartialLast30Days,
+                ReasonText = row.ReasonText,
             };
         });
 
@@ -49,13 +52,15 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
             var times = await calendar.ListAsync(ids, ct);
             var filter = WorkStatePolicy.History(times, clock.GetUtcNow().UtcDateTime);
             var page = await runs.ListAsync(ids, request, filter, ct);
+            var results = new ScheduledJobResultBuilder(formatter, await formatter.CreateForCurrentCultureAsync(TimeZoneInfo.Utc.Id, ct));
             var items = page.Items.Select(run =>
             {
                 var job = jobs[run.JobId];
-                var row = Execution(job, run, filter.LockedIds.Contains(run.JobId, StringComparer.Ordinal));
+                var row = results.Execution(job, run, filter.LockedIds.Contains(run.JobId, StringComparer.Ordinal));
                 return new ScheduledJobRunResponse(job.Id, Text(job, "Name"), run.Origin, row.Number, row.StartedAtUtc,
                     row.FinishedAtUtc, row.Outcome, row.Reason, row.ReasonText, row.FailedScopes, row.Affected, row.Unit,
-                    row.HasPendingWork, row.LimitReached, row.FailedScopesLimitReached);
+                    row.HasPendingWork, row.LimitReached, row.FailedScopesLimitReached)
+                { ResultText = row.ResultText };
             });
             return new CursorResult<ScheduledJobRunResponse>([.. items], page.NextCursor, page.HasMore);
         });
@@ -67,6 +72,7 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
         var latest = (await runs.LatestAsync(ids, ct)).ToLookup(run => run.JobId, StringComparer.Ordinal);
         var totals = (await runs.TotalsAsync(ids, nowUtc.AddDays(-30), ct)).ToDictionary(row => row.Id, StringComparer.Ordinal);
         var times = (await calendar.ListAsync(ids, ct)).ToDictionary(row => row.Id, StringComparer.Ordinal);
+        var results = await ResultsAsync(times.Values, nowUtc, ct);
 
         var rows = jobs.Select(job =>
         {
@@ -76,7 +82,7 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
             // Hangfire solo aporta una fecha. Si otra versión corrió después, no le atribuimos un resultado anterior.
             var observed = latest[job.Id].Max(run => run.StartedAtUtc ?? run.RequestedAtUtc ?? run.FinishedAtUtc);
             var unrecorded = time.LastExecutionAtUtc.HasValue && (observed is null || time.LastExecutionAtUtc > observed);
-            var execution = last is null || unrecorded ? null : Execution(job, last, time.Locked);
+            var execution = last is null || unrecorded ? null : results.Execution(job, last, time.Locked);
             var state = WorkStatePolicy.IsLate(time, nowUtc) ? WorkState.Late : execution?.Outcome ?? WorkState.NoData;
             var priority = WorkStatePolicy.Priority(state, execution?.StartedAtUtc, nowUtc, reason: execution?.Reason);
             var function = job.Function;
@@ -84,11 +90,12 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
             var row = new ScheduledJobResponse(job.Id, Text(job, "Name"), Text(job, "Purpose"),
                 new JobFunctionResponse(function.Key, function.Texts.GetString($"WorkFunction.{function.Key}.Name", CultureInfo.CurrentUICulture)!),
                 Schedule(time.Cron ?? job.Cron, time.TimeZoneId ?? TimeZoneInfo.Utc.Id), state, priority.HasValue,
-                Text(job, "Meanwhile"), NextStep(state, priority.HasValue), execution,
+                Text(job, "Meanwhile"), NextStep(state, priority.HasValue, time.NextRunAtUtc is null), execution,
                 unrecorded ? time.LastExecutionAtUtc : execution?.StartedAtUtc, stats?.LastCompletedAtUtc,
                 failures, time.NextRunAtUtc, false, Text(job, "NotEditableReason"))
             {
                 PartialLast30Days = stats?.Partial ?? 0,
+                ReasonText = results.ScheduleReason(time, nowUtc),
             };
             return (Row: row, Priority: priority);
         }).OrderBy(item => item.Priority ?? int.MaxValue)
@@ -98,27 +105,23 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
             rows.FirstOrDefault().Priority, [.. rows.Select(item => item.Row)]);
     }
 
-    private static JobExecutionResponse Execution(ScheduledJobDefinitionRow job, ScheduledJobRunRow run, bool locked)
+    private async Task<ScheduledJobResultBuilder> ResultsAsync(IEnumerable<ScheduledJobCalendarRow> times, DateTime nowUtc,
+        CancellationToken ct)
     {
-        var interrupted = run.Outcome == JobRunOutcome.Running && !locked;
-        var reason = interrupted ? JobRunReason.Interrupted : run.Reason;
-        var outcome = interrupted ? WorkState.Failed : WorkStatePolicy.Outcome(run.Outcome);
-        var explanation = reason is null ? null : job.Texts.GetString($"Jobs.Reason.{reason}", CultureInfo.CurrentUICulture)
-            ?? WorkTexts.ResourceManager.GetString($"Jobs.Reason.{reason}", CultureInfo.CurrentUICulture);
-        var unit = run.Affected.HasValue ? Text(job, run.Affected == 1 ? "UnitOne" : "Unit") : null;
-        return new JobExecutionResponse(run.Number, run.StartedAtUtc, run.FinishedAtUtc, outcome, reason, explanation,
-            run.FailedScopes is { } failed ? Math.Min(failed, WorkStatePolicy.Limit) : null,
-            run.Affected is { } affected ? Math.Min(affected, WorkStatePolicy.Limit) : null, unit, run.HasPendingWork,
-            run.Affected > WorkStatePolicy.Limit, run.FailedScopes > WorkStatePolicy.Limit);
+        // Solo hace falta consultar la zona de la cuenta si hay una hora de inicio que explicar.
+        var zone = currentUser.UserId is { } id && times.Any(time => WorkStatePolicy.MissedStartUtc(time, nowUtc).HasValue)
+            ? (await users.GetByIdAsync(id, ct))?.TimeZoneId : null;
+        return new(formatter, await formatter.CreateForCurrentCultureAsync(zone ?? TimeZoneInfo.Utc.Id, ct));
     }
 
     private static string Text(ScheduledJobDefinitionRow job, string field) =>
-        job.Texts.GetString($"Job.{job.Id}.{field}", CultureInfo.CurrentUICulture)!;
+        ScheduledJobResultBuilder.Text(job, field)!;
 
-    private static string NextStep(WorkState state, bool attention) =>
+    private static string NextStep(WorkState state, bool attention, bool missingSchedule) =>
         WorkTexts.ResourceManager.GetString(state switch
         {
             WorkState.Partial => "Jobs.NextStep.Partial",
+            WorkState.Late when missingSchedule => "Jobs.NextStep.NotScheduled",
             WorkState.Late => "Jobs.NextStep.Late",
             WorkState.NoData => "Jobs.NextStep.NoData",
             WorkState.Skipped when attention => "Jobs.NextStep.Keys",

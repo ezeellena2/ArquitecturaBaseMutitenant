@@ -169,12 +169,16 @@
   <data name="Job.assistant.retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.assistant.retention.Unit" xml:space="preserve"><value>conversaciones</value></data>
   <data name="Job.assistant.retention.UnitOne" xml:space="preserve"><value>conversación</value></data>
+  <data name="Job.assistant.retention.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.assistant.retention.Zero" xml:space="preserve"><value>No borró ninguna conversación.</value></data>
   <data name="Job.assistant.snapshot-retention.Name" xml:space="preserve"><value>Limpieza de copias del Asistente</value></data>
   <data name="Job.assistant.snapshot-retention.Purpose" xml:space="preserve"><value>Vacía las copias de trabajo de más de un día.</value></data>
   <data name="Job.assistant.snapshot-retention.Meanwhile" xml:space="preserve"><value>Nadie lo nota.</value></data>
   <data name="Job.assistant.snapshot-retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.assistant.snapshot-retention.Unit" xml:space="preserve"><value>copias</value></data>
   <data name="Job.assistant.snapshot-retention.UnitOne" xml:space="preserve"><value>copia</value></data>
+  <data name="Job.assistant.snapshot-retention.Result" xml:space="preserve"><value>Vació {0} {1}.</value></data>
+  <data name="Job.assistant.snapshot-retention.Zero" xml:space="preserve"><value>No vació ninguna copia.</value></data>
   <data name="Screen.business.assistant.settings.Name" xml:space="preserve"><value>Configuración del Asistente</value></data>
   <data name="Screen.business.assistant.settings.Ask.1" xml:space="preserve"><value>¿Cómo configuro la clave propia de IA?</value></data>
   <data name="Screen.business.assistant.settings.Ask.2" xml:space="preserve"><value>¿Qué pasa si se alcanza el presupuesto mensual?</value></data>

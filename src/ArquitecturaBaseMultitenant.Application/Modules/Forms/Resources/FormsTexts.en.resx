@@ -475,6 +475,10 @@
   <data name="Job.forms.document-retention.NotEditableReason" xml:space="preserve"><value>This schedule cannot be changed here yet.</value></data>
   <data name="Job.forms.document-retention.Unit" xml:space="preserve"><value>documents</value></data>
   <data name="Job.forms.document-retention.UnitOne" xml:space="preserve"><value>document</value></data>
+  <data name="Job.forms.document-retention.Result" xml:space="preserve"><value>Deleted {0} {1}.</value></data>
+  <data name="Job.forms.document-retention.Zero" xml:space="preserve"><value>No documents were deleted.</value></data>
+  <data name="Job.forms.document-retention.FailedOne" xml:space="preserve"><value>Failed in 1 organization.</value></data>
+  <data name="Job.forms.document-retention.Failed" xml:space="preserve"><value>Failed in {0} organizations.</value></data>
   <data name="Screen.business.forms.Name" xml:space="preserve"><value>Forms</value></data>
   <data name="Screen.business.forms.Ask.1" xml:space="preserve"><value>Which published forms do we have?</value></data>
   <data name="Screen.business.forms.Ask.2" xml:space="preserve"><value>How do I organize forms into folders?</value></data>

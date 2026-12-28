@@ -8,5 +8,4 @@ public interface IScheduledJobRunService
 {
     Task<Result<long>> StartAsync(string jobId, CancellationToken ct);
     Task<Result> FinishAsync(long number, ScheduledJobResult result, CancellationToken ct);
-    Task<Result> SkipAsync(string jobId, CancellationToken ct);
 }
