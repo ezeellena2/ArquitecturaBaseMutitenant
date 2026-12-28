@@ -414,7 +414,7 @@ Llamada `{"name":"formcatalogs_folders_assign_v1","arguments":{"target":"0000000
 
 ### `org_help_v1`
 
-Lee las guías de uso de lo que la credencial puede usar, también disponibles como recursos `help://<topicKey>` con `resources/list` y `resources/read`. `topicKey` pide un tema y `search` trae hasta tres que tengan esa palabra en el título. Sin ninguno de los dos, o si nada coincide, devuelve en `topics` los temas que puede pedir. Filtra y revalida siempre acceso Business, permisos vigentes y módulos habilitados.
+Lee las guías publicadas para credenciales (`forIntegrations`), también disponibles como recursos `help://<topicKey>` con `resources/list` y `resources/read`. `topicKey` pide un tema y `search` trae hasta tres coincidencias por palabras en título, claves y texto, sin distinguir acentos. Sin ninguno de los dos, o si nada coincide, devuelve en `topics` los temas que puede pedir. Comprueba acceso Business, permisos vigentes y todos los módulos de la pantalla antes de buscar y al entregar. Una guía de empresa exige los permisos juntos en una misma empresa. La cuenta personal, sus avisos y la gestión de credenciales quedan fuera.
 
 Los artículos vienen con el Asistente. En una instalación sin ese módulo la herramienta no se ofrece, `resources/list` va vacío y el resto del servidor sigue igual.
 

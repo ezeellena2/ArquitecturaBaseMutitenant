@@ -126,6 +126,8 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
 ## Qué herramientas expone
 
+Podés pedirle que busque una guía por palabras o que liste los temas de ayuda disponibles. La integración solo recibe guías de la organización que correspondan a sus permisos y a los módulos habilitados. **Mi cuenta** y **Mis avisos** quedan en tu sesión personal.
+
 El cliente ve solo las herramientas que permiten los **roles de la integración**, en sus empresas y con los módulos prendidos en la organización. La lista se arma de nuevo en cada pedido y se vuelve a comprobar al usar cada herramienta: si le quitás un rol, la herramienta desaparece sin reconectar. Los cambios pasan por las mismas reglas que la web y quedan en la auditoría a nombre de la integración.
 
 **Lecturas y reportes de la organización**
@@ -185,6 +187,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Un cambio da conflicto | Alguien cambió lo mismo antes: la versión que mandó el agente ya no es la vigente. | Que el agente vuelva a leer el dato y repita el cambio con la versión nueva. |
 
 ## Para probar
+
+Con una credencial que solo pueda consultar auditoría, pedí los temas de ayuda. Deben aparecer Inicio y Auditoría. Pedí la guía de Mi cuenta por su nombre y comprobá que tampoco se pueda leer de esa forma.
 
 Creá una integración de prueba con un rol de solo lectura y conectala desde Claude Code. Pedí la lista de herramientas: tienen que aparecer solo lecturas. Sumale un rol que permita invitar y volvé a pedir la lista sin reconectar: aparece `users_invite_v1`. Rotá el secreto: el cliente tiene que dejar de conectar hasta que cargues el nuevo.
 

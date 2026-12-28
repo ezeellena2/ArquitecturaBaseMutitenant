@@ -46,7 +46,7 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         var me = profile.Value;
         var granted = AssistantHelpAvailabilityPolicy.ForHelp(me.Access, me.EffectivePermissions);
         var modules = new List<string>();
-        foreach (var key in help.Catalog.Select(article => article.Module).OfType<string>().Distinct(StringComparer.Ordinal))
+        foreach (var key in help.Catalog.SelectMany(article => article.RequiredModules).Distinct(StringComparer.Ordinal))
             if (await availability.IsAvailableAsync(key, cancellationToken)) modules.Add(key);
         var routes = help.Catalog.Where(article => article.IsVisibleTo(me.Access, granted, modules))
             .Select(article => article.RouteKey).Distinct(StringComparer.Ordinal).ToArray();
@@ -65,6 +65,8 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
             if (metadata.Permission is not null || metadata.AnyOfPermissions.Count > 0 || metadata.Module is not null)
                 requirements.Add(new(metadata.Permission is { } permission ? [permission] : [],
                     metadata.AnyOfPermissions, metadata.Module, ReadOnlySet<Guid>.Empty));
+            foreach (var module in metadata.AlsoRequires)
+                requirements.Add(new([], [], module, ReadOnlySet<Guid>.Empty));
         }
         return new AssistantHelpToolData(authorized) { ArticleRequirements = requirements };
     }
@@ -72,7 +74,8 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
     // El permiso y el módulo pudieron cambiar mientras se leía el artículo: se miran de nuevo, con lo que vale ahora.
     private async Task<bool> IsStillAllowedAsync(Access access, HelpArticleMetadata article, CancellationToken ct)
     {
-        if (article.Module is { } module && !await availability.IsAvailableAsync(module, ct)) return false;
+        foreach (var module in article.RequiredModules)
+            if (!await availability.IsAvailableAsync(module, ct)) return false;
         foreach (var choice in article.PermissionChoices)
             if (await policy.CanExecuteAsync(access, choice, null, ct)) return true;
         return false;

@@ -27,7 +27,7 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
             throw new InvalidOperationException("Each enabled catalog language requires a help translation.");
         var words = Words(request.Search ?? string.Empty);
         if (words.Length == 0 && !string.IsNullOrWhiteSpace(request.Search)) return [];
-        var matches = Articles.Where(article => article.Metadata.IsVisibleTo(context.Access, context.Permissions, context.Modules)
+        var matches = Articles.Where(article => context.Allows(article.Metadata)
             && context.AllowedRoutes.Contains(article.RouteKey, StringComparer.Ordinal)
             && (request.TopicKey is null || article.TopicKey == request.TopicKey))
             .Select(article => article.Documents[context.Language])
@@ -89,7 +89,7 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
 
     private sealed record ManifestArticle(string TopicKey, string RouteKey, IReadOnlyList<Access> Accesses, string? Permission,
         string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files, Dictionary<string, string[]> Keywords,
-        IReadOnlyList<string>? AnyOfPermissions = null)
+        IReadOnlyList<string>? AnyOfPermissions = null, bool ForIntegrations = false, IReadOnlyList<string>? AlsoRequires = null)
     {
         internal Dictionary<string, IndexedArticle> Documents { get; } = Files.ToDictionary(pair => pair.Key,
             pair => IndexedArticle.Read(TopicKey, RouteKey, Titles[pair.Key], Keywords[pair.Key], pair.Value), StringComparer.Ordinal);
@@ -97,6 +97,8 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
         internal HelpArticleMetadata Metadata { get; } = new(TopicKey, RouteKey, Accesses, Permission, Module)
         {
             AnyOfPermissions = AnyOfPermissions ?? [],
+            ForIntegrations = ForIntegrations,
+            AlsoRequires = AlsoRequires ?? [],
             Titles = Titles,
         };
     }

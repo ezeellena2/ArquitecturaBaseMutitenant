@@ -1,6 +1,6 @@
 # Carpetas de formularios y catálogos
 
-Las carpetas ordenan formularios y catálogos sin cambiar permisos ni alcance por empresa. Podés ver las que corresponden a tu acceso. Para crearlas necesitás **Diseñar formularios**.
+Las carpetas ordenan formularios y catálogos en dos niveles sin cambiar permisos ni alcance por empresa. Podés ver las que corresponden a tu acceso. Para crearlas necesitás **Diseñar formularios**.
 
 1. En la administración de carpetas, tocá **Nueva carpeta** y completá **Nombre**. Podés cambiar el ícono.
 2. Usá **Agregar formularios** y tocá **Crear carpeta**. Podés agregar subcarpetas dentro de una carpeta de primer nivel.

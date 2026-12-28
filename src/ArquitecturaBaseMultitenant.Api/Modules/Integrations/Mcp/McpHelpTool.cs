@@ -57,14 +57,16 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
         if (await BuildContextAsync(input.Language, ct) is not { } context) return CapabilityErrors.NotAvailable;
 
         var asked = !string.IsNullOrWhiteSpace(input.TopicKey) || !string.IsNullOrWhiteSpace(input.Search);
-        var articles = asked ? await ReadAsync(new HelpArticleRequest(input.TopicKey, input.Search), context, ct) : [];
+        var (articles, latest) = asked ? await ReadAsync(new HelpArticleRequest(input.TopicKey, input.Search), context, ct)
+            : (Array.Empty<HelpArticleDocument>(), context);
+        if (latest is null) return CapabilityErrors.NotAvailable;
         if (articles.Count > 0)
             return DomainResult.Success<object>(new { articles = articles.Select(article => new { article.TopicKey, article.Title, article.Text }).ToArray() });
 
         return DomainResult.Success<object>(new
         {
             articles = Array.Empty<object>(),
-            topics = Visible(context).Select(article => new { article.TopicKey, Title = article.Titles[context.Language] }).ToArray(),
+            topics = Visible(latest).Select(article => new { article.TopicKey, Title = article.Titles[latest.Language] }).ToArray(),
         });
     }
 
@@ -96,7 +98,7 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
         if ((await availability.GetAsync(tenant.RequiredTenantId, ct)).Rejection is { } paused)
             throw Refusal(ErrorTexts.Get(paused.Code), McpErrorCode.InternalError, paused.Code);
 
-        var article = (await ReadAsync(new HelpArticleRequest(uri[UriPrefix.Length..], null), context, ct)).SingleOrDefault()
+        var article = (await ReadAsync(new HelpArticleRequest(uri[UriPrefix.Length..], null), context, ct)).Articles.SingleOrDefault()
             ?? throw ResourceNotFound();
 
         return new ReadResourceResult
@@ -114,17 +116,18 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
     }
 
     private IEnumerable<HelpArticleMetadata> Visible(HelpArticleContext context) => help.Catalog
-        .Where(article => article.IsVisibleTo(context.Access, context.Permissions, context.Modules))
+        .Where(context.Allows)
         .OrderBy(article => article.TopicKey, StringComparer.Ordinal);
 
     // Los permisos y los módulos pudieron cambiar mientras se leía el texto: antes de entregarlo se miran de nuevo.
-    private async Task<IReadOnlyList<HelpArticleDocument>> ReadAsync(HelpArticleRequest request, HelpArticleContext context, CancellationToken ct)
+    private async Task<(IReadOnlyList<HelpArticleDocument> Articles, HelpArticleContext? Current)> ReadAsync(
+        HelpArticleRequest request, HelpArticleContext context, CancellationToken ct)
     {
         var found = await help.SearchAsync(request, context, ct);
-        if (found.Count == 0 || await BuildContextAsync(context.Language, ct) is not { } now) return [];
+        if (await BuildContextAsync(context.Language, ct) is not { } now) return ([], null);
 
         var allowed = Visible(now).Select(article => article.TopicKey).ToHashSet(StringComparer.Ordinal);
-        return found.Where(article => allowed.Contains(article.TopicKey)).ToArray();
+        return (found.Where(article => allowed.Contains(article.TopicKey)).ToArray(), now);
     }
 
     private async Task<HelpArticleContext?> BuildContextAsync(string? language, CancellationToken ct)
@@ -137,16 +140,17 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
         if (business.TenantId is null) return null;
 
         var modules = new List<string>();
-        foreach (var module in help.Catalog.Select(article => article.Module).OfType<string>().Distinct(StringComparer.Ordinal))
+        foreach (var module in help.Catalog.Where(article => article.ForIntegrations)
+            .SelectMany(article => article.RequiredModules).Distinct(StringComparer.Ordinal))
             if (await features.IsEnabledAsync(module, ct)) modules.Add(module);
 
         var routes = help.Catalog
-            .Where(article => article.IsVisibleTo(Access.Business, business.Assigned, modules))
+            .Where(article => article.IsVisibleToIntegration(business, modules))
             .Select(article => article.RouteKey)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        return new HelpArticleContext(Access.Business, ResolveLanguage(language), routes, business.Assigned, modules);
+        return new HelpArticleContext(Access.Business, ResolveLanguage(language), routes, business.Assigned, modules) { Credential = business };
     }
 
     private static string ResolveLanguage(string? requested)

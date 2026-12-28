@@ -153,7 +153,7 @@ internal sealed class AssistantScreenContextResolver(
         var granted = AssistantHelpAvailabilityPolicy.ForHelp(access, profile.Value.EffectivePermissions);
 
         var modules = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var module in candidates.Select(article => article.Module).OfType<string>().Distinct(StringComparer.Ordinal))
+        foreach (var module in candidates.SelectMany(article => article.RequiredModules).Distinct(StringComparer.Ordinal))
             if (await helpAvailability.IsAvailableAsync(module, ct)) modules.Add(module);
 
         var lang = culture.TwoLetterISOLanguageName.ToLowerInvariant();

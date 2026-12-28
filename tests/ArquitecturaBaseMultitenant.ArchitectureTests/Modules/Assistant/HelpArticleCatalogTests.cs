@@ -1,6 +1,8 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
@@ -12,6 +14,30 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests.Modules.Assistant;
 public sealed class HelpArticleCatalogTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void Integration_help_requires_explicit_publication_and_one_complete_company_grant()
+    {
+        using var provider = Provider();
+        var catalog = provider.GetRequiredService<IHelpArticleReader>().Catalog.ToDictionary(row => row.TopicKey, StringComparer.Ordinal);
+        var companies = new Dictionary<Guid, IReadOnlyList<string>>
+        {
+            [Guid.NewGuid()] = [Permissions.Company.Members.Read],
+            [Guid.NewGuid()] = [Permissions.Company.Members.Manage],
+        };
+        var granted = new BusinessPermissions([], companies, []) { TenantId = Guid.NewGuid() };
+        var members = catalog["business.members"];
+        Assert.True(members.IsVisibleToIntegration(granted, []));
+        Assert.False(members.IsVisibleToIntegration(granted with { TenantId = null }, []));
+        var both = members with { AnyOfPermissions = [Permissions.Company.Members.Manage] };
+        Assert.False(both.IsVisibleToIntegration(granted, []));
+        Assert.False((members with { ForIntegrations = false }).IsVisibleToIntegration(granted, []));
+        Assert.True(catalog["business.account"].IsVisibleTo(Access.Business, [], []));
+        Assert.False(catalog["business.account"].IsVisibleToIntegration(granted, []));
+        Assert.False(catalog["whatsapp.chats"].IsVisibleToIntegration(granted, ["whatsapp"]));
+        foreach (var permission in new[] { Permissions.WhatsApp.Customers, Permissions.WhatsApp.Internal })
+            Assert.True(catalog["whatsapp.chats"].IsVisibleToIntegration(granted with { Assigned = [permission] }, ["whatsapp"]));
+    }
 
     internal static ServiceProvider Provider() => new ServiceCollection()
         .AddSingleton<ICultureCatalog>(new JsonReferenceDataCatalog())
@@ -62,7 +88,7 @@ public sealed class HelpArticleCatalogTests
         foreach (var row in reader.Catalog)
         {
             var context = new HelpArticleContext(row.Accesses[0], language, [row.RouteKey],
-                row.PermissionChoices[0], row.Module is null ? [] : [row.Module]);
+                row.PermissionChoices[0], row.RequiredModules);
             var article = Assert.Single(await reader.SearchAsync(new(row.TopicKey, null), context, Ct));
             var lines = article.Text.Split('\n', StringSplitOptions.TrimEntries);
             var first = Array.FindIndex(lines, line => line.StartsWith("1. ", StringComparison.Ordinal) && line.Length > 3);

@@ -26,7 +26,8 @@
         "library",
         "create form"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.folders",
@@ -64,7 +65,8 @@
         "subfolder",
         "organize forms"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.documents",
@@ -95,7 +97,8 @@
         "discarded",
         "extraction"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.records",
@@ -129,7 +132,8 @@
         "excel",
         "filter responses"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.catalogs",
@@ -156,7 +160,8 @@
         "options",
         "view usage"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.catalogs.new",
@@ -183,7 +188,8 @@
         "new catalog",
         "import options"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.dashboard",
@@ -212,7 +218,8 @@
         "totals",
         "table"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.detail",
@@ -239,7 +246,8 @@
         "questions",
         "channels"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.entry",
@@ -266,7 +274,8 @@
         "answer form",
         "attach file"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.missing",
@@ -293,7 +302,11 @@
         "requests",
         "unreviewed"
       ]
-    }
+    },
+    "forIntegrations": true,
+    "alsoRequires": [
+      "assistant"
+    ]
   },
   {
     "topicKey": "forms.new",
@@ -320,7 +333,8 @@
         "design",
         "new form"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.pdf",
@@ -347,7 +361,8 @@
         "receipt",
         "PDF layout"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.people",
@@ -374,7 +389,8 @@
         "add field",
         "options per person"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.response",
@@ -405,7 +421,8 @@
         "full response",
         "photos and documents"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.rules",
@@ -434,7 +451,8 @@
         "notify",
         "PDF"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.settings",
@@ -463,7 +481,8 @@
         "files",
         "documents"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "forms.suggestions",
@@ -490,6 +509,7 @@
         "suggest another form",
         "prefill"
       ]
-    }
+    },
+    "forIntegrations": true
   }
 ]

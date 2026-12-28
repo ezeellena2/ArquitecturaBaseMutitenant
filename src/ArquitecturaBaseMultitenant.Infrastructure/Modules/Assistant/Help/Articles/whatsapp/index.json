@@ -57,7 +57,12 @@
         "transfer",
         "internal note"
       ]
-    }
+    },
+    "forIntegrations": true,
+    "anyOfPermissions": [
+      "whatsapp.customers",
+      "whatsapp.internal"
+    ]
   },
   {
     "topicKey": "whatsapp.assistant",
@@ -88,7 +93,11 @@
         "knowledge",
         "limits"
       ]
-    }
+    },
+    "forIntegrations": true,
+    "alsoRequires": [
+      "assistant"
+    ]
   },
   {
     "topicKey": "whatsapp.contacts",
@@ -117,7 +126,8 @@
         "labels",
         "promotions"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "whatsapp.broadcasts",
@@ -146,7 +156,8 @@
         "schedule",
         "recipients"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "whatsapp.admin",
@@ -175,7 +186,8 @@
         "Meta",
         "payment method"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "whatsapp.platform.consultations",
@@ -291,7 +303,8 @@
         "upload phone numbers",
         "bulk invitations"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "whatsapp.settings",
@@ -324,6 +337,7 @@
         "chats",
         "response time"
       ]
-    }
+    },
+    "forIntegrations": true
   }
 ]

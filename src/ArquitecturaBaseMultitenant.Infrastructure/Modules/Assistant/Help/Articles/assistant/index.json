@@ -86,6 +86,7 @@
         "usage",
         "limit"
       ]
-    }
+    },
+    "forIntegrations": true
   }
 ]
