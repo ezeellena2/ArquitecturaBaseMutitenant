@@ -31,6 +31,8 @@ Primero el contrato (K), con OpenAPI y los tipos del front. Después back y fron
 
 ## S1 · Pedir y ver
 
+**T23 · KAN-811.** AB-406 era el borrador de Soporte. Probar que el error sugerido, adjunto y contexto no se hereden al cambiar de cuenta, acceso, organización o empresa en el mismo navegador, incluso con Atrás o una respuesta tardía.
+
 ### Contrato
 
 | Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
@@ -109,6 +111,8 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 > Programá F1 a F6 de S1 en `docs/plans/soporte/plan.md` del back, con el contrato de K1. F7 va detrás de B8b. Mandan los tableros de «Pantallas» de la spec, con los cambios de `diseno-v3f.md`. Qué se puede hacer lo dice `can`. Al cerrar sesión o cambiar de organización no queda borrador, captura ni consulta.
 
 ## Las entregas siguientes
+
+**S2 · T23 · KAN-812.** Simular páginas de Jira cortas con total mayor, desplazamiento repetido, salto, error intermedio y comentario interno entre dos públicos. No reemplazar historial ni avanzar marca hasta validar continuidad y completitud. Reintento idempotente sin retirar comentarios previos por una página parcial.
 
 [Su contrato](spec-parte-contratos-y-pruebas.md#contrato-de-las-entregas-siguientes) se confirma contra el código en cada K. «¿Se arregló?» y borrar son de S2 (KAN-812), aunque sus tickets los repartían con S6 (KAN-816) y S3 (KAN-813): se ajustan al tomarlos.
 

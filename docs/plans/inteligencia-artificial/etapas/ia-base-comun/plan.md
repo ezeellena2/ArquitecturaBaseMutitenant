@@ -78,6 +78,9 @@ Las rutas de `Application`, `Api`, `Infrastructure` y `Domain` son de `src/Arqui
 | H4 · El botón en WhatsApp (R) | tarjeta con dos botones o enlace; `WhatsAppInboundService` sella y encola `SaveWhatsAppAssistantAction`, que declara el módulo WhatsApp, con su ruta; el consumidor usa `attempts`, `ActionSaveInvoker` y `applied`. Pasados diez minutos no guarda | `WhatsAppActionButtonTests`: cada fila de la [tabla](spec-parte-whatsapp.md#confirmar-con-el-botón), la app y el teléfono a la vez, y que el resultado y el error también dejan el texto fijo | H3, W5 |
 | H5 · La calificación | un caso por tipo y acción en `TestFeatures/AssistantQualification/`, un comando que corre una tanda, corta al llegar al tope y escribe `qualified-actions.json` | con el modelo simulado, completo. **Con el real, hasta el [tope autorizado](spec-parte-acciones.md#cuánto-cuesta)** | H1 |
 
+[Medición por paso y examen H5](spec-parte-casos.md#medición-por-paso-y-examen-h5).
+
+
 ### E4
 
 | Tarea | Qué se hace y dónde | Prueba | Depende |
@@ -154,7 +157,7 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 
 ## Cómo arrancar cada parte
 
-**Vale para todas las partes:** «Trabajás en la base común de IA. Leé `AGENTS.md`, la spec, la parte de tu entrega y «Reglas que cruzan las tareas», en `docs/plans/inteligencia-artificial/etapas/ia-base-comun/`. Tocá solo los archivos de tus tareas. Cada una termina con su prueba dirigida y el build. Sin WhatsApp, correo ni IA reales. Los avisos que pide cada parte son al coordinador.»
+**Todas las partes.** Leé AGENTS, spec, tu entrega y «Reglas que cruzan las tareas» de ia-base-comun. Solo archivos asignados. Prueba dirigida y build por tarea. Sin WhatsApp, correo ni IA reales. Avisos al coordinador.
 
 - **E1a, back:** «Hacé A1, A3 y A4 en ese orden; A2 y A5, después de A1. A1 cambia todas las fuentes: avisale al coordinador al empezar y al terminar, porque las demás áreas esperan eso.»
 - **E1a, front:** «Hacé F1, F2 y F3 desde el contrato generado. Ninguna página se edita para el ícono: si te hace falta, algo está mal declarado en el back.»

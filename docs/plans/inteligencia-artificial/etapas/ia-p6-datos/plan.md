@@ -14,6 +14,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+**Aceptación T23 · 28/12/2026.** Extender datos y definiciones con dos operadores de permisos distintos, baja a mitad del turno, versión de consulta obsoleta y acceso cruzado por resumen. Misma fuente semántica para reporte y Asistente.
+
 Aplicar el [contrato transversal de identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md) en la tarea «Concesiones».
 
 Aplicar [un motor de preguntas, varios canales](../../plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Composición y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.

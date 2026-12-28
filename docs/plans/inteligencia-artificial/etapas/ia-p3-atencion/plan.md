@@ -14,6 +14,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+**Aceptación T23 · 28/12/2026.** Continuidad y Pase incluyen la decisión 340. Primero probar ConversationCasePolicy.KeepFallback, tope, falla, aclaración repetida desde otra copia, toma humana y cierre de ventana. Al implementar actualizar docs/features/asistente-whatsapp.md y docs/manual/whatsapp/asistentes.mdx con cuándo pregunta y cuándo pasa a una persona.
+
 Aplicar el [contrato transversal de identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md) en la tarea «Teléfono».
 
 Aplicar [un motor de preguntas, varios canales](../../plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Continuidad y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.

@@ -24,6 +24,8 @@ Guías de escritorio y teléfono en el [inventario de diseño](../../plan-maestr
 
 ## Contrato ✓
 
+**Aceptación T23 · 28/12/2026.** Probar cliente delegado mediante OAuth con PKCE, recurso y alcance fijos, consentimiento y revocación vinculados a cuenta, acceso, organización y empresa. Rechazar cambio de empresa, recurso cruzado y pérdida de permiso entre descubrimiento y entrega. KAN-341 conserva credenciales de integración separadas. Sin prueba real autorizada no afirmar compatibilidad con Claude.
+
 [Identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md). Garantizar tres rutas independientes. Entrada personal con el ingreso del portal y consentimiento revocable. Entrada de servicio con credencial técnica y permisos propios. Salida con credencial del titular externo comprobado o servicio habilitado para esa finalidad. Un cliente externo no hereda la cuenta del operador o creador. El token del portal no se acepta en /mcp. Cuando una consulta represente a la persona y el proveedor no permita limitar por titular, denegar. Listar solo clientes verificados en K0 como conectables. Desconectar localmente aun sin confirmación externa.
 
 **Coordinación de canales.** Resolver “buscá las tareas abiertas” entre sistema propio y MCP externo. Si no hay origen inequívoco, preguntar antes de transmitir. Mostrar el origen elegido. El servicio propio se invoca en proceso. Los clientes de /mcp usan su identidad y catálogo, sin heredar pestaña ni historial web. Las publicaciones de P6 restringen ese catálogo. Aplicar la misma revisión a HTTPS y puente local cuando esté habilitado. Un fallo externo nunca habilita otra identidad ni origen. No copiar al siguiente proveedor la respuesta del anterior.

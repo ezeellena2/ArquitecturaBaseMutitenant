@@ -14,6 +14,8 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
+**Aceptación T23 · 28/12/2026.** En la prueba de delegación sumar cliente simulado con recurso cambiado, revocación y sesión vencida. Mantener KAN-476 como cliente saliente independiente.
+
 Aplicar el [contrato transversal de identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md) en la tarea «Delegación por cliente».
 
 Aplicar [un motor de preguntas, varios canales](../../plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Resolución y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.

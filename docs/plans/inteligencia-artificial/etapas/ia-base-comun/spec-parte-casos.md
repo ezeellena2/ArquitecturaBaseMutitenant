@@ -107,3 +107,7 @@
 **Prueba.** Desde las respuestas del mismo formulario, preguntar «¿cuántas hay?» con alguien que las ve y con alguien que solo aprueba. Repetirlo con el segundo, mandando el identificador de un formulario que no existe.
 
 **Resultado exigido.** A quien las ve le contesta sobre ese formulario, sin preguntarle cuál. A quien solo aprueba le contesta sin ese dato: ni se corta ni dice «Ya no puedo ver eso». Con el que no existe, recibe lo mismo.
+
+## Medición por paso y examen H5
+
+**H5 y registro por paso · T23, 28/12/2026.** Con E1b reutilizar el cálculo de bytes de E1a y consumo ya registrado. Por paso asociar identificador opaco, proveedor y modelo permitidos, bytes de entrada y salida, tokens disponibles, duración y límite que cortó. No registrar prompts, respuestas, identificadores personales ni duplicar cobro. Separar acceso y pagador. En examen sintético conservar resultado, rechazo y respuesta de prueba en salida privada local con acceso y vencimiento acotados. Continuar ante rechazo o fallo aislado, detener ante cancelación, agotamiento de presupuesto, credencial inválida o caída compartida. No calificar un caso inconcluso. Probar tres casos con el segundo rechazado, sin proveedor real. No crear otro ejecutor.

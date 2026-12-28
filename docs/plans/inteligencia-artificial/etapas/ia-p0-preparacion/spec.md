@@ -24,6 +24,8 @@ Guías de escritorio y teléfono en el [inventario de diseño](../../plan-maestr
 
 ## Contrato ✓
 
+**Aceptación T23 · 28/12/2026.** Comparar la misma pregunta y resultados con constructor, DAB y texto a SQL restringido, solo en laboratorio sintético de K0. Registrar exactitud, costo, demoras y denegaciones en dos empresas de dos organizaciones. Un SELECT válido sobre objetos descritos por turno (origen 35308d1) no garantiza partición. Denegar alcance ambiguo incluso con cuenta de solo lectura. Sin SQL libre, ni habilitación por el resultado del ensayo.
+
 [Identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md). Inventariar las relaciones entre cuenta, acceso, miembro, rol, empresa y credencial. Contrastar SystemRoles, ActiveMemberPhoneReader, IntegrationCredentialAuthenticationHandler y el vínculo de historial. No dar por cubierto B2C con RunForLinkedAccountAsync. Registrar incompatibilidades por cliente y las diferencias que exijan ADR. El inventario de canales distingue cliente externo, proveedor del modelo y transporte. H01 clasifica concesiones y actividad.
 
 **Coordinación de canales.** Antes de K1 inventariar por área API, lectura, propuesta, reporte, publicación y ayuda. Separar disponible, pendiente y exclusión justificada. Contrastar AssistantHome y useAssistantSession con SendAssistantMessageRequest. Hoy faltan referencias estructuradas de pantalla. Probar el recorrido con dobles y el módulo de IA desactivado. Ninguna comparación de SQL u OAuth bloquea la ficha de Roles.

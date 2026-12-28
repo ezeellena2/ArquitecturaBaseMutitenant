@@ -1,0 +1,112 @@
+# T23 · WhatsApp sin destino y cortesía con formulario · spec
+
+_Fecha de origen · 2026-12-28_
+
+**Estado:** pendiente · KAN-876 y KAN-877. Producto decidido, maquetas por aprobar. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
+
+## Qué leer ✓
+
+1. [Decisiones](../../../plans/formularios/hoja-de-ruta.md#traspaso-23), [guía de desarrollo](../../../guides/nuevo-desarrollo.md) y guías AGENTS de cada carpeta. ArquitecturaBase solo aporta casos.
+2. [Reglas](../../../rules/README.md) de capas y duplicación para elegir responsabilidades y patrones, multitenancy, datos personales, módulos y permisos para aislar, validación, Result, textos y pruebas para cada salida. Archivos y privacidad separan adjunto de documento. Idempotencia, concurrencia, mensajería, cuotas y trabajos de fondo protegen la entrega. Aplicar ADR 0054 y el contrato de identidad por canal.
+3. Contrastar las referencias de Pasos con el código de main y [condición de cierre](../../../guides/condicion-de-cierre.md). Cambios de alcance vuelven al titular.
+
+## Qué se construye
+
+En un chat ya iniciado y atendido por el Asistente, una foto o PDF válido sin formulario posible debe tener salida verificable. Si nadie puede responder la consulta o procesar el archivo, dejarlo en «Necesita una persona» con el motivo permitido y avisar por el canal si la ventana lo permite. Nunca prometer una carga. Ante «Hola, quiero cargar gastos» conservar una oferta válida única. No ejecutar saludo y formulario como dos acciones.
+
+## Pantallas ✓
+
+| Tablero | Qué muestra |
+|---|---|
+| T23-Atencion | Adjunto sin destino, espera humana, oferta única y ventana cerrada |
+| T23-Aclaracion | Referencia de P3 para consulta vaga y dato faltante, fuera de estos dos arreglos |
+
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/9229b16673195fa81bafd3a9880046a950345658/docs/design/estudio/T23-Respuestas). Cada ID tiene pareja M-, cuatro marcas y revisión humana pendiente. No sustituye el diseño vigente.
+
+## Contrato ✓
+
+No agregar endpoint. WhatsAppChatMediaWriter encola PrepareWhatsAppFormDocument tras adjuntar al chat. WhatsAppFormDocumentService distingue recibo existente, autoría aplicada, caso atendido, propuesta de documento y ausencia de destino. Un recibo con Guid.Empty sin atención previa no confirma una carga. Si el chat ya es humano, no abrir turno automático. Si un caso ya derivó, no derivar otra vez. Conservar para el equipo únicamente un documento autorizado que tenga destino válido. Sin permiso para cargar, conservar solo el adjunto permitido por la política del chat. Si hay texto al pie, incorporarlo como dato no confiable del mismo mensaje, sin otro turno. Verificar duplicado propio antes de referir número y fecha. Sin confirmación real no afirmar «cargado». No revelar duplicado ajeno.
+
+Con Formularios retirado, DisabledStructuredDocumentSink devuelve NotImplemented. Con el módulo apagado, FormDocumentReceiveService puede devolver NotFound. No convertir cualquier 404 en derivación. Verificar disponibilidad y contexto vigente. Si el chat sigue bajo atención automática de WhatsApp y solo falta Formularios, pasar una vez a una persona sin conservar el archivo como documento. Si cambió el ámbito, se revocó el acceso o se apagó WhatsApp, detener la operación. Recuperar fallas transitorias con la política actual del evento antes de dar salida definitiva.
+
+AssistantChannelTurnBuilder ya pide que OfferForm vaya solo. Concretar en las instrucciones y ejemplos del productor que un saludo o agradecimiento accesorio del mensaje de entrada se omite cuando acompaña a una oferta, y que no recibe acción propia. No hay un tipo «saludo» en el contrato actual. No intentar identificarlo por el texto libre de ExactReply. Exigir una sola oferta válida en la respuesta estructurada. Conservar el rechazo de dos acciones reales o ambiguas en Parse y Restore, con derivación segura. Un saludo con una consulta sin formulario conserva la consulta. Si se pide a una persona, esa petición tiene prioridad. Incluir el caso en la calificación con IA simulada, sin un segundo llamado automático.
+
+Tope o falla final llevan a persona. Respetar prioridad de operador, toma concurrente y ventana de 24 horas. Fuera de ventana registrar necesidad humana sin texto libre ni envío automático de plantilla. Conservar decisión 321. El indicador de 880 se trata aparte, nunca cuenta como respuesta.
+
+Antes de descubrir, ejecutar y entregar, revalidar cuenta registrada, sesión, acceso, organización, empresa aplicable, suscripción, módulo y permisos. El canal solo restringe. Fuera de ámbito, 404 sin pistas. Denegación de operación propia, 403. Conservar el contrato de mantenimiento y cuotas de la ruta. La interfaz cancela respuestas tardías, borra datos privados al perder acceso y no ofrece datos viejos en otro contexto.
+
+## Datos ✓
+
+Mantener StoredFiles y los vínculos existentes. Bloquear por organización, chat y mensaje de origen, releer toma y permisos. Usar recibo y acción de turno persistidos, transacción y salida durable existentes. Confirmar una sola transición y emisión. Con resultado incierto, conciliar el identificador previo antes de repetir. No duplicar por caída tras commit o tras llamada. Sin migración prevista. Dos versiones leen la forma actual, activar el nuevo enrutamiento cuando todos los consumidores lo entiendan.
+
+Hoy una base. El tenant sale del contexto autenticado, nunca del cuerpo. Datos operativos privados bajo RLS de su organización, sin estado de autoridad en memoria de una réplica. No adelantar E10-H ni crear dependencias del núcleo a módulos. Sin contenido, tokens ni identificadores personales en logs. Fechas UTC con TimeProvider y presentación regional.
+
+## Pasos ✓
+
+| # | Qué hace | Archivos | Copia de | Test |
+|---|---|---|---|---|
+| B1 | Resolver recibo vacío y derivar una vez | WhatsAppFormDocumentService.cs, FormDocumentReceiveService.cs | WhatsAppAssistantTurnService.cs | Foto sin candidato y carrera con toma |
+| B2 | Conservar oferta única | AssistantChannelTurnBuilder.cs, AssistantChannelProposalPolicy.cs, AssistantChannelExecutionRequester.cs | ConversationCasePolicy.cs | AssistantChannelProposalTests, rechazo real y saludo |
+| F1 | Contrastar textos de chat, motivo y lector, sin operación extra | MessageThread.tsx | AssistantActionDetails.tsx | Mensaje único y permisos |
+
+## Aceptación de contrato
+
+### WA-01 · Archivo sin respuesta y saludo
+
+**Cambio.** Modificado
+
+**Prueba.** En chat automático ya abierto sin destino enviar foto con pie. En otro turno autorizado ingresar «Hola, quiero cargar gastos» y verificar el contrato enviado al productor y una respuesta de oferta única. Mantener un tercer caso con una pregunta real y una oferta.
+
+**Resultado exigido.** Primero falla si el éxito vacío deja el chat sin atención. Luego debe quedar una sola derivación o respuesta. En el segundo caso una oferta y ningún saludo separado. En el tercero no se ejecutan juntas. Una salida ambigua de dos acciones sigue rechazada incluso al recuperar el turno.
+
+### WA-02 · Aislamiento y continuidad
+
+**Cambio.** Modificado
+
+**Prueba.** Crear Acme y Delta con Norte y Sur en ambas, usar dos réplicas N y N+1 y un mismo actor con alcances distintos. Revocar permiso durante el turno, repetir con módulo apagado y luego quitado. Intentar desde Personal y Plataforma.
+
+**Resultado exigido.** Ningún dato de otra organización ni efecto con autoridad caduca. Sin acceso implícito de Personal o Plataforma. La empresa solo restringe donde el recurso la usa. Sin acceso alternativo por historial, voz, exportación o MCP. El área base funciona con IA apagada.
+
+## Acciones del asistente ✓
+
+| Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | WhatsApp empleado y cliente | MCP externo | Prueba y tarea |
+|---|---|---|---|---|---|---|
+| Recibir adjunto, mensaje interno | Organización, chat y equipo. WhatsApp, Formularios e IA según operación | Enrutamiento interno, sin acción abierta al modelo | Sin dataset de adjuntos. Historial solo para operador autorizado | Empleado identificado y cliente solo en su vínculo de participación. Ninguna actuación por cuenta sin identidad | Excluido, entrada de canal | WA-01/02 B1 F1 |
+| Ofrecer formulario | Organización, versión publicada y permiso de carga aplicable | Oferta única validada, el participante confirma al completar | Sin nueva consulta de filas | Oferta permitida por audiencia y alcance. Sin acceso a administración | Excluido, no se delega envío | WA-01/02 B2 |
+
+Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma operación y contexto mínimo permitido. Ningún prompt, teléfono o clave de proveedor autoriza. Cobertura en inventario de acciones, lecturas y exclusiones con prueba de paridad. No ampliar las capacidades de un cliente externo por analogía.
+
+## Con qué se integra
+
+| Pieza | Sí, no o pendiente | Con qué clase, por qué no o qué tarea lo hace |
+|---|---|---|
+| Motor, archivos y Formularios | Sí | Puerto estructurado, vínculo vigente y lectura por candidato |
+| Atención, Inicio, avisos y SSE | Sí | Reusar cola humana, indicador actual, motivo autorizado y señal poscommit. Sin nuevo aviso por duplicado |
+| Auditoría y recuperación | Sí | Recibo por mensaje y acción, sin adjunto en bitácora |
+| Marca, ayuda y manual | Sí | Marco y componentes existentes. Ayuda contextual según acceso y las páginas de cierre |
+| Módulos, baja y reingreso | Sí | Respetar activación, retiro, borrado y pertenencia vigentes. No restaurar información al reingresar |
+| Novedades, recordatorios, Soporte y pedidos de módulo | No | No se abre un pedido, suscripción ni vencimiento adicional |
+| Exportar mis datos y panel de trabajos | Sin superficie nueva | Mismo titular y ciclo de vida. No crear tareas periódicas ni copias independientes |
+
+## Qué verificar al arrancar ✓
+
+| Marca | Qué hay que confirmar | Qué asume esta spec |
+|---|---|---|
+| K0 | Lectura genérica del punto 8, acción de saludo y rutas de fallback en E1b | El rechazo actual de dos acciones sigue protegido por prueba |
+| K1 | Catálogo y OpenAPI de ambas versiones, permisos y módulos, reservas de archivos | No hay otra implementación del mismo puerto ni migración superpuesta |
+
+## Decisiones tomadas
+
+Orden 344. La orientación única ante mensaje vago llega en P3. Este arreglo conserva la derivación segura actual.
+
+## Fuera de esta etapa
+
+Nuevos casos configurables, carga conversacional completa, cambios a plantillas y resolver KAN-776 por segunda vez.
+
+## Cómo se cierra ✓
+
+Primero la regresión, después prueba dirigida y build por tarea. Revisar arquitectura limpia, SOLID, patrones compartidos y los tres cazadores. Verificar dos versiones, reintento, retiro de módulos, idioma es/en y accesibilidad. Actualizar docs/features/asistente-whatsapp.md, whatsapp-atencion.md y formularios-documentos.md y docs/manual/whatsapp/asistentes.mdx y formularios/por-whatsapp.mdx con el destino del archivo, cuándo se pasa a una persona y qué se ofrece ante un saludo. No cambiar ficha o manual antes del PR de producto. Probar con dobles. Separar código listo de verificación de la etapa.
+
+## Requisitos previos
+
+Coordinar catálogo con IA y la recepción con el dueño de planillas. Aprobar la pareja de atención antes de tocar el producto.
