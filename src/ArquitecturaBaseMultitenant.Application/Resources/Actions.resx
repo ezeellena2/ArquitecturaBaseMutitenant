@@ -62,4 +62,6 @@
   <data name="Action.modules.request@1.CatalogDescription" xml:space="preserve"><value>Solicitá un módulo sin cargo para toda la organización o pedí seguir usándolo.</value></data>
   <data name="Action.modules.withdraw@1.Area" xml:space="preserve"><value>Módulos</value></data>
   <data name="Action.modules.withdraw@1.CatalogDescription" xml:space="preserve"><value>Abrí la pantalla para cancelar un pedido pendiente.</value></data>
+  <data name="Action.modules.request@1.McpExclusion" xml:space="preserve"><value>Solo una persona puede pedir un módulo para la organización.</value></data>
+  <data name="Action.modules.withdraw@1.McpExclusion" xml:space="preserve"><value>Cancelar un pedido exige confirmación en la pantalla.</value></data>
 </root>

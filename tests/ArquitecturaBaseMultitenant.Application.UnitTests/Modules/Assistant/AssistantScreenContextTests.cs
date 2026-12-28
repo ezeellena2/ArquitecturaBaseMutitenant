@@ -18,6 +18,18 @@ public sealed class AssistantScreenContextTests
             Options.Create(new AssistantOptions { Context = new AssistantContextOptions { WritesEnabled = writesEnabled } }));
 
     [Fact]
+    public void Choice_references_disambiguate_shared_prefixes_and_suffixes_without_touching_other_names()
+    {
+        var left = new AssistantMessageChoiceResponse("019badde-0011-7011-8000-4433aa111111", "Centro");
+        var right = left with { Id = "019badde-0011-7011-8000-4433ab111111" };
+        var single = new AssistantMessageChoiceResponse("019badde-0011-7011-8000-4433ac111111", "Sur");
+        var labels = AssistantMessageContextStorage.Distinguish([left, right, single]);
+        Assert.NotEqual(labels[0].Label, labels[1].Label);
+        Assert.Equal(single, labels[2]);
+        Assert.Equal(labels[0], AssistantMessageContextStorage.Distinguish([right, left])[1]);
+    }
+
+    [Fact]
     public void PrepareInput_rejects_mismatched_record_type_or_record_on_list_screen()
     {
         var policy = Policy(writesEnabled: true);
@@ -103,14 +115,19 @@ public sealed class AssistantScreenContextTests
             .Select(i => new AssistantMessageChoiceResponse(Guid.NewGuid().ToString("D"), new string('Á', 100) + i))
             .ToArray();
         var source = new AssistantStoredSource("business.companies");
-        var json = AssistantMessageContextStorage.MergeReply(null, source, key, choices);
+        var old = AssistantMessageContextStorage.MergeReply(null, source, key, choices);
+        Assert.Null(AssistantMessageContextStorage.TryReadReply(old)!.SelectableChoices());
+        var origin = new AssistantChoiceOrigin(Guid.NewGuid(), System.Text.Json.JsonSerializer.SerializeToElement(new { page = 1, pageSize = 10 }));
+        var json = AssistantMessageContextStorage.MergeReply(null, source, key, choices, origin);
         Assert.NotNull(json);
         Assert.True(Encoding.UTF8.GetByteCount(json) <= AssistantMessageBase.MaxContextJsonBytes);
         var reply = AssistantMessageContextStorage.TryReadReply(json);
         Assert.NotNull(reply);
         Assert.Equal(key, reply.ChoiceQuery);
         Assert.Equal(source, Assert.Single(reply.Sources!));
-        Assert.Equal(choices.Select(item => item.Id), reply.Choices!.Select(item => item.Id));
+        Assert.Equal(origin.QuestionId, reply.Origin!.QuestionId);
+        Assert.Equal(10, reply.Origin.Arguments.GetProperty("pageSize").GetInt32());
+        Assert.Equal(choices.Select(item => item.Id), reply.SelectableChoices()!.Select(item => item.Id));
     }
 
     [Fact]

@@ -7,6 +7,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Contracts;
 public sealed record SendAssistantMessageHttpRequest(string? Text, IReadOnlyList<Guid>? AttachmentIds, uint? ConversationVersion)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AssistantMessageChoiceInput? Choice { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? AudioRequestId { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

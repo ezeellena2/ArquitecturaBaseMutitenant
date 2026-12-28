@@ -78,6 +78,13 @@ public sealed class AssistantCapabilitiesEndpointTests(ApiFactory factory)
         Assert.Equal("screen", Item(all, "action", "users.remove").GetProperty("confirmIn").GetString());
         Assert.False(string.IsNullOrWhiteSpace(invite.GetProperty("permission").GetString()));
         Assert.NotEqual(AssertDisabled(forms, "assistant"), AssertDisabled(invite, "assistant"));
+        Assert.Equal("Solo una persona puede pedir un módulo para la organización.",
+            AssertDisabled(Item(all, "action", "modules.request"), "mcp"));
+        owner.DefaultRequestHeaders.AcceptLanguage.Clear();
+        owner.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+        var english = await ReadAsync(owner, Business + "?all=true", "business");
+        Assert.Equal("Only a person can request a module for the organization.",
+            AssertDisabled(Item(english, "action", "modules.request"), "mcp"));
     }
 
     [Fact]

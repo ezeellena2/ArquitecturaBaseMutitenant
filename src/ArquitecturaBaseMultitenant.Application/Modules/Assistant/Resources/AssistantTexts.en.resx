@@ -245,4 +245,6 @@
   <data name="Catalog.MissingPermission" xml:space="preserve"><value>You need the “{0}” permission. Ask the person who manages access.</value></data>
   <data name="Catalog.InApp" xml:space="preserve"><value>I can’t do that yet. Open {0} to do it.</value></data>
   <data name="Catalog.NoMatch" xml:space="preserve"><value>I couldn’t find that request in your catalog. Try the feature name.</value></data>
+  <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Only the person can access their own data. An MCP credential cannot act on their behalf.</value></data>
+  <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Platform operations that identify people are only available on the web.</value></data>
 </root>

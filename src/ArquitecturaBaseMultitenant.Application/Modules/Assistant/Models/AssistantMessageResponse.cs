@@ -29,6 +29,16 @@ public sealed record AssistantMessageResponse(Guid Id, AssistantMessageRole Role
     [JsonIgnore]
     public string? ChoiceQuery { get; init; }
 
+    /// <summary>El historial no debe reintentar una elección como texto libre.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsChoice => Selection is not null;
+
+    [JsonIgnore]
+    public AssistantMessageChoiceInput? Selection { get; init; }
+
+    [JsonIgnore]
+    public AssistantChoiceOrigin? ChoiceOrigin { get; init; }
+
     /// <summary>Fuentes persistidas pendientes de proyectar con permisos y cultura actuales.</summary>
     [JsonIgnore]
     public IReadOnlyList<AssistantStoredSource>? StoredSources { get; init; }

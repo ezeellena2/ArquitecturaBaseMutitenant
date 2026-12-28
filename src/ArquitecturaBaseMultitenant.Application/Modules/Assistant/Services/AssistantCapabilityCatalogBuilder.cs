@@ -82,9 +82,7 @@ internal sealed class AssistantCapabilityCatalogBuilder(IEnumerable<IReadCapabil
 
     private static AssistantCapabilityItem Item(AssistantCatalogEntry entry, Access access, string? app, bool mcpDisabled)
     {
-        var mcp = access != Access.Business || !entry.Mcp ? Text("OnlyApp")
-            : entry.Exposure.ExclusionReason(CapabilityChannel.Mcp, access)
-                ?? (mcpDisabled ? Text("ModuleOff") : null);
+        var mcp = McpReason(entry, access, mcpDisabled);
         return new AssistantCapabilityItem(entry.Kind, entry.Key, entry.Version, entry.Example, entry.Description,
             entry.Action?.ConfirmIn switch
             {
@@ -93,6 +91,16 @@ internal sealed class AssistantCapabilityCatalogBuilder(IEnumerable<IReadCapabil
                 _ => null,
             }, PermissionLabel(entry),
             [new("assistant", app is null, app), new("mcp", mcp is null, mcp)]);
+    }
+
+    private static string? McpReason(AssistantCatalogEntry entry, Access access, bool disabled)
+    {
+        if (entry.Exposure.Exclusions.FirstOrDefault(row => row.Channel == CapabilityChannel.Mcp) is { } exclusion)
+            return entry.McpExclusion ?? exclusion.Reason;
+        if (entry.Exposure.Kind == CapabilityExposureKind.Person) return Text("PersonalMcp");
+        if (entry.Exposure.Kind == CapabilityExposureKind.Platform) return Text("PlatformMcp");
+        if (access != Access.Business || !entry.Mcp) return Text("OnlyApp");
+        return disabled ? Text("ModuleOff") : null;
     }
 
     private string Explain(AssistantCatalogEntry entry, Access access, string? disabled, IReadOnlyList<string> held, BusinessPermissions? business)
@@ -165,7 +173,8 @@ internal sealed class AssistantCapabilityCatalogBuilder(IEnumerable<IReadCapabil
                     source.Texts.GetString(ActionTexts.ExampleKey(action), culture) ?? action.Id,
                     source.Texts.GetString("Action." + action.Key + ".CatalogDescription", culture)
                         ?? source.Texts.GetString(ActionTexts.DescriptionKey(action), culture) ?? action.Id,
-                    action.Modules, [], alternatives, action.Exposure, source is IAssistantActionSaveSource, action);
+                    action.Modules, [], alternatives, action.Exposure, source is IAssistantActionSaveSource, action,
+                    source.Texts.GetString("Action." + action.Key + ".McpExclusion", culture));
             }
 
         static string Area(ResourceManager texts, string prefix) => texts.GetString(prefix + ".Area", CultureInfo.CurrentUICulture) ?? Text("Other");

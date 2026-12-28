@@ -62,4 +62,6 @@
   <data name="Action.modules.request@1.CatalogDescription" xml:space="preserve"><value>Request a free module for your organization or ask to keep using it.</value></data>
   <data name="Action.modules.withdraw@1.Area" xml:space="preserve"><value>Modules</value></data>
   <data name="Action.modules.withdraw@1.CatalogDescription" xml:space="preserve"><value>Open the page to cancel a pending request.</value></data>
+  <data name="Action.modules.request@1.McpExclusion" xml:space="preserve"><value>Only a person can request a module for the organization.</value></data>
+  <data name="Action.modules.withdraw@1.McpExclusion" xml:space="preserve"><value>Canceling a request requires confirmation on screen.</value></data>
 </root>

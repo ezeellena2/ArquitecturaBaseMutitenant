@@ -155,7 +155,9 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
             Context = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadUser(contextJson) : null,
             StoredSources = replyContext?.Sources,
             ChoiceQuery = replyContext?.ChoiceQuery,
-            Choices = replyContext?.Choices is { Count: > 0 } choices ? choices : null,
+            ChoiceOrigin = replyContext?.Origin,
+            Selection = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadSelection(contextJson) : null,
+            Choices = statusText == nameof(AssistantMessageStatus.Complete) ? replyContext?.SelectableChoices() : null,
         };
     }
 

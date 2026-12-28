@@ -115,7 +115,7 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
 
     // Un permiso de empresa tiene que valer en todas las empresas de donde salió lo consultado, nunca «en alguna». Quien lo tiene en
     // toda la organización las cubre; si lo consultado sumó toda la organización, solo alcanza eso.
-    private static bool HoldsIn(BusinessPermissions granted, string permission, IReadOnlySet<Guid>? companyIds) =>
+    internal static bool HoldsIn(BusinessPermissions granted, string permission, IReadOnlySet<Guid>? companyIds) =>
         !Permissions.CompanyScoped.Contains(permission) ? Holds(granted, permission)
         : granted.PermittedCompanyIds([permission]) is not { } permitted
             || companyIds is not null && permitted.Count > 0 && companyIds.IsSubsetOf(permitted);

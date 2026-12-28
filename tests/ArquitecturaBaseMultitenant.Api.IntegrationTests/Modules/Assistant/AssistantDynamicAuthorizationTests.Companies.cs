@@ -1,9 +1,14 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -12,6 +17,60 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 public sealed partial class AssistantDynamicAuthorizationTests
 {
+    [Fact]
+    public async Task Revoked_company_in_an_older_question_does_not_hide_newer_choices_on_the_same_page()
+    {
+        var member = await BusinessActorAsync(Permissions.Roles.Read);
+        var companies = new[] { "Delta Norte", "Delta Sur", "Delta Oeste" }
+            .Select(name => Company.Create(name, null, "America/Argentina/Buenos_Aires").Value).ToArray();
+        var roles = companies.Select(company => Role.Create("Rol " + company.Name, null, RoleScope.SpecificCompany,
+            company.Id, [Permissions.Company.Members.Read]).Value).ToArray();
+        using (var setup = factory.Services.CreateScope())
+        {
+            var services = setup.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(member.TenantId, TenantKind.Business);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                foreach (var (index, company) in companies.Index())
+                    db.AddRange(company, roles[index], CompanyMembership.Create(company.Id, member.MemberId).Value,
+                        RoleAssignment.Assign(member.MemberId, roles[index].Id, roles[index].Scope, company.Id, company.Id).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<ICurrentUser>(new Actor(member.UserId, Access.Business)))));
+        using var scope = host.Services.CreateScope();
+        var provider = scope.ServiceProvider;
+        provider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(member.TenantId, TenantKind.Business);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(provider);
+        var history = provider.GetRequiredService<AssistantConversationPolicy>();
+        var old = new AssistantMessageResponse(Guid.NewGuid(), AssistantMessageRole.Assistant, "¿De cuál?",
+            AssistantMessageStatus.Complete, provider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, 1, [], [], null)
+        {
+            ChoiceQuery = "org_company_members@1",
+            ChoiceOrigin = new AssistantChoiceOrigin(Guid.NewGuid(), Args(new { page = 1, pageSize = 10 })),
+            Choices = companies.Select(company => new AssistantMessageChoiceResponse(company.Id.ToString("D"), company.Name)).ToArray(),
+        };
+        var before = await history.FilterHistoryLinksAsync([old], Ct);
+        Assert.Equal(old.Choices, Assert.Single(before.Value).Choices);
+        var selection = new AssistantMessageChoiceInput(old.Id, companies[2].Id);
+        Assert.True((await AssistantCompanyChoicePolicy.ResolveAsync(history, old, selection, Ct)).IsSuccess);
+
+        await RemoveAssignmentAsync(member, roles[2].Id);
+        var revoked = await AssistantCompanyChoicePolicy.ResolveAsync(history, old, selection, Ct);
+        Assert.True(revoked.IsFailure);
+        Assert.Equal(AssistantErrors.QuickQueryNotAvailable.Code, revoked.Error.Code);
+        var recent = old with { Id = Guid.NewGuid(), Choices = old.Choices.Take(2).ToArray() };
+        var first = await history.FilterHistoryLinksAsync([old], Ct);
+        var last = await history.FilterHistoryLinksAsync([recent], Ct);
+        Assert.Null(Assert.Single(first.Value).Choices);
+        Assert.Equal(recent.Choices, Assert.Single(last.Value).Choices);
+        var together = await history.FilterHistoryLinksAsync([old, recent], Ct);
+        Assert.Null(together.Value[0].Choices);
+        Assert.Equal(recent.Choices, together.Value[1].Choices);
+    }
+
     [Fact]
     public async Task Company_member_count_preserves_the_two_choices_until_the_person_selects_one()
     {

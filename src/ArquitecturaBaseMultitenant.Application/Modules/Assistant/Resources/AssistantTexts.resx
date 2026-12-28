@@ -245,4 +245,6 @@
   <data name="Catalog.MissingPermission" xml:space="preserve"><value>Para consultar eso te falta el permiso «{0}». Pedíselo a quien administra el acceso.</value></data>
   <data name="Catalog.InApp" xml:space="preserve"><value>Eso todavía no lo hago yo. Se hace en {0}.</value></data>
   <data name="Catalog.NoMatch" xml:space="preserve"><value>No encontré ese pedido en tu catálogo. Probá con el nombre de la función.</value></data>
+  <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Solo la persona puede consultar sus datos. Una credencial MCP no la representa.</value></data>
+  <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Las operaciones de Plataforma que identifican personas solo están disponibles en la web.</value></data>
 </root>

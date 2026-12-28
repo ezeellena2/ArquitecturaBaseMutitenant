@@ -728,4 +728,13 @@
   <data name="Module.forms.Name" xml:space="preserve"><value>Forms</value></data>
   <data name="Module.forms.Description" xml:space="preserve"><value>Send forms via WhatsApp, fill them out online and review responses.</value></data>
   <data name="Module.forms.WhenOff" xml:space="preserve"><value>Nobody can submit or view responses. Existing responses stay saved.</value></data>
+  <data name="Action.forms.deactivate@1.McpExclusion" xml:space="preserve"><value>Deactivating a form affects published channels and requires review in the app.</value></data>
+  <data name="Action.forms.remove@1.McpExclusion" xml:space="preserve"><value>Deleting a form is permanent and requires confirmation in the app.</value></data>
+  <data name="Action.formdocuments.discard@1.McpExclusion" xml:space="preserve"><value>Document decisions must identify the reviewer in the app.</value></data>
+  <data name="Action.formdocuments.reopen@1.McpExclusion" xml:space="preserve"><value>Document decisions must identify the reviewer in the app.</value></data>
+  <data name="Action.formdocuments.record@1.McpExclusion" xml:space="preserve"><value>Adding a document to a form requires reviewing the extracted data in the app.</value></data>
+  <data name="Action.formrecords.void@1.McpExclusion" xml:space="preserve"><value>Voiding a response must identify the person who makes the decision in the app.</value></data>
+  <data name="Action.formpersondata.create@1.McpExclusion" xml:space="preserve"><value>Personal data is managed through the in-app assistant.</value></data>
+  <data name="Action.formpersondata.edit@1.McpExclusion" xml:space="preserve"><value>Personal data is managed through the in-app assistant.</value></data>
+  <data name="Action.formpersondata.values.edit@1.McpExclusion" xml:space="preserve"><value>Personal data values are entered on the record in the app.</value></data>
 </root>

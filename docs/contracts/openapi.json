@@ -159864,7 +159864,8 @@
                         "audio": null,
                         "context": null,
                         "sources": [ ],
-                        "choices": [ ]
+                        "choices": [ ],
+                        "isChoice": false
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -161159,7 +161160,8 @@
                 "audio": null,
                 "context": null,
                 "sources": [ ],
-                "choices": [ ]
+                "choices": [ ],
+                "isChoice": false
               },
               "conversationVersion": 1,
               "usage": {
@@ -161969,7 +161971,8 @@
                           "audio": null,
                           "context": null,
                           "sources": [ ],
-                          "choices": [ ]
+                          "choices": [ ],
+                          "isChoice": false
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -161986,7 +161989,8 @@
                           "audio": null,
                           "context": null,
                           "sources": [ ],
-                          "choices": [ ]
+                          "choices": [ ],
+                          "isChoice": false
                         }
                       ],
                       "result": {
@@ -169901,7 +169905,8 @@
                         "audio": null,
                         "context": null,
                         "sources": [ ],
-                        "choices": [ ]
+                        "choices": [ ],
+                        "isChoice": false
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -171101,7 +171106,8 @@
                 "audio": null,
                 "context": null,
                 "sources": [ ],
-                "choices": [ ]
+                "choices": [ ],
+                "isChoice": false
               },
               "conversationVersion": 1,
               "usage": {
@@ -171804,7 +171810,8 @@
                           "audio": null,
                           "context": null,
                           "sources": [ ],
-                          "choices": [ ]
+                          "choices": [ ],
+                          "isChoice": false
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -171821,7 +171828,8 @@
                           "audio": null,
                           "context": null,
                           "sources": [ ],
-                          "choices": [ ]
+                          "choices": [ ],
+                          "isChoice": false
                         }
                       ],
                       "result": {
@@ -181578,7 +181586,8 @@
                         "audio": null,
                         "context": null,
                         "sources": [ ],
-                        "choices": [ ]
+                        "choices": [ ],
+                        "isChoice": false
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -182780,7 +182789,8 @@
                 "audio": null,
                 "context": null,
                 "sources": [ ],
-                "choices": [ ]
+                "choices": [ ],
+                "isChoice": false
               },
               "conversationVersion": 1,
               "usage": {
@@ -183485,7 +183495,8 @@
                           "audio": null,
                           "context": null,
                           "sources": [ ],
-                          "choices": [ ]
+                          "choices": [ ],
+                          "isChoice": false
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -183502,7 +183513,8 @@
                           "audio": null,
                           "context": null,
                           "sources": [ ],
-                          "choices": [ ]
+                          "choices": [ ],
+                          "isChoice": false
                         }
                       ],
                       "result": {
@@ -236530,6 +236542,24 @@
           }
         }
       },
+      "AssistantMessageChoiceInput": {
+        "required": [
+          "messageId",
+          "choiceId"
+        ],
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "choiceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "Elección de una opción ofrecida por el servidor en un mensaje concreto de la conversación."
+      },
       "AssistantMessageChoiceResponse": {
         "required": [
           "id",
@@ -236902,6 +236932,10 @@
               "$ref": "#/components/schemas/AssistantMessageChoiceResponse"
             },
             "description": "Hasta diez opciones tocables devueltas por el Asistente para continuar la conversación."
+          },
+          "isChoice": {
+            "type": "boolean",
+            "description": "El historial no debe reintentar una elección como texto libre."
           }
         },
         "description": "Un mensaje del historial y del SSE; `Proposal` es la propuesta del turno, si la hay (ADR 0068 §8), y `Report`, su\nreporte (ADR 0074, pilar 2)."
@@ -263405,6 +263439,16 @@
               "integer"
             ],
             "format": "uint32"
+          },
+          "choice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantMessageChoiceInput"
+              }
+            ]
           },
           "audioRequestId": {
             "type": [

@@ -227,7 +227,9 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
                 Context = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadUser(row.ContextJson) : null,
                 StoredSources = replyContext?.Sources,
                 ChoiceQuery = replyContext?.ChoiceQuery,
-                Choices = replyContext?.Choices is { Count: > 0 } choices ? choices : null,
+                ChoiceOrigin = replyContext?.Origin,
+                Selection = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadSelection(row.ContextJson) : null,
+                Choices = replyContext?.SelectableChoices(),
             };
         }).ToArray();
     }
@@ -286,7 +288,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
     public async Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects,
         IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct,
         IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null,
-        IReadOnlyList<AssistantMessageChoiceResponse>? choices = null)
+        IReadOnlyList<AssistantMessageChoiceResponse>? choices = null, System.Text.Json.JsonElement? choiceArguments = null)
     {
         db.RequireTransaction();
         await AssistantSnapshotRetentionWriter.LockIndicesAsync(db, [bindingId], ct);
@@ -301,7 +303,8 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         message.AddPrivacySubjects(subjects);
         if (memberSubjects is { Count: > 0 }) message.AddSubjectMembers(memberSubjects);
         message.AddSubjectLabels(subjectLabels);
-        if (AssistantMessageContextStorage.MergeReply(message.ContextJson, source, queryKey, choices) is { } merged
+        if (AssistantMessageContextStorage.MergeReply(message.ContextJson, source, queryKey, choices,
+            choices is { Count: > 0 } && choiceArguments is { } args ? new AssistantChoiceOrigin(turn.UserMessageId, args) : null) is { } merged
             && !string.Equals(merged, message.ContextJson, StringComparison.Ordinal))
         {
             message.SetContext(merged);

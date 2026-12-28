@@ -129,6 +129,7 @@ public abstract class AssistantControllerBase(IAssistantConversationService serv
     public async Task<IActionResult> Send([FromRoute] Guid id, [FromBody] SendAssistantMessageHttpRequest request, CancellationToken cancellationToken) =>
         (await service.SendAsync(id, new SendAssistantMessageRequest(request.Text, request.AttachmentIds, request.ConversationVersion)
         {
+            Choice = request.Choice,
             AudioRequestId = request.AudioRequestId,
             AuthoringKind = request.AuthoringKind,
             Context = request.Context is { } context

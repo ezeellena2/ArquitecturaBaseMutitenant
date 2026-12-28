@@ -60,6 +60,14 @@ flowchart TD
 - **Una conversación ilegible** (un rol o estado que esta versión no conoce) sale `available: false`; leerla, exportarla o escribirle da 409 `Assistant.Conversation.Unavailable`, y se puede borrar.
 - **El apagado** deja de tomar turnos y lo no reservado vuelve a pendiente. **Planeado (E10):** el estado `Interrupted` para el turno que no termina antes del apagado; hoy no existe.
 
+### Cuando falta elegir una empresa
+
+Si hay varias empresas posibles, el turno se detiene y ofrece las que puede consultar esa persona. La respuesta conserva en su contexto la pregunta, la consulta con su versión, los argumentos y los identificadores ofrecidos. Si se repite un nombre, cada botón incluye una referencia tomada del identificador de esa empresa. Al abrir el historial se leen los nombres en lote y se comprueban los permisos por mensaje antes y después de la lectura. La pérdida de acceso a una opción de una pregunta anterior no invalida las de otra pregunta.
+
+El clic envía `choice.messageId` (el mensaje que ofreció las opciones) y `choice.choiceId` (la empresa) con la versión vigente de la conversación, sin texto ni adjuntos. Una API anterior rechaza el mensaje vacío. El servidor verifica el vínculo con la cuenta, el chat y la pregunta, al admitir y al tomar el turno. Si cambió la consulta o ya no hay permiso, la elección se rechaza. El turno de elección requiere el motor 7. Ejecuta la lectura original con la empresa elegida y entrega al modelo su resultado sin ofrecerle herramientas para cambiar la selección. Los controles de acceso siguen vigentes hasta entregar la respuesta.
+
+El historial marca estos mensajes con `isChoice`. Un reintento de red conserva la elección y la clave del envío. Para repetir una elección que terminó con error se vuelve a usar la opción, sin convertir la etiqueta en texto libre.
+
 ## Lo que no entra en un pedido
 
 Cada pedido al modelo tiene un tope, `AssistantTechnicalLimits.MaxInputTokens`, y de él sale lo que se reserva por consulta. `AssistantTurnContextGuard` lo controla antes de cada llamada. Cuenta un token por byte de lo que viaja, que siempre es más de lo que se cobra. Por eso importa cuánto pesan los datos: `AssistantProviderJson` escribe los acentos tal cual y no manda los campos vacíos de cada fila.
