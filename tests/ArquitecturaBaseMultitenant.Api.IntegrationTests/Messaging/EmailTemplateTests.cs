@@ -112,6 +112,30 @@ public sealed class EmailTemplateTests
         Assert.DoesNotContain(SystemRoles.CompanyAdmin, message.HtmlBody);
     }
 
+    [Theory]
+    [InlineData("es-AR", "Tus datos están listos", "27/09/2026, 14:35", "Descargar mis datos")]
+    [InlineData("en-US", "Your data is ready", "09/27/2026, 2:35 PM", "Download my data")]
+    public async Task Export_mail_contains_only_the_account_link_with_the_local_deadline(string cultureCode,
+        string subject, string deadline, string action)
+    {
+        const string url = "https://example.test/cuenta?dataExport=5de981f5-9fb8-4ef4-8d38-57088240b14c";
+        var profile = await new CultureProfiles(new JsonReferenceDataCatalog()).LoadAsync(cultureCode, Ct);
+        var renderer = new EmailTemplateRenderer(Options.Create(new EmailOptions { AppName = "Mi App" }), CreateFormatter());
+        var notice = new AccountNotice.DataExportReady(new DateTime(2026, 9, 27, 17, 35, 0, DateTimeKind.Utc),
+            "America/Argentina/Buenos_Aires", url)
+        { RecipientName = "<Ana>" };
+
+        var email = await renderer.RenderAccountNoticeAsync("user@example.test", notice, profile, Ct);
+
+        Assert.Equal(subject, email.Subject);
+        Assert.Contains(deadline, email.TextBody);
+        Assert.Contains(action, email.TextBody);
+        Assert.Contains(url, email.TextBody);
+        Assert.Contains($"href=\"{url}\"", email.HtmlBody);
+        Assert.Contains("&lt;Ana&gt;", email.HtmlBody);
+        Assert.Null(email.Attachments);
+    }
+
     // Tablero Mensajes, «Invitación como operador» y «… sin nombre»: sin nombre firma el equipo y no repite la app.
     [Theory]
     [InlineData("Martín Sosa", "Martín Sosa te invitó como operador de ArquitecturaBase",

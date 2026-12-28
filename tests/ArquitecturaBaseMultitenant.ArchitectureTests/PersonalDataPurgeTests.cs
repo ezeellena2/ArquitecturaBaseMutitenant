@@ -51,6 +51,7 @@ public sealed class PersonalDataPurgeTests
         ["identity.AspNetUserLogins"] = Purged(AccountDeletion, "con la baja de la cuenta"),
         ["identity.AspNetUserTokens"] = Purged(AccountDeletion, "con la baja de la cuenta"),
         ["identity.AccountDeletionCancelTickets"] = Purged(IdentityRetention, "el comprobante para cancelar la baja, al vencer, y los de la cuenta con ella"),
+        ["platform.DataExports"] = Purged(AccountDeletion, "la baja revoca la copia en el acto y purga el pedido al soltar el archivo o completar la baja"),
         ["platform.AccountRecoveryRequests"] = Purged(AccountDeletion, "los pedidos de la cuenta, con su baja"),
         ["identity.AspNetUsers"] = Kept("la cuenta: vive mientras exista, y la baja la deja anonimizada (ADR 0035)"),
         ["identity.LegalAcceptances"] = Kept("la prueba legal: la baja le retira solo la IP y el navegador"),

@@ -34,6 +34,19 @@ public sealed class WhatsAppChannelsTests
         Assert.Equal(0, outbox.Calls);
     }
     [Fact]
+    public async Task Export_link_cannot_be_enqueued_even_with_an_enabled_phone_channel()
+    {
+        var outbox = new Outbox();
+        var settings = new WhatsAppCodeQuotaTests.Settings { IsEnabled = true };
+        var channel = new WhatsAppAccountNoticeChannel(settings, new Templates(), outbox,
+            OutboxValidityPolicy.Default, new FakeTimeProvider());
+        var notice = new AccountNotice.DataExportReady(NowUtc.AddHours(48), "UTC", "https://example.test/cuenta");
+
+        Assert.Null(await channel.EnqueueAsync(Guid.NewGuid(), "+5491134567890", notice, null!, TestContext.Current.CancellationToken));
+        Assert.Equal(0, outbox.Calls);
+    }
+
+    [Fact]
     public async Task Verified_existing_phone_bypasses_new_country_policy_and_user_correlation_is_preserved()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));

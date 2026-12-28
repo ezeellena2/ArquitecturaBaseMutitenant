@@ -20,7 +20,11 @@ public sealed partial class IdentityAccessTests
         ContributeWhatsAppGlobalAccessReaders(expected);
         Assert.Equal(expected.Order(StringComparer.Ordinal), ConsumersOf("IUserTenantAccessReader"));
 
-        var sessions = new List<string>();
+        var sessions = new List<string>
+        {
+            // El archivo privado revalida la sesión al abrir y antes de entregar cada bloque.
+            "ArquitecturaBaseMultitenant.Application/Services/Legal/DataExportFileUseContributor.cs",
+        };
         ContributeGlobalAccessReaders(sessions);
         Assert.Equal(sessions.Order(StringComparer.Ordinal), ConsumersOf("IActiveSessionReader"));
     }
@@ -82,6 +86,7 @@ public sealed partial class IdentityAccessTests
             || relative.StartsWith("Persistence/Configurations/Identity/", StringComparison.Ordinal)
             || relative == "Persistence/Configurations/Tenant/MemberConfiguration.cs"
             || relative == "Persistence/Configurations/Tenant/InvitationConfiguration.cs"
+            || relative == "Persistence/Configurations/Platform/DataExportConfiguration.cs"
             || relative == "Persistence/Configurations/Platform/PlatformPermissionAssignmentConfiguration.cs"
             || relative == "Persistence/Repositories/UserRepository.cs"
             || relative == "Persistence/Readers/MemberReader.cs"

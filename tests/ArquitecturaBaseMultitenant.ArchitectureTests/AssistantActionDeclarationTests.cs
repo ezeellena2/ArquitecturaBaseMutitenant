@@ -255,7 +255,7 @@ public sealed partial class AssistantActionDeclarationTests
         Assert.NotNull(NotDeclarableReason(probes["api/probes/anonymous"], notDeclarable));
         Assert.NotNull(NotDeclarableReason(probes["api/probes/key"], notDeclarable));
         Assert.Null(NotDeclarableReason(probes["api/probes"], notDeclarable));
-        foreach (var listed in new[] { "api/legal/accept", "api/me/deletion", "api/me/login-methods" })
+        foreach (var listed in new[] { "api/legal/accept", "api/me/deletion", "api/me/login-methods", "api/me/data-export" })
         {
             var writes = ApiRoutes.Value.Where(route => route.Verb != "GET" && Under(route.Template, listed)).ToArray();
             Assert.NotEmpty(writes);
@@ -516,6 +516,7 @@ public sealed partial class AssistantActionDeclarationTests
             new(null, "api/me/login-methods", "los métodos de ingreso"),
             new(null, "api/me/external", "los métodos de ingreso"),
             new(null, "api/me/deletion", "la baja de la cuenta"),
+            new(null, "api/me/data-export", "la exportación de los datos de la propia cuenta se confirma en Mi cuenta"),
             new(null, "api/invitations", "aceptar una invitación"),
             new(null, "api/legal/accept", "aceptar un documento legal"),
             new(null, "api/platform/reauthentication", "una prueba reciente"),

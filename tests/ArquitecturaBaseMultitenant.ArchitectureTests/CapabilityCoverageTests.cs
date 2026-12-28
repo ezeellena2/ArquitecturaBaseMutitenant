@@ -19,6 +19,7 @@ public sealed class CapabilityCoverageTests
         Assert.NotEmpty(covered);
         var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes())
             .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes())
+            .Append("POST api/me/data-export")
             .Append("DELETE api/organization/forms/catalogs/{id}/deletion")
             .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions.Keys, Routes));

@@ -178,7 +178,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
                 && data.Error.Code != Domain.Tenancy.CompanyErrors.NotFoundCode
                 ? Execution(new AssistantToolRejectionData(data.Error.Code) { Errors = (data.Error as ValidationError)?.Errors })
                 : data.Error;
-        var source = ResolveSource(tool.Capability, arguments);
+        var helpScreen = data.Value is AssistantHelpToolData { Articles: [{ Screen: { } screen }] } ? screen : null;
+        var source = ResolveSource(tool.Capability, arguments, helpScreen);
         return Execution(data.Value, source, $"{tool.Capability.Key}@{tool.Capability.Version}");
     }
 
@@ -229,13 +230,13 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         _ => data.SubjectLabels,
     };
 
-    private AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments)
+    private AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments, string? helpScreen)
     {
         if (actors.Actor?.Access is not { } currentAccess) return null;
-        var screenKey = capability.Screen?.ForAccess(currentAccess);
+        var screenKey = helpScreen ?? capability.Screen?.ForAccess(currentAccess);
         if (string.IsNullOrWhiteSpace(screenKey)) return null;
         var entry = screens.FindByKey(currentAccess, screenKey);
-        if (entry is null) return null;
+        if (entry is null || (helpScreen is not null && entry.Screen.Record is not null)) return null;
         string? id = null;
         string? parentId = null;
         if (entry.Screen.Record is { } spec && arguments.ValueKind == JsonValueKind.Object)

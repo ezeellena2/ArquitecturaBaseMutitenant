@@ -70,6 +70,8 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 |---|---|---|---|
 | `messaging.drain-outbox` | `outbox` | 60 s | altas, vencimientos de reservas y próximos intentos de `OutboxMessages` |
 | `identity.notify-account-recovery` | `work` | 60 s | un pedido de «Recuperar mi cuenta» |
+| `identity.prepare-data-export` | `files`, sin organización | 5 min | al pedir una copia desde Mi cuenta, prepara el archivo y encola un solo correo para su titular. La cola reintenta dos veces y cierra el pedido pendiente si se agotan los intentos |
+| `identity.expire-data-export` | `work`, sin organización | 60 s | [con fecha](#avisos-con-fecha), al vencer el enlace libera el archivo si la cuenta todavía lo conserva |
 | `identity.process-account-deletion` | `work`, sin organización | 5 min | [con fecha](#avisos-con-fecha): pedir la baja de una cuenta, para el día en que se cumple, y retener una copia compartida, para el fin de su plazo. Tomar la cuenta deja uno para cuando venza la reserva, y una falla, uno para la hora siguiente |
 | `invitations.check-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): emitir o reenviar una invitación, para el minuto en que vence |
 | `integrations.check-credential-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): crear o rotar una credencial, para una semana antes de su vencimiento, y prender Integraciones |

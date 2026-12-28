@@ -6,14 +6,14 @@ _Fecha de origen · 2026-12-24_
 
 Inventario del [plan de E10-H](plan.md) según la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md): en qué base va a vivir cada tabla, qué operaciones tocan las dos y cómo se recuperan si se cortan a la mitad. Hoy todo sigue en una sola base y nada de esto cambia lo que hace el sistema.
 
-Relevado sobre `main` `9f1df12e5`. El modelo de EF y una base migrada de cero coinciden en 192 tablas.
+El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario actualizado con KAN-65 reúne 197 tablas.
 
 ## Cómo leerlo
 
 | Ubicación | Qué quiere decir | Tablas |
 |---|---|---|
-| `central` | Una sola para toda la instalación | 93 |
-| `operativa` | Vive en la base asignada a la organización y se muda con ella | 73 |
+| `central` | Una sola para toda la instalación | 95 |
+| `operativa` | Vive en la base asignada a la organización y se muda con ella | 76 |
 | `quien confirma` | La tabla existe en las dos. Cada fila queda en la base que guarda el cambio que la origina | 14 |
 | `referencia` | Manda la central y cada operativa tiene su copia de solo lectura | 12 |
 
@@ -67,7 +67,8 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 | `platform.DataProtectionKeys` | central | Anillo de claves con el que todas las copias abren cookies, chats y secretos | `técnico` · claves |
 | `platform.ScheduledJobRuns` | central | El historial global solo guarda horarios y resultados de todas las copias del servicio | — |
 | `platform.RateLimitCounters` | central | Cuotas por cuenta, IP o ruta: valen entre organizaciones | `técnico` · seudónimo |
-| `platform.PlatformStoredFiles` | central | Archivos de los chats y del trabajo de Plataforma | `autoría` · archivos que mandó la persona |
+| `platform.PlatformStoredFiles` | central | Archivos de los chats, del trabajo de Plataforma y de la exportación personal | `autoría` · archivos que mandó la persona. La copia de exportación se libera al vencer o al pedir la baja |
+| `platform.DataExports` | central | Pedido de exportación de la cuenta, independiente del acceso. El JSON se guarda como archivo privado | `técnico` · cuenta, estado, fechas y referencia al archivo |
 
 ### Datos de referencia
 
@@ -230,7 +231,7 @@ Lo que cruza sin ser una operación, de menor a mayor esfuerzo. Las operaciones 
 
 ## Datos personales
 
-Clasificados para la [atención manual](../../../operations/runbook.md) del lanzamiento y para la [exportación posterior](../../despliegue/10-despliegue/exportar-mis-datos.md) (KAN-65). Quién borra cada tabla ya lo dicen `PersonalDataPurgeTests`, `FormsPersonalDataPurgeTests` y `TableRetention.txt`.
+Clasificados para la [atención manual](../../../operations/runbook.md) y para [Exportar mis datos](../../despliegue/10-despliegue/exportar-mis-datos.md) (KAN-65). Quién borra cada tabla ya lo dicen `PersonalDataPurgeTests`, `FormsPersonalDataPurgeTests` y `TableRetention.txt`.
 
 | Clase | Qué es | Ante un pedido de la persona |
 |---|---|---|
@@ -241,7 +242,9 @@ Clasificados para la [atención manual](../../../operations/runbook.md) del lanz
 | `registro` | Auditoría y gasto | No se entrega y se conserva después de la baja |
 | `técnico` | Huellas, seudónimos, claves y envíos cifrados | Nunca sale |
 
-Con las bases separadas, lo `propio` se arma casi entero desde la central. Lo de `autoría` obliga a recorrer la base de cada organización con la que la persona tuvo trato. Si una no responde, el pedido queda pendiente.
+El archivo de KAN-65 entrega los campos del [contrato de la versión 1](../../despliegue/10-despliegue/exportar-mis-datos.md#el-archivo) desde la central y el espacio Personal. Las marcas de lectura, los pedidos de recuperación, las huellas del ingreso, el índice de contactos del canal, el aviso general del Asistente y los registros técnicos de los turnos quedan fuera. Cada tabla `propio` nueva requiere declarar la fuente o el motivo de exclusión en `StorageLocationTests`.
+
+La persona puede pedir a cada organización lo que le respondió en sus formularios o chats. La exportación personal incluye la copia vinculada de «Mensajes» y omite las tarjetas con respuestas de formularios. La atención manual de datos de `autoría` puede requerir consultar a la organización correspondiente.
 
 **Lo que la baja de cuenta no limpia hoy:** el id de la cuenta en `FormRecords.SourceKey` de las respuestas web, la cuenta y la huella de su correo en `AssistantBudgetDeliveries`, y el nombre de una persona citada en `AssistantMessages` de otra, que solo se oculta al leer.
 
@@ -282,7 +285,7 @@ Ubicaciones que declararon las [ampliaciones del traspaso 22](../../traspasos/22
 - **K1 · aplicado** en el [contrato](plan.md#contrato--k1-con-h01): la pausa de todo el acceso de empresa, la entrada de WhatsApp que espera sin gastar intentos y la sesión de antes que tiene que recargar. Lo que le deja a cada tarea está ahí.
 - **H02.** El destino de un espacio personal es fijo. Dar de alta una organización asigna su base y deja la obligación de crear su ancla. Hasta que exista, sus módulos no operan.
 - **H03.**
-  - Una operativa nueva lleva las 73 tablas operativas, las 14 que viven en las dos, las 12 de referencia y el ancla. Su identidad de caché (`p:database`) se genera en cada una y nunca se copia de otra.
+  - Una operativa nueva lleva las 76 tablas operativas, las 14 que viven en las dos, las 12 de referencia y el ancla. Su identidad de caché (`p:database`) se genera en cada una y nunca se copia de otra.
   - Veintidós funciones de la base nombran tablas de los dos lados y fallarían en una que tenga solo las suyas: las 14 de `descubrimiento`, las 3 de `paneles`, `engagement.whatsapp_link_cutoffs`, `platform.purge_outbox_messages`, `dispatch.route_files`, `messaging.route_files` y `tenant.list_referenced_assistant_files`.
 - **H04.** La base de un guardado `quien confirma` sale de la operación, no de `ITenantContext`. Lo mismo al buscar una clave de idempotencia: la base sale de la ruta. Las lecturas de la central con un guardado abierto usan su propio grupo de conexiones, como la caché ([ADR 0076](../../../decisions/0076-mensajeria-y-trabajos-programados.md)): en el mismo grupo, unos diez guardados a la vez se trabarían esperando la segunda conexión.
 - **H05.** Empezar por una respuesta de formulario cargada en la web: guarda número, valores, adjuntos, acciones, comprobante y envío, y de la central solo necesita leer.

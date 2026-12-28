@@ -38,13 +38,15 @@ BEGIN
               WHERE other.origin=e.origin AND other.effect_key=e.effect_key AND other.revision<>e.revision)
           AND (e.queue IN ('forms','formpublications','whatsapp','whatsappassistant','whatsapptranscription',
                           'work','assistant','outbox','whatsappinbound')
-               OR (e.queue='files' AND e.contract='assistant.delete-released-files'))
+               OR (e.queue='files' AND e.contract IN ('assistant.delete-released-files','identity.prepare-data-export')))
           AND e.contract <> 'files.delete-stored-files'
           AND (e.contract <> 'whatsapp.trigger-broadcast' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
           AND (e.contract NOT IN ('whatsapp.sync-templates','whatsapp.check-flow-deprecation') OR e.queue='whatsapp')
           AND (e.contract <> 'whatsapp.check-broadcasts' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
           AND (e.contract <> 'whatsapp.recheck-broadcasts' OR (e.queue='whatsapp' AND e.tenant_id IS NULL))
-          AND (e.contract NOT IN ('identity.notify-account-recovery','identity.process-account-deletion','assistant.recheck-budget-alerts','whatsapp.recheck-waiting-notices')
+          AND (e.contract <> 'identity.prepare-data-export' OR (e.queue='files' AND e.tenant_id IS NULL))
+          AND (e.contract NOT IN ('identity.notify-account-recovery','identity.process-account-deletion',
+                    'identity.expire-data-export','assistant.recheck-budget-alerts','whatsapp.recheck-waiting-notices')
                OR (e.queue='work' AND e.tenant_id IS NULL))
           AND f.first_unknown_at IS NULL
           AND (f.status IS NULL OR (f.tenant_id IS NOT DISTINCT FROM e.tenant_id AND (
@@ -58,6 +60,7 @@ BEGIN
                     'whatsapp.prepare-form-document','whatsapp.resend-lost-flow-reply','whatsapp.sync-templates',
                     'whatsapp.check-flow-deprecation','whatsapp.check-waiting-notices','assistant.recheck-budget-alerts',
                     'whatsapp.recheck-waiting-notices','identity.process-account-deletion','invitations.check-expiries',
+                    'identity.prepare-data-export','identity.expire-data-export',
                     'whatsapp.check-broadcasts','whatsapp.recheck-broadcasts',
                     'integrations.check-credential-expiries','assistant.delete-released-files')))))
         FOR UPDATE OF e NOWAIT

@@ -42,6 +42,15 @@ public sealed partial class CapabilityDeclarationTests
     }
 
     [Fact]
+    public void Personal_data_export_is_neither_a_read_nor_a_report_nor_an_action_on_any_channel()
+    {
+        var routes = DeclaredReads().SelectMany(read => read.Routes)
+            .Concat(DeclaredDatasets().SelectMany(dataset => dataset.Routes))
+            .Concat(DeclaredActions().Select(action => action.SaveRoute));
+        Assert.DoesNotContain(routes, route => route.Contains("api/me/data-export", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Every_report_dataset_declares_valid_exposure_routes_and_company_scope()
     {
         var datasets = DeclaredDatasets();

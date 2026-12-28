@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -199,6 +200,9 @@ public sealed partial class FormRecordIsolationTests
 
     private sealed class InterruptedConfirmationIntake(IFileStore store) : IFileIntake
     {
+        public Task<VerifiedFile> StoreDataExportAsync(Func<Utf8JsonWriter, CancellationToken, Task> write, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<FileIntakeResult> IntakeAsync(string use, Stream content, DeclaredFile declared, long limit, CancellationToken ct) =>
             throw new NotSupportedException();
 

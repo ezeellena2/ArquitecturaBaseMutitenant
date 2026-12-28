@@ -81,6 +81,7 @@ public sealed class WhatsAppTemplateTests
         Assert.Equal(["Delta", WhatsAppTexts.Get("Page.Allowed", culture)], allowed!.BodyParameters);
         Assert.Null(allowed.ButtonParameter);
         Assert.Null(await renderer.RenderNoticeAsync(Phone, new AccountNotice.OperatorInvited(null, [], Instant, Zone, "https://example.test/platform"), culture, Ct));
+        Assert.Null(await renderer.RenderNoticeAsync(Phone, new AccountNotice.DataExportReady(Instant, Zone, "https://example.test/cuenta"), culture, Ct));
     }
     [Fact]
     public async Task Authentication_uses_same_code_in_body_and_copy_button_and_only_transient_payload()

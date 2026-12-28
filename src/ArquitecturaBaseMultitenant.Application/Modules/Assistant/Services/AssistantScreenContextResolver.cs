@@ -66,7 +66,7 @@ internal sealed class AssistantScreenContextResolver(
             return context.Record is not null ? Unavailable(culture) : null;
 
         var screenName = AssistantScreenCatalog.DisplayName(entry, culture);
-        var helpTitles = await ResolveHelpTitlesAsync(entry.Screen, actor.Access, culture, ct);
+        var helpTitles = await ResolveHelpTitlesAsync(entry.Screen, actor.Access, actor.Channel, culture, ct);
 
         if (context.Record is not { } record
             || entry.Screen.Record is not { } spec
@@ -139,7 +139,8 @@ internal sealed class AssistantScreenContextResolver(
     /// <summary>Lo que va sin ningún registro leído: no anota personas, ni enlace, ni permisos que volver a mirar.</summary>
     private static AssistantScreenContextResolution Unread(string payload) => new(payload, [], [], [], null, null);
 
-    private async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen screen, Access access, CultureInfo culture, CancellationToken ct)
+    private async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen screen, Access access, CapabilityChannel channel,
+        CultureInfo culture, CancellationToken ct)
     {
         if (screen.HelpTopics is not { Count: > 0 } topics) return [];
         var candidates = help.Catalog
@@ -161,7 +162,7 @@ internal sealed class AssistantScreenContextResolver(
         var titles = new List<string>(candidates.Length);
         foreach (var article in candidates)
         {
-            if (!article.IsVisibleTo(access, granted, modules)) continue;
+            if (!article.IsVisibleTo(access, granted, modules, channel)) continue;
             if (article.Titles.TryGetValue(lang, out var title) || article.Titles.TryGetValue("es", out title))
             {
                 if (!string.IsNullOrWhiteSpace(title) && !titles.Contains(title, StringComparer.Ordinal))

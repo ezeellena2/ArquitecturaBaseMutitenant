@@ -67,6 +67,7 @@ public sealed class DataClassificationTests
         typeof(LegalDocument).FullName!,
         typeof(LegalDocumentContent).FullName!,
         typeof(LegalAcceptance).FullName!,
+        typeof(DataExport).FullName!, // La solicitud y su archivo pertenecen a la cuenta, incluso desde Empresa.
         typeof(IdentityUserClaim<Guid>).FullName!,
         typeof(IdentityUserLogin<Guid>).FullName!,
         typeof(IdentityUserToken<Guid>).FullName!,

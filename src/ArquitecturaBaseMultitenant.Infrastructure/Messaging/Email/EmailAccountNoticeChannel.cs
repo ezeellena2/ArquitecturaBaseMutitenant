@@ -19,8 +19,13 @@ internal sealed class EmailAccountNoticeChannel(IEmailTemplateRenderer templates
         CancellationToken cancellationToken)
     {
         var discardAfterUtc = await validity.ResolveNoticeDeadlineUtcAsync(notice, clock.GetUtcNow().UtcDateTime, cancellationToken);
-        return outbox.Enqueue(Key, JsonSerializer.Serialize(
-            await templates.RenderAccountNoticeAsync(destination, notice, culture, cancellationToken)), userId,
-            new OutboxEnqueueOptions(DiscardAfterUtc: discardAfterUtc) { SuppressAmbientTenant = notice.IsAboutDeletion });
+        var message = await templates.RenderAccountNoticeAsync(destination, notice, culture, cancellationToken);
+        if (notice is AccountNotice.DataExportReady)
+            message = message with { DispatchPolicy = AccountNotice.DataExportReady.PolicyKey };
+        return outbox.Enqueue(Key, JsonSerializer.Serialize(message), userId,
+            new OutboxEnqueueOptions(DiscardAfterUtc: discardAfterUtc)
+            {
+                SuppressAmbientTenant = notice.IsAboutDeletion || notice is AccountNotice.DataExportReady,
+            });
     }
 }

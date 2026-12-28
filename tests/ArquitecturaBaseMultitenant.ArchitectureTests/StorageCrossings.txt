@@ -32,6 +32,8 @@ consulta | OrganizationAuditReader -> tenant.AuditEntries | auditoria
 consulta | OrganizationUserReader -> platform.OutboxMessages | aparente
 consulta | OutboxRetentionRepository -> platform.OutboxMessages | purga-de-envios
 consulta | PlatformAccountReader -> platform.OutboxMessages | aparente
+# La copia usa PlatformStoredFiles. La rama de StoredFiles del lector compartido no interviene.
+consulta | StoredFileReader -> platform.DataExports | aparente
 consulta | WhatsAppAssistantTurnReader -> identity.WhatsAppChannels | numero
 consulta | WhatsAppBroadcastReader -> identity.WhatsAppChannels | numero
 consulta | WhatsAppBroadcastReader -> identity.WhatsAppMessages | estado-de-difusion
@@ -140,6 +142,9 @@ transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.Wha
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppFlowSessions | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppInboxAttention | baja-de-cuenta
 transacción | AssistantSettingsService.RecordProviderOutcomeAsync -> tenant.AssistantOrganizationProviderIssues | aparente
+# Preparación y vencimiento se ejecutan sin organización. StoredFileWriter escribe solo en PlatformStoredFiles.
+transacción | DataExportPreparationService.PublishAsync -> platform.DataExports | aparente
+transacción | DataExportProcessingService.ConsumeAsync -> platform.DataExports | aparente
 transacción | FormDocumentAuthoringService.CreateAsync -> platform.FormTemplateUsages | usar-plantilla
 transacción | FormDocumentOfferService.TryOfferCoreAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | FormDocumentOfferService.TryOfferCoreAsync -> engagement.WhatsAppLinkedMessages | copia-personal

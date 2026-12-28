@@ -126,6 +126,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IPlatformAccountReader, PlatformAccountReader>();
         services.AddScoped<IPendingTenantOwnerRepository, PendingTenantOwnerRepository>();
         services.AddScoped<IAccountRecoveryRepository, AccountRecoveryRepository>();
+        services.AddScoped<IDataExportNoticeReader, DataExportNoticeReader>();
         services.AddScoped<IAccountRecoveryReader, AccountRecoveryReader>();
         services.AddScoped<ISecurityEventReader, SecurityEventReader>();
         services.AddScoped<ITenantReader, TenantReader>();
@@ -172,8 +173,7 @@ internal static class PersistenceRegistration
         services.AddScoped<ILegalRepository, LegalRepository>();
         services.AddScoped<ILegalReader, LegalReader>();
         services.AddScoped<IAccountDeletionTenantReader, AccountDeletionTenantReader>();
-        services.AddScoped<IAccountDeletionRepository, AccountDeletionRepository>();
-        services.AddScoped<IAccountDeletionCleanupRepository, AccountDeletionCleanupRepository>();
+        services.AddAccountLifecycleRepositories();
         services.AddScoped<IConsumerDataRetentionReader, ConsumerDataRetentionReader>();
         services.AddScoped<IConsumerDataRetentionRepository, ConsumerDataRetentionRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -221,6 +221,13 @@ internal static class PersistenceRegistration
     // solo al abrirla (multitenancy.md).
     private static bool HasOpenConnection(IServiceProvider provider) =>
         provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
+
+    private static void AddAccountLifecycleRepositories(this IServiceCollection services)
+    {
+        services.AddScoped<IDataExportRepository, DataExportRepository>();
+        services.AddScoped<IAccountDeletionRepository, AccountDeletionRepository>();
+        services.AddScoped<IAccountDeletionCleanupRepository, AccountDeletionCleanupRepository>();
+    }
 
     private static void AddPlatformPersistence(this IServiceCollection services)
     {

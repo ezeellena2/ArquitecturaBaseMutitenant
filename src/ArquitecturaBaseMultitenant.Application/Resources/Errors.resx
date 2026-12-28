@@ -244,4 +244,11 @@
   <data name="Conversation.Agent.ProviderFailed" xml:space="preserve"><value>No se pudo preparar una respuesta.</value></data>
   <data name="Branding.Brand.ColorInvalid" xml:space="preserve"><value>Escribí un código de color válido, como #1D5FBF.</value></data>
   <data name="Branding.Brand.FontUnknown" xml:space="preserve"><value>Elegí una letra de la lista disponible.</value></data>
+  <data name="Identity.DataExport.EmailRequired" xml:space="preserve"><value>Agregá y verificá un correo para pedir tus datos.</value></data>
+  <data name="Identity.DataExport.AccountUnavailable" xml:space="preserve"><value>Tu cuenta no está disponible para pedir tus datos.</value></data>
+  <data name="Identity.DataExport.NotFound" xml:space="preserve"><value>No encontramos esos datos en tu cuenta. Si los pediste con otra, entrá con esa.</value></data>
+  <data name="Identity.DataExport.Expired" xml:space="preserve"><value>Este enlace venció. Volvé a pedir tus datos.</value></data>
+  <data name="Identity.DataExport.NotReady" xml:space="preserve"><value>Todavía estamos preparando tus datos.</value></data>
+  <data name="Identity.DataExport.Failed" xml:space="preserve"><value>No pudimos preparar tus datos. Volvé a pedirlos.</value></data>
+  <data name="Identity.DataExport.StorageUnavailable" xml:space="preserve"><value>No pudimos descargar tus datos. Probá de nuevo.</value></data>
 </root>

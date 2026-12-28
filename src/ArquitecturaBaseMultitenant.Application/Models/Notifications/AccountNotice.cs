@@ -19,6 +19,13 @@ public abstract record AccountNotice
         string MaskedMethod, DateTime OccurredAtUtc, string TimeZoneId, string ActionUrl)
         : AccountNotice;
 
+    /// <summary>Solo al correo verificado de la cuenta. El enlace exige iniciar sesión y vence junto con el aviso.</summary>
+    public sealed record DataExportReady(DateTime ExpiresAtUtc, string TimeZoneId, string ActionUrl) : AccountNotice
+    {
+        public const string PolicyKey = "identity.data-export";
+        public override string ToString() => nameof(DataExportReady);
+    }
+
     public sealed record ReviewLoginMethods(string OrganizationName, string ActionUrl) : AccountNotice;
 
     public sealed record OrganizationRejected(string OrganizationName) : AccountNotice;
