@@ -268,7 +268,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Después de un código equivocado, escribir encima de una casilla puede no hacer nada** (O5). Confirmarlo con el teclado.
 - **Un correo con acentos o ñ en el dominio puede salir cambiado o rechazado.** `type="email"` lo altera y no normaliza a NFC. `EmailField`.
 - **Un número internacional de 7 dígitos no se puede cargar,** aunque es válido. `PhoneNumber`.
-- **En el Inicio, con un panel del menú abierto a 1440, «Borrador» se parte en dos renglones en «Para resolver».** A la columna Estado le quedan unos 77 px. `F/src/areas/business/home/components/ToResolve.tsx`.
 - **En la auditoría de la organización, la baja de un formulario puede salir sin categoría y sin nombre.** El núcleo no lee formularios. `OrganizationAuditCategories.cs`, `OrganizationAuditReader.cs`.
 - **Al ordenar Empresas por zona horaria, el orden no sigue las ciudades que ves.** Ordena por el id IANA. `CompanyReader.cs`.
 - **No se le puede preguntar al Asistente «¿qué dominio tenemos verificado?» ni «¿qué zona horaria usamos?».** Hay que entrar a Configuración. Falta una lectura con el permiso de esa pantalla. `Application/Services/OrganizationSettings/`.
