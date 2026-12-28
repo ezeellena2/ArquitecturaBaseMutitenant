@@ -97,14 +97,49 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
         var currentAccess = user.Access;
         var culture = CultureInfo.CurrentUICulture;
         var projected = new List<AssistantMessageResponse>(messages.Count);
+        var validChoices = await AvailableChoicesAsync(messages, ct);
         foreach (var message in messages)
         {
-            var next = message with { Links = message.Links.Where(available.Contains).ToArray() };
+            var next = message with
+            {
+                Links = message.Links.Where(available.Contains).ToArray(),
+                Choices = validChoices.GetValueOrDefault(message.Id),
+            };
             if (currentAccess is { } active && next.StoredSources is { Count: > 0 })
                 next = await ProjectReplySourcesAsync(active, next, culture, ct);
             projected.Add(next);
         }
         return Result.Success<IReadOnlyList<AssistantMessageResponse>>(projected);
+    }
+
+    // Una consulta por tipo de lectura en la página, nunca por opción. Los nombres salen de la organización
+    // actual. Si se pierde un permiso o la lectura cambia de versión se omite el grupo completo.
+    private async Task<Dictionary<Guid, AssistantMessageChoiceResponse[]>> AvailableChoicesAsync(
+        IReadOnlyList<AssistantMessageResponse> messages, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, AssistantMessageChoiceResponse[]>();
+        if (user.Access != Access.Business) return result;
+        var groups = messages.Where(row => row.Choices is { Count: > 0 } && row.ChoiceQuery is not null)
+            .GroupBy(row => row.ChoiceQuery!, StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            if (tools.CompanyQuery(group.Key) is not { } tool || !await tool.IsAvailableAsync(ct)) continue;
+            var ids = new HashSet<Guid>();
+            foreach (var choice in group.SelectMany(row => row.Choices!))
+                if (Guid.TryParseExact(choice.Id, "D", out var id)) ids.Add(id);
+            if (ids.Count == 0 || AssistantReadRequirement.Of(tool.Capability, ids) is not { } requirement
+                || !await access.StillMeetsAsync([requirement], ct)) continue;
+            var active = await companies.ListActiveChoicesAsync(ids, ids.Count, ct);
+            if (!await access.StillMeetsAsync([requirement], ct)) continue;
+            var names = active.ToDictionary(row => row.Id.ToString("D"), row => row.Name, StringComparer.Ordinal);
+            foreach (var message in group)
+            {
+                var visible = message.Choices!.Where(choice => names.ContainsKey(choice.Id))
+                    .Select(choice => choice with { Label = names[choice.Id] }).ToArray();
+                if (visible.Length > 0) result[message.Id] = visible;
+            }
+        }
+        return result;
     }
 
     private async Task<Result<IReadOnlyList<AssistantLinkResponse>>> ReadAvailableLinksAsync(

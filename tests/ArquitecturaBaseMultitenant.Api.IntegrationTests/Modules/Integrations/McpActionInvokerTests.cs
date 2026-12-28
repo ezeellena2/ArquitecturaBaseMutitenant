@@ -119,6 +119,36 @@ public sealed class McpActionInvokerTests
         Assert.Equal(0, writer.Writes);
     }
 
+    [Theory]
+    [InlineData("assistants.remove")]
+    [InlineData("missingforms.dismiss")]
+    [InlineData("unansweredtopics.dismiss")]
+    public async Task Other_actions_with_a_target_accept_but_do_not_require_a_version(string id)
+    {
+        var action = Action(id, "POST api/items/{id}/dismiss", AssistantActionKind.Other, AssistantActionEffect.None);
+        var source = new Source(action);
+        var writer = new Writer(action.SaveRoute);
+        var invoker = Create(source, writer, new Store());
+        var schema = McpActionSchema.Of(action, ((IAssistantActionSource)source).Texts);
+        Assert.True(schema.GetProperty("properties").TryGetProperty("version", out _));
+        Assert.DoesNotContain(schema.GetProperty("required").EnumerateArray(), value => value.GetString() == "version");
+
+        var stale = await invoker.InvokeAsync(source, action, ToolName(action),
+            JsonSerializer.SerializeToElement(new { target = TargetId, version = 17 }), new Caller(), Ct);
+        Assert.Equal("General.ConcurrencyConflict", stale.Error.Code);
+        Assert.Equal(0, writer.Writes);
+        var invalid = await invoker.InvokeAsync(source, action, ToolName(action),
+            JsonSerializer.SerializeToElement(new { target = TargetId, version = -1 }), new Caller(), Ct);
+        Assert.True(invalid.IsFailure);
+        Assert.Equal(0, writer.Writes);
+        var current = await invoker.InvokeAsync(source, action, ToolName(action), ArgumentsOf(action), new Caller(), Ct);
+        Assert.True(current.IsSuccess, current.Error.Code);
+        var previous = await invoker.InvokeAsync(source, action, ToolName(action),
+            JsonSerializer.SerializeToElement(new { target = TargetId }), new Caller(), Ct);
+        Assert.True(previous.IsSuccess, previous.Error.Code);
+        Assert.Equal(2, writer.Writes);
+    }
+
     private static readonly Error TestValidationError = new ValidationError(new Dictionary<string, string[]>
     {
         ["name"] = [ValidationError.ErrorCode],

@@ -108,6 +108,9 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
     {
         // Con el texto del módulo y los errores de cada campo, como en la ruta HTTP: así quien llama sabe qué corregir.
         var details = ProblemDetailsMapper.FromError(error, problems, accessor.HttpContext!);
+        if (error.Code == CapabilityErrors.CompanyRequiredCode && error.Metadata?["choices"] is IReadOnlyList<CapabilityCompanyChoice> choices)
+            return Pack(new { Code = CapabilityData.CompanyRequired, details.Detail, Choices = choices,
+                TraceId = details.Extensions[ProblemDetailsMapper.TraceIdExtension] }, true);
         details.Extensions.TryGetValue(ProblemDetailsMapper.ErrorsExtension, out var errors);
         return Pack(new ToolError(error.Code, details.Detail, errors, details.Extensions[ProblemDetailsMapper.TraceIdExtension]), true);
     }

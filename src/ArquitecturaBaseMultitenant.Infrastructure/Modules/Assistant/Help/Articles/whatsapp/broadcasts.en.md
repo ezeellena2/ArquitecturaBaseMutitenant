@@ -1,3 +1,9 @@
 # Broadcasts
 
-A broadcast sends an approved Marketing template to the contacts who accept promotions, all of them or those with a tag. Before sending it you see how many receive it and the estimated cost with Meta's rate. It can be scheduled and cancelled while it is scheduled. If Meta's daily limit is full or the platform suspends the organization, what is left waits and goes out on its own as soon as it can, until its window ends. Whoever taps "Stop promotions" unsubscribes and does not receive the next ones.
+Sending a broadcast requires broadcast permission and an available marketing template.
+
+1. Under **WhatsApp**, open **Broadcasts** and select **New broadcast**. Enter a name and choose a template.
+2. Under **Recipients**, select everyone who has opted in or choose a label. Review the audience and preview.
+3. Choose **Now** or **Schedule** and set a date and time if needed. Check the details before confirming.
+
+If the sending window expired, reschedule pending messages and check the new time. The original audience is retained and opt-outs are checked again.

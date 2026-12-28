@@ -1,0 +1,343 @@
+[
+  {
+    "topicKey": "whatsapp.signin",
+    "routeKey": "personal.account",
+    "accesses": [
+      "Consumer"
+    ],
+    "permission": null,
+    "module": "whatsapp",
+    "titles": {
+      "es": "Ingreso por WhatsApp",
+      "en": "WhatsApp sign-in"
+    },
+    "files": {
+      "es": "whatsapp/signin.es.md",
+      "en": "whatsapp/signin.en.md"
+    },
+    "keywords": {
+      "es": [
+        "entrar por WhatsApp",
+        "verificar teléfono",
+        "código"
+      ],
+      "en": [
+        "WhatsApp login",
+        "verify phone",
+        "code"
+      ]
+    }
+  },
+  {
+    "topicKey": "whatsapp.chats",
+    "routeKey": "business.whatsapp.chats",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "module": "whatsapp",
+    "titles": {
+      "es": "Chats de WhatsApp",
+      "en": "WhatsApp chats"
+    },
+    "files": {
+      "es": "whatsapp/chats.es.md",
+      "en": "whatsapp/chats.en.md"
+    },
+    "keywords": {
+      "es": [
+        "tomar chat",
+        "responder",
+        "pasar a un equipo",
+        "nota interna"
+      ],
+      "en": [
+        "take chat",
+        "reply",
+        "transfer",
+        "internal note"
+      ]
+    },
+    "forIntegrations": true,
+    "anyOfPermissions": [
+      "whatsapp.customers",
+      "whatsapp.internal"
+    ]
+  },
+  {
+    "topicKey": "whatsapp.assistant",
+    "routeKey": "business.whatsapp.agent",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "whatsapp.manage",
+    "module": "whatsapp",
+    "titles": {
+      "es": "Asistente de WhatsApp",
+      "en": "WhatsApp assistant"
+    },
+    "files": {
+      "es": "whatsapp/asistente.es.md",
+      "en": "whatsapp/asistente.en.md"
+    },
+    "keywords": {
+      "es": [
+        "configurar asistente",
+        "atención",
+        "conocimiento",
+        "límites"
+      ],
+      "en": [
+        "configure assistant",
+        "handling",
+        "knowledge",
+        "limits"
+      ]
+    },
+    "forIntegrations": true,
+    "alsoRequires": [
+      "assistant"
+    ]
+  },
+  {
+    "topicKey": "whatsapp.contacts",
+    "routeKey": "business.whatsapp.contacts",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "whatsapp.customers",
+    "module": "whatsapp",
+    "titles": {
+      "es": "Contactos de WhatsApp",
+      "en": "WhatsApp contacts"
+    },
+    "files": {
+      "es": "whatsapp/contacts.es.md",
+      "en": "whatsapp/contacts.en.md"
+    },
+    "keywords": {
+      "es": [
+        "importar contactos",
+        "etiquetas",
+        "promociones"
+      ],
+      "en": [
+        "import contacts",
+        "labels",
+        "promotions"
+      ]
+    },
+    "forIntegrations": true
+  },
+  {
+    "topicKey": "whatsapp.broadcasts",
+    "routeKey": "business.whatsapp.broadcasts",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "whatsapp.broadcasts",
+    "module": "whatsapp",
+    "titles": {
+      "es": "Difusiones",
+      "en": "Broadcasts"
+    },
+    "files": {
+      "es": "whatsapp/broadcasts.es.md",
+      "en": "whatsapp/broadcasts.en.md"
+    },
+    "keywords": {
+      "es": [
+        "enviar una difusión",
+        "programar",
+        "destinatarios"
+      ],
+      "en": [
+        "send a broadcast",
+        "schedule",
+        "recipients"
+      ]
+    },
+    "forIntegrations": true
+  },
+  {
+    "topicKey": "whatsapp.admin",
+    "routeKey": "business.whatsapp.admin",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "whatsapp.manage",
+    "module": "whatsapp",
+    "titles": {
+      "es": "Administrar WhatsApp",
+      "en": "Manage WhatsApp"
+    },
+    "files": {
+      "es": "whatsapp/admin.es.md",
+      "en": "whatsapp/admin.en.md"
+    },
+    "keywords": {
+      "es": [
+        "conectar número",
+        "Meta",
+        "medio de pago"
+      ],
+      "en": [
+        "connect number",
+        "Meta",
+        "payment method"
+      ]
+    },
+    "forIntegrations": true
+  },
+  {
+    "topicKey": "whatsapp.platform.consultations",
+    "routeKey": "platform.whatsapp.consultations",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.whatsapp.attend",
+    "module": null,
+    "titles": {
+      "es": "Consultas por WhatsApp",
+      "en": "WhatsApp inquiries"
+    },
+    "files": {
+      "es": "whatsapp/platform-consultations.es.md",
+      "en": "whatsapp/platform-consultations.en.md"
+    },
+    "keywords": {
+      "es": [
+        "consultas de WhatsApp",
+        "atender consultas",
+        "tomar"
+      ],
+      "en": [
+        "WhatsApp inquiries",
+        "handle inquiries",
+        "take"
+      ]
+    }
+  },
+  {
+    "topicKey": "whatsapp.platform.admin",
+    "routeKey": "platform.whatsapp.admin",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.whatsapp.manage",
+    "module": null,
+    "titles": {
+      "es": "WhatsApp de la plataforma",
+      "en": "Platform WhatsApp"
+    },
+    "files": {
+      "es": "whatsapp/platform-admin.es.md",
+      "en": "whatsapp/platform-admin.en.md"
+    },
+    "keywords": {
+      "es": [
+        "número de plataforma",
+        "bot",
+        "equipos",
+        "plantillas"
+      ],
+      "en": [
+        "platform number",
+        "bot",
+        "teams",
+        "templates"
+      ]
+    }
+  },
+  {
+    "topicKey": "whatsapp.messages",
+    "routeKey": "personal.whatsapp.messages",
+    "accesses": [
+      "Consumer"
+    ],
+    "permission": null,
+    "module": "whatsapp",
+    "titles": {
+      "es": "Mensajes",
+      "en": "Messages"
+    },
+    "files": {
+      "es": "whatsapp/messages.es.md",
+      "en": "whatsapp/messages.en.md"
+    },
+    "keywords": {
+      "es": [
+        "vincular chat",
+        "mensajes",
+        "desvincular"
+      ],
+      "en": [
+        "link chat",
+        "messages",
+        "unlink"
+      ]
+    }
+  },
+  {
+    "topicKey": "whatsapp.phones",
+    "routeKey": "business.whatsapp.load-phones",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "users.invite",
+    "module": "whatsapp",
+    "titles": {
+      "es": "Invitar por WhatsApp",
+      "en": "Invite via WhatsApp"
+    },
+    "files": {
+      "es": "whatsapp/phones.es.md",
+      "en": "whatsapp/phones.en.md"
+    },
+    "keywords": {
+      "es": [
+        "cargar teléfonos",
+        "invitar varios"
+      ],
+      "en": [
+        "upload phone numbers",
+        "bulk invitations"
+      ]
+    },
+    "forIntegrations": true
+  },
+  {
+    "topicKey": "whatsapp.settings",
+    "routeKey": "business.whatsapp.settings",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "module": "whatsapp",
+    "titles": {
+      "es": "Plazos de WhatsApp",
+      "en": "WhatsApp time limits"
+    },
+    "files": {
+      "es": "whatsapp/settings.es.md",
+      "en": "whatsapp/settings.en.md"
+    },
+    "anyOfPermissions": [
+      "settings.read",
+      "settings.manage"
+    ],
+    "keywords": {
+      "es": [
+        "retención",
+        "chats",
+        "tiempo para contestar"
+      ],
+      "en": [
+        "retention",
+        "chats",
+        "response time"
+      ]
+    },
+    "forIntegrations": true
+  }
+]

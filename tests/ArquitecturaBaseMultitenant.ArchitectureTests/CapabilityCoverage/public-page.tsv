@@ -1,0 +1,4 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+POST api/organization/public-page/publish	pendiente-mcp	KAN-334: nivelación de Configuración, Dominios y Página pública.
+POST api/organization/public-page/unpublish	pendiente-mcp	KAN-334: nivelación de Configuración, Dominios y Página pública.
+PUT api/organization/public-page	pendiente-mcp	KAN-334: nivelación de Configuración, Dominios y Página pública.

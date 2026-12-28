@@ -96,6 +96,24 @@ public sealed class AssistantScreenContextTests
     }
 
     [Fact]
+    public void Long_company_names_preserve_every_id_and_the_query_for_reauthorization()
+    {
+        const string key = "org_company_members@1";
+        var choices = Enumerable.Range(0, AssistantTechnicalLimits.MaxMessageChoices)
+            .Select(i => new AssistantMessageChoiceResponse(Guid.NewGuid().ToString("D"), new string('Á', 100) + i))
+            .ToArray();
+        var source = new AssistantStoredSource("business.companies");
+        var json = AssistantMessageContextStorage.MergeReply(null, source, key, choices);
+        Assert.NotNull(json);
+        Assert.True(Encoding.UTF8.GetByteCount(json) <= AssistantMessageBase.MaxContextJsonBytes);
+        var reply = AssistantMessageContextStorage.TryReadReply(json);
+        Assert.NotNull(reply);
+        Assert.Equal(key, reply.ChoiceQuery);
+        Assert.Equal(source, Assert.Single(reply.Sources!));
+        Assert.Equal(choices.Select(item => item.Id), reply.Choices!.Select(item => item.Id));
+    }
+
+    [Fact]
     public void BuildPath_substitutes_id_and_parentId_and_returns_null_when_missing()
     {
         Assert.Equal("/org/roles", AssistantScreenContextPolicy.BuildPath("/org/roles", null, null));

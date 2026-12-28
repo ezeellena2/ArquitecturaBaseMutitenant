@@ -16,8 +16,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Capabilities;
 
 /// <summary>
-/// Fuente de prueba de un área inventada (IA-04): declara una lectura, una pantalla y sus textos propios bajo un módulo
-/// optativo, y comprueba que aparece en Asistente y MCP sin tocar el motor y desaparece al apagar su módulo.
+/// Área inventada con una consulta personal y otra de organización. Solo la de organización se publica
+/// en MCP y depende de un módulo opcional. El motor no conoce ninguna de las dos.
 /// </summary>
 internal sealed class TestAreaCapabilitySource : IReadCapabilitySource, IAssistantScreenSource, IFeatureDefinitionContributor
 {
@@ -38,6 +38,12 @@ internal sealed class TestAreaCapabilitySource : IReadCapabilitySource, IAssista
             Exposure = CapabilityExposure.Organization,
             Routes = [],
             Screen = ScreenKey,
+        },
+        new("my_test_widgets", 1, Access.Consumer, [], null, [])
+        {
+            Exposure = CapabilityExposure.Person,
+            Routes = [],
+            Screen = null,
         },
     ];
 
@@ -98,6 +104,9 @@ internal sealed class TestAreaCapabilitySource : IReadCapabilitySource, IAssista
             [$"Module.{ModuleKey}.Description"] = "Consultá los widgets de tu organización.",
             [$"Module.{ModuleKey}.WhenOff"] = "No podés consultar widgets.",
             [$"Read.{ReadKey}@1.Description"] = "Lista los widgets del área de prueba.",
+            ["Read.my_test_widgets@1.Description"] = "Lista mis widgets de prueba.",
+            ["Read.my_test_widgets@1.Subject"] = "mis widgets",
+            ["Read.my_test_widgets@1.Example"] = "¿Cuáles son mis widgets?",
             [$"Read.{ReadKey}@1.Subject"] = "widgets de prueba",
             [$"Read.{ReadKey}@1.Example"] = "¿Qué widgets de prueba hay?",
             [$"Read.{ReadKey}@1.Param.widgetId"] = "Identificador de un widget específico.",
@@ -111,6 +120,9 @@ internal sealed class TestAreaCapabilitySource : IReadCapabilitySource, IAssista
             [$"Module.{ModuleKey}.Description"] = "View your organization’s widgets.",
             [$"Module.{ModuleKey}.WhenOff"] = "You can’t view widgets.",
             [$"Read.{ReadKey}@1.Description"] = "Lists widgets from the test area.",
+            ["Read.my_test_widgets@1.Description"] = "Lists my test widgets.",
+            ["Read.my_test_widgets@1.Subject"] = "my widgets",
+            ["Read.my_test_widgets@1.Example"] = "Which widgets are mine?",
             [$"Read.{ReadKey}@1.Subject"] = "test widgets",
             [$"Read.{ReadKey}@1.Example"] = "Which test widgets exist?",
             [$"Read.{ReadKey}@1.Param.widgetId"] = "Identifier of a specific widget.",

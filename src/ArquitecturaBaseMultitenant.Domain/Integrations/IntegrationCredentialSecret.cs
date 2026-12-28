@@ -9,6 +9,9 @@ public sealed class IntegrationCredentialSecret : Entity
     public const int Last4Length = 4;
     public const int HashLength = 32;
 
+    /// <summary>Intervalo técnico entre escrituras del último uso, también entre réplicas.</summary>
+    public static readonly TimeSpan UsageWriteInterval = TimeSpan.FromMinutes(1);
+
     private IntegrationCredentialSecret() { }
 
     public Guid TenantId { get; private set; }

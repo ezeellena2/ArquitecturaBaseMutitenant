@@ -18,7 +18,7 @@ internal sealed class OrganizationSettingsScreenSource : IAssistantScreenSource
         {
             // La pantalla también la abre quien solo administra integraciones, que están en ella.
             AnyOfPermissions = [Permissions.Settings.Read, Permissions.Integrations.Manage],
-            HelpTopics = ["business.settings"],
+            HelpTopics = ["business.settings", "business.connections"],
         },
     ];
 }

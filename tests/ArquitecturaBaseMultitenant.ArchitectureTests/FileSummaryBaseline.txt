@@ -51,7 +51,6 @@ src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyMode.cs
 src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotentRequestContext.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Audio.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Examples.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Operations.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Schemas.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.UsageExamples.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantDurableAdapter.cs
@@ -91,7 +90,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Contracts/UpdateAssistantO
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Contracts/UpdateAssistantPolicyHttpRequest.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Contracts/UpdateOrganizationAssistantSettingsHttpRequest.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Contracts/UpdatePlatformAssistantSettingsHttpRequest.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/AssistantControllerBase.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/BusinessAssistantController.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/ConsumerAssistantController.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/OrganizationAssistantSettingsController.cs
@@ -146,8 +144,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpFeedbackTool.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpRegistration.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpSchemas.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpTexts.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionArguments.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionSchema.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionWritersRegistration.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/OrganizationUserMcpWriter.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/RoleMcpWriter.cs
@@ -415,10 +411,8 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantSn
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantStartEventResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantStateConfigurationRow.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTitleEventResponse.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantToolData.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantToolState.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTurnResultResponse.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTurnRuntime.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTurnStreamRow.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantTurnUsageResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Models/AssistantUploadRequest.cs
@@ -514,7 +508,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Completion.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.HomeAuthoring.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Progress.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantUsageService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/ConversationAgentService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Tools/AssistantQuickCatalog.cs
@@ -1280,7 +1273,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Rep
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantModelRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantNoticeRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantSettingsRepository.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantTurnRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantTurnStore.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/PlatformAssistantConversationRepository.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/PlatformAssistantTurnStore.cs

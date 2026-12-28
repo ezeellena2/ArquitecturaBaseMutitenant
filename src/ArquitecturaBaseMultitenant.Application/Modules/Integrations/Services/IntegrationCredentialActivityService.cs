@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 
@@ -15,7 +16,7 @@ internal sealed partial class IntegrationCredentialActivityService(IIntegrationC
         OperationLog.RunQuietAsync(logger, clock, "RecordIntegrationCredentialUse", async () =>
         {
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            if (lastUsedAtUtc > nowUtc.AddHours(-1)) return Result.Success();
+            if (lastUsedAtUtc > nowUtc - IntegrationCredentialSecret.UsageWriteInterval) return Result.Success();
 
             try
             {

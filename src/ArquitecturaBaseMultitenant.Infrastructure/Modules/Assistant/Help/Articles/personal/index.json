@@ -1,0 +1,60 @@
+[
+  {
+    "topicKey": "personal.account",
+    "routeKey": "personal.account",
+    "accesses": [
+      "Consumer"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Mi cuenta",
+      "en": "My account"
+    },
+    "files": {
+      "es": "personal/account.es.md",
+      "en": "personal/account.en.md"
+    },
+    "keywords": {
+      "es": [
+        "cambiar idioma",
+        "zona horaria",
+        "nombre"
+      ],
+      "en": [
+        "change language",
+        "time zone",
+        "name"
+      ]
+    }
+  },
+  {
+    "topicKey": "personal.organizations",
+    "routeKey": "personal.organizations",
+    "accesses": [
+      "Consumer"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Tus organizaciones",
+      "en": "Your organizations"
+    },
+    "files": {
+      "es": "personal/organizations.es.md",
+      "en": "personal/organizations.en.md"
+    },
+    "keywords": {
+      "es": [
+        "cambiar perfil",
+        "entrar como empresa",
+        "personal"
+      ],
+      "en": [
+        "switch profile",
+        "business access",
+        "personal"
+      ]
+    }
+  }
+]

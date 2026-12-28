@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
+/// <summary>Lee y guarda el turno y sus mensajes en el almacén del acceso que inició la conversación.</summary>
 internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerable<AssistantTurnStore> stores,
     IAssistantAttachmentRepository attachments, ITenantContext tenant, AssistantReportTitleBuilder reportTitles, IStructuredAuthoring authoring) : IAssistantTurnRepository
 {
@@ -225,6 +226,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
                 Audio = row is AssistantMessage { AudioRequestId: { } audioId } ? audio.GetValueOrDefault(audioId) : null,
                 Context = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadUser(row.ContextJson) : null,
                 StoredSources = replyContext?.Sources,
+                ChoiceQuery = replyContext?.ChoiceQuery,
                 Choices = replyContext?.Choices is { Count: > 0 } choices ? choices : null,
             };
         }).ToArray();

@@ -108,14 +108,16 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
 
     private static bool IsChat(string path) => !path.Contains("/settings", StringComparison.Ordinal)
         && !path.Contains("/usage", StringComparison.Ordinal) && !path.Contains("/models", StringComparison.Ordinal) && !path.Contains("/policy", StringComparison.Ordinal)
-        && !IsOperations(path);
+        && !path.EndsWith("/catalog", StringComparison.Ordinal) && !IsOperations(path);
 
     private static JsonArray Permissions(string path, HttpMethod method)
     {
         if (path.StartsWith("/api/me/", StringComparison.Ordinal)) return [];
         if (path.StartsWith("/api/organization/", StringComparison.Ordinal)) return new JsonArray(IsChat(path) ? Domain.Authorization.Permissions.Assistant.Use : Domain.Authorization.Permissions.Assistant.Configure);
         if (path.EndsWith("/policy", StringComparison.Ordinal)) return new JsonArray(method == HttpMethod.Get ? Domain.Authorization.PlatformPermissions.Tenants.Read : Domain.Authorization.PlatformPermissions.Tenants.Manage);
-        return new JsonArray(IsChat(path) ? Domain.Authorization.PlatformPermissions.Assistant.Use : path.EndsWith("/usage", StringComparison.Ordinal) ? Domain.Authorization.PlatformPermissions.Assistant.Read : Domain.Authorization.PlatformPermissions.Assistant.Configure);
+        if (IsChat(path)) return new JsonArray(Domain.Authorization.PlatformPermissions.Assistant.Use);
+        return new JsonArray(path.EndsWith("/usage", StringComparison.Ordinal) || path.EndsWith("/catalog", StringComparison.Ordinal)
+            ? Domain.Authorization.PlatformPermissions.Assistant.Read : Domain.Authorization.PlatformPermissions.Assistant.Configure);
     }
 
     private static void DescribeStream(OpenApiOperation operation, OpenApiDocument document)

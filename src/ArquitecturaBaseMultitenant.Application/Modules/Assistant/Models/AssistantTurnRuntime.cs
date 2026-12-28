@@ -6,6 +6,7 @@ using Microsoft.Extensions.AI;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
+/// <summary>Vincula el turno admitido con la referencia que evita repetir el mismo pedido.</summary>
 public sealed record AssistantTurnAdmission(IdempotentReference Reference, Guid TurnId);
 public sealed record AssistantTurnFrame(string Event, int Sequence, JsonElement Data);
 public sealed record AssistantTurnRead(IReadOnlyList<AssistantTurnFrame> Frames, bool Terminal);
@@ -63,7 +64,7 @@ public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> Sub
     public AssistantReadRequirement? Requirement { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    internal IReadOnlyList<AssistantReadRequirement> ArticleRequirements { get; init; } = [];
+    internal IReadOnlyList<AssistantReadRequirement> AdditionalRequirements { get; init; } = [];
 }
 public sealed record AssistantAuthoringToolDraft(Guid Id, StructuredAuthoringDraft Proposal);
 public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, string ProviderModelId, AssistantEffort Effort)

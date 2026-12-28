@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Comprueba el acceso al guardar avances del turno y vincula los datos consultados a la respuesta.</summary>
 internal sealed partial class AssistantTurnWriter
 {
     internal async Task<Result> HeartbeatAsync(Guid id, Guid lease, CancellationToken ct)
@@ -53,7 +54,7 @@ internal sealed partial class AssistantTurnWriter
         IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null,
         IReadOnlyList<AssistantMessageChoiceResponse>? choices = null)
     {
-        var loaded = await LoadAsync(id, lease, true, ct, subjects);
+        var loaded = await LoadAsync(id, lease, true, ct, subjects, usesConsulted: true);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested) return AssistantErrors.TurnInProgress;

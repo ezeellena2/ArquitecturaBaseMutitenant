@@ -42,6 +42,20 @@ public sealed partial class CapabilityDeclarationTests
     }
 
     [Fact]
+    public void Shared_catalog_requires_the_gate_of_each_access_and_cannot_substitute_another_gate()
+    {
+        var catalog = Assert.Single(DeclaredReads(), read => read.Key == "assistant_catalog");
+        Assert.Empty(catalog.PermissionsFor(Access.Consumer));
+        Assert.Equal([Permissions.Assistant.Use], catalog.PermissionsFor(Access.Business));
+        Assert.Equal([PlatformPermissions.Assistant.Use], catalog.PermissionsFor(Access.Platform));
+        Assert.False(catalog.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
+        Assert.False(catalog.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business));
+        var incomplete = catalog with { AccessPermissions = new Dictionary<Access, string> { [Access.Business] = Permissions.Assistant.Use } };
+        var violation = Assert.Single(ReadViolations(incomplete, ApiRoutes.Value));
+        Assert.Contains(PlatformPermissions.Assistant.Use, violation, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Every_report_dataset_declares_valid_exposure_routes_and_company_scope()
     {
         var datasets = DeclaredDatasets();
@@ -252,7 +266,7 @@ public sealed partial class CapabilityDeclarationTests
             yield return $"{key}: una lectura con permiso company.* exige parámetro obligatorio companyId (uuid)";
         }
 
-        foreach (var violation in RouteCoverageViolations(key, read.Access, read.Permissions, read.AnyOfPermissions, read.Module, read.Routes, routes))
+        foreach (var violation in RouteCoverageViolations(key, read.Access, read.Permissions, read.AnyOfPermissions, read.Module, read.Routes, routes, read))
             yield return violation;
     }
 
@@ -309,9 +323,9 @@ public sealed partial class CapabilityDeclarationTests
     }
 
     private static IEnumerable<string> RouteCoverageViolations(string key, Access? access, IReadOnlyList<string> permissions,
-        IReadOnlyList<string>? anyOfPermissions, string? module, IReadOnlyList<string> declaredRoutes, IReadOnlyList<RouteAction> apiRoutes)
+        IReadOnlyList<string>? anyOfPermissions, string? module, IReadOnlyList<string> declaredRoutes, IReadOnlyList<RouteAction> apiRoutes,
+        ReadCapability? read = null)
     {
-        var effectivePermissions = EffectiveOf(permissions);
         var effectiveAnyOf = anyOfPermissions is { Count: > 0 }
             ? anyOfPermissions.Select(permission => EffectiveOf([permission])).ToArray()
             : null;
@@ -325,16 +339,15 @@ public sealed partial class CapabilityDeclarationTests
                 continue;
             }
 
-            if (access is { } requiredAccess)
-            {
-                var routeAccess = (route.Method.GetCustomAttribute<AccessAttribute>(inherit: true)
-                    ?? route.Controller.GetCustomAttribute<AccessAttribute>(inherit: true))?.Allowed ?? [];
-                if (!routeAccess.Contains(requiredAccess))
-                    yield return $"{key}: la ruta {declared} no admite el acceso {requiredAccess}";
-            }
+            var routeAccess = (route.Method.GetCustomAttribute<AccessAttribute>(inherit: true)
+                ?? route.Controller.GetCustomAttribute<AccessAttribute>(inherit: true))?.Allowed ?? [];
+            if (access is { } requiredAccess && !routeAccess.Contains(requiredAccess))
+                yield return $"{key}: la ruta {declared} no admite el acceso {requiredAccess}";
+            var effectivePermissions = EffectiveOf(read is not null && routeAccess is [var only]
+                ? read.PermissionsFor(only) : permissions);
 
             var gates = Declared<FeatureGateAttribute>(route).SelectMany(gate => gate.Features).ToHashSet(StringComparer.Ordinal);
-            if (gates.Count > 0 && (module is null || !gates.Contains(module)))
+            if (gates.Any(gate => gate != module && read?.AlsoRequires.Contains(gate, StringComparer.Ordinal) != true))
                 yield return $"{key}: la ruta {declared} exige módulo [{string.Join(", ", gates)}] que la capacidad no declara";
 
             foreach (var attr in Declared<HasPermissionAttribute>(route))

@@ -12,8 +12,10 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
 public sealed class FormRecordReadSourceTests
 {
-    [Fact]
-    public async Task Attachments_are_counted_and_only_the_bounded_projection_reaches_the_model()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Attachments_are_counted_and_omitted_answers_mark_the_projection_as_partial(bool search)
     {
         var fileId = Guid.NewGuid();
         var userId = Guid.NewGuid();
@@ -30,14 +32,15 @@ public sealed class FormRecordReadSourceTests
                 [noteField] = new FormRecordTextValueResponse("Texto de la respuesta"),
                 [numberField] = new FormRecordNumberValueResponse("12.5"),
             }, null, null, null);
-        var source = new FormRecordReadSource(null!, new GetOnly(row));
-        var call = source.Capabilities.Single(item => item.Key == FormRecordReadSource.Get);
-        var arguments = new CapabilityArguments(JsonSerializer.SerializeToElement(new { formId = Guid.NewGuid(), recordId = row.Id }));
+        var source = new FormRecordReadSource(null!, new Records(row));
+        var call = source.Capabilities.Single(item => item.Key == (search ? FormRecordReadSource.Search : FormRecordReadSource.Get));
+        var arguments = new CapabilityArguments(JsonSerializer.SerializeToElement(new { formId = Guid.NewGuid(), recordId = row.Id, page = 1, pageSize = 10 }));
         var result = await source.ExecuteAsync(call, arguments, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
         var mcp = JsonSerializer.SerializeToElement(result.Value, result.Value.GetType(), JsonSerializerOptions.Web);
-        var files = mcp.GetProperty("value").GetProperty("values").GetProperty(fileField.ToString());
+        var value = mcp.GetProperty("value");
+        var files = (search ? value.GetProperty("items")[0] : value).GetProperty("values").GetProperty(fileField.ToString());
         Assert.Equal("files", files.GetProperty("kind").GetString());
         Assert.Equal(1, files.GetProperty("count").GetInt32());
         Assert.True(files.GetProperty("answered").GetBoolean());
@@ -46,20 +49,23 @@ public sealed class FormRecordReadSourceTests
 
         var projection = Assert.IsType<CapabilityAssistantProjection>(result.Value.AssistantProjection);
         Assert.Equal([userId], projection.SubjectUserIds);
-        var model = JsonSerializer.SerializeToElement(projection.Data, JsonSerializerOptions.Web);
+        var data = JsonSerializer.SerializeToElement(projection.Data, JsonSerializerOptions.Web);
+        Assert.True(data.GetProperty("partial").GetBoolean());
+        var model = search ? data.GetProperty("items")[0] : data;
         Assert.Equal("12.5", model.GetProperty("values").GetProperty(numberField.ToString()).GetProperty("number").GetString());
         Assert.False(model.GetProperty("values").TryGetProperty(noteField.ToString(), out _));
         Assert.DoesNotContain("Rosa de prueba", model.GetRawText(), StringComparison.Ordinal);
     }
 
-    private sealed class GetOnly(FormRecordDetailResponse row) : IFormRecordQueryService
+    private sealed class Records(FormRecordDetailResponse row) : IFormRecordQueryService
     {
         public Task<Result<FormRecordDetailResponse>> GetRecordAsync(Guid formId, Guid recordId, CancellationToken ct, FormRecordReadScope scope) =>
             Task.FromResult(Result.Success(row));
 
         public Task<Result<FormRecordColumnsResponse>> GetColumnsAsync(Guid formId, CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
         public Task<Result<PagedResult<FormRecordRowResponse>>> SearchAsync(Guid formId, SearchFormRecordsRequest request,
-            CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
+            CancellationToken ct, FormRecordReadScope scope) => Task.FromResult(Result.Success(new PagedResult<FormRecordRowResponse>(
+                [new(row.Id, row.DisplayNumber, row.VersionNumber, row.SubmittedAtUtc, row.Channel, row.Respondent, row.Companies, row.Values)], 1, 10, 1)));
         public Task<Result<FormRecordFacetsResponse>> GetFacetsAsync(Guid formId, FormRecordFacetsRequest request,
             CancellationToken ct, FormRecordReadScope scope) => throw new NotSupportedException();
         public Task<Result<PagedResult<FormRecordFacetOptionResponse>>> ListFacetOptionsAsync(Guid formId,

@@ -39,6 +39,18 @@
   <data name="Action.roles.create@1.Example" xml:space="preserve"><value>Creá el rol Vendedores para consultar usuarios</value></data>
   <data name="Action.roles.edit@1.Example" xml:space="preserve"><value>Sumale el permiso de ver auditoría al rol Vendedores</value></data>
   <data name="Action.roles.remove@1.Example" xml:space="preserve"><value>Da de baja el rol Vendedores</value></data>
+  <data name="Action.roles.create@1.Area" xml:space="preserve"><value>Roles y permisos</value></data>
+  <data name="Action.roles.create@1.CatalogDescription" xml:space="preserve"><value>Crea un rol con sus permisos, para toda la organización o para una empresa.</value></data>
+  <data name="Action.roles.edit@1.Area" xml:space="preserve"><value>Roles y permisos</value></data>
+  <data name="Action.roles.edit@1.CatalogDescription" xml:space="preserve"><value>Le cambia a un rol el nombre, la descripción o los permisos.</value></data>
+  <data name="Action.roles.remove@1.Area" xml:space="preserve"><value>Roles y permisos</value></data>
+  <data name="Action.roles.remove@1.CatalogDescription" xml:space="preserve"><value>Da de baja un rol.</value></data>
+  <data name="Action.users.edit@1.Area" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Action.users.edit@1.CatalogDescription" xml:space="preserve"><value>Le suma o le quita roles a una persona.</value></data>
+  <data name="Action.users.invite@1.Area" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Action.users.invite@1.CatalogDescription" xml:space="preserve"><value>Invita a alguien por correo, con los roles que le digas.</value></data>
+  <data name="Action.users.remove@1.Area" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Action.users.remove@1.CatalogDescription" xml:space="preserve"><value>Quita a una persona de la organización y le avisa. Sus datos privados de esa organización se borran.</value></data>
   <data name="Action.modules.request@1.Name" xml:space="preserve"><value>Pedir un módulo</value></data>
   <data name="Action.modules.request@1.Description" xml:space="preserve"><value>Solicita un módulo para toda la organización o pide seguir usándolo. No tiene cargo. Plataforma lo revisa y responde. Elegí el módulo de la lista y confirmá solo con el botón.</value></data>
   <data name="Action.modules.request@1.Example" xml:space="preserve"><value>Quiero pedir un módulo</value></data>
@@ -46,4 +58,8 @@
   <data name="Action.modules.withdraw@1.Name" xml:space="preserve"><value>Cancelar un pedido de módulo</value></data>
   <data name="Action.modules.withdraw@1.Description" xml:space="preserve"><value>Abre la pantalla para cancelar el pedido pendiente. Identificá el módulo por su nombre o su clave.</value></data>
   <data name="Action.modules.withdraw@1.Example" xml:space="preserve"><value>Cancelá el pedido de ese módulo</value></data>
+  <data name="Action.modules.request@1.Area" xml:space="preserve"><value>Módulos</value></data>
+  <data name="Action.modules.request@1.CatalogDescription" xml:space="preserve"><value>Solicitá un módulo sin cargo para toda la organización o pedí seguir usándolo.</value></data>
+  <data name="Action.modules.withdraw@1.Area" xml:space="preserve"><value>Módulos</value></data>
+  <data name="Action.modules.withdraw@1.CatalogDescription" xml:space="preserve"><value>Abrí la pantalla para cancelar un pedido pendiente.</value></data>
 </root>

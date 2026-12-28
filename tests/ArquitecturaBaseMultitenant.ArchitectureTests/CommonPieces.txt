@@ -12,9 +12,9 @@ preguntar | empresas | sí | CompanyReadSource
 preguntar | pagina-publica | pendiente | Saber si la página está publicada y qué teléfono muestra: docs/backlog.md, Cuentas, organizaciones y Plataforma
 preguntar | personal | sí | Assistant/AssistantInteractionReadSource
 preguntar | plataforma | sí | PlatformOrganizationReadSource, PlatformAccountReadSource, PlatformRecoveryReadSource, PlatformSecurityReadSource, PlatformJobReadSource, OrganizationAuditReadSource, PlatformModuleReadSource
-preguntar | WhatsApp | pendiente | Saber qué equipos hay o qué preguntas quedaron sin respuesta: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B5 y L1
+preguntar | WhatsApp | sí | WhatsAppReadSource, WhatsAppUnansweredTopicReadSource
 preguntar | Assistant | sí | HelpArticleReadSource, AssistantUsageReadSource
-preguntar | Forms | sí | FormReadSource, FormRecordReadSource, FormFolderReadSource
+preguntar | Forms | sí | FormReadSource, FormRecordReadSource, FormFolderReadSource, FormManagementReadSource, FormMissingTopicReadSource
 preguntar | Integrations | no | Es el canal por el que otros preguntan: una credencial no debe ver a las demás
 
 # hacer: que la IA lo prepare y la persona lo confirme.
@@ -43,18 +43,18 @@ reportes | Assistant | no | Su consumo ya viene sumado por mes en su pantalla de
 reportes | Forms | sí | FormSubmissionDatasetSource, FormCatalogDatasetSource
 reportes | Integrations | no | Son pocas credenciales y se ven enteras en su pantalla: lo que cambian se busca en la auditoría
 
-# ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/index.json.
-ayuda | cuenta | sí | identity.signin, personal.account
-ayuda | organizacion | sí | business.settings, business.home, modules.organization
+# ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/<área>/index.json.
+ayuda | cuenta | sí | identity.signin, identity.more, identity.notices, personal.account, business.account, platform.account
+ayuda | organizacion | sí | business.settings, business.home, business.connections, modules.organization
 ayuda | usuarios | sí | business.users, business.roles
-ayuda | empresas | sí | business.companies
+ayuda | empresas | sí | business.companies, business.members
 ayuda | pagina-publica | sí | business.publicpage
 ayuda | personal | sí | personal.organizations
-ayuda | plataforma | sí | platform.organizations, platform.accounts, platform.recoveries, platform.audit, platform.jobs, platform.operators, platform.legal, platform.settings, modules.platform, platform.formTemplates, business.audit
+ayuda | plataforma | sí | platform.organizations, platform.accounts, platform.recoveries, platform.audit, platform.jobs, platform.operators, platform.legal, platform.settings, platform.settings.view, modules.platform, platform.formTemplates, platform.forms, business.audit
 ayuda | WhatsApp | sí | whatsapp.chats, whatsapp.contacts, whatsapp.broadcasts, whatsapp.admin
 ayuda | Assistant | sí | assistant.business, assistant.platform
 ayuda | Forms | sí | forms.library, forms.folders, forms.documents
-ayuda | Integrations | pendiente | Preguntar «¿cómo conecto un programa?» y recibir los pasos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B1
+ayuda | Integrations | sí | integrations.list, integrations.new, integrations.detail
 
 # icono: preguntarle a la IA desde la pantalla que está abierta, sin explicarle cuál es.
 icono | comun | sí | NotificationScreenSource

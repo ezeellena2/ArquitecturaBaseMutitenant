@@ -25,6 +25,10 @@ public sealed record AssistantMessageResponse(Guid Id, AssistantMessageRole Role
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<AssistantMessageChoiceResponse>? Choices { get; init; }
 
+    /// <summary>Consulta que produjo las opciones y cuyos permisos se deben volver a comprobar en el historial.</summary>
+    [JsonIgnore]
+    public string? ChoiceQuery { get; init; }
+
     /// <summary>Fuentes persistidas pendientes de proyectar con permisos y cultura actuales.</summary>
     [JsonIgnore]
     public IReadOnlyList<AssistantStoredSource>? StoredSources { get; init; }

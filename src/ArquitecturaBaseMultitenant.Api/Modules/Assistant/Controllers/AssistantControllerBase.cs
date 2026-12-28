@@ -12,9 +12,22 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Controllers;
 
+/// <summary>Expone la conversación, el catálogo, los adjuntos y las exportaciones para el acceso de cada controlador.</summary>
 [ApiController]
 public abstract class AssistantControllerBase(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports) : ControllerBase
 {
+    [HttpGet("capabilities")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<AssistantCapabilitiesResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> Capabilities([FromQuery] bool all, [FromServices] IAssistantCapabilityCatalogService catalog,
+        CancellationToken cancellationToken) =>
+        (await catalog.ListAsync(all, cancellationToken)).ToActionResult(this);
+
     [HttpGet]
     [ProducesResponseType<AssistantStateResponse>(200)]
     [ProducesProblem(400)]

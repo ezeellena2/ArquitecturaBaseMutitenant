@@ -39,6 +39,18 @@
   <data name="Action.roles.create@1.Example" xml:space="preserve"><value>Create a Sales role that can read users</value></data>
   <data name="Action.roles.edit@1.Example" xml:space="preserve"><value>Add audit read permission to the Sales role</value></data>
   <data name="Action.roles.remove@1.Example" xml:space="preserve"><value>Deactivate the Sales role</value></data>
+  <data name="Action.roles.create@1.Area" xml:space="preserve"><value>Roles and permissions</value></data>
+  <data name="Action.roles.create@1.CatalogDescription" xml:space="preserve"><value>Creates a role with permissions for the whole organization or one company.</value></data>
+  <data name="Action.roles.edit@1.Area" xml:space="preserve"><value>Roles and permissions</value></data>
+  <data name="Action.roles.edit@1.CatalogDescription" xml:space="preserve"><value>Changes a role’s name, description or permissions.</value></data>
+  <data name="Action.roles.remove@1.Area" xml:space="preserve"><value>Roles and permissions</value></data>
+  <data name="Action.roles.remove@1.CatalogDescription" xml:space="preserve"><value>Deactivates a role.</value></data>
+  <data name="Action.users.edit@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Action.users.edit@1.CatalogDescription" xml:space="preserve"><value>Adds or removes a person’s roles.</value></data>
+  <data name="Action.users.invite@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Action.users.invite@1.CatalogDescription" xml:space="preserve"><value>Invites someone by email and assigns the roles you specify.</value></data>
+  <data name="Action.users.remove@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Action.users.remove@1.CatalogDescription" xml:space="preserve"><value>Removes someone from the organization, notifies them and deletes their private data in that organization.</value></data>
   <data name="Action.modules.request@1.Name" xml:space="preserve"><value>Request a module</value></data>
   <data name="Action.modules.request@1.Description" xml:space="preserve"><value>Requests a new module or continued access for the whole organization at no charge. Platform reviews and responds. Select the module from the list and confirm only with the button.</value></data>
   <data name="Action.modules.request@1.Example" xml:space="preserve"><value>Request a module</value></data>
@@ -46,4 +58,8 @@
   <data name="Action.modules.withdraw@1.Name" xml:space="preserve"><value>Cancel a module request</value></data>
   <data name="Action.modules.withdraw@1.Description" xml:space="preserve"><value>Opens the screen to cancel a pending request. Identify the module by its name or key.</value></data>
   <data name="Action.modules.withdraw@1.Example" xml:space="preserve"><value>Cancel our request for that module</value></data>
+  <data name="Action.modules.request@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Action.modules.request@1.CatalogDescription" xml:space="preserve"><value>Request a free module for your organization or ask to keep using it.</value></data>
+  <data name="Action.modules.withdraw@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Action.modules.withdraw@1.CatalogDescription" xml:space="preserve"><value>Open the page to cancel a pending request.</value></data>
 </root>

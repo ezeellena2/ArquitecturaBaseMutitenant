@@ -57,6 +57,15 @@ internal sealed partial class AssistantTurnRunner
 
             var completed = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Complete, ct);
             if (completed.IsFailure) { outcome.Fail(completed.Error.Code); return null; }
+            // La consulta dejó las opciones en el mensaje y sus permisos vinculados al turno. Esperar la elección
+            // evita que otra llamada al modelo elija por la persona. El checkpoint revalida antes de publicar.
+            if (result.Value.Choices is { Count: > 0 })
+            {
+                var question = AssistantTexts.GetIn("Context.SelectCompany", CultureInfo.GetCultureInfo(run.Candidate.Actor.Culture));
+                var saved = await service.CheckpointAsync(turn.TurnId, lease, question, null, false, ct);
+                if (saved.IsFailure) outcome.Fail(saved.Error.Code);
+                return null;
+            }
             results[index].Result = result.Value.Data;
 
             // Lo que pesa menos que el aviso va siempre, porque cambiarlo no hace lugar: un rechazo, o una propuesta que ya quedó preparada.

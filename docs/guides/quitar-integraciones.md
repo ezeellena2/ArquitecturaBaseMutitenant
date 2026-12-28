@@ -12,6 +12,12 @@ Trabajá en copias descartables de los dos `HEAD` dentro de `.local/`, con una b
 
 ## Permisos y referencias externas
 
+En `Api.IntegrationTests/TestFeatures/ChannelQuestions/identity/AssistantDynamicAuthorizationTests.Personal.cs`
+y `Api.IntegrationTests/TestFeatures/ChannelQuestions/users/AssistantDynamicAuthorizationTests.Organization.cs`,
+retirá la emisión de credenciales y las comprobaciones de MCP. Conservá los casos del Asistente en la aplicación.
+
+Al retirar las guías de Integraciones, quitá únicamente la prueba `Connecting_a_client_is_explained_only_to_the_person_managing_integrations` de `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/HelpArticleCatalogTests.cs`. Las demás pruebas siguen cubriendo la ayuda de los módulos instalados.
+
 En `Domain/Authorization/Permissions.cs`, sacá `Integrations`, su entrada en `OrganizationScoped` y `IntegrationEffective`. En `Domain/Authorization/PlatformPermissions.cs`, sacá `Integrations`, sus entradas en `All`, `Includes` y `RequiringRecentProof`, y retirales las claves `Area.integrations`, `Area.platformIntegrations`, `Permission.*` y `PermissionDescription.*` a ambos `Permissions*.resx`. En `DropIntegrations` quitá el permiso `integrations.manage` de los roles bajo el alcance RLS de cada organización, preservando los demás códigos, las asignaciones y la generación `t:<organización>:roles`. Retirá de los operadores los códigos `platform.integrations.read` y `platform.integrations.manage`, incluyendo los otorgados por `PlatformOperatorIntegrationPermissions`, que conserva su auditoría histórica.
 
 | Qué queda afuera | Qué hacés |
@@ -19,7 +25,7 @@ En `Domain/Authorization/Permissions.cs`, sacá `Integrations`, su entrada en `O
 | `Api/Program.cs` | Aplicá el paso de composición. |
 | `Application/Services/Roles/PermissionService.cs` y `Application/Services/Roles/DelegationPermissionsResolver.cs` | Retirá la proyección de permisos para credenciales de integración y sus llamadas a `Permissions.IntegrationEffective`. |
 | `ArchitectureTests/ModuleControllersTests.cs`, `ArchitectureTests/TenantScopeUsageTests.cs` | Retirá el registro del módulo en los datos de prueba y las entradas de alcance específicas de `IntegrationCredentialMiddleware`, `IntegrationFeedbackRetentionJob` e `IntegrationCredentialExpirySafetyNetParticipant`. |
-| `Application/Services/OrganizationSettings/OrganizationSettingsScreenSource.cs` | Volvé a declarar la pantalla con `Permissions = [Permissions.Settings.Read]`, sin `AnyOfPermissions`, y sacá `integrations.manage` de `AssistantSettingsScreenTests`. |
+| `Application/Services/OrganizationSettings/OrganizationSettingsScreenSource.cs` | Volvé a declarar la pantalla con `Permissions = [Permissions.Settings.Read]`, sin `AnyOfPermissions`, y sacá `integrations.manage` de `AssistantSettingsScreenTests`. Retirá también `business.connections` de la pantalla y de `Help/Articles/business/index.json`, sus dos artículos y la carpeta `Help/Articles/integrations/` con los temas `integrations.*`. |
 | `Application.UnitTests/Resources/ResourceParityTests.cs` | El inventario deja de esperar `IntegrationsTexts` al retirar `IntegrationsRegistration`. |
 | `Api.IntegrationTests/Hosting/BackgroundCatalogTests.cs` | Retirá el import y las aserciones del job de Integraciones. |
 | `Api.IntegrationTests/Tenancy/IntegrationCredentialIsolationTests.cs`, `Api.IntegrationTests/Organization/IntegrationCredentialManagementTests.cs`, `Api.IntegrationTests/Organization/IntegrationRolePermissionTests.cs` y `Api.IntegrationTests/Organization/IntegrationRolePermissionTests.CompanyMembers.cs` | Retirá los tests de gestión y aislamiento y ayudantes exclusivos del módulo. |

@@ -1,6 +1,6 @@
 # Atención
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-28
 
 Cubre el bot, los equipos y la atención de las bandejas, el modo de atención con asistentes y los archivos del chat. Lo común del módulo (rutas, permisos y puertos) está en el [resumen](whatsapp.md).
 
@@ -76,6 +76,10 @@ flowchart TD
 - **Coexistencia:** cada eco de `smb_message_echoes` queda como saliente del chat, cifrado, sin autor, una vez por id de Meta y con `SentFromPhone` («Enviado desde el celular»). Cuenta como respuesta: frena «Chats esperando» y quita «Necesita una persona», sin disparar el bot, abrir la ventana ni cambiar quién lo tiene. Un mensaje del cliente anterior a un eco que llegó primero no deja el chat esperando ni hace saludar al bot.
 
 ## Modo de atención y asistentes
+
+**Consultas de organización desde la aplicación y MCP.** Con WhatsApp habilitado, `whatsapp.manage` permite consultar equipos y `settings.read` permite revisar los plazos de conservación y de los flujos. Para consultar asistentes, atención por bandeja o temas sin respuesta se requieren `whatsapp.manage` y los dos módulos, WhatsApp y Asistente. Listar asistentes no crea el principal. El modelo recibe cantidades de integrantes y datos de configuración sin mensajes ni instrucciones privadas de los asistentes.
+
+El [cliente MCP](mcp.md#org_whatsapp_assistants_v1) puede leer los identificadores y las versiones antes de solicitar un cambio con los permisos de la integración. La ficha distingue la versión de edición, que considera el conocimiento compartido, de la versión para dar de baja.
 
 **Referencia visual aprobada el 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) cubre toma manual, turno pendiente, sugerencias y audio en C13–C15. C16–C21 reúnen la configuración y el ensayo. En C20 las sugerencias acompañan la atención manual. C22–C24 distinguen autoría, selección de asistente y archivo autorizado. La aprobación visual conserva los permisos y la regla de retorno. La carga conversacional de [317](../plans/traspasos/22/spec.md) sigue planificada.
 

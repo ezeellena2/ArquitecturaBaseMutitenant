@@ -1,0 +1,208 @@
+[
+  {
+    "topicKey": "assistant.personal.capabilities",
+    "routeKey": "personal.assistant.capabilities",
+    "accesses": [
+      "Consumer"
+    ],
+    "permission": null,
+    "module": "assistant",
+    "titles": {
+      "es": "Qué podés pedir desde tu cuenta",
+      "en": "What you can ask from your account"
+    },
+    "files": {
+      "es": "assistant/personal-capabilities.es.md",
+      "en": "assistant/personal-capabilities.en.md"
+    },
+    "keywords": {
+      "es": [
+        "qué podés hacer",
+        "ejemplos",
+        "pedidos disponibles"
+      ],
+      "en": [
+        "what can you do",
+        "examples",
+        "available requests"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.business.capabilities",
+    "routeKey": "business.assistant.capabilities",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "assistant.use",
+    "module": "assistant",
+    "titles": {
+      "es": "Qué podés pedir en tu organización",
+      "en": "What you can ask in your organization"
+    },
+    "files": {
+      "es": "assistant/business-capabilities.es.md",
+      "en": "assistant/business-capabilities.en.md"
+    },
+    "keywords": {
+      "es": [
+        "qué podés hacer",
+        "ejemplos",
+        "pedidos disponibles"
+      ],
+      "en": [
+        "what can you do",
+        "examples",
+        "available requests"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.platform.capabilities",
+    "routeKey": "platform.assistant.capabilities",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.assistant.use",
+    "module": null,
+    "titles": {
+      "es": "Qué podés pedir como operador",
+      "en": "What you can ask as an operator"
+    },
+    "files": {
+      "es": "assistant/platform-capabilities.es.md",
+      "en": "assistant/platform-capabilities.en.md"
+    },
+    "keywords": {
+      "es": [
+        "qué podés hacer",
+        "ejemplos",
+        "pedidos disponibles"
+      ],
+      "en": [
+        "what can you do",
+        "examples",
+        "available requests"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.platform.catalog",
+    "routeKey": "platform.assistant.catalog",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.assistant.read",
+    "module": null,
+    "titles": {
+      "es": "Catálogo de los tres accesos",
+      "en": "Catalog for all three access types"
+    },
+    "files": {
+      "es": "assistant/platform-catalog.es.md",
+      "en": "assistant/platform-catalog.en.md"
+    },
+    "keywords": {
+      "es": [
+        "catálogo general",
+        "canales",
+        "funciones apagadas"
+      ],
+      "en": [
+        "global catalog",
+        "channels",
+        "disabled features"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.business",
+    "routeKey": "business.home",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "assistant.use",
+    "module": "assistant",
+    "titles": {
+      "es": "Alcance del asistente",
+      "en": "Assistant scope"
+    },
+    "files": {
+      "es": "assistant/business.es.md",
+      "en": "assistant/business.en.md"
+    },
+    "keywords": {
+      "es": [
+        "preguntar",
+        "consulta rápida",
+        "detener consulta"
+      ],
+      "en": [
+        "ask",
+        "quick query",
+        "stop answer"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.platform",
+    "routeKey": "platform.assistant.usage",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.assistant.read",
+    "module": "assistant",
+    "titles": {
+      "es": "Configuración y uso del asistente",
+      "en": "Assistant settings and usage"
+    },
+    "files": {
+      "es": "assistant/platform.es.md",
+      "en": "assistant/platform.en.md"
+    },
+    "keywords": {
+      "es": [
+        "uso del asistente",
+        "costos",
+        "topes",
+        "modelos"
+      ],
+      "en": [
+        "assistant usage",
+        "costs",
+        "limits",
+        "models"
+      ]
+    }
+  },
+  {
+    "topicKey": "assistant.configure",
+    "routeKey": "business.assistant.settings",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "assistant.configure",
+    "module": "assistant",
+    "titles": {
+      "es": "Configuración y uso en la organización",
+      "en": "Organization Assistant settings and usage"
+    },
+    "files": {
+      "es": "assistant/configure.es.md",
+      "en": "assistant/configure.en.md"
+    },
+    "keywords": {
+      "es": [
+        "configurar asistente",
+        "consumo",
+        "tope"
+      ],
+      "en": [
+        "configure assistant",
+        "usage",
+        "limit"
+      ]
+    },
+    "forIntegrations": true
+  }
+]

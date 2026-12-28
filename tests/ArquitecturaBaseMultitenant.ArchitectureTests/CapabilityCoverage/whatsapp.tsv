@@ -1,0 +1,50 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+DELETE api/organization/whatsapp/numbers/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+DELETE api/organization/whatsapp/teams/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+DELETE api/organization/whatsapp/templates/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/broadcasts	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/broadcasts/{id}/cancel	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/broadcasts/{id}/reschedule	mcp	La nueva ventana requiere que el operador revise y confirme la audiencia pendiente y el plazo en Difusiones, como el resto de envíos de KAN-334.
+POST api/organization/whatsapp/broadcasts/{id}/resume	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/contacts/import	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/contacts/import/preview	mcp	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/whatsapp/customers/conversations/{id}/attachments	mcp	Exclusión permanente: el canal MCP v1 no recibe adjuntos binarios multipart.
+POST api/organization/whatsapp/customers/conversations/{id}/forms	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/messages	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/messages/{messageid}/review	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/notes	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/take	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/templates	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/transfer	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/attachments	mcp	Exclusión permanente: el canal MCP v1 no recibe adjuntos binarios multipart.
+POST api/organization/whatsapp/internal/conversations/{id}/forms	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/messages	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/messages/{messageid}/review	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/notes	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/take	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/templates	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/transfer	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/numbers	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/numbers/{id}/check	mcp	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/whatsapp/phone-imports	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/phone-imports/preview	mcp	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/whatsapp/teams	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/templates	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/contacts/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/numbers/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/numbers/{id}/bot	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/settings	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/teams/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/assistant/agents/{id}/test	mcp	E24: simulación interactiva del asistente elegido, con la bandeja y el cupo de quien la pide.
+POST api/organization/whatsapp/unanswered-topics/{id}/review	mcp	E23: revisión en un clic, sin confirmación para el asistente.
+POST api/organization/whatsapp/customers/conversations/{id}/assistant-mode	mcp	E23: transferencia interactiva de la atención del chat.
+POST api/organization/whatsapp/customers/conversations/{id}/pin	mcp	E23: fija el modo en el chat que la persona está atendiendo.
+POST api/organization/whatsapp/customers/conversations/{id}/resolve	mcp	E23: marca resuelto en un clic desde la conversación.
+POST api/organization/whatsapp/customers/conversations/{id}/suggestions/{suggestionid}/send	mcp	E23: envía a Meta después de que la persona revisa los datos prellenados.
+POST api/organization/whatsapp/customers/conversations/{id}/suggestions/{suggestionid}/dismiss	mcp	E23: descarta la tarjeta en un clic desde la conversación.
+POST api/organization/whatsapp/internal/conversations/{id}/assistant-mode	mcp	E23: transferencia interactiva de la atención del chat.
+POST api/organization/whatsapp/internal/conversations/{id}/pin	mcp	E23: fija el modo en el chat que la persona está atendiendo.
+POST api/organization/whatsapp/internal/conversations/{id}/resolve	mcp	E23: marca resuelto en un clic desde la conversación.
+POST api/organization/whatsapp/internal/conversations/{id}/suggestions/{suggestionid}/send	mcp	E23: envía a Meta después de que la persona revisa los datos prellenados.
+POST api/organization/whatsapp/internal/conversations/{id}/suggestions/{suggestionid}/dismiss	mcp	E23: descarta la tarjeta en un clic desde la conversación.
+POST api/organization/whatsapp/assistant/agents/{id}/reactivation	mcp	E24: la reactivación se decide en la ficha del asistente para recuperar las asignaciones vigentes del equipo.

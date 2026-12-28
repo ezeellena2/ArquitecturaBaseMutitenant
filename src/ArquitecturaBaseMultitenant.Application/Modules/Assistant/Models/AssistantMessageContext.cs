@@ -44,7 +44,8 @@ public sealed record AssistantStoredSource(string Screen,
 public sealed record AssistantStoredReplyContext(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AssistantStoredSource>? Sources = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Queries = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AssistantMessageChoiceResponse>? Choices = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AssistantMessageChoiceResponse>? Choices = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ChoiceQuery = null);
 
 /// <summary>Lectura, escritura y mezcla acotada a 2 KiB de <see cref="AssistantMessageBase.ContextJson"/>.</summary>
 public static class AssistantMessageContextStorage
@@ -114,13 +115,23 @@ public static class AssistantMessageContextStorage
         var merged = new AssistantStoredReplyContext(
             sources.Count > 0 ? sources : null,
             queries.Count > 0 ? queries : null,
-            finalChoices is { Count: > 0 } ? finalChoices : null);
+            finalChoices is { Count: > 0 } ? finalChoices : null,
+            choices is { Count: > 0 } ? queryKey : current?.ChoiceQuery);
         var serialized = JsonSerializer.Serialize(merged, Json);
         if (Encoding.UTF8.GetByteCount(serialized) <= AssistantMessageBase.MaxContextJsonBytes)
             return serialized;
 
-        // Si las opciones empujan por encima de 2 KiB, se conserva el contexto previo antes que romper el límite.
-        var withoutChoices = merged with { Choices = null };
+        // Al reabrir se autorizan los identificadores y se releen los nombres vigentes. Las etiquetas
+        // largas no deben dejar la pregunta de empresa sin opciones ni perder la consulta que las autoriza.
+        if (merged.ChoiceQuery is not null && merged.Choices is { Count: > 0 } pending)
+        {
+            var compact = merged with { Choices = pending.Select(choice => choice with { Label = string.Empty }).ToArray() };
+            var encoded = JsonSerializer.Serialize(compact, Json);
+            if (Encoding.UTF8.GetByteCount(encoded) <= AssistantMessageBase.MaxContextJsonBytes)
+                return encoded;
+        }
+
+        var withoutChoices = merged with { Choices = null, ChoiceQuery = null };
         var fallback = JsonSerializer.Serialize(withoutChoices, Json);
         return Encoding.UTF8.GetByteCount(fallback) <= AssistantMessageBase.MaxContextJsonBytes
             ? fallback

@@ -213,12 +213,12 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             if (!allowed.Value) return Domain.Assistant.AssistantErrors.TurnInProgress;
             // 0068 §8 y ADR 0074 (pilar 2): la propuesta o el reporte aceptado se guarda con el mensaje, en la misma transacción
             // que ata sus sujetos.
+            writer.Remember(execution.Requirement);
+            foreach (var requirement in execution.AdditionalRequirements) writer.Remember(requirement);
             var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(id, lease, execution.SubjectUserIds,
                 execution.SubjectLabels, results.SaveOf(execution), c,
                 execution.SubjectMemberIds, execution.ScreenSource, execution.QueryKey, execution.Choices), CommitPolicy.OnSuccess, ct);
             if (bound.IsFailure) return bound.Error;
-            writer.Remember(execution.Requirement);
-            foreach (var requirement in execution.ArticleRequirements) writer.Remember(requirement);
             return execution;
         });
 

@@ -1,0 +1,95 @@
+[
+  {
+    "topicKey": "identity.signin",
+    "routeKey": "personal.account",
+    "accesses": [
+      "Consumer"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Métodos de ingreso",
+      "en": "Sign-in methods"
+    },
+    "files": {
+      "es": "identity/signin.es.md",
+      "en": "identity/signin.en.md"
+    },
+    "keywords": {
+      "es": [
+        "agregar método",
+        "correo",
+        "teléfono",
+        "verificar"
+      ],
+      "en": [
+        "add sign-in method",
+        "email",
+        "phone",
+        "verify"
+      ]
+    }
+  },
+  {
+    "topicKey": "identity.more",
+    "routeKey": "personal.more",
+    "accesses": [
+      "Consumer",
+      "Business",
+      "Platform"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Más accesos en el celular",
+      "en": "More on mobile"
+    },
+    "files": {
+      "es": "identity/more.es.md",
+      "en": "identity/more.en.md"
+    },
+    "keywords": {
+      "es": [
+        "menú",
+        "más",
+        "navegación"
+      ],
+      "en": [
+        "menu",
+        "more",
+        "navigation"
+      ]
+    }
+  },
+  {
+    "topicKey": "identity.notices",
+    "routeKey": "personal.notices",
+    "accesses": [
+      "Consumer",
+      "Business",
+      "Platform"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Consultar avisos",
+      "en": "View notices"
+    },
+    "files": {
+      "es": "identity/notices.es.md",
+      "en": "identity/notices.en.md"
+    },
+    "keywords": {
+      "es": [
+        "campana",
+        "avisos",
+        "pendientes"
+      ],
+      "en": [
+        "bell",
+        "notices",
+        "pending items"
+      ]
+    }
+  }
+]

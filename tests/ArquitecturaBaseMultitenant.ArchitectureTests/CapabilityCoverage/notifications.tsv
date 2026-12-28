@@ -1,0 +1,2 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+POST api/notifications/{id}/read	mcp	Exclusión: estado de lectura de la campana personal.

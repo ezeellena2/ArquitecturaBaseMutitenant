@@ -209,6 +209,9 @@ public sealed class PermissionAuthorizationTests
 
     private sealed class ActiveCompanies : ICompanyReader
     {
+        public Task<IReadOnlyList<Application.Models.Tenancy.MemberDirectoryNameRow>> ListActiveChoicesAsync(
+            IReadOnlySet<Guid>? permitted, int take, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<bool> IsActiveAsync(Guid companyId, CancellationToken cancellationToken) => Task.FromResult(true);
         public Task<PagedResult<CompanyRow>> ListAsync(ListCompaniesRequest request, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

@@ -1,12 +1,65 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
-/// <summary>ADR 0074: toda escritura Business sale por una acción con adaptador o tiene una excepción explícita.</summary>
+/// <summary>E1b, B4. Compara cada acceso con el catálogo y, por separado, cada escritura Business con los adaptadores MCP.</summary>
 public sealed class CapabilityCoverageTests
 {
     private static readonly StringComparer Routes = StringComparer.OrdinalIgnoreCase;
+    private static readonly string DirectoryPath = Path.Combine(SolutionRoot.FullPath, "tests",
+        "ArquitecturaBaseMultitenant.ArchitectureTests", "CapabilityCoverage");
+
+    [Theory]
+    [InlineData(Access.Business, 287)]
+    [InlineData(Access.Platform, 134)]
+    public void Every_route_is_declared_explained_or_in_the_closed_backlog(Access access, int maximum)
+    {
+        var routes = CapabilityDeclarationTests.HttpRoutesFor(access).ToHashSet(Routes);
+        var pending = Rows(Path.Combine(DirectoryPath, "pendientes.tsv")).Select(line => line.Split('\t')).ToArray();
+        Assert.All(pending, row => Assert.True(row.Length == 2 && row[0] is "Business" or "Platform"));
+        var baseline = pending.Where(row => row[0] == access.ToString()).Select(row => row[1]).ToArray();
+        Assert.NotEmpty(routes);
+        Assert.True(baseline.Length <= maximum, $"La lista de partida de {access} solo puede disminuir.");
+        Assert.Distinct(baseline, Routes);
+        var errors = Violations(routes, CapabilityDeclarationTests.DeclaredRoutesFor(access), Exceptions(), baseline);
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData("GET api/organization/example")]
+    [InlineData("GET api/platform/example")]
+    [InlineData("PUT api/platform/example")]
+    public void New_routes_need_coverage_and_resolved_debt_must_be_removed(string route)
+    {
+        var mcpOnly = new[] { new ExceptionRow(route, "mcp") };
+        Assert.Single(Violations([route], [], mcpOnly, []));
+        Assert.Single(Violations([route], [route], [], [route]));
+        Assert.Single(Violations([], [], [], [route]));
+        Assert.Empty(Violations([route], [], [new ExceptionRow(route, "todos")], []));
+    }
+
+    [Theory]
+    [InlineData("GET api/platform/example\ttodos\t ")]
+    [InlineData("GET api/platform/example\ttodos\tPendiente")]
+    [InlineData("GET api/platform/example\ttodos\tFalta programarlo")]
+    [InlineData("GET api/platform/example\tdesconocido\tmotivo")]
+    [InlineData("GET api/platform/example\tmcp")]
+    [InlineData("POST api/organization/example\tmcp\tKAN-334: pendiente")]
+    public void An_invalid_exception_cannot_cover_a_route(string line) =>
+        Assert.Throws<InvalidDataException>(() => ParseException(line));
+
+    [Fact]
+    public void Exclusions_apply_to_existing_routes_and_cannot_hide_declarations()
+    {
+        var entries = Exceptions();
+        Assert.Distinct(entries.Select(row => $"{row.Route}\t{row.Channel}"), Routes);
+        var excluded = entries.Where(row => row.Channel == "todos").Select(row => row.Route).ToArray();
+        var accesses = new[] { Access.Business, Access.Platform };
+        Assert.Empty(excluded.Except(accesses.SelectMany(CapabilityDeclarationTests.HttpRoutesFor), Routes));
+        Assert.Empty(excluded.Intersect(accesses.SelectMany(CapabilityDeclarationTests.DeclaredRoutesFor), Routes));
+    }
 
     [Fact]
     public void Every_business_write_has_a_mcp_writer_or_a_specific_reason_on_the_closed_list()
@@ -14,28 +67,31 @@ public sealed class CapabilityCoverageTests
         var business = AssistantActionDeclarationTests.BusinessWrites().ToHashSet(Routes);
         var actions = AssistantActionDeclarationTests.BusinessActionRoutes().ToHashSet(Routes);
         var covered = McpWriters();
-        var exemptions = Exemptions();
+        var entries = Exceptions();
+        Assert.True(entries.Count(row => row.Channel == "pendiente-mcp") <= 59,
+            "Los adaptadores MCP pendientes solo pueden disminuir.");
+        var exemptions = entries.Where(row => row.Channel != "whatsapp" && !row.Route.Contains(" api/platform/", StringComparison.OrdinalIgnoreCase)
+                && (row.Channel != "todos" || business.Contains(row.Route)))
+            .Select(row => row.Route).ToHashSet(Routes);
 
         Assert.NotEmpty(covered);
         var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes())
             .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes())
-            // ADR 0069, D7. Una credencial consulta módulos. Solo la persona pide o cancela.
             .Append("POST api/organization/modules/{key}/requests")
             .Append("DELETE api/organization/modules/requests/{id}")
             .Append("DELETE api/organization/forms/catalogs/{id}/deletion")
             .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);
-        Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions.Keys, Routes));
-        Assert.True(exemptions.Keys.Except(httpOnlyRoutes, Routes).Count() <= 105,
+        Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions));
+        Assert.True(exemptions.Except(httpOnlyRoutes, Routes).Count() <= 105,
             "The historical MCP exception list may only shrink.");
         Assert.All(covered, route =>
         {
             Assert.Contains(route, business);
             Assert.Contains(route, actions);
         });
-        Assert.All(exemptions, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Value)));
-        Assert.Empty(exemptions.Keys.Intersect(covered, Routes));
-        Assert.Empty(exemptions.Keys.Except(business, Routes));
-        var gaps = business.Except(covered, Routes).Except(exemptions.Keys, Routes)
+        Assert.Empty(exemptions.Intersect(covered, Routes));
+        Assert.Empty(exemptions.Except(business, Routes));
+        var gaps = business.Except(covered, Routes).Except(exemptions, Routes)
             .Except(ClosedStageNo501ContractTests.TemporaryPlaceholdersWithoutLeadingSlash(), Routes)
             .Order(Routes).ToArray();
         Assert.True(gaps.Length == 0, string.Join(Environment.NewLine, gaps));
@@ -132,10 +188,35 @@ public sealed class CapabilityCoverageTests
         }
     }
 
-    // Las pendientes se eliminan cuando entra el writer de la acción. Las exclusiones tienen un motivo de canal.
-    private static Dictionary<string, string> Exemptions() =>
-        File.ReadLines(Path.Combine(SolutionRoot.FullPath, "tests", "ArquitecturaBaseMultitenant.ArchitectureTests", "McpWriteCoverage.tsv"))
-            .Where(line => line.Length > 0 && !line.StartsWith('#'))
-            .Select(line => line.Split('\t', 2))
-            .ToDictionary(parts => parts[0], parts => parts[1], Routes);
+    private static IEnumerable<string> Violations(IEnumerable<string> routes, IEnumerable<string> declared,
+        IEnumerable<ExceptionRow> entries, IReadOnlyCollection<string> baseline)
+    {
+        var excluded = entries.Where(row => row.Channel == "todos").Select(row => row.Route);
+        var missing = routes.Except(declared, Routes).Except(excluded, Routes).ToHashSet(Routes);
+        return missing.Except(baseline, Routes).Select(route => $"Falta declarar o justificar {route}")
+            .Concat(baseline.Except(missing, Routes).Select(route => $"Retirar de pendientes.tsv {route}"));
+    }
+
+    private static IEnumerable<string> Rows(string path) =>
+        File.ReadLines(path).Where(line => !string.IsNullOrWhiteSpace(line) && !line.StartsWith('#'));
+
+    // jobs.tsv cruza las lecturas de trabajos con sus canales en CapabilityDeclarationTests.Jobs.
+    private static ExceptionRow[] Exceptions() => Directory.EnumerateFiles(DirectoryPath, "*.tsv")
+        .Where(path => Path.GetFileName(path) is not ("jobs.tsv" or "pendientes.tsv"))
+        .SelectMany(Rows).Select(ParseException).ToArray();
+
+    private static ExceptionRow ParseException(string line)
+    {
+        var fields = line.Split('\t', StringSplitOptions.TrimEntries);
+        if (fields.Length != 3 || fields[0].Length == 0 || fields[1] is not ("mcp" or "whatsapp" or "todos" or "pendiente-mcp")
+            || fields[2].ToLowerInvariant() is "" or "-" or "pendiente" or "falta programarlo" or "todo")
+            throw new InvalidDataException($"Se requieren ruta, canal y motivo en {line}");
+        var historical = fields[2].StartsWith("KAN-334:", StringComparison.Ordinal)
+            || fields[2].StartsWith("ADR 0074:", StringComparison.Ordinal);
+        if (historical != (fields[1] == "pendiente-mcp"))
+            throw new InvalidDataException($"No se puede confundir una deuda con una exclusión en {line}");
+        return new(fields[0], fields[1]);
+    }
+
+    private sealed record ExceptionRow(string Route, string Channel);
 }

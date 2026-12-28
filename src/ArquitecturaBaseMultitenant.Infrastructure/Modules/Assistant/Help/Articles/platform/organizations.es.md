@@ -1,3 +1,9 @@
 # Organizaciones de la plataforma
 
-El listado global muestra estado y datos de las organizaciones. Aprobar, rechazar, suspender, reactivar o cerrar requiere administración y un motivo. El listado no abre contenido privado de sus miembros.
+Necesitás **Ver organizaciones** para consultar la ficha y **Administrar organizaciones** para aprobar un alta.
+
+1. En Plataforma, abrí **Organizaciones**. Filtrá por **Estado** u **Origen**.
+2. Tocá **Ver ficha completa** y revisá **Dueños** e **Historial**.
+3. Si figura **Espera aprobación**, revisá la solicitud antes de elegir **Aprobar**. Escribí el motivo y confirmá.
+
+Si la ficha cambió, volvé a abrirla y verificá el estado actual antes de decidir.

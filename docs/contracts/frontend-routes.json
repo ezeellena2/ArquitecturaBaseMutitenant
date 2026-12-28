@@ -20,6 +20,12 @@
     ]
   },
   {
+    "path": "/asistente/capacidades",
+    "accesses": [
+      "consumer"
+    ]
+  },
+  {
     "path": "/auth/callback",
     "accesses": []
   },
@@ -86,6 +92,12 @@
     ]
   },
   {
+    "path": "/org/asistente/capacidades",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
     "path": "/org/asistente/configuracion",
     "accesses": [
       "business"
@@ -117,6 +129,12 @@
   },
   {
     "path": "/org/configuracion/integraciones/:id",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/configuracion/integraciones/conectar",
     "accesses": [
       "business"
     ]
@@ -417,6 +435,18 @@
   },
   {
     "path": "/plataforma/asistente",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/asistente/capacidades",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/asistente/catalogo",
     "accesses": [
       "platform"
     ]

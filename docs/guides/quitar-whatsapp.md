@@ -52,7 +52,7 @@ Después del scaffolding, quitá sólo en la copia:
 
 - `Domain/WhatsApp` y `Modules/WhatsApp` de Application, Infrastructure y Api, incluidas opciones, resources propios, la tabla de tarifas (`Infrastructure/Modules/WhatsApp/ReferenceData`), el drenaje y participante de red de seguridad de la cola de entrada, los participantes que retoman al arrancar los retiros de Flows (`WhatsAppFlowRetirementSafetyNetParticipant`), los chats en espera (`WhatsAppWaitingNoticeSafetyNetParticipant`) y las difusiones (`WhatsAppBroadcastSafetyNetParticipant`), la recuperación de turnos y descargas al arrancar (`ILocalDispatchRecovery`), sus trabajos recurrentes (retención, limpieza de sesiones de Flow y sincronización de plantillas) y el estado del canal de Plataforma.
 - En `Infrastructure/Modules/Assistant/Help/Articles/jobs/jobs.es.md` y `jobs.en.md` sacá el párrafo sobre el retiro de formularios por WhatsApp. La batería de `TestFeatures/ChannelQuestions/jobs` omite esas preguntas al quitarlo y comprueba que la ayuda ya no lo mencione.
-- Los artículos de ayuda del módulo, que viven en el árbol del asistente: `Infrastructure/Modules/Assistant/Help/Articles/whatsapp/` y sus entradas `whatsapp.*` de `index.json`, junto con su guarda `ArchitectureTests/Modules/Assistant/WhatsAppHelpArticleTests.cs`, que necesita los dos módulos.
+- Los artículos de ayuda del módulo, que viven en el árbol del asistente: `Infrastructure/Modules/Assistant/Help/Articles/whatsapp/` con todas sus entradas `whatsapp.*` de `whatsapp/index.json` y los casos de WhatsApp de `HelpArticleCatalogTests`, junto con su guarda `ArchitectureTests/Modules/Assistant/WhatsAppHelpArticleTests.cs`, que necesita los dos módulos.
 - La excepción de `meta-rates-*.json` en la lista de catálogos generados de `ReferenceDataHardcodeTests`, que nombra solo esa carpeta: el comentario y sus dos condiciones. La lista vuelve a terminar en los cinco catálogos de referencia.
 - La línea `EmbeddedResource` de `Modules/WhatsApp` en el `.csproj` de Infrastructure (tarifas). «Chats esperando» no trae plantilla: usa el armado común de avisos del núcleo.
 - Las secciones `WhatsApp` de `src/ArquitecturaBaseMultitenant.Api/appsettings.json` (versión de la Graph API, plantillas, países, topes y cola de entrada) y de `appsettings.Development.json` (la cuenta y el número de prueba): sin el módulo nadie las lee.
@@ -65,6 +65,10 @@ En la raíz, `.mcp.json` y `.codex/config.toml` registran solo el MCP de Meta (`
 **Conservá el ProjectReference de RealE2ESetup a Api.IntegrationTests.** `RecorridoHost`, `ApiFactory` con base externa y `E7Preparation` sostienen el recorrido núcleo Email/Google. Quitá la exclusión temporal del descubrimiento EF: el contribuidor ya no existe y el modelo debe seguir coincidiendo con el snapshot nuevo.
 
 ## Lo que usa WhatsApp desde afuera
+
+Retirá `Api.IntegrationTests/Modules/Integrations/McpWhatsAppManagementTests.cs`, que prepara los
+datos de atención del módulo. En `Application.UnitTests/Modules/Assistant/ReadCapabilityCatalogTests.cs`
+quitá el registro `AddWhatsAppModule()` y su importación. Conservá el control de las demás fuentes.
 
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/FormRoleNoticeDeliveryTests.cs` usa ambos módulos para comprobar que los avisos de Formularios respetan el rol en el momento del envío. Al quitar WhatsApp, conservá la cobertura de correo en `FormEmailActionTests`.
 
@@ -120,7 +124,7 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 
 ## Guardas que permanecen
 
-Retirá el caso de subidas de `WhatsAppConversationsControllerBase` de `CapabilityCoverageTests` en la copia. Sacá de `McpWriteCoverage.tsv` las filas de WhatsApp para las rutas que desaparecen. Ambas guardas siguen activas para los demás módulos.
+Retirá el caso de subidas de `WhatsAppConversationsControllerBase` de `CapabilityCoverageTests` en la copia. Para las rutas que desaparecen, retirá `CapabilityCoverage/whatsapp.tsv` y las filas de WhatsApp de `CapabilityCoverage/pendientes.tsv`, y bajá los topes correspondientes. Ambas guardas siguen activas para los demás módulos.
 
 - `ModuleIsolationTests` sigue escaneando assemblies productivos; sus controles sintéticos usan prefijos explícitos y funcionan sin módulos. No agregues whitelists ni Skip.
 - `ExplicitRouteInventoryTests`, `RouteIsolationMatrixTests`, `AccessDeclarationTests` e `IdentityAccessTests` comparan listas cerradas; sus partial quitables (`Modules/WhatsApp/IdentityAccessTests.WhatsApp.cs` aporta los lectores globales del módulo) aportan exactamente las entradas del módulo. `WhatsAppHelpArticleTests` vive con la ayuda del asistente: sale con los artículos de WhatsApp, o con el asistente si se quita ese módulo.

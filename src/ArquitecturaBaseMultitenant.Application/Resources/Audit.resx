@@ -49,15 +49,6 @@
   <data name="Entity.Role" xml:space="preserve"><value>un rol</value></data>
   <data name="Entity.RoleAssignment" xml:space="preserve"><value>una asignación de rol</value></data>
   <data name="Entity.TenantSettings" xml:space="preserve"><value>la configuración de la organización</value></data>
-  <data name="Entity.ModuleRequest" xml:space="preserve"><value>un pedido de módulo</value></data>
-  <data name="Field.FeatureKey" xml:space="preserve"><value>Módulo</value></data>
-  <data name="Field.State" xml:space="preserve"><value>Estado</value></data>
-  <data name="Field.PublicReason" xml:space="preserve"><value>Motivo público</value></data>
-  <data name="Field.ExpiresOn" xml:space="preserve"><value>Último día</value></data>
-  <data name="Value.ModuleRequest.State.Pending" xml:space="preserve"><value>Pendiente</value></data>
-  <data name="Value.ModuleRequest.State.Approved" xml:space="preserve"><value>Aprobado</value></data>
-  <data name="Value.ModuleRequest.State.Rejected" xml:space="preserve"><value>Rechazado</value></data>
-  <data name="Value.ModuleRequest.State.Canceled" xml:space="preserve"><value>Cancelado</value></data>
   <data name="Entity.TenantDomain" xml:space="preserve"><value>un dominio de correo</value></data>
   <data name="Entity.PublicPage" xml:space="preserve"><value>la página pública</value></data>
   <data name="Entity.Tenant" xml:space="preserve"><value>la organización</value></data>
@@ -129,9 +120,6 @@
   <data name="SecurityEvent.OrganizationCreated" xml:space="preserve"><value>Creó la organización</value></data>
   <data name="SecurityEvent.OrganizationProvisioningRetried" xml:space="preserve"><value>Reintentó el alta de la organización</value></data>
   <data name="SecurityEvent.PlatformTenantEntered" xml:space="preserve"><value>Entró a los datos de la organización</value></data>
-  <data name="SecurityEvent.ModuleOfferChanged" xml:space="preserve"><value>Cambió la oferta de un módulo</value></data>
-  <data name="SecurityEvent.ModuleRequestApproved" xml:space="preserve"><value>Aprobó un pedido de módulo</value></data>
-  <data name="SecurityEvent.ModuleRequestRejected" xml:space="preserve"><value>Rechazó un pedido de módulo</value></data>
   <data name="SecurityEvent.TenantFeaturesChanged" xml:space="preserve"><value>Cambió los módulos de la organización</value></data>
   <data name="SecurityEvent.PublicPageUnpublished" xml:space="preserve"><value>Despublicó la página pública</value></data>
   <data name="SecurityEvent.PublicPagePublicationAllowed" xml:space="preserve"><value>Permitió publicar la página pública</value></data>
@@ -174,4 +162,16 @@
   <data name="SecurityEvent.IntegrationCredentialRotatedByOperator" xml:space="preserve"><value>Renovó el secreto de una integración</value></data>
   <data name="SecurityEvent.IntegrationCredentialRevokedByOperator" xml:space="preserve"><value>Dio de baja una integración</value></data>
   <data name="Field.integrationFeedbackRetentionDays" xml:space="preserve"><value>Retención de comentarios de las integraciones</value></data>
+  <data name="Entity.ModuleRequest" xml:space="preserve"><value>un pedido de módulo</value></data>
+  <data name="Field.FeatureKey" xml:space="preserve"><value>Módulo</value></data>
+  <data name="Field.State" xml:space="preserve"><value>Estado</value></data>
+  <data name="Field.PublicReason" xml:space="preserve"><value>Motivo público</value></data>
+  <data name="Field.ExpiresOn" xml:space="preserve"><value>Último día</value></data>
+  <data name="Value.ModuleRequest.State.Pending" xml:space="preserve"><value>Pendiente</value></data>
+  <data name="Value.ModuleRequest.State.Approved" xml:space="preserve"><value>Aprobado</value></data>
+  <data name="Value.ModuleRequest.State.Rejected" xml:space="preserve"><value>Rechazado</value></data>
+  <data name="Value.ModuleRequest.State.Canceled" xml:space="preserve"><value>Cancelado</value></data>
+  <data name="SecurityEvent.ModuleOfferChanged" xml:space="preserve"><value>Cambió la oferta de un módulo</value></data>
+  <data name="SecurityEvent.ModuleRequestApproved" xml:space="preserve"><value>Aprobó un pedido de módulo</value></data>
+  <data name="SecurityEvent.ModuleRequestRejected" xml:space="preserve"><value>Rechazó un pedido de módulo</value></data>
 </root>

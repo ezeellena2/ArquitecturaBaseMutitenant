@@ -124,13 +124,13 @@ internal sealed class WhatsAppScreenSource : IAssistantScreenSource
         {
             AnyOfPermissions = [Permissions.Settings.Read, Permissions.Settings.Manage],
             Module = ModuleKey,
-            HelpTopics = ["whatsapp.admin"],
+            HelpTopics = ["whatsapp.settings"],
         },
         new("business.whatsapp.load-phones", Access.Business, "/org/usuarios/cargar-telefonos")
         {
             Permissions = [Permissions.Users.Invite],
             Module = ModuleKey,
-            HelpTopics = ["whatsapp.contacts"],
+            HelpTopics = ["whatsapp.phones"],
         },
         new("platform.whatsapp.consultations", Access.Platform, "/plataforma/whatsapp")
         {

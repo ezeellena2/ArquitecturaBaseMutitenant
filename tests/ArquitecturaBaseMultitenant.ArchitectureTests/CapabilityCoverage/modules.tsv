@@ -1,3 +1,7 @@
+PUT api/platform/modules/{key}	todos	La oferta la cambia un operador desde el Catálogo de Plataforma con confirmación de identidad.
+POST api/platform/modules/requests/{id}/approve	todos	Aprobar requiere revisar la organización y confirmar la identidad en Pedidos de Plataforma.
+POST api/platform/modules/requests/{id}/reject	todos	Rechazar requiere revisar el motivo que recibe la organización y confirmar la identidad en Pedidos.
+PUT api/platform/tenants/{id}/features/{featureKey}	todos	La habilitación individual exige segundo factor y confirmación en la ficha de la organización.
 POST api/organization/modules/{key}/requests	mcp	El pedido compromete a la organización y lo confirma una persona (ADR 0069, D7).
 DELETE api/organization/modules/requests/{id}	mcp	Cancelar un pedido exige confirmación de la persona en la aplicación (ADR 0069, D7).
 PUT api/platform/modules/{key}	mcp	Una credencial nunca autoriza un cambio de la oferta de Plataforma.

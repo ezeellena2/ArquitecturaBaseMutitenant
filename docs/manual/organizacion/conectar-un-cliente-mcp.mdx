@@ -23,6 +23,14 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
 ## Conectalo
 
+Desde **Configuración → Integraciones**, tocá **Conectar por MCP**. También podés entrar desde la ficha de una credencial. Elegí el programa y tocá **Copiar** en **Configuración para pegar**. El ejemplo lleva la dirección del servidor y deja pendiente el secreto. Completalo únicamente en tu cliente.
+
+En **Qué hace**, elegí la credencial y buscá la herramienta que necesitás. El contador indica cuántas herramientas tiene habilitadas esa credencial del total disponible. Abrí una fila para consultar el ejemplo antes de probarlo en el cliente.
+
+<Frame caption="En este ejemplo, Agente de compras puede usar dos de las tres herramientas. El aviso recomienda separar las lecturas de respuestas de los cambios.">
+  <img src="/manual/organizacion/img/conectar-por-mcp.jpg" alt="Conectar por MCP con el ejemplo para Claude Code, el buscador de herramientas y la credencial elegida." />
+</Frame>
+
 <Tabs>
   <Tab title="Claude (app o navegador)">
     1. En Pro o Max, andá a **Customize → Connectors**, tocá **+ Add** y elegí **Add custom connector**. En Team y Enterprise lo agrega un Owner desde **Organization settings → Connectors**.
@@ -87,6 +95,17 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
     El encabezado va sin espacio después de los dos puntos y el valor completo en `env`: Claude Desktop en Windows no escapa los espacios de `args` al llamar a `npx`.
   </Tab>
+  <Tab title="Codex">
+    En la [configuración de MCP de Codex](https://developers.openai.com/codex/mcp/), agregá este bloque a tu archivo `config.toml` y reemplazá la dirección por la que te da la organización.
+
+    ```toml
+    [mcp_servers.mi-organizacion]
+    url = "https://ejemplo.org/mcp"
+    bearer_token_env_var = "MI_ORGANIZACION_MCP"
+    ```
+
+    Guardá tu secreto como valor de la variable de entorno `MI_ORGANIZACION_MCP` en el entorno donde corre Codex. Dejá solo el nombre de la variable en el archivo. Reiniciá Codex y comprobá que figure el servidor.
+  </Tab>
   <Tab title="Otro programa">
     El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesiones: no hace falta configurar nada más que la dirección y el encabezado.
 
@@ -112,6 +131,8 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
 ## Comprobá que anda
 
+Al crear o rotar una credencial, tocá **Probar la conexión** mientras el secreto esté a la vista. Vas a ver cuántas herramientas consultan y cuántas guardan cambios. Si ya cerraste esa pantalla, hacé una consulta desde tu cliente y tocá **Volver a mirar** en **Conectar por MCP** para revisar el último uso.
+
 <Steps>
   <Step title="Pedí la lista de herramientas">
     Preguntale: «¿Qué herramientas tenés de mi organización?». En Claude Code, además, `/mcp` muestra el servidor y sus herramientas. Tiene que nombrar las que permiten los roles de la integración.
@@ -125,6 +146,18 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 </Steps>
 
 ## Qué herramientas expone
+
+Para dar de baja un asistente de WhatsApp o descartar un tema pendiente de WhatsApp o Formularios, conviene enviar la versión que revisaste en el campo `version`. Si alguien modificó ese dato, la operación se detiene. Los clientes que omiten el campo pueden seguir haciendo esos pedidos.
+
+Si el cliente consulta los miembros sin indicar la empresa, el servidor usa la única empresa activa que la credencial pueda consultar. Si hay varias, devuelve `Capability.CompanyRequired` y una lista de opciones con nombre e identificador. El cliente puede repetir el pedido con el identificador elegido en `companyId`.
+
+Cuando el cliente lo admite, distingue las herramientas que solo leen de las que guardan y señala las que pueden eliminar datos. Si una integración puede leer respuestas de clientes y también guardar cambios, conviene usar dos credenciales separadas. Un texto escrito en un formulario podría confundir al programa que lo recibe.
+
+Incluso con permisos de solo lectura, el cliente puede enviar comentarios a quien administra la integración. Evitá incluir datos de clientes en esos mensajes. La lista cuenta **Enviar comentarios** entre las herramientas que guardan.
+
+Si administrás integraciones, podés consultar qué herramientas vería cada credencial. La vista previa usa sus roles y empresas, aunque vos tengas más permisos. No necesita el secreto y consultar la lista desde la administración deja **Último uso** como estaba.
+
+Podés pedirle que busque una guía por palabras o que liste los temas de ayuda disponibles. La integración solo recibe guías de la organización que correspondan a sus permisos y a los módulos habilitados. **Mi cuenta** y **Mis avisos** quedan en tu sesión personal.
 
 El cliente ve solo las herramientas que permiten los **roles de la integración**, en sus empresas y con los módulos prendidos en la organización. La lista se arma de nuevo en cada pedido y se vuelve a comprobar al usar cada herramienta: si le quitás un rol, la herramienta desaparece sin reconectar. Los cambios pasan por las mismas reglas que la web y quedan en la auditoría a nombre de la integración.
 
@@ -147,10 +180,26 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Listar formularios y ver uno | `org_forms_v1`, `org_form_v1` |
 | Listar carpetas, ver una y encontrar en cuál está un formulario | `org_form_folders_v1`, `org_form_folder_v1`, `org_form_folder_menu_v1` |
 | Listar catálogos, con sus carpetas | `org_form_catalogs_v1` |
+| Ver un catálogo y buscar sus opciones manuales | `org_form_catalog_v1` |
+| Consultar los límites de archivos y documentos | `org_form_settings_v1` |
+| Ver qué formularios faltan | `org_form_missing_topics_v1` |
+| Consultar el estado de los documentos sin descargar su contenido | `org_form_documents_v1` |
 | Ver envíos abiertos y retiro | `org_form_lifecycle_v1` |
 | Ver las planillas de respuestas y sus columnas | `org_form_records_overview_v1`, `org_form_record_columns_v1` |
 | Buscar respuestas y ver una | `org_form_record_search_v1`, `org_form_record_v1` |
 | Reportes de catálogos y de respuestas | `form_catalogs_v1`, `form_submissions_v1` |
+
+**WhatsApp**
+
+| Qué hace | Herramienta |
+|---|---|
+| Buscar asistentes y consultar uno | `org_whatsapp_assistants_v1` |
+| Consultar equipos y sus bandejas | `org_whatsapp_teams_v1` |
+| Consultar cómo se atienden los chats | `org_whatsapp_attention_v1` |
+| Ver qué temas quedaron sin respuesta | `org_whatsapp_unanswered_topics_v1` |
+| Consultar la configuración de WhatsApp | `org_whatsapp_settings_v1` |
+
+Antes de modificar un asistente de WhatsApp, consultá su ficha con `assistantId`. Para editarlo, usá la versión de `version`. Para darlo de baja, enviá el valor de `removalVersion` en el campo `version` del pedido. Pueden ser distintos si cambió lo que sabe el asistente.
 
 **Cambios**
 
@@ -186,7 +235,23 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 
 ## Para probar
 
-Creá una integración de prueba con un rol de solo lectura y conectala desde Claude Code. Pedí la lista de herramientas: tienen que aparecer solo lecturas. Sumale un rol que permita invitar y volvé a pedir la lista sin reconectar: aparece `users_invite_v1`. Rotá el secreto: el cliente tiene que dejar de conectar hasta que cargues el nuevo.
+Con una credencial de prueba, buscá un catálogo y usá su identificador para consultar las opciones. Volvé a leerlo después de un cambio y comprobá que el programa detecte el conflicto si intenta editarlo con la versión anterior.
+
+Con un tema de prueba, guardá la versión, agregá otra pregunta al tema y pedí descartarlo con la versión anterior. Comprobá que se informe el conflicto y que el tema siga pendiente.
+
+Con una credencial autorizada para consultar miembros de dos empresas, pedí `org_company_members_v1` con `page` en 1 y `pageSize` en 20, sin indicar la empresa. Comprobá que las opciones incluyan solo esas dos empresas. Repetí la consulta con el identificador de una de ellas y verificá el resultado.
+
+Con una credencial que pueda leer respuestas y guardar cambios, comprobá que aparezca la recomendación de separar credenciales. Quitale los permisos para hacer cambios y volvé a consultar. Debe quedar solo el aviso sobre los comentarios. Buscá una herramienta, abrí la fila y limpiá la búsqueda para recuperar la lista.
+
+Desde la ficha, abrí **Conectar por MCP** y comprobá que la credencial quede seleccionada. Abrí el Asistente de esa pantalla y preguntá cómo probar la conexión. Verificá que la guía explique las dos opciones sin pedirte el secreto.
+
+Compará una consulta de respuestas, la creación de una carpeta y su eliminación. Solo la primera se anuncia como lectura y solo la última como eliminación. Verificá que la configuración copiada para Codex incluya la dirección y el nombre de la variable, sin el secreto.
+
+Elegí una credencial de lectura. Compará las herramientas disponibles con las que lista el cliente conectado con esa misma credencial. Verificá que revisar la lista desde la administración no actualice **Último uso**.
+
+Con una credencial que solo pueda consultar auditoría, pedí los temas de ayuda. Deben aparecer Inicio y Auditoría. Pedí la guía de Mi cuenta por su nombre y comprobá que tampoco se pueda leer de esa forma.
+
+Creá una integración de prueba con un rol de solo lectura y conectala desde Claude Code. Pedí la lista de herramientas y comprobá que solo haya consultas y `submit_feedback_v1`. Sumale un rol que permita invitar y volvé a pedir la lista sin reconectar. Debe aparecer `users_invite_v1`. Rotá el secreto y comprobá que el cliente deje de conectar hasta que cargues el nuevo.
 
 Con un rol que tenga **Diseñar formularios**, pedile al agente: «Ordená en una carpeta Compras los formularios que no tienen carpeta». Tiene que leerlos, crear la carpeta y ponerlos adentro; el resultado se ve en el menú y en la auditoría, a nombre de la integración. Sacale ese rol y pedile que la borre: la herramienta ya no está.
 
