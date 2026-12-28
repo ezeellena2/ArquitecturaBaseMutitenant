@@ -33,6 +33,8 @@ public sealed class Etapa9ContractTests(ApiFactory factory)
         "post /api/platform/tenants/{id}/domains/{domain}/verify", "delete /api/platform/tenants/{id}/domains/{domain}",
         "post /api/platform/tenants/{id}/public-site/unpublish", "post /api/platform/tenants/{id}/public-site/allow-publish",
         "post /api/platform/legal-documents", "put /api/platform/settings",
+        "put /api/platform/modules/{key}", "post /api/platform/modules/requests/{id}/approve",
+        "post /api/platform/modules/requests/{id}/reject",
     ];
 
     private static readonly string[] RateLimitProfiles =

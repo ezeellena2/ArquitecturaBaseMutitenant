@@ -50,35 +50,35 @@ public sealed class PlatformModuleRequestTests
         Assert.Equal(tenantId, row.GetProperty("tenantId").GetGuid());
         Assert.Equal(member.UserId, row.GetProperty("requestedBy").GetProperty("id").GetGuid());
         var version = row.GetProperty("version").GetUInt32();
-        const string secret = "MOTIVO-INTERN0-PRIVADO";
+        const string internalReason = "Motivo interno de prueba reservado para el operador";
         var today = DateOnly.FromDateTime(host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
         var expiresOn = new DateOnly(today.Year + 1, 12, 31);
         var path = $"{Requests}/{id:D}/approve";
         using var yesterday = await PlatformJourney.PostAsync(manager, path,
-            new { version, reason = secret, expiresOn = today.AddDays(-2) }, Ct);
+            new { version, reason = internalReason, expiresOn = today.AddDays(-2) }, Ct);
         await ProblemAsync(yesterday, HttpStatusCode.BadRequest, ModuleRequestErrors.ExpiryInPastCode);
-        var body = new { version, reason = secret, expiresOn };
+        var body = new { version, reason = internalReason, expiresOn };
         var key = Guid.NewGuid().ToString("D");
         var accepted = await ApproveAsync(manager, path, body, key);
         Assert.Equal(accepted, await ApproveAsync(manager, path, body, key));
         using var stale = await PlatformJourney.PostAsync(manager, path, body, Ct);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var visible = await owner.GetStringAsync(Organization, Ct);
-        Assert.DoesNotContain(secret, visible);
+        Assert.DoesNotContain(internalReason, visible);
         Assert.Contains("Approved", visible);
 
         var again = await RequestAsync(owner);
         var next = await PendingAsync(manager, again);
         var previous = next.GetProperty("previous");
         Assert.Equal("Approved", previous.GetProperty("state").GetString());
-        Assert.Equal(secret, previous.GetProperty("reason").GetString());
+        Assert.Equal(internalReason, previous.GetProperty("reason").GetString());
         var current = next.GetProperty("version").GetUInt32();
         var follow = $"{Requests}/{again:D}";
         using var shorter = await PlatformJourney.PostAsync(manager, follow + "/approve",
-            new { version = current, reason = secret, expiresOn = today.AddDays(10) }, Ct);
+            new { version = current, reason = internalReason, expiresOn = today.AddDays(10) }, Ct);
         await ProblemAsync(shorter, HttpStatusCode.BadRequest, ModuleRequestErrors.ExpiryShortensCode);
         await OfferAsync(manager, false, offer);
-        using var stopped = await PlatformJourney.PostAsync(manager, follow + "/approve", new { version = current, reason = secret }, Ct);
+        using var stopped = await PlatformJourney.PostAsync(manager, follow + "/approve", new { version = current, reason = internalReason }, Ct);
         await ProblemAsync(stopped, HttpStatusCode.Conflict, ModuleRequestErrors.NotAllowedCode);
         var decision = await PendingAsync(manager, again);
         Assert.Equal("reject", Assert.Single(decision.GetProperty("can").EnumerateArray()).GetString());
@@ -89,7 +89,7 @@ public sealed class PlatformModuleRequestTests
         var item = Assert.Single(result!.RootElement.EnumerateArray());
         Assert.Equal("On", item.GetProperty("state").GetString());
         Assert.Equal(publicReason, item.GetProperty("request").GetProperty("publicReason").GetString());
-        Assert.DoesNotContain(secret, item.GetRawText());
+        Assert.DoesNotContain(internalReason, item.GetRawText());
         await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var grant = await db.TenantFeatures.AsNoTracking().SingleAsync(grant => grant.TenantId == tenantId && grant.FeatureKey == Key, Ct);
@@ -105,7 +105,7 @@ public sealed class PlatformModuleRequestTests
             && (entry.EntityId == id || entry.EntityId == again) && entry.ActorKind == AuditActorKind.PlatformOperator)
             .Select(entry => entry.Changes).ToArrayAsync(Ct);
         Assert.Equal(2, decisions.Length);
-        Assert.All(decisions, data => Assert.DoesNotContain(secret, data));
+        Assert.All(decisions, data => Assert.DoesNotContain(internalReason, data));
         Assert.Contains(decisions, data => data.Contains("publicReason", StringComparison.Ordinal));
     }
 
