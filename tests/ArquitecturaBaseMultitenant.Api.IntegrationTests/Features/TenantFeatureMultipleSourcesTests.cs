@@ -23,9 +23,9 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Features;
 
 /// <summary>
-/// Una fila por origen (ADR 0069), cargadas directo en la base porque nadie escribe todavía Approved ni Subscription: el
-/// módulo está prendido si alguna fila de esa organización está vigente, en <c>[FeatureGate]</c>, en <c>/api/me</c> y en
-/// la política de WhatsApp sin sesión; la pestaña de Plataforma y su <c>PUT</c> ven y editan solo la fila de Plataforma.
+/// Una fila por origen (ADR 0069). Cualquier vía vigente habilita el módulo en <c>[FeatureGate]</c>, en <c>/api/me</c>
+/// y en la política de WhatsApp sin sesión. La ficha distingue la fila de Plataforma de la aprobada y valida ambas
+/// versiones cuando al apagar o fijar una fecha también termina la aprobación.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class TenantFeatureMultipleSourcesTests
@@ -224,6 +224,39 @@ public sealed class TenantFeatureMultipleSourcesTests
         Assert.False((await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Approved)).Enabled);
         Assert.Empty(activation.Calls);
         Assert.Single(activation.Changes);
+    }
+
+    [Fact]
+    public async Task Disabling_an_approval_without_redis_revokes_the_next_request_on_the_other_copy()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var reader = isolated.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("FeatureManagement:test-business:EnabledFor:0:Name", "Tenant");
+            builder.ConfigureTestServices(services =>
+                services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog())));
+        });
+        using var writer = reader.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:cache", "127.0.0.1:1"));
+        using var client = reader.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(reader, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(reader, owner, "Nueva sede", Ct);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        await AddAsync(reader.Services, tenantId, "test-business", true, TenantFeatureSource.Approved, null);
+        using var manager = writer.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var op = await AccountJourney.RegisterAsync(writer, manager, Ct);
+        await PlatformOperators.GrantAsync(writer.Services, op.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+
+        // La réplica conserva sus entradas. La copia que escribe no puede invalidarlas por Redis.
+        var basePath = $"/api/platform/tenants/{tenantId:D}";
+        var tab = await FeatureDetailAsync(manager, basePath);
+        var approvedVersion = tab.GetProperty("approvedVersion").GetUInt32();
+        await AssertBusinessModuleAsync(client, true);
+        using var saved = await manager.PutAsJsonAsync(basePath + "/features/test-business",
+            new { enabled = false, source = "Manual", version = 0u, approvedVersion, reason = "Fin del acceso" }, Ct);
+        await SavedVersion.ReadAsync(saved, Ct);
+        await AssertBusinessModuleAsync(client, false);
     }
 
     private static async Task<JsonElement> FeatureDetailAsync(HttpClient manager, string basePath)

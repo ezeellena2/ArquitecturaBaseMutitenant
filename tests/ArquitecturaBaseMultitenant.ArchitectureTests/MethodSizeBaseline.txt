@@ -96,7 +96,6 @@ src/ArquitecturaBaseMultitenant.Application/Services/Invitations/LoginInvitation
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserActionSource.cs | OrganizationUserActionSource.ResolveAsync(AssistantActionDraft, CancellationToken) | - | 64
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserAdministratorGuard.cs | OrganizationUserAdministratorGuard.ProtectAsync(Member, UserStatus?, OrganizationUserAssignmentSnapshot, DesiredOrganizationUserAssignments?, bool, bool, CancellationToken) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserAssignmentWriter.cs | OrganizationUserAssignmentWriter.SetAsync(Guid, DesiredOrganizationUserAssignments, CancellationToken, OrganizationUserAssignmentSnapshot?, Member?) | - | 71
-src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformAuditCategories.cs | PlatformAuditCategories.Of(SecurityEventType) | 39 | -
 src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleActionSource.cs | RoleActionSource.IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 31 | -
 src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleActionSource.cs | RoleActionSource.ResolveAsync(AssistantActionDraft, CancellationToken) | 27 | 61
 src/ArquitecturaBaseMultitenant.Application/Validation/Platform/UpdatePlatformSettingsRequestValidator.cs | UpdatePlatformSettingsRequestValidator..ctor() | - | 61

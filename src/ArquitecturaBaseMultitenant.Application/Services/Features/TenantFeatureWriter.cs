@@ -59,12 +59,17 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
         audit.RecordFeatures(tenantId, reason, changes);
         // Si ninguna vía estaba vigente, solo la que acabamos de escribir puede activar el módulo.
         var activated = !wasEnabled && result.Value.IsEnabledAt(nowUtc);
+        await NotifyObserversAsync(tenantId, definition.Key, activated, ct);
+        return result;
+    }
+
+    private async Task NotifyObserversAsync(Guid tenantId, string key, bool activated, CancellationToken ct)
+    {
         foreach (var observer in activationObservers)
         {
-            await observer.OnModuleChangedAsync(tenantId, definition.Key, ct);
-            if (activated) await observer.OnModuleActivatedAsync(tenantId, definition.Key, ct);
+            await observer.OnModuleChangedAsync(tenantId, key, ct);
+            if (activated) await observer.OnModuleActivatedAsync(tenantId, key, ct);
         }
-        return result;
     }
 
     private Result<TenantFeature> Change(Guid tenantId, FeatureDefinition definition, TenantFeature? feature,

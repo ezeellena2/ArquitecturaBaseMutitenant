@@ -25,8 +25,11 @@ public sealed class PlatformModuleRequestTests
     private const string Key = "test-business";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Approval_and_rejection_check_dates_offers_versions_and_never_expose_the_operator_reason()
+    [Theory]
+    [InlineData("America/Argentina/Buenos_Aires", 3)]
+    [InlineData("Europe/Madrid", -1)]
+    public async Task Approval_and_rejection_check_dates_offers_versions_and_never_expose_the_operator_reason(
+        string zone, int januaryUtcOffset)
     {
         await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
@@ -34,7 +37,7 @@ public sealed class PlatformModuleRequestTests
             services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()))));
         using var owner = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var member = await AccountJourney.RegisterAsync(host, owner, Ct);
-        var tenantId = await OrganizationJourney.StageAsync(host, member, "Taller Córdoba", Ct);
+        var tenantId = await OrganizationJourney.StageAsync(host, member, "Taller Córdoba", Ct, zone);
         await AccountJourney.AuthorizeAsync(owner, "business", Ct, tenantId);
         using var manager = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var op = await AccountJourney.RegisterAsync(host, manager, Ct);
@@ -49,14 +52,15 @@ public sealed class PlatformModuleRequestTests
         var version = row.GetProperty("version").GetUInt32();
         const string secret = "MOTIVO-INTERN0-PRIVADO";
         var today = DateOnly.FromDateTime(host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
-        var expiresOn = today.AddDays(30);
+        var expiresOn = new DateOnly(today.Year + 1, 12, 31);
         var path = $"{Requests}/{id:D}/approve";
         using var yesterday = await PlatformJourney.PostAsync(manager, path,
             new { version, reason = secret, expiresOn = today.AddDays(-2) }, Ct);
         await ProblemAsync(yesterday, HttpStatusCode.BadRequest, ModuleRequestErrors.ExpiryInPastCode);
         var body = new { version, reason = secret, expiresOn };
-        using var accepted = await PlatformJourney.PostAsync(manager, path, body, Ct);
-        await SavedVersion.ReadAsync(accepted, Ct);
+        var key = Guid.NewGuid().ToString("D");
+        var accepted = await ApproveAsync(manager, path, body, key);
+        Assert.Equal(accepted, await ApproveAsync(manager, path, body, key));
         using var stale = await PlatformJourney.PostAsync(manager, path, body, Ct);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var visible = await owner.GetStringAsync(Organization, Ct);
@@ -91,6 +95,11 @@ public sealed class PlatformModuleRequestTests
         var grant = await db.TenantFeatures.AsNoTracking().SingleAsync(grant => grant.TenantId == tenantId && grant.FeatureKey == Key, Ct);
         Assert.Equal(TenantFeatureSource.Approved, grant.Source);
         Assert.Equal(expiresOn, grant.ExpiresOn);
+        var midnight = new DateTime(expiresOn.Year + 1, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(januaryUtcOffset);
+        Assert.Equal(midnight, grant.ExpiresAtUtc);
+        Assert.True(grant.IsEnabledAt(midnight.AddMinutes(-1)));
+        Assert.False(grant.IsEnabledAt(midnight));
+        Assert.False(grant.IsEnabledAt(midnight.AddMinutes(1)));
         using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
         var decisions = await db.Set<AuditEntry>().AsNoTracking().Where(entry => entry.EntityType == nameof(ModuleRequest)
             && (entry.EntityId == id || entry.EntityId == again) && entry.ActorKind == AuditActorKind.PlatformOperator)
@@ -150,6 +159,14 @@ public sealed class PlatformModuleRequestTests
         using var evidence = JsonDocument.Parse(closed.Changes);
         Assert.Equal(1, evidence.RootElement.GetProperty("modules.pendingRequests").GetProperty("before").GetInt32());
         Assert.False(await db.TenantFeatures.AnyAsync(row => row.TenantId == tenantId && row.FeatureKey == Key && row.Enabled, Ct));
+    }
+
+    private static async Task<uint> ApproveAsync(HttpClient manager, string path, object body, string key)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", key);
+        using var response = await manager.SendAsync(request, Ct);
+        return await SavedVersion.ReadAsync(response, Ct);
     }
 
     private static async Task<uint> OfferAsync(HttpClient manager, bool offered, uint version)
