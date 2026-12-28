@@ -181,8 +181,7 @@ internal static class PersistenceRegistration
         services.AddScoped<ILoginMethodReader, LoginMethodReader>();
         services.AddScoped<ILoginMethodMembershipReader, LoginMethodMembershipReader>();
         services.AddScoped<ILoginCodeRepository, LoginCodeRepository>();
-        services.AddScoped<INotificationReadRepository, NotificationReadRepository>();
-        services.AddScoped<INotificationReadReader, NotificationReadReader>();
+        AddNotificationPersistence(services);
         services.AddScoped<IAccountDeletionCancelTicketRepository, AccountDeletionCancelTicketRepository>();
         services.AddScoped<ILoginAuditRepository, LoginAuditRepository>();
         services.AddScoped<IIdentityRetentionRepository, IdentityRetentionRepository>();
@@ -214,6 +213,13 @@ internal static class PersistenceRegistration
             .AddCheck<PostgresHealthCheck>(PostgresHealthCheck.Name, failureStatus: HealthStatus.Unhealthy);
 
         return services;
+    }
+
+    private static void AddNotificationPersistence(IServiceCollection services)
+    {
+        services.AddScoped<INotificationReadRepository, NotificationReadRepository>();
+        services.AddScoped<IReadSavepoint, ReadSavepoint>();
+        services.AddScoped<INotificationReadReader, NotificationReadReader>();
     }
 
     // El tenant y el actor se fijan antes de que EF abra la conexión: TenantConnectionInterceptor escribe app.tenant_id

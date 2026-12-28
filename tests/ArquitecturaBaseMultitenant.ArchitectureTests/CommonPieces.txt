@@ -5,7 +5,7 @@
 # El área «comun» es optativa y solo dice «sí»: es lo que trae la pieza misma y no es de ningún área.
 
 # preguntar: consultarlo hablando con el Asistente o desde otro programa (MCP).
-preguntar | cuenta | sí | ProfileReadSource
+preguntar | cuenta | sí | ProfileReadSource, NoticeReadSource
 preguntar | organizacion | sí | OrganizationModuleReadSource
 preguntar | usuarios | sí | OrganizationUserReadSource, RoleReadSource
 preguntar | empresas | sí | CompanyReadSource
@@ -14,7 +14,7 @@ preguntar | personal | sí | Assistant/AssistantInteractionReadSource
 preguntar | plataforma | sí | PlatformOrganizationReadSource, PlatformAccountReadSource, PlatformRecoveryReadSource, PlatformSecurityReadSource, PlatformJobReadSource, OrganizationAuditReadSource, PlatformModuleReadSource
 preguntar | WhatsApp | pendiente | Saber qué equipos hay o qué preguntas quedaron sin respuesta: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B5 y L1
 preguntar | Assistant | sí | HelpArticleReadSource, AssistantUsageReadSource
-preguntar | Forms | sí | FormReadSource, FormRecordReadSource, FormFolderReadSource
+preguntar | Forms | sí | FormApprovalReadSource, FormReadSource, FormRecordReadSource, FormFolderReadSource
 preguntar | Integrations | no | Es el canal por el que otros preguntan: una credencial no debe ver a las demás
 
 # hacer: que la IA lo prepare y la persona lo confirme.

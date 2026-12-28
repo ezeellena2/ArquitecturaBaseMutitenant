@@ -12,10 +12,33 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Resuelve la bandeja y la espera más antigua según los roles vigentes de quien consulta.</summary>
 internal sealed class FormApprovalQueueService(IFormApprovalReader reader, IFormFolderReader folderReader, FormApprovalAccessGuard approvals,
     FormRecordRespondentResolver respondents, ICurrentUser currentUser, IRequestValidator validator, TimeProvider clock,
     ILogger<FormApprovalQueueService> logger) : IFormApprovalQueueService
 {
+    public Task<Result<FormApprovalSummary>> SummaryAsync(FormApprovalPageRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<FormApprovalSummary>(logger, clock, "SummarizeFormApprovals", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (await ViewerAsync(ct) is not { } viewer) return FormApprovalAccessGuard.Forbidden;
+
+            // El orden del Inicio es por antigüedad. Basta una consulta adicional para la primera tarea, sin recorrer formularios.
+            var page = await reader.ListHomePendingAsync(viewer, request, ct);
+            var first = page.Items.Count == 0 ? null : page.Items[0];
+            string? number = null;
+            if (request.Page == 1 && first is not null)
+            {
+                var tasks = await reader.ListAsync(first.DefinitionId, viewer, new FormApprovalPageRequest(), ct);
+                var task = tasks.Items.Count == 0 ? null : tasks.Items[0];
+                if (task is null || task.TaskId != first.FirstTaskId) return FormApprovalErrors.NotFound;
+                number = FormRecord.FormatDisplayNumber(task.Prefix, task.Number);
+            }
+            return new FormApprovalSummary([.. page.Items.Select(row => new PendingFormApprovalsResponse(
+                row.DefinitionId, row.Name, row.Count))], page.TotalCount, page.HasNext,
+                number, number is null ? null : first?.FirstRequestedAtUtc);
+        });
+
     public Task<Result<PagedResult<PendingFormApprovalsResponse>>> ListPendingAsync(FormApprovalPageRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<PagedResult<PendingFormApprovalsResponse>>(logger, clock, "ListPendingFormApprovals", async () =>
         {

@@ -625,4 +625,43 @@
   <data name="Module.forms.Name" xml:space="preserve"><value>Formularios</value></data>
   <data name="Module.forms.Description" xml:space="preserve"><value>Enviá formularios por WhatsApp, cargalos en la web y revisá respuestas.</value></data>
   <data name="Module.forms.WhenOff" xml:space="preserve"><value>Nadie puede cargar ni ver respuestas. Lo cargado queda guardado.</value></data>
+  <data name="Notice.Source.formApprovals" xml:space="preserve"><value>las aprobaciones</value></data>
+  <data name="Notice.formApprovals" xml:space="preserve"><value>{count} por aprobar en {formName}</value></data>
+  <data name="Notice.Source.formPublicationFailed" xml:space="preserve"><value>las publicaciones</value></data>
+  <data name="Notice.formPublicationFailed" xml:space="preserve"><value>No se pudo publicar {formName} (v{versionNumber})</value></data>
+  <data name="Notice.Source.documentsToReview" xml:space="preserve"><value>los documentos</value></data>
+  <data name="Notice.documentsToReview" xml:space="preserve"><value>Documentos por revisar — {count}</value></data>
+  <data name="Notice.Source.ruleNoticeFailed" xml:space="preserve"><value>los avisos de reglas</value></data>
+  <data name="Notice.ruleNoticeFailed" xml:space="preserve"><value>Falló un aviso de la respuesta {displayNumber}</value></data>
+  <data name="Notice.documentsSuggestion" xml:space="preserve"><value>Documentos parecidos — {count}</value></data>
+  <data name="Report.form_submissions@2.Name" xml:space="preserve"><value>Respuestas de formularios</value></data>
+  <data name="Report.form_submissions@2.Column.form" xml:space="preserve"><value>Formulario</value></data>
+  <data name="Report.form_submissions@2.Column.received" xml:space="preserve"><value>Recepción</value></data>
+  <data name="Report.form_submissions@2.Column.company" xml:space="preserve"><value>Empresa</value></data>
+  <data name="Report.form_submissions@2.Column.respondent" xml:space="preserve"><value>Respondió</value></data>
+  <data name="Report.form_submissions@2.Column.isCustomer" xml:space="preserve"><value>Es cliente</value></data>
+  <data name="Report.form_submissions@2.Column.channel" xml:space="preserve"><value>Canal</value></data>
+  <data name="Report.form_submissions@2.Column.count" xml:space="preserve"><value>Respuestas</value></data>
+  <data name="Report.form_submissions@2.Column.respondents" xml:space="preserve"><value>Personas distintas</value></data>
+  <data name="Report.form_submissions@2.Column.items" xml:space="preserve"><value>Ítems</value></data>
+  <data name="Report.form_submissions@2.Currency" xml:space="preserve"><value>Moneda</value></data>
+  <data name="Report.form_submissions@2.Metric.Sum" xml:space="preserve"><value>Total</value></data>
+  <data name="Report.form_submissions@2.Metric.Avg" xml:space="preserve"><value>Promedio</value></data>
+  <data name="Report.form_submissions@2.Metric.Min" xml:space="preserve"><value>Mínimo</value></data>
+  <data name="Report.form_submissions@2.Metric.Max" xml:space="preserve"><value>Máximo</value></data>
+  <data name="Report.form_submissions@2.DynamicFields" xml:space="preserve"><value>Filtrá por un formulario con form eq y consultá org_form_record_columns para usar sus claves de campo. Las opciones se filtran con in, los textos con contains y los números o fechas con rangos. Usá sum, avg, min o max antes de la clave de un número, por ejemplo sum:field:ID. Para montos, agrupá o filtrá por currency:field:ID. Las subcolumnas con varias opciones se usan como dimensiones.</value></data>
+  <data name="Read.org_form_record_search@2.Description" xml:space="preserve"><value>Busca respuestas por estado (filters.state), fecha, canal, empresa o condiciones. El Asistente omite textos, opciones y detalles de filas.</value></data>
+  <data name="Read.org_form_record_search@2.Subject" xml:space="preserve"><value>respuestas del formulario</value></data>
+  <data name="Read.org_form_record_search@2.Example" xml:space="preserve"><value>¿Cuántas respuestas llegaron hoy por WhatsApp?</value></data>
+  <data name="Read.org_form_record@2.Description" xml:space="preserve"><value>Consulta el estado y los datos de una respuesta sellada. El Asistente omite textos, opciones y detalles de filas.</value></data>
+  <data name="Read.org_form_record@2.Subject" xml:space="preserve"><value>la respuesta</value></data>
+  <data name="Read.org_form_record@2.Example" xml:space="preserve"><value>Mostrame el detalle de la respuesta PED-00012</value></data>
+  <data name="Report.form_submissions@2.Example" xml:space="preserve"><value>¿Cuántas respuestas siguen por aprobar, por formulario?</value></data>
+  <data name="Report.form_submissions@2.Column.state" xml:space="preserve"><value>Estado</value></data>
+  <data name="Read.my_approvals@1.Description" xml:space="preserve"><value>Lista lo que te corresponde aprobar por formulario, con la solicitud más antigua en la primera página.</value></data>
+  <data name="Read.my_approvals@1.Example" xml:space="preserve"><value>¿Qué me falta aprobar?</value></data>
+  <data name="Read.my_approvals@1.Subject" xml:space="preserve"><value>tus aprobaciones</value></data>
+  <data name="Read.my_submissions@1.Description" xml:space="preserve"><value>Muestra el número, la fecha y el estado de tus respuestas en todos tus formularios.</value></data>
+  <data name="Read.my_submissions@1.Example" xml:space="preserve"><value>¿Cuáles de mis respuestas siguen esperando aprobación?</value></data>
+  <data name="Read.my_submissions@1.Subject" xml:space="preserve"><value>tus respuestas</value></data>
 </root>

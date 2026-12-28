@@ -52,4 +52,6 @@
   <data name="Module.integrations.Name" xml:space="preserve"><value>Integraciones</value></data>
   <data name="Module.integrations.Description" xml:space="preserve"><value>Conectá otros sistemas con tus datos, con los permisos que definas.</value></data>
   <data name="Module.integrations.WhenOff" xml:space="preserve"><value>Los sistemas conectados no pueden entrar. Las credenciales quedan guardadas.</value></data>
+  <data name="Notice.Source.integrationCredentialExpiring" xml:space="preserve"><value>las credenciales</value></data>
+  <data name="Notice.integrationCredentialExpiring" xml:space="preserve"><value>La credencial {name} está por vencer</value></data>
 </root>

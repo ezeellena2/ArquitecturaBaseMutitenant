@@ -109,7 +109,7 @@
   <data name="Read.org_invitations@1.Description" xml:space="preserve"><value>Lists pending or expired organization invitations with the invited email and expiration date.</value></data>
   <data name="Read.org_invitations@1.Subject" xml:space="preserve"><value>invitations</value></data>
   <data name="Read.org_invitations@1.Example" xml:space="preserve"><value>Which invitations have expired?</value></data>
-  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Reads the organization's pending items that the caller is allowed to see.</value></data>
+  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Administrative tasks. For your own approvals use my_approvals. On MCP use form_submissions_v2 by state.</value></data>
   <data name="Read.org_pending@1.Subject" xml:space="preserve"><value>pending items</value></data>
   <data name="Read.org_pending@1.Example" xml:space="preserve"><value>What pending items need attention today?</value></data>
   <data name="Read.org_roles@1.Description" xml:space="preserve"><value>Lists organization or company roles with their permissions, or fetches a single role by roleId.</value></data>
@@ -208,4 +208,17 @@
   <data name="Read.platform_queues@1.Description" xml:space="preserve"><value>Listeners and messages by queue.</value></data>
   <data name="Read.platform_queues@1.Subject" xml:space="preserve"><value>queues</value></data>
   <data name="Read.platform_queues@1.Example" xml:space="preserve"><value>Are any queues unattended?</value></data>
+  <data name="Notice.Unavailable" xml:space="preserve"><value>part of your notices</value></data>
+  <data name="Notice.Generic" xml:space="preserve"><value>You have a notice</value></data>
+  <data name="Read.my_notices@1.Description" xml:space="preserve"><value>Read your current bell without marking notices as read. Mention missing sources before the summary.</value></data>
+  <data name="Read.my_notices@1.Subject" xml:space="preserve"><value>your notices</value></data>
+  <data name="Read.my_notices@1.Example" xml:space="preserve"><value>What notices do I have?</value></data>
+  <data name="Notice.Source.personalLoginMethod" xml:space="preserve"><value>sign-in methods</value></data>
+  <data name="Notice.personalLoginMethod" xml:space="preserve"><value>Add another personal sign-in method to keep access if you leave the company</value></data>
+  <data name="Notice.Source.organizationPending" xml:space="preserve"><value>organizations</value></data>
+  <data name="Notice.organizationPending" xml:space="preserve"><value>{name} is awaiting approval</value></data>
+  <data name="Notice.Source.recoveryRequested" xml:space="preserve"><value>account recoveries</value></data>
+  <data name="Notice.recoveryRequested" xml:space="preserve"><value>There is an account recovery request</value></data>
+  <data name="Notice.Source.moduleRequested" xml:space="preserve"><value>module requests</value></data>
+  <data name="Notice.moduleRequested" xml:space="preserve"><value>{organization} requested {module}</value></data>
 </root>

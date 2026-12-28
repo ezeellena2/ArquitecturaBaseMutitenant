@@ -70,7 +70,13 @@ internal sealed partial class FormSubmissionDatasetSource(
     };
 
     private ResolvedReport? _resolved;
-    public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } = [Submissions];
+    internal static readonly ReportDatasetDefinition WithState = Submissions with
+    {
+        Version = 2,
+        Dimensions = [.. Submissions.Dimensions, ReportDimension.Choice("state", ReportDimensionType.Enum)],
+    };
+
+    public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } = [Submissions, WithState];
     public override string DatasetId => Submissions.Id;
 
     protected override IReadOnlyDictionary<string, LambdaExpression> Fields =>
@@ -82,6 +88,7 @@ internal sealed partial class FormSubmissionDatasetSource(
             [ReceivedKey] = Field(row => row.Record.SubmittedAtUtc),
             [IsCustomerKey] = Field(row => row.Record.RespondentKind == FormRespondentKind.Contact),
             [ChannelKey] = Field(row => row.Record.Channel),
+            ["state"] = Field(row => row.Record.State),
         };
 
     protected override IQueryable<Row> Query() => RowsOf(TenantRecords());
@@ -125,6 +132,7 @@ internal sealed partial class FormSubmissionDatasetSource(
             records = FormRecordQueryFilters.Filter(context, tenantId, chosen.Value);
         }
 
+        if (plan.Dataset.Version == 2) records = records.Where(record => record.SupersededAtUtc == null);
         var filtered = ApplyPlanFilters(plan, records, tenantId, byKey, applied);
         if (filtered.IsFailure) return filtered.Error;
         records = filtered.Value;

@@ -27,6 +27,14 @@ public sealed partial class FormRecordsTests
         using var mcp = FormsTestData.Client(factory);
         var secret = await IssueSearchIntegrationAsync(data.World);
 
+        var state = new { filters = new { state = new[] { "Received" } } };
+        var old = await SearchMcpResultAsync(mcp, secret, data.World.FormId, state);
+        Assert.True(old.GetProperty("isError").GetBoolean());
+        var current = McpSearchPage(await SearchMcpResultAsync(mcp, secret, data.World.FormId, state,
+            "org_form_record_search_v2"));
+        Assert.NotEmpty(current.GetProperty("items").EnumerateArray());
+        Assert.All(current.GetProperty("items").EnumerateArray(), item => Assert.True(item.TryGetProperty("state", out _)));
+
         var quantity = new { fieldId = data.Quantity, @operator = "gte", values = new[] { "10" } };
         var text = new { fieldId = data.ItemText, @operator = "contains", values = new[] { "motor" } };
         await AssertMcpSearchMatchesSheetAsync(mcp, secret, data.World, new
@@ -152,13 +160,13 @@ public sealed partial class FormRecordsTests
         Assert.Equal(sheet.GetProperty("totalCount").GetInt32(), mcpPage.GetProperty("totalCount").GetInt32());
     }
 
-    private static async Task<JsonElement> SearchMcpResultAsync(HttpClient mcp, string secret, Guid formId, object filters)
+    private static async Task<JsonElement> SearchMcpResultAsync(HttpClient mcp, string secret, Guid formId, object filters, string tool = RecordSearchTool)
     {
         var arguments = JsonSerializer.SerializeToElement(filters).EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
         arguments["formId"] = JsonSerializer.SerializeToElement(formId);
         arguments["page"] = JsonSerializer.SerializeToElement(1);
         arguments["pageSize"] = JsonSerializer.SerializeToElement(10);
-        var reply = await CallFormMcpAsync(mcp, secret, "tools/call", new { name = RecordSearchTool, arguments });
+        var reply = await CallFormMcpAsync(mcp, secret, "tools/call", new { name = tool, arguments });
         return reply.GetProperty("result");
     }
 

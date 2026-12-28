@@ -86,8 +86,7 @@ public static class FormsModule
         services.AddScoped<IFormTemplateSuggestionReader, FormTemplateSuggestionReader>();
         services.AddScoped<IFormTemplateUsageRepository, FormTemplateUsageRepository>();
         services.AddScoped<IFormRecordActionReader, FormRecordActionReader>();
-        services.AddScoped<FormRecordReader>();
-        services.AddScoped<IFormRecordReader>(provider => provider.GetRequiredService<FormRecordReader>());
+        AddRecordReaders(services);
         services.AddScoped<IFormDocumentReader, FormDocumentReader>();
         services.AddScoped<IFormDocumentActionReader, FormDocumentActionReader>();
         services.AddScoped<IFormRecordCardFileReader>(provider => provider.GetRequiredService<FormRecordReader>());
@@ -101,6 +100,13 @@ public static class FormsModule
             provider.GetRequiredService<ITenantContext>(), provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<FormsOptions>>(), provider.GetRequiredService<ILogger<FormWorkLeaseStore>>()));
         return services;
+    }
+
+    private static void AddRecordReaders(IServiceCollection services)
+    {
+        services.AddScoped<FormRecordReader>();
+        services.AddScoped<IFormOwnSubmissionReader, FormOwnSubmissionReader>();
+        services.AddScoped<IFormRecordReader>(provider => provider.GetRequiredService<FormRecordReader>());
     }
 
     /// <summary>Los oyentes de las colas de Formularios, el corredor de las publicaciones y sus rescates.</summary>

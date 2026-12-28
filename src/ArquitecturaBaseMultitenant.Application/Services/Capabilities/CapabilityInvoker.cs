@@ -217,6 +217,29 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
             _ => false,
         };
 
+    /// <summary>Una consulta sin versión elige por canal antes de autorizar. Una denegación nunca recupera una versión anterior.</summary>
+    internal IReadOnlyList<T> LatestForChannel<T>(IEnumerable<T> entries, Func<T, ReadCapability> describe)
+    {
+        var selected = new List<T>();
+        foreach (var group in entries.GroupBy(entry => describe(entry).Key, StringComparer.Ordinal))
+        {
+            var versions = group.ToDictionary(entry => describe(entry).Version);
+            // Las capacidades únicas conservan el catálogo completo para la revalidación de conversaciones anteriores.
+            if (versions.Count == 1) selected.Add(group.First());
+            else
+            {
+                foreach (var candidate in versions.OrderByDescending(pair => pair.Key))
+                {
+                    var read = describe(candidate.Value);
+                    if (!read.Exposure.Allows(caller.Channel, read.Access ?? caller.Access)) continue;
+                    selected.Add(candidate.Value);
+                    break;
+                }
+            }
+        }
+        return selected;
+    }
+
     private bool Matches(ReadCapability capability) =>
         capability.Requires?.Invoke() != false
         && (capability.Access is null || capability.Access == caller.Access)

@@ -18,6 +18,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 /// </summary>
 internal sealed class RecoveryRequestedNotificationSource(IAccountRecoveryReader recoveries) : INotificationSource
 {
+    public string Area => "recoveryRequested";
+
     public const string Kind = "recoveryRequested";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context,
@@ -25,6 +27,7 @@ internal sealed class RecoveryRequestedNotificationSource(IAccountRecoveryReader
     {
         ArgumentNullException.ThrowIfNull(context);
         if (context.Access != Access.Platform || !context.Can(PlatformPermissions.Recoveries.Manage)) return [];
+        context.ConfirmAccess();
         var page = await recoveries.ListAsync(new ListPlatformRecoveriesRequest
         {
             Status = AccountRecoveryStatus.Pending,

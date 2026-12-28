@@ -8,11 +8,17 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Muestra los temas de WhatsApp que quedaron sin respuesta del Asistente.</summary>
 internal sealed class WhatsAppUnansweredNotificationSource(IWhatsAppUnansweredTopicRepository topics,
     IFeatureService features) : INotificationSource
 {
+    public string Area => "assistantUnanswered";
+    public System.Resources.ResourceManager Texts => WhatsAppTexts.ResourceManager;
+
     public const string Kind = "assistantUnanswered";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken ct)
@@ -20,6 +26,7 @@ internal sealed class WhatsAppUnansweredNotificationSource(IWhatsAppUnansweredTo
         if (context.Access != Access.Business || !context.Can(Permissions.WhatsApp.Manage) ||
             !await features.IsEnabledAsync(WhatsAppFeature.Key, ct) || !await features.IsEnabledAsync("assistant", ct)) return [];
 
+        context.ConfirmAccess();
         var page = await topics.ListAsync(new ConversationTopicListRequest { PageSize = 1 }, ct);
         if (page.Items.Count == 0) return [];
         var latest = page.Items[0];

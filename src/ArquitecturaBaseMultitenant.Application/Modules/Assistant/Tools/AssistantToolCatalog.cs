@@ -9,11 +9,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 /// </summary>
 internal sealed class AssistantToolCatalog(IEnumerable<IReadCapabilitySource> sources, CapabilityInvoker invoker)
 {
-    private readonly IReadOnlyList<AssistantCapabilityTool> _tools =
+    private readonly IReadOnlyList<AssistantCapabilityTool> _versions =
         [.. sources.SelectMany(source => source.Capabilities.Select(capability => new AssistantCapabilityTool(capability, source, invoker)))];
+    private IReadOnlyList<AssistantCapabilityTool> Current => invoker.LatestForChannel(_versions, tool => tool.Capability);
+
     /// <summary>Todas, sin filtrar por quien pregunta: para ejecutar una por su clave, que igual autoriza.</summary>
-    internal IReadOnlyList<AssistantCapabilityTool> All => _tools;
-    internal AssistantCapabilityTool? Find(string key) => _tools.SingleOrDefault(tool => tool.Key == key);
+    internal IReadOnlyList<AssistantCapabilityTool> All => Current;
+    internal AssistantCapabilityTool? Find(string key) => Current.SingleOrDefault(tool => tool.Key == key);
     internal Task<IReadOnlyList<AssistantCapabilityTool>> ListAsync(CancellationToken ct) =>
-        invoker.ListAvailableAsync(_tools, tool => tool.Capability, ct);
+        invoker.ListAvailableAsync(Current, tool => tool.Capability, ct);
 }

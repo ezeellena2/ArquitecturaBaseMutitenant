@@ -52,4 +52,6 @@
   <data name="Module.integrations.Name" xml:space="preserve"><value>Integrations</value></data>
   <data name="Module.integrations.Description" xml:space="preserve"><value>Connect other systems to your data with the permissions you choose.</value></data>
   <data name="Module.integrations.WhenOff" xml:space="preserve"><value>Connected systems can’t access your data. Credentials stay saved.</value></data>
+  <data name="Notice.Source.integrationCredentialExpiring" xml:space="preserve"><value>credentials</value></data>
+  <data name="Notice.integrationCredentialExpiring" xml:space="preserve"><value>Credential {name} will expire soon</value></data>
 </root>

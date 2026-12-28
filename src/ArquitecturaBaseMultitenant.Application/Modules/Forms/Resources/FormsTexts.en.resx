@@ -625,4 +625,43 @@
   <data name="Module.forms.Name" xml:space="preserve"><value>Forms</value></data>
   <data name="Module.forms.Description" xml:space="preserve"><value>Send forms via WhatsApp, fill them out online and review responses.</value></data>
   <data name="Module.forms.WhenOff" xml:space="preserve"><value>Nobody can submit or view responses. Existing responses stay saved.</value></data>
+  <data name="Notice.Source.formApprovals" xml:space="preserve"><value>approvals</value></data>
+  <data name="Notice.formApprovals" xml:space="preserve"><value>Pending approval in {formName} — {count}</value></data>
+  <data name="Notice.Source.formPublicationFailed" xml:space="preserve"><value>publications</value></data>
+  <data name="Notice.formPublicationFailed" xml:space="preserve"><value>Could not publish {formName} (v{versionNumber})</value></data>
+  <data name="Notice.Source.documentsToReview" xml:space="preserve"><value>documents</value></data>
+  <data name="Notice.documentsToReview" xml:space="preserve"><value>Documents to review — {count}</value></data>
+  <data name="Notice.Source.ruleNoticeFailed" xml:space="preserve"><value>rule notices</value></data>
+  <data name="Notice.ruleNoticeFailed" xml:space="preserve"><value>A notice failed for submission {displayNumber}</value></data>
+  <data name="Notice.documentsSuggestion" xml:space="preserve"><value>Similar documents — {count}</value></data>
+  <data name="Report.form_submissions@2.Name" xml:space="preserve"><value>Form responses</value></data>
+  <data name="Report.form_submissions@2.Column.form" xml:space="preserve"><value>Form</value></data>
+  <data name="Report.form_submissions@2.Column.received" xml:space="preserve"><value>Received</value></data>
+  <data name="Report.form_submissions@2.Column.company" xml:space="preserve"><value>Company</value></data>
+  <data name="Report.form_submissions@2.Column.respondent" xml:space="preserve"><value>Respondent</value></data>
+  <data name="Report.form_submissions@2.Column.isCustomer" xml:space="preserve"><value>Is a customer</value></data>
+  <data name="Report.form_submissions@2.Column.channel" xml:space="preserve"><value>Channel</value></data>
+  <data name="Report.form_submissions@2.Column.count" xml:space="preserve"><value>Responses</value></data>
+  <data name="Report.form_submissions@2.Column.respondents" xml:space="preserve"><value>Distinct respondents</value></data>
+  <data name="Report.form_submissions@2.Column.items" xml:space="preserve"><value>Items</value></data>
+  <data name="Report.form_submissions@2.Currency" xml:space="preserve"><value>Currency</value></data>
+  <data name="Report.form_submissions@2.Metric.Sum" xml:space="preserve"><value>Total</value></data>
+  <data name="Report.form_submissions@2.Metric.Avg" xml:space="preserve"><value>Average</value></data>
+  <data name="Report.form_submissions@2.Metric.Min" xml:space="preserve"><value>Minimum</value></data>
+  <data name="Report.form_submissions@2.Metric.Max" xml:space="preserve"><value>Maximum</value></data>
+  <data name="Report.form_submissions@2.DynamicFields" xml:space="preserve"><value>Filter to one form with form eq and use org_form_record_columns to find its field keys. Filter choices with in, text with contains and numbers or dates with ranges. Prefix a numeric field key with sum, avg, min or max, such as sum:field:ID. Group or filter by currency:field:ID for money. Subcolumns with several options are dimensions.</value></data>
+  <data name="Read.org_form_record_search@2.Description" xml:space="preserve"><value>Search by state (filters.state), date, channel, company or conditions. The Assistant omits text, choices and row details.</value></data>
+  <data name="Read.org_form_record_search@2.Subject" xml:space="preserve"><value>form responses</value></data>
+  <data name="Read.org_form_record_search@2.Example" xml:space="preserve"><value>How many responses arrived today via WhatsApp?</value></data>
+  <data name="Read.org_form_record@2.Description" xml:space="preserve"><value>Read the status and data of a sealed submission. The Assistant omits text, choices and row details.</value></data>
+  <data name="Read.org_form_record@2.Subject" xml:space="preserve"><value>the response</value></data>
+  <data name="Read.org_form_record@2.Example" xml:space="preserve"><value>Show me the details of response ORD-00012</value></data>
+  <data name="Report.form_submissions@2.Example" xml:space="preserve"><value>How many submissions are awaiting approval by form?</value></data>
+  <data name="Report.form_submissions@2.Column.state" xml:space="preserve"><value>State</value></data>
+  <data name="Read.my_approvals@1.Description" xml:space="preserve"><value>List your pending approvals by form with the oldest request on the first page.</value></data>
+  <data name="Read.my_approvals@1.Example" xml:space="preserve"><value>What is awaiting my approval?</value></data>
+  <data name="Read.my_approvals@1.Subject" xml:space="preserve"><value>your approvals</value></data>
+  <data name="Read.my_submissions@1.Description" xml:space="preserve"><value>Show the number, date and state of your own submissions across forms.</value></data>
+  <data name="Read.my_submissions@1.Example" xml:space="preserve"><value>Which of my submissions are still awaiting approval?</value></data>
+  <data name="Read.my_submissions@1.Subject" xml:space="preserve"><value>your submissions</value></data>
 </root>

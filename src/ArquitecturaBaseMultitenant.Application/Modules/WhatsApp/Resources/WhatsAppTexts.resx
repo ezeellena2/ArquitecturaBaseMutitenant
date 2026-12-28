@@ -1065,4 +1065,6 @@
   <data name="Module.whatsapp.Name" xml:space="preserve"><value>WhatsApp</value></data>
   <data name="Module.whatsapp.Description" xml:space="preserve"><value>Atendé a tus clientes y a tu equipo con chats, contactos y difusiones.</value></data>
   <data name="Module.whatsapp.WhenOff" xml:space="preserve"><value>Los chats quedan guardados. Lo que te escriban mientras tanto no entra.</value></data>
+  <data name="Notice.Source.assistantUnanswered" xml:space="preserve"><value>las preguntas sin respuesta</value></data>
+  <data name="Notice.assistantUnanswered" xml:space="preserve"><value>Preguntas sin respuesta — {count}</value></data>
 </root>

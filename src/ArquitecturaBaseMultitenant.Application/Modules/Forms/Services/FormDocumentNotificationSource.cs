@@ -7,11 +7,17 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Indica en la campana qué documentos de formularios necesitan revisión.</summary>
 internal sealed class FormDocumentNotificationSource(IFormDocumentReader reader, IFeatureService features,
     FormSettingsResolver settings, TimeProvider clock) : INotificationSource
 {
+    public string Area => "documentsToReview";
+    public System.Resources.ResourceManager Texts => FormsTexts.ResourceManager;
+
     private const string ReviewKind = "documentsToReview";
     private const string SuggestKind = "documentsSuggestion";
 
@@ -19,6 +25,7 @@ internal sealed class FormDocumentNotificationSource(IFormDocumentReader reader,
     {
         if (context.Access != Access.Business || !context.Can(Permissions.Forms.RecordsRead)
             || !await features.IsEnabledAsync("forms", ct)) return [];
+        context.ConfirmAccess();
         var limits = await settings.EffectiveDocumentLimitsAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
         var defaults = FormDocumentLimits.Defaults;

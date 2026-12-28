@@ -51,7 +51,8 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// <summary>La lista precargada del turno; null si quien pregunta no puede usar ningún dataset.</summary>
     internal async Task<AssistantReportToolData?> ListAsync(CultureInfo culture, CancellationToken ct)
     {
-        var available = await invoker.ListAvailableAsync(policy.All, definition => definition.ToCapability(), ct);
+        var current = invoker.LatestForChannel(policy.All, definition => definition.ToCapability());
+        var available = await invoker.ListAvailableAsync(current, definition => definition.ToCapability(), ct);
         var datasets = available.Select(definition => Describe(definition, culture)).ToList();
         return datasets.Count == 0 ? null : new AssistantReportToolData { Datasets = datasets };
     }

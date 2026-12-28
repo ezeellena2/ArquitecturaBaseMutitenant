@@ -22,6 +22,8 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     internal const string Get = "org_form_record";
 
     private static readonly CapabilityParameter FormId = new("formId", "uuid", true);
+    internal static string[] VisibleStates => [.. Enum.GetNames<FormRecordState>().Where(name => name != nameof(FormRecordState.Superseded))];
+
     private static readonly CapabilityParameter RecordFilters = CapabilityParameter.WithFields("filters",
     [
         new("search", "string") { TextLimit = PagedRequest.MaxSearchLength },
@@ -57,6 +59,14 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
             ["POST api/organization/forms/{id}/records/search"], "business.forms.records"),
         Define(Get, [FormId, new("recordId", "uuid", true)],
             ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail"),
+        Define(Search, [FormId, CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
+            new("submittedFromUtc", "utc"), new("submittedToUtc", "utc"), CapabilityParameter.WithFields("filters",
+                [.. RecordFilters.Fields!, CapabilityParameter.Array("state", new("item", "string", Values: VisibleStates), VisibleStates.Length)]),
+            new("sort", "string", Values: [.. SearchFormRecordsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field })]),
+            new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")],
+            ["POST api/organization/forms/{id}/records/search"], "business.forms.records", 2),
+        Define(Get, [FormId, new("recordId", "uuid", true)],
+            ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail", 2),
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
@@ -67,8 +77,8 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         {
             Overview => await ExecuteOverviewAsync(arguments, ct),
             Columns => await ExecuteColumnsAsync(arguments, ct),
-            Search => await ExecuteSearchAsync(arguments, ct),
-            Get => await ExecuteGetAsync(arguments, ct),
+            Search => await ExecuteSearchAsync(capability.Version, arguments, ct),
+            Get => await ExecuteGetAsync(capability.Version, arguments, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not a form record capability."),
         };
     }
@@ -101,10 +111,21 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         }, []));
     }
 
-    private async Task<Result<CapabilityData>> ExecuteSearchAsync(CapabilityArguments arguments, CancellationToken ct)
+    private async Task<Result<CapabilityData>> ExecuteSearchAsync(int version, CapabilityArguments arguments, CancellationToken ct)
     {
-        var page = await records.SearchAsync(arguments.Id(FormId.Name)!.Value, SearchOf(arguments), ct);
-        return page.IsFailure ? page.Error : CapabilityValue.Of(page.Value.Map(row => new
+        var page = await records.SearchAsync(arguments.Id(FormId.Name)!.Value, SearchOf(version, arguments), ct);
+        return page.IsFailure ? page.Error : CapabilityValue.Of(page.Value.Map(row => version == 2 ? (object)new
+        {
+            row.Id,
+            row.DisplayNumber,
+            State = row.State?.ToString(),
+            row.VersionNumber,
+            row.SubmittedAtUtc,
+            row.Channel,
+            row.Respondent,
+            row.Companies,
+            Values = Values(row.Values),
+        } : new
         {
             row.Id,
             row.DisplayNumber,
@@ -116,7 +137,16 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
             Values = Values(row.Values),
         }), new(new
         {
-            Items = page.Value.Items.Take(CapabilityLimits.PageRows).Select(row => new
+            Items = page.Value.Items.Take(CapabilityLimits.PageRows).Select(row => version == 2 ? (object)new
+            {
+                row.Id,
+                row.DisplayNumber,
+                State = row.State?.ToString(),
+                row.VersionNumber,
+                row.SubmittedAtUtc,
+                row.Channel,
+                Values = AssistantValues(row.Values),
+            } : new
             {
                 row.Id,
                 row.DisplayNumber,
@@ -131,13 +161,31 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         }, Subjects(page.Value.Items.Select(row => row.Respondent))));
     }
 
-    private async Task<Result<CapabilityData>> ExecuteGetAsync(CapabilityArguments arguments, CancellationToken ct)
+    private async Task<Result<CapabilityData>> ExecuteGetAsync(int version, CapabilityArguments arguments, CancellationToken ct)
     {
         var record = await records.GetRecordAsync(arguments.Id(FormId.Name)!.Value, arguments.Id("recordId")!.Value, ct);
-        return record.IsFailure ? record.Error : Project(record.Value);
+        return record.IsFailure ? record.Error : Project(record.Value, version);
     }
 
-    private static Result<CapabilityData> Project(FormRecordDetailResponse row) => CapabilityValue.Of(new
+    private static Result<CapabilityData> Project(FormRecordDetailResponse row, int version) => CapabilityValue.Of(version == 2 ? (object)new
+    {
+        row.Id,
+        row.DisplayNumber,
+        State = row.State?.ToString(),
+        row.VersionNumber,
+        row.SubmittedAtUtc,
+        row.Channel,
+        row.Respondent,
+        row.Companies,
+        row.FormName,
+        row.Questions,
+        row.Titles,
+        Values = Values(row.Values),
+        row.SentBy,
+        row.EnteredBy,
+        row.ConversationId,
+        row.ConversationInbox,
+    } : new
     {
         row.Id,
         row.DisplayNumber,
@@ -154,7 +202,19 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         row.EnteredBy,
         row.ConversationId,
         row.ConversationInbox,
-    }, new(new
+    }, new(version == 2 ? (object)new
+    {
+        row.Id,
+        row.DisplayNumber,
+        State = row.State?.ToString(),
+        row.VersionNumber,
+        row.SubmittedAtUtc,
+        row.Channel,
+        row.FormName,
+        row.Questions,
+        Values = AssistantValues(row.Values),
+        Partial = false,
+    } : new
     {
         row.Id,
         row.DisplayNumber,
@@ -197,7 +257,7 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         _ => JsonSerializer.SerializeToElement(value, JsonSerializerOptions.Web),
     };
 
-    private static SearchFormRecordsRequest SearchOf(CapabilityArguments arguments)
+    private static SearchFormRecordsRequest SearchOf(int version, CapabilityArguments arguments)
     {
         var filters = arguments.Nested("filters");
         var received = filters?.Nested("received");
@@ -218,6 +278,7 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
                     received.Instant("fromUtc"), received.Instant("toUtc")) : LegacyReceived(fromUtc, toUtc),
                 filters?.Items<FormRecordConditionInput?>("conditions", value => ConditionOf(new CapabilityArguments(value))))
             {
+                State = version == 2 ? filters?.Items("state", value => Enum.Parse<FormRecordState>(value.GetString()!)) : null,
                 Channel = filters?.Items("channel", value => value.GetString()!),
             },
         };
@@ -233,8 +294,8 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         new(value.Id("fieldId"), value.Text("operator"), value.Items("values", item => item.GetString()!));
 
     private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters,
-        IReadOnlyList<string> routes, string screen) =>
-        new(key, 1, Access.Business, [Permissions.Forms.RecordsRead], "forms", parameters)
+        IReadOnlyList<string> routes, string screen, int version = 1) =>
+        new(key, version, Access.Business, [Permissions.Forms.RecordsRead], "forms", parameters)
         {
             Exposure = CapabilityExposure.Organization,
             Routes = routes,

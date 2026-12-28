@@ -587,7 +587,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormTemplateUsageRepository.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormActionRetryService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormActivationService.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormApprovalQueueService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormApprovalService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormAutoLoadRowService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Services/IFormAutoLoadService.cs
@@ -669,10 +668,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormActionRet
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormActivationService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalAccessGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalNoticeIssuer.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalPendingItems.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalQueueService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalService.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormApprovalsNotificationSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormAuthoringBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormAuthoringGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormAutoLoadGuard.cs
@@ -699,7 +695,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentD
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentFileUseContributor.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentLifecycleService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentNoticeIssuer.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentNotificationSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentOfferService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentOfferSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentQueryService.cs
@@ -771,7 +766,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordWor
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordWorkflowService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRecordWriter.Correction.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleAccessGuard.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleNoticeNotificationSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleOptionsBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleProposalPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleProposalService.cs
@@ -851,7 +845,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Models/Integrat
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialActivityService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialAuditWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialExpiryLiveNoticeGuard.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialExpiryNotificationSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialIssuer.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialScopeGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationFeedbackRetentionService.cs
@@ -1000,7 +993,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSt
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppStructuredRecordActionChannel.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSuggestionService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSuggestionWriter.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppUnansweredNotificationSource.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppUnansweredTopicService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppWebhookService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppWebhookWriter.cs
@@ -1337,7 +1329,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRecordWorkflowReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormRuleNoticeReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormSettingsReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormSubmissionDatasetSource.Names.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormTemplateLibraryReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormTemplateReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormTemplateSuggestionReader.cs

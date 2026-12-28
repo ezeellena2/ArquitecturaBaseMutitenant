@@ -120,9 +120,21 @@ Lista invitaciones, con `users.read`. Indica `status` como `Pending` o `Expired`
 
 Llamada `{"name":"org_invitations_v1","arguments":{"status":"Pending","page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
 
+### `org_form_record_search_v2`
+
+Con `formrecords.read`, conserva los filtros de la versión 1 y agrega `filters.state`. Admite `Received`, `PendingApproval`, `Approved`, `Rejected` y `Voided`. Cada fila incluye el estado de la planilla.
+
+Llamada `{"name":"org_form_record_search_v2","arguments":{"formId":"00000000-0000-0000-0000-000000000001","page":1,"pageSize":10,"filters":{"state":["PendingApproval"]}}}`. Respuesta `{"value":{"items":[{"displayNumber":"PED-000001","state":"PendingApproval"}],"totalCount":1}}`.
+
+### `org_form_record_v2`
+
+Consulta el mismo detalle autorizado de la versión 1 con `formrecords.read` e incluye su estado.
+
+Llamada `{"name":"org_form_record_v2","arguments":{"formId":"00000000-0000-0000-0000-000000000001","recordId":"00000000-0000-0000-0000-000000000002"}}`. Respuesta `{"value":{"displayNumber":"PED-000001","state":"Approved","questions":[],"values":{}}}`.
+
 ### `org_pending_v1`
 
-Muestra los pendientes cuyo manejo permiten los roles y el alcance de la credencial. Se llama sin argumentos. Cada área comprueba sus permisos.
+Muestra los pendientes cuyo manejo permiten los roles y el alcance de la credencial. Se llama sin argumentos. Cada área comprueba sus permisos. La credencial no tiene una cola personal de aprobaciones. Para contar las pendientes de la organización usá `form_submissions_v2` por estado.
 
 Llamada `{"name":"org_pending_v1","arguments":{}}`. Respuesta `{"value":[]}`.
 
@@ -235,6 +247,12 @@ Llamada `{"name":"org_form_record_v1","arguments":{"formId":"00000000-0000-0000-
 Ejecuta `form_catalogs@1` con Formularios habilitado y `formcatalogs.read`. Las métricas `count` y `options` cuentan catálogos y opciones.
 
 Llamada `{"name":"form_catalogs_v1","arguments":{"metrics":[{"key":"count"},{"key":"options"}]}}`. Respuesta `{"columns":[{"key":"count"},{"key":"options"}],"rows":[[1,2]],"totalRows":1,"truncated":false}`.
+
+### `form_submissions_v2`
+
+Con `formrecords.read`, suma el estado y excluye revisiones sustituidas. Las consultas que indican la versión 1 conservan sus dimensiones. Las lecturas personales `my_notices`, `my_approvals` y `my_submissions` quedan fuera de MCP externo.
+
+Llamada `{"name":"form_submissions_v2","arguments":{"metrics":[{"key":"count"}],"groupBy":[{"dimension":"state"}]}}`. Respuesta `{"columns":[{"key":"state"},{"key":"count"}],"rows":[["Approved","2"]],"totalRows":1,"truncated":false}`.
 
 ### `form_submissions_v1`
 

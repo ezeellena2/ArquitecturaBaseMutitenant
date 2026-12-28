@@ -252735,9 +252735,15 @@
           },
           "read": {
             "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
           }
         },
-        "description": "Un aviso. `Id` es estable y sale de la fuente: si el aviso cambia («3 por aprobar» pasa a 4), cambia de id y vuelve a\ncontar. `Kind` es una clave abierta que suma cada área; el front arma el texto con `Kind` y `Params`, en el\nidioma de quien mira. `Link` es la ruta del front donde se resuelve. La fuente lo entrega sin leer; el servicio marca\n`Read`."
+        "description": "Un aviso. `Id` es estable y sale de la fuente: si el aviso cambia («3 por aprobar» pasa a 4), cambia de id y vuelve a\ncontar. `Kind` es una clave abierta que suma cada área; el front anterior arma el texto con `Kind` y `Params`, en el\nidioma de quien mira. `Link` es la ruta del front donde se resuelve. La fuente lo entrega sin leer; el servicio marca\n`Read`."
       },
       "NotificationListResponse": {
         "required": [
@@ -252756,6 +252762,13 @@
           "unread": {
             "type": "integer",
             "format": "int32"
+          },
+          "missing": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "description": "La campana de quien mira, en los tres accesos: hasta 50 avisos, del más nuevo al más viejo. Los avisos se arman al leer,\ndesde las fuentes de cada área; solo se guarda cuáles abrió cada persona. `Unread` es el número de la campana:\ncuántos de `Items` están sin leer."
