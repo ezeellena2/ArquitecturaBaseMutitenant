@@ -195,7 +195,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 **Carpetas** (de la revisión de la E26)
 
-- **Si alguien le cambia el nombre a una carpeta, el menú se actualiza solo pero las etiquetas de «Cargar», «Pendientes» y «Catálogos», no.** Se corrigen al volver a la ventana. El tema `forms` no refresca esas listas. `F/src/shared/api/liveNotices.ts`.
 - **En «Más», la primera vez, las carpetas aparecen tarde y corren «Mi cuenta» y «Cerrar sesión».** No se guarda el lugar mientras se leen. `MorePage.tsx`, `FormsFolderMoreSection.tsx`.
 - **Si borrás un catálogo con el panel de su carpeta abierto, editar la carpeta avisa que cambió, y la cambiaste vos.** Borrar un catálogo no manda aviso ni refresca las carpetas. Hoy solo se puede en desarrollo. `CatalogDeletionDialog.tsx`, `FormCatalogDeletionService.cs`.
 - **Una plantilla estándar se queda con tu carpeta del mismo nombre, y ya no la podés mover ni borrar.** Falta avisarlo antes en el diálogo y devolver su id en la propuesta. Hoy ninguna plantilla la usa: va con ARCA. `FormTemplateFolderWriter.cs`.
