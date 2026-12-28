@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { git } from '../comun/git.mjs';
+import { controlar } from '../reglas/cambio.mjs';
+import { detectar } from './detectores/premisas.mjs';
+import { plantilla, piezas, cierre, catalogo, cobertura, evaluar } from './preguntas.mjs';
+import { generar, ejecutar } from './premisas.mjs';
+
+const ruta = 'docs/plans/ejemplo/plan.md';
+const leer = archivo => readFile(new URL('../../../' + archivo, import.meta.url), 'utf8');
+const formato = await leer(plantilla);
+const lista = catalogo(formato);
+const tarea = 'T1 · Comprobar el aislamiento';
+const fila = '| Sí | ' + tarea + ' | Reader.cs | El ajeno recibe 404 |';
+const negativa = '| No | Solo lectura | — | — |';
+const posterior = '| Después | KAN-23 · Avisar al dueño | — | — |';
+const crear = (texto = '', opciones = {}) => generar(texto, lista, {ruta, titulo:'Ejemplo', ...opciones});
+const filas = crear().split('\n').filter(l => l.startsWith('| ') && l.includes(' |  |  |'));
+const completo = crear().replaceAll('|  |  |  |  |  |', negativa + '  |');
+const control = (texto, cerrar = false) => evaluar(texto, lista, cerrar);
+
+test('la plantilla reparte cada ficha, pieza vigente y regla de cierre una sola vez como fuente', async () => {
+  const reglas = await readdir(new URL('../../../docs/rules/', import.meta.url));
+  const comun = await leer(piezas), guia = await leer(cierre);
+  assert.deepEqual(cobertura(lista, reglas, comun, guia), []);
+  assert.match(cobertura(lista, [...reglas,'nueva.md'], comun, guia).join(), /nueva/);
+  assert.match(cobertura(lista, reglas, comun.replace('`preguntar`','`nueva`'), guia).join(), /nueva/);
+  assert.match(cobertura(lista, reglas, comun, guia.replace('**Pruebas**','**Nueva**')).join(), /Nueva/);
+  assert.throws(()=>catalogo('sin preguntas'));
+  assert.equal(lista.length, 10);
+  assert.ok(lista.every(p=>p.preguntas.length));
+  assert.ok(JSON.parse(await leer('scripts/arneses/alinear-etapas/arnes.json')).detectores.includes('premisas'));
+});
+
+test('diez pasos, resumen visible, rojo obligatorio, amarillo optativo y completo verde', () => {
+  const borrador = crear();
+  assert.equal(filas.length, lista.flatMap(p=>p.preguntas).length);
+  assert.match(borrador, /🔴 \d+.*🟡 \d+/);
+  assert.equal(control(borrador).errores.length, lista.flatMap(p=>p.preguntas).filter(p=>!p.opcional).length);
+  assert.deepEqual(control(completo), {errores:[], avisos:[]});
+  const quitar = marca => completo.split('\n').filter(l=>!l.includes(marca)).join('\n');
+  assert.ok(control(quitar('Qué puede fallar')).errores.length);
+  assert.equal(control(quitar('Reportes')).errores.length,0);
+  assert.equal(control(quitar('Reportes')).avisos.length,1);
+  assert.ok(control(quitar('## 4.')).errores.length);
+  assert.ok(control(completo.replace('## 5.', '## 3.')).errores.length);
+  assert.ok(control('~~~md\n'+completo+'\n~~~').errores.length);
+});
+
+test('sí crea una tarea identificable sin inventar la respuesta, «no» requiere motivo y después exige tarea', () => {
+  for (const mala of [fila.replace(tarea,''), fila.replace('Reader.cs','—'), fila.replace('El ajeno recibe 404','pendiente'),
+    negativa.replace('Solo lectura','—'), posterior.replace('KAN-23 · Avisar al dueño',''), '| Quizás | Algo | — | — |']) {
+    assert.ok(control(completo.replace(negativa,mala)).errores.length, mala);
+  }
+  const texto = completo.replace(negativa, fila.replace('T1 · ',''));
+  const actualizado = crear(texto);
+  assert.match(actualizado,/T\d+ · Comprobar el aislamiento/);
+  assert.equal(control(actualizado).errores.length,0);
+  assert.equal(crear(actualizado),actualizado);
+  assert.ok(control(completo.replace(negativa,fila).replace(negativa,fila)).errores.length);
+});
+
+test('importa solo el área pedida, preserva respuestas, secciones, saltos y preguntas nuevas', () => {
+  const registro = 'preguntar | usuarios | sí | Reader\nayuda | usuarios | pendiente | Artículo KAN-22\narchivos | usuarios | no | Sin adjuntos\nayuda | otra | sí | Ajeno';
+  const opciones = {area:'usuarios', registro};
+  const antes = '# Uno\r\n**Estado:** en curso\r\n\r\n## Tareas\r\nHistorial\r\n';
+  const texto = crear(antes, opciones);
+  assert.match(texto,/Preguntar.*Reader/);
+  assert.match(texto,/Ayuda.*Después.*KAN-22/);
+  assert.match(texto,/Archivos.*No.*Sin adjuntos/);
+  assert.doesNotMatch(texto,/Ajeno|(?<!\r)\n/);
+  assert.ok(texto.includes('## Tareas\r\nHistorial'));
+  const editado = texto.replace('Sin adjuntos','Otro motivo');
+  assert.equal(crear(editado,opciones),editado);
+  assert.throws(()=>crear('',{area:'inventada',registro}));
+  const mas = structuredClone(lista);
+  mas[0].preguntas.push({...mas[0].preguntas[0],titulo:'Nueva'});
+  assert.match(evaluar(completo,mas).errores[0].real,/Nueva/);
+  const ampliado = generar(completo,mas,{ruta});
+  assert.ok(ampliado.includes('Nueva') && ampliado.includes('Solo lectura'));
+  for(const estado of ['cerrado','insumo']) assert.throws(()=>crear(antes.replace('en curso',estado)));
+});
+
+test('el cierre exige evidencia del sí, revisar el no y conservar la referencia diferida', () => {
+  const abierto = completo.replace(negativa,fila).replace(negativa,posterior);
+  assert.equal(control(abierto).errores.length,0);
+  assert.equal(control(abierto,true).errores.length,filas.length);
+  const cerrado = abierto.replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |')
+    .replace(fila+'  |',fila+' Hecho · src/Reader.cs · AjenoTest devolvió 404 |')
+    .replace(posterior+'  |',posterior+' Derivado · KAN-23 |');
+  assert.equal(control(cerrado,true).errores.length,0);
+  for(const [bien,mal] of [['AjenoTest devolvió 404','pendiente'], ['src/Reader.cs','—'], ['Derivado · KAN-23','Derivado · otro'], ['Revisado · sigue sin escritura','OK']])
+    assert.equal(control(cerrado.replace(bien,mal),true).errores.length,1);
+});
+
+test('alinear-etapas separa alertas, omite cerrados y no habilita trabajos por su cuenta', async () => {
+  const datos = {[plantilla]:formato, [ruta]:completo.replace(negativa,'| No | — | — | — |'),
+    'docs/plans/otro/plan.md':'**Estado:** cerrado','docs/plans/otro/spec.md':'## Pendiente'};
+  const avisos = [];
+  const ctx = {archivos:{archivos:Object.keys(datos)}, leer:async r=>datos[r], crear:h=>h, avisar:a=>avisos.push(a)};
+  const fallos = await detectar(ctx);
+  assert.equal(fallos.length,1);
+  assert.equal(fallos[0].archivo,ruta);
+  datos[ruta]=completo.split('\n').filter(l=>!l.includes('Reportes')).join('\n');
+  assert.deepEqual(await detectar(ctx),[]);
+  assert.match(avisos.join(),/Reportes/);
+  datos[ruta]='# Anterior\n**Estado:** en curso';
+  assert.deepEqual(await detectar(ctx),[]);
+  assert.equal(avisos.filter(a=>a.includes('--actualizar')).length,1);
+});
+
+test('el comando limita la escritura al plan y el hook y el PR leen índice y commit, nunca cambios sueltos', async t=>{
+  const raiz = await mkdtemp(join(tmpdir(),'premisas-'));
+  t.after(()=>rm(raiz,{recursive:true,force:true}));
+  const guardar = async (archivo,texto)=>{
+    await mkdir(dirname(join(raiz,archivo)),{recursive:true});
+    await writeFile(join(raiz,archivo),texto);
+  };
+  const confirmar = async ()=>git(raiz,['-c','user.name=Prueba','-c','user.email=prueba@example.invalid','-c','commit.gpgsign=false','commit','-qm','Plan']);
+  await git(raiz,['init','-q']);
+  await guardar(plantilla,formato);
+  await guardar('docs/plans/otro/plan.md','# Existente\n**Estado:** en curso');
+  await git(raiz,['add','.']);
+  await confirmar();
+  await assert.rejects(ejecutar(raiz,['../afuera/plan.md']));
+  await assert.rejects(ejecutar(raiz,['docs/plans/test/spec.md']));
+  assert.equal(await ejecutar(raiz,[ruta,'--crear','Ejemplo'],()=>{}),2);
+  await git(raiz,['add',ruta]);
+  await guardar(ruta,completo);
+  const rojos = async revisiones=>(await controlar(raiz,revisiones)).filter(h=>!h.aviso && /Premisas/.test(h.real));
+  assert.ok((await rojos()).length);
+  await confirmar();
+  assert.ok((await rojos(['HEAD^','HEAD'])).length);
+  await git(raiz,['add',ruta]);
+  assert.deepEqual(await rojos(),[]);
+  await confirmar();
+  await guardar(ruta,completo.replace('pendiente','cerrado'));
+  await git(raiz,['add',ruta]);
+  assert.ok((await rojos()).length);
+  assert.equal(await ejecutar(raiz,[ruta,'--cierre'],()=>{}),2);
+  const cerrado = completo.replace('pendiente','cerrado').replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |');
+  const evidencia = cerrado.replace(negativa+' Revisado · sigue sin escritura |',fila+' Hecho · src/Reader.cs · AjenoTest devolvió 404 |');
+  await guardar(ruta,evidencia);
+  await git(raiz,['add',ruta]);
+  assert.ok((await rojos()).some(h=>h.real.includes('src/Reader.cs')));
+  await guardar('src/Reader.cs','// referencia del ejemplo');
+  await git(raiz,['add','src/Reader.cs']);
+  assert.deepEqual(await rojos(),[]);
+  await guardar(ruta,cerrado);
+  await git(raiz,['add',ruta]);
+  assert.deepEqual(await rojos(),[]);
+  await guardar(ruta,completo.replace('pendiente','insumo'));
+  await git(raiz,['add',ruta]);
+  assert.ok((await rojos()).length);
+  await git(raiz,['rm','-q','-f',ruta]);
+  assert.ok((await rojos()).length);
+  await guardar('docs/plans/nuevo/spec.md','# Algo\n**Estado:** pendiente');
+  await git(raiz,['add','docs/plans/nuevo']);
+  assert.ok((await rojos()).some(h=>h.archivo.endsWith('/spec.md')));
+});
+
+test('el arranque local indica el comando y el cierre desde el índice y las dos skills', async ()=>{
+  assert.match(await leer('CLAUDE.md'),/@AGENTS\.md/);
+  for(const ruta of ['AGENTS.md','.agents/skills/nuevo-desarrollo/SKILL.md','.agents/skills/plan-etapa/SKILL.md']) {
+    const guia = await leer(ruta);
+    assert.match(guia,/premisas\.mjs/);
+    assert.match(guia,/--cierre/);
+  }
+});
