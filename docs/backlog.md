@@ -166,7 +166,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 - **«Enviada» no dice si quedó por aprobar o por resolver.** La respuesta del envío no trae el estado (O23). `FormEntryResponses.cs`, `EntrySent.tsx`.
 - **Si se corta la conexión al guardar una corrección y la repetís cambiada, dice que fue otra persona.** El servidor no dice quién la reemplazó. `RecordCorrection.tsx`.
-- **En el celular, al volver de «Por aprobar» aparecés en la primera página.** `ApprovalQueue.tsx`.
 - **Si un número no entra, el error no dice en qué pregunta está.** `FormDocumentReviewService.Prepare`, la salida por `InvalidFieldIds`.
 - **Después de guardar reglas sin permiso, en el celular el motivo queda arriba, fuera de vista.** Editor de reglas.
 - **Un número del tablero puede no cerrar con otro si entran respuestas mientras lo mirás.** Lee en varias consultas: va una transacción de solo lectura `RepeatableRead`. `ListDashboardAsync`, `ListDashboardBreakdownAsync`.
