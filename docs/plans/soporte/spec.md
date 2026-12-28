@@ -133,6 +133,8 @@ Cada uno con su par `M-`, en es y en, con carga, vacío, error, sin permiso y m�
 
 ## Contrato ✓
 
+**Aceptación S1/S2 del 28/12/2026.** AB-406 era el borrador de Soporte. Probar que el error sugerido, adjunto y contexto no se hereden al cambiar de cuenta, acceso, organización o empresa en el mismo navegador, incluso con Atrás o una respuesta tardía. Simular páginas de Jira cortas con total mayor, desplazamiento repetido, salto, error intermedio y comentario interno entre dos públicos. No reemplazar historial ni avanzar marca hasta validar continuidad y completitud. Reintento idempotente sin retirar comentarios previos por una página parcial.
+
 Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-las-entregas-siguientes).
 
 **De la organización:** `/api/organization/helpdesk`, con `[Access(Access.Business)]` y `[FeatureGate("helpdesk")]`. Todo con `no-store`. Lo mío y lo de todos van en dos rutas, como en Formularios: cada una lleva su permiso y de ahí lo toma la IA.

@@ -14,6 +14,8 @@ Preparación documental y pruebas aisladas cuando se autoricen. Cada prueba tien
 
 ## Contrato
 
+**Aceptación T23 · 28/12/2026.** En la comparación existente usar el mismo juego de datos que KAN-477. Incluir el retiro de SQL MCP Server de origen y exigir aislamiento aun con una consulta sintácticamente válida.
+
 Aplicar el [contrato transversal de identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md) en la tarea «Base de identidad».
 
 Aplicar [un motor de preguntas, varios canales](../../plan-maestro.md#un-motor-de-preguntas-varios-canales). Ver la tarea Mapa de contexto y el alcance específico de la spec. Se conserva la funcionalidad del área con el panel cerrado o el módulo apagado.

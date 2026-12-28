@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · nada programado. Arranca con la [tanda 0](../../../plan-de-desarrollo.md#seis-desarrollos-en-tandas) completa y el aviso del coordinador.
 
-**Quién:** lo programa Antigravity, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md).
+**Responsable:** equipo de IA. Revisión independiente según la [condición de cierre](../../../../guides/condicion-de-cierre.md).
 
 **Spec:** [principal](spec.md) · [cómo declara un área lo suyo](spec-parte-declaracion.md) · [canales](spec-parte-canales.md) · [ícono](spec-parte-icono.md) · [catálogo y MCP](spec-parte-catalogo.md) · [WhatsApp](spec-parte-whatsapp.md) · [hacer con un botón](spec-parte-acciones.md) · [operadores](spec-parte-operadores.md) · [casos](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
@@ -14,12 +14,13 @@ Seis entregas. Cada una deja algo que se puede usar y entra sola, con su PR del 
 |---|---|---|
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
-| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | E1a |
+| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y cierre de las entregas del 28/12 |
+| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | Motor y KAN-876/877 integrados |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a; su parte de WhatsApp, E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | un operador consulta por WhatsApp o desde su propio Claude | E2 |
 
-E1b, E2, E3 en la app y los reportes de E4 pueden ir a la vez. **Un solo dueño** en cada momento para el catálogo y `McpToolEndpoint` (E1b) y para la entrada de WhatsApp (E2, después E3 y E5). Cada entrega tiene **una migración,** menos E1b: se regeneran en el orden en que entran.
+Un dueño por vez para catálogo, `McpToolEndpoint` y entrada de WhatsApp. Regenerar migraciones en orden. E1b no requiere migración.
 
 ### K0 · Al arrancar
 
@@ -57,6 +58,10 @@ Las rutas de `Application`, `Api`, `Infrastructure` y `Domain` son de `src/Arqui
 | B4 · El control | `McpWriteCoverage.tsv` se reparte en `CapabilityCoverage/<área>.tsv`. `CapabilityCoverageTests` suma los `GET` y las rutas de Plataforma, con la lista de partida que solo baja. La batería de preguntas en `TestFeatures/ChannelQuestions/<área>` por Asistente y MCP | las mismas pruebas, con una infracción de cada tipo; la función inventada, también personal: `tools/list` no la muestra y `tools/call` la rechaza | A2 |
 | B5 · Que MCP pueda completar lo que guarda | Las [nueve lecturas](spec-parte-catalogo.md#lo-que-le-falta-a-mcp-para-guardar), en las `ReadSource` de Formularios y en una nueva de WhatsApp, con el servicio de su pantalla. `McpActionArguments` acepta `version` optativa en las acciones de clase `Other` con destino. `McpCapabilityCatalog` suma `readOnlyHint` y `destructiveHint`, y marca los campos con texto de terceros | por cada acción que edita o quita: MCP lista, toma `id` y `version` y guarda, sin otro dato; una versión vieja no guarda, y sin versión las tres `Other` siguen como hoy; `CapabilityDeclarationTests` cruza `Target` con `Routes` | A1, A2 |
 
+### Motor
+
+**Autorizado el 28/12 a las 16:22.** Tras E1b, medir con H5, responder con fuentes permitidas y ofrecer menú. Pase solo a pedido o por configuración. Reusar 876/877. Incorporar aquí el contraste de Auditoría. [Contrato, dibujo pendiente y pruebas](spec-parte-casos.md#motor-de-respuestas).
+
 ### E2
 
 | Tarea | Qué se hace y dónde | Prueba | Depende |
@@ -77,6 +82,9 @@ Las rutas de `Application`, `Api`, `Infrastructure` y `Domain` son de `src/Arqui
 | H3 · Las que faltan | Escritor para las tres de `formpersondata` y para `formdocuments.reopen`, sin MCP. `FormPersonDataActionSource` pasa a `IAssistantActionPreparationSource`, con `org_person_data@1`. Las dos nuevas de Usuarios, `users.invitation.resend@1` y `users.status.edit@1`, con su escritor | el mismo pedido por la ruta y por el escritor deja el mismo registro y la misma auditoría; `CapabilityCoverageTests` | H1, H2 |
 | H4 · El botón en WhatsApp (R) | tarjeta con dos botones o enlace; `WhatsAppInboundService` sella y encola `SaveWhatsAppAssistantAction`, que declara el módulo WhatsApp, con su ruta; el consumidor usa `attempts`, `ActionSaveInvoker` y `applied`. Pasados diez minutos no guarda | `WhatsAppActionButtonTests`: cada fila de la [tabla](spec-parte-whatsapp.md#confirmar-con-el-botón), la app y el teléfono a la vez, y que el resultado y el error también dejan el texto fijo | H3, W5 |
 | H5 · La calificación | un caso por tipo y acción en `TestFeatures/AssistantQualification/`, un comando que corre una tanda, corta al llegar al tope y escribe `qualified-actions.json` | con el modelo simulado, completo. **Con el real, hasta el [tope autorizado](spec-parte-acciones.md#cuánto-cuesta)** | H1 |
+
+[Medición por paso y examen H5](spec-parte-casos.md#medición-por-paso-y-examen-h5).
+
 
 ### E4
 
@@ -154,15 +162,14 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 
 ## Cómo arrancar cada parte
 
-**Vale para todas las partes:** «Trabajás en la base común de IA. Leé `AGENTS.md`, la spec, la parte de tu entrega y «Reglas que cruzan las tareas», en `docs/plans/inteligencia-artificial/etapas/ia-base-comun/`. Tocá solo los archivos de tus tareas. Cada una termina con su prueba dirigida y el build. Sin WhatsApp, correo ni IA reales. Los avisos que pide cada parte son al coordinador.»
+**En cada entrega**, leer AGENTS, spec y reglas transversales. Respetar asignaciones. Prueba dirigida, build y aviso al coordinador. Sin proveedores reales.
 
-- **E1a, back:** «Hacé A1, A3 y A4 en ese orden; A2 y A5, después de A1. A1 cambia todas las fuentes: avisale al coordinador al empezar y al terminar, porque las demás áreas esperan eso.»
-- **E1a, front:** «Hacé F1, F2 y F3 desde el contrato generado. Ninguna página se edita para el ícono: si te hace falta, algo está mal declarado en el back.»
-- **E1b:** «Hacé B1 a B5 y después F4 y F5. Mientras dure, nadie más toca el catálogo ni `McpToolEndpoint`.»
-- **E2:** «Hacé W1 a W5 y F6; W6, con E1b adentro. La respuesta vive en la conversación de la persona: si te encontrás escondiendo un texto en el chat, pará. Queda apagado por configuración y por organización.»
-- **E3:** «Hacé H1, H2 y F7; después H3 y, con E2 adentro, H4. H5 deja todo listo y no llama al modelo real.»
-- **E4:** «Hacé P1 y, con H1 adentro, P2 y F8. Ninguna acción guarda desde el chat.»
-- **E5:** «Hacé O1, O2, O3 y F9. Solo consultas, y ninguna que nombre personas.»
+- **E1a**. A1, A3 y A4 en orden. A2 y A5 tras A1. Avisar inicio y fin de A1. F1–F3 desde contrato generado, sin editar páginas para el ícono.
+- **E1b**. B1–B5, luego F4 y F5. Reservar catálogo y `McpToolEndpoint`.
+- **E2**. Tras motor y 876/877, W1–W6 y F6. Respuesta en conversación personal, sin ocultar mensajes. Apagado global y por organización.
+- **E3**. H1, H2, F7, luego H3. H4 espera E2. H5 sin proveedor real.
+- **E4**. P1, luego P2 y F8 tras H1. Sin guardar desde el chat.
+- **E5**. O1–O3 y F9. Solo consultas sin nombres de personas.
 
 ## Revisión y cierre
 
