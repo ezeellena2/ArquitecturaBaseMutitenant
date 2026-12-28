@@ -23,7 +23,13 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
 ## Conectalo
 
-Desde **Configuración → Integraciones**, tocá **Conectar por MCP**. También podés entrar desde la ficha de una credencial. Elegí el programa y tocá **Copiar configuración**. El ejemplo lleva la dirección del servidor y deja pendiente el secreto. Completalo únicamente en tu cliente.
+Desde **Configuración → Integraciones**, tocá **Conectar por MCP**. También podés entrar desde la ficha de una credencial. Elegí el programa y tocá **Copiar** en **Configuración para pegar**. El ejemplo lleva la dirección del servidor y deja pendiente el secreto. Completalo únicamente en tu cliente.
+
+En **Qué hace**, elegí la credencial y buscá la herramienta que necesitás. El contador indica cuántas herramientas tiene habilitadas esa credencial del total disponible. Abrí una fila para consultar el ejemplo antes de probarlo en el cliente.
+
+<Frame caption="En este ejemplo, Agente de compras puede usar dos de las tres herramientas. El aviso recomienda separar las lecturas de respuestas de los cambios.">
+  <img src="/manual/organizacion/img/conectar-por-mcp.jpg" alt="Conectar por MCP con el ejemplo para Claude Code, el buscador de herramientas y la credencial elegida." />
+</Frame>
 
 <Tabs>
   <Tab title="Claude (app o navegador)">
@@ -206,6 +212,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Un cambio da conflicto | Alguien cambió lo mismo antes: la versión que mandó el agente ya no es la vigente. | Que el agente vuelva a leer el dato y repita el cambio con la versión nueva. |
 
 ## Para probar
+
+Con una credencial que pueda leer respuestas y guardar cambios, comprobá que aparezca el aviso. Cambiá a una de solo lectura y verificá que desaparezca. Buscá una herramienta, abrí la fila y limpiá la búsqueda para recuperar la lista.
 
 Desde la ficha, abrí **Conectar por MCP** y comprobá que la credencial quede seleccionada. Abrí el Asistente de esa pantalla y preguntá cómo probar la conexión. Verificá que la guía explique las dos opciones sin pedirte el secreto.
 
