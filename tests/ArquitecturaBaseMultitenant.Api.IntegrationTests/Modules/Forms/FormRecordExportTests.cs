@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Spreadsheets;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
@@ -11,8 +13,10 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -177,19 +181,25 @@ public sealed class FormRecordExportTests(ApiFactory factory)
     public async Task A_budget_that_runs_out_while_the_file_is_saved_answers_503_timed_out_and_frees_the_barrier()
     {
         // Las filas se leen enteras dentro del plazo, pero guardar el archivo termina recién cuando ya venció.
+        LateSave? lateSave = null;
         using var host = factory.WithWebHostBuilder(builder => builder
             .UseSetting("Forms:RecordExports:Budget", "00:00:03")
             .ConfigureTestServices(services =>
             {
                 var original = Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IFormRecordSpreadsheet));
                 services.Remove(original);
-                services.AddSingleton<IFormRecordSpreadsheet>(provider => new LateSave(
-                    (IFormRecordSpreadsheet)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!)));
+                services.AddSingleton<IFormRecordSpreadsheet>(provider =>
+                {
+                    lateSave = new LateSave(
+                        (IFormRecordSpreadsheet)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!));
+                    return lateSave;
+                });
             }));
         var world = await SeedAsync(host, "Guardado tarde", filler: 0);
 
         using var response = await world.Client.PostAsJsonAsync(world.Export, new { }, Ct);
         (await AssertProblemAsync(response, HttpStatusCode.ServiceUnavailable, FormRecordExportErrors.TimedOutCode)).Dispose();
+        Assert.True(lateSave?.LastStreamDisposed, "El stream temporal debe cerrarse cuando vence el presupuesto.");
         await using var after = Taken(await TakeAsync(world, world.OwnerId, FormWorkLeaseKind.RecordExport));
     }
 
@@ -241,6 +251,47 @@ public sealed class FormRecordExportTests(ApiFactory factory)
         var batch = await reader.ListExportBatchAsync(query, ids, withItems: false, Ct);
         Assert.Equal(ids.Order(), batch.Rows.Select(row => row.Id).Order());
         Assert.Contains(batch.Values, value => value.RecordId == ids[0]);
+    }
+
+    [Fact]
+    public async Task Streaming_export_matches_ClosedXml_workbook_cell_by_cell_in_spanish_and_english()
+    {
+        CapturingWriter? capture = null;
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var original = Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IFormRecordSpreadsheet));
+            services.Remove(original);
+            services.AddSingleton<IFormRecordSpreadsheet>(provider =>
+            {
+                capture = new CapturingWriter(
+                    (IFormRecordSpreadsheet)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!));
+                return capture;
+            });
+        }));
+        var world = await SeedRichFormAsync(host, "Paridad");
+
+        using (var spanish = await world.Client.PostAsJsonAsync(world.Export, new { sort = "number" }, Ct))
+        {
+            Assert.True(spanish.StatusCode == HttpStatusCode.OK, await spanish.Content.ReadAsStringAsync(Ct));
+            var expectedBytes = await capture!.WriteReferenceClosedXmlAsync(Ct);
+            using var expectedBook = new XLWorkbook(new MemoryStream(expectedBytes, writable: false));
+            using var actualBook = new XLWorkbook(await spanish.Content.ReadAsStreamAsync(Ct));
+            TabularSpreadsheetTests.AssertWorkbooksEqualCellByCell(expectedBook, actualBook);
+        }
+
+        using var englishRequest = new HttpRequestMessage(HttpMethod.Post, world.Export)
+        {
+            Content = JsonContent.Create(new { sort = "-number" }),
+        };
+        englishRequest.Headers.AcceptLanguage.ParseAdd("en-US");
+        using (var english = await world.Client.SendAsync(englishRequest, Ct))
+        {
+            Assert.True(english.StatusCode == HttpStatusCode.OK, await english.Content.ReadAsStringAsync(Ct));
+            var expectedBytes = await capture!.WriteReferenceClosedXmlAsync(Ct);
+            using var expectedBook = new XLWorkbook(new MemoryStream(expectedBytes, writable: false));
+            using var actualBook = new XLWorkbook(await english.Content.ReadAsStreamAsync(Ct));
+            TabularSpreadsheetTests.AssertWorkbooksEqualCellByCell(expectedBook, actualBook);
+        }
     }
 
     [Fact]
@@ -369,23 +420,200 @@ public sealed class FormRecordExportTests(ApiFactory factory)
         }
     }
 
+    private async Task<World> SeedRichFormAsync(WebApplicationFactory<Program> host, string name)
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, name);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var currency = CurrencyCode.Create("ARS").Value;
+        IReadOnlyList<FormDraftQuestion> questions = [];
+        FormVersion v1 = null!;
+        FormVersion v2 = null!;
+
+        var published = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var definition = FormDefinition.Create("Visita completa", "COM", FormAudience.Both, "Enviar",
+                [Input(FormQuestionType.ShortText, "Nombre", maxLength: 80)], []).Value;
+            var state = FormDefinitionState.Create(definition.Id);
+            state.LockPrefix(StartUtc);
+            db.Add(definition);
+            db.Add(state);
+            v1 = FormVersion.Seal(definition, 1, ownerId, StartUtc.AddHours(-2)).Value;
+            var pub1 = FormPublication.Create(definition.Id, v1.Id, ownerId, StartUtc.AddHours(-2));
+            Assert.True(pub1.BeginPreparing().IsSuccess);
+            Assert.True(pub1.PublishAndActivate(state, StartUtc.AddHours(-2)).IsSuccess);
+            db.AddRange(v1, pub1);
+
+            var nameId = Assert.Single(definition.ReadDraft().Questions).FieldId;
+            var blockAlias = Guid.NewGuid();
+            var saved = definition.SaveDraft("Visita completa", "COM", FormAudience.Both, "Enviar",
+            [
+                Input(FormQuestionType.ShortText, "Nombre", maxLength: 80) with { FieldId = nameId },
+                Input(FormQuestionType.Number, "Litros", decimals: 2),
+                Input(FormQuestionType.YesNo, "Urgente"),
+                Input(FormQuestionType.MultiChoice, "Fallas", minSelections: 0, maxSelections: 2,
+                    options: [new(null, "Frío"), new(null, "Ruido")]),
+                Input(FormQuestionType.Date, "Visita"),
+                Input(FormQuestionType.Location, "Ubicación"),
+                Input(FormQuestionType.Calculation, "Total") with
+                {
+                    Calculation = new([new(FormFormulaTokenKind.Number, 10m)], "ARS", 2),
+                },
+                Input(FormQuestionType.ShortText, "Oculta", maxLength: 80) with
+                {
+                    VisibleIf = [new(nameId, FormConditionOperators.Unanswered, [])],
+                },
+                Input(FormQuestionType.Rows, "Ítems") with { ClientFieldId = blockAlias, Rows = new(0, 10) },
+                Input(FormQuestionType.Number, "Cantidad", decimals: 0) with { RowsOf = blockAlias },
+            ], [], isPrefixLocked: true);
+            Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+            v2 = FormVersion.Seal(definition, 2, ownerId, StartUtc.AddHours(-1)).Value;
+            var pub2 = FormPublication.Create(definition.Id, v2.Id, ownerId, StartUtc.AddHours(-1));
+            Assert.True(pub2.BeginPreparing().IsSuccess);
+            Assert.True(pub2.PublishAndActivate(state, StartUtc.AddHours(-1)).IsSuccess);
+            db.AddRange(v2, pub2);
+            questions = FormDraft.QuestionsFromJson(v2.QuestionsJson);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(published.IsSuccess, published.IsFailure ? published.Error.Code : null);
+
+        var world = new World(client, tenantId, ownerId, v2.DefinitionId, v2.Id, questions);
+        var savedRecords = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var r1 = FormRecord.CreateMember(v1.DefinitionId, v1.Id, 1, $"whatsapp:{Guid.CreateVersion7():D}", "whatsapp", ownerId,
+                [], StartUtc.AddMinutes(1), StartUtc.AddMinutes(1));
+            db.Add(r1);
+            db.Add(FormRecordValue.ForText(r1.Id, questions[0].FieldId, FormQuestionType.ShortText, "=SUMA(A1)"));
+
+            var r2 = FormRecord.CreateContact(v2.DefinitionId, v2.Id, 2, $"whatsapp:{Guid.CreateVersion7():D}", "whatsapp",
+                Guid.NewGuid(), StartUtc.AddMinutes(2), StartUtc.AddMinutes(2));
+            r2.SetHiddenFields([questions[7].FieldId]);
+            db.Add(r2);
+            db.AddRange(
+                FormRecordValue.ForText(r2.Id, questions[0].FieldId, FormQuestionType.ShortText, "  Cliente Norte\nPiso 2  "),
+                FormRecordValue.ForNumber(r2.Id, questions[1].FieldId, 12.5m),
+                FormRecordValue.ForYesNo(r2.Id, questions[2].FieldId, true),
+                FormRecordValue.ForChoice(r2.Id, questions[3].FieldId, FormQuestionType.MultiChoice, 0, questions[3].Options[0].ChoiceId, "Frío"),
+                FormRecordValue.ForChoice(r2.Id, questions[3].FieldId, FormQuestionType.MultiChoice, 1, questions[3].Options[1].ChoiceId, "Ruido"),
+                FormRecordValue.ForDate(r2.Id, questions[4].FieldId, new DateOnly(2026, 11, 30)),
+                FormRecordValue.ForLocation(r2.Id, questions[5].FieldId, 0, -34.603722m),
+                FormRecordValue.ForLocation(r2.Id, questions[5].FieldId, 1, -58.381592m),
+                FormRecordValue.ForLocation(r2.Id, questions[5].FieldId, 2, 12.5m),
+                FormRecordValue.ForCalculation(r2.Id, questions[6].FieldId, 1250.75m, currency),
+                FormRecordValue.ForRows(r2.Id, questions[8].FieldId, 2));
+            db.AddRange(
+                FormRecordRowValue.From(questions[8].FieldId, 0, FormRecordValue.ForNumber(r2.Id, questions[9].FieldId, 3m)),
+                FormRecordRowValue.From(questions[8].FieldId, 1, FormRecordValue.ForNumber(r2.Id, questions[9].FieldId, 7m)));
+
+            var r3 = FormRecord.CreateMember(v2.DefinitionId, v2.Id, 3, $"whatsapp:{Guid.CreateVersion7():D}", "whatsapp", ownerId,
+                [], StartUtc.AddMinutes(3), StartUtc.AddMinutes(3));
+            db.Add(r3);
+            db.AddRange(
+                FormRecordValue.ForNumber(r3.Id, questions[1].FieldId, 1234567890123456m),
+                FormRecordValue.ForYesNo(r3.Id, questions[2].FieldId, false),
+                FormRecordValue.ForCalculation(r3.Id, questions[6].FieldId, 0m, currency));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(savedRecords.IsSuccess, savedRecords.IsFailure ? savedRecords.Error.Code : null);
+        return world;
+    }
+
     // Escribe el archivo de verdad y lo entrega recién cuando vence el plazo, como un guardado que se demora y no se puede cortar.
     private sealed class LateSave(IFormRecordSpreadsheet inner) : IFormRecordSpreadsheet
     {
-        public async Task<byte[]> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
+        public bool LastStreamDisposed { get; private set; }
+
+        public async Task<Stream> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
             CancellationToken ct)
         {
             var content = await inner.WriteAsync(layout, rows, ct);
+            LastStreamDisposed = false;
             try
             {
                 await Task.Delay(TimeSpan.FromMinutes(1), ct);
             }
             catch (OperationCanceledException)
             {
-                // Venció mientras «guardaba»: igual devuelve el archivo, y el servicio tiene que notar que llegó tarde.
+                // Venció mientras «guardaba»: igual devuelve el archivo, y el servicio tiene que notar que llegó tarde y cerrarlo.
             }
 
-            return content;
+            return new TrackedStream(content, () => LastStreamDisposed = true);
+        }
+    }
+
+    private sealed class CapturingWriter(IFormRecordSpreadsheet inner) : IFormRecordSpreadsheet
+    {
+        private FormRecordSheetLayout? _layout;
+        private List<IReadOnlyList<FormRecordCell>> _rows = [];
+
+        public Task<Stream> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
+            CancellationToken ct)
+        {
+            _layout = layout;
+            _rows = [];
+            return inner.WriteAsync(layout, CaptureAsync(rows, ct), ct);
+        }
+
+        public Task<byte[]> WriteReferenceClosedXmlAsync(CancellationToken ct)
+        {
+            TabularHeader[] headers = [.. _layout!.Headers.Select(header => new TabularHeader(header))];
+            IReadOnlyList<TabularCell>[] tabular =
+            [
+                .. _rows.Select(row => (IReadOnlyList<TabularCell>)[.. row.Select(cell =>
+                    new TabularCell(cell.Text, cell.Number, cell.Date, cell.Format, cell.Timestamp, cell.Boolean))]),
+            ];
+            return TabularSpreadsheet.WriteWorkbookAsync(_layout.Name, headers, ToAsync(tabular), sizedRows: 200, ct);
+        }
+
+        private async IAsyncEnumerable<IReadOnlyList<FormRecordCell>> CaptureAsync(
+            IAsyncEnumerable<IReadOnlyList<FormRecordCell>> source, [EnumeratorCancellation] CancellationToken ct)
+        {
+            await foreach (var row in source.WithCancellation(ct))
+            {
+                _rows.Add(row);
+                yield return row;
+            }
+        }
+
+        private static async IAsyncEnumerable<IReadOnlyList<TabularCell>> ToAsync(IEnumerable<IReadOnlyList<TabularCell>> rows)
+        {
+            await Task.CompletedTask;
+            foreach (var row in rows) yield return row;
+        }
+    }
+
+    private sealed class TrackedStream(Stream inner, Action onDisposed) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => inner.CanWrite;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+        public override void Flush() => inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            inner.ReadAsync(buffer, cancellationToken);
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void SetLength(long value) => inner.SetLength(value);
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+                onDisposed();
+            }
+            base.Dispose(disposing);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await inner.DisposeAsync();
+            onDisposed();
+            await base.DisposeAsync();
         }
     }
 

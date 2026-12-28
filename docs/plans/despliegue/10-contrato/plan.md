@@ -160,7 +160,7 @@ Distribución aprobada el 16/12. Comparar el mismo perfil y corte con los [lími
 
 | Entrega | Comprobación |
 |---|---|
-| Cierre E12–E25, en paralelo | KAN-839 debe acotar la escritura final de Excel. Medir memoria, primer byte, cancelación y concurrencia al máximo admitido. KAN-859 mide la lista por separado con 50 operadores, 2.000 contactos y 40.000 mensajes. Repetir el escenario de bandeja y exigir p95 menor a 800 ms sin degradar contador, detalle ni errores. |
+| Cierre E12–E25, en paralelo | KAN-839 escribe el Excel de respuestas por partes en un temporal, con la memoria y la cancelación probadas. Falta medir el primer byte y la concurrencia al máximo admitido. KAN-859 mide la lista por separado con 50 operadores, 2.000 contactos y 40.000 mensajes. Repetir el escenario de bandeja y exigir p95 menor a 800 ms sin degradar contador, detalle ni errores. |
 | 318 y 317 | KAN-835 vuelve a medir consultas, cancelación y relevo tras sustituir el sondeo de dos segundos por señales. KAN-838 mide escrituras y volumen por respuesta durante checkpoints de 250 ms, recuperación y continuidad sin duplicar consumo. |
 | B10 y B7 antes de I1 | KAN-836 y 837 limitan logs y trazas por operación, preservando errores, alertas y auditoría. KAN-840 mide accesos a PostgreSQL y Redis con cuotas calientes, rechazos 429 e invalidación entre réplicas. Mantener generaciones y evitar excepciones locales. KAN-841 prueba poda diferenciada de tokens de acceso y renovación, con revocación inmediata y recuperación de sesión. |
 | I1 | Contrastar consumo y margen por réplica con el perfil Azure elegido. Medir reposo, carga, dos revisiones y degradación. Las proyecciones de precio y memoria siguen siendo estimaciones hasta el ensayo. |
