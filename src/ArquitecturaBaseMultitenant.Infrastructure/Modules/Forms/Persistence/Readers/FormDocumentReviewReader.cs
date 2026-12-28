@@ -10,9 +10,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 internal sealed class FormDocumentReviewReader(ApplicationDbContext db, ITenantContext tenant) : IFormDocumentReviewReader
 {
-    public Task<Guid?> FindReviewerAsync(Guid documentId, CancellationToken ct) =>
-        Documents(documentId).Select(document => document.ReviewedByUserId).SingleOrDefaultAsync(ct);
-
     public Task<FormDocumentReviewRow?> FindAsync(Guid documentId, CancellationToken ct) =>
         (from document in Documents(documentId)
          join file in db.Set<StoredFile>().AsNoTracking().Where(file => file.ReleasedAtUtc == null)

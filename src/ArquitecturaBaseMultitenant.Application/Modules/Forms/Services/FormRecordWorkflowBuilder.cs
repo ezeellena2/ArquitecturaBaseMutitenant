@@ -63,8 +63,7 @@ internal sealed class FormRecordWorkflowBuilder(IRoleReader roles, FormRecordRes
         var record = row.Record;
         var canDecide = approval.State == FormApprovalState.Open && record.State == FormRecordState.PendingApproval
             && FormActionRetryGuard.IsCurrent(record) && viewer.UserId is { } userId
-            && !approval.Excludes(userId, record)
-            && await approvals.FindViewerAsync(userId, canReadRecords: true, ct) is { } allowed && allowed.RoleIds.Contains(approval.RoleId);
+            && await approvals.CanDecideAsync(approval, record, userId, ct);
         var name = context.RoleNames.GetValueOrDefault(approval.RoleId) ?? UnknownName();
         var decidedBy = approval.DecidedAtUtc is { } atUtc ? new FormWorkflowActorResponse(Actor(context, approval.DecidedByUserId), atUtc) : null;
         return new FormWorkflowApprovalResponse(approval.Id, approval.State, name, approval.RequestedAtUtc, canDecide,

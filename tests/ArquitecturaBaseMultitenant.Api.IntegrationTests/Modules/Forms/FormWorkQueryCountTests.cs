@@ -36,6 +36,14 @@ public sealed class FormWorkQueryCountTests(ApiFactory factory)
         await stage.AddDocumentsAsync(userIds, seeded.Big, seeded.CompanyIds, ct);
 
         const string forms = FormsTestData.Forms;
+        // Desde un enlace a la primera versión, la última página también se acota a esa respuesta.
+        stage.Recorder.Take();
+        await ConstantQueryCount.GetPageAsync(stage.Client,
+            $"{forms}/{seeded.History.Id:D}/own-records/{seeded.OriginalRecordId:D}/history?page=2", 100, ct, rows: Volume - 100);
+        var lastPage = stage.Recorder.Take();
+        Assert.NotEmpty(lastPage);
+        Assert.Empty(GrowingTablePaging.Offenses(lastPage.Select(command => command.Sql), stage.Recorder.GrowingTables));
+
         await stage.AssertGetAsync("GET /api/organization/forms/entry", $"{forms}/entry", ct);
         await stage.AssertGetAsync("GET /api/organization/forms/missing", $"{forms}/missing", ct);
         await stage.AssertGetAsync("GET /api/organization/forms/overview", $"{forms}/overview", ct);
@@ -59,6 +67,7 @@ public sealed class FormWorkQueryCountTests(ApiFactory factory)
     private static async Task<Seeded> SeedAsync(FormQueryCountStage stage, Guid[] userIds, Guid ownerMemberId, CancellationToken ct)
     {
         FormQueryForm? big = null, history = null;
+        var original = Guid.Empty;
         var current = Guid.Empty;
         var companyIds = new Guid[Volume];
         await stage.SaveAsync((db, _, _) =>
@@ -100,6 +109,7 @@ public sealed class FormWorkQueryCountTests(ApiFactory factory)
 
             history = FormQueryCountStage.Publish(db, "Historial", "HIS", stage.OwnerId, FormQueryCountStage.TextQuestion());
             var record = FormQueryCountStage.AddRecord(db, history, stage.OwnerId, 0);
+            original = record.Id;
             for (var index = 1; index < Volume; index++)
             {
                 var correctedAt = at.AddHours(1).AddMinutes(index);
@@ -112,7 +122,7 @@ public sealed class FormWorkQueryCountTests(ApiFactory factory)
             current = record.Id;
             return Task.CompletedTask;
         }, ct);
-        return new Seeded(big!, history!, current, companyIds);
+        return new Seeded(big!, history!, original, current, companyIds);
     }
 
     private static FormRecordValue Choice(FormRecord record, FormQueryForm form, Guid catalogId, FormCatalogItem item) =>
@@ -126,5 +136,5 @@ public sealed class FormWorkQueryCountTests(ApiFactory factory)
             rejectReasonRequired: false));
     }
 
-    private sealed record Seeded(FormQueryForm Big, FormQueryForm History, Guid CurrentRecordId, Guid[] CompanyIds);
+    private sealed record Seeded(FormQueryForm Big, FormQueryForm History, Guid OriginalRecordId, Guid CurrentRecordId, Guid[] CompanyIds);
 }

@@ -11,7 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Comprueba un rol de organización y sus decisores con los permisos vigentes.</summary>
-internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader members, IFormDocumentReviewReader documents,
+internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader members, IFormApprovalReader approvals,
     IUserStatusReader accounts, ILoginMethodRepository accountLocks, IMemberRepository memberLocks)
 {
     internal async Task<Result<bool>> LockApproverAsync(Guid userId, CancellationToken ct)
@@ -42,12 +42,22 @@ internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader
         if (await roles.FindByIdAsync(roleId, ct) is not { Scope: RoleScope.Organization })
             return (null, "RoleMissing");
 
-        var passedBy = record.SourceDocumentId is { } documentId ? await documents.FindReviewerAsync(documentId, ct) : null;
-        Guid[] excluded = submitterMayDecide ? []
-            : [.. new[] { record.RespondentUserId, record.CorrectedByUserId, passedBy }.OfType<Guid>().Distinct()];
+        var passedBy = record.SourceDocumentId is { } documentId ? await approvals.FindReviewerAsync(documentId, ct) : null;
+        var excluded = new HashSet<Guid>();
+        if (!submitterMayDecide)
+        {
+            if (record.RespondentUserId is { } respondent) excluded.Add(respondent);
+            if (passedBy is { } reviewer) excluded.Add(reviewer);
+            if (record.CorrectionOfRecordId.HasValue)
+                excluded.UnionWith(await approvals.ListCorrectorsAsync(record.DefinitionId, record.Id, ct));
+        }
         var eligible = await members.HasActiveRoleHolderWithPermissionAsync(roleId, Permissions.Forms.ApprovalsDecide, excluded, ct);
         return (passedBy, eligible ? null : "RoleWithoutMembers");
     }
+
+    internal async Task<bool> ExcludesAsync(FormApprovalTask task, FormRecord record, Guid userId, CancellationToken ct) =>
+        task.Excludes(userId, record) || (!task.SubmitterMayDecide && record.CorrectionOfRecordId.HasValue
+            && await approvals.HasCorrectedAsync(record.DefinitionId, record.Id, userId, ct));
 
     internal Task<IReadOnlyList<MemberNoticeRow>> CurrentRecipientsAsync(IReadOnlyCollection<Guid> ids, Guid? roleId, CancellationToken ct) =>
         members.ListNoticeRecipientsAsync(ids, roleId, ct);

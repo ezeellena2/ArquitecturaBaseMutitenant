@@ -12,6 +12,24 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 internal sealed class FormApprovalReader(ApplicationDbContext context, ITenantContext tenant) : IFormApprovalReader
 {
+    public Task<Guid?> FindReviewerAsync(Guid documentId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<FormDocument>().AsNoTracking().Where(row => row.TenantId == tenantId && row.Id == documentId)
+            .Select(row => row.ReviewedByUserId).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListCorrectorsAsync(Guid definitionId, Guid revisionId, CancellationToken ct) =>
+        await Correctors(definitionId, revisionId).Distinct().ToArrayAsync(ct);
+
+    public Task<bool> HasCorrectedAsync(Guid definitionId, Guid revisionId, Guid userId, CancellationToken ct) =>
+        Correctors(definitionId, revisionId).AnyAsync(id => id == userId, ct);
+
+    private IQueryable<Guid> Correctors(Guid definitionId, Guid revisionId) =>
+        FormApprovalQueryFilters.Correctors(context, tenant.RequiredTenantId)
+            .Where(row => row.DefinitionId == definitionId && row.HeadId == revisionId)
+            .Select(row => row.UserId);
+
     public Task<string?> FindRejectionReasonAsync(Guid definitionId, Guid recordId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
