@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 
+/// <summary>Comprueba los datos de una acción MCP antes de resolver su destino y validar la escritura.</summary>
 internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Version, Guid? Key)
 {
     internal const string TargetField = "target";
@@ -15,6 +16,9 @@ internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Vers
 
     internal static bool NeedsVersion(AssistantActionDefinition action) =>
         action.Kind is AssistantActionKind.Edit or AssistantActionKind.Remove;
+
+    internal static bool AcceptsVersion(AssistantActionDefinition action) =>
+        NeedsVersion(action) || action is { Kind: AssistantActionKind.Other, Target: not null };
 
     internal static bool NeedsKey(AssistantActionDefinition action) =>
         action.Kind == AssistantActionKind.Create || action.Effect != AssistantActionEffect.None;
@@ -91,7 +95,7 @@ internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Vers
         version = null;
         var required = NeedsVersion(action);
         if (!fields.Remove(VersionField, out var argument)) return !required;
-        if (!required || argument.ValueKind != JsonValueKind.Number || !argument.TryGetUInt32(out var parsed)) return false;
+        if (!AcceptsVersion(action) || argument.ValueKind != JsonValueKind.Number || !argument.TryGetUInt32(out var parsed)) return false;
         version = parsed;
         return true;
     }

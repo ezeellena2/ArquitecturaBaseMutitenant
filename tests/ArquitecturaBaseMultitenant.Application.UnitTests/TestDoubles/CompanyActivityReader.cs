@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 
@@ -11,6 +12,10 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 internal sealed class CompanyActivityReader(params Guid[] active) : ICompanyReader
 {
     public int Checks { get; private set; }
+
+    public Task<IReadOnlyList<MemberDirectoryNameRow>> ListActiveChoicesAsync(IReadOnlySet<Guid>? permitted, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MemberDirectoryNameRow>>([.. active.Where(id => permitted is null || permitted.Contains(id))
+            .Take(take).Select((id, index) => new MemberDirectoryNameRow(id, index == 0 ? "Delta Norte" : "Delta Sur"))]);
 
     public Task<bool> IsActiveAsync(Guid companyId, CancellationToken cancellationToken)
     {

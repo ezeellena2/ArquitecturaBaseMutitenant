@@ -1,3 +1,9 @@
 # WhatsApp de la plataforma
 
-Administración › WhatsApp tiene el número de la plataforma, que se conecta con el alta de Meta; su bot, con la opción «Entrar a mi cuenta»; los equipos de operadores y las plantillas. Las «Para consultas» se crean acá y son solo Utility; las del sistema se leen con su estado en Meta.
+Para configurar el canal de Plataforma necesitás **Administrar el WhatsApp de Plataforma**.
+
+1. En Plataforma, abrí **Administración**, elegí **WhatsApp** y entrá en **Número**.
+2. Tocá **Conectar número** y **Seguir en Meta**. Si ya hay un número, revisá qué se reemplaza antes de confirmar.
+3. En **Servicios**, revisá si atiende consultas. Configurá **Bot** y **Equipos** y comprobá el estado de las **Plantillas**.
+
+Si una plantilla del sistema no está disponible, revisá su estado en Meta. Las plantillas para consultas solo admiten la categoría Utility.

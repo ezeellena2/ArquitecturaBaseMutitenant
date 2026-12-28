@@ -14,17 +14,38 @@ internal sealed class AssistantScreenSource : IAssistantScreenSource
 
     public IReadOnlyList<AssistantScreen> Screens { get; } =
     [
+        new("personal.assistant.capabilities", Access.Consumer, "/asistente/capacidades")
+        {
+            Module = "assistant",
+            HelpTopics = ["assistant.personal.capabilities"],
+        },
+        new("business.assistant.capabilities", Access.Business, "/org/asistente/capacidades")
+        {
+            Permissions = [Permissions.Assistant.Use],
+            Module = "assistant",
+            HelpTopics = ["assistant.business.capabilities"],
+        },
+        new("platform.assistant.capabilities", Access.Platform, "/plataforma/asistente/capacidades")
+        {
+            Permissions = [PlatformPermissions.Assistant.Use],
+            HelpTopics = ["assistant.platform.capabilities"],
+        },
+        new("platform.assistant.catalog", Access.Platform, "/plataforma/asistente/catalogo")
+        {
+            Permissions = [PlatformPermissions.Assistant.Read],
+            HelpTopics = ["assistant.platform.catalog"],
+        },
         new("business.assistant.settings", Access.Business, "/org/asistente/configuracion")
         {
             Permissions = [Permissions.Assistant.Configure],
             Module = "assistant",
-            HelpTopics = ["assistant.business"],
+            HelpTopics = ["assistant.configure"],
         },
         new("business.assistant.usage", Access.Business, "/org/asistente/uso")
         {
             Permissions = [Permissions.Assistant.Configure],
             Module = "assistant",
-            HelpTopics = ["assistant.business"],
+            HelpTopics = ["assistant.configure"],
         },
         new("platform.assistant.settings", Access.Platform, "/plataforma/asistente/configuracion")
         {

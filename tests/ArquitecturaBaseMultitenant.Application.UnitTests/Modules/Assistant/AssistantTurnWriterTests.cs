@@ -453,7 +453,7 @@ public sealed class AssistantTurnWriterTests
             return Task.CompletedTask;
         }
         public Task FinishMessageStatusAsync(Guid owner, Access access, IAssistantTurn value, string status, CancellationToken ct) => Task.CompletedTask;
-        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct, IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null, IReadOnlyList<AssistantMessageChoiceResponse>? choices = null) => Task.CompletedTask;
+        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct, IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null, IReadOnlyList<AssistantMessageChoiceResponse>? choices = null, System.Text.Json.JsonElement? choiceArguments = null) => Task.CompletedTask;
         public Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct)
         {
             SavedSnapshotJson = snapshot;

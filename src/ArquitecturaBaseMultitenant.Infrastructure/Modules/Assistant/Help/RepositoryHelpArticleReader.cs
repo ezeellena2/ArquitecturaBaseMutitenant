@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Help;
@@ -13,8 +14,8 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
 {
     private static readonly Assembly Assembly = typeof(RepositoryHelpArticleReader).Assembly;
     private static readonly JsonSerializerOptions ManifestOptions = CreateOptions();
-    private readonly IReadOnlyList<ManifestArticle> _articles = LoadManifest();
-    public IReadOnlyList<HelpArticleMetadata> Catalog => _articles.Select(article => article.Metadata).ToArray();
+    private static readonly ManifestArticle[] Articles = LoadManifest();
+    public IReadOnlyList<HelpArticleMetadata> Catalog { get; } = Articles.Select(article => article.Metadata).ToArray();
 
     public async Task<IReadOnlyList<HelpArticleDocument>> SearchAsync(HelpArticleRequest request, HelpArticleContext context, CancellationToken ct)
     {
@@ -22,25 +23,42 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
         ArgumentNullException.ThrowIfNull(context);
         var languages = (await cultures.ListAsync(ct)).Where(culture => culture.IsEnabled).Select(culture => culture.LanguageCode).Distinct(StringComparer.Ordinal).ToArray();
         if (!languages.Contains(context.Language, StringComparer.Ordinal) || request.Search?.Length > 100 || request.TopicKey?.Length > 100) return [];
-        if (_articles.Any(article => languages.Any(language => !article.Files.ContainsKey(language) || !article.Titles.ContainsKey(language))))
+        if (Articles.Any(article => languages.Any(language => !article.Files.ContainsKey(language) || !article.Titles.ContainsKey(language)
+            || !article.Keywords.ContainsKey(language))))
             throw new InvalidOperationException("Each enabled catalog language requires a help translation.");
-        var matches = _articles.Where(article => article.Metadata.IsVisibleTo(context.Access, context.Permissions, context.Modules, context.Channel)
+        var words = Words(request.Search ?? string.Empty);
+        if (words.Length == 0 && !string.IsNullOrWhiteSpace(request.Search)) return [];
+        var available = Articles.Where(article => context.Allows(article.Metadata)
             && context.AllowedRoutes.Contains(article.RouteKey, StringComparer.Ordinal)
-            && (request.TopicKey is null || article.TopicKey == request.TopicKey)
-            && (string.IsNullOrWhiteSpace(request.Search)
-                || (article.TopicKey + " " + article.Titles[context.Language]).Contains(request.Search.Trim(), StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(article => article.TopicKey, StringComparer.Ordinal).Take(3);
-        var documents = new List<HelpArticleDocument>();
-        foreach (var article in matches)
+            && (request.TopicKey is null || article.TopicKey == request.TopicKey))
+            .Select(article => article.Documents[context.Language]).ToArray();
+        var title = request.Search?.Trim();
+        var exact = available.Where(entry => string.Equals(entry.Document.Title, title, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var matches = (exact.Length > 0 ? exact : available)
+            .Select(entry => (entry.Document, Relevance: entry.Score(words)))
+            .Where(match => words.Length == 0 || match.Relevance > 0)
+            .OrderByDescending(match => match.Relevance).ThenBy(match => match.Document.TopicKey, StringComparer.Ordinal)
+            .Take(3);
+        return [.. matches.Select(match => match.Document)];
+    }
+
+    private static string[] Words(string value) => IdentifierNormalizer.ToAsciiIdentifier(value, ' ')
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
+
+    // Los textos públicos del ensamblado se indexan una vez. Los accesos, permisos y módulos se evalúan en cada consulta.
+    private sealed record IndexedArticle(HelpArticleDocument Document, string[] Topics, string[] Body)
+    {
+        public int Score(string[] words) => words.Sum(word => Topics.Contains(word, StringComparer.Ordinal) ? 4
+            : word.Length >= 3 && Body.Contains(word, StringComparer.Ordinal) ? 1 : 0);
+
+        public static IndexedArticle Read(string topic, string route, string title, string[] keywords, string file)
         {
-            var path = article.Files[context.Language];
-            using var stream = Assembly.GetManifestResourceStream(ResourceName(path))
+            using var stream = Assembly.GetManifestResourceStream(ResourceName(file))
                 ?? throw new InvalidOperationException("A help article declared by the trusted manifest is missing.");
             using var reader = new StreamReader(stream);
-            var text = await reader.ReadToEndAsync(ct);
-            documents.Add(new HelpArticleDocument(article.TopicKey, article.RouteKey, article.Titles[context.Language], text));
+            var text = reader.ReadToEnd();
+            return new(new(topic, route, title, text), Words($"{topic} {title} {string.Join(' ', keywords)}"), Words(text));
         }
-        return documents;
     }
 
     private static string ResourceName(string path)
@@ -52,19 +70,17 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
 
     private static ManifestArticle[] LoadManifest()
     {
-        using var stream = Assembly.GetManifestResourceStream("AssistantHelp.index.json")
-            ?? throw new InvalidOperationException("The trusted help manifest is missing.");
-        var articles = JsonSerializer.Deserialize<ManifestArticle[]>(stream, ManifestOptions)
-            ?? throw new InvalidOperationException("The trusted help manifest is invalid.");
+        var articles = Assembly.GetManifestResourceNames().Where(name => name.StartsWith("AssistantHelp.", StringComparison.Ordinal)
+            && name.EndsWith(".index.json", StringComparison.Ordinal)).Order(StringComparer.Ordinal).SelectMany(name =>
+        {
+            using var stream = Assembly.GetManifestResourceStream(name)
+                ?? throw new InvalidOperationException("The trusted help manifest is missing.");
+            return JsonSerializer.Deserialize<ManifestArticle[]>(stream, ManifestOptions)
+                ?? throw new InvalidOperationException("The trusted help manifest is invalid.");
+        }).ToArray();
+        if (articles.Length == 0) throw new InvalidOperationException("The trusted help catalog is empty.");
         if (articles.Select(article => article.TopicKey).Distinct(StringComparer.Ordinal).Count() != articles.Length)
             throw new InvalidOperationException("Help topic keys must be unique.");
-        foreach (var article in articles)
-            foreach (var language in article.Files.Keys)
-            {
-                if (!article.Files.TryGetValue(language, out var file) || !article.Titles.ContainsKey(language)
-                    || !Assembly.GetManifestResourceNames().Contains(ResourceName(file), StringComparer.Ordinal))
-                    throw new InvalidOperationException("Each help topic requires both languages.");
-            }
         return articles;
     }
 
@@ -76,12 +92,18 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
     }
 
     private sealed record ManifestArticle(string TopicKey, string RouteKey, IReadOnlyList<Access> Accesses, string? Permission,
-        string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files, IReadOnlyList<string>? AnyOfPermissions = null,
+        string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files, Dictionary<string, string[]> Keywords,
+        IReadOnlyList<string>? AnyOfPermissions = null, bool ForIntegrations = false, IReadOnlyList<string>? AlsoRequires = null,
         bool Personal = false, bool OpenScreen = false)
     {
+        internal Dictionary<string, IndexedArticle> Documents { get; } = Files.ToDictionary(pair => pair.Key,
+            pair => IndexedArticle.Read(TopicKey, RouteKey, Titles[pair.Key], Keywords[pair.Key], pair.Value), StringComparer.Ordinal);
+
         internal HelpArticleMetadata Metadata { get; } = new(TopicKey, RouteKey, Accesses, Permission, Module)
         {
             AnyOfPermissions = AnyOfPermissions ?? [],
+            ForIntegrations = ForIntegrations,
+            AlsoRequires = AlsoRequires ?? [],
             Titles = Titles,
             Exposure = Personal ? CapabilityExposure.Person : CapabilityExposure.Organization,
             OpenScreen = OpenScreen,

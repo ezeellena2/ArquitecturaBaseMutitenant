@@ -339,12 +339,14 @@ public sealed partial class CommonPieceIntegrationTests
     // La ayuda no es una clase: son los artículos del índice del Asistente. Los de un módulo empiezan con su nombre.
     private static Found[] HelpArticles()
     {
-        using var index = JsonDocument.Parse(File.ReadAllText(PathOf("src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/Articles/index.json")));
-        return
-        [
-            .. index.RootElement.EnumerateArray().Select(article => article.GetProperty("topicKey").GetString()!)
-                .Select(topic => new Found(topic, InstalledModules.Names.FirstOrDefault(module => topic.StartsWith(module + ".", StringComparison.OrdinalIgnoreCase)))),
-        ];
+        var articles = PathOf("src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/Articles");
+        return Directory.EnumerateFiles(articles, "index.json", SearchOption.AllDirectories).SelectMany(path =>
+        {
+            using var index = JsonDocument.Parse(File.ReadAllText(path));
+            return index.RootElement.EnumerateArray().Select(article => article.GetProperty("topicKey").GetString()!)
+                .Select(topic => new Found(topic, InstalledModules.Names.FirstOrDefault(module => topic.StartsWith(module + ".", StringComparison.OrdinalIgnoreCase))))
+                .ToArray();
+        }).ToArray();
     }
 
     private static string[] FoldersIn(string path) =>

@@ -34,4 +34,8 @@
   <data name="Report.audit_entries@1.Value.actor_kind.System" xml:space="preserve"><value>Sistema</value></data>
   <data name="Report.Title.By" xml:space="preserve"><value>{0} por {1}</value></data>
   <data name="Report.Title.And" xml:space="preserve"><value> y </value></data>
+  <data name="Report.audit_entries@1.Area" xml:space="preserve"><value>Inicio, configuración y auditoría</value></data>
+  <data name="Report.audit_entries@1.CatalogDescription" xml:space="preserve"><value>Cuenta los cambios por persona, tipo o fecha.</value></data>
+  <data name="Report.members@1.Area" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Report.members@1.CatalogDescription" xml:space="preserve"><value>Cuenta personas por estado, rol, empresa o fecha de ingreso.</value></data>
 </root>

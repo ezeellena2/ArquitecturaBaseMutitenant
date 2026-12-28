@@ -57,8 +57,7 @@
     <EmbeddedResource Include="Modules\Forms\ReferenceData\*.json" LogicalName="FormsReferenceData.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Pdf\Fonts\NotoSans-Regular.ttf" LogicalName="Pdf.NotoSans.ttf" />
     <None Update="Pdf\Fonts\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <EmbeddedResource Include="Modules\Assistant\Help\Articles\index.json" LogicalName="AssistantHelp.index.json" />
-    <EmbeddedResource Include="Modules\Assistant\Help\Articles\**\*.md">
+    <EmbeddedResource Include="Modules\Assistant\Help\Articles\**\index.json;Modules\Assistant\Help\Articles\**\*.md">
       <WithCulture>false</WithCulture>
       <LogicalName>$([System.String]::Copy('AssistantHelp.%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '.').Replace('/', '.'))</LogicalName>
     </EmbeddedResource>

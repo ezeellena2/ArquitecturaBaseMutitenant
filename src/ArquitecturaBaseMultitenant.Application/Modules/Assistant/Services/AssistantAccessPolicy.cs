@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>Rechecks the current actor, live gate and effective permissions on every internal execution.</summary>
 internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionPolicy session, IFeatureService features,
     IPermissionService organization, IPlatformPermissionService platform, IAssistantNoticeReader notices,
-    IRequestCacheGenerations? generations = null)
+    IRequestCacheGenerations? generations = null, IEnumerable<IPendingItemSource>? pendingSources = null)
 {
     internal Access? CurrentAccess => user.Access;
 
@@ -89,8 +89,21 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     {
         if (user.UserId is not { } id || user.Access is not { } current) return false;
         using var decision = BeginAuthorization(id);
-        foreach (var module in consulted.Select(item => item.Module).OfType<string>().Distinct(StringComparer.Ordinal))
+        foreach (var module in consulted.SelectMany(item => item.Modules).Distinct(StringComparer.Ordinal))
             if (!await features.IsEnabledAsync(module, ct)) return false;
+        // Los pendientes mezclan permisos de organización, empresa y módulo. Solo su fuente conoce la regla de cada tipo.
+        foreach (var row in consulted.SelectMany(item => item.PendingItems).Distinct())
+        {
+            if (current != Access.Business || pendingSources is null) return false;
+            var allowed = false;
+            foreach (var source in pendingSources)
+            {
+                if (!await source.CanResolveAsync(row, id, ct)) continue;
+                allowed = true;
+                break;
+            }
+            if (!allowed) return false;
+        }
         if (current == Access.Business)
         {
             var granted = await organization.GetBusinessPermissionsAsync(id, ct);
@@ -102,7 +115,7 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
 
     // Un permiso de empresa tiene que valer en todas las empresas de donde salió lo consultado, nunca «en alguna». Quien lo tiene en
     // toda la organización las cubre; si lo consultado sumó toda la organización, solo alcanza eso.
-    private static bool HoldsIn(BusinessPermissions granted, string permission, IReadOnlySet<Guid>? companyIds) =>
+    internal static bool HoldsIn(BusinessPermissions granted, string permission, IReadOnlySet<Guid>? companyIds) =>
         !Permissions.CompanyScoped.Contains(permission) ? Holds(granted, permission)
         : granted.PermittedCompanyIds([permission]) is not { } permitted
             || companyIds is not null && permitted.Count > 0 && companyIds.IsSubsetOf(permitted);

@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Comprueba el acceso al guardar avances del turno y vincula los datos consultados a la respuesta.</summary>
 internal sealed partial class AssistantTurnWriter
 {
     internal async Task<Result> HeartbeatAsync(Guid id, Guid lease, CancellationToken ct)
@@ -51,9 +52,9 @@ internal sealed partial class AssistantTurnWriter
     internal async Task<Result> BindSubjectsAsync(Guid id, Guid lease, IReadOnlyList<Guid> subjects,
         IReadOnlyList<AssistantSubjectLabel> subjectLabels, Func<IAssistantTurn, CancellationToken, Task<Result>>? also, CancellationToken ct,
         IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null,
-        IReadOnlyList<AssistantMessageChoiceResponse>? choices = null)
+        IReadOnlyList<AssistantMessageChoiceResponse>? choices = null, System.Text.Json.JsonElement? choiceArguments = null)
     {
-        var loaded = await LoadAsync(id, lease, true, ct, subjects);
+        var loaded = await LoadAsync(id, lease, true, ct, subjects, usesConsulted: true);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested) return AssistantErrors.TurnInProgress;
@@ -63,7 +64,7 @@ internal sealed partial class AssistantTurnWriter
             if (membersSafe.IsFailure) return membersSafe.Error;
         }
         await turns.AddSubjectsAsync(Owner, Access, turn.BindingId, subjects, subjectLabels, ct,
-            memberSubjects, source, queryKey, choices);
+            memberSubjects, source, queryKey, choices, choiceArguments);
         return also is null ? Result.Success() : await also(turn, ct);
     }
 }

@@ -23,7 +23,7 @@ internal sealed class CompanyScreenSource : IAssistantScreenSource
         {
             AnyOfPermissions = [Permissions.Companies.Read, Permissions.Company.Members.Read],
             Record = new("company", CompanyReadSource.Company, 1, "companyId"),
-            HelpTopics = ["business.companies"],
+            HelpTopics = ["business.companies", "business.members"],
         },
     ];
 }

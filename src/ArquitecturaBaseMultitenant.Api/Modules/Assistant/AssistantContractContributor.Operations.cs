@@ -7,6 +7,7 @@ using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
 
+/// <summary>Describe las operaciones, los errores y las condiciones de acceso del Asistente en OpenAPI.</summary>
 internal sealed partial class AssistantContractContributor
 {
     private const string Uploads = "Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached, MonthlyReached o PersonalMonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.";
@@ -170,6 +171,10 @@ internal sealed partial class AssistantContractContributor
 
     private static string Description(string path, HttpMethod method)
     {
+        if (path.EndsWith("/catalog", StringComparison.Ordinal))
+            return "Catálogo del código instalado para los tres accesos. Requiere platform.assistant.read y no entra en una organización.";
+        if (path.EndsWith("/capabilities", StringComparison.Ordinal))
+            return "Capacidades del acceso actual. all=true exige assistant.configure en la organización o platform.assistant.read en Plataforma. En Personal devuelve 403 si se pide all=true.";
         if (IsProposal(path)) return ProposalDescription(path);
         if (IsOperations(path)) return OperationsDescription;
         if (IsAudio(path)) return method == HttpMethod.Post

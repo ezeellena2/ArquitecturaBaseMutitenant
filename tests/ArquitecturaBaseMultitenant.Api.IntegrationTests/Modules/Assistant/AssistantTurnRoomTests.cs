@@ -56,6 +56,28 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     private AssistantTurnTestSession Session => stage.Session;
     private AssistantTurnTestProvider Provider => stage.Session.Provider;
 
+    [Fact]
+    public void E1a_read_tools_state_each_page_size_and_identifier_constraint_once()
+    {
+        using var scope = Session.Host.Services.CreateScope();
+        var tools = scope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().All;
+        var culture = CultureInfo.GetCultureInfo("es");
+        var fields = tools.SelectMany(tool => tool.Schema(culture).GetProperty("properties").EnumerateObject()).ToArray();
+        var sizes = fields.Where(field => field.NameEquals("pageSize")).Select(field => field.Value).ToArray();
+        Assert.NotEmpty(sizes);
+        Assert.All(sizes, size =>
+        {
+            Assert.Equal("integer", size.GetProperty("type").GetString());
+            Assert.Equal([CapabilityLimits.SmallPageRows, CapabilityLimits.PageRows],
+                size.GetProperty("enum").EnumerateArray().Select(item => item.GetInt32()).ToArray());
+            Assert.False(size.TryGetProperty("minimum", out _));
+            Assert.False(size.TryGetProperty("maximum", out _));
+        });
+        var ids = fields.Where(field => field.Value.TryGetProperty("format", out var format) && format.GetString() == "uuid").ToArray();
+        Assert.NotEmpty(ids);
+        Assert.All(ids, id => Assert.False(id.Value.TryGetProperty("maxLength", out _)));
+    }
+
     /// <summary>Si falla al sumar una lectura, una acción o un reporte: acortá su descripción y su esquema antes de pensar en subir el tope.</summary>
     [Fact]
     public async Task What_goes_with_every_question_leaves_room_for_what_is_read()
@@ -68,6 +90,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
             Assert.Empty(scope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().All
                 .Where(tool => tool.Access is null or Access.Business).Select(tool => tool.Key).Except(tools.Select(tool => tool.Name)));
         var weight = Weigh(messages, tools);
+        TestContext.Current.TestOutputHelper?.WriteLine($"Peso fijo de la consulta: {weight}. Margen hasta {FixedCeiling}: {FixedCeiling - weight}.");
         var heaviest = tools.Select(tool => (tool.Name, Tokens: Weigh([], [tool]) - Weigh([], []))).OrderByDescending(tool => tool.Tokens);
         Assert.True(weight <= FixedCeiling, $"Lo que va en cada pregunta pesa {weight} y su tope es {FixedCeiling}. Las herramientas, de mayor a menor: "
             + string.Join(", ", heaviest.Select(tool => $"{tool.Name} {tool.Tokens}")));

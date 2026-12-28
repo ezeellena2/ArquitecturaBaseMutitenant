@@ -23,11 +23,39 @@ Las consultas rápidas están antes del campo para escribir, cada una con su íc
 - **Como persona**, la plataforma tiene que haber habilitado el Asistente para las personas.
 - Alguien tiene que haberlo configurado. Si ves **El asistente todavía no está configurado**, pedíselo a quien administra la organización: [Configurar el Asistente](/manual/asistente/configurar).
 
+## Qué podés pedir
+
+Podés preguntar **¿Qué opciones tiene el catálogo Repuestos?** o **¿Qué temas quedaron sin respuesta en WhatsApp?**. El Asistente consulta los datos de la organización activa si tenés acceso a esas pantallas.
+
+Desde el panel del Asistente o desde **Inicio**, abrí **Qué podés pedirme**. Buscá un tema, como «roles», o una palabra del ejemplo. En **Lo que puedo usar**, tocá la pregunta que más se parece a la tuya. Queda escrita en el panel para que la revises antes de tocar **Enviar**.
+
+<Frame caption="En este ejemplo, Lucía puede consultar empresas y formularios. Las etiquetas indican qué hace cada pedido y por qué canales está disponible.">
+  <img src="/manual/asistente/img/que-podes-pedirme.jpg" alt="Catálogo del Asistente con buscador y ejemplos agrupados por área en una organización." />
+</Frame>
+
+Si tenés permiso para configurar el Asistente, elegí **Toda la organización** para revisar los permisos y los motivos de las operaciones apagadas. En esa vista los ejemplos son informativos. En Plataforma, **Asistente → Catálogo** permite elegir qué acceso revisar.
+
+Cuando preguntás **¿Cuánta gente hay en mi empresa?**, si podés consultar una sola empresa activa, el Asistente usa esa. Si podés consultar varias, te pide que elijas. Cada vez que consultás, vuelve a comprobar tus permisos.
+
+Si dos empresas se llaman igual, fijate en la referencia que acompaña al nombre. Tocá el botón que está debajo de la pregunta que querés responder. Si ya no tenés acceso a esa empresa, volvé a preguntar para ver las opciones vigentes.
+
+<Frame caption="Las dos empresas se llaman Centro. Cada botón corresponde a una empresa y a la pregunta que tenés arriba.">
+  <img src="/manual/asistente/img/elegir-empresa.jpg" alt="El Asistente pregunta de cuál empresa querés consultar los miembros y ofrece dos botones con el nombre Centro y referencias distintas." />
+</Frame>
+
+Preguntá **¿Qué podés hacer?** o acotá la pregunta a un tema, por ejemplo **¿Qué puedo consultar sobre roles?**. Los ejemplos dependen del acceso que estás usando, de tus permisos actuales y de los módulos habilitados. Consultar el catálogo no ejecuta los ejemplos.
+
+Si configurás el Asistente de la organización, también podés revisar qué operaciones están apagadas y qué permiso pide cada una. En Plataforma, quien tiene permiso para ver la configuración puede comparar los tres accesos sin entrar a una organización ni consultar sus datos.
+
 ## Paso a paso
 
 <Steps>
   <Step title="Aceptá el aviso">
-    La primera vez aparece **Antes de tu primera consulta**: «Tus consultas las procesa un proveedor de IA; no subas datos sensibles.» Tocá **Entendido**.
+    La primera vez aparece **Antes de tu primera consulta**. Leé el aviso y tocá **Entendido** para seguir. Si abriste el Asistente desde el ícono, podés volver a tu pantalla con **Cerrar** o con **Esc**. Conservás lo que estabas escribiendo y el aviso vuelve a aparecer la próxima vez.
+
+    <Frame caption="La cruz del aviso te devuelve a la pantalla sin aceptar.">
+      <img src="/manual/asistente/img/aviso-del-panel.jpg" alt="Aviso Antes de tu primera consulta sobre la pantalla de roles, con el botón Cerrar arriba a la derecha." />
+    </Frame>
   </Step>
   <Step title="Escribí tu consulta">
     Escribila en **Tu consulta** y tocá **Enviar**. También podés tocar una de las consultas rápidas, como **Usuarios activos** o **Invitaciones vencidas**: responden al instante y no gastan tu cupo.
@@ -48,6 +76,14 @@ Si usás **Grabar audio** y la transcripción tarda, esperá antes de volver a g
 
 ## Comportamientos no obvios
 
+Si necesitás elegir una empresa, el Asistente espera tu respuesta. Al volver a abrir la conversación, las opciones se vuelven a comprobar con tus permisos actuales.
+
+Cuando preguntás por algo que no podés hacer, el Asistente puede explicarte qué permiso falta o qué módulo tendría que habilitar la organización. Si el pedido es ambiguo, probá con el nombre de la función.
+
+En **Conectar por MCP** podés pedirle al Asistente los pasos para configurar tu cliente o comprobar la conexión. La guía requiere permiso para administrar integraciones. Nunca pegues secretos en el chat.
+
+Las guías respetan los permisos de cada pantalla. Por ejemplo, para consultar los pasos de **Chats de WhatsApp** necesitás acceso a los chats con clientes o a los internos.
+
 Si se corta la conexión, el Asistente puede recuperar la respuesta de un pedido terminado mientras la copia temporal tenga menos de 24 horas y conserves el acceso. Al cumplirse las 24 horas, esa copia deja de estar disponible. El historial de [Conversaciones](/manual/asistente/conversaciones) tiene sus propios plazos.
 
 <AccordionGroup>
@@ -55,9 +91,13 @@ Si se corta la conexión, el Asistente puede recuperar la respuesta de un pedido
     El Asistente responde una cantidad de consultas a la vez en cada organización, y hay otro tope entre todas las que usan la clave de la plataforma. Si se llegó al tope, la consulta no se pierde: ves **Tu consulta está en espera, hay N antes** o **Tu consulta está en espera; es la próxima**. Cuando le toca, el aviso desaparece y la respuesta empieza sola. El tiempo que esperó no le resta tiempo para responder.
   </Accordion>
   <Accordion title="Cerrar la pestaña no corta la respuesta">
+    Podés tocar **Detener** incluso mientras el Asistente consulta la pantalla que tenés abierta. Después podés hacer otra pregunta en la misma conversación.
+
     Si cerrás la pestaña o cambiás de conversación, el Asistente termina de responder igual y la respuesta queda guardada. Solo **Detener** la corta. Detener una consulta en espera la cierra sin respuesta.
   </Accordion>
   <Accordion title="Las respuestas dependen de tus permisos de ahora">
+    Cuando preguntás por **Para resolver**, cada pendiente depende de sus propios permisos. Si perdés el acceso a uno de los que el Asistente usó, la respuesta se corta.
+
     Si perdés el acceso a una pantalla con el Asistente abierto, desaparecen su nombre y sus preguntas sugeridas. Podés seguir en el chat con los permisos que conservás. Las explicaciones de ayuda también respetan tus permisos. El Asistente consulta con los permisos que tenés en el momento. Si te quitan un permiso, deja de ver esos datos, también en una conversación vieja.
 
     Si te lo quitan mientras te contesta, la respuesta se corta ahí con **Ya no tenés permiso para ver eso**. Queda lo que ya había escrito y podés seguir preguntando en la misma conversación. Pasa lo mismo si apagan el módulo de donde salían los datos o si dejás de ver una de las empresas que estaba usando.
@@ -94,13 +134,49 @@ Con **Ver trabajos**, abrí el historial de una limpieza y tocá **Asistente**. 
 
 Si te quedaste sin consultas del día o la organización llegó a su tope, ver [Topes y uso](/manual/asistente/topes-y-uso).
 
+Cuando consultás respuestas de un formulario, el Asistente recibe los números y las cantidades, pero omite textos, opciones y el detalle de las filas. Para saber qué escribió o eligió alguien, abrí la respuesta en Formularios con tu permiso habitual.
+
+Para pedir instrucciones, escribí la pregunta con tus palabras. Por ejemplo, **¿Cómo cambio el logo?** o **¿Cómo exporto las respuestas de un formulario?**. El Asistente busca guías en tu idioma según el acceso, los permisos y los módulos disponibles.
+
 ## La copia de datos personales
+
+Para encontrar la guía específica, buscá **Exportar mis datos**. Si buscás solo **cuenta**, también pueden aparecer otras guías relacionadas a las que tengas acceso.
 
 Si preguntás «¿Cómo exporto mis datos?» desde tu acceso personal o de empresa, el Asistente te orienta para llegar a [Mi cuenta](/manual/identidad/mi-cuenta) › **Privacidad**. El pedido y la descarga los hacés vos en tu cuenta. El Asistente no recibe el archivo ni el enlace de descarga.
 
 ## Para probar
 
+Buscá **Exportar mis datos** en español y **Export my data** en inglés. En cada idioma comprobá que veas solo la guía de exportación. Después buscá **cuenta** o **account** y comprobá que también aparezca la guía general de Mi cuenta. Repetí con el acceso personal y el de empresa.
+
 Desde tu acceso personal, pedile al Asistente que te descargue una copia de tus datos. Comprobá que te indique dónde pedirla sin iniciar el pedido ni mostrar un enlace de descarga. Repetí la consulta desde una empresa.
+
+Con una cuenta que puede consultar roles pero no la auditoría, preguntá quién cambió los roles esta semana. Comprobá que se explique el permiso necesario sin mostrar registros ni cantidades.
+
+Buscá «catálogo» y consultá las opciones de un catálogo manual de prueba. Comparalas con la ficha del catálogo y repetí la búsqueda con una cuenta sin permiso para leer catálogos.
+
+Abrí **Qué podés pedirme**, buscá «Vendedores» y tocá el ejemplo de roles. Editá la pregunta sin enviarla. Comprobá que no aparezca una respuesta ni se inicie una conversación. Desde **Toda la organización**, revisá las operaciones apagadas y verificá que los ejemplos no se envíen.
+
+Con acceso a dos empresas, preguntá cuántas personas hay en tu empresa. Comprobá que aparezcan ambas opciones y elegí una. Quitá el acceso a la otra y repetí la pregunta en una conversación nueva. Ahora debe usar la única empresa disponible.
+
+Usá dos empresas con el mismo nombre y distinta cantidad de miembros. Repetí la consulta y elegí un botón distinto cada vez. Contrastá las dos respuestas con los miembros de cada empresa. Probá también perder el permiso después de ver los botones y antes de elegir. No deben aparecer los datos de esa empresa.
+
+Pedí una lista cuando tenés acceso a tres empresas. Perdé el acceso a una y repetí la pregunta. Al volver al chat, la nueva pregunta debe conservar sus dos opciones, aunque aparezca junto a la anterior.
+
+Preguntá qué podés consultar sobre roles desde una organización. Quitá el permiso de lectura de roles a la cuenta de prueba y volvé a preguntar. Verificá que la consulta haya dejado de ofrecerse. Cambiá a tu acceso personal y comprobá que no aparezcan ejemplos de la organización.
+
+Con permiso para administrar integraciones, abrí **Conectar por MCP** y preguntá cuándo conviene separar las credenciales. Comprobá que la ayuda distinga las consultas de respuestas de terceros de las operaciones que guardan cambios.
+
+Con WhatsApp habilitado y sin acceso a ninguno de los dos tipos de chat, pedí la guía de Chats. Comprobá que solo esté disponible cuando tengas permiso para al menos uno.
+
+Con permiso para administrar la página pública, preguntá **¿Cómo cambio el logo?**. Verificá que recibas pasos que puedas seguir. Cambiá al acceso personal y comprobá que no te ofrezca la guía de administración de la organización.
+
+Desde la ficha de un rol, preguntá por ese rol y tocá **Detener** apenas empiece la consulta. Comprobá que puedas volver a escribir enseguida en la misma conversación y que la respuesta detenida no se reanude.
+
+En una organización con una invitación vencida, pedí **¿Qué tengo para resolver?**. Mientras llega la respuesta, hacé que otra persona te quite el permiso para invitar. Comprobá que se corte con **Ya no tenés permiso para ver eso**. Repetí quitando solo un permiso ajeno a los pendientes consultados y comprobá que pueda terminar.
+
+Consultá una respuesta de prueba que tenga un número y un comentario. Probá buscarla y pedir el detalle. El Asistente puede informar el número. Comprobá que no dé por vacío el comentario ni reproduzca su contenido.
+
+Con una cuenta que todavía no aceptó el aviso, empezá a editar un rol y abrí el Asistente desde el ícono. Tocá **Cerrar** en el aviso. Comprobá que el panel se cierre, el foco vuelva al ícono y el borrador siga intacto. Volvé a abrirlo y comprobá que el aviso reaparezca. Repetí con **Esc**.
 
 En Plataforma, abrí el historial de dos trabajos distintos, uno después del otro. Comprobá que el nombre sobre el historial y el del Asistente coincidan en ambos casos. Preguntá qué significa **A revisar** en [Trabajos](/manual/plataforma/trabajos). Si te quitan **Ver trabajos** mientras el Asistente prepara la explicación, comprobá que deje de responder. Mantené abierto el panel y verificá que ya no mencione el trabajo ni ofrezca sus preguntas. Hacé otra consulta y comprobá que el chat siga disponible.
 

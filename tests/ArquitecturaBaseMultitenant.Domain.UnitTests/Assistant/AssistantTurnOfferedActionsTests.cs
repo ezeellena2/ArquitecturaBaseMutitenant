@@ -10,20 +10,22 @@ public sealed class AssistantTurnOfferedActionsTests
     private static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
 
     [Theory]
-    [InlineData(true, 2)]
-    [InlineData(false, 1)]
-    public void A_turn_with_actions_is_sealed_with_engine_version_two_and_one_without_with_one(bool offersActions, int version)
+    [InlineData(true, false, 2)]
+    [InlineData(false, false, 1)]
+    [InlineData(true, true, 7)]
+    [InlineData(false, true, 7)]
+    public void The_engine_must_understand_the_offered_actions_and_company_selection(bool offersActions, bool choice, int version)
     {
         var work = AssistantTurnWork.Create(Guid.CreateVersion7(), Guid.CreateVersion7(), Access.Business, Guid.CreateVersion7(),
             TenantKind.Business, "es-AR", "America/Argentina/Buenos_Aires", null, Guid.CreateVersion7(), "fake-chat-model",
-            "Low", AssistantKeyFunding.PlatformKey, Now, Now.AddMinutes(5), offersActions);
+            "Low", AssistantKeyFunding.PlatformKey, Now, Now.AddMinutes(5), offersActions, hasCompanyChoice: choice);
 
         Assert.Equal(version, work.EngineVersion);
         Assert.Equal(2, AssistantTurnWork.WithActionsEngineVersion);
         Assert.Equal(3, AssistantTurnWork.ChannelEngineVersion);
         Assert.Equal(4, AssistantTurnWork.HomeMediaEngineVersion);
         Assert.Equal(6, AssistantTurnWork.ContextEngineVersion);
-        Assert.Equal(6, AssistantTurnWork.CurrentEngineVersion);
+        Assert.Equal(7, AssistantTurnWork.CurrentEngineVersion);
     }
 
     [Fact]

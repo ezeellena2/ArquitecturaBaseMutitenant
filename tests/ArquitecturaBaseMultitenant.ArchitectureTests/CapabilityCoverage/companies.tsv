@@ -1,0 +1,9 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+DELETE api/companies/{companyid}/invitations/{invitationid}	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+POST api/companies	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+POST api/companies/{companyid}/invitations/{invitationid}/resend	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+POST api/companies/{companyid}/members	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}/members/{memberid}/roles	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}/members/{memberid}/status	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}/status	pendiente-mcp	KAN-334: nivelación de Empresas, Miembros e Invitaciones.

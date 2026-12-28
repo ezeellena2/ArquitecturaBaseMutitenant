@@ -131,10 +131,12 @@ public sealed class ModuleRemovalGuideTests
     [Fact]
     public void Help_articles_of_a_module_are_named_in_its_removal_guide()
     {
-        var manifest = Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Infrastructure", "Modules", "Assistant", "Help",
-            "Articles", "index.json");
-        var issues = !File.Exists(manifest) ? [] : GuidedModules(InstalledModules.Names.Where(module => module != "Assistant"))
-            .SelectMany(entry => UnnamedHelpTopics(File.ReadAllText(manifest), entry.Module, entry.Text).Select(topic => $"{entry.Guide}: {topic}"))
+        var articles = Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Infrastructure", "Modules", "Assistant", "Help", "Articles");
+        var manifests = Directory.Exists(articles)
+            ? Directory.GetFiles(articles, "index.json", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray() : [];
+        var issues = GuidedModules(InstalledModules.Names.Where(module => module != "Assistant"))
+            .SelectMany(entry => manifests.SelectMany(manifest => UnnamedHelpTopics(manifest, entry.Module, entry.Text)
+                .Select(topic => $"{entry.Guide}: {topic}")))
             .ToList();
 
         Assert.True(issues.Count == 0, "Un artículo de ayuda es del módulo y su guía de retiro no lo nombra:"

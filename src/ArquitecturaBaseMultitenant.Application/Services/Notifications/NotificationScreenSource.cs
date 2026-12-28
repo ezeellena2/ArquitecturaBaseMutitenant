@@ -13,8 +13,8 @@ internal sealed class NotificationScreenSource : IAssistantScreenSource
 
     public IReadOnlyList<AssistantScreen> Screens { get; } =
     [
-        new("personal.notices", Access.Consumer, "/avisos"),
-        new("business.notices", Access.Business, "/avisos"),
-        new("platform.notices", Access.Platform, "/plataforma/avisos"),
+        new("personal.notices", Access.Consumer, "/avisos") { HelpTopics = ["identity.notices"] },
+        new("business.notices", Access.Business, "/avisos") { HelpTopics = ["identity.notices"] },
+        new("platform.notices", Access.Platform, "/plataforma/avisos") { HelpTopics = ["identity.notices"] },
     ];
 }

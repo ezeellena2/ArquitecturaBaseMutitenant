@@ -39,7 +39,7 @@ src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitMiddleware.cs | RateLi
 src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | TenantResolutionMiddleware.InvokeAsync(HttpContext, IAccessStatusCache, ITenantAccessInitializer, ITenantReader) | 39 | 103
 src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 128
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 127
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAttachmentService.cs | AssistantAttachmentService.UploadAsync(Guid, AssistantUploadRequest, CancellationToken) | - | 66
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAuthoringAdmissionPolicy.cs | AssistantAuthoringAdmissionPolicy.ResolveAsync(ExecutionActor, Guid, IReadOnlyList<Guid>, AssistantAuthoringKind?, CancellationToken) | 30 | -
@@ -51,7 +51,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantQuickResponseBuilder.cs | AssistantQuickResponseBuilder.BuildAsync(AssistantQuickDefinition, AssistantQuickDataResponse, string, string, CancellationToken, IReadOnlyList<AssistantSnapshotSubjectCopy>?, IReadOnlyList<AssistantSubjectLabel>?) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantReportBuilder.cs | AssistantReportBuilder.BuildSchema() | - | 73
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantSettingsWriter.cs | AssistantSettingsWriter.UpdateOrganizationAsync(UpdateOrganizationAssistantSettingsRequest, CancellationToken) | 29 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnRequester.cs | AssistantTurnRequester.AdmitAsync(Guid, SendAssistantMessageRequest, AssistantTurnPreparation, CancellationToken) | 27 | 63
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnService.cs | AssistantTurnService.ClaimAsync(Guid, Guid, CancellationToken) | 41 | 89
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 31 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs | FormsOptions.IsValid(FormsOptions) | 26 | -

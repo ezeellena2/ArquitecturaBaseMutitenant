@@ -110,6 +110,16 @@
   <data name="PublicPageModeration.BlockedBody" xml:space="preserve"><value>{0} La plataforma despublicó la página de {1}. Quedó en borrador y no se puede publicar hasta que la plataforma lo permita.</value></data>
   <data name="PublicPageModeration.AllowedBody" xml:space="preserve"><value>{0} La plataforma permitió volver a publicar la página de {1}. Podés revisarla y publicarla desde tu organización.</value></data>
   <data name="PublicPageModeration.Note" xml:space="preserve"><value>Tu organización y sus accesos siguen funcionando.</value></data>
+  <data name="OrganizationApproved.Subject" xml:space="preserve"><value>Aprobamos tu organización</value></data>
+  <data name="OrganizationApproved.Title" xml:space="preserve"><value>Tu organización ya está lista</value></data>
+  <data name="OrganizationApproved.Body" xml:space="preserve"><value>{0} Aprobamos {1} y terminamos el alta. Ya podés entrar como Dueño de tu organización.</value></data>
+  <data name="OrganizationApproved.Note" xml:space="preserve"><value>Ingresá con los métodos de tu cuenta y elegí tu organización.</value></data>
+  <data name="LoginMethodRemovedPhone.Subject" xml:space="preserve"><value>Quitaste un teléfono de tu cuenta</value></data>
+  <data name="LoginMethodRemovedPhone.Title" xml:space="preserve"><value>Quitaste un método de ingreso</value></data>
+  <data name="LoginMethodRemovedPhone.Body" xml:space="preserve"><value>{0} El {1} a las {2} quitaste el teléfono {3} de tu cuenta de {4}. Ya no sirve para ingresar.</value></data>
+  <data name="LoginMethodPrimaryPhone.Subject" xml:space="preserve"><value>Cambiaste el método principal de tu cuenta</value></data>
+  <data name="LoginMethodPrimaryPhone.Title" xml:space="preserve"><value>Cambiaste tu método principal</value></data>
+  <data name="LoginMethodPrimaryPhone.Body" xml:space="preserve"><value>{0} El {1} a las {2} elegiste el teléfono {3} como método principal de tu cuenta de {4}. Desde ahora, los avisos llegan ahí.</value></data>
   <data name="ModuleApproved.Subject" xml:space="preserve"><value>Pedido de módulo aprobado</value></data>
   <data name="ModuleApproved.Title" xml:space="preserve"><value>Se aprobó el pedido</value></data>
   <data name="ModuleApproved.Body" xml:space="preserve"><value>{0} Se aprobó el pedido de {1} para {2}.</value></data>
@@ -121,14 +131,4 @@
   <data name="ModuleRejected.Body" xml:space="preserve"><value>{0} No se aprobó el pedido de {1} para {2}.</value></data>
   <data name="ModuleRejected.Reason" xml:space="preserve"><value>El motivo que informó Plataforma fue «{0}».</value></data>
   <data name="ModuleRequest.Note" xml:space="preserve"><value>Consultá el detalle en Administración → Módulos.</value></data>
-  <data name="OrganizationApproved.Subject" xml:space="preserve"><value>Aprobamos tu organización</value></data>
-  <data name="OrganizationApproved.Title" xml:space="preserve"><value>Tu organización ya está lista</value></data>
-  <data name="OrganizationApproved.Body" xml:space="preserve"><value>{0} Aprobamos {1} y terminamos el alta. Ya podés entrar como Dueño de tu organización.</value></data>
-  <data name="OrganizationApproved.Note" xml:space="preserve"><value>Ingresá con los métodos de tu cuenta y elegí tu organización.</value></data>
-  <data name="LoginMethodRemovedPhone.Subject" xml:space="preserve"><value>Quitaste un teléfono de tu cuenta</value></data>
-  <data name="LoginMethodRemovedPhone.Title" xml:space="preserve"><value>Quitaste un método de ingreso</value></data>
-  <data name="LoginMethodRemovedPhone.Body" xml:space="preserve"><value>{0} El {1} a las {2} quitaste el teléfono {3} de tu cuenta de {4}. Ya no sirve para ingresar.</value></data>
-  <data name="LoginMethodPrimaryPhone.Subject" xml:space="preserve"><value>Cambiaste el método principal de tu cuenta</value></data>
-  <data name="LoginMethodPrimaryPhone.Title" xml:space="preserve"><value>Cambiaste tu método principal</value></data>
-  <data name="LoginMethodPrimaryPhone.Body" xml:space="preserve"><value>{0} El {1} a las {2} elegiste el teléfono {3} como método principal de tu cuenta de {4}. Desde ahora, los avisos llegan ahí.</value></data>
 </root>

@@ -110,6 +110,16 @@
   <data name="PublicPageModeration.BlockedBody" xml:space="preserve"><value>{0} The platform unpublished the page for {1}. It is a draft and cannot be published until the platform allows it.</value></data>
   <data name="PublicPageModeration.AllowedBody" xml:space="preserve"><value>{0} The platform allowed the page for {1} to be published again. You can review and publish it from your organization.</value></data>
   <data name="PublicPageModeration.Note" xml:space="preserve"><value>Your organization and its access remain available.</value></data>
+  <data name="OrganizationApproved.Subject" xml:space="preserve"><value>We approved your organization</value></data>
+  <data name="OrganizationApproved.Title" xml:space="preserve"><value>Your organization is ready</value></data>
+  <data name="OrganizationApproved.Body" xml:space="preserve"><value>{0} We approved {1} and completed its setup. You can now enter your organization as its Owner.</value></data>
+  <data name="OrganizationApproved.Note" xml:space="preserve"><value>Sign in with your account methods and select your organization.</value></data>
+  <data name="LoginMethodRemovedPhone.Subject" xml:space="preserve"><value>You removed a phone from your account</value></data>
+  <data name="LoginMethodRemovedPhone.Title" xml:space="preserve"><value>You removed a sign-in method</value></data>
+  <data name="LoginMethodRemovedPhone.Body" xml:space="preserve"><value>{0} On {1} at {2}, you removed the phone {3} from your {4} account. You can no longer use it to sign in.</value></data>
+  <data name="LoginMethodPrimaryPhone.Subject" xml:space="preserve"><value>You changed your primary sign-in method</value></data>
+  <data name="LoginMethodPrimaryPhone.Title" xml:space="preserve"><value>You changed your primary method</value></data>
+  <data name="LoginMethodPrimaryPhone.Body" xml:space="preserve"><value>{0} On {1} at {2}, you chose the phone {3} as your primary sign-in method for your {4} account. Notices will now arrive there.</value></data>
   <data name="ModuleApproved.Subject" xml:space="preserve"><value>Module request approved</value></data>
   <data name="ModuleApproved.Title" xml:space="preserve"><value>Request approved</value></data>
   <data name="ModuleApproved.Body" xml:space="preserve"><value>{0} The request for {1} was approved for {2}.</value></data>
@@ -121,14 +131,4 @@
   <data name="ModuleRejected.Body" xml:space="preserve"><value>{0} The request for {1} was declined for {2}.</value></data>
   <data name="ModuleRejected.Reason" xml:space="preserve"><value>The platform team gave this reason “{0}”.</value></data>
   <data name="ModuleRequest.Note" xml:space="preserve"><value>See the details in Administration → Modules.</value></data>
-  <data name="OrganizationApproved.Subject" xml:space="preserve"><value>We approved your organization</value></data>
-  <data name="OrganizationApproved.Title" xml:space="preserve"><value>Your organization is ready</value></data>
-  <data name="OrganizationApproved.Body" xml:space="preserve"><value>{0} We approved {1} and completed its setup. You can now enter your organization as its Owner.</value></data>
-  <data name="OrganizationApproved.Note" xml:space="preserve"><value>Sign in with your account methods and select your organization.</value></data>
-  <data name="LoginMethodRemovedPhone.Subject" xml:space="preserve"><value>You removed a phone from your account</value></data>
-  <data name="LoginMethodRemovedPhone.Title" xml:space="preserve"><value>You removed a sign-in method</value></data>
-  <data name="LoginMethodRemovedPhone.Body" xml:space="preserve"><value>{0} On {1} at {2}, you removed the phone {3} from your {4} account. You can no longer use it to sign in.</value></data>
-  <data name="LoginMethodPrimaryPhone.Subject" xml:space="preserve"><value>You changed your primary sign-in method</value></data>
-  <data name="LoginMethodPrimaryPhone.Title" xml:space="preserve"><value>You changed your primary method</value></data>
-  <data name="LoginMethodPrimaryPhone.Body" xml:space="preserve"><value>{0} On {1} at {2}, you chose the phone {3} as your primary sign-in method for your {4} account. Notices will now arrive there.</value></data>
 </root>
