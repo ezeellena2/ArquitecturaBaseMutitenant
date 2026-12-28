@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Resuelve los avisos de cuenta que pueden enviarse con una plantilla de WhatsApp.</summary>
 internal sealed class WhatsAppAccountNoticeChannel(IWhatsAppChannelSettings settings, IWhatsAppTemplateRenderer templates,
     IOutbox outbox, IOutboxValidityPolicy validity, TimeProvider clock) : IAccountNoticeChannel
 {
@@ -14,7 +15,8 @@ internal sealed class WhatsAppAccountNoticeChannel(IWhatsAppChannelSettings sett
     public LoginMethodType MethodType => LoginMethodType.Phone;
     public async Task<Guid?> EnqueueAsync(Guid? userId, string destination, AccountNotice notice, CultureProfile culture, CancellationToken cancellationToken)
     {
-        if (notice is AccountNotice.OperatorInvited || !(await settings.GetSnapshotAsync(cancellationToken)).IsEnabled) return null;
+        if (notice is AccountNotice.OperatorInvited or AccountNotice.DataExportReady
+            || !(await settings.GetSnapshotAsync(cancellationToken)).IsEnabled) return null;
         var message = await templates.RenderNoticeAsync(destination, notice, culture, cancellationToken);
         if (message is null) return null;
         var discardAfterUtc = await validity.ResolveNoticeDeadlineUtcAsync(notice, clock.GetUtcNow().UtcDateTime, cancellationToken);

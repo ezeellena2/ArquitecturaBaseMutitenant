@@ -13,6 +13,7 @@ public static class FileSignaturePolicy
     };
 }
 
+/// <summary>Tipos de contenido compartidos por las políticas de archivos.</summary>
 public static class FileMediaTypes
 {
     public const string Png = "image/png";
@@ -26,6 +27,7 @@ public static class FileMediaTypes
     public const string ExcelOpenXml = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     public const string PowerPointOpenXml = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
     public const string PlainText = "text/plain";
+    public const string Json = "application/json";
     public const string Csv = "text/csv";
     public const string AudioAac = "audio/aac";
     public const string AudioAmr = "audio/amr";

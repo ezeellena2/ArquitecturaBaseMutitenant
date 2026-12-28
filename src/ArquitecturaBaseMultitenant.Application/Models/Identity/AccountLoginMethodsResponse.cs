@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Identity;
 
@@ -6,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Identity;
 /// <remarks><c>SoleOwnerOrganizations</c>: organizaciones donde la cuenta es la única Dueña; mientras haya alguna, no puede pedir la baja.</remarks>
 public sealed record AccountLoginMethodsResponse(IReadOnlyList<AccountLoginMethodResponse> Methods,
     bool CanLinkGoogle, bool NeedsPersonalLoginMethod, int AccountDeletionGraceDays,
-    IReadOnlyList<string> SoleOwnerOrganizations)
+    IReadOnlyList<string> SoleOwnerOrganizations, Email? DataExportEmail = null)
 {
     public override string ToString() => nameof(AccountLoginMethodsResponse);
 }

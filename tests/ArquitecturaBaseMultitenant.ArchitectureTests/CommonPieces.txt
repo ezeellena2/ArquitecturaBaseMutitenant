@@ -44,7 +44,7 @@ reportes | Forms | sí | FormSubmissionDatasetSource, FormCatalogDatasetSource
 reportes | Integrations | no | Son pocas credenciales y se ven enteras en su pantalla: lo que cambian se busca en la auditoría
 
 # ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/index.json.
-ayuda | cuenta | sí | identity.signin, personal.account
+ayuda | cuenta | sí | identity.signin, personal.account, personal.dataExport, business.dataExport
 ayuda | organizacion | sí | business.settings, business.home, modules.organization
 ayuda | usuarios | sí | business.users, business.roles
 ayuda | empresas | sí | business.companies
@@ -139,7 +139,7 @@ formularios | Forms | sí | FormStructuredSource, FormRecordSink, FormStructured
 formularios | Integrations | no | Conecta programas y no le pregunta nada a una persona: lo de formularios lo declara Formularios
 
 # archivos: subir, guardar y bajar un archivo.
-archivos | cuenta | pendiente | Bajar los datos propios desde Mi cuenta: docs/plans/despliegue/10-despliegue/exportar-mis-datos.md, B4
+archivos | cuenta | sí | DataExportFileUseContributor
 archivos | organizacion | pendiente | Subir una vez el logo y el ícono y verlos en el menú: docs/plans/marca/plan.md, B7 y B8
 archivos | usuarios | no | A cada usuario se lo reconoce por el nombre: una foto sería un dato personal más para cuidar
 archivos | empresas | no | La ficha tiene solo datos escritos, y los papeles de una empresa se cargan en Formularios
@@ -153,7 +153,7 @@ archivos | Integrations | no | Guarda credenciales y registros de uso, no adjunt
 
 # baja-de-cuenta: qué se borra cuando una persona cierra su cuenta.
 baja-de-cuenta | comun | sí | DurableIdempotencyDeletionParticipant, NotificationReadDeletionParticipant, OutboxDeletionParticipant
-baja-de-cuenta | cuenta | sí | LegalAcceptanceDeletionParticipant
+baja-de-cuenta | cuenta | sí | LegalAcceptanceDeletionParticipant, DataExportDeletionParticipant
 baja-de-cuenta | organizacion | no | La configuración y los dominios son de la organización y siguen cuando se va quien los cargó
 baja-de-cuenta | usuarios | sí | cuenta/MembershipDeletionParticipant
 baja-de-cuenta | empresas | no | La empresa es de la organización y sigue: el acceso de la persona cae con su membresía
@@ -193,7 +193,7 @@ modulo | Integrations | sí | IntegrationsFeatureDefinitionContributor, Integrat
 
 # trabajos: lo que se hace después, sin que nadie espere mirando la pantalla.
 trabajos | comun | sí | StoredFileQueuedMessageContributor, MessagingQueuedMessageContributor, OutboxSafetyNetParticipant, StoredFileSafetyNetParticipant
-trabajos | cuenta | sí | AuthQueuedMessageContributor, LegalQueuedMessageContributor, AccountRecoverySafetyNetParticipant, AccountDeletionSafetyNetParticipant
+trabajos | cuenta | sí | AuthQueuedMessageContributor, LegalQueuedMessageContributor, AccountRecoverySafetyNetParticipant, AccountDeletionSafetyNetParticipant, DataExportSafetyNetParticipant
 trabajos | organizacion | no | Todo se resuelve en el momento: un dominio se verifica al tocar «Verificar» y el resultado se ve ahí
 trabajos | usuarios | sí | InvitationQueuedMessageContributor, InvitationExpirySafetyNetParticipant
 trabajos | empresas | no | Crear o editar una empresa termina al guardar, y la invitación ya va por la cola de usuarios
@@ -219,7 +219,7 @@ auditoria | Forms | sí | FormsAuditTextSource, FormDefinition, FormCatalog, For
 auditoria | Integrations | sí | IntegrationCredential, IntegrationCredentialAuditWriter
 
 # no-repetir: que un doble toque o un reintento no lo cree ni lo mande dos veces.
-no-repetir | cuenta | sí | SignupController, LoginCodeController, AccountRecoveryController, AccountDeletionController
+no-repetir | cuenta | sí | SignupController, LoginCodeController, AccountRecoveryController, AccountDeletionController, DataExportsController
 no-repetir | organizacion | sí | OrganizationDomainsController, OrganizationModulesController
 no-repetir | usuarios | sí | OrganizationUsersController, RolesController, cuenta/InvitationsController
 no-repetir | empresas | sí | CompaniesController, CompanyMembersController, CompanyInvitationsController

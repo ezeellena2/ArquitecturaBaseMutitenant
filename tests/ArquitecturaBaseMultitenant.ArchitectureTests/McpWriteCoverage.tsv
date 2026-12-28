@@ -15,6 +15,7 @@ POST api/companies	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
 POST api/companies/{companyid}/invitations/{invitationid}/resend	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
 POST api/companies/{companyid}/members	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
 POST api/legal/accept	Exclusión: aceptación legal interactiva de una persona.
+POST api/me/data-export	Exclusión: la persona confirma la exportación de sus datos en Mi cuenta. Una credencial de organización no representa a esa persona.
 POST api/me/deletion	Exclusión: la operación es de la propia cuenta e identidad humana.
 POST api/me/external/google	Exclusión: la operación es de la propia cuenta e identidad humana.
 POST api/me/login-methods	Exclusión: la operación es de la propia cuenta e identidad humana.

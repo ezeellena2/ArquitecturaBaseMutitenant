@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -8,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Legal;
@@ -26,6 +29,87 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 [Collection(ApiTestGroup.Name)]
 public sealed partial class AssistantToolsExecutionTests(ApiFactory factory)
 {
+    [Theory]
+    [InlineData(false, "personal.account")]
+    [InlineData(true, "business.account")]
+    public async Task Export_help_opens_the_signed_in_account_without_requesting_or_downloading_data(bool business, string screen)
+    {
+        var ct = AssistantTestData.Ct;
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, ct);
+        if (business)
+        {
+            var tenantId = await OrganizationJourney.StageAsync(factory, account, "Privacidad de la cuenta", ct);
+            await AccountJourney.AuthorizeAsync(client, "business", ct, tenantId);
+            await AssistantTestData.EnableAsync(factory, tenantId);
+            await AssistantExecutionActorTests.AcceptNoticeAsync(client, "/api/organization/assistant/notice");
+        }
+        else
+        {
+            await AssistantTestData.PersonalAsync(factory, true);
+            await AssistantExecutionActorTests.AcceptNoticeAsync(client);
+        }
+
+        var actor = await AssistantExecutionActorTests.CaptureAsync(client);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var prepared = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, ct);
+        Assert.True(prepared.IsSuccess, prepared.IsFailure ? prepared.Error.Code : null);
+        using var active = services.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value);
+        var result = await services.GetRequiredService<ICapabilityReadOnlyScope>().RunAsync<AssistantTurnToolBuilder, Result<AssistantToolExecution>>(
+            (builder, token) => builder.ExecuteAsync("help_article", Args(new { search = "Export" }), null, false, token), ct);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        var source = Assert.IsType<AssistantStoredSource>(result.Value.ScreenSource);
+        Assert.Equal(screen, source.Screen);
+        var links = await services.GetRequiredService<AssistantScreenContextPolicy>()
+            .ProjectSourcesAsync(actor.Access, [source], CultureInfo.InvariantCulture, ct);
+        Assert.Equal("/cuenta", Assert.Single(links!).Path);
+        Assert.DoesNotContain("dataExport=", result.Value.Data, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Linked_employee_can_only_open_account_help_and_a_channel_without_a_person_cannot_read_it()
+    {
+        var ct = AssistantTestData.Ct;
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, account, "Ayuda de cuenta", ct);
+        await AccountJourney.AuthorizeAsync(client, "business", ct, tenantId);
+        await AssistantTestData.EnableAsync(factory, tenantId);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(client, "/api/organization/assistant/notice");
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var args = Args(new { topicKey = "business.dataExport" });
+        var channel = services.GetRequiredService<IChannelCapabilityReadOnlyScope>();
+        var anonymous = await channel.RunForChannelAsync<AssistantTurnToolBuilder, Result<AssistantToolExecution>>(
+            (builder, token) => builder.ExecuteAsync("help_article", args, null, false, token), ct);
+        Assert.True(anonymous.IsFailure);
+
+        var linked = services.GetRequiredService<ILinkedChannelCapabilityReadOnlyScope>();
+        var result = await linked.RunForLinkedAccountAsync<IServiceProvider, AssistantToolExecution>(
+            account.UserId, async (inner, token) =>
+            {
+                var builder = inner.GetRequiredService<AssistantTurnToolBuilder>();
+                var tools = await builder.BuildAsync(false, false, token);
+                Assert.Contains(tools, tool => tool.Name == "help_article");
+                foreach (var key in new[] { "data_export", "data_export_download" })
+                {
+                    Assert.DoesNotContain(tools, tool => tool.Name == key);
+                    Assert.True((await builder.ExecuteAsync(key, Args(new { }), null, false, token)).IsFailure);
+                }
+                var help = await builder.ExecuteAsync("help_article", args, null, false, token);
+                Assert.True(help.IsSuccess, help.IsFailure ? help.Error.Code : null);
+                var source = Assert.IsType<AssistantStoredSource>(help.Value.ScreenSource);
+                var links = await inner.GetRequiredService<AssistantScreenContextPolicy>()
+                    .ProjectSourcesAsync(Access.Business, [source], CultureInfo.InvariantCulture, token);
+                Assert.Equal("/cuenta", Assert.Single(links!).Path);
+                return help;
+            }, ct);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        Assert.DoesNotContain("dataExport=", result.Value.Data, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task Specific_company_permission_never_grants_another_company_and_is_rechecked_after_assignment_removal()
     {
