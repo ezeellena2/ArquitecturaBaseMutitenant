@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -358,20 +360,8 @@ public sealed class StuckWorkFunctionTests
         await app.InitializeAsync();
         var plans = new List<string>();
         await using var db = await CleanupIndexPlanTests.ExplainingContextAsync(app, plans);
+        await SeedTrafficAsync(db, Now);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('panel');
-            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,
-                tenant_id,inserted_at,published_at,published_by)
-            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,CASE WHEN n=1003 THEN 'signal' ELSE 'fast' END,1,'queue','private',
-                ('00000000-0000-0000-0000-' || lpad(CASE WHEN n%10<>0 THEN '100' ELSE ((n/10)%99+1)::text END,12,'0'))::uuid,
-                {Now.AddHours(-3)},CASE WHEN n>1003 THEN {Now.AddHours(-2)} END,CASE WHEN n>1003 THEN 1 END
-            FROM generate_series(1,100000) n;
-            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,resolved_at)
-            SELECT origin,effect_key,revision,tenant_id,'done',{Now.AddHours(-1)}
-            FROM dispatch.dispatch_events WHERE origin='panel' AND published_at IS NOT NULL;
-            ANALYZE dispatch.dispatch_events;
-            ANALYZE dispatch.dispatch_effects;
-            ANALYZE dispatch.unclaimed_events;
             SET auto_explain.log_nested_statements=on;
             SET ROLE mt_app;
             """, Ct);
@@ -397,6 +387,86 @@ public sealed class StuckWorkFunctionTests
         Assert.DoesNotContain(scans, node => node.GetProperty("Relation Name").GetString() is "dispatch_events" or "dispatch_effects"
             && node.GetProperty("Node Type").GetString() is "Seq Scan" or "Parallel Seq Scan");
         Assert.Contains(scans, node => node.GetProperty("Relation Name").GetString() == "unclaimed_events");
+    }
+
+    // S1, en un servidor propio. El tiempo de espera es real y no alarga las corridas normales.
+    [Fact(Explicit = true)]
+    public async Task Panel_reads_under_load_stop_for_ten_minutes_after_the_request()
+    {
+        await using var app = ApiFactory.WithStatementStatistics();
+        await app.InitializeAsync();
+        await using var stats = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(app.BootstrapConnectionString)
+        {
+            Database = app.DatabaseName
+        }.ConnectionString);
+        await using var setup = stats.CreateCommand("CREATE EXTENSION pg_stat_statements");
+        await setup.ExecuteNonQueryAsync(Ct);
+        await using var owner = Owner(app);
+        await SeedTrafficAsync(owner, app.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+        var expected = 3 + (InstalledModules.IsInstalled("Assistant") ? 1 : 0) + (InstalledModules.IsInstalled("WhatsApp") ? 1 : 0);
+        // Una primera lectura compila los planes de EF. La segunda mide ambas vistas, incluida su proyección.
+        await ReadPanelsAsync(measure: false);
+        await ReadPanelsAsync(measure: true);
+        var before = await CallsAsync();
+        await Task.Delay(TimeSpan.FromMinutes(10), Ct);
+        Assert.Equal(before, await CallsAsync());
+
+        async Task ReadPanelsAsync(bool measure)
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            var jobs = scope.ServiceProvider.GetRequiredService<IPlatformScheduledJobService>();
+            var work = scope.ServiceProvider.GetRequiredService<IPlatformStuckWorkService>();
+            var start = await CallsAsync();
+            var timer = Stopwatch.StartNew();
+            var schedule = await jobs.ListAsync(Ct);
+            var scheduleTime = timer.Elapsed;
+            Assert.NotEmpty(schedule.Value.Jobs);
+            var middle = await CallsAsync();
+            timer.Restart();
+            var summary = await work.ListAsync(Ct);
+            var summaryTime = timer.Elapsed;
+            var backlog = Assert.Single(summary.Value.Functions, row => row.Key == "other");
+            Assert.Equal(1000, backlog.Items);
+            Assert.True(backlog.LimitReached);
+            Assert.Equal(3L, middle - start);
+            Assert.Equal(expected, await CallsAsync() - middle);
+            if (!measure) return;
+            TestContext.Current.TestOutputHelper?.WriteLine($"Horarios {scheduleTime}, pendientes {summaryTime}.");
+            Assert.True(scheduleTime < TimeSpan.FromMilliseconds(500), $"Horarios {scheduleTime}.");
+            Assert.True(summaryTime < TimeSpan.FromMilliseconds(500), $"Pendientes {summaryTime}.");
+        }
+
+        async Task<long> CallsAsync()
+        {
+            await using var read = stats.CreateCommand("""
+                SELECT coalesce(sum(calls),0)::bigint FROM pg_stat_statements
+                WHERE userid='mt_app'::regrole AND toplevel
+                  AND dbid=(SELECT oid FROM pg_database WHERE datname=current_database())
+                  AND (query LIKE '%read_stuck_%' OR query LIKE '%pg_catalog.pg_locks%hangfire.hash%'
+                    OR (query LIKE '%"ScheduledJobRuns"%' AND (query LIKE '%DISTINCT ON%' OR query LIKE '%GROUP BY%'))
+                    OR (query LIKE '%GROUP BY%' AND (query LIKE '%"OutboxMessages"%' OR query LIKE '%"AssistantBudgetAlerts"%')))
+                """);
+            return Assert.IsType<long>(await read.ExecuteScalarAsync(Ct));
+        }
+    }
+
+    private static async Task SeedTrafficAsync(ApplicationDbContext db, DateTime nowUtc)
+    {
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO dispatch.dispatch_owner(origin) VALUES ('panel');
+            INSERT INTO dispatch.dispatch_events(event_id,origin,effect_key,revision,contract,contract_version,queue,payload,
+                tenant_id,inserted_at,published_at,published_by)
+            SELECT gen_random_uuid(),'panel',gen_random_uuid(),1,CASE WHEN n=1003 THEN 'signal' ELSE 'fast' END,1,'queue','private',
+                ('00000000-0000-0000-0000-' || lpad(CASE WHEN n%10<>0 THEN '100' ELSE ((n/10)%99+1)::text END,12,'0'))::uuid,
+                {nowUtc.AddHours(-3)},CASE WHEN n>1003 THEN {nowUtc.AddHours(-2)} END,CASE WHEN n>1003 THEN 1 END
+            FROM generate_series(1,100000) n;
+            INSERT INTO dispatch.dispatch_effects(origin,effect_key,revision,tenant_id,status,resolved_at)
+            SELECT origin,effect_key,revision,tenant_id,'done',{nowUtc.AddHours(-1)}
+            FROM dispatch.dispatch_events WHERE origin='panel' AND published_at IS NOT NULL;
+            ANALYZE dispatch.dispatch_events;
+            ANALYZE dispatch.dispatch_effects;
+            ANALYZE dispatch.unclaimed_events;
+            """, Ct);
     }
 
     private static ApplicationDbContext Owner(ApiFactory app)
