@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,27 +25,33 @@ internal sealed partial class FormRecordReader
             .ToPagedResultAsync(request, ct);
     }
 
-    // Arranca en el índice de la vigente y sigue las claves primarias de las anteriores, en el orden real de corrección.
     private IQueryable<HistoryRevision> RevisionChain(Guid tenantId, Guid definitionId, Guid headId, Guid? ownerId) =>
-        context.Database.SqlQuery<HistoryRevision>($"""
-            WITH RECURSIVE history AS (
-                SELECT r."Id", r."CorrectedAtUtc", r."CorrectedByUserId", r."CorrectionReason", r."CorrectionOfRecordId",
-                    r."SourceKey", 0 AS "Depth"
-                FROM tenant."FormRecords" AS r
-                WHERE r."TenantId" = {tenantId} AND r."DefinitionId" = {definitionId} AND r."Id" = {headId}
-                    AND ({ownerId}::uuid IS NULL OR r."RespondentUserId" = {ownerId})
-                UNION ALL
-                SELECT r."Id", r."CorrectedAtUtc", r."CorrectedByUserId", r."CorrectionReason", r."CorrectionOfRecordId",
-                    r."SourceKey", history."Depth" + 1
-                FROM history JOIN tenant."FormRecords" AS r ON r."Id" = history."CorrectionOfRecordId"
-                WHERE r."TenantId" = {tenantId} AND r."DefinitionId" = {definitionId}
-                    AND ({ownerId}::uuid IS NULL OR r."RespondentUserId" = {ownerId})
-            )
-            SELECT * FROM history
+        Revisions(context, tenantId, ownerId).Where(row => row.DefinitionId == definitionId && row.HeadId == headId);
+
+    // LATERAL permite que el historial y la cola elijan la cabecera por id en la misma sentencia.
+    // Cada paso sigue la clave de la revisión anterior, incluso si dos correcciones tienen la misma fecha.
+    internal static IQueryable<HistoryRevision> Revisions(ApplicationDbContext db, Guid tenantId, Guid? ownerId) =>
+        db.Database.SqlQuery<HistoryRevision>($"""
+            SELECT head."Id" AS "HeadId", head."DefinitionId", chain.*
+            FROM tenant."FormRecords" AS head
+            CROSS JOIN LATERAL (
+                WITH RECURSIVE history AS (
+                    SELECT head."Id", head."CorrectedAtUtc", head."CorrectedByUserId", head."CorrectionReason",
+                        head."CorrectionOfRecordId", head."SourceKey", 0 AS "Depth"
+                    UNION ALL
+                    SELECT r."Id", r."CorrectedAtUtc", r."CorrectedByUserId", r."CorrectionReason",
+                        r."CorrectionOfRecordId", r."SourceKey", history."Depth" + 1
+                    FROM history JOIN tenant."FormRecords" AS r ON r."Id" = history."CorrectionOfRecordId"
+                    WHERE r."TenantId" = {tenantId} AND r."DefinitionId" = head."DefinitionId" AND r."Number" = head."Number"
+                        AND ({ownerId}::uuid IS NULL OR r."RespondentUserId" = {ownerId})
+                )
+                SELECT * FROM history
+            ) AS chain
+            WHERE head."TenantId" = {tenantId} AND ({ownerId}::uuid IS NULL OR head."RespondentUserId" = {ownerId})
             """);
 
-    private sealed record HistoryRevision(Guid Id, DateTime? CorrectedAtUtc, Guid? CorrectedByUserId, string? CorrectionReason,
-        Guid? CorrectionOfRecordId, string SourceKey, int Depth)
+    internal sealed record HistoryRevision(Guid HeadId, Guid DefinitionId, Guid Id, DateTime? CorrectedAtUtc, Guid? CorrectedByUserId,
+        string? CorrectionReason, Guid? CorrectionOfRecordId, string SourceKey, int Depth)
     {
         public override string ToString() => nameof(HistoryRevision);
     }
