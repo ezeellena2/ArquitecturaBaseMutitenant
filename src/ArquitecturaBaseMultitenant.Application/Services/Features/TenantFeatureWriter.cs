@@ -15,10 +15,10 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Features;
 /// <summary>Dentro de la transacción del servicio, modifica una vía y avisa según la vigencia de todas juntas.</summary>
 internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureRepository features,
     IFeatureCatalog catalog, PlatformAuditWriter audit, ITenantSettingsRepository settings, ITimeZoneService timeZones,
-    IEnumerable<IModuleActivationObserver> activationObservers, TimeProvider clock)
+    IEnumerable<IModuleActivationObserver> activationObservers, IPlatformModuleRequestRepository requests, TimeProvider clock)
 {
     internal async Task<Result<TenantFeature>> WriteAsync(Guid tenantId, string key, bool enabled, TenantFeatureSource source,
-        DateOnly? expiresOn, uint expectedVersion, string reason, CancellationToken ct)
+        DateOnly? expiresOn, uint expectedVersion, string reason, uint? approvedVersion, CancellationToken ct)
     {
         var definition = catalog.All.SingleOrDefault(row => row.Key == key);
         if (definition is not null) await features.LockForChangeAsync(tenantId, definition.Key, ct);
@@ -26,6 +26,8 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
         if (tenant is not { Kind: TenantKind.Business }) return TenantErrors.NotFound;
         if (definition is null) return TenantFeatureErrors.NotFound;
         if (!definition.Supports(tenant.Kind)) return TenantFeatureErrors.InvalidScope;
+
+        if (enabled && tenant.Status != TenantStatus.Active) return ModuleRequestErrors.OrganizationUnavailable;
 
         // Plan, Manual y Trial comparten la fila editable de la ficha. Cada otra vía tiene la suya.
         var rows = await features.ListForUpdateAsync(tenantId, key, ct);
@@ -35,6 +37,12 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
         if (feature is null && expectedVersion != 0) return TenantFeatureErrors.NotFound;
         if (feature is not null && feature.Version != expectedVersion) throw new ConcurrencyConflictException();
 
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var replaceApproval = source.IsPlatformManaged() && (!enabled || expiresOn.HasValue);
+        var approved = replaceApproval
+            ? rows.SingleOrDefault(row => row.Source == TenantFeatureSource.Approved && row.IsEnabledAt(nowUtc)) : null;
+        if (replaceApproval && approved?.Version != approvedVersion) throw new ConcurrencyConflictException();
+
         DateTime? expiresAtUtc = null;
         if (expiresOn is { } lastDay)
         {
@@ -43,8 +51,27 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
             expiresAtUtc = timeZones.GetDayRangeUtc(lastDay, preferences.DefaultTimeZoneId).EndUtc;
         }
 
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
         var wasEnabled = TenantFeatureRow.IsModuleEnabled(rows.Select(TenantFeatureRow.From), key, definition.DefaultEnabled, nowUtc);
+        var changes = new SecurityEventChanges();
+        var result = Change(tenantId, definition, feature, approved, enabled, source, expiresOn, expiresAtUtc, nowUtc, expectedVersion, changes);
+        if (result.IsFailure) return result.Error;
+        if (source.IsPlatformManaged()) await requests.TouchPendingAsync(tenantId, key, ct);
+        audit.RecordFeatures(tenantId, reason, changes);
+        // Si ninguna vía estaba vigente, solo la que acabamos de escribir puede activar el módulo.
+        var activated = !wasEnabled && result.Value.IsEnabledAt(nowUtc);
+        foreach (var observer in activationObservers)
+        {
+            await observer.OnModuleChangedAsync(tenantId, definition.Key, ct);
+            if (activated) await observer.OnModuleActivatedAsync(tenantId, definition.Key, ct);
+        }
+        return result;
+    }
+
+    private Result<TenantFeature> Change(Guid tenantId, FeatureDefinition definition, TenantFeature? feature,
+        TenantFeature? approved, bool enabled, TenantFeatureSource source, DateOnly? expiresOn, DateTime? expiresAtUtc,
+        DateTime nowUtc, uint expectedVersion, SecurityEventChanges changes)
+    {
+        var key = definition.Key;
         var previousEnabled = feature?.Enabled ?? definition.DefaultEnabled;
         var previousSource = feature?.Source;
         var previousExpiry = feature?.ExpiresAtUtc;
@@ -62,18 +89,16 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
             features.MarkUpdated(feature, expectedVersion);
         }
 
-        var changes = new SecurityEventChanges();
         var prefix = "features." + definition.Key + ".";
         changes.AddBoolean(prefix + "enabled", previousEnabled, feature.Enabled);
         changes.AddEnum<TenantFeatureSource>(prefix + "source", previousSource, feature.Source);
         changes.AddUtc(prefix + "expiresAtUtc", previousExpiry, feature.ExpiresAtUtc);
-        audit.RecordFeatures(tenantId, reason, changes);
-        // Si ninguna vía estaba vigente, solo la que acabamos de escribir puede activar el módulo.
-        var activated = !wasEnabled && feature.IsEnabledAt(nowUtc);
-        foreach (var observer in activationObservers)
+        if (approved is not null)
         {
-            await observer.OnModuleChangedAsync(tenantId, definition.Key, ct);
-            if (activated) await observer.OnModuleActivatedAsync(tenantId, definition.Key, ct);
+            var end = approved.Update(false, approved.Source, null, null, nowUtc);
+            if (end.IsFailure) return end.Error;
+            features.MarkUpdated(approved, approved.Version);
+            changes.AddBoolean(prefix + "approved.enabled", true, false);
         }
         return feature;
     }

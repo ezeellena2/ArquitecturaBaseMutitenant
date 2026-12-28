@@ -125,6 +125,8 @@ internal static class PersistenceRegistration
         services.AddScoped<IPlatformReader, PlatformReader>();
         services.AddScoped<IPlatformAccountReader, PlatformAccountReader>();
         services.AddScoped<IPendingTenantOwnerRepository, PendingTenantOwnerRepository>();
+        services.AddScoped<IPlatformModuleRequestReader, PlatformModuleRequestReader>();
+        services.AddScoped<IPlatformModuleRequestRepository, PlatformModuleRequestRepository>();
         services.AddScoped<IAccountRecoveryRepository, AccountRecoveryRepository>();
         services.AddScoped<IAccountRecoveryReader, AccountRecoveryReader>();
         services.AddScoped<ISecurityEventReader, SecurityEventReader>();

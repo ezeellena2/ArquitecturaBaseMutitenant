@@ -11,7 +11,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using Microsoft.Extensions.Logging;
 
@@ -78,28 +77,4 @@ internal sealed class PlatformModuleService(IRequestValidator validator, IFeatur
         audit.RecordModuleOffer(offer.Reason, changes);
         return offer;
     }
-
-    public Task<Result<PagedResult<PlatformModuleRequestResponse>>> ListRequestsAsync(ListModuleRequestsRequest request, CancellationToken ct) =>
-        OperationLog.RunAsync<PagedResult<PlatformModuleRequestResponse>>(logger, clock, "ListRequestsPlatformModule", async () =>
-        {
-            ArgumentNullException.ThrowIfNull(request);
-            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
-            return new PagedResult<PlatformModuleRequestResponse>([], request.Page, request.PageSize, 0);
-        });
-
-    public Task<Result<ModuleRequestFilterCounts>> CountRequestsAsync(ListModuleRequestsRequest request, CancellationToken ct) =>
-        OperationLog.RunAsync<ModuleRequestFilterCounts>(logger, clock, "CountRequestsPlatformModule", async () =>
-        {
-            ArgumentNullException.ThrowIfNull(request);
-            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
-            return new ModuleRequestFilterCounts(0, [], []);
-        });
-
-    public Task<Result<VersionResponse>> ApproveAsync(Guid id, ApproveModuleRequest request, CancellationToken ct) =>
-        OperationLog.RunAsync<VersionResponse>(logger, clock, "ApprovePlatformModule", () =>
-            Task.FromResult<Result<VersionResponse>>(ModuleRequestErrors.NotFound));
-
-    public Task<Result<VersionResponse>> RejectAsync(Guid id, RejectModuleRequest request, CancellationToken ct) =>
-        OperationLog.RunAsync<VersionResponse>(logger, clock, "RejectPlatformModule", () =>
-            Task.FromResult<Result<VersionResponse>>(ModuleRequestErrors.NotFound));
 }

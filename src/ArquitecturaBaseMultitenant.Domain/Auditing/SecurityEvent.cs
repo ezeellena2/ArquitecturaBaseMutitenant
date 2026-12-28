@@ -110,6 +110,7 @@ public sealed class SecurityEvent : Entity, IGrowsWithoutBound
     {
         if (type is not (SecurityEventType.OrganizationRejected or SecurityEventType.OrganizationSuspended
             or SecurityEventType.OrganizationReactivated or SecurityEventType.OrganizationClosed
+            or SecurityEventType.ModuleRequestApproved or SecurityEventType.ModuleRequestRejected
             or SecurityEventType.OrganizationApproved or SecurityEventType.OrganizationCreated
             or SecurityEventType.OrganizationProvisioningRetried
             or SecurityEventType.PublicPageUnpublished or SecurityEventType.PublicPagePublicationAllowed

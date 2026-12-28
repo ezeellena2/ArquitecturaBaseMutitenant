@@ -25,7 +25,7 @@ flowchart TD
 6. **Sus topes** con máximo de Plataforma: un `IModuleLimitContributor` (como `AssistantModuleLimitContributor`) declara la clave `<módulo>.<campo>`, su clase (`Count` o `Amount`), el valor de entrada, el mínimo y de dónde lee su máximo. Se leen solo con `ModuleLimitResolver.ResolveAsync(key, organizationId, ct)`, y en cada uso vale `Effective(lo elegido)`, que solo existe para un `Count`: pedírselo a un `Amount` es un bug y lanza.
 
 ### Dónde se decide
-- **`platform.TenantFeatures`** tiene una fila por origen ([ADR 0069](../decisions/0069-modulos-y-suscripciones.md)): `Manual` y `Trial`, que edita Plataforma; `Approved` y `Subscription`, que escribe la etapa del cobro; y `Plan`, solo para leer filas viejas.
+- **`platform.TenantFeatures`** tiene una fila por origen ([ADR 0069](../decisions/0069-modulos-y-suscripciones.md)): `Manual` y `Trial`, que edita Plataforma; `Approved`, que escribe la aprobación de un pedido de la organización, y `Subscription`, reservada para el cobro; y `Plan`, solo para leer filas viejas.
 - **La regla, en un solo lugar:** `TenantFeatureRow.IsModuleEnabled(rows, key, defaultEnabled, nowUtc)`. Sin filas vale el valor de entrada; con filas, está prendido si **alguna** está vigente. La usan el filtro, `FeatureService`, `[FeatureGate]`, `/api/me` y la política de WhatsApp para los trabajos sin sesión. Un trabajo que descubre organizaciones la aplica dentro de su consulta con `WithModule` (`TenantModuleExtensions`), así no entra a las que tienen el módulo apagado.
 - **El filtro:** `TenantFeatureFilter` lee los módulos de la organización activa con la caché `t:{tenantId}:features`. Guarda filas y fechas, nunca el resultado: una prueba vence en su instante aunque siga cacheada. La comprobación HTTP corre después de resolver el acceso y antes de los permisos.
 - **Por acceso:** `IFeatureAvailabilityPolicy` decide la disponibilidad de su clave (`true` o `false`), o delega en `TenantFeatures` (`null`). Sin política, Plataforma queda apagado.
@@ -33,7 +33,7 @@ flowchart TD
 
 ### Plataforma
 - La ficha de una organización tiene la sección «Módulos», para prenderlos, apagarlos y fijar el fin de una prueba, con motivo y `SecurityEvent`.
-- `GET /api/platform/tenants/{id}/features` devuelve, de cada módulo, solo la fila de Plataforma (`IsPlatformManaged()`), o sus valores iniciales con versión 0. El `PUT` edita esa fila y nunca otra.
+- `GET /api/platform/tenants/{id}/features` conserva en los campos originales la fila de Plataforma (`IsPlatformManaged()`) o sus valores iniciales con versión 0. Para decidir si está prendido se usa `on`, que reúne todas las vías. `rows` muestra cada una. El `PUT` edita la de Plataforma. Si apaga o fija una fecha, también termina una aprobación vigente y para eso exige su `approvedVersion`. Prender sin fecha la conserva. La suscripción nunca se toca.
 - El `PUT` acepta solo `Plan`, `Manual` y `Trial` (`PlatformFeatureSource`, separado del `TenantFeatureSource` del dominio y publicado con ese nombre de esquema por `OpenApiExtensions`, así los orígenes del cobro no cambian el contrato); `Approved` o `Subscription` dan 400, y `Trial` exige vencimiento. Una edición vieja o una carrera da 409.
 - El contrato usa la fecha civil `expiresOn`, que se convierte al fin del día en la zona de la organización; los gates comparan en UTC.
 
@@ -59,6 +59,7 @@ flowchart TD
 ## Lo verifica
 - `ModuleControllersTests` (E5): los controllers de un módulo declaran su clave del catálogo y las rutas globales, su categoría.
 - `TenantFeatureRowTests` y `TenantFeatureMultipleSourcesTests` comprueban la vigencia conjunta y que una extensión con otra vía activa avise el cambio sin reactivar.
+- `PlatformModuleRequestTests` y `TenantFeatureMultipleSourcesTests` comprueban que la ficha invalide una decisión abierta, que una edición vieja no termine una aprobación y que apagar o fijar una fecha lo haga una sola vez.
 - `TenantFeatureTests` y `PlatformFeatureAdministrationTests` comprueban fechas, versión y motivo. `TenantFeaturesBySourceMigrationTests` protege las fechas al volver atrás.
 - `FormActionFairnessTests`, `FormPublicationExecutionTests` y `StorageLocationTests` comprueban que el guardado encole la señal y que Formularios trabaje desde el consumidor. En cada nueva vía se revisa que la escritura pase por `TenantFeatureWriter`.
 - `WhatsAppModuleOffKeepsDataTests` (E12) y `FormsModuleOffKeepsDataTests` (E12): apagar no borra; al prender se ve igual.

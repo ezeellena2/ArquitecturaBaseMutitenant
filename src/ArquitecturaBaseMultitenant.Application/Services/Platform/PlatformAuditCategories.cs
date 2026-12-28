@@ -20,6 +20,7 @@ internal static class PlatformAuditCategories
             or SecurityEventType.OrganizationReactivated or SecurityEventType.OrganizationClosed
             or SecurityEventType.OrganizationApproved or SecurityEventType.OrganizationCreated
             or SecurityEventType.OrganizationProvisioningRetried or SecurityEventType.PlatformTenantEntered
+            or SecurityEventType.ModuleRequestApproved or SecurityEventType.ModuleRequestRejected
             or SecurityEventType.TenantFeaturesChanged or SecurityEventType.PublicPageUnpublished
             or SecurityEventType.PublicPagePublicationAllowed or SecurityEventType.OrganizationDomainVerified
             or SecurityEventType.OrganizationDomainRemoved or SecurityEventType.OrganizationMembershipEnded

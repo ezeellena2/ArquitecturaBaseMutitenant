@@ -19,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Api.Controllers.Platform;
 [Route("api/platform/modules")]
 [Tags("Módulos de Plataforma")]
 [Access(Access.Platform)]
-public sealed class PlatformModulesController(IPlatformModuleService service) : ControllerBase
+public sealed class PlatformModulesController(IPlatformModuleService service, IPlatformModuleRequestService requests,
+    IPlatformModuleRequestDecisionService decisions) : ControllerBase
 {
     [HttpGet]
     [HasPlatformPermission(PlatformPermissions.Modules.Read)]
@@ -47,7 +48,7 @@ public sealed class PlatformModulesController(IPlatformModuleService service) : 
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ListRequests([FromQuery] ModuleRequestsQuery query, CancellationToken ct) =>
-        (await service.ListRequestsAsync(query.ToModel(), ct)).ToActionResult(this);
+        (await requests.ListRequestsAsync(query.ToModel(), ct)).ToActionResult(this);
 
     [HttpGet("requests/filter-counts")]
     [HasPlatformPermission(PlatformPermissions.Modules.Read)]
@@ -56,7 +57,7 @@ public sealed class PlatformModulesController(IPlatformModuleService service) : 
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CountRequests([FromQuery] ModuleRequestsQuery query, CancellationToken ct) =>
-        (await service.CountRequestsAsync(query.ToModel(), ct)).ToActionResult(this);
+        (await requests.CountRequestsAsync(query.ToModel(), ct)).ToActionResult(this);
 
     [HttpPost("requests/{id:guid}/approve")]
     [HasPlatformPermission(PlatformPermissions.Modules.Manage)]
@@ -68,7 +69,7 @@ public sealed class PlatformModulesController(IPlatformModuleService service) : 
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Approve(Guid id, [FromBody] ApproveModuleHttpRequest request, CancellationToken ct) =>
-        (await service.ApproveAsync(id, request.ToModel(), ct)).ToActionResult(this);
+        (await decisions.ApproveAsync(id, request.ToModel(), ct)).ToActionResult(this);
 
     [HttpPost("requests/{id:guid}/reject")]
     [HasPlatformPermission(PlatformPermissions.Modules.Manage)]
@@ -80,5 +81,5 @@ public sealed class PlatformModulesController(IPlatformModuleService service) : 
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Reject(Guid id, [FromBody] RejectModuleHttpRequest request, CancellationToken ct) =>
-        (await service.RejectAsync(id, request.ToModel(), ct)).ToActionResult(this);
+        (await decisions.RejectAsync(id, request.ToModel(), ct)).ToActionResult(this);
 }

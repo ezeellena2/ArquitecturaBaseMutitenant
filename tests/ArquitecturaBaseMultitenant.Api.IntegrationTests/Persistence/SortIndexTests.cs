@@ -47,6 +47,10 @@ public sealed class SortIndexTests(ApiFactory factory)
         new("PlatformAccountReader.Sort", "lastSignInAtUtc", null),
         new("PlatformAccountReader.Sort", "state", null),
         new("PlatformAccountReader.Sort", "invitationDelivery", null),
+        // El nombre es de la organización, no se copia a cada pedido.
+        new("PlatformModuleRequestReader.Sort", "organizationName", new("platform", "Tenants", "Name")),
+        new("PlatformModuleRequestReader.Sort", "state", new("platform", "ModuleRequests", "State")),
+        new("PlatformModuleRequestReader.Sort", "requestedAtUtc", new("platform", "ModuleRequests", "RequestedAtUtc")),
         new("AccountRecoveryReader.Sort", "accountName", null),
         new("AccountRecoveryReader.Sort", "createdAt", new("platform", "AccountRecoveryRequests", "CreatedAtUtc")),
         new("AccountRecoveryReader.Sort", "createdAtUtc", new("platform", "AccountRecoveryRequests", "CreatedAtUtc")),

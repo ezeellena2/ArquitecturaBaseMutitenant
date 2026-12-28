@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
 /// <summary>Prepara una transición global dentro de la UoW del servicio.</summary>
 internal sealed class PlatformTenantStateWriter(IPlatformTenantRepository tenants, PlatformAuditWriter audit,
-    PlatformTenantNotifier notices, ITokenRevoker tokens)
+    PlatformTenantNotifier notices, ITokenRevoker tokens, IPlatformModuleRequestRepository requests)
 {
     internal async Task<Result<Tenant>> ChangeAsync(Guid id, PlatformTenantAction action, PlatformTenantStateRequest request, CancellationToken ct)
     {
@@ -36,6 +36,11 @@ internal sealed class PlatformTenantStateWriter(IPlatformTenantRepository tenant
         };
         var changes = new SecurityEventChanges();
         changes.AddEnum("status", before, tenant.Status);
+        if (tenant.Status == TenantStatus.Closed)
+        {
+            var canceled = await requests.CancelPendingAsync(id, ct);
+            changes.AddCount("modules.pendingRequests", canceled, 0);
+        }
         audit.Record(id, type, request.Reason!, changes);
         if (action is not PlatformTenantAction.Reactivate) await tokens.RevokeTenantAsync(id, ct);
         if (action == PlatformTenantAction.Reject) await notices.EnqueueRejectedAsync(tenant, ct);

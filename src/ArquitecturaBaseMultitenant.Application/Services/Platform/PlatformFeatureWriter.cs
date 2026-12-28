@@ -11,5 +11,5 @@ internal sealed class PlatformFeatureWriter(TenantFeatureWriter writer)
     internal Task<Result<TenantFeature>> UpdateAsync(Guid tenantId, string key, UpdatePlatformFeatureRequest request,
         CancellationToken ct) =>
         writer.WriteAsync(tenantId, key, request.Enabled!.Value, request.DomainSource!.Value, request.ExpiresOn,
-            request.Version!.Value, request.Reason!, ct);
+            request.Version!.Value, request.Reason!, request.ApprovedVersion, ct);
 }
