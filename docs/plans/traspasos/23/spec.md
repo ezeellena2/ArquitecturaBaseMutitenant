@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-876 y KAN-877. Producto decidido y diseño aprobado el 28/12/2026. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
+**Estado:** pendiente · KAN-876 y KAN-877. Autorizados solo estos dos errores de WhatsApp dentro del [alcance de T23](plan.md#alcance-y-dependencias). Mantener la interfaz vigente.
 
 ## Qué leer ✓
 
@@ -21,7 +21,7 @@ En un chat ya iniciado y atendido por el Asistente, una foto o PDF válido sin f
 | T23-Atencion | Adjunto sin destino, espera humana, oferta única y ventana cerrada |
 | T23-Aclaracion | Referencia de P3 para consulta vaga y dato faltante, fuera de estos dos arreglos |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas). La decisión 347 cubre cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud. Verificar el comportamiento real al implementar.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3b6909b89b5d64a8e2c2b6e0dfe00e4fa2718b8d/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
 
 ## Contrato ✓
 
@@ -31,7 +31,7 @@ Con Formularios retirado, DisabledStructuredDocumentSink devuelve NotImplemented
 
 AssistantChannelTurnBuilder ya pide que OfferForm vaya solo. Concretar en las instrucciones y ejemplos del productor que un saludo o agradecimiento accesorio del mensaje de entrada se omite cuando acompaña a una oferta, y que no recibe acción propia. No hay un tipo «saludo» en el contrato actual. No intentar identificarlo por el texto libre de ExactReply. Exigir una sola oferta válida en la respuesta estructurada. Conservar el rechazo de dos acciones reales o ambiguas en Parse y Restore, con derivación segura. Un saludo con una consulta sin formulario conserva la consulta. Si se pide a una persona, esa petición tiene prioridad. Incluir el caso en la calificación con IA simulada, sin un segundo llamado automático.
 
-Tope o falla final llevan a persona. Respetar prioridad de operador, toma concurrente y ventana de 24 horas. Fuera de ventana registrar necesidad humana sin texto libre ni envío automático de plantilla. Conservar decisión 321. El indicador de 880 se trata aparte, nunca cuenta como respuesta.
+Tope o falla final llevan a persona. Respetar prioridad de operador, toma concurrente y ventana de 24 horas. Fuera de ventana registrar necesidad humana sin texto libre ni envío automático de plantilla. Conservar decisión 321. El indicador de 880 se trata aparte, nunca cuenta como respuesta. En WA-01 simular que la ventana vence al procesar el archivo y verificar la derivación interna sin ningún envío al contacto. Las tildes de la maqueta no acreditan entrega.
 
 Antes de descubrir, ejecutar y entregar, revalidar cuenta registrada, sesión, acceso, organización, empresa aplicable, suscripción, módulo y permisos. El canal solo restringe. Fuera de ámbito, 404 sin pistas. Denegación de operación propia, 403. Conservar el contrato de mantenimiento y cuotas de la ruta. La interfaz cancela respuestas tardías, borra datos privados al perder acceso y no ofrece datos viejos en otro contexto.
 
@@ -92,12 +92,12 @@ Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma opera
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 |---|---|---|
-| K0 | Lectura genérica del punto 8, acción de saludo y rutas de fallback en E1b | El rechazo actual de dos acciones sigue protegido por prueba |
+| K0 | Lectura genérica del punto 8, saludo accesorio con oferta única y rutas de fallback en E1b | El rechazo actual de dos acciones sigue protegido por prueba |
 | K1 | Catálogo y OpenAPI de ambas versiones, permisos y módulos, reservas de archivos | No hay otra implementación del mismo puerto ni migración superpuesta |
 
 ## Decisiones tomadas
 
-Orden 344. La orientación única ante mensaje vago llega en P3. Este arreglo conserva la derivación segura actual.
+Alcance 344. La orientación única ante mensaje vago llega en P3. Este arreglo conserva la derivación segura actual.
 
 ## Fuera de esta etapa
 

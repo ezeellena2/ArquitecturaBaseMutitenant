@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-881. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Diseño aprobado el 28/12/2026 (decisión 347).
+**Estado:** pendiente · KAN-881. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Propuesta pendiente de elección individual y confirmación visual (344 y 347).
 
 ## Forma de trabajo
 
@@ -35,7 +35,7 @@ Ampliar el esquema y el mapeo de state en FormRecordReadSource.cs. Para Document
 
 Reutilizar selección múltiple, chips y retorno. RecordFacetControl.tsx, recordFilters.ts, DocumentsPage.tsx, documentFilters.ts. Picker, RecordsFilterBar.tsx y FilterChip.tsx. Dos cambios rápidos, vacío y retiro.
 
-**Texto para Front.** Implementá F1 de KAN-881 tras K1 y la asignación del coordinador. Reutilizá las parejas aprobadas y las piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
+**Texto para Front.** Implementá F1 de KAN-881 solo tras la elección individual, la confirmación visual, K1 y la asignación del coordinador. Reutilizá las parejas confirmadas y las piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
 
 ## IA, reportes y MCP
 
@@ -66,4 +66,4 @@ Sin diferencias registradas.
 
 ## Para decidir
 
-Sin decisiones visuales pendientes. El orden y el diseño están aprobados.
+Elegir si se incorpora KAN-881 y se modifica la decisión 143. Confirmar las dos parejas antes de implementar.

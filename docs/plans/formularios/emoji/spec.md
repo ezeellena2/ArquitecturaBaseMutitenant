@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-882. Producto decidido y diseño aprobado el 28/12/2026. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
+**Estado:** pendiente · KAN-882. Propuesta pendiente de elección individual según el [alcance de T23](../../traspasos/23/plan.md#alcance-y-dependencias). No iniciar su implementación.
 
 ## Qué leer ✓
 
@@ -23,7 +23,7 @@ En el segundo tramo mostrarlo en las ofertas, listas y botones del canal en que 
 | T23-Formulario y T23-Catalogo | Elegir, cambiar, quitar, sin permiso y conflicto |
 | T23-Canal | Oferta con emoji y variante sin emoji ante límite del canal |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas). La decisión 347 cubre cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud. Verificar el comportamiento real al implementar.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3b6909b89b5d64a8e2c2b6e0dfe00e4fa2718b8d/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
 
 ## Contrato ✓
 
@@ -98,7 +98,7 @@ Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma opera
 
 ## Decisiones tomadas
 
-341. Aplicación primero y después WhatsApp. La marca no cambia el contenido.
+341 pendiente de elección. Si se elige, aplicación primero y después WhatsApp. La marca no cambia el contenido.
 
 ## Fuera de esta etapa
 
@@ -110,4 +110,4 @@ Primero la regresión, después prueba dirigida y build por tarea. Revisar arqui
 
 ## Requisitos previos
 
-Turno de migración del coordinador. B3 espera medición en simulador y contrato de límites por superficie.
+Elección de KAN-882, confirmación visual y turno de migración del coordinador. B3 espera medición en simulador y contrato de límites por superficie.

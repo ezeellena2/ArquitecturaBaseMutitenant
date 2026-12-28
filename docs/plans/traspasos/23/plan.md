@@ -1,18 +1,18 @@
-# Traspaso 23 · decisiones y orden de implementación
+# Traspaso 23 · alcance y dependencias de implementación
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · Orden y diseño aprobados el 28/12/2026. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas) son la referencia visual para las cuatro marcas en escritorio y teléfono según la decisión 347. La programación espera autorización y reparto.
+**Estado:** pendiente · Solo se autorizan KAN-875 a 878. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3b6909b89b5d64a8e2c2b6e0dfe00e4fa2718b8d/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
 
 ## Qué leer
 
-[Decisiones 337–347](../../formularios/hoja-de-ruta.md#traspaso-23) y [ruta general](../../plan-de-desarrollo.md). [Origen](https://github.com/ezeellena2/ArquitecturaBase/blob/9ec96b24e/docs/plans/2026-12-28-traspaso-multitenant.md). Evaluación estática de [back](https://github.com/ezeellena2/ArquitecturaBase/compare/5407226e8...c3ca5d66c) y [front](https://github.com/ezeellena2/ArquitecturaBaseFront/compare/8e59b0d7...afc439c5) contra fc6931873 y 09a981ea4. Se conservan 317–324 y los dueños actuales.
+[Puntos 337–347](../../formularios/hoja-de-ruta.md#traspaso-23) y [ruta general](../../plan-de-desarrollo.md). [Origen](https://github.com/ezeellena2/ArquitecturaBase/blob/9ec96b24e/docs/plans/2026-12-28-traspaso-multitenant.md). Evaluación estática de [back](https://github.com/ezeellena2/ArquitecturaBase/compare/5407226e8...c3ca5d66c) y [front](https://github.com/ezeellena2/ArquitecturaBaseFront/compare/8e59b0d7...afc439c5) contra fc6931873 y 09a981ea4. Se conservan 317–324 y los dueños actuales.
 
-## Diseños aprobados
+## Diseños por confirmar
 
 Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los accesos, estados y componentes de cada recorrido.
 
-| Trabajo existente | Parejas aprobadas |
+| Trabajo existente | Parejas propuestas |
 |---|---|
 | KAN-876, 877 y 880 · atención | T23-Atencion |
 | KAN-878 · ingreso | T23-Codigo |
@@ -22,17 +22,25 @@ Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los 
 | KAN-882 · emoji | T23-Formulario, T23-Catalogo y T23-Canal |
 | [P3](../../inteligencia-artificial/etapas/ia-p3-atencion/spec.md) · orientación y pase | T23-Aclaracion |
 
-## Orden aprobado
+## Alcance y dependencias
 
-Se intercala en los huecos de las tandas actuales. No se corre ningún punto de la guía de 23 ni se espera al despliegue para los ajustes locales. Los dos planes de Formularios organizan tickets, sin alta de etapas en el conductor.
+El 28/12/2026 se reemplazó el orden anterior. Después de Manual, Exportar e IA E1b, avanzar un error por vez en ramas separadas de estos planes y sobre la base que incluye Módulos. Cada integración se autoriza aparte.
 
-1. **875** en el primer turno libre de Formularios. Resolver también autoría histórica, ausencia de decisores y cola antes de encadenar niveles en 820.
-2. **876 y 877** con el equipo de IA de los puntos 8 y 10, según la [spec de atención](spec.md). Compatibilizar lectura genérica y reenvíos con 872 y 776.
-3. **878 y 879** en el siguiente turno de interfaz. La prueba de dos filtros rápidos precede a 881.
-4. **880** en el mismo canal, una vez resuelto quién atiende. Indicador simulado, sin cambiar visto de un chat manual.
-5. **881** [Filtros múltiples](../../formularios/filtros-multiples/plan.md). Coordinar facetas con 751 y 778 y catálogo de capacidades del punto 11 con IA.
-6. **883–892** en las piezas comunes libres. Ante reproducción de exposición entre cuentas en 885, aislar y avisar a coordinación de inmediato. Los controles de foco, área y permisos no son fallas demostradas en producción.
-7. **882** [Emoji](../../formularios/emoji/plan.md). Primero aplicación y luego WhatsApp, una sola entrega funcional por fases. El coordinador asigna la migración, máximo dos desarrollos con migraciones abiertas a la vez.
+1. **KAN-875**. Excluir a quienes corrigieron del circuito de decisión. Probar cadena histórica, cola y falta de decisores antes de 820.
+2. **KAN-876**. Foto o PDF sin respuesta. Coordinar con IA, lectura genérica de planillas y reenvíos de 872 y 776.
+3. **KAN-877**. Saludo accesorio con una única oferta válida. Los dos [errores del canal](spec.md) deben entrar antes de que E2 modifique la entrada de WhatsApp.
+4. **KAN-878**. Corregir un dígito de ingreso sin desplazar los demás. Probar teclado, pegado y teléfono. Verificar el contraste del logo de Nexobyte sobre el fondo real.
+
+**29/12 · ocho comprobaciones.** Primero 885 por privacidad. Si se confirma exposición entre cuentas, aislar y avisar de inmediato. Después 879, 886 y 888 a 892. La comprobación no autoriza un arreglo adicional.
+
+**Seis mejoras a elección individual.** Ninguna se inicia por el cierre de otro ticket. Los dos planes de Formularios organizan alternativas sin crear etapas.
+
+- 880, indicador transitorio solo mientras el Asistente conserva el turno, sin historial ni visto manual. Probar error y toma humana.
+- 881, [filtros múltiples](../../formularios/filtros-multiples/plan.md). Antes de cambiar 143, esperar elección expresa y resultado de 879. Coordinar facetas con 751 y 778 y capacidades con IA.
+- 882, [emoji](../../formularios/emoji/plan.md). Si se elige, primero aplicación y luego WhatsApp tras medir límites. Requiere turno de migración.
+- 883, explicación segura de errores. Ante envío incierto verificar antes de repetir.
+- 884, borradores. Incluir nota de WhatsApp y adjunto sin texto en el Asistente. Esc y seguir conservan, descartar cambia sin arrastrar datos y perder acceso purga el contenido.
+- 887, enlaces reales por rol en otra pestaña. Comprobar lectura sin edición y permiso retirado antes de abrir.
 
 | Ticket | Tipo y prioridad | Alcance |
 |---|---|---|

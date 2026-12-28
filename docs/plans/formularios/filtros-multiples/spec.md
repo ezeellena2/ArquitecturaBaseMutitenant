@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-881. Producto decidido y diseño aprobado el 28/12/2026. El orden del [traspaso 23](../../../plans/traspasos/23/plan.md) no habilita código.
+**Estado:** pendiente · KAN-881. Propuesta pendiente de elección individual según el [alcance de T23](../../traspasos/23/plan.md#alcance-y-dependencias). No iniciar su implementación.
 
 ## Qué leer ✓
 
@@ -23,7 +23,7 @@ Selección inmediata con tilde y nombre, sin conteo por opción. Buscar dentro d
 | T23-Respuestas | Estado con dos valores y empresa, opciones, filtros aplicados y sin resultados |
 | T23-Documentos | Formularios, estados, remitentes y error de facetas con reintento |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/196e7d8dcda00ae9df7ae16d0232471478aaf7e5/docs/design/estudio/T23-Respuestas). La decisión 347 cubre cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud. Verificar el comportamiento real al implementar.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/3b6909b89b5d64a8e2c2b6e0dfe00e4fa2718b8d/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
 
 ## Contrato ✓
 
@@ -101,7 +101,7 @@ Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma opera
 
 ## Decisiones tomadas
 
-337 modifica 143 y conserva 144 y 262. Respetar lista compacta y marco 325 y 328.
+La propuesta 337 requeriría modificar 143. Hasta entonces sigue vigente la selección simple con 144 y 262. Respetar lista compacta y marco 325 y 328.
 
 ## Fuera de esta etapa
 
@@ -113,4 +113,4 @@ Primero la regresión, después prueba dirigida y build por tarea. Revisar arqui
 
 ## Requisitos previos
 
-Resolver o descartar con prueba KAN-879. Coordinar B2 con IA.
+Elección de KAN-881, confirmación visual y resolución o descarte con prueba de KAN-879. Coordinar B2 con IA.

@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-882. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Diseño aprobado el 28/12/2026 (decisión 347).
+**Estado:** pendiente · KAN-882. [Spec](spec.md) y [orden del traspaso](../../traspasos/23/plan.md). Propuesta pendiente de elección individual y confirmación visual (344 y 347).
 
 ## Forma de trabajo
 
@@ -38,7 +38,7 @@ Composición segura del canal tras F1 y B2 en WhatsAppFormCardBuilder.cs y adapt
 
 Editor, quitar, conflicto y etiquetas. Listas de formularios y catálogos y selector. FolderFields.tsx y EmojiField.tsx. Teclado, 409, sin permiso.
 
-**Texto para Front.** Implementá F1 de KAN-882 tras K1 y la asignación del coordinador. Reutilizá las parejas aprobadas y las piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
+**Texto para Front.** Implementá F1 de KAN-882 solo tras la elección individual, la confirmación visual, K1 y la asignación del coordinador. Reutilizá las parejas confirmadas y las piezas de la spec, probá revocación con pantalla abierta y controlá es/en, tsc y lint. Dejá pruebas y manual junto al cambio.
 
 ## IA, reportes y MCP
 
@@ -69,4 +69,4 @@ Sin diferencias registradas.
 
 ## Para decidir
 
-Sin decisiones visuales pendientes. El orden y el diseño están aprobados.
+Elegir si se incorpora KAN-882 y confirmar las tres parejas antes de implementar.

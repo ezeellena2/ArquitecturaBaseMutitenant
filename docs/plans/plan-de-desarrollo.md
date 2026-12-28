@@ -8,16 +8,15 @@ _Fecha de origen · 2026-09-27_
 
 [Adopción visual V7B a V7H](modernizacion-visual/README.md) · Código listo e integrado para las funciones que ya existen. [Resultado del cierre](modernizacion-visual/README.md#resultado-del-cierre). Sigue diferido el control en teléfono físico con lector de pantalla, con [lo que espera otra etapa](../backlog.md#rediseño-v7b-a-v7h).
 
-## Traspaso 23 · orden y diseño aprobados el 28/12/2026
+## Traspaso 23 · alcance del 28/12/2026
 
-[Plan y 18 tickets](traspasos/23/plan.md) · [Atención](traspasos/23/spec.md) · [Decisiones 337–347](formularios/hoja-de-ruta.md#traspaso-23). Sin mover las tandas actuales ni los 23 puntos. Aprobados los 24 tableros en las cuatro marcas, escritorio y teléfono. Implementación pendiente de autorización y reparto.
+[Plan y 18 tickets](traspasos/23/plan.md) · [Atención](traspasos/23/spec.md) · [Puntos 337–347](formularios/hoja-de-ruta.md#traspaso-23). Se conservan las etapas y los 23 puntos. Diseños por confirmar. Cada integración necesita su propio visto bueno.
 
-| Cuándo queda libre el área | Qué sigue, en este orden |
+| Turno | Alcance |
 |---|---|
-| Formularios y atención | 1. Aprobaciones KAN-875. 2. Foto o PDF y oferta con saludo KAN-876/877 con IA y lectura de planillas |
-| Interfaz y WhatsApp | 3. Código y filtros rápidos KAN-878/879. 4. Indicador KAN-880 |
-| Después de 879 | 5. [Filtros múltiples](formularios/filtros-multiples/plan.md) KAN-881. 6. Ajustes y comprobaciones KAN-883–892 |
-| Con turno de migración | 7. [Emoji](formularios/emoji/plan.md) KAN-882 en app y luego en WhatsApp tras verificar límites |
+| 28/12, detrás de Manual, Exportar e IA E1b | Solo KAN-875, 876, 877 y 878, de a uno. Resolver 876 y 877 antes de que E2 toque la entrada de WhatsApp |
+| 29/12, solo comprobaciones | KAN-885 primero por privacidad. Después 879, 886 y 888 a 892 |
+| A elección individual | KAN-880, [881](formularios/filtros-multiples/plan.md), [882](formularios/emoji/plan.md), 883, 884 y 887. Sigue vigente la decisión 143 |
 
 P0, base común, P2, P3, P5, P6, K0, MCP saliente, Soporte y ARCA absorben sus casos sin nuevas etapas. KAN-853/854 miden en E10 cuando se autorice. E10-H continúa en pausa. No se adelantan proveedores reales ni despliegue.
 
