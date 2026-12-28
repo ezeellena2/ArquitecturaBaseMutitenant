@@ -165,7 +165,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 **Cargar y revisar respuestas**
 
 - **«Enviada» no dice si quedó por aprobar o por resolver.** La respuesta del envío no trae el estado (O23). `FormEntryResponses.cs`, `EntrySent.tsx`.
-- **Si te sacan solo el permiso de aprobar mientras corregís desde la planilla, la pantalla se arma de nuevo y perdés lo escrito.** `FormRecordsPage.tsx`.
 - **Si se corta la conexión al guardar una corrección y la repetís cambiada, dice que fue otra persona.** El servidor no dice quién la reemplazó. `RecordCorrection.tsx`.
 - **En el celular, al volver de «Por aprobar» aparecés en la primera página.** `ApprovalQueue.tsx`.
 - **Si un número no entra, el error no dice en qué pregunta está.** `FormDocumentReviewService.Prepare`, la salida por `InvalidFieldIds`.
