@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       - name: Probar el convertidor
         run: node --test scripts/docs-site/build.test.mjs
@@ -48,3 +50,14 @@ jobs:
           git add -A
           git commit -q -m "docs: web armada desde ${GITHUB_SHA::8}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" docs-site
+
+      - name: Contrastar las páginas modificadas cuando Mintlify las publique
+        timeout-minutes: 4
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          if [[ "$BASE" =~ ^[a-f0-9]{40}$ && ! "$BASE" =~ ^0+$ ]] && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+          fi
+          node scripts/docs-site/publicado.mjs "$RUNNER_TEMP/site" "$BASE"

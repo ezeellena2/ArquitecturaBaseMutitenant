@@ -13,6 +13,8 @@ test('el menú muestra el tema y el artículo conserva el identificador de la de
 });
 
 test('del área técnica se llega a la tarea y al recorrido de QA', () => {
+  const trabajos = convert('# Trabajos de Plataforma\n', 'features/plataforma-trabajos.md');
+  assert.ok(trabajos.includes('(/manual/plataforma/trabajos)'));
   const page = convert('# Identidad e ingreso\n', 'features/identidad.md');
   assert.match(page, /\(\/manual\/identidad\/index\)/);
   assert.match(page, /\(\/manual\/pruebas\/index\)/);
@@ -257,4 +259,22 @@ test('la fecha de revisión va al pie y el renglón «Parte de…» pasa abajo d
   const page = convert('# T\n\n**Revisado:** 2026-12-13\n\nDe qué trata.\n', 'features/t.md');
   assert.match(page, /---\n\nDe qué trata\.\n\n---\n\n\*Revisado el 13\/12\/2026\.\*\n$/);
   assert.match(convert('# T\n\nParte de la [arquitectura](backend.md). Las herramientas.\n\n## 1\n', 'architecture/t.md'), /description: "Las herramientas\."\n---\n\n## 1/);
+});
+
+test('la comprobación pública distingue una versión vieja y no consulta archivos ajenos al sitio', async () => {
+  const { paginas, coincide }=await import('./publicado.mjs');
+  const cambios=[
+    '+++ b/docs/plans/privado/plan.md','+Una decisión pendiente de implementación.',
+    '+++ b/docs/manual/organizacion/usuarios.mdx','+**Consultar.** Elegí la acción [Ver detalle](/otra).',
+    '+++ b/docs/manual/organizacion/img/foto.jpg','+++ /dev/null',
+  ].join('\n');
+  const lista=paginas(cambios, ruta=>ruta==='manual/organizacion/usuarios.mdx' ? '---\ntitle: "Usuarios"\n---\n## Para probar\n' : null);
+  assert.equal(lista.length,1);
+  const [pagina]=lista;
+  assert.equal(pagina.ruta,'manual/organizacion/usuarios');
+  const actual='# Usuarios\n## Para probar\n> **Consultar.** Elegí la acción [Ver detalle](https://ejemplo.test/otra.md).';
+  assert.ok(coincide(pagina,actual));
+  assert.ok(!coincide(pagina,actual.replace('Ver detalle','Editar')));
+  assert.ok(!coincide(pagina,actual.replace('Para probar','Otro')));
+  assert.ok(!coincide(pagina,'<html>Iniciar sesión</html>'));
 });

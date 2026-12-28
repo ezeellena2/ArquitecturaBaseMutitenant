@@ -4,7 +4,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { git } from '../arneses/comun/git.mjs';
-import { comprobar, comprobarCommit } from './impacto.mjs';
+import { manualGroups } from './build.mjs';
+import { comprobar, comprobarCommit, consultar, tareas } from './impacto.mjs';
 
 const ui = 'front/src/modules/forms/pages/Records.tsx';
 const web = 'front/src/modules/forms/pages/Records.test.tsx';
@@ -85,4 +86,31 @@ test('Git usa el contenido preparado, rechaza una foto borrada y verifica el SHA
   await git(repos.back,['commit','-qm','Sin captura']);
   const otro=(await git(repos.back,['rev-parse','HEAD'])).trim();
   await assert.rejects(comprobarCommit(repos,'front','HEAD',null,'Manual-QA: '+otro),/captura/);
+});
+
+test('cada tarea reconocible requiere su propia explicación, caso y captura, incluso dentro del área', () => {
+  const usuarios='front/src/areas/business/users/pages/UsersPage.tsx';
+  const roles='front/src/areas/business/roles/pages/RolesPage.tsx';
+  const articulo='back/docs/manual/organizacion/usuarios.mdx';
+  const imagen='back/docs/manual/organizacion/img/usuarios.jpg';
+  const texto=nueva.replace('formularios/img/respuestas','organizacion/img/usuarios');
+  verificar([usuarios,web,articulo,imagen],texto);
+  assert.throws(()=>verificar([usuarios,web,articulo.replace('usuarios','roles'),imagen],texto),/usuarios\.mdx/);
+  assert.throws(()=>verificar([usuarios,roles,web,articulo,imagen],texto),/roles\.mdx/);
+  assert.throws(()=>comprobar([web,articulo,imagen],()=>[base,texto],'',[roles]),/roles\.mdx/);
+  assert.throws(()=>verificar(['back/src/App.Api/Controllers/Organization/RolesController.cs',net,articulo],texto),/roles\.mdx/);
+  assert.throws(()=>verificar([usuarios,web,articulo,imagen.replace('usuarios','otra')],texto),/captura/);
+  verificar([usuarios,web,articulo,imagen],texto,'Solo se ordenan los imports existentes sin modificar ninguna pantalla.');
+});
+
+test('consulta y validación usan los mismos destinos reales y conservan las áreas compartidas', () => {
+  const paginas=new Set(manualGroups().flatMap(g=>g.pages));
+  for (const [ruta,tarea] of tareas) assert.ok(paginas.has('manual/'+tarea),String(ruta));
+  const resultado=consultar('front',['src\\areas\\business\\users\\pages\\UsersPage.tsx','src/modules/whatsapp/phones/pages/LoadPhonesPage.tsx','src/modules/forms/pages/Records.tsx']);
+  assert.match(resultado,/docs\/manual\/organizacion\/usuarios.mdx/);
+  assert.match(resultado,/docs\/features\/organizaciones.md/);
+  assert.match(resultado,/docs\/manual\/whatsapp\/cargar-telefonos.mdx/);
+  assert.match(resultado,/docs\/manual\/formularios\//);
+  assert.doesNotMatch(resultado,/docs\/manual\/organizacion\/roles/);
+  assert.match(consultar('back',['src/Infra/Shared.cs']),/docs\/manual\//);
 });
