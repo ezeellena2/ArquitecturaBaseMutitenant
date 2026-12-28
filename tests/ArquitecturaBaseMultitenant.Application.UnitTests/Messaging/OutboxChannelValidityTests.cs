@@ -134,6 +134,25 @@ public sealed class OutboxChannelValidityTests
             outbox.Options.Select(option => option.DiscardAfterUtc));
     }
 
+    [Fact]
+    public async Task Export_notice_is_global_and_expires_at_the_link_deadline_even_if_the_default_is_shorter()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
+        var outbox = new RecordingOutbox();
+        var channel = new EmailAccountNoticeChannel(EmailRendererStub(), outbox, OutboxValidityPolicy.Default, clock);
+        var culture = await new CultureProfiles(new JsonReferenceDataCatalog()).LoadAsync("es-AR", Ct);
+        var notice = new AccountNotice.DataExportReady(NowUtc.AddHours(48), "UTC", "https://example.test/cuenta");
+        clock.Advance(TimeSpan.FromHours(1));
+        await channel.EnqueueAsync(Guid.NewGuid(), "ana@example.test", notice, culture, Ct);
+        var options = Assert.Single(outbox.Options);
+        Assert.Equal(AccountNotice.DataExportReady.PolicyKey,
+            System.Text.Json.JsonSerializer.Deserialize<EmailMessage>(outbox.LastPayload!)!.DispatchPolicy);
+        Assert.Equal(notice.ExpiresAtUtc, options.DiscardAfterUtc);
+        Assert.True(options.SuppressAmbientTenant);
+        await Assert.ThrowsAsync<ArgumentException>(() => channel.EnqueueAsync(Guid.NewGuid(), "ana@example.test",
+            notice with { ExpiresAtUtc = DateTime.SpecifyKind(notice.ExpiresAtUtc, DateTimeKind.Unspecified) }, culture, Ct));
+    }
+
     private static ServiceProvider BuildEmailChannelsProvider(
         TimeProvider clock,
         IOutbox outbox,
@@ -165,10 +184,12 @@ public sealed class OutboxChannelValidityTests
 
     private sealed class RecordingOutbox : IOutbox
     {
+        public string? LastPayload { get; private set; }
         public List<OutboxEnqueueOptions> Options { get; } = [];
 
         public Guid Enqueue(string channel, string payload, Guid? userId = null, OutboxEnqueueOptions? options = null)
         {
+            LastPayload = payload;
             Options.Add(options ?? new OutboxEnqueueOptions());
             return Guid.CreateVersion7();
         }

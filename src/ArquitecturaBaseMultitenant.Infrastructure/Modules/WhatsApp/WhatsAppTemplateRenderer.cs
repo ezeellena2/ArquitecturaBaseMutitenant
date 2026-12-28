@@ -50,7 +50,7 @@ internal sealed class WhatsAppTemplateRenderer(IWhatsAppChannelSettings settings
             AccountNotice.RecoveryApproved approved => Message(channel.PhoneNumberId, channel.PlatformChannelId, destination, "RecoveryApproved", culture, [], UrlSuffix(approved.ActionUrl)),
             AccountNotice.RecoveryRejected => Message(channel.PhoneNumberId, channel.PlatformChannelId, destination, "RecoveryRejected", culture, []),
             AccountNotice.RecoveryRequested requested => Message(channel.PhoneNumberId, channel.PlatformChannelId, destination, "RecoveryRequested", culture, [Support(requested.SupportEmail?.DisplayValue, culture)]),
-            AccountNotice.OperatorInvited or AccountNotice.ModuleRequestDecided => null,
+            AccountNotice.OperatorInvited or AccountNotice.ModuleRequestDecided or AccountNotice.DataExportReady => null,
             _ => throw new ArgumentOutOfRangeException(nameof(notice)),
         };
         return message;

@@ -1,8 +1,8 @@
 # Exportar mis datos · KAN-65
 
-**Estado:** pendiente · plan listo para programar, contrastado con el código el 26/12/2026.
+**Estado:** en curso · La verificación de la infraestructura de destino queda en I1.
 
-**Quién:** lo programa Antigravity. Lo revisa quien escribió el plan, contra este documento y la [condición de cierre](../../../guides/condicion-de-cierre.md), con la revisión adversarial en B3 y B5, y después el coordinador. Arranca con el [trabajo 12](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs) en `main` y el aviso del coordinador: hasta entonces `messaging.route_message` es de ese trabajo.
+**Quién:** lo programa Codex. Lo revisa quien escribió el plan, contra este documento y la [condición de cierre](../../../guides/condicion-de-cierre.md), con la revisión adversarial en B3 y B5, y después el coordinador. Arranca con el [trabajo 12](../../trabajos-de-fondo/10-tareas-de-plataforma/plan.md#jobs) en `main` y el aviso del coordinador: hasta entonces `messaging.route_message` es de ese trabajo.
 
 **26/12/2026.** Ezequiel decidió tenerlo **antes de abrir el servicio**. Reemplaza lo del 29/11, que lo dejaba para después del lanzamiento. No espera el despliegue: se programa y se prueba en local. El [procedimiento manual](../../../operations/runbook.md) queda para quien no puede entrar a su cuenta.
 
@@ -27,7 +27,7 @@ Su copia de los chats que vinculó en «Mensajes» sí entra, porque es suya. An
 
 ## Pantallas
 
-Rige [V5C-C02](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/V5C-Personal/README.md), pasos 34 a 45, con su par `M-V5C-C02`: son las situaciones 25 a 36 de E26. Los textos y el recorrido «Pedir mis datos» salen de los tableros `Cuenta` y `M-Cuenta`, aprobados el 20/10. No hay que dibujar nada nuevo. Al programarlo se saca el rótulo «diseño previsto».
+Rige [V5C-C02](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/main/docs/design/estudio/V5C-Personal/README.md), pasos 34 a 45, con su par `M-V5C-C02`: son las situaciones 25 a 36 de E26. Los textos y el recorrido «Pedir mis datos» salen de los tableros `Cuenta` y `M-Cuenta`, aprobados el 20/10. No hay que dibujar nada nuevo. El destino del aviso sale de `dataExportEmail` en la lista de métodos de ingreso. Se elige el principal verificado disponible y luego el primero por identificador, incluido el contacto verificado de Google.
 
 | Situación | Qué se ve |
 |---|---|
@@ -47,11 +47,12 @@ Base `/api/me/data-export`, con `[Access(Consumer, Business)]`. La cuenta sale d
 
 | Ruta | Entrada | Éxito | Errores propios |
 |---|---|---|---|
-| `POST` | `{}` · `[Idempotent]` | 202 `{ id, state, requestedAtUtc }` | 400 `Identity.DataExport.EmailRequired` · 409 `Identity.DataExport.AccountUnavailable` |
+| `POST` | `{ confirmedEmail }` · `[Idempotent]` | 202 `{ id, state, requestedAtUtc }` | 400 `Identity.DataExport.EmailRequired` · 409 `Identity.DataExport.AccountUnavailable` o `Identity.DataExport.EmailChanged` |
 | `GET /{id}/download` | — | 200 JSON, adjunto `mis-datos.json`, `no-store` y `nosniff` | 404 `NotFound` y `Expired` · 409 `NotReady` y `Failed` · 503 `StorageUnavailable` |
 
 - Los códigos de la segunda fila llevan el mismo prefijo. Un pedido ajeno, inexistente o retirado da siempre `NotFound`. `Expired`, `NotReady` y `Failed` solo los ve su dueño.
-- Dos `POST` con claves distintas mientras uno se prepara devuelven el mismo `id`.
+- La persona confirma el correo que mostró Mi cuenta. El servidor compara `confirmedEmail` con el correo habilitado que le corresponde al titular. Si la pantalla quedó vieja, responde 409 y pide volver a confirmar. Si falta el dato o el formato es inválido, responde 400.
+- Dos pedidos al mismo destino mientras se prepara la copia devuelven el mismo `id`. Cambiar el principal no redirige el aviso en curso. Si el destino anterior perdió validez, solo una confirmación nueva puede reemplazarlo mientras sigue pendiente. No se encola un segundo trabajo.
 - El límite es el general por persona. No suma un perfil a la [lista cerrada](../../../rules/cuotas.md).
 - El correo lleva `/cuenta?dataExport={id}`, sin token ni datos. Sale por correo y nunca por WhatsApp.
 
@@ -73,13 +74,13 @@ La clasificación completa está en el [inventario](../../almacenamiento/10-alma
 
 ## Datos y proceso
 
-**`platform.DataExports`:** cuenta, estado (`Queued`, `Processing`, `Ready`, `Failed`, `Revoked`), pedido, listo, vence, intentos, reserva y `FileId`. Un índice único parcial por cuenta para `Queued` y `Processing`. Es central y no lleva datos exportados. El JSON va en `PlatformStoredFiles`.
+**`platform.DataExports`:** cuenta, estado (`Queued`, `Processing`, `Ready`, `Failed`, `Revoked`), pedido, listo, vence, `FileId` y la referencia opaca `RecipientKey` solo durante la preparación. Un índice único parcial por cuenta para `Queued` y `Processing`. Es central y no lleva datos exportados. El JSON va en `PlatformStoredFiles`.
 
 1. El `POST` guarda el pedido y su mensaje en la misma transacción.
-2. El consumidor toma la reserva y suelta la transacción. Lee cada fuente dentro del alcance Personal de la cuenta, por tandas, y arma el archivo privado.
-3. En otra transacción, revalida la cuenta y el correo, agrega el archivo, marca `Ready`, fija el vencimiento a 48 horas, encola el correo y programa el vencimiento con un mensaje demorado.
+2. El consumidor marca el pedido en preparación bajo el bloqueo de la cuenta y suelta la transacción. Una reentrega puede retomar el mismo pedido. Lee cada fuente dentro del alcance Personal de la cuenta, por tandas, y arma el archivo privado.
+3. En otra transacción, revalida la cuenta y el correo confirmado, agrega el archivo, marca `Ready`, fija el vencimiento a 48 horas, encola el correo y programa el vencimiento con un mensaje demorado. Antes de enviar, se comprueba que el correo sigue verificado y habilitado para la misma persona. Si dejó de ser válido, el aviso no sale a otro destino. La persona puede volver a pedir la copia.
 4. Al vencer se libera el archivo. **La ruta compara la fecha:** el enlace deja de servir a las 48 horas aunque el borrado tarde.
-5. Si se corta en el medio, retoma por la reserva vencida, sin otro correo. Agotados los intentos queda `Failed` y la persona puede pedirlo de nuevo.
+5. La cola común controla los tres intentos con dos esperas de 30 segundos y un minuto. Ante interrupciones aplica `RetryThenClose`. Agotados los intentos, `GiveUpAsync` marca `Failed` únicamente si el pedido sigue pendiente. La persona puede pedir otra copia. La primera publicación gana bajo el mismo bloqueo de cuenta. Las entregas que llegan tarde descartan su archivo temporal sin repetir el correo ni modificar una copia lista o revocada. Si el propio cierre se interrumpe antes de confirmar, la recuperación común de arranque vuelve a emitir la señal para el pedido pendiente.
 
 ## Lo que cambió desde el plan de octubre
 
@@ -107,7 +108,7 @@ La clasificación completa está en el [inventario](../../almacenamiento/10-alma
 | B1 | Contrato, tabla y pedido, con sus errores y textos | `Domain/Legal/DataExport.cs`, `Application/Services/Legal/`, `Controllers/Account/DataExportsController.cs`, migración | `AccountDeletionController` | `DataExportTests`: dos cuentas, los dos accesos, Plataforma rechazada, sin correo, doble pedido con claves distintas y a la vez |
 | B2 | Mensajes `identity.prepare-data-export` e `identity.expire-data-export`, con su ruta | `LegalQueuedMessageContributor`, migración, `recuperar-colas.sql`, tabla de trabajos de fondo | `NotifyAccountRecovery` | `MessagingSchemaDriftTests`, prueba de la migración |
 | B3 | Fuentes: `IAccountDataExportSource` para el núcleo, WhatsApp y Asistente | `Application/Interfaces/Integrations/Legal/`, una por módulo | `IAccountDeletionParticipant` | Una por fuente: solo lo de esa cuenta, módulo apagado, teléfono que cambió de dueño, más de una tanda |
-| B4 | Preparar, guardar, avisar y retomar | `DataExportProcessingService`, `IFileUseContributor`, `AccountNotice` y plantilla de correo, participante de arranque | `AccountRecoverySafetyNetParticipant` | `DataExportProcessingTests`: dos copias, corte antes y después de guardar, un solo correo, correo quitado mientras se prepara |
+| B4 | Preparar, guardar, avisar y retomar | `DataExportProcessingService`, `IFileUseContributor`, `AccountNotice` y plantilla de correo, participante de arranque | `AccountRecoverySafetyNetParticipant` | `DataExportProcessingTests`: dos copias, agotamiento y nuevo pedido, corte antes y después de guardar, un solo correo, correo quitado mientras se prepara |
 | B5 | Descargar, vencer y retirar con la baja | ruta de descarga, participante de baja | `StoredFileResults` | 48 horas exactas, otra cuenta, baja mientras se prepara y mientras se descarga, almacenamiento caído |
 | B6 | Asistente, ficha, manual, regla y guías de retiro | `identidad.md`, `datos-personales.md`, manual de Mi cuenta | — | `PersonalDataPurgeTests`, `ModuleRemovalGuideTests`, denegación por MCP y WhatsApp |
 

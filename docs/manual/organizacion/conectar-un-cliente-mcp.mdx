@@ -184,7 +184,13 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Una lista o un reporte vuelven vacíos | La integración ve solo las empresas de sus roles. | Revisá en la integración qué empresas y roles tiene. |
 | Un cambio da conflicto | Alguien cambió lo mismo antes: la versión que mandó el agente ya no es la vigente. | Que el agente vuelva a leer el dato y repita el cambio con la versión nueva. |
 
+## La copia de datos personales
+
+Las credenciales de una integración de la organización no dan acceso a la copia personal de ningún miembro. Incluso quien creó la integración tiene que entrar por su cuenta a [Mi cuenta](/manual/identidad/mi-cuenta) › **Privacidad** para pedir su propia copia.
+
 ## Para probar
+
+Con una integración que pueda consultar usuarios, comprobá que puedas listar miembros y que entre las herramientas y los recursos disponibles no figure la exportación de datos personales. Intentá pedirla desde ese cliente y verificá que no se genere una copia.
 
 Creá una integración de prueba con un rol de solo lectura y conectala desde Claude Code. Pedí la lista de herramientas: tienen que aparecer solo lecturas. Sumale un rol que permita invitar y volvé a pedir la lista sin reconectar: aparece `users_invite_v1`. Rotá el secreto: el cliente tiene que dejar de conectar hasta que cargues el nuevo.
 

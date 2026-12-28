@@ -11,6 +11,9 @@ internal sealed class PrivacyKeyHasher(IOptions<LoginCodeHashOptions> options) :
 {
     private readonly byte[] _key = Convert.FromBase64String(options.Value.HashKey);
 
+    public string ForDataExportRecipient(Guid userId, Guid methodId, string destination) =>
+        Convert.ToHexStringLower(Hash("data-export-recipient:v1", userId, methodId, destination));
+
     public string ForRequestAddress(string? ipAddress) =>
         Convert.ToHexStringLower(Hash("rate-limit-ip:v1", IpAddressKey.Normalize(ipAddress)).AsSpan(0, 16));
 

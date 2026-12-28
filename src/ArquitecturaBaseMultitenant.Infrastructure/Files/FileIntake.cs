@@ -1,8 +1,10 @@
 using System.Net.Mime;
 using System.Security.Cryptography;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
@@ -22,6 +24,8 @@ internal sealed class FileIntake(
     public async Task<FileIntakeResult> IntakeAsync(string use, Stream content, DeclaredFile declared, long limit, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        // Ni el MIME declarado ni la clave de uso habilitan la subida de una copia de cuenta.
+        if (use == DataExportFile.Use) return FileIntakeResult.Rejected(FileIntakeRejection.UnsupportedType);
         var definition = uses[use];
         if (tenant.TenantKind == TenantKind.Personal) throw new InvalidOperationException("This file use requires an organization or Platform.");
         var organizationId = tenant.TenantId;
@@ -45,6 +49,30 @@ internal sealed class FileIntake(
 
         // Punto de inspección de antivirus (ADR 0075). Instalar un proveedor es parte del lanzamiento.
         return await PrepareAndStoreAsync(use, definition, declared, organizationId, buffered, inspected, hash, ct);
+    }
+
+    public async Task<VerifiedFile> StoreDataExportAsync(Func<Utf8JsonWriter, CancellationToken, Task> write, CancellationToken ct)
+    {
+        if (tenant.TenantId is not null || tenant.TenantKind is not null)
+            throw new InvalidOperationException("Account exports must be stored outside a tenant scope.");
+        if (!uses.TryGetValue(DataExportFile.Use, out var definition) || !definition.Types.ContainsKey(FileMediaTypes.Json))
+            throw new InvalidOperationException("Account exports require their registered JSON use.");
+
+        ct.ThrowIfCancellationRequested();
+        await using var buffer = PrivateFileBuffer.Create();
+        await using (var writer = new Utf8JsonWriter(buffer))
+        {
+            await write(writer, ct);
+            await writer.FlushAsync(ct);
+            if (writer.CurrentDepth != 0 || buffer.Length == 0)
+                throw new InvalidDataException("The account export is incomplete.");
+        }
+
+        buffer.Position = 0;
+        var hash = await SHA256.HashDataAsync(buffer, ct);
+        var original = await SaveAsync(buffer, FileMediaTypes.Json, null, ct);
+        return new VerifiedFile(DataExportFile.Use, original.StorageKey, null, DataExportFile.Name,
+            FileMediaTypes.Json, buffer.Length, Convert.ToHexStringLower(hash), null, null, null);
     }
 
     private Task<FileContentInspection?> InspectAsync(

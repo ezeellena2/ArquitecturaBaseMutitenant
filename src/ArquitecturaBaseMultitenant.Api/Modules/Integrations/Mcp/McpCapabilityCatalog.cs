@@ -111,7 +111,8 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
             || !await organization.CanInvokeAsync(Access.Business, [], null, null, ct)) return;
         if (toolName is null or McpFeedbackTool.Name) list.Add(new McpCapability(McpFeedbackTool.Describe()));
         // Los artículos vienen con un módulo que puede no estar instalado: sin ninguno para la organización, no hay qué consultar.
-        if (toolName is null or McpHelpTool.Name && help.Catalog.Any(article => article.Accesses.Contains(Access.Business)))
+        if (toolName is null or McpHelpTool.Name && help.Catalog.Any(article =>
+            article.Accesses.Contains(Access.Business) && article.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)))
             list.Add(new McpCapability(McpHelpTool.Describe()));
     }
 

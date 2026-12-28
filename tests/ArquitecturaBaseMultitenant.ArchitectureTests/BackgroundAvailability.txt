@@ -7,6 +7,8 @@
 assistant.execute-turn | H07 | entra a la organización como quien hizo la pregunta, sin el ejecutor
 assistant.recheck-budget-alerts | H07 | reparte los avisos del tope de todas
 forms.execute-publication | H07 | entra a la organización como quien publicó, sin el ejecutor
+identity.expire-data-export | aparente | el mensaje global solo suelta PlatformStoredFiles, no archivos de organizaciones
+identity.prepare-data-export | H07 | la copia es de Plataforma pero lee preferencias del espacio personal y mensajes vinculados
 identity.process-account-deletion | H07 | entra por su cuenta a cada organización de quien se da de baja
 messaging.drain-outbox | H07 | vacía la cola de envíos de todas
 whatsapp.check-flow-deprecation | aparente | sin organización solo deja una señal en cada una, y esa sí corre por el ejecutor

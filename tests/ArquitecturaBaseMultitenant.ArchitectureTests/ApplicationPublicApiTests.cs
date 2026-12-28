@@ -18,6 +18,7 @@ public sealed class ApplicationPublicApiTests
     [InlineData("MembershipDeletionParticipant")]
     [InlineData("PersonalSpaceDeletionParticipant")]
     [InlineData("RecoveryDeletionParticipant")]
+    [InlineData("DataExportDeletionParticipant")]
     public void Account_deletion_rules_live_in_application(string participantName)
     {
         var participant = ApplicationAssembly.GetType(

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
@@ -23,7 +24,7 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
         if (!languages.Contains(context.Language, StringComparer.Ordinal) || request.Search?.Length > 100 || request.TopicKey?.Length > 100) return [];
         if (_articles.Any(article => languages.Any(language => !article.Files.ContainsKey(language) || !article.Titles.ContainsKey(language))))
             throw new InvalidOperationException("Each enabled catalog language requires a help translation.");
-        var matches = _articles.Where(article => article.Metadata.IsVisibleTo(context.Access, context.Permissions, context.Modules)
+        var matches = _articles.Where(article => article.Metadata.IsVisibleTo(context.Access, context.Permissions, context.Modules, context.Channel)
             && context.AllowedRoutes.Contains(article.RouteKey, StringComparer.Ordinal)
             && (request.TopicKey is null || article.TopicKey == request.TopicKey)
             && (string.IsNullOrWhiteSpace(request.Search)
@@ -75,12 +76,15 @@ internal sealed class RepositoryHelpArticleReader(ArquitecturaBaseMultitenant.Ap
     }
 
     private sealed record ManifestArticle(string TopicKey, string RouteKey, IReadOnlyList<Access> Accesses, string? Permission,
-        string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files, IReadOnlyList<string>? AnyOfPermissions = null)
+        string? Module, Dictionary<string, string> Titles, Dictionary<string, string> Files, IReadOnlyList<string>? AnyOfPermissions = null,
+        bool Personal = false, bool OpenScreen = false)
     {
         internal HelpArticleMetadata Metadata { get; } = new(TopicKey, RouteKey, Accesses, Permission, Module)
         {
             AnyOfPermissions = AnyOfPermissions ?? [],
             Titles = Titles,
+            Exposure = Personal ? CapabilityExposure.Person : CapabilityExposure.Organization,
+            OpenScreen = OpenScreen,
         };
     }
 }

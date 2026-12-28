@@ -36,6 +36,7 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
     [InlineData("MembershipDeletionParticipant", TenantKind.Business)]
     [InlineData("PersonalSpaceDeletionParticipant", TenantKind.Personal)]
     [InlineData("RecoveryDeletionParticipant", null)]
+    [InlineData("DataExportDeletionParticipant", null)]
     [InlineData("DurableIdempotencyDeletionParticipant", TenantKind.Business)]
     public async Task Deletion_rules_require_the_callers_transaction_and_matching_tenant_scope(
         string participantName, TenantKind? tenantKind)
@@ -140,7 +141,7 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
             }, CommitPolicy.OnSuccess, Ct);
         var participants = services.GetServices<IAccountDeletionParticipant>().ToArray();
         string[] core = ["MembershipDeletionParticipant", "PersonalSpaceDeletionParticipant", "LegalAcceptanceDeletionParticipant",
-            "OutboxDeletionParticipant", "RecoveryDeletionParticipant", "NotificationReadDeletionParticipant",
+            "OutboxDeletionParticipant", "DataExportDeletionParticipant", "RecoveryDeletionParticipant", "NotificationReadDeletionParticipant",
             "EngagementDeletionParticipant", "DurableIdempotencyDeletionParticipant"];
         var expected = new List<string>(core);
         foreach (var module in new[] { "WhatsApp", "Assistant", "Forms" })

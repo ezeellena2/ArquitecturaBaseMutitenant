@@ -11,6 +11,15 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Identity;
 internal sealed class LoginMethodAvailabilityPolicy(IEnumerable<ILoginCodeChannel> channels,
     IGoogleAvailability google, ILoginMethodMembershipReader memberships)
 {
+    internal async Task<LoginMethodRow?> FindExportEmailAsync(Guid userId, IReadOnlyList<LoginMethodRow> methods,
+        CancellationToken ct)
+    {
+        foreach (var method in methods.OrderByDescending(item => item.IsPrimary).ThenBy(item => item.Id))
+            if (method.Type is LoginMethodType.Email or LoginMethodType.Google
+                && await CanReceiveCodeAsync(userId, method, [], ct)) return method;
+        return null;
+    }
+
     internal static bool WasVerifiedBeforeSession(LoginMethod method, DateTime? sessionStartedAtUtc) =>
         sessionStartedAtUtc is { Kind: DateTimeKind.Utc } && method.VerifiedAtUtc is { } verifiedAtUtc
         && verifiedAtUtc <= sessionStartedAtUtc;

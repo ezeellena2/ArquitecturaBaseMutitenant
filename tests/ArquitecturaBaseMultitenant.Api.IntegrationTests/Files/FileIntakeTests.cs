@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
@@ -21,6 +22,87 @@ public sealed class FileIntakeTests : IDisposable
     private const string IconUse = "test:resized-icon";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public async Task Data_export_rejects_uploaded_bytes_even_if_the_caller_chooses_the_export_use()
+    {
+        var intake = Intake(Store(), null);
+        foreach (var type in new string?[] { "application/json", "text/plain", null })
+        {
+            using var source = new NonSeekableFile("{}"u8.ToArray());
+            var result = await intake.IntakeAsync("identity:data-export", source, new DeclaredFile("mis-datos.json", type), 12, Ct);
+            Assert.Equal(FileIntakeRejection.UnsupportedType, result.Rejection);
+            Assert.Equal(0, source.TotalRead);
+        }
+        using var json = new MemoryStream("{}"u8.ToArray());
+        var ordinary = await intake.IntakeAsync(Use, json, new DeclaredFile("archivo.json", "application/json"), 12, Ct);
+        Assert.Null(ordinary.File);
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
+    public async Task Data_export_streams_the_server_document_to_the_global_journal_and_can_confirm_or_discard_it()
+    {
+        var store = Store();
+        var intake = Intake(store, null);
+        static async Task WriteAsync(Utf8JsonWriter writer, CancellationToken ct)
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("schemaVersion", 1);
+            await writer.FlushAsync(ct);
+            writer.WriteString("value", "Texto con \"comillas\"");
+            writer.WriteEndObject();
+        }
+
+        var file = await intake.StoreDataExportAsync(WriteAsync, Ct);
+        Assert.Null(file.OrganizationId);
+        Assert.Null(file.ThumbnailKey);
+        Assert.Equal("identity:data-export", file.Use);
+        Assert.Equal("mis-datos.json", file.FileName);
+        Assert.Equal("application/json", file.MediaType);
+        var cutoff = DateTime.UnixEpoch.AddYears(100);
+        Assert.Equal([new UnconfirmedFile(file.StorageKey, null)], await store.ListUnconfirmedFilesAsync(cutoff, Ct));
+        await intake.ConfirmAsync(file, Ct);
+        var bytes = await ReadStoredBytesAsync(store, file.StorageKey);
+        Assert.Equal(bytes.Length, file.ByteLength);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), file.Sha256);
+        using var document = JsonDocument.Parse(bytes);
+        Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal("Texto con \"comillas\"", document.RootElement.GetProperty("value").GetString());
+
+        var abandoned = await intake.StoreDataExportAsync(WriteAsync, Ct);
+        await intake.DiscardAsync(abandoned, Ct);
+        Assert.Null(await store.OpenReadAsync(abandoned.StorageKey, Ct));
+        Assert.Empty(await store.ListUnconfirmedFilesAsync(cutoff, Ct));
+    }
+
+    [Fact]
+    public async Task Data_export_requires_global_scope_and_never_saves_an_incomplete_document()
+    {
+        var store = Store();
+        var organization = Intake(store, Guid.NewGuid());
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            organization.StoreDataExportAsync((_, _) => throw new NotSupportedException(), Ct));
+
+        var intake = Intake(store, null);
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancelled.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            intake.StoreDataExportAsync((_, _) => throw new NotSupportedException(), cancelled.Token));
+        await Assert.ThrowsAsync<InvalidDataException>(() => intake.StoreDataExportAsync((writer, _) =>
+        {
+            writer.WriteStartObject();
+            return Task.CompletedTask;
+        }, Ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => intake.StoreDataExportAsync((_, _) => Task.CompletedTask, Ct));
+        await Assert.ThrowsAsync<IOException>(() => intake.StoreDataExportAsync(async (writer, ct) =>
+        {
+            writer.WriteStartObject();
+            await writer.FlushAsync(ct);
+            throw new IOException("Source interrupted");
+        }, Ct));
+        Assert.False(Directory.Exists(root));
+    }
 
     [Fact]
     public async Task Exceeding_the_limit_reads_only_one_extra_byte_and_writes_nothing_to_the_store()
@@ -898,6 +980,7 @@ public sealed class FileIntakeTests : IDisposable
     {
         public IReadOnlyList<FileUseDefinition> Uses { get; } =
         [
+            new("identity:data-export", new Dictionary<string, long?> { ["application/json"] = null }, false),
             new(Use, new Dictionary<string, long?> { [FileMediaTypes.PlainText] = 64, [FileMediaTypes.Png] = null }, true),
             new(UnsanitizedImagesUse, new Dictionary<string, long?>
             {

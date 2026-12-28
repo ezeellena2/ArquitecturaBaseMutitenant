@@ -132,7 +132,6 @@ Las claves son las parejas de la [tabla del front](https://github.com/ezeellena2
 | Parejas | Qué falta | Qué espera |
 |---|---|---|
 | D57–D64 | Tareas automáticas de Plataforma: lista, horario, ejecución e historial | [JP5](plans/trabajos-de-fondo/10-tareas-de-plataforma/plan.md) |
-| E26, situaciones 25 a 36 | Exportar mis datos desde Mi cuenta | [KAN-65](plans/despliegue/10-despliegue/exportar-mis-datos.md) |
 | F114–F116 | Revisar, responder o descartar lo que quedó sin atender con WhatsApp apagado | [KAN-825, decisión 323](plans/modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) |
 | F143 y F144 | Permisos de conexiones salientes en el rol y en la cuenta de Plataforma | [KAN-476](decisions/0079-conexiones-mcp-salientes-del-asistente.md) y F141 |
 | F145 y F146 | Elegir proveedor y calificar modelos por finalidad | Decisión 318 y [P2](plans/inteligencia-artificial/etapas/ia-p2-proveedores/spec.md) |
