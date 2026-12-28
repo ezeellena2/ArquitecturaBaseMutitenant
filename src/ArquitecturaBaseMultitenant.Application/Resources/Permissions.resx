@@ -5,6 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Area.users" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Area.modules" xml:space="preserve"><value>Módulos</value></data>
   <data name="Area.roles" xml:space="preserve"><value>Roles</value></data>
   <data name="Area.companies" xml:space="preserve"><value>Empresas</value></data>
   <data name="Area.settings" xml:space="preserve"><value>Configuración</value></data>
@@ -130,4 +131,12 @@
   <data name="Area.platformFormTemplates" xml:space="preserve"><value>Biblioteca de formularios</value></data>
   <data name="Permission.platform.formtemplates.manage" xml:space="preserve"><value>Administrar la biblioteca de formularios</value></data>
   <data name="PermissionDescription.platform.formtemplates.manage" xml:space="preserve"><value>Crear, editar, publicar y retirar las plantillas de la biblioteca y sus categorías.</value></data>
+  <data name="Permission.modules.read" xml:space="preserve"><value>Ver módulos</value></data>
+  <data name="PermissionDescription.modules.read" xml:space="preserve"><value>Consultar los módulos de la organización, sus fechas y sus pedidos.</value></data>
+  <data name="Permission.modules.manage" xml:space="preserve"><value>Administrar módulos</value></data>
+  <data name="PermissionDescription.modules.manage" xml:space="preserve"><value>Pedir módulos para toda la organización y cancelar pedidos pendientes.</value></data>
+  <data name="Permission.platform.modules.read" xml:space="preserve"><value>Ver módulos</value></data>
+  <data name="PermissionDescription.platform.modules.read" xml:space="preserve"><value>Consultar el catálogo y los pedidos de las organizaciones.</value></data>
+  <data name="Permission.platform.modules.manage" xml:space="preserve"><value>Administrar módulos</value></data>
+  <data name="PermissionDescription.platform.modules.manage" xml:space="preserve"><value>Cambiar la oferta de módulos y aprobar o rechazar pedidos.</value></data>
 </root>

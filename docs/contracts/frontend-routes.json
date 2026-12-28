@@ -266,6 +266,12 @@
     ]
   },
   {
+    "path": "/org/modulos",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
     "path": "/org/pagina",
     "accesses": [
       "business"
@@ -507,6 +513,18 @@
   },
   {
     "path": "/plataforma/mas",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/modulos",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/modulos/pedidos",
     "accesses": [
       "platform"
     ]

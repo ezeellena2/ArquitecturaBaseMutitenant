@@ -20,10 +20,25 @@ public sealed class PermissionInclusionsTests
     }
 
     [Fact]
+    public void Modules_are_organization_wide_and_only_platform_management_requires_recent_proof()
+    {
+        foreach (var permission in new[] { "modules.read", "modules.manage" })
+        {
+            Assert.Contains(permission, Permissions.OrganizationScoped);
+            Assert.Contains(permission, SystemRoles.CreateTenantAdmin().Permissions);
+            Assert.DoesNotContain(permission, SystemRoles.CreateCompanyAdmin().Permissions);
+            Assert.DoesNotContain(permission, Permissions.CompanyScoped);
+        }
+        Assert.Contains("platform.modules.manage", PlatformPermissions.RequiringRecentProof);
+        Assert.DoesNotContain("platform.modules.read", PlatformPermissions.RequiringRecentProof);
+    }
+
+    [Fact]
     public void The_pairs_of_the_decision_are_declared_and_nothing_else()
     {
         Assert.Equal(new Dictionary<string, string[]>
         {
+            ["modules.manage"] = ["modules.read"],
             ["users.invite"] = ["users.read"],
             ["users.manage"] = ["users.read"],
             ["roles.manage"] = ["roles.read"],
@@ -40,6 +55,7 @@ public sealed class PermissionInclusionsTests
             .ToDictionary(code => code, code => Permissions.Inclusions.Of(code).ToArray()));
         Assert.Equal(new Dictionary<string, string[]>
         {
+            ["platform.modules.manage"] = ["platform.modules.read"],
             ["platform.tenants.manage"] = ["platform.tenants.read"],
             ["platform.accounts.manage"] = ["platform.accounts.read"],
             ["platform.assistant.configure"] = ["platform.assistant.read"],

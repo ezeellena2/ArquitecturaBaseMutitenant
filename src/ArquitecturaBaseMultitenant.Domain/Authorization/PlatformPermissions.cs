@@ -3,6 +3,12 @@ namespace ArquitecturaBaseMultitenant.Domain.Authorization;
 /// <summary>Permisos del backoffice de la plataforma.</summary>
 public static class PlatformPermissions
 {
+    public static class Modules
+    {
+        public const string Read = "platform.modules.read";
+        public const string Manage = "platform.modules.manage";
+    }
+
     public static class Assistant
     {
         public const string Use = "platform.assistant.use";
@@ -71,7 +77,7 @@ public static class PlatformPermissions
     /// </summary>
     public static IReadOnlyCollection<string> RequiringRecentProof { get; } =
     [Tenants.Manage, Accounts.Manage, Recoveries.Manage, Legal.Manage, Operators.Manage, Settings.Manage,
-        Assistant.Configure, WhatsApp.Manage, Integrations.Manage, Forms.ManageTemplates];
+        Assistant.Configure, WhatsApp.Manage, Integrations.Manage, Forms.ManageTemplates, Modules.Manage];
 
     /// <summary>Permisos iniciales anteriores a módulos opcionales; solo para reparar indicadores de operador legados.</summary>
     public static IReadOnlyCollection<string> LegacyBootstrap { get; } =
@@ -97,6 +103,8 @@ public static class PlatformPermissions
         Integrations.Read,
         Integrations.Manage,
         Forms.ManageTemplates,
+        Modules.Read,
+        Modules.Manage,
     ];
 
     /// <summary>
@@ -110,6 +118,7 @@ public static class PlatformPermissions
             [Tenants.Manage] = [Tenants.Read],
             [Accounts.Manage] = [Accounts.Read],
             [Assistant.Configure] = [Assistant.Read],
+            [Modules.Manage] = [Modules.Read],
             [Settings.Manage] = [Settings.Read],
             [Integrations.Manage] = [Integrations.Read],
         }.AsReadOnly();

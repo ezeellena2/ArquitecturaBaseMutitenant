@@ -5,6 +5,12 @@ public static class Permissions
 {
     public const string ClaimType = "permission";
 
+    public static class Modules
+    {
+        public const string Read = "modules.read";
+        public const string Manage = "modules.manage";
+    }
+
     public static class Assistant
     {
         public const string Use = "assistant.use";
@@ -93,6 +99,8 @@ public static class Permissions
 
     public static IReadOnlyCollection<string> OrganizationScoped { get; } =
     [
+        Modules.Read,
+        Modules.Manage,
         Users.Read,
         Users.Invite,
         Users.Manage,
@@ -150,6 +158,7 @@ public static class Permissions
             [Roles.Manage] = [Roles.Read],
             [Roles.Assign] = [Roles.Read],
             [Companies.Manage] = [Companies.Read],
+            [Modules.Manage] = [Modules.Read],
             [Settings.Manage] = [Settings.Read],
             [Company.Members.Manage] = [Company.Members.Read],
             [Forms.Manage] = [Forms.Read],
