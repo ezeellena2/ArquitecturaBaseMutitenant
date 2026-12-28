@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Home;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
@@ -14,12 +15,16 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 public sealed record AssistantReadRequirement(IReadOnlyList<string> Permissions, IReadOnlyList<string> AnyOfPermissions, string? Module,
     IReadOnlySet<Guid>? CompanyIds)
 {
+    internal IReadOnlyList<PendingItem> PendingItems { get; init; } = [];
+
     /// <summary>El de una lectura o un reporte del catálogo; <c>null</c> si no pide nada que se le pueda quitar a quien pregunta.</summary>
-    internal static AssistantReadRequirement? Of(ReadCapability capability, IReadOnlySet<Guid>? companyIds)
+    internal static AssistantReadRequirement? Of(ReadCapability capability, IReadOnlySet<Guid>? companyIds,
+        CapabilityAssistantProjection? projection = null)
     {
         var anyOf = capability.AnyOfPermissions ?? [];
-        return capability.Permissions.Count == 0 && anyOf.Count == 0 && capability.Module is null
-            ? null : new(capability.Permissions, anyOf, capability.Module, companyIds);
+        var pending = projection?.PendingItems ?? [];
+        return capability.Permissions.Count == 0 && anyOf.Count == 0 && capability.Module is null && pending.Count == 0
+            ? null : new(capability.Permissions, anyOf, capability.Module, companyIds) { PendingItems = pending };
     }
 
     internal bool IsMet(Func<string, bool> holds) =>

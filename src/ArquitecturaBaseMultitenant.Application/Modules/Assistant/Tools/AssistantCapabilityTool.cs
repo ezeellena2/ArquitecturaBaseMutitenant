@@ -33,23 +33,19 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
 
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => invoker.IsAvailableAsync(capability, cancellationToken);
 
-    public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken)
-    {
-        var result = Translate(await invoker.InvokeAsync<AssistantToolData>(capability, arguments, async (parsed, ct) =>
+    public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken) =>
+        Translate(await invoker.InvokeAsync<AssistantToolData>(capability, arguments, async (parsed, ct) =>
         {
             var data = await source.ExecuteAsync(capability, parsed, ct);
             if (data.IsFailure) return data.Error;
-            if (data.Value is AssistantToolData tool) return tool;
-            return data.Value.AssistantProjection is { } projection
-                ? AssistantToolDataBuilder.Project(projection)
-                : AssistantErrors.QuickQueryNotAvailable;
+            var projection = data.Value.AssistantProjection;
+            var tool = data.Value as AssistantToolData ?? (projection is null ? null : AssistantToolDataBuilder.Project(projection));
+            if (tool is null) return AssistantErrors.QuickQueryNotAvailable;
+            // Se conserva la empresa autorizada y, en «Para resolver», el alcance de cada fila que llegó al modelo.
+            IReadOnlySet<Guid> companies = parsed.Id("companyId") is { } company
+                ? new HashSet<Guid> { company } : ReadOnlySet<Guid>.Empty;
+            return tool with { Requirement = AssistantReadRequirement.Of(capability, companies, projection) };
         }, cancellationToken));
-        if (result.IsFailure) return result;
-        // La empresa que autorizó el invocador viaja con los datos: sin ella, después solo se podría mirar el permiso «en alguna».
-        IReadOnlySet<Guid> companies = CapabilityArguments.NamedId(arguments, "companyId") is { } company
-            ? new HashSet<Guid> { company } : ReadOnlySet<Guid>.Empty;
-        return result.Value with { Requirement = AssistantReadRequirement.Of(capability, companies) };
-    }
 
     /// <summary>Ejecución dedicada a los accesos rápidos del Inicio (<see cref="Services.AssistantQuickService"/>).</summary>
     public async Task<Result<AssistantToolData>> ExecuteForQuickAsync(JsonElement arguments, CancellationToken cancellationToken) =>

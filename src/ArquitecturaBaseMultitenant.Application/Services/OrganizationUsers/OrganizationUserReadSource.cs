@@ -195,7 +195,11 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
             HasMore = all.Count > CapabilityLimits.PageRows,
             Partial = unnamed.Count > 0,
         };
-        return CapabilityValue.Of(all, new CapabilityAssistantProjection(data, subjects));
+        return CapabilityValue.Of(all, new CapabilityAssistantProjection(data, subjects)
+        {
+            PendingItems = [.. pending.Select(row => new PendingItem(row.Area, row.Kind, null, false, null, null,
+                row.TargetId, row.CompanyId))],
+        });
     }
 
     internal static CapabilityAssistantProjection ProjectUsers(PagedResult<OrganizationUserResponse> page)

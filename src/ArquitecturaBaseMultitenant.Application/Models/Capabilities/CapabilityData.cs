@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Models.Home;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 
@@ -38,6 +39,10 @@ public sealed record CapabilityAssistantProjection
     }
 
     public object Data { get; init; }
+
+    /// <summary>Solo para revalidar las filas entregadas durante el turno. Sin textos ni datos de presentación.</summary>
+    [JsonIgnore]
+    internal IReadOnlyList<PendingItem> PendingItems { get; init; } = [];
 
     public IReadOnlyList<Guid> SubjectUserIds { get; init; }
 
