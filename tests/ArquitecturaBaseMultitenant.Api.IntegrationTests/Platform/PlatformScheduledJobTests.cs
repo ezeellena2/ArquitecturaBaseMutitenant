@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -177,6 +179,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         Assert.Null(legacy.LastRun);
         var detail = await client.GetFromJsonAsync<JsonElement>($"{Path}/{Files}", Ct);
         Assert.Equal(previousUtc, detail.GetProperty("lastExecutionAtUtc").GetDateTime());
+        await AssertPreviousDateInAssistantAsync(isolated, previousUtc);
         Assert.Empty((await HistoryAsync(client, $"jobId={Files}")).Items);
         Assert.Equal(WorkState.Late, (await JobAsync(client, "identity.retention")).State);
 
@@ -294,8 +297,21 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         }
     }
 
+    [Theory]
+    [InlineData("consumer")]
+    [InlineData("business")]
+    public async Task Neither_a_person_nor_an_owner_can_read_any_panel_route(string access)
+    {
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        Guid? tenant = access == "business"
+            ? await OrganizationJourney.StageAsync(factory, account, "Paneles " + Guid.NewGuid().ToString("N"), Ct) : null;
+        await AccountJourney.AuthorizeAsync(client, access, Ct, tenant);
+        await AssertPanelForbiddenAsync(client);
+    }
+
     [Fact]
-    public async Task Removing_the_permission_blocks_all_three_reads_with_the_same_token()
+    public async Task Removing_the_permission_blocks_all_five_reads_with_the_same_token()
     {
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
@@ -304,9 +320,15 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         Assert.NotEmpty((await ListAsync(client)).Jobs);
 
         await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Accounts.Read], Ct);
-        foreach (var suffix in new[] { "", $"/{Cleanup}", "/runs" })
+        await AssertPanelForbiddenAsync(client);
+    }
+
+    private static async Task AssertPanelForbiddenAsync(HttpClient client)
+    {
+        foreach (var url in new[] { Path, $"{Path}/{Cleanup}", Path + "/runs",
+            "/api/platform/stuck-work", "/api/platform/stuck-work/technical" })
         {
-            using var denied = await client.GetAsync(Path + suffix, Ct);
+            using var denied = await client.GetAsync(url, Ct);
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         }
     }
@@ -328,6 +350,25 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
 
     private static async Task<CursorResult<ScheduledJobRunResponse>> HistoryAsync(HttpClient client, string query) =>
         (await client.GetFromJsonAsync<CursorResult<ScheduledJobRunResponse>>($"{Path}/runs?{query}", Json, Ct))!;
+
+    private static async Task AssertPreviousDateInAssistantAsync(ApiFactory host, DateTime previousUtc)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var source = scope.ServiceProvider.GetServices<IReadCapabilitySource>().Single(s =>
+            s.Capabilities.Any(read => read.Key == "platform_jobs"));
+        foreach (var key in new[] { "platform_jobs", "platform_job" })
+        {
+            var read = source.Capabilities.Single(r => r.Key == key);
+            var args = key == "platform_job" ? JsonSerializer.SerializeToElement(new { jobId = Files })
+                : JsonSerializer.SerializeToElement(new { });
+            var result = await source.ExecuteAsync(read, new CapabilityArguments(args), Ct);
+            var data = JsonSerializer.SerializeToElement(result.Value.AssistantProjection!.Data, Json);
+            var row = key == "platform_job" ? data : data.GetProperty("items").EnumerateArray()
+                .Single(job => job.GetProperty("jobId").GetString() == Files);
+            Assert.Equal(previousUtc, row.GetProperty("lastExecutionAtUtc").GetDateTime());
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("lastRun").ValueKind);
+        }
+    }
 
     private static async Task<long> RecordAsync(ApiFactory host, string id, ScheduledJobResult? result)
     {

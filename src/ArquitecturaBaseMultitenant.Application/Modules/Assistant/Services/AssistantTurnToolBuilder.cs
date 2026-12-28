@@ -213,6 +213,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
             QueryKey = queryKey,
             Choices = data.MessageChoices,
             Requirement = data.Requirement,
+            ArticleRequirements = data is AssistantHelpToolData help ? help.ArticleRequirements : [],
         }
         : AssistantErrors.QuickQueryNotAvailable;
 

@@ -866,6 +866,61 @@
       ]
     },
     {
+      "key": "platform_job",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "routes": [
+        "GET api/platform/scheduled-jobs/{id}",
+        "GET api/platform/scheduled-jobs/runs"
+      ],
+      "screen": "platform.jobs.detail",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "platform_jobs",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "routes": [
+        "GET api/platform/scheduled-jobs"
+      ],
+      "screen": "platform.jobs",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "platform_organization",
       "version": 1,
       "access": "platform",
@@ -924,6 +979,33 @@
       ]
     },
     {
+      "key": "platform_queues",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "routes": [
+        "GET api/platform/stuck-work/technical"
+      ],
+      "screen": "platform.jobs.technical",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "platform_recoveries",
       "version": 1,
       "access": "platform",
@@ -978,6 +1060,33 @@
           "channel": "mcp",
           "on": false,
           "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_stuck_work",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "routes": [
+        "GET api/platform/stuck-work"
+      ],
+      "screen": "platform.jobs.stuck",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
         }
       ]
     }

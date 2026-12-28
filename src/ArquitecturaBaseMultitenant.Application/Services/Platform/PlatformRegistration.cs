@@ -16,6 +16,8 @@ internal static class PlatformRegistration
         services.AddScoped<IReadCapabilitySource, PlatformRecoveryReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformSecurityReadSource>();
         services.AddScoped<IAssistantScreenSource, PlatformScreenSource>();
+        services.AddScoped<IReadCapabilitySource, PlatformJobReadSource>();
+        services.AddScoped<IAssistantScreenSource, PlatformJobScreenSource>();
         services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
         services.AddScoped<PlatformSettingsAuditWriter>();
         services.AddScoped<IRateLimitService, RateLimitService>();

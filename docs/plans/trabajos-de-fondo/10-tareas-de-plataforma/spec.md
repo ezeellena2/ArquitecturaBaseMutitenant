@@ -1,6 +1,6 @@
 # Trabajos de Plataforma (spec)
 
-**Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos ([decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22)) y el de colas. Contrastada con `main` `1b65a1791` el 27/12/2026. Los pasos están en el [plan](plan.md).
+**Estado:** en curso · Un solo desarrollo para los dos paneles, el de trabajos automáticos ([decisión 319](../../formularios/hoja-de-ruta.md#decisiones-del-traspaso-22)) y el de colas. Contrastada con `main` `1b65a1791` el 27/12/2026. Los pasos están en el [plan](plan.md).
 
 Sigue en cuatro partes:
 - [catálogo](spec-parte-catalogo.md): el nombre y el para qué de cada trabajo y cada función;

@@ -11,7 +11,7 @@ preguntar | usuarios | sí | OrganizationUserReadSource, RoleReadSource
 preguntar | empresas | sí | CompanyReadSource
 preguntar | pagina-publica | pendiente | Saber si la página está publicada y qué teléfono muestra: docs/backlog.md, Cuentas, organizaciones y Plataforma
 preguntar | personal | sí | Assistant/AssistantInteractionReadSource
-preguntar | plataforma | sí | PlatformOrganizationReadSource, PlatformAccountReadSource, PlatformRecoveryReadSource, PlatformSecurityReadSource, OrganizationAuditReadSource
+preguntar | plataforma | sí | PlatformOrganizationReadSource, PlatformAccountReadSource, PlatformRecoveryReadSource, PlatformSecurityReadSource, PlatformJobReadSource, OrganizationAuditReadSource
 preguntar | WhatsApp | pendiente | Saber qué equipos hay o qué preguntas quedaron sin respuesta: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B5 y L1
 preguntar | Assistant | sí | HelpArticleReadSource, AssistantUsageReadSource
 preguntar | Forms | sí | FormReadSource, FormRecordReadSource, FormFolderReadSource
@@ -50,7 +50,7 @@ ayuda | usuarios | sí | business.users, business.roles
 ayuda | empresas | sí | business.companies
 ayuda | pagina-publica | sí | business.publicpage
 ayuda | personal | sí | personal.organizations
-ayuda | plataforma | sí | platform.organizations, platform.accounts, platform.recoveries, platform.audit, platform.operators, platform.legal, platform.settings, platform.modules, platform.formTemplates, business.audit
+ayuda | plataforma | sí | platform.organizations, platform.accounts, platform.recoveries, platform.audit, platform.jobs, platform.operators, platform.legal, platform.settings, platform.modules, platform.formTemplates, business.audit
 ayuda | WhatsApp | sí | whatsapp.chats, whatsapp.contacts, whatsapp.broadcasts, whatsapp.admin
 ayuda | Assistant | sí | assistant.business, assistant.platform
 ayuda | Forms | sí | forms.library, forms.folders, forms.documents
@@ -232,7 +232,7 @@ no-repetir | Forms | sí | FormEntryIdempotencyContributor, FormDocumentRecordId
 no-repetir | Integrations | sí | IntegrationCredentialReplayContributor, IntegrationRoleReplayContributor
 
 # paneles: cada horario y cada tipo de mensaje se puede ubicar por la función a la que pertenece.
-paneles | comun | sí | MessagingQueuedMessageContributor, StoredFileQueuedMessageContributor, StoredFileSafetyNetJob, OutboxRetentionJob, RateLimitCounterCleanupJob, NotificationReadCleanupJob, IdempotencyCleanupJob
+paneles | comun | sí | MessagingQueuedMessageContributor, StoredFileQueuedMessageContributor, StoredFileSafetyNetJob, OutboxRetentionJob, RateLimitCounterCleanupJob, NotificationReadCleanupJob, IdempotencyCleanupJob, StoredFileBacklogReader, DeliveryBacklogReader
 paneles | cuenta | sí | IdentityRetentionJob, AuthQueuedMessageContributor, LegalQueuedMessageContributor
 paneles | organizacion | no | Las altas y la verificación de dominios terminan en el mismo pedido
 paneles | usuarios | sí | InvitationRetentionJob, InvitationQueuedMessageContributor
@@ -240,7 +240,7 @@ paneles | empresas | no | Las invitaciones de empresa ya se ven entre las invita
 paneles | pagina-publica | no | La página se publica al guardar y no espera un trabajo posterior
 paneles | personal | no | Las funciones personales usan los mismos trabajos de cuenta y archivos
 paneles | plataforma | no | Las aprobaciones de Plataforma se completan en el acto y los mensajes se ven en la función de envío
-paneles | WhatsApp | sí | WhatsAppQueuedMessageContributor, WhatsAppTemplateSyncJob, WhatsAppMessageRetentionJob, WhatsAppFlowSessionCleanupJob
-paneles | Assistant | sí | AssistantQueuedMessageContributor, AssistantRetentionJob, AssistantSnapshotRetentionJob
+paneles | WhatsApp | sí | WhatsAppQueuedMessageContributor, WhatsAppTemplateSyncJob, WhatsAppMessageRetentionJob, WhatsAppFlowSessionCleanupJob, WhatsAppBroadcastBacklogReader
+paneles | Assistant | sí | AssistantQueuedMessageContributor, AssistantRetentionJob, AssistantSnapshotRetentionJob, AssistantBudgetBacklogReader
 paneles | Forms | sí | FormsQueuedMessageContributor, FormDocumentRetentionJob
 paneles | Integrations | sí | IntegrationQueuedMessageContributor, IntegrationFeedbackRetentionJob

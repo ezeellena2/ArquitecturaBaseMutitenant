@@ -43,7 +43,8 @@ internal sealed class ScheduledJobRunReader(ApplicationDbContext context) : ISch
             .Select(group => new ScheduledJobCounts(group.Key,
                 group.Max(run => run.Outcome == JobRunOutcome.Completed ? run.FinishedAtUtc : null),
                 group.Count(run => run.Outcome == JobRunOutcome.Failed && run.FinishedAtUtc >= sinceUtc),
-                group.Count(run => run.Outcome == JobRunOutcome.Running && run.StartedAtUtc >= sinceUtc)))
+                group.Count(run => run.Outcome == JobRunOutcome.Running && run.StartedAtUtc >= sinceUtc),
+                group.Count(run => run.Outcome == JobRunOutcome.Partial && run.FinishedAtUtc >= sinceUtc)))
             .ToListAsync(ct);
 
     public Task<CursorResult<ScheduledJobRunRow>> ListAsync(string[] ids, ListScheduledJobRunsRequest request,

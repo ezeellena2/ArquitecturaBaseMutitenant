@@ -31,7 +31,10 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
                 .SingleOrDefault(function => function.Key == row.Function.Key);
             return new ScheduledJobDetailResponse(row.Id, row.Name, row.Function, row.Schedule, row.State, row.NeedsAttention,
                 row.Meanwhile, row.NextStep, row.LastRun, row.LastExecutionAtUtc, row.LastCompletedAtUtc, row.FailuresLast30Days,
-                row.NextRunAtUtc, row.Editable, row.NotEditableReason, row.Purpose, work);
+                row.NextRunAtUtc, row.Editable, row.NotEditableReason, row.Purpose, work)
+            {
+                PartialLast30Days = row.PartialLast30Days,
+            };
         });
 
     public Task<Result<CursorResult<ScheduledJobRunResponse>>> RunsAsync(ListScheduledJobRunsRequest request, CancellationToken ct) =>
@@ -83,7 +86,10 @@ internal sealed class PlatformScheduledJobService(IScheduledJobCalendarReader ca
                 Schedule(time.Cron ?? job.Cron, time.TimeZoneId ?? TimeZoneInfo.Utc.Id), state, priority.HasValue,
                 Text(job, "Meanwhile"), NextStep(state, priority.HasValue), execution,
                 unrecorded ? time.LastExecutionAtUtc : execution?.StartedAtUtc, stats?.LastCompletedAtUtc,
-                failures, time.NextRunAtUtc, false, Text(job, "NotEditableReason"));
+                failures, time.NextRunAtUtc, false, Text(job, "NotEditableReason"))
+            {
+                PartialLast30Days = stats?.Partial ?? 0,
+            };
             return (Row: row, Priority: priority);
         }).OrderBy(item => item.Priority ?? int.MaxValue)
             .ThenBy(item => item.Row.Name, StringComparer.CurrentCulture)

@@ -47,11 +47,19 @@ public sealed record ScheduledJobsResponse(DateTime ObservedAtUtc, int Attention
 public sealed record ScheduledJobResponse(string Id, string Name, string Purpose, JobFunctionResponse Function,
     JobScheduleResponse Schedule, WorkState State, bool NeedsAttention, string Meanwhile, string NextStep,
     JobExecutionResponse? LastRun, DateTime? LastExecutionAtUtc,
-    DateTime? LastCompletedAtUtc, int FailuresLast30Days, DateTime? NextRunAtUtc, bool Editable, string? NotEditableReason);
+    DateTime? LastCompletedAtUtc, int FailuresLast30Days, DateTime? NextRunAtUtc, bool Editable, string? NotEditableReason)
+{
+    // Para la pregunta sobre corridas a medias. La pantalla mantiene su contador de fallas.
+    internal int PartialLast30Days { get; init; }
+}
 
 /// <summary>La ficha conserva los campos de la lista y solo enlaza la función si tiene cola.</summary>
 public sealed record ScheduledJobDetailResponse(string Id, string Name, JobFunctionResponse Function,
     JobScheduleResponse Schedule, WorkState State, bool NeedsAttention, string Meanwhile, string NextStep,
     JobExecutionResponse? LastRun, DateTime? LastExecutionAtUtc,
     DateTime? LastCompletedAtUtc, int FailuresLast30Days, DateTime? NextRunAtUtc,
-    bool Editable, string? NotEditableReason, string Purpose, WorkFunctionResponse? Work);
+    bool Editable, string? NotEditableReason, string Purpose, WorkFunctionResponse? Work)
+{
+    // Para la pregunta sobre corridas a medias. La pantalla mantiene su contador de fallas.
+    internal int PartialLast30Days { get; init; }
+}

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
@@ -53,14 +54,19 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         var articles = await help.SearchAsync(new HelpArticleRequest(arguments.Text("topicKey"), arguments.Text("search")),
             new HelpArticleContext(me.Access, language, routes, granted, modules), cancellationToken);
         var authorized = new List<AssistantHelpArticleResponse>();
+        var requirements = new List<AssistantReadRequirement>();
         foreach (var article in articles)
         {
             var metadata = help.Catalog.SingleOrDefault(row => row.TopicKey == article.TopicKey && row.RouteKey == article.RouteKey);
             if (metadata is null || !metadata.Accesses.Contains(me.Access)
                 || !await IsStillAllowedAsync(me.Access, metadata, cancellationToken)) continue;
             authorized.Add(new AssistantHelpArticleResponse(article.TopicKey, article.Title, article.Text));
+            // Una búsqueda puede devolver varios temas. Cada uno conserva sus propias alternativas hasta la entrega.
+            if (metadata.Permission is not null || metadata.AnyOfPermissions.Count > 0 || metadata.Module is not null)
+                requirements.Add(new(metadata.Permission is { } permission ? [permission] : [],
+                    metadata.AnyOfPermissions, metadata.Module, ReadOnlySet<Guid>.Empty));
         }
-        return new AssistantHelpToolData(authorized);
+        return new AssistantHelpToolData(authorized) { ArticleRequirements = requirements };
     }
 
     // El permiso y el módulo pudieron cambiar mientras se leía el artículo: se miran de nuevo, con lo que vale ahora.

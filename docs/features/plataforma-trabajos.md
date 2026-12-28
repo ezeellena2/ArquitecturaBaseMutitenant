@@ -1,6 +1,6 @@
 # Trabajos de Plataforma
 
-**Revisado:** 2026-12-27
+**Revisado:** 2026-12-28
 
 Un operador puede averiguar cuándo se ejecutó una limpieza y qué función tiene pedidos demorados. [Manual](../manual/plataforma/trabajos.mdx) · [Catálogo y alta de otra área](../plans/trabajos-de-fondo/10-tareas-de-plataforma/spec-parte-catalogo.md) · [Contrato y datos](../plans/trabajos-de-fondo/10-tareas-de-plataforma/spec-parte-contrato.md).
 
@@ -18,7 +18,7 @@ Las cinco consultas requieren `access=platform` y el permiso vigente `platform.j
 
 Son consultas sin confirmación. Inicio muestra el pendiente prioritario en **Para resolver**. No se pueden ejecutar, detener ni reprogramar trabajos desde el panel. Una función ausente de esta versión puede aportar mensajes a **Otros**. Nunca se entregan nombres de organizaciones, destinatarios ni cuerpos de mensajes.
 
-La consulta contextual con el Asistente y la ayuda quedan en B7, cuando esté disponible el ícono. WhatsApp no admite el acceso de operador. Los reportes y MCP se revisan en B11. [Matriz de canales](../plans/trabajos-de-fondo/10-tareas-de-plataforma/spec-parte-canales.md).
+El Asistente de Plataforma consulta los mismos servicios desde Inicio o el ícono. Usa `platform_jobs` para los horarios, `platform_job` para la ficha y sus diez corridas más recientes, `platform_stuck_work` para las funciones y `platform_queues` para las colas. La ayuda `platform.jobs` y cada pantalla exigen el mismo permiso. Con la ficha abierta vuelve a leer el trabajo elegido por su identificador. La revocación impide consultar y entregar. WhatsApp y MCP todavía no admiten operadores. El reporte de corridas queda en B11. [Matriz de canales](../plans/trabajos-de-fondo/10-tareas-de-plataforma/spec-parte-canales.md).
 
 ## Carpetas
 
@@ -28,4 +28,4 @@ La consulta contextual con el Asistente y la ayuda quedan en B7, cuando esté di
 
 ## Lo verifica
 
-`ScheduledJobRunTests`, `ScheduledJobClusterTests` y `PlatformOperatorJobsUpgradeTests` cubren la ejecución, las superposiciones y el reparto. `WorkFunctionCatalogTests`, `PlatformScheduledJobTests`, `StuckWorkFunctionTests`, `PlatformStuckWorkTests` y `RouteIsolationMatrixTests` comprueban catálogo, lecturas y permisos. En el front, `JobsPage.test.tsx` y `StuckWorkPage.test.tsx` ejercitan los recorridos.
+`ScheduledJobRunTests`, `ScheduledJobClusterTests` y `PlatformOperatorJobsUpgradeTests` cubren la ejecución, las superposiciones y el reparto. `WorkFunctionCatalogTests`, `PlatformScheduledJobTests`, `StuckWorkFunctionTests`, `PlatformStuckWorkTests` y `RouteIsolationMatrixTests` comprueban catálogo, lecturas y permisos. `CapabilityDeclarationTests` valida pantallas, rutas y canales. La batería de `TestFeatures/ChannelQuestions/jobs/` comprueba las preguntas de consulta, el contexto y la pérdida del permiso entre lectura y respuesta. `McpHelpTests` controla que una credencial de organización no vea la ayuda ni las consultas de Plataforma. En el front, `JobsPage.test.tsx` y `StuckWorkPage.test.tsx` ejercitan los recorridos.

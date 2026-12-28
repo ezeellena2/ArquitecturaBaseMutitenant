@@ -13,7 +13,7 @@ public sealed record ScheduledJobDefinitionRow(string Id, string Cron, WorkFunct
 public sealed record ScheduledJobCalendarRow(string Id, string? Cron, string? TimeZoneId, DateTime? NextRunAtUtc,
     DateTime? LastExecutionAtUtc, DateTime? WaitingSinceUtc, bool Locked);
 
-public sealed record ScheduledJobCounts(string Id, DateTime? LastCompletedAtUtc, int Failures, int Open);
+public sealed record ScheduledJobCounts(string Id, DateTime? LastCompletedAtUtc, int Failures, int Open, int Partial);
 
 /// <summary>Criterio de atención traducible a SQL. Los estados y los plazos los decide WorkStatePolicy.</summary>
 public sealed record JobAttentionFilter(JobRunOutcome[] Outcomes, JobRunReason[] SkipReasons,

@@ -219,4 +219,8 @@ Cada ficha `job-*.md` de esta carpeta tiene su decisión, sus defectos y sus pru
 
 ## Cambios al contrato
 
-La lista y la ficha suman `lastExecutionAtUtc` para la fecha que dejó otra versión. La hora diaria usa `HH:mm:ss`. Personas, organizaciones y fallas tienen su propio indicador de tope ([contrato](spec-parte-contrato.md)).
+El ícono de la Base de IA ya está disponible. La ficha de Horarios usa `platform.jobs.detail` para que la misma dirección tenga preguntas distintas con un trabajo elegido. El acceso y el permiso son los de la lista.
+
+La batería de B7 comprueba los turnos escritos. Queda pendiente repetirla con voz cuando la Base de IA permita grabar en Plataforma. Hoy el grabador y el endpoint de audio se ofrecen solo en Empresa.
+
+La pregunta 3 distingue corridas parciales y fallidas. La consulta agrupa ambas en un solo viaje y las lecturas del Asistente exponen `partialLast30Days` por separado. La lista y la ficha suman `lastExecutionAtUtc` para la fecha que dejó otra versión. La hora diaria usa `HH:mm:ss`. Personas, organizaciones y fallas tienen su propio indicador de tope ([contrato](spec-parte-contrato.md)).

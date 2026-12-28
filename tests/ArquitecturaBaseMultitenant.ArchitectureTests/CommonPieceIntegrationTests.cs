@@ -94,7 +94,7 @@ public sealed partial class CommonPieceIntegrationTests
         new("fin-de-membresia", type => Implements(type, MembershipEnd) || Uses(type, MembershipEnd)),
         new("modulo", type => Implements(type, typeof(IFeatureDefinitionContributor), typeof(IModuleLimitContributor), typeof(IModuleActivationObserver))),
         new("trabajos", type => Implements(type, typeof(IQueuedMessageContributor), typeof(IBackgroundSafetyNetParticipant))),
-        new("paneles", type => Implements(type, typeof(IScheduledJob), typeof(IWorkFunctionContributor), typeof(IQueuedMessageContributor))),
+        new("paneles", type => Implements(type, typeof(IScheduledJob), typeof(IWorkFunctionContributor), typeof(IQueuedMessageContributor), typeof(IWorkBacklogReader))),
         new("auditoria", type => Implements(type, typeof(IAuditable), typeof(IAuditTextSource))
             || Uses(type, typeof(IAuditLog), typeof(ISecurityEventRepository))),
         new("no-repetir", type => Implements(type, typeof(IDurableIdempotencyContributor))
