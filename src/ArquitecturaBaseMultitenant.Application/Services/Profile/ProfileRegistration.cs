@@ -10,6 +10,7 @@ internal static class ProfileRegistration
     internal static IServiceCollection AddProfile(this IServiceCollection services)
     {
         services.AddScoped<IReadCapabilitySource, ProfileReadSource>();
+        services.AddScoped<IAssistantScreenSource, ProfileScreenSource>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<ProfilePreferencesResolver>();
         services.AddScoped<ProfileSnapshotBuilder>();

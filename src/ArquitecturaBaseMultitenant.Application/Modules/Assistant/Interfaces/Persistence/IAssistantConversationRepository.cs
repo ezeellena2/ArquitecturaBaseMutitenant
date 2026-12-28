@@ -12,4 +12,5 @@ public interface IAssistantConversationRepository
     void MarkUpdated(AssistantConversation conversation);
     void MarkUpdated(AssistantMessage message);
     Task<AssistantConversation?> GetByIdAsync(Guid ownerUserId, Access access, Guid conversationId, uint? expectedVersion, CancellationToken ct);
+    Task<IReadOnlyList<AssistantConversation>> ListByOwnerAsync(Guid ownerUserId, Access access, CancellationToken ct);
 }

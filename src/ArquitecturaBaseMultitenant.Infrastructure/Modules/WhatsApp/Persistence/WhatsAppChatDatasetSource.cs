@@ -26,6 +26,13 @@ internal sealed class WhatsAppChatDatasetSource(ApplicationDbContext context, IT
         Version = 1,
         Access = Access.Business,
         Permissions = [Permissions.WhatsApp.Customers, Permissions.WhatsApp.Internal],
+        Exposure = CapabilityExposure.Organization,
+        Routes =
+        [
+            "GET api/organization/whatsapp/customers/conversations",
+            "GET api/organization/whatsapp/internal/conversations",
+        ],
+        Screen = "business.whatsapp.chats",
         Module = WhatsAppFeature.Key,
         SubjectDimension = "assignee",
         Dimensions =

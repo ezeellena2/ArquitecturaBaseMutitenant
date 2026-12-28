@@ -266,6 +266,7 @@ bloqueo | AssistantTurnService.BeginTitleAsync -> identity.AspNetUsers | guarda-
 bloqueo | AssistantTurnService.CheckpointAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantTurnService.CompleteAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantTurnService.ExecuteToolCoreAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantTurnService.PreloadScreenContextAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormActionRetryService.RetryRecipientAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormActionService.CommitAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | FormApprovalService.DecideAsync -> identity.AspNetUsers | aprobar

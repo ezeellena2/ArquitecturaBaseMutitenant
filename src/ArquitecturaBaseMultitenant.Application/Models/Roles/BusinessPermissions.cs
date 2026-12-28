@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+
 namespace ArquitecturaBaseMultitenant.Application.Models.Roles;
 
 /// <summary>
@@ -10,4 +12,20 @@ public sealed record BusinessPermissions(IReadOnlyList<string> Organization,
 {
     /// <summary>La organización donde se leyeron: no valen en otra (null fuera de una organización Business).</summary>
     public Guid? TenantId { get; init; }
+
+    /// <summary>
+    /// Las empresas donde valen todos los permisos de empresa pedidos, o <c>null</c> si no hay permisos de empresa o los roles de
+    /// organización ya los cubren en todas las empresas.
+    /// </summary>
+    public IReadOnlySet<Guid>? PermittedCompanyIds(IReadOnlyList<string> permissions)
+    {
+        var companyPermissions = permissions.Where(Permissions.CompanyScoped.Contains).ToArray();
+        if (companyPermissions.Length == 0
+            || companyPermissions.All(permission => Assigned.Contains(permission, StringComparer.Ordinal)))
+            return null;
+        return ByCompany
+            .Where(entry => companyPermissions.All(permission => entry.Value.Contains(permission, StringComparer.Ordinal)))
+            .Select(entry => entry.Key)
+            .ToHashSet();
+    }
 }

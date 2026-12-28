@@ -1,3 +1,4 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -12,24 +13,60 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// La puerta de una conversación: si quien pregunta puede usar el Asistente, si sigue pudiendo ver lo que la respuesta consultó y si lo
+/// que la conversación nombra todavía se puede mostrar.
+/// </summary>
 internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices, AssistantToolResolver tools,
     IProfileService profiles, ICurrentUser user, AssistantAccessPolicy access, ICompanyReader companies,
     IAssistantConversationReader conversations, AssistantConversationReadPolicy reads)
 {
     internal Task<Result> AuthorizeAsync(CancellationToken ct) => notices.CheckAcceptedAsync(notices.CurrentVersion, ct);
 
+    /// <summary>
+    /// La puerta del Asistente y, en la misma decisión de acceso, que quien pregunta siga pudiendo ver lo que la respuesta ya
+    /// consultó. Sin nada consultado cuesta lo mismo que la puerta sola.
+    /// </summary>
+    internal async Task<Result> AuthorizeAsync(IReadOnlyCollection<AssistantReadRequirement> consulted, CancellationToken ct)
+    {
+        if (consulted.Count == 0 || user.UserId is not { } owner) return await AuthorizeAsync(ct);
+        using var decision = access.BeginAuthorization(owner);
+        var allowed = await AuthorizeAsync(ct);
+        return allowed.IsFailure || await access.StillMeetsAsync(consulted, ct) ? allowed : AssistantErrors.TurnAccessRevoked;
+    }
+
     internal Task<Guid[]> ListConversationSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
         conversations.ListConversationSubjectsAsync(owner, currentAccess, id, ct);
 
-    internal Task<Result<IReadOnlySet<Guid>>> InspectDeletedSubjectsAsync(
-        Guid ownerUserId, bool isSaved, IReadOnlyCollection<Guid> subjects, CancellationToken ct) =>
-        reads.InspectSubjectsAsync(ownerUserId, isSaved, subjects, ct);
+    internal Task<AssistantConversationSubjectsRow> ListConversationAllSubjectsAsync(Guid owner, Access currentAccess, Guid id, CancellationToken ct) =>
+        conversations.ListConversationAllSubjectsAsync(owner, currentAccess, id, ct);
+
+    internal Task<Result<AssistantConversationPrivacy>> InspectAllSubjectsAsync(
+        Guid ownerUserId, Access currentAccess, bool isSaved, AssistantConversationSubjectsRow subjects, CancellationToken ct) =>
+        reads.InspectAllSubjectsAsync(ownerUserId, currentAccess, isSaved, subjects, ct);
+
+    internal Task<Result> CheckMemberSubjectsAsync(Access currentAccess, IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
+        reads is null ? Task.FromResult(Result.Success()) : reads.CheckMemberSubjectsAsync(currentAccess, memberIds, ct);
+
+    internal Result<string?> PrepareContext(Access currentAccess, AssistantMessageContextInput? input) =>
+        reads is null ? Result.Success<string?>(null) : reads.PrepareContext(currentAccess, input);
+
+    internal string? ScreenDisplayName(Access currentAccess, string screenKey, CultureInfo culture) =>
+        reads?.ScreenDisplayName(currentAccess, screenKey, culture);
+
+    internal async Task<AssistantMessageResponse> ProjectReplySourcesAsync(Access currentAccess, AssistantMessageResponse message,
+        CultureInfo culture, CancellationToken ct)
+    {
+        if (reads is null || message.StoredSources is not { Count: > 0 } stored) return message;
+        var sources = await reads.ProjectSourcesAsync(currentAccess, stored, culture, ct);
+        return message with { Sources = sources, StoredSources = null };
+    }
 
     /// <summary>
     /// KAN-51: la misma regla para lo que cuelga de una conversación por su id (un adjunto, una valoración): sin ella, o sin
-    /// guardar con una cuenta citada que empezó la baja, no existe; guardada, devuelve esas cuentas.
+    /// guardar con una cuenta citada que empezó la baja, no existe; guardada, devuelve a quién ya no se puede nombrar.
     /// </summary>
-    internal Task<Result<IReadOnlySet<Guid>>> InspectConversationAsync(Guid ownerUserId, Access currentAccess, Guid id,
+    internal Task<Result<AssistantConversationPrivacy>> InspectConversationAsync(Guid ownerUserId, Access currentAccess, Guid id,
         CancellationToken ct) => reads.InspectConversationAsync(ownerUserId, currentAccess, id, ct);
 
     internal Task<Result<IReadOnlyList<AssistantConversationSummaryResponse>>> FilterDeletedListAsync(
@@ -57,10 +94,17 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
         var allowed = await ReadAvailableLinksAsync(messages.SelectMany(message => message.Links).ToArray(), requireAll: false, ct);
         if (allowed.IsFailure) return allowed.Error;
         var available = new HashSet<AssistantLinkResponse>(allowed.Value, ReferenceEqualityComparer.Instance);
-        return Result.Success<IReadOnlyList<AssistantMessageResponse>>(messages.Select(message => message with
+        var currentAccess = user.Access;
+        var culture = CultureInfo.CurrentUICulture;
+        var projected = new List<AssistantMessageResponse>(messages.Count);
+        foreach (var message in messages)
         {
-            Links = message.Links.Where(available.Contains).ToArray(),
-        }).ToArray());
+            var next = message with { Links = message.Links.Where(available.Contains).ToArray() };
+            if (currentAccess is { } active && next.StoredSources is { Count: > 0 })
+                next = await ProjectReplySourcesAsync(active, next, culture, ct);
+            projected.Add(next);
+        }
+        return Result.Success<IReadOnlyList<AssistantMessageResponse>>(projected);
     }
 
     private async Task<Result<IReadOnlyList<AssistantLinkResponse>>> ReadAvailableLinksAsync(

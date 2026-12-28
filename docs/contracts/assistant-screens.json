@@ -1,0 +1,2424 @@
+{
+  "screens": [
+    {
+      "key": "business.account",
+      "access": "business",
+      "route": "/cuenta",
+      "permissions": [],
+      "helpTopics": [
+        "personal.account",
+        "identity.signin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Mi cuenta",
+          "asks": [
+            "\u00BFC\u00F3mo agrego otro m\u00E9todo de ingreso?",
+            "\u00BFQu\u00E9 pasa si cambio mi correo?",
+            "\u00BFC\u00F3mo vuelvo a mi espacio personal?"
+          ]
+        },
+        "en": {
+          "name": "My account",
+          "asks": [
+            "How do I add another sign-in method?",
+            "What happens if I change my email address?",
+            "How do I switch back to my personal space?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.assistant.settings",
+      "access": "business",
+      "route": "/org/asistente/configuracion",
+      "module": "assistant",
+      "permissions": [
+        "assistant.configure"
+      ],
+      "helpTopics": [
+        "assistant.business"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n del Asistente",
+          "asks": [
+            "\u00BFC\u00F3mo configuro la clave propia de IA?",
+            "\u00BFQu\u00E9 pasa si se alcanza el presupuesto mensual?"
+          ]
+        },
+        "en": {
+          "name": "Assistant settings",
+          "asks": [
+            "How do I set up our own AI key?",
+            "What happens when the monthly budget is reached?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.assistant.usage",
+      "access": "business",
+      "route": "/org/asistente/uso",
+      "module": "assistant",
+      "permissions": [
+        "assistant.configure"
+      ],
+      "helpTopics": [
+        "assistant.business"
+      ],
+      "texts": {
+        "es": {
+          "name": "Uso del Asistente",
+          "asks": [
+            "\u00BFCu\u00E1nto se consumi\u00F3 del Asistente este mes?",
+            "\u00BFC\u00F3mo se calcula el cupo diario por persona?"
+          ]
+        },
+        "en": {
+          "name": "Assistant usage",
+          "asks": [
+            "How much Assistant usage happened this month?",
+            "How is the daily quota per person calculated?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.audit",
+      "access": "business",
+      "route": "/org/auditoria",
+      "permissions": [
+        "audit.read"
+      ],
+      "helpTopics": [
+        "business.audit"
+      ],
+      "texts": {
+        "es": {
+          "name": "Auditor\u00EDa",
+          "asks": [
+            "\u00BFCu\u00E1les fueron los \u00FAltimos cambios en la organizaci\u00F3n?",
+            "\u00BFQu\u00E9 cambios hubo en roles o usuarios esta semana?",
+            "\u00BFCu\u00E1nto tiempo se guarda el historial de auditor\u00EDa?"
+          ]
+        },
+        "en": {
+          "name": "Audit",
+          "asks": [
+            "What were the latest changes in the organization?",
+            "Which role or user changes happened this week?",
+            "How long is audit history kept?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.companies",
+      "access": "business",
+      "route": "/org/empresas",
+      "permissions": [
+        "companies.read"
+      ],
+      "helpTopics": [
+        "business.companies"
+      ],
+      "texts": {
+        "es": {
+          "name": "Empresas",
+          "asks": [
+            "\u00BFQu\u00E9 empresas activas tiene la organizaci\u00F3n?",
+            "\u00BFC\u00F3mo agrego una empresa nueva?",
+            "\u00BFC\u00F3mo asigno personas a una empresa?"
+          ]
+        },
+        "en": {
+          "name": "Companies",
+          "asks": [
+            "Which active companies does the organization have?",
+            "How do I add a new company?",
+            "How do I assign people to a company?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.companies.detail",
+      "access": "business",
+      "route": "/org/empresas/{id}",
+      "permissions": [],
+      "anyOfPermissions": [
+        "companies.read",
+        "company.members.read"
+      ],
+      "record": {
+        "type": "company"
+      },
+      "helpTopics": [
+        "business.companies"
+      ],
+      "texts": {
+        "es": {
+          "name": "Empresa",
+          "asks": [
+            "\u00BFQui\u00E9nes trabajan en esta empresa?",
+            "\u00BFQu\u00E9 roles aplican en esta empresa?",
+            "\u00BFQu\u00E9 pasa si doy de baja esta empresa?"
+          ]
+        },
+        "en": {
+          "name": "Company",
+          "asks": [
+            "Who works in this company?",
+            "Which roles apply to this company?",
+            "What happens if I deactivate this company?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms",
+      "access": "business",
+      "route": "/org/formularios",
+      "module": "forms",
+      "permissions": [],
+      "anyOfPermissions": [
+        "forms.read",
+        "formrecords.read",
+        "formrecords.create",
+        "formapprovals.decide"
+      ],
+      "helpTopics": [
+        "forms.folders"
+      ],
+      "texts": {
+        "es": {
+          "name": "Formularios",
+          "asks": [
+            "\u00BFQu\u00E9 formularios publicados tenemos?",
+            "\u00BFC\u00F3mo organizo formularios en carpetas?",
+            "\u00BFC\u00F3mo creo un formulario nuevo?"
+          ]
+        },
+        "en": {
+          "name": "Forms",
+          "asks": [
+            "Which published forms do we have?",
+            "How do I organize forms into folders?",
+            "How do I create a new form?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.catalogs",
+      "access": "business",
+      "route": "/org/formularios/catalogos",
+      "module": "forms",
+      "permissions": [
+        "formcatalogs.read"
+      ],
+      "helpTopics": [
+        "forms.folders"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cat\u00E1logos",
+          "asks": [
+            "\u00BFQu\u00E9 cat\u00E1logos activos tenemos?",
+            "\u00BFQu\u00E9 diferencia hay entre un cat\u00E1logo a mano y uno conectado?"
+          ]
+        },
+        "en": {
+          "name": "Catalogs",
+          "asks": [
+            "Which active catalogs do we have?",
+            "What is the difference between a manual catalog and a linked one?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.catalogs.detail",
+      "access": "business",
+      "route": "/org/formularios/catalogos/{id}",
+      "module": "forms",
+      "permissions": [
+        "formcatalogs.read"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cat\u00E1logo",
+          "asks": [
+            "\u00BFQu\u00E9 pasa si edito opciones de un cat\u00E1logo usado por un formulario?",
+            "\u00BFC\u00F3mo agrego o reordeno opciones?"
+          ]
+        },
+        "en": {
+          "name": "Catalog",
+          "asks": [
+            "What happens if I edit options in a catalog used by a form?",
+            "How do I add or reorder options?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.catalogs.new",
+      "access": "business",
+      "route": "/org/formularios/catalogos/nuevo",
+      "module": "forms",
+      "permissions": [
+        "formcatalogs.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Nuevo cat\u00E1logo",
+          "asks": [
+            "\u00BFPuedo importar las opciones desde Excel o CSV?",
+            "\u00BFC\u00F3mo se usa un cat\u00E1logo en un formulario?"
+          ]
+        },
+        "en": {
+          "name": "New catalog",
+          "asks": [
+            "Can I import options from Excel or CSV?",
+            "How is a catalog linked to a form?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.dashboard",
+      "access": "business",
+      "route": "/org/formularios/{id}/tablero",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "record": {
+        "type": "form"
+      },
+      "texts": {
+        "es": {
+          "name": "Tablero de respuestas",
+          "asks": [
+            "\u00BFCu\u00E1ntas respuestas llegaron este mes?",
+            "\u00BFQu\u00E9 columnas tiene este formulario para agrupar?"
+          ]
+        },
+        "en": {
+          "name": "Responses dashboard",
+          "asks": [
+            "How many responses arrived this month?",
+            "Which columns can I group by on this form?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.detail",
+      "access": "business",
+      "route": "/org/formularios/{id}",
+      "module": "forms",
+      "permissions": [
+        "forms.read"
+      ],
+      "record": {
+        "type": "form"
+      },
+      "texts": {
+        "es": {
+          "name": "Formulario",
+          "asks": [
+            "\u00BFQu\u00E9 preguntas tiene este formulario?",
+            "\u00BFEn qu\u00E9 estado est\u00E1 su publicaci\u00F3n?",
+            "\u00BFQu\u00E9 pasa si lo doy de baja?"
+          ]
+        },
+        "en": {
+          "name": "Form",
+          "asks": [
+            "Which questions does this form include?",
+            "What is its publication status?",
+            "What happens if I deactivate it?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.documents",
+      "access": "business",
+      "route": "/org/formularios/documentos",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "helpTopics": [
+        "forms.documents"
+      ],
+      "texts": {
+        "es": {
+          "name": "Documentos recibidos",
+          "asks": [
+            "\u00BFC\u00F3mo se revisan y confirman los documentos recibidos?",
+            "\u00BFCu\u00E1nto tiempo se guardan los archivos recibidos?"
+          ]
+        },
+        "en": {
+          "name": "Received documents",
+          "asks": [
+            "How are received documents reviewed and confirmed?",
+            "How long are received files kept?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.documents.build",
+      "access": "business",
+      "route": "/org/formularios/documentos/{id}/armar",
+      "module": "forms",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "forms.manage",
+        "formrecords.read"
+      ],
+      "helpTopics": [
+        "forms.documents"
+      ],
+      "texts": {
+        "es": {
+          "name": "Armar formulario desde documento",
+          "asks": [
+            "\u00BFC\u00F3mo extrae los campos a partir de un documento de muestra?",
+            "\u00BFQueda publicado enseguida o como borrador?"
+          ]
+        },
+        "en": {
+          "name": "Build form from document",
+          "asks": [
+            "How are fields extracted from a sample document?",
+            "Is the new form published right away or saved as a draft?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.documents.detail",
+      "access": "business",
+      "route": "/org/formularios/documentos?documento={id}",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "helpTopics": [
+        "forms.documents"
+      ],
+      "texts": {
+        "es": {
+          "name": "Documento recibido",
+          "asks": [
+            "\u00BFQu\u00E9 pasa cuando confirmo o descarto un documento?",
+            "\u00BFPuedo reabrir un documento descartado?"
+          ]
+        },
+        "en": {
+          "name": "Received document",
+          "asks": [
+            "What happens when I confirm or discard a document?",
+            "Can I reopen a discarded document?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.documents.entry",
+      "access": "business",
+      "route": "/org/formularios/documentos/{id}/cargar",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "helpTopics": [
+        "forms.documents"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cargar desde documento",
+          "asks": [
+            "\u00BFC\u00F3mo corrijo un valor que se ley\u00F3 mal?",
+            "\u00BFEl documento original queda adjunto a la respuesta?"
+          ]
+        },
+        "en": {
+          "name": "Load from document",
+          "asks": [
+            "How do I fix a field that was misread?",
+            "Does the original file stay attached to the response?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.entry",
+      "access": "business",
+      "route": "/org/formularios/{id}/cargar",
+      "module": "forms",
+      "permissions": [
+        "formrecords.create"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cargar respuesta",
+          "asks": [
+            "\u00BFQui\u00E9n figura como persona que responde al cargar desde la app?",
+            "\u00BFPuedo corregir una respuesta despu\u00E9s de enviarla?"
+          ]
+        },
+        "en": {
+          "name": "Submit response",
+          "asks": [
+            "Who is recorded as the respondent when entering from the app?",
+            "Can I correct a response after submitting it?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.folders",
+      "access": "business",
+      "route": "/org/formularios?folder={id}",
+      "module": "forms",
+      "permissions": [],
+      "anyOfPermissions": [
+        "forms.manage",
+        "forms.read",
+        "formrecords.read",
+        "formrecords.create",
+        "formapprovals.decide"
+      ],
+      "record": {
+        "type": "folder"
+      },
+      "helpTopics": [
+        "forms.folders"
+      ],
+      "texts": {
+        "es": {
+          "name": "Carpeta de formularios",
+          "asks": [
+            "\u00BFQu\u00E9 formularios hay en esta carpeta?",
+            "\u00BFC\u00F3mo muevo un formulario a otra carpeta?"
+          ]
+        },
+        "en": {
+          "name": "Form folder",
+          "asks": [
+            "Which forms are in this folder?",
+            "How do I move a form to another folder?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.library",
+      "access": "business",
+      "route": "/org/formularios/biblioteca",
+      "module": "forms",
+      "permissions": [
+        "forms.manage"
+      ],
+      "helpTopics": [
+        "forms.library"
+      ],
+      "texts": {
+        "es": {
+          "name": "Biblioteca de formularios",
+          "asks": [
+            "\u00BFC\u00F3mo copio una plantilla de la biblioteca a mi organizaci\u00F3n?",
+            "\u00BFPuedo editar el formulario despu\u00E9s de copiarlo?"
+          ]
+        },
+        "en": {
+          "name": "Form library",
+          "asks": [
+            "How do I copy a library template into my organization?",
+            "Can I edit the form after copying it?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.library.detail",
+      "access": "business",
+      "route": "/org/formularios/biblioteca/{id}",
+      "module": "forms",
+      "permissions": [
+        "forms.manage"
+      ],
+      "helpTopics": [
+        "forms.library"
+      ],
+      "texts": {
+        "es": {
+          "name": "Plantilla de biblioteca",
+          "asks": [
+            "\u00BFQu\u00E9 incluye esta plantilla al copiarla?",
+            "\u00BFSe crean tambi\u00E9n los cat\u00E1logos que usa?"
+          ]
+        },
+        "en": {
+          "name": "Library template",
+          "asks": [
+            "What is copied when I use this template?",
+            "Are its catalogs created automatically too?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.missing",
+      "access": "business",
+      "route": "/org/formularios/faltan",
+      "module": "forms",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "forms.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Formularios que faltan",
+          "asks": [
+            "\u00BFPor qu\u00E9 aparecen pedidos en esta lista?",
+            "\u00BFQu\u00E9 pasa si descarto un pedido pendiente?"
+          ]
+        },
+        "en": {
+          "name": "Missing forms",
+          "asks": [
+            "Why do requests show up in this list?",
+            "What happens if I dismiss a pending request?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.new",
+      "access": "business",
+      "route": "/org/formularios/nuevo",
+      "module": "forms",
+      "permissions": [
+        "forms.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Nuevo formulario",
+          "asks": [
+            "\u00BFQu\u00E9 tipos de pregunta puedo agregar?",
+            "\u00BFC\u00F3mo conviene publicar para WhatsApp?"
+          ]
+        },
+        "en": {
+          "name": "New form",
+          "asks": [
+            "Which question types can I add?",
+            "How should I prepare a form for WhatsApp?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.pdf",
+      "access": "business",
+      "route": "/org/formularios/{id}/pdf",
+      "module": "forms",
+      "permissions": [
+        "formrules.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Dise\u00F1o de PDF",
+          "asks": [
+            "\u00BFQu\u00E9 campos se pueden incluir en el comprobante PDF?",
+            "\u00BFCu\u00E1ndo se genera el PDF de una respuesta?"
+          ]
+        },
+        "en": {
+          "name": "PDF layout",
+          "asks": [
+            "Which fields can be included in the PDF receipt?",
+            "When is the response PDF generated?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.person-data",
+      "access": "business",
+      "route": "/org/datos-de-las-personas",
+      "module": "forms",
+      "permissions": [
+        "formpersondata.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Datos de las personas",
+          "asks": [
+            "\u00BFPara qu\u00E9 sirven los datos de las personas en los formularios?",
+            "\u00BFD\u00F3nde se cargan los valores de cada miembro?"
+          ]
+        },
+        "en": {
+          "name": "People data",
+          "asks": [
+            "How is people data used inside forms?",
+            "Where do I enter values for each member?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.records",
+      "access": "business",
+      "route": "/org/formularios/{id}/respuestas",
+      "module": "forms",
+      "permissions": [],
+      "anyOfPermissions": [
+        "formrecords.read",
+        "formrecords.create",
+        "formapprovals.decide"
+      ],
+      "record": {
+        "type": "form"
+      },
+      "texts": {
+        "es": {
+          "name": "Respuestas del formulario",
+          "asks": [
+            "\u00BFCu\u00E1ntas respuestas tiene este formulario?",
+            "\u00BFC\u00F3mo exporto las respuestas a Excel?",
+            "\u00BFC\u00F3mo apruebo o corrijo una respuesta?"
+          ]
+        },
+        "en": {
+          "name": "Form responses",
+          "asks": [
+            "How many responses does this form have?",
+            "How do I export responses to Excel?",
+            "How do I approve or correct a response?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.records.detail",
+      "access": "business",
+      "route": "/org/formularios/{parentId}/respuestas/{id}/completa",
+      "module": "forms",
+      "permissions": [],
+      "anyOfPermissions": [
+        "formrecords.read",
+        "formrecords.create"
+      ],
+      "record": {
+        "type": "formRecord"
+      },
+      "texts": {
+        "es": {
+          "name": "Respuesta completa",
+          "asks": [
+            "\u00BFCu\u00E1ndo y por qu\u00E9 canal lleg\u00F3 esta respuesta?",
+            "\u00BFC\u00F3mo puedo corregir o anular esta respuesta?"
+          ]
+        },
+        "en": {
+          "name": "Full response",
+          "asks": [
+            "When and through which channel did this response arrive?",
+            "How can I correct or void this response?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.rules",
+      "access": "business",
+      "route": "/org/formularios/{id}/reglas",
+      "module": "forms",
+      "permissions": [
+        "formrules.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Reglas del formulario",
+          "asks": [
+            "\u00BFQu\u00E9 acciones se pueden disparar al recibir una respuesta?",
+            "\u00BFC\u00F3mo configuro una aprobaci\u00F3n obligatoria?"
+          ]
+        },
+        "en": {
+          "name": "Form rules",
+          "asks": [
+            "Which actions can trigger when a response arrives?",
+            "How do I require approval on responses?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.settings",
+      "access": "business",
+      "route": "/org/formularios/configuracion",
+      "module": "forms",
+      "permissions": [
+        "forms.read"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n de Formularios",
+          "asks": [
+            "\u00BFC\u00F3mo cambio el tama\u00F1o m\u00E1ximo de los archivos?",
+            "\u00BFCu\u00E1nto tiempo se conservan los documentos recibidos?"
+          ]
+        },
+        "en": {
+          "name": "Form settings",
+          "asks": [
+            "How do I change the maximum file size?",
+            "How long are received documents retained?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.forms.suggestions",
+      "access": "business",
+      "route": "/org/formularios/{id}/sugerencias",
+      "module": "forms",
+      "permissions": [
+        "formsuggestions.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Sugerencias del formulario",
+          "asks": [
+            "\u00BFC\u00F3mo funcionan las sugerencias del formulario?",
+            "\u00BFQu\u00E9 cambia cuando apruebo una sugerencia?"
+          ]
+        },
+        "en": {
+          "name": "Form suggestions",
+          "asks": [
+            "How do form suggestions work?",
+            "What changes when I approve a suggestion?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.integrations",
+      "access": "business",
+      "route": "/org/configuracion/integraciones",
+      "module": "integrations",
+      "permissions": [
+        "integrations.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Integraciones",
+          "asks": [
+            "\u00BFC\u00F3mo creo una integraci\u00F3n para conectar por MCP?",
+            "\u00BFQu\u00E9 permisos hereda una credencial de integraci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Integrations",
+          "asks": [
+            "How do I create an integration to connect over MCP?",
+            "Which permissions does an integration credential inherit?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.integrations.detail",
+      "access": "business",
+      "route": "/org/configuracion/integraciones/{id}",
+      "module": "integrations",
+      "permissions": [
+        "integrations.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Integraci\u00F3n",
+          "asks": [
+            "\u00BFC\u00F3mo roto el secreto sin cortar la conexi\u00F3n?",
+            "\u00BFQu\u00E9 pasa si suspendo o revoco esta credencial?"
+          ]
+        },
+        "en": {
+          "name": "Integration",
+          "asks": [
+            "How do I rotate the secret without breaking access?",
+            "What happens if I suspend or revoke this credential?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.integrations.new",
+      "access": "business",
+      "route": "/org/configuracion/integraciones/nueva",
+      "module": "integrations",
+      "permissions": [
+        "integrations.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Nueva integraci\u00F3n",
+          "asks": [
+            "\u00BFQu\u00E9 roles conviene asignarle a una integraci\u00F3n?",
+            "\u00BFCu\u00E1ntas veces se puede ver el secreto creado?"
+          ]
+        },
+        "en": {
+          "name": "New integration",
+          "asks": [
+            "Which roles should I assign to an integration?",
+            "How many times is the generated secret shown?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.more",
+      "access": "business",
+      "route": "/mas",
+      "permissions": [],
+      "texts": {
+        "es": {
+          "name": "M\u00E1s",
+          "asks": [
+            "\u00BFQu\u00E9 puedo consultar en la organizaci\u00F3n?",
+            "\u00BFQu\u00E9 pendientes hay para resolver?"
+          ]
+        },
+        "en": {
+          "name": "More",
+          "asks": [
+            "What can I look up in this organization?",
+            "What pending items need attention?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.notices",
+      "access": "business",
+      "route": "/avisos",
+      "permissions": [],
+      "texts": {
+        "es": {
+          "name": "Avisos",
+          "asks": [
+            "\u00BFQu\u00E9 pendientes hay en la organizaci\u00F3n?",
+            "\u00BFQui\u00E9n recibe los avisos de la organizaci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Notices",
+          "asks": [
+            "What pending items exist in the organization?",
+            "Who receives organization notices?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.public-page",
+      "access": "business",
+      "route": "/org/pagina",
+      "permissions": [
+        "publicpage.manage"
+      ],
+      "helpTopics": [
+        "business.publicpage"
+      ],
+      "texts": {
+        "es": {
+          "name": "P\u00E1gina p\u00FAblica",
+          "asks": [
+            "\u00BFC\u00F3mo publico la p\u00E1gina de la organizaci\u00F3n?",
+            "\u00BFQu\u00E9 ven las personas cuando est\u00E1 en borrador?"
+          ]
+        },
+        "en": {
+          "name": "Public page",
+          "asks": [
+            "How do I publish the organization\u0027s page?",
+            "What do visitors see while it is a draft?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.roles",
+      "access": "business",
+      "route": "/org/roles",
+      "permissions": [
+        "roles.read"
+      ],
+      "helpTopics": [
+        "business.roles"
+      ],
+      "texts": {
+        "es": {
+          "name": "Roles",
+          "asks": [
+            "\u00BFQu\u00E9 roles existen en la organizaci\u00F3n?",
+            "\u00BFCu\u00E1l es la diferencia entre un rol de organizaci\u00F3n y uno de empresa?",
+            "\u00BFC\u00F3mo creo un rol nuevo?"
+          ]
+        },
+        "en": {
+          "name": "Roles",
+          "asks": [
+            "Which roles exist in the organization?",
+            "What is the difference between an organization role and a company role?",
+            "How do I create a new role?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.roles.detail",
+      "access": "business",
+      "route": "/org/roles/{id}",
+      "permissions": [
+        "roles.read"
+      ],
+      "record": {
+        "type": "role"
+      },
+      "helpTopics": [
+        "business.roles"
+      ],
+      "texts": {
+        "es": {
+          "name": "Rol",
+          "asks": [
+            "\u00BFQui\u00E9nes tienen este rol?",
+            "\u00BFQu\u00E9 permisos tiene este rol?",
+            "\u00BFQu\u00E9 pasa si lo doy de baja?"
+          ]
+        },
+        "en": {
+          "name": "Role",
+          "asks": [
+            "Who has this role?",
+            "Which permissions does this role include?",
+            "What happens if I deactivate it?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.roles.new",
+      "access": "business",
+      "route": "/org/roles/nuevo",
+      "permissions": [
+        "roles.manage"
+      ],
+      "helpTopics": [
+        "business.roles"
+      ],
+      "texts": {
+        "es": {
+          "name": "Nuevo rol",
+          "asks": [
+            "\u00BFQu\u00E9 permisos conviene darle a un rol de consulta?",
+            "\u00BFPor qu\u00E9 algunos permisos no se pueden marcar?"
+          ]
+        },
+        "en": {
+          "name": "New role",
+          "asks": [
+            "Which permissions suit a read-only role?",
+            "Why are some permissions unavailable?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.settings",
+      "access": "business",
+      "route": "/org/configuracion",
+      "permissions": [],
+      "anyOfPermissions": [
+        "settings.read",
+        "integrations.manage"
+      ],
+      "helpTopics": [
+        "business.settings"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n",
+          "asks": [
+            "\u00BFC\u00F3mo verifico un dominio propio?",
+            "\u00BFQu\u00E9 cambia al modificar la zona horaria o la moneda?",
+            "\u00BFQu\u00E9 pasa con los correos del dominio verificado?"
+          ]
+        },
+        "en": {
+          "name": "Settings",
+          "asks": [
+            "How do I verify a custom domain?",
+            "What changes when I update the time zone or currency?",
+            "How do verified domain emails work?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.users",
+      "access": "business",
+      "route": "/org/usuarios",
+      "permissions": [
+        "users.read"
+      ],
+      "helpTopics": [
+        "business.users"
+      ],
+      "texts": {
+        "es": {
+          "name": "Usuarios",
+          "asks": [
+            "\u00BFCu\u00E1ntas personas activas hay en la organizaci\u00F3n?",
+            "\u00BFQu\u00E9 invitaciones est\u00E1n pendientes o vencidas?",
+            "\u00BFC\u00F3mo invito a una persona nueva?"
+          ]
+        },
+        "en": {
+          "name": "Users",
+          "asks": [
+            "How many active people are in the organization?",
+            "Which invitations are pending or expired?",
+            "How do I invite a new person?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.users.detail",
+      "access": "business",
+      "route": "/org/usuarios/{id}",
+      "permissions": [
+        "users.read"
+      ],
+      "record": {
+        "type": "user"
+      },
+      "helpTopics": [
+        "business.users"
+      ],
+      "texts": {
+        "es": {
+          "name": "Usuario",
+          "asks": [
+            "\u00BFQu\u00E9 roles tiene esta persona?",
+            "\u00BFQu\u00E9 pasa si la doy de baja?",
+            "\u00BFC\u00F3mo le cambio los roles?"
+          ]
+        },
+        "en": {
+          "name": "User",
+          "asks": [
+            "Which roles does this person have?",
+            "What happens if I deactivate them?",
+            "How do I change their roles?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.assistant",
+      "access": "business",
+      "route": "/org/whatsapp/asistente",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.assistant"
+      ],
+      "texts": {
+        "es": {
+          "name": "Asistente de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo configuro cu\u00E1ndo el asistente pasa el chat a una persona?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp assistant",
+          "asks": [
+            "How do I configure when the assistant hands off a chat to a person?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.assistants",
+      "access": "business",
+      "route": "/org/whatsapp/asistentes",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.assistant"
+      ],
+      "texts": {
+        "es": {
+          "name": "Asistentes de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo creo un asistente para atender clientes por WhatsApp?",
+            "\u00BFC\u00F3mo pruebo un asistente antes de activarlo?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp assistants",
+          "asks": [
+            "How do I create an assistant for customer WhatsApp chats?",
+            "How do I test an assistant before enabling it?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.assistants.detail",
+      "access": "business",
+      "route": "/org/whatsapp/asistentes/{id}",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.assistant"
+      ],
+      "texts": {
+        "es": {
+          "name": "Asistente de WhatsApp",
+          "asks": [
+            "\u00BFQu\u00E9 fuentes de conocimiento puede usar este asistente?",
+            "\u00BFC\u00F3mo elijo qu\u00E9 formularios puede ofrecer?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp assistant",
+          "asks": [
+            "Which knowledge sources can this assistant use?",
+            "How do I choose which forms it can offer?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.bot",
+      "access": "business",
+      "route": "/org/whatsapp/bot",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Bot de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo armo el men\u00FA de opciones del bot?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp bot",
+          "asks": [
+            "How do I set up the bot menu options?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.broadcasts",
+      "access": "business",
+      "route": "/org/whatsapp/difusiones",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.broadcasts"
+      ],
+      "helpTopics": [
+        "whatsapp.broadcasts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Difusiones",
+          "asks": [
+            "\u00BFC\u00F3mo se env\u00EDa una difusi\u00F3n por WhatsApp?",
+            "\u00BFPor qu\u00E9 algunos contactos quedan afuera de una difusi\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Broadcasts",
+          "asks": [
+            "How do I send a WhatsApp broadcast?",
+            "Why are some contacts excluded from a broadcast?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.broadcasts.detail",
+      "access": "business",
+      "route": "/org/whatsapp/difusiones/{id}",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.broadcasts"
+      ],
+      "helpTopics": [
+        "whatsapp.broadcasts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Difusi\u00F3n",
+          "asks": [
+            "\u00BFC\u00F3mo interpreto los estados de entrega de la difusi\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Broadcast",
+          "asks": [
+            "How do I read broadcast delivery statuses?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.broadcasts.new",
+      "access": "business",
+      "route": "/org/whatsapp/difusiones/nueva",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.broadcasts"
+      ],
+      "helpTopics": [
+        "whatsapp.broadcasts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Nueva difusi\u00F3n",
+          "asks": [
+            "\u00BFQu\u00E9 plantillas se pueden usar para una difusi\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "New broadcast",
+          "asks": [
+            "Which templates can be used in a broadcast?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.chats",
+      "access": "business",
+      "route": "/org/whatsapp/chats",
+      "module": "whatsapp",
+      "permissions": [],
+      "anyOfPermissions": [
+        "whatsapp.customers",
+        "whatsapp.internal"
+      ],
+      "helpTopics": [
+        "whatsapp.chats"
+      ],
+      "texts": {
+        "es": {
+          "name": "Chats de WhatsApp",
+          "asks": [
+            "\u00BFCu\u00E1ntos chats hay esperando respuesta?",
+            "\u00BFC\u00F3mo tomo o transfiero una conversaci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp chats",
+          "asks": [
+            "How many chats are waiting for a reply?",
+            "How do I take or transfer a conversation?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.chats.detail",
+      "access": "business",
+      "route": "/org/whatsapp/chats/{id}",
+      "module": "whatsapp",
+      "permissions": [],
+      "anyOfPermissions": [
+        "whatsapp.customers",
+        "whatsapp.internal"
+      ],
+      "helpTopics": [
+        "whatsapp.chats"
+      ],
+      "texts": {
+        "es": {
+          "name": "Chat de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo funciona la ventana de 24 horas de WhatsApp?",
+            "\u00BFC\u00F3mo le env\u00EDo un formulario en este chat?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp chat",
+          "asks": [
+            "How does the 24-hour WhatsApp window work?",
+            "How do I send a form in this chat?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.contacts",
+      "access": "business",
+      "route": "/org/whatsapp/contactos",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.customers"
+      ],
+      "helpTopics": [
+        "whatsapp.contacts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Contactos de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo importo contactos con su consentimiento?",
+            "\u00BFCu\u00E1ndo puedo enviarle una difusi\u00F3n a un contacto?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp contacts",
+          "asks": [
+            "How do I import contacts with their consent?",
+            "When can I send a broadcast to a contact?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.contacts.detail",
+      "access": "business",
+      "route": "/org/whatsapp/contactos/{id}",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.customers"
+      ],
+      "helpTopics": [
+        "whatsapp.contacts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Contacto de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo registro o quito el consentimiento de este contacto?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp contact",
+          "asks": [
+            "How do I record or remove consent for this contact?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.load-phones",
+      "access": "business",
+      "route": "/org/usuarios/cargar-telefonos",
+      "module": "whatsapp",
+      "permissions": [
+        "users.invite"
+      ],
+      "helpTopics": [
+        "whatsapp.contacts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cargar tel\u00E9fonos",
+          "asks": [
+            "\u00BFC\u00F3mo cargo tel\u00E9fonos para invitar personas por WhatsApp?"
+          ]
+        },
+        "en": {
+          "name": "Upload phone numbers",
+          "asks": [
+            "How do I upload phone numbers to invite people via WhatsApp?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.numbers",
+      "access": "business",
+      "route": "/org/whatsapp/numeros",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "N\u00FAmeros de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo conecto un n\u00FAmero de WhatsApp Business?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp numbers",
+          "asks": [
+            "How do I connect a WhatsApp Business number?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.settings",
+      "access": "business",
+      "route": "/org/whatsapp/configuracion",
+      "module": "whatsapp",
+      "permissions": [],
+      "anyOfPermissions": [
+        "settings.read",
+        "settings.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n de WhatsApp",
+          "asks": [
+            "\u00BFQu\u00E9 plazos y retenciones se configuran para WhatsApp?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp settings",
+          "asks": [
+            "Which timeouts and retention rules apply to WhatsApp?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.teams",
+      "access": "business",
+      "route": "/org/whatsapp/equipos",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Equipos de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo asigno miembros a un equipo de atenci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp teams",
+          "asks": [
+            "How do I assign members to a support team?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.templates",
+      "access": "business",
+      "route": "/org/whatsapp/plantillas",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Plantillas de WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo sincronizo las plantillas aprobadas por Meta?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp templates",
+          "asks": [
+            "How do I sync templates approved by Meta?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.whatsapp.unanswered",
+      "access": "business",
+      "route": "/org/whatsapp/preguntas",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.assistant"
+      ],
+      "texts": {
+        "es": {
+          "name": "Preguntas sin responder",
+          "asks": [
+            "\u00BFC\u00F3mo resuelvo una pregunta que el asistente no supo contestar?"
+          ]
+        },
+        "en": {
+          "name": "Unanswered questions",
+          "asks": [
+            "How do I resolve a question the assistant could not answer?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "personal.account",
+      "access": "consumer",
+      "route": "/cuenta",
+      "permissions": [],
+      "helpTopics": [
+        "personal.account",
+        "identity.signin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Mi cuenta",
+          "asks": [
+            "\u00BFCon qu\u00E9 m\u00E9todos puedo ingresar hoy?",
+            "\u00BFA qu\u00E9 organizaciones pertenezco?",
+            "\u00BFC\u00F3mo cambio mi zona horaria o idioma?"
+          ]
+        },
+        "en": {
+          "name": "My account",
+          "asks": [
+            "Which sign-in methods can I use today?",
+            "Which organizations do I belong to?",
+            "How do I change my time zone or language?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "personal.more",
+      "access": "consumer",
+      "route": "/mas",
+      "permissions": [],
+      "texts": {
+        "es": {
+          "name": "M\u00E1s",
+          "asks": [
+            "\u00BFQu\u00E9 puedo consultar desde ac\u00E1?",
+            "\u00BFA qu\u00E9 organizaciones tengo acceso?"
+          ]
+        },
+        "en": {
+          "name": "More",
+          "asks": [
+            "What can I look up from here?",
+            "Which organizations can I access?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "personal.notices",
+      "access": "consumer",
+      "route": "/avisos",
+      "permissions": [],
+      "texts": {
+        "es": {
+          "name": "Avisos",
+          "asks": [
+            "\u00BFC\u00F3mo funcionan los avisos de la campana?",
+            "\u00BFPor qu\u00E9 me llega un aviso de ingreso?"
+          ]
+        },
+        "en": {
+          "name": "Notices",
+          "asks": [
+            "How do bell notifications work?",
+            "Why did I get a sign-in notice?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "personal.whatsapp.messages",
+      "access": "consumer",
+      "route": "/mensajes",
+      "module": "whatsapp",
+      "permissions": [],
+      "helpTopics": [
+        "whatsapp.messages"
+      ],
+      "texts": {
+        "es": {
+          "name": "Mensajes",
+          "asks": [
+            "\u00BFC\u00F3mo vinculo mi WhatsApp con mi cuenta?",
+            "\u00BFQu\u00E9 organizaciones pueden escribirme por ac\u00E1?"
+          ]
+        },
+        "en": {
+          "name": "Messages",
+          "asks": [
+            "How do I link my WhatsApp number to my account?",
+            "Which organizations can message me here?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "personal.whatsapp.messages.detail",
+      "access": "consumer",
+      "route": "/mensajes/{id}",
+      "module": "whatsapp",
+      "permissions": [],
+      "helpTopics": [
+        "whatsapp.messages"
+      ],
+      "texts": {
+        "es": {
+          "name": "Conversaci\u00F3n",
+          "asks": [
+            "\u00BFC\u00F3mo funcionan los mensajes con esta organizaci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Conversation",
+          "asks": [
+            "How do messages with this organization work?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.account",
+      "access": "platform",
+      "route": "/cuenta",
+      "permissions": [],
+      "helpTopics": [
+        "personal.account",
+        "identity.signin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Mi cuenta",
+          "asks": [
+            "\u00BFC\u00F3mo configuro o renuevo mi segundo factor de autenticaci\u00F3n?",
+            "\u00BFC\u00F3mo cierro sesiones abiertas en otros dispositivos?"
+          ]
+        },
+        "en": {
+          "name": "My account",
+          "asks": [
+            "How do I set up or renew my two-factor authentication?",
+            "How do I sign out active sessions on other devices?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.accounts",
+      "access": "platform",
+      "route": "/plataforma/cuentas",
+      "permissions": [
+        "platform.accounts.read"
+      ],
+      "helpTopics": [
+        "platform.accounts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cuentas",
+          "asks": [
+            "\u00BFQu\u00E9 cuentas est\u00E1n suspendidas o por borrarse?",
+            "\u00BFC\u00F3mo busco una cuenta por correo o nombre?"
+          ]
+        },
+        "en": {
+          "name": "Accounts",
+          "asks": [
+            "Which accounts are suspended or scheduled for deletion?",
+            "How do I search for an account by email or name?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.accounts.detail",
+      "access": "platform",
+      "route": "/plataforma/cuentas/{id}",
+      "permissions": [
+        "platform.accounts.read"
+      ],
+      "record": {
+        "type": "account"
+      },
+      "helpTopics": [
+        "platform.accounts"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cuenta",
+          "asks": [
+            "\u00BFEn qu\u00E9 estado est\u00E1 esta cuenta?",
+            "\u00BFQu\u00E9 eventos de seguridad tuvo esta cuenta?"
+          ]
+        },
+        "en": {
+          "name": "Account",
+          "asks": [
+            "What is the current status of this account?",
+            "Which security events happened on this account?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.assistant.settings",
+      "access": "platform",
+      "route": "/plataforma/asistente/configuracion",
+      "permissions": [
+        "platform.assistant.configure"
+      ],
+      "helpTopics": [
+        "assistant.platform"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n del Asistente",
+          "asks": [
+            "\u00BFC\u00F3mo agrego o cambio los modelos habilitados?",
+            "\u00BFC\u00F3mo funcionan los topes de uso por organizaci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Assistant settings",
+          "asks": [
+            "How do I add or change enabled models?",
+            "How do organization usage limits work?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.assistant.usage",
+      "access": "platform",
+      "route": "/plataforma/asistente/uso",
+      "permissions": [
+        "platform.assistant.read"
+      ],
+      "helpTopics": [
+        "assistant.platform"
+      ],
+      "texts": {
+        "es": {
+          "name": "Uso del Asistente",
+          "asks": [
+            "\u00BFCu\u00E1l es el consumo del Asistente de este mes?",
+            "\u00BFQu\u00E9 organizaciones consumieron m\u00E1s consultas?"
+          ]
+        },
+        "en": {
+          "name": "Assistant usage",
+          "asks": [
+            "What is this month\u0027s Assistant usage?",
+            "Which organizations used the most queries?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.audit",
+      "access": "platform",
+      "route": "/plataforma/auditoria",
+      "permissions": [
+        "platform.audit.read"
+      ],
+      "helpTopics": [
+        "platform.audit"
+      ],
+      "texts": {
+        "es": {
+          "name": "Seguridad y auditor\u00EDa",
+          "asks": [
+            "\u00BFCu\u00E1les fueron los \u00FAltimos eventos de seguridad?",
+            "\u00BFHubo ingresos fallidos o bloqueos recientes?"
+          ]
+        },
+        "en": {
+          "name": "Security and audit",
+          "asks": [
+            "What were the latest security events?",
+            "Were there recent failed sign-ins or lockouts?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.forms.settings",
+      "access": "platform",
+      "route": "/plataforma/formularios/configuracion",
+      "permissions": [
+        "platform.settings.manage"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n de Formularios",
+          "asks": [
+            "\u00BFQu\u00E9 topes globales de Formularios se fijan en Plataforma?"
+          ]
+        },
+        "en": {
+          "name": "Form settings",
+          "asks": [
+            "Which global Form limits are set in Platform?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.forms.templates",
+      "access": "platform",
+      "route": "/plataforma/formularios",
+      "permissions": [
+        "platform.formtemplates.manage"
+      ],
+      "helpTopics": [
+        "platform.formTemplates"
+      ],
+      "texts": {
+        "es": {
+          "name": "Plantillas de formularios",
+          "asks": [
+            "\u00BFC\u00F3mo publico una plantilla para las organizaciones?",
+            "\u00BFQu\u00E9 pasa con las copias si actualizo una plantilla?"
+          ]
+        },
+        "en": {
+          "name": "Form templates",
+          "asks": [
+            "How do I publish a template for organizations?",
+            "What happens to existing copies when a template is updated?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.forms.templates.catalog",
+      "access": "platform",
+      "route": "/plataforma/formularios/{parentId}/catalogos/{id}",
+      "permissions": [
+        "platform.formtemplates.manage"
+      ],
+      "helpTopics": [
+        "platform.formTemplates"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cat\u00E1logo de plantilla",
+          "asks": [
+            "\u00BFC\u00F3mo se copia este cat\u00E1logo cuando una organizaci\u00F3n usa la plantilla?"
+          ]
+        },
+        "en": {
+          "name": "Template catalog",
+          "asks": [
+            "How is this catalog copied when an organization uses the template?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.forms.templates.categories",
+      "access": "platform",
+      "route": "/plataforma/formularios/categorias",
+      "permissions": [
+        "platform.formtemplates.manage"
+      ],
+      "helpTopics": [
+        "platform.formTemplates"
+      ],
+      "texts": {
+        "es": {
+          "name": "Categor\u00EDas de plantillas",
+          "asks": [
+            "\u00BFC\u00F3mo se ordenan las categor\u00EDas en la biblioteca?",
+            "\u00BFPuedo dar de baja una categor\u00EDa que tiene plantillas?"
+          ]
+        },
+        "en": {
+          "name": "Template categories",
+          "asks": [
+            "How are categories ordered in the library?",
+            "Can I deactivate a category that still has templates?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.forms.templates.detail",
+      "access": "platform",
+      "route": "/plataforma/formularios/{id}",
+      "permissions": [
+        "platform.formtemplates.manage"
+      ],
+      "helpTopics": [
+        "platform.formTemplates"
+      ],
+      "texts": {
+        "es": {
+          "name": "Plantilla de formulario",
+          "asks": [
+            "\u00BFQu\u00E9 controles se hacen antes de publicar una plantilla?",
+            "\u00BFC\u00F3mo incluyo cat\u00E1logos de ejemplo en esta plantilla?"
+          ]
+        },
+        "en": {
+          "name": "Form template",
+          "asks": [
+            "Which checks run before publishing a template?",
+            "How do I include sample catalogs in this template?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.forms.templates.pdf",
+      "access": "platform",
+      "route": "/plataforma/formularios/{id}/pdf",
+      "permissions": [
+        "platform.formtemplates.manage"
+      ],
+      "helpTopics": [
+        "platform.formTemplates"
+      ],
+      "texts": {
+        "es": {
+          "name": "PDF de plantilla",
+          "asks": [
+            "\u00BFLas organizaciones pueden editar el PDF luego de copiar la plantilla?"
+          ]
+        },
+        "en": {
+          "name": "Template PDF",
+          "asks": [
+            "Can organizations edit the PDF after copying the template?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.legal",
+      "access": "platform",
+      "route": "/plataforma/legales",
+      "permissions": [
+        "platform.legal.manage"
+      ],
+      "helpTopics": [
+        "platform.legal"
+      ],
+      "texts": {
+        "es": {
+          "name": "Documentos legales",
+          "asks": [
+            "\u00BFC\u00F3mo publico una nueva versi\u00F3n de t\u00E9rminos o privacidad?",
+            "\u00BFQu\u00E9 les pasa a las personas cuando cambia la versi\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Legal documents",
+          "asks": [
+            "How do I publish a new terms or privacy version?",
+            "What happens to signed-in users when a new version is published?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.legal.new",
+      "access": "platform",
+      "route": "/plataforma/legales/nueva",
+      "permissions": [
+        "platform.legal.manage"
+      ],
+      "helpTopics": [
+        "platform.legal"
+      ],
+      "texts": {
+        "es": {
+          "name": "Nueva versi\u00F3n legal",
+          "asks": [
+            "\u00BFQu\u00E9 datos se piden para publicar una versi\u00F3n nueva?",
+            "\u00BFCu\u00E1ndo pasa a ser obligatoria para quienes ya est\u00E1n conectados?"
+          ]
+        },
+        "en": {
+          "name": "New legal version",
+          "asks": [
+            "What details are required to publish a new version?",
+            "When does it become mandatory for active sessions?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.more",
+      "access": "platform",
+      "route": "/plataforma/mas",
+      "permissions": [],
+      "texts": {
+        "es": {
+          "name": "M\u00E1s",
+          "asks": [
+            "\u00BFQu\u00E9 puedo consultar en Plataforma?",
+            "\u00BFHay organizaciones o recuperaciones pendientes?"
+          ]
+        },
+        "en": {
+          "name": "More",
+          "asks": [
+            "What can I look up in Platform?",
+            "Are there pending organizations or recoveries?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.notices",
+      "access": "platform",
+      "route": "/plataforma/avisos",
+      "permissions": [],
+      "texts": {
+        "es": {
+          "name": "Avisos",
+          "asks": [
+            "\u00BFHay organizaciones esperando aprobaci\u00F3n?",
+            "\u00BFHay recuperaciones de cuenta pendientes?"
+          ]
+        },
+        "en": {
+          "name": "Notices",
+          "asks": [
+            "Are there organizations waiting for approval?",
+            "Are there pending account recoveries?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.organizations",
+      "access": "platform",
+      "route": "/plataforma/organizaciones",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "helpTopics": [
+        "platform.organizations"
+      ],
+      "texts": {
+        "es": {
+          "name": "Organizaciones",
+          "asks": [
+            "\u00BFQu\u00E9 organizaciones est\u00E1n pendientes de aprobaci\u00F3n?",
+            "\u00BFCu\u00E1les fueron las \u00FAltimas organizaciones creadas?",
+            "\u00BFC\u00F3mo apruebo o suspendo una organizaci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Organizations",
+          "asks": [
+            "Which organizations are waiting for approval?",
+            "Which organizations were created most recently?",
+            "How do I approve or suspend an organization?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.organizations.detail",
+      "access": "platform",
+      "route": "/plataforma/organizaciones/{id}",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "record": {
+        "type": "organization"
+      },
+      "helpTopics": [
+        "platform.organizations"
+      ],
+      "texts": {
+        "es": {
+          "name": "Organizaci\u00F3n",
+          "asks": [
+            "\u00BFCu\u00E1l es el estado y el plan de esta organizaci\u00F3n?",
+            "\u00BFQu\u00E9 m\u00F3dulos tiene habilitados?",
+            "\u00BFC\u00F3mo se audita el acceso a sus datos?"
+          ]
+        },
+        "en": {
+          "name": "Organization",
+          "asks": [
+            "What is the status and plan of this organization?",
+            "Which modules are enabled for it?",
+            "How is access to its data audited?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.recoveries",
+      "access": "platform",
+      "route": "/plataforma/recuperaciones",
+      "permissions": [
+        "platform.recoveries.manage"
+      ],
+      "helpTopics": [
+        "platform.recoveries"
+      ],
+      "texts": {
+        "es": {
+          "name": "Recuperaciones",
+          "asks": [
+            "\u00BFQu\u00E9 solicitudes de recuperaci\u00F3n est\u00E1n pendientes?",
+            "\u00BFC\u00F3mo se valida una recuperaci\u00F3n de cuenta?"
+          ]
+        },
+        "en": {
+          "name": "Recoveries",
+          "asks": [
+            "Which account recovery requests are pending?",
+            "How is an account recovery verified?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.settings",
+      "access": "platform",
+      "route": "/plataforma/configuracion",
+      "permissions": [
+        "platform.settings.read"
+      ],
+      "helpTopics": [
+        "platform.settings"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n de Plataforma",
+          "asks": [
+            "\u00BFQu\u00E9 l\u00EDmites y retenciones se configuran ac\u00E1?",
+            "\u00BFC\u00F3mo gestiono los operadores de Plataforma?"
+          ]
+        },
+        "en": {
+          "name": "Platform settings",
+          "asks": [
+            "Which limits and retention rules are configured here?",
+            "How do I manage Platform operators?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.whatsapp.bot",
+      "access": "platform",
+      "route": "/plataforma/whatsapp/bot",
+      "permissions": [
+        "platform.whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.platform.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Bot de Plataforma",
+          "asks": [
+            "\u00BFC\u00F3mo edito el mensaje de bienvenida y las opciones del bot?"
+          ]
+        },
+        "en": {
+          "name": "Platform bot",
+          "asks": [
+            "How do I edit the welcome message and bot options?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.whatsapp.consultations",
+      "access": "platform",
+      "route": "/plataforma/whatsapp",
+      "permissions": [
+        "platform.whatsapp.attend"
+      ],
+      "helpTopics": [
+        "whatsapp.platform.consultations"
+      ],
+      "texts": {
+        "es": {
+          "name": "Consultas por WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo se atienden las consultas que llegan a Plataforma?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp inquiries",
+          "asks": [
+            "How are incoming Platform inquiries handled?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.whatsapp.consultations.detail",
+      "access": "platform",
+      "route": "/plataforma/whatsapp/consultas/{id}",
+      "permissions": [
+        "platform.whatsapp.attend"
+      ],
+      "helpTopics": [
+        "whatsapp.platform.consultations"
+      ],
+      "texts": {
+        "es": {
+          "name": "Consulta por WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo transfiero o cierro esta consulta?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp inquiry",
+          "asks": [
+            "How do I transfer or close this inquiry?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.whatsapp.number",
+      "access": "platform",
+      "route": "/plataforma/whatsapp/numero",
+      "permissions": [
+        "platform.whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.platform.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "N\u00FAmero de Plataforma",
+          "asks": [
+            "\u00BFC\u00F3mo verifico el estado del n\u00FAmero conectado?"
+          ]
+        },
+        "en": {
+          "name": "Platform number",
+          "asks": [
+            "How do I check the connected number status?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.whatsapp.teams",
+      "access": "platform",
+      "route": "/plataforma/whatsapp/equipos",
+      "permissions": [
+        "platform.whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.platform.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Equipos de Plataforma",
+          "asks": [
+            "\u00BFC\u00F3mo asigno operadores a los equipos de atenci\u00F3n?"
+          ]
+        },
+        "en": {
+          "name": "Platform teams",
+          "asks": [
+            "How do I assign operators to support teams?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.whatsapp.templates",
+      "access": "platform",
+      "route": "/plataforma/whatsapp/plantillas",
+      "permissions": [
+        "platform.whatsapp.manage"
+      ],
+      "helpTopics": [
+        "whatsapp.platform.admin"
+      ],
+      "texts": {
+        "es": {
+          "name": "Plantillas de Plataforma",
+          "asks": [
+            "\u00BFC\u00F3mo sincronizo las plantillas de Plataforma con Meta?"
+          ]
+        },
+        "en": {
+          "name": "Platform templates",
+          "asks": [
+            "How do I sync Platform templates with Meta?"
+          ]
+        }
+      }
+    }
+  ]
+}

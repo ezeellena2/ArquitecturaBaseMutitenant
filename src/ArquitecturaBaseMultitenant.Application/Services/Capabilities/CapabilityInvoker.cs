@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -9,10 +11,10 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 
 /// <summary>
-/// El único camino de una lectura del catálogo (ADR 0074, enmienda del 2026-12-05), igual para el Asistente y el MCP:
-/// un pedido mal armado autoriza antes la empresa que nombra; valida el esquema; autoriza con <see cref="ICapabilityCaller"/>;
-/// ejecuta en <see cref="ICapabilityReadOnlyScope"/> y vuelve a autorizar, porque un permiso o una versión legal pueden cambiar
-/// mientras corre. Ningún canal reescribe permisos, módulos ni RLS.
+/// El único camino de una lectura del catálogo (ADR 0074, enmienda del 2026-12-05), igual para el Asistente, WhatsApp y el MCP:
+/// valida exposición por canal, un pedido mal armado autoriza antes la empresa que nombra; valida el esquema; autoriza con
+/// <see cref="ICapabilityCaller"/>; ejecuta en <see cref="ICapabilityReadOnlyScope"/> y vuelve a autorizar, porque un permiso o
+/// una versión legal pueden cambiar mientras corre. Ningún canal reescribe permisos, módulos ni RLS.
 /// </summary>
 public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadOnlyScope readOnly)
 {
@@ -54,10 +56,48 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
 
     /// <summary>Autoriza el reporte y ejecuta su motor en un alcance de solo lectura propio.</summary>
     public Task<Result<ReportResult>> InvokeReportAsync(ReportDatasetDefinition dataset, ReportQuery query, CancellationToken cancellationToken) =>
-        InvokeAsync(dataset.ToCapability(), EmptyArguments, (_, ct) => readOnly.RunAsync<IReportExecutor, Result<ReportResult>>(
-            (executor, inner) => executor.RunAsync(query, new ReportRun(CapabilityLimits.ReportRows), inner), ct), cancellationToken);
+        InvokeReportAsync(dataset, query, new ReportRun(CapabilityLimits.ReportRows),
+            (effectiveRun, ct) => readOnly.RunAsync<IReportExecutor, Result<ReportResult>>(
+                (executor, inner) => executor.RunAsync(query, effectiveRun, inner), ct),
+            cancellationToken);
 
-    private static readonly JsonElement EmptyArguments = JsonSerializer.SerializeToElement(new { });
+    /// <summary>
+    /// Autoriza el reporte (incluido el alcance por empresa cuando pide permisos de empresa), corre <paramref name="execute"/>
+    /// y vuelve a autorizar antes de devolver el resultado.
+    /// </summary>
+    internal async Task<Result<ReportResult>> InvokeReportAsync(ReportDatasetDefinition dataset, ReportQuery query, ReportRun run,
+        Func<ReportRun, CancellationToken, Task<Result<ReportResult>>> execute, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(dataset);
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(execute);
+
+        var capability = dataset.ToCapability(export: run.WholeOnly);
+        if (await AuthorizeAsync(capability, null, cancellationToken) is { } denied) return denied;
+        if (await AuthorizeReportCompaniesAsync(dataset, capability, query, cancellationToken) is { } companyDenied)
+            return companyDenied;
+
+        var permitted = await ResolvePermittedCompaniesAsync(capability, cancellationToken);
+        if (permitted is { Count: 0 }) return CapabilityErrors.NotAvailable;
+
+        Result<ReportResult> result;
+        try
+        {
+            result = await execute(run with { PermittedCompanyIds = permitted }, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && readOnly.IsStatementTimeout(exception))
+        {
+            return ReportQueryErrors.Timeout;
+        }
+        if (result.IsFailure) return result;
+        if (await AuthorizeAsync(capability, null, cancellationToken) is { } revoked) return revoked;
+        if (await AuthorizeReportCompaniesAsync(dataset, capability, query, cancellationToken) is { } companyRevoked)
+            return companyRevoked;
+        var afterPermitted = await ResolvePermittedCompaniesAsync(capability, cancellationToken);
+        if (!StillCovers(permitted, afterPermitted)) return CapabilityErrors.NotAvailable;
+        return HasDisallowedSubjects(capability, result.Value) ? CapabilityErrors.NotAvailable : result;
+    }
 
     /// <summary>
     /// El mismo camino con una ejecución dada, para un canal que ya corre dentro de <see cref="ICapabilityReadOnlyScope"/> (el
@@ -88,7 +128,8 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
             return ReportQueryErrors.Timeout;
         }
         if (result.IsFailure) return result;
-        return await AuthorizeAsync(capability, company, cancellationToken) is { } revoked ? revoked : result;
+        if (await AuthorizeAsync(capability, company, cancellationToken) is { } revoked) return revoked;
+        return HasDisallowedSubjects(capability, result.Value) ? CapabilityErrors.NotAvailable : result;
     }
 
     private async Task<Error?> AuthorizeAsync(ReadCapability capability, Guid? companyId, CancellationToken ct)
@@ -98,8 +139,88 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         return null;
     }
 
+    private async Task<Error?> AuthorizeReportCompaniesAsync(ReportDatasetDefinition dataset, ReadCapability capability,
+        ReportQuery query, CancellationToken ct)
+    {
+        if (dataset.CompanyDimension is not { } companyDimension) return null;
+        foreach (var filter in query.Filters)
+        {
+            if (!string.Equals(filter.Dimension, companyDimension, StringComparison.Ordinal)
+                || filter.Op is not (ReportFilterOperator.Eq or ReportFilterOperator.In))
+                continue;
+            IReadOnlyList<string>? rawValues = filter.Op == ReportFilterOperator.In
+                ? filter.Values
+                : filter.Value is null ? null : [filter.Value];
+            if (rawValues is null) continue;
+            foreach (var raw in rawValues)
+            {
+                if (Guid.TryParse(raw, CultureInfo.InvariantCulture, out var companyId)
+                    && !await IsAllowedAsync(capability, companyId, ct))
+                    return CompanyErrors.NotFound;
+            }
+        }
+        return null;
+    }
+
+    private async Task<IReadOnlySet<Guid>?> ResolvePermittedCompaniesAsync(ReadCapability capability, CancellationToken ct)
+    {
+        var requiredCompany = capability.Permissions.Where(Permissions.CompanyScoped.Contains).ToArray();
+        var anyOfCompany = capability.AnyOfPermissions?.Where(Permissions.CompanyScoped.Contains).ToArray() ?? [];
+        if (requiredCompany.Length == 0 && anyOfCompany.Length == 0) return null;
+
+        IReadOnlySet<Guid>? permitted = null;
+        if (requiredCompany.Length > 0)
+            permitted = await caller.PermittedCompanyIdsAsync(capability.Access, requiredCompany, capability.Module, ct);
+
+        if (anyOfCompany.Length > 0)
+        {
+            var anyOfOrg = capability.AnyOfPermissions!.Where(permission => !Permissions.CompanyScoped.Contains(permission)).ToArray();
+            var satisfiedByOrg = false;
+            foreach (var permission in anyOfOrg)
+            {
+                if (await caller.CanInvokeAsync(capability.Access, [permission], capability.Module, null, ct))
+                {
+                    satisfiedByOrg = true;
+                    break;
+                }
+            }
+
+            if (!satisfiedByOrg)
+            {
+                IReadOnlySet<Guid>? union = new HashSet<Guid>();
+                foreach (var permission in anyOfCompany)
+                {
+                    var companies = await caller.PermittedCompanyIdsAsync(capability.Access, [permission], capability.Module, ct);
+                    if (companies is null) { union = null; break; }
+                    ((HashSet<Guid>)union).UnionWith(companies);
+                }
+
+                if (union is not null)
+                    permitted = permitted is null ? union : new HashSet<Guid>(permitted.Intersect(union));
+            }
+        }
+
+        return permitted;
+    }
+
+    private static bool StillCovers(IReadOnlySet<Guid>? before, IReadOnlySet<Guid>? after) =>
+        after is null || (before is not null && before.IsSubsetOf(after));
+
+    private bool HasDisallowedSubjects<TData>(ReadCapability capability, TData value) =>
+        capability.Exposure.Kind == CapabilityExposureKind.PlatformWithoutPeople
+        && caller.Channel != CapabilityChannel.Assistant
+        && value switch
+        {
+            CapabilityData data => data.AssistantProjection is { } projection
+                && (projection.SubjectUserIds.Count > 0 || projection.Subjects.Count > 0),
+            ReportResult report => report.SubjectUserIds.Count > 0,
+            _ => false,
+        };
+
     private bool Matches(ReadCapability capability) =>
-        capability.Requires?.Invoke() != false && (capability.Access is null || capability.Access == caller.Access);
+        capability.Requires?.Invoke() != false
+        && (capability.Access is null || capability.Access == caller.Access)
+        && capability.Exposure.Allows(caller.Channel, capability.Access ?? caller.Access);
 
     private async Task<bool> IsAllowedAsync(ReadCapability capability, Guid? companyId, CancellationToken ct)
     {

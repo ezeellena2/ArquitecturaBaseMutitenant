@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Screen.personal.account.Name" xml:space="preserve"><value>My account</value></data>
+  <data name="Screen.personal.account.Ask.1" xml:space="preserve"><value>Which sign-in methods can I use today?</value></data>
+  <data name="Screen.personal.account.Ask.2" xml:space="preserve"><value>Which organizations do I belong to?</value></data>
+  <data name="Screen.personal.account.Ask.3" xml:space="preserve"><value>How do I change my time zone or language?</value></data>
+  <data name="Screen.business.account.Name" xml:space="preserve"><value>My account</value></data>
+  <data name="Screen.business.account.Ask.1" xml:space="preserve"><value>How do I add another sign-in method?</value></data>
+  <data name="Screen.business.account.Ask.2" xml:space="preserve"><value>What happens if I change my email address?</value></data>
+  <data name="Screen.business.account.Ask.3" xml:space="preserve"><value>How do I switch back to my personal space?</value></data>
+  <data name="Screen.personal.more.Name" xml:space="preserve"><value>More</value></data>
+  <data name="Screen.personal.more.Ask.1" xml:space="preserve"><value>What can I look up from here?</value></data>
+  <data name="Screen.personal.more.Ask.2" xml:space="preserve"><value>Which organizations can I access?</value></data>
+  <data name="Screen.business.more.Name" xml:space="preserve"><value>More</value></data>
+  <data name="Screen.business.more.Ask.1" xml:space="preserve"><value>What can I look up in this organization?</value></data>
+  <data name="Screen.business.more.Ask.2" xml:space="preserve"><value>What pending items need attention?</value></data>
+  <data name="Screen.personal.notices.Name" xml:space="preserve"><value>Notices</value></data>
+  <data name="Screen.personal.notices.Ask.1" xml:space="preserve"><value>How do bell notifications work?</value></data>
+  <data name="Screen.personal.notices.Ask.2" xml:space="preserve"><value>Why did I get a sign-in notice?</value></data>
+  <data name="Screen.business.notices.Name" xml:space="preserve"><value>Notices</value></data>
+  <data name="Screen.business.notices.Ask.1" xml:space="preserve"><value>What pending items exist in the organization?</value></data>
+  <data name="Screen.business.notices.Ask.2" xml:space="preserve"><value>Who receives organization notices?</value></data>
+  <data name="Screen.platform.notices.Name" xml:space="preserve"><value>Notices</value></data>
+  <data name="Screen.platform.notices.Ask.1" xml:space="preserve"><value>Are there organizations waiting for approval?</value></data>
+  <data name="Screen.platform.notices.Ask.2" xml:space="preserve"><value>Are there pending account recoveries?</value></data>
+  <data name="Screen.business.users.Name" xml:space="preserve"><value>Users</value></data>
+  <data name="Screen.business.users.Ask.1" xml:space="preserve"><value>How many active people are in the organization?</value></data>
+  <data name="Screen.business.users.Ask.2" xml:space="preserve"><value>Which invitations are pending or expired?</value></data>
+  <data name="Screen.business.users.Ask.3" xml:space="preserve"><value>How do I invite a new person?</value></data>
+  <data name="Screen.business.users.detail.Name" xml:space="preserve"><value>User</value></data>
+  <data name="Screen.business.users.detail.Ask.1" xml:space="preserve"><value>Which roles does this person have?</value></data>
+  <data name="Screen.business.users.detail.Ask.2" xml:space="preserve"><value>What happens if I deactivate them?</value></data>
+  <data name="Screen.business.users.detail.Ask.3" xml:space="preserve"><value>How do I change their roles?</value></data>
+  <data name="Screen.business.roles.Name" xml:space="preserve"><value>Roles</value></data>
+  <data name="Screen.business.roles.Ask.1" xml:space="preserve"><value>Which roles exist in the organization?</value></data>
+  <data name="Screen.business.roles.Ask.2" xml:space="preserve"><value>What is the difference between an organization role and a company role?</value></data>
+  <data name="Screen.business.roles.Ask.3" xml:space="preserve"><value>How do I create a new role?</value></data>
+  <data name="Screen.business.roles.new.Name" xml:space="preserve"><value>New role</value></data>
+  <data name="Screen.business.roles.new.Ask.1" xml:space="preserve"><value>Which permissions suit a read-only role?</value></data>
+  <data name="Screen.business.roles.new.Ask.2" xml:space="preserve"><value>Why are some permissions unavailable?</value></data>
+  <data name="Screen.business.roles.detail.Name" xml:space="preserve"><value>Role</value></data>
+  <data name="Screen.business.roles.detail.Ask.1" xml:space="preserve"><value>Who has this role?</value></data>
+  <data name="Screen.business.roles.detail.Ask.2" xml:space="preserve"><value>Which permissions does this role include?</value></data>
+  <data name="Screen.business.roles.detail.Ask.3" xml:space="preserve"><value>What happens if I deactivate it?</value></data>
+  <data name="Screen.business.companies.Name" xml:space="preserve"><value>Companies</value></data>
+  <data name="Screen.business.companies.Ask.1" xml:space="preserve"><value>Which active companies does the organization have?</value></data>
+  <data name="Screen.business.companies.Ask.2" xml:space="preserve"><value>How do I add a new company?</value></data>
+  <data name="Screen.business.companies.Ask.3" xml:space="preserve"><value>How do I assign people to a company?</value></data>
+  <data name="Screen.business.companies.detail.Name" xml:space="preserve"><value>Company</value></data>
+  <data name="Screen.business.companies.detail.Ask.1" xml:space="preserve"><value>Who works in this company?</value></data>
+  <data name="Screen.business.companies.detail.Ask.2" xml:space="preserve"><value>Which roles apply to this company?</value></data>
+  <data name="Screen.business.companies.detail.Ask.3" xml:space="preserve"><value>What happens if I deactivate this company?</value></data>
+  <data name="Screen.business.settings.Name" xml:space="preserve"><value>Settings</value></data>
+  <data name="Screen.business.settings.Ask.1" xml:space="preserve"><value>How do I verify a custom domain?</value></data>
+  <data name="Screen.business.settings.Ask.2" xml:space="preserve"><value>What changes when I update the time zone or currency?</value></data>
+  <data name="Screen.business.settings.Ask.3" xml:space="preserve"><value>How do verified domain emails work?</value></data>
+  <data name="Screen.business.public-page.Name" xml:space="preserve"><value>Public page</value></data>
+  <data name="Screen.business.public-page.Ask.1" xml:space="preserve"><value>How do I publish the organization's page?</value></data>
+  <data name="Screen.business.public-page.Ask.2" xml:space="preserve"><value>What do visitors see while it is a draft?</value></data>
+  <data name="Screen.business.audit.Name" xml:space="preserve"><value>Audit</value></data>
+  <data name="Screen.business.audit.Ask.1" xml:space="preserve"><value>What were the latest changes in the organization?</value></data>
+  <data name="Screen.business.audit.Ask.2" xml:space="preserve"><value>Which role or user changes happened this week?</value></data>
+  <data name="Screen.business.audit.Ask.3" xml:space="preserve"><value>How long is audit history kept?</value></data>
+  <data name="Screen.platform.organizations.Name" xml:space="preserve"><value>Organizations</value></data>
+  <data name="Screen.platform.organizations.Ask.1" xml:space="preserve"><value>Which organizations are waiting for approval?</value></data>
+  <data name="Screen.platform.organizations.Ask.2" xml:space="preserve"><value>Which organizations were created most recently?</value></data>
+  <data name="Screen.platform.organizations.Ask.3" xml:space="preserve"><value>How do I approve or suspend an organization?</value></data>
+  <data name="Screen.platform.organizations.detail.Name" xml:space="preserve"><value>Organization</value></data>
+  <data name="Screen.platform.organizations.detail.Ask.1" xml:space="preserve"><value>What is the status and plan of this organization?</value></data>
+  <data name="Screen.platform.organizations.detail.Ask.2" xml:space="preserve"><value>Which modules are enabled for it?</value></data>
+  <data name="Screen.platform.organizations.detail.Ask.3" xml:space="preserve"><value>How is access to its data audited?</value></data>
+  <data name="Screen.platform.accounts.Name" xml:space="preserve"><value>Accounts</value></data>
+  <data name="Screen.platform.accounts.Ask.1" xml:space="preserve"><value>Which accounts are suspended or scheduled for deletion?</value></data>
+  <data name="Screen.platform.accounts.Ask.2" xml:space="preserve"><value>How do I search for an account by email or name?</value></data>
+  <data name="Screen.platform.accounts.detail.Name" xml:space="preserve"><value>Account</value></data>
+  <data name="Screen.platform.accounts.detail.Ask.1" xml:space="preserve"><value>What is the current status of this account?</value></data>
+  <data name="Screen.platform.accounts.detail.Ask.2" xml:space="preserve"><value>Which security events happened on this account?</value></data>
+  <data name="Screen.platform.recoveries.Name" xml:space="preserve"><value>Recoveries</value></data>
+  <data name="Screen.platform.recoveries.Ask.1" xml:space="preserve"><value>Which account recovery requests are pending?</value></data>
+  <data name="Screen.platform.recoveries.Ask.2" xml:space="preserve"><value>How is an account recovery verified?</value></data>
+  <data name="Screen.platform.legal.Name" xml:space="preserve"><value>Legal documents</value></data>
+  <data name="Screen.platform.legal.Ask.1" xml:space="preserve"><value>How do I publish a new terms or privacy version?</value></data>
+  <data name="Screen.platform.legal.Ask.2" xml:space="preserve"><value>What happens to signed-in users when a new version is published?</value></data>
+  <data name="Screen.platform.legal.new.Name" xml:space="preserve"><value>New legal version</value></data>
+  <data name="Screen.platform.legal.new.Ask.1" xml:space="preserve"><value>What details are required to publish a new version?</value></data>
+  <data name="Screen.platform.legal.new.Ask.2" xml:space="preserve"><value>When does it become mandatory for active sessions?</value></data>
+  <data name="Screen.platform.audit.Name" xml:space="preserve"><value>Security and audit</value></data>
+  <data name="Screen.platform.audit.Ask.1" xml:space="preserve"><value>What were the latest security events?</value></data>
+  <data name="Screen.platform.audit.Ask.2" xml:space="preserve"><value>Were there recent failed sign-ins or lockouts?</value></data>
+  <data name="Screen.platform.settings.Name" xml:space="preserve"><value>Platform settings</value></data>
+  <data name="Screen.platform.settings.Ask.1" xml:space="preserve"><value>Which limits and retention rules are configured here?</value></data>
+  <data name="Screen.platform.settings.Ask.2" xml:space="preserve"><value>How do I manage Platform operators?</value></data>
+  <data name="Screen.platform.more.Name" xml:space="preserve"><value>More</value></data>
+  <data name="Screen.platform.more.Ask.1" xml:space="preserve"><value>What can I look up in Platform?</value></data>
+  <data name="Screen.platform.more.Ask.2" xml:space="preserve"><value>Are there pending organizations or recoveries?</value></data>
+  <data name="Read.org_users@1.Description" xml:space="preserve"><value>Lists people in the organization with their status, email, and roles. Filter by status to see only active, invited, expired, or deactivated people.</value></data>
+  <data name="Read.org_users@1.Subject" xml:space="preserve"><value>users</value></data>
+  <data name="Read.org_users@1.Example" xml:space="preserve"><value>How many active people are in the organization?</value></data>
+  <data name="Read.org_user@1.Description" xml:space="preserve"><value>Reads a single organization user's details by memberId, including email, status, roles, and companies.</value></data>
+  <data name="Read.org_user@1.Subject" xml:space="preserve"><value>person details</value></data>
+  <data name="Read.org_user@1.Example" xml:space="preserve"><value>Which roles and companies does this person have?</value></data>
+  <data name="Read.org_find_person@1.Description" xml:space="preserve"><value>Finds people in the organization by name or email, returning their identifier, status, and roles.</value></data>
+  <data name="Read.org_find_person@1.Subject" xml:space="preserve"><value>people in the organization</value></data>
+  <data name="Read.org_find_person@1.Example" xml:space="preserve"><value>Which roles does Bruno Diaz have?</value></data>
+  <data name="Read.org_invitations@1.Description" xml:space="preserve"><value>Lists pending or expired organization invitations with the invited email and expiration date.</value></data>
+  <data name="Read.org_invitations@1.Subject" xml:space="preserve"><value>invitations</value></data>
+  <data name="Read.org_invitations@1.Example" xml:space="preserve"><value>Which invitations have expired?</value></data>
+  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Reads the organization's pending items that the caller is allowed to see.</value></data>
+  <data name="Read.org_pending@1.Subject" xml:space="preserve"><value>pending items</value></data>
+  <data name="Read.org_pending@1.Example" xml:space="preserve"><value>What pending items need attention today?</value></data>
+  <data name="Read.org_roles@1.Description" xml:space="preserve"><value>Lists organization or company roles with their permissions, or fetches a single role by roleId.</value></data>
+  <data name="Read.org_roles@1.Subject" xml:space="preserve"><value>roles</value></data>
+  <data name="Read.org_roles@1.Example" xml:space="preserve"><value>Which permissions does the Sales role have?</value></data>
+  <data name="Read.org_role_members@1.Description" xml:space="preserve"><value>Lists people assigned to a specific role by roleId, with their email and status.</value></data>
+  <data name="Read.org_role_members@1.Subject" xml:space="preserve"><value>role members</value></data>
+  <data name="Read.org_role_members@1.Example" xml:space="preserve"><value>Who has the Sales role?</value></data>
+  <data name="Read.org_companies@1.Description" xml:space="preserve"><value>Lists the organization's companies with their status and member count, filterable by status or search.</value></data>
+  <data name="Read.org_companies@1.Subject" xml:space="preserve"><value>companies</value></data>
+  <data name="Read.org_companies@1.Example" xml:space="preserve"><value>Which active companies does the organization have?</value></data>
+  <data name="Read.org_company@1.Description" xml:space="preserve"><value>Reads a single company's details by companyId, including status, time zone, and member count.</value></data>
+  <data name="Read.org_company@1.Subject" xml:space="preserve"><value>company details</value></data>
+  <data name="Read.org_company@1.Example" xml:space="preserve"><value>What is the status and member count of this company?</value></data>
+  <data name="Read.org_company_members@1.Description" xml:space="preserve"><value>Lists people in a specific company by companyId, with their status, email, and roles in that company.</value></data>
+  <data name="Read.org_company_members@1.Subject" xml:space="preserve"><value>company members</value></data>
+  <data name="Read.org_company_members@1.Example" xml:space="preserve"><value>Who works in Delta North Inc.?</value></data>
+  <data name="Read.org_audit@1.Description" xml:space="preserve"><value>Reads the organization's audit entries, including who made the change, which record changed, and when.</value></data>
+  <data name="Read.org_audit@1.Subject" xml:space="preserve"><value>audit log</value></data>
+  <data name="Read.org_audit@1.Example" xml:space="preserve"><value>Who changed roles this week?</value></data>
+  <data name="Read.my_account@1.Description" xml:space="preserve"><value>Shows the caller's display name and masked sign-in methods, including which ones work today.</value></data>
+  <data name="Read.my_account@1.Subject" xml:space="preserve"><value>your account</value></data>
+  <data name="Read.my_account@1.Example" xml:space="preserve"><value>Which sign-in methods can I use?</value></data>
+  <data name="Read.my_organizations@1.Description" xml:space="preserve"><value>Lists the organizations the caller belongs to or was invited to, with status and role.</value></data>
+  <data name="Read.my_organizations@1.Subject" xml:space="preserve"><value>your organizations</value></data>
+  <data name="Read.my_organizations@1.Example" xml:space="preserve"><value>Which organizations do I belong to?</value></data>
+  <data name="Read.platform_organizations@1.Description" xml:space="preserve"><value>Lists organizations registered on Platform, filterable by status, with creation date and status.</value></data>
+  <data name="Read.platform_organizations@1.Subject" xml:space="preserve"><value>organizations</value></data>
+  <data name="Read.platform_organizations@1.Example" xml:space="preserve"><value>Which organizations are waiting for approval?</value></data>
+  <data name="Read.platform_organization@1.Description" xml:space="preserve"><value>Reads a single organization's details on Platform by organizationId, including status, creation date, and owners.</value></data>
+  <data name="Read.platform_organization@1.Subject" xml:space="preserve"><value>organization details</value></data>
+  <data name="Read.platform_organization@1.Example" xml:space="preserve"><value>What is the status and who owns this organization?</value></data>
+  <data name="Read.platform_find_organization@1.Description" xml:space="preserve"><value>Searches organizations on Platform by name or identifier.</value></data>
+  <data name="Read.platform_find_organization@1.Subject" xml:space="preserve"><value>organizations</value></data>
+  <data name="Read.platform_find_organization@1.Example" xml:space="preserve"><value>Find the organization Delta Group</value></data>
+  <data name="Read.platform_accounts@1.Description" xml:space="preserve"><value>Lists accounts registered on Platform with their status, filterable by status or search.</value></data>
+  <data name="Read.platform_accounts@1.Subject" xml:space="preserve"><value>accounts</value></data>
+  <data name="Read.platform_accounts@1.Example" xml:space="preserve"><value>Which accounts are suspended?</value></data>
+  <data name="Read.platform_account@1.Description" xml:space="preserve"><value>Reads a single account's details on Platform by accountId, including status, primary email, organizations, and operator permissions.</value></data>
+  <data name="Read.platform_account@1.Subject" xml:space="preserve"><value>account details</value></data>
+  <data name="Read.platform_account@1.Example" xml:space="preserve"><value>What is this account's status and which organizations does it belong to?</value></data>
+  <data name="Read.platform_recoveries@1.Description" xml:space="preserve"><value>Lists pending account recovery requests on Platform.</value></data>
+  <data name="Read.platform_recoveries@1.Subject" xml:space="preserve"><value>pending recoveries</value></data>
+  <data name="Read.platform_recoveries@1.Example" xml:space="preserve"><value>Which account recoveries are pending?</value></data>
+  <data name="Read.platform_security@1.Description" xml:space="preserve"><value>Reads recent Platform security and audit events.</value></data>
+  <data name="Read.platform_security@1.Subject" xml:space="preserve"><value>Platform security</value></data>
+  <data name="Screen.platform.account.Name" xml:space="preserve"><value>My account</value></data>
+  <data name="Screen.platform.account.Ask.1" xml:space="preserve"><value>How do I set up or renew my two-factor authentication?</value></data>
+  <data name="Screen.platform.account.Ask.2" xml:space="preserve"><value>How do I sign out active sessions on other devices?</value></data>
+  <data name="Read.platform_security@1.Example" xml:space="preserve"><value>What security events happened on Platform today?</value></data>
+</root>

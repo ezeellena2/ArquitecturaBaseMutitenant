@@ -105,7 +105,7 @@ public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factor
         await AssistantExecutionActorTests.AcceptNoticeAsync(provider);
         var tool = Tool(provider, "org_pending");
         var before = await tool.ExecuteAsync(Args(new { }), Ct);
-        Assert.Equal(subject, Assert.Single(Assert.IsType<AssistantPendingToolData>(before.Value).Pending).Subject);
+        Assert.Equal(subject, Assert.Single(PendingItems(before.Value)).GetProperty("subject").GetString());
         pause.Arm();
         var execution = tool.ExecuteAsync(Args(new { }), Ct);
         await pause.WaitAsync(Ct);
@@ -117,7 +117,7 @@ public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factor
         Assert.True(await permissions.HasCompanyPermissionAsync(account.UserId, chatCompany, Permissions.Company.Members.Manage, Ct));
         Assert.False(await permissions.HasCompanyPermissionAsync(account.UserId, allowed, Permissions.Company.Members.Manage, Ct));
         Assert.True(result.IsSuccess);
-        Assert.Empty(Assert.IsType<AssistantPendingToolData>(result.Value).Pending);
+        Assert.Empty(PendingItems(result.Value));
     }
 
     [Theory]
@@ -154,7 +154,7 @@ public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factor
         provider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(fixture.TenantId, TenantKind.Business);
         await AssistantExecutionActorTests.AcceptNoticeAsync(provider);
         var tool = Tool(provider, "org_pending");
-        Assert.NotNull(Assert.Single(Assert.IsType<AssistantPendingToolData>((await tool.ExecuteAsync(Args(new { }), Ct)).Value).Pending).Subject);
+        Assert.NotNull(Assert.Single(PendingItems((await tool.ExecuteAsync(Args(new { }), Ct)).Value)).GetProperty("subject").GetString());
         pause.Arm();
         var execution = tool.ExecuteAsync(Args(new { }), Ct);
         await pause.WaitAsync(Ct);
@@ -164,7 +164,7 @@ public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factor
         Assert.True(await provider.GetRequiredService<IPermissionService>().HasPermissionAsync(fixture.UserId, Permissions.Assistant.Use, Ct));
         Assert.False(await provider.GetRequiredService<IPermissionService>().HasPermissionAsync(fixture.UserId, permission, Ct));
         Assert.True(result.IsSuccess);
-        Assert.Empty(Assert.IsType<AssistantPendingToolData>(result.Value).Pending);
+        Assert.Empty(PendingItems(result.Value));
         Assert.Equal(0, counter.Calls);
     }
 
@@ -212,6 +212,9 @@ public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factor
 
     private static AssistantCapabilityTool Tool(IServiceProvider services, string key) => services.GetRequiredService<AssistantToolCatalog>().All.Single(tool => tool.Key == key);
     private static JsonElement Args<T>(T value) => JsonSerializer.SerializeToElement(value);
+    private static JsonElement[] PendingItems(AssistantToolData data) =>
+        [.. JsonSerializer.SerializeToElement(Assert.IsType<AssistantCapabilityProjectionToolData>(data).Data, JsonSerializerOptions.Web)
+            .GetProperty("pending").EnumerateArray()];
     private sealed record BusinessFixture(Guid TenantId, Guid UserId, Guid MemberId, Guid PermissionRoleId);
     private sealed record Actor(Guid Id, Access? Access) : ICurrentUser { public Guid? UserId => Id; }
 

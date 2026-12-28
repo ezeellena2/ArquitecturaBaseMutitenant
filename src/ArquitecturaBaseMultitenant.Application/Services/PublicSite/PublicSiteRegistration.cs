@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ internal static class PublicSiteRegistration
 {
     internal static IServiceCollection AddPublicSite(this IServiceCollection services)
     {
+        services.AddScoped<IAssistantScreenSource, PublicSiteScreenSource>();
         services.AddScoped<IPendingItemSource, PublicPagePendingItems>();
         services.AddScoped<IPublicPageService, PublicPageService>();
         services.AddScoped<IPublicSiteService, PublicSiteService>();

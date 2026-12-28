@@ -26,6 +26,9 @@ internal sealed class MemberDatasetSource(ApplicationDbContext context, ITenantC
         Version = 1,
         Access = Access.Business,
         Permissions = [Permissions.Users.Read],
+        Exposure = CapabilityExposure.Organization,
+        Routes = ["GET api/users/paged"],
+        Screen = "business.users",
         CompanyDimension = "company",
         SubjectDimension = "person",
         Dimensions =

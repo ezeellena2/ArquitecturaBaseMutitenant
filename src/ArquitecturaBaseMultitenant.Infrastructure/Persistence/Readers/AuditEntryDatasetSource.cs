@@ -25,6 +25,9 @@ internal sealed class AuditEntryDatasetSource(ApplicationDbContext context, ITen
         Version = 1,
         Access = Access.Business,
         Permissions = [Permissions.Audit.Read],
+        Exposure = CapabilityExposure.Organization,
+        Routes = ["GET api/organization/audit"],
+        Screen = "business.audit",
         SubjectDimension = "actor",
         Dimensions =
         [

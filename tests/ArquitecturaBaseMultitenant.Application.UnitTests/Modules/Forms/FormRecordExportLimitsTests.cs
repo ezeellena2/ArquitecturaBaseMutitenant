@@ -68,6 +68,29 @@ public sealed class FormRecordExportLimitsTests
         Assert.Equal(valid, validator.Validate(Request([]) with { RowsPer = rowsPer }).IsValid);
     }
 
+    [Fact]
+    public void ChunkIds_bounds_records_and_estimated_rows_preserving_order()
+    {
+        FormRecordExportIdRow[] plain = [.. Enumerable.Range(0, 2_500).Select(_ => new FormRecordExportIdRow(Guid.NewGuid(), FormRespondentKind.Member))];
+        var plainChunks = FormRecordExportService.ChunkIds(plain).ToArray();
+        Assert.Equal([1_000, 1_000, 500], plainChunks.Select(chunk => chunk.Length));
+        Assert.Equal(plain.Select(row => row.Id), plainChunks.SelectMany(chunk => chunk));
+
+        // 100 ítems por respuesta: corta cada lote en 20 respuestas (2.000 filas) en lugar de hidratar 100.000 de golpe.
+        FormRecordExportIdRow[] withItems = [.. Enumerable.Range(0, 55).Select(_ => new FormRecordExportIdRow(Guid.NewGuid(), FormRespondentKind.Member, 100))];
+        var itemChunks = FormRecordExportService.ChunkIds(withItems).ToArray();
+        Assert.Equal([20, 20, 15], itemChunks.Select(chunk => chunk.Length));
+        Assert.Equal(withItems.Select(row => row.Id), itemChunks.SelectMany(chunk => chunk));
+
+        // 20 preguntas: acota a 250 respuestas (5.000 valores) por lote; 5 preguntas conserva lotes de 1.000.
+        Assert.Equal([.. Enumerable.Repeat(250, 10)], FormRecordExportService.ChunkIds(plain, questionCount: 20).Select(chunk => chunk.Length));
+        Assert.Equal([1_000, 1_000, 500], FormRecordExportService.ChunkIds(plain, questionCount: 5).Select(chunk => chunk.Length));
+
+        // Una sola respuesta que supera el tope de filas del lote igual avanza en su propio lote.
+        FormRecordExportIdRow[] huge = [new(Guid.NewGuid(), FormRespondentKind.Member, FormRecordExportService.MaxBatchRows + 10)];
+        Assert.Equal(huge[0].Id, Assert.Single(Assert.Single(FormRecordExportService.ChunkIds(huge))));
+    }
+
     private static string Text(CultureInfo culture) =>
         FormsTexts.ResourceManager.GetString(FormRecordExportErrors.TooManyCode, culture)
         ?? throw new InvalidOperationException("Falta el texto de Forms.RecordExport.TooMany.");

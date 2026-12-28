@@ -1,6 +1,6 @@
 # Formularios
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-27
 
 Una organización arma listas de opciones y formularios, los publica en la app o por WhatsApp, recibe respuestas numeradas y les aplica reglas, aprobaciones y comprobantes. Lo usan quien diseña, quien responde y quien revisa; Plataforma administra la biblioteca de plantillas. Cómo se usa: [el manual](../manual/formularios/index.mdx).
 

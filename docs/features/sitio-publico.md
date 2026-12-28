@@ -1,6 +1,6 @@
 # Sitio público de las organizaciones
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-27
 
 Lo que ve cualquiera, sin entrar: la página de una organización en su subdominio `<slug>.<host del issuer>` (con el esquema y el puerto de `Authentication:Issuer`) y el directorio de organizaciones del dominio principal. El host resuelve solo lo público: nunca da acceso a la organización ni cambia el `tenant_id` del token. La edición y la publicación están en [organizaciones](organizaciones.md#página-pública); el manual, en [Página pública](../manual/organizacion/pagina-publica.mdx).
 

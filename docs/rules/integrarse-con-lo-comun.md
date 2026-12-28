@@ -15,6 +15,7 @@ Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la
 | pedirle a la IA que lo haga | `hacer` | `IAssistantActionSource`: la IA prepara y la persona confirma ([receta](../guides/agregar-una-accion-al-asistente.md)) | `RoleActionSource.cs` |
 | contarlo, agruparlo o bajarlo en una planilla | `reportes` | `IReportDatasetSource` ([reportes](../features/reportes.md)) | `MemberDatasetSource.cs` |
 | que le expliquen cómo se usa | `ayuda` | un artículo en es y en, con su entrada en `index.json` | `Help/Articles/forms/folders.es.md` |
+| preguntarle a la IA por lo que tiene en pantalla, sin explicarle qué es | `icono` | `IAssistantScreenSource`: la dirección de cada pantalla, sus permisos y con qué lectura se relee ([receta](../guides/agregar-una-herramienta-al-asistente.md)) | `RoleScreenSource.cs` |
 | recibirlo o contestarlo en el teléfono | `whatsapp` | los canales `IAccountNoticeChannel` e `IInvitationChannel`, sin nombrar WhatsApp | `AccountNoticeIssuer.cs` |
 | enterarse de que algo espera su decisión | `resolver` | `IPendingGroupSource` para «Para resolver», `INotificationSource` para la campana | `OrganizationUserPendingItems.cs` |
 | verlo apenas entra | `inicio` | `IModuleHomeCardSource`; lo de una persona, `IConsumerInteractionSource` | `WhatsAppModuleHomeCardSource.cs` |
@@ -40,7 +41,6 @@ En el mismo PR: sumá su fila acá, declarala en `CommonPieceIntegrationTests` y
 | Recordatorios y demoras | «recordame esto» y «avisame si se demora» | [N2](../plans/notificaciones/etapas/n02-escalamientos/plan.md) |
 | Soporte | pedir ayuda o reportar una falla desde donde estás | [Soporte](../plans/soporte/plan.md) |
 | Marca | los colores y el logo de cada organización | [Marca](../plans/marca/plan.md) |
-| Ícono de la IA | preguntar y pedir desde cada pantalla | [Base de IA](../plans/inteligencia-artificial/etapas/ia-base-comun/plan.md) |
 | Ofrecer y pedir módulos | ver qué hay, hasta cuándo, y pedir otro | [Módulos](../plans/modulos-y-suscripciones/plan.md) |
 | Exportar mis datos | bajar lo propio desde Mi cuenta | [KAN-65](../plans/despliegue/10-despliegue/exportar-mis-datos.md) |
 

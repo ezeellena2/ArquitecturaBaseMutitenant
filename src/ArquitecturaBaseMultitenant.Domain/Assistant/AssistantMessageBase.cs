@@ -1,10 +1,13 @@
+using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
+/// <summary>Base de los mensajes de una conversación del Asistente, con su contexto de pantalla o fuentes y sujetos citados.</summary>
 public abstract class AssistantMessageBase : Entity, IVersioned
 {
+    public const int MaxContextJsonBytes = 2048;
     private const int MaxStoredSubjectLabels = 256;
     private const int MaxStoredLabelLength = 200;
     public uint Version { get; private set; }
@@ -18,9 +21,18 @@ public abstract class AssistantMessageBase : Entity, IVersioned
     public AssistantPersistedToolState? ToolState { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public string? LinksJson { get; private set; }
+    public string? ContextJson { get; private set; }
     public Guid[] SubjectUserIds { get; private set; } = [];
+    public Guid[]? SubjectMemberIds { get; private set; }
     public string? SubjectLabelsJson { get; private set; }
     public bool PrivacySubjectsKnown { get; private set; }
+    public void SetContext(string contextJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contextJson);
+        if (Encoding.UTF8.GetByteCount(contextJson) > MaxContextJsonBytes)
+            throw new ArgumentException("Message context exceeds the 2 KiB limit.", nameof(contextJson));
+        ContextJson = contextJson;
+    }
     public void SetPrivacySubjects(IReadOnlyCollection<Guid> subjects)
     {
         SubjectUserIds = subjects.Where(id => id != Guid.Empty).Distinct().Order().ToArray();
@@ -30,6 +42,16 @@ public abstract class AssistantMessageBase : Entity, IVersioned
     {
         if (!PrivacySubjectsKnown) throw new InvalidOperationException("Unknown message provenance cannot be upgraded by a later tool.");
         SetPrivacySubjects(SubjectUserIds.Concat(subjects).ToArray());
+    }
+    public void SetSubjectMembers(IReadOnlyCollection<Guid> memberIds)
+    {
+        var normalized = memberIds.Where(id => id != Guid.Empty).Distinct().Order().ToArray();
+        SubjectMemberIds = normalized.Length == 0 ? null : normalized;
+    }
+    public void AddSubjectMembers(IReadOnlyCollection<Guid> memberIds)
+    {
+        if (memberIds.Count == 0) return;
+        SetSubjectMembers((SubjectMemberIds ?? []).Concat(memberIds).ToArray());
     }
     public void AddSubjectLabels(IReadOnlyCollection<AssistantSubjectLabel> labels)
     {

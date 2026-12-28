@@ -32,7 +32,7 @@ internal sealed class AssistantHomeAuthoringPolicy(AssistantAuthoringTools tools
     internal async Task<Result<AssistantHomeAuthoringSelection>> ChooseAsync(AssistantTurn turn, AssistantTurnWork work,
         AssistantHomeAuthoringKind kind, CancellationToken ct)
     {
-        if (work is not { EngineVersion: AssistantTurnWork.HomeAuthoringHandoffEngineVersion, OwnerUserId: { } owner }
+        if (work is not { EngineVersion: >= AssistantTurnWork.HomeAuthoringHandoffEngineVersion, OwnerUserId: { } owner }
             || AssistantHomeAuthoringTool.ReadSealed(turn.ReadOfferedActions()) is not { Count: > 0 }) return AccessErrors.Wrong;
 
         var previous = kind == AssistantHomeAuthoringKind.Continue

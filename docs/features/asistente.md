@@ -1,8 +1,8 @@
 # Asistente
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-27
 
-Un chat con IA que lee con los permisos de quien pregunta, arma reportes y prepara formularios y catálogos. No guarda nada por su cuenta: lo confirma la persona. Está en el Inicio de cada acceso (persona, organización y Plataforma) y también contesta los chats de WhatsApp en modo Asistente. Los demás cambios, como invitar o cambiar un rol, son solo de una organización y [hoy no se ofrecen](asistente-acciones.md). Es el módulo quitable `assistant`. Cómo se usa: [manual del Asistente](../manual/asistente/index.mdx).
+Un chat con IA que lee con los permisos de quien pregunta, arma reportes y prepara formularios y catálogos. No guarda nada por su cuenta: lo confirma la persona. Está en el Inicio de cada acceso (persona, organización y Plataforma), desde el ícono contextual de cualquier pantalla privada (Base común de IA, E1a) y también contesta los chats de WhatsApp en modo Asistente. Los demás cambios, como invitar o cambiar un rol, son solo de una organización y [hoy no se ofrecen](asistente-acciones.md). Es el módulo quitable `assistant`. Cómo se usa: [manual del Asistente](../manual/asistente/index.mdx).
 
 ## El recorrido de una pregunta
 
@@ -52,11 +52,11 @@ Las rutas del chat se repiten igual en los tres lados: `/api/organization/assist
 
 | Método y ruta | Permiso además del uso del lado | Qué hace |
 |---|---|---|
-| `GET /api/organization/assistant` | — | El estado (`AssistantStateResponse`): configurado, modelos, consultas rápidas, cupo del día y su corte, tope del mes, aviso, retención, topes de adjuntos y, en Empresa, `audioRecording`. |
+| `GET /api/organization/assistant` | — | El estado (`AssistantStateResponse`): configurado, modelos, consultas rápidas, cupo del día y su corte, tope del mes, aviso, retención, topes de adjuntos, `context` (si la copia admite contexto de pantalla) y, en Empresa, `audioRecording`. |
 | `POST /api/organization/assistant/notice` | — | Acepta el aviso de IA de esa versión («Entendido»), después de los documentos legales vigentes. |
 | `GET`, `POST /api/organization/assistant/conversations` | — | Lista con cursor (20 por defecto, 100 como mucho, filtro `saved`) y crea una conversación vacía, sin llamar a la IA. |
-| `GET`, `PUT`, `DELETE /api/organization/assistant/conversations/{id}` | — | Lee con los mensajes en orden (50 por página), renombra o guarda con `version`, y borra con sus archivos. |
-| `POST …/conversations/{id}/messages` | — | Admite un turno y responde el stream SSE; la repetición de un turno terminado devuelve su `TurnResult` en JSON. |
+| `GET`, `PUT`, `DELETE /api/organization/assistant/conversations/{id}` | — | Lee con los mensajes en orden (50 por página, con `context`, `sources` filtradas por permisos vigentes y `choices`), renombra o guarda con `version`, y borra con sus archivos. |
+| `POST …/conversations/{id}/messages` | — | Admite un turno (opcionalmente con `context` de la pantalla actual) y responde el stream SSE (los eventos `tool` incluyen `label` traducido); la repetición de un turno terminado devuelve su `TurnResult` en JSON. |
 | `POST …/conversations/{id}/turns/{turnId}/stop` | — | Detiene el turno; el resultado queda `Stopped`. |
 | `POST /api/organization/assistant/quick/{key}` | los de la lectura | Consulta rápida: corre una lectura fija sin proveedor, sin cuota ni costo, y crea la conversación si falta. |
 | `PUT …/messages/{messageId}/feedback` | — | «Me sirvió» o «No me sirvió» sobre una respuesta propia. |
@@ -109,6 +109,7 @@ Antes del stream son ProblemDetails con `code` y `traceId`; después, el evento 
 | 400 | `Assistant.Notice.AcceptanceRequired` | «Leé el aviso antes de tu primera consulta.» |
 | 429 | `Assistant.Limit.DailyReached`, `MonthlyReached`, `PersonalMonthlyReached` | «Usaste tus consultas de hoy.», «La organización llegó al tope del mes del asistente.», «El asistente llegó al cupo de uso de este mes.» |
 | 409 | `Assistant.Turn.InProgress` | «Esperá o detené la respuesta actual.» |
+| 403, al cerrar la respuesta | `Assistant.Turn.AccessRevoked` | «Ya no tenés permiso para ver eso.» |
 | 400 / 413 | `Assistant.Attachment.UnsupportedType`, `TooLarge`, `TooMany`, `TooManyPending` | «Adjuntá una imagen o un PDF.», «El archivo pesa más de 10 MB.», … |
 | 409 | `Assistant.Attachment.AlreadyUsed` | «Ese adjunto ya es de un mensaje.» |
 | 429 / 400 | `Assistant.Attachment.UploadBusy`, `UploadQueueFull` / `UploadTimedOut` | «Ya estás subiendo un archivo. Esperá a que termine.», … |

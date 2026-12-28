@@ -92,7 +92,8 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
 
         var invoker = new CapabilityInvoker(new AllowingCaller(), readOnly);
         using var empty = JsonDocument.Parse("{}");
-        var result = await invoker.InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, []), empty.RootElement,
+        var result = await invoker.InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, [])
+        { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null }, empty.RootElement,
             (_, ct) => readOnly.RunAsync<ApplicationDbContext, Result<bool>>(async (db, inner) =>
             {
                 await db.Database.ExecuteSqlAsync($"SELECT pg_sleep(6)", inner);
@@ -121,7 +122,8 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
         var arguments = empty.RootElement;
 
         var result = await readOnly.RunAsync<ApplicationDbContext, Result<bool>>((db, ct) =>
-            new CapabilityInvoker(new AllowingCaller(), readOnly).InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, []),
+            new CapabilityInvoker(new AllowingCaller(), readOnly).InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, [])
+            { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
                 arguments, async (_, inner) =>
                 {
                     await db.Database.ExecuteSqlAsync($"SELECT pg_sleep(6)", inner);
@@ -337,6 +339,7 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
     private sealed class ProbeSource(IReadCapabilitySource inner, IServiceProvider services, ProbeLog log) : IReadCapabilitySource
     {
         public IReadOnlyList<ReadCapability> Capabilities => inner.Capabilities;
+        public System.Resources.ResourceManager Texts => inner.Texts;
 
         public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
         {
@@ -352,6 +355,9 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
     private sealed class AllowingCaller : ICapabilityCaller
     {
         public Access? Access => null;
+        public CapabilityChannel Channel => CapabilityChannel.Assistant;
+        public Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
+            CancellationToken cancellationToken) => Task.FromResult<IReadOnlySet<Guid>?>(null);
         public Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
             CancellationToken cancellationToken) => Task.FromResult(true);
     }

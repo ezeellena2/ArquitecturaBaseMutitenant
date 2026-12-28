@@ -21,6 +21,7 @@ public sealed partial class CapabilityArchitectureTests
     private const string AssistantDomain = "ArquitecturaBaseMultitenant.Domain.Assistant.";
     private const string ReadSourceSuffix = "ReadSource";
     private const string DatasetSourceSuffix = "DatasetSource";
+    private const string ScreenSourceSuffix = "ScreenSource";
     private const string RegisterDataset = "AddReportDataset";
     private const string CatalogHeading = "**Sufijos de las fuentes del catálogo**";
 
@@ -58,20 +59,23 @@ public sealed partial class CapabilityArchitectureTests
     {
         var reads = ConcreteImplementations(typeof(IReadCapabilitySource), SourceAssemblies);
         var datasets = ConcreteImplementations(typeof(IReportDatasetSource), SourceAssemblies);
+        var screens = ConcreteImplementations(typeof(IAssistantScreenSource), SourceAssemblies);
         Assert.NotEmpty(reads);
         Assert.NotEmpty(datasets);
+        Assert.NotEmpty(screens);
 
         var wrong = reads.Where(type => !type.Name.EndsWith(ReadSourceSuffix, StringComparison.Ordinal))
             .Concat(datasets.Where(type => !type.Name.EndsWith(DatasetSourceSuffix, StringComparison.Ordinal)))
+            .Concat(screens.Where(type => !type.Name.EndsWith(ScreenSourceSuffix, StringComparison.Ordinal)))
             .Select(type => type.FullName);
 
         Assert.Empty(wrong);
     }
 
     [Fact]
-    public void The_layers_rule_lists_the_two_source_suffixes()
+    public void The_layers_rule_lists_the_catalog_source_suffixes()
     {
-        // La ficha tiene un tope de líneas: los dos sufijos van en una oración, después de su título en negrita.
+        // La ficha tiene un tope de líneas: los tres sufijos van en una oración, después de su título en negrita.
         var lines = File.ReadAllLines(Path.Combine(SolutionRoot.FullPath, "docs", "rules", "capas-y-flujo.md"));
         var line = lines.FirstOrDefault(candidate => candidate.Contains(CatalogHeading, StringComparison.Ordinal));
         Assert.True(line is not null, $"capas-y-flujo.md no tiene la lista {CatalogHeading}.");
@@ -81,7 +85,7 @@ public sealed partial class CapabilityArchitectureTests
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal([DatasetSourceSuffix, ReadSourceSuffix], suffixes);
+        Assert.Equal([DatasetSourceSuffix, ReadSourceSuffix, ScreenSourceSuffix], suffixes);
     }
 
     [Fact]
@@ -90,7 +94,8 @@ public sealed partial class CapabilityArchitectureTests
         var owners = SourceAssemblies.SelectMany(assembly => assembly.GetTypes())
             .Where(type => IsCatalogCore(type)
                 || typeof(IReadCapabilitySource).IsAssignableFrom(type)
-                || typeof(IReportDatasetSource).IsAssignableFrom(type))
+                || typeof(IReportDatasetSource).IsAssignableFrom(type)
+                || typeof(IAssistantScreenSource).IsAssignableFrom(type))
             .Select(type => type.FullName!)
             .ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(owners);
@@ -133,6 +138,7 @@ public sealed partial class CapabilityArchitectureTests
         var unregistered = Unregistered(
             ConcreteImplementations(typeof(IReadCapabilitySource), SourceAssemblies),
             ConcreteImplementations(typeof(IReportDatasetSource), SourceAssemblies),
+            ConcreteImplementations(typeof(IAssistantScreenSource), SourceAssemblies),
             SourceCalls.Value);
 
         Assert.True(unregistered.Length == 0, "Fuentes del catálogo sin registrar:"
@@ -145,11 +151,17 @@ public sealed partial class CapabilityArchitectureTests
         var probes = typeof(CapabilityArchitectureTests).Assembly;
         Type[] reads = [typeof(ProbeRegisteredReadSource), typeof(ProbeOrphanReadSource)];
         Type[] datasets = [typeof(ProbeRegisteredDatasetSource), typeof(ProbeOrphanDatasetSource), typeof(ProbeLooseDatasetSource)];
+        Type[] screens = [typeof(ProbeRegisteredScreenSource), typeof(ProbeOrphanScreenSource)];
 
-        var unregistered = Unregistered(reads, datasets, CallSites.Calls(probes));
+        var unregistered = Unregistered(reads, datasets, screens, CallSites.Calls(probes));
 
         Assert.Equal(
-            [typeof(ProbeLooseDatasetSource).FullName!, typeof(ProbeOrphanDatasetSource).FullName!, typeof(ProbeOrphanReadSource).FullName!],
+            [
+                typeof(ProbeLooseDatasetSource).FullName!,
+                typeof(ProbeOrphanDatasetSource).FullName!,
+                typeof(ProbeOrphanReadSource).FullName!,
+                typeof(ProbeOrphanScreenSource).FullName!,
+            ],
             unregistered);
     }
 
@@ -212,17 +224,21 @@ public sealed partial class CapabilityArchitectureTests
     /// Una lectura se registra como <c>IReadCapabilitySource</c> (<c>AddScoped&lt;IReadCapabilitySource, X&gt;</c>); un dataset,
     /// con <c>AddReportDataset&lt;X&gt;</c>, que lo registra también como su consulta base para el motor.
     /// </summary>
-    private static string[] Unregistered(IEnumerable<Type> reads, IEnumerable<Type> datasets, IEnumerable<CallSites.Call> calls)
+    private static string[] Unregistered(IEnumerable<Type> reads, IEnumerable<Type> datasets,
+        IEnumerable<Type> screens, IEnumerable<CallSites.Call> calls)
     {
         var registeredReads = new HashSet<string>(StringComparer.Ordinal);
         var registeredDatasets = new HashSet<string>(StringComparer.Ordinal);
+        var registeredScreens = new HashSet<string>(StringComparer.Ordinal);
         foreach (var call in calls)
         {
             if (call.GenericArguments is [var port, var implementation]
-                && RegisterMethods.Contains(call.Method, StringComparer.Ordinal)
-                && port == typeof(IReadCapabilitySource).FullName)
+                && RegisterMethods.Contains(call.Method, StringComparer.Ordinal))
             {
-                registeredReads.Add(implementation.Replace('/', '+'));
+                if (port == typeof(IReadCapabilitySource).FullName)
+                    registeredReads.Add(implementation.Replace('/', '+'));
+                else if (port == typeof(IAssistantScreenSource).FullName)
+                    registeredScreens.Add(implementation.Replace('/', '+'));
             }
             else if (call.GenericArguments is [var dataset] && call.Method == RegisterDataset)
             {
@@ -234,6 +250,7 @@ public sealed partial class CapabilityArchitectureTests
         [
             .. reads.Where(type => !registeredReads.Contains(type.FullName!))
                 .Concat(datasets.Where(type => !registeredDatasets.Contains(type.FullName!)))
+                .Concat(screens.Where(type => !registeredScreens.Contains(type.FullName!)))
                 .Select(type => type.FullName!)
                 .Order(StringComparer.Ordinal),
         ];
@@ -259,6 +276,7 @@ public sealed partial class CapabilityArchitectureTests
 internal class ProbeRegisteredReadSource : IReadCapabilitySource
 {
     public IReadOnlyList<ReadCapability> Capabilities => [];
+    public System.Resources.ResourceManager Texts => throw new NotSupportedException();
 
     public Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
@@ -289,12 +307,21 @@ internal static class ProbeRawSql
     public static int SqlQueryRaw(string sql) => sql.Length;
 }
 
+internal class ProbeRegisteredScreenSource : IAssistantScreenSource
+{
+    public IReadOnlyList<AssistantScreen> Screens => [];
+    public System.Resources.ResourceManager Texts => throw new NotSupportedException();
+}
+
+internal sealed class ProbeOrphanScreenSource : ProbeRegisteredScreenSource;
+
 internal static class ProbeCapabilityRegistration
 {
     public static IServiceCollection Register(IServiceCollection services)
     {
         services.AddScoped<IReadCapabilitySource, ProbeRegisteredReadSource>();
         services.AddScoped<IReportDatasetSource, ProbeLooseDatasetSource>();
+        services.AddScoped<IAssistantScreenSource, ProbeRegisteredScreenSource>();
         return services.AddReportDataset<ProbeRegisteredDatasetSource>();
     }
 

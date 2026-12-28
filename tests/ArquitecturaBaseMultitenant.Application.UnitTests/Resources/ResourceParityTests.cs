@@ -50,6 +50,12 @@ public sealed class ResourceParityTests
         AssertSameKeysAndPlaceholders(WorkTexts.ResourceManager);
 
     [Fact]
+    public void Capability_texts_have_the_same_keys_and_placeholders()
+    {
+        AssertSameKeysAndPlaceholders(CapabilityTexts.ResourceManager);
+    }
+
+    [Fact]
     public void Installed_module_texts_have_the_same_keys_and_placeholders()
     {
         var assembly = typeof(ErrorTexts).Assembly;

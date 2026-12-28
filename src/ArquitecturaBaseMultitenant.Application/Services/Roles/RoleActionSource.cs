@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Companies;
@@ -75,7 +76,9 @@ internal sealed class RoleActionSource(
             Requirement = AssistantActionRequirement.Organization(Permissions.Roles.Manage),
             SaveRoute = "POST api/roles",
             Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.RoleEditor,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.roles.new",
             Fields =
             [
                 NameInput,
@@ -93,7 +96,9 @@ internal sealed class RoleActionSource(
             Requirement = AssistantActionRequirement.Organization(Permissions.Roles.Manage),
             SaveRoute = "PUT api/roles/{id}",
             Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.RoleEditor,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.roles.detail",
             Target = RoleTarget,
             Fields = [NameInput, DescriptionInput, new() { Name = PermissionsField, Type = AssistantActionFieldType.Choices }],
         },
@@ -105,7 +110,9 @@ internal sealed class RoleActionSource(
             Requirement = AssistantActionRequirement.Organization(Permissions.Roles.Manage),
             SaveRoute = "DELETE api/roles/{id}",
             Confirmation = AssistantActionConfirmation.RemoveConfirmation,
-            Screen = AssistantActionScreen.Roles,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.roles",
             Target = RoleTarget,
         },
     ];

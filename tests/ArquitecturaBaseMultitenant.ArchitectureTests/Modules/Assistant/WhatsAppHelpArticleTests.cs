@@ -35,7 +35,10 @@ public sealed class WhatsAppHelpArticleTests
     [Fact]
     public void Every_WhatsApp_screen_area_has_bilingual_help()
     {
-        var routes = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs", "contracts", "frontend-routes.json")))!;
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs", "contracts", "frontend-routes.json")));
+        var routes = document.RootElement.EnumerateArray()
+            .Select(element => element.ValueKind == JsonValueKind.Object ? element.GetProperty("path").GetString()! : element.GetString()!)
+            .ToArray();
         var areas = routes.Where(route => route.StartsWith("/org/whatsapp/", StringComparison.Ordinal) || route.StartsWith("/plataforma/whatsapp", StringComparison.Ordinal)
             || route == "/mensajes" || route.StartsWith("/mensajes/", StringComparison.Ordinal)).Select(Area).Distinct(StringComparer.Ordinal).ToArray();
         Assert.NotEmpty(areas);

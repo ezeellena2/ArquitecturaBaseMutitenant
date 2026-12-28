@@ -983,4 +983,68 @@
   <data name="Job.whatsapp.message-retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
   <data name="Job.whatsapp.message-retention.Unit" xml:space="preserve"><value>mensajes</value></data>
   <data name="Job.whatsapp.message-retention.UnitOne" xml:space="preserve"><value>mensaje</value></data>
+  <data name="Screen.personal.whatsapp.messages.Name" xml:space="preserve"><value>Mensajes</value></data>
+  <data name="Screen.personal.whatsapp.messages.Ask.1" xml:space="preserve"><value>¿Cómo vinculo mi WhatsApp con mi cuenta?</value></data>
+  <data name="Screen.personal.whatsapp.messages.Ask.2" xml:space="preserve"><value>¿Qué organizaciones pueden escribirme por acá?</value></data>
+  <data name="Screen.personal.whatsapp.messages.detail.Name" xml:space="preserve"><value>Conversación</value></data>
+  <data name="Screen.personal.whatsapp.messages.detail.Ask.1" xml:space="preserve"><value>¿Cómo funcionan los mensajes con esta organización?</value></data>
+  <data name="Screen.business.whatsapp.chats.Name" xml:space="preserve"><value>Chats de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.chats.Ask.1" xml:space="preserve"><value>¿Cuántos chats hay esperando respuesta?</value></data>
+  <data name="Screen.business.whatsapp.chats.Ask.2" xml:space="preserve"><value>¿Cómo tomo o transfiero una conversación?</value></data>
+  <data name="Screen.business.whatsapp.chats.detail.Name" xml:space="preserve"><value>Chat de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.chats.detail.Ask.1" xml:space="preserve"><value>¿Cómo funciona la ventana de 24 horas de WhatsApp?</value></data>
+  <data name="Screen.business.whatsapp.chats.detail.Ask.2" xml:space="preserve"><value>¿Cómo le envío un formulario en este chat?</value></data>
+  <data name="Screen.business.whatsapp.contacts.Name" xml:space="preserve"><value>Contactos de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.contacts.Ask.1" xml:space="preserve"><value>¿Cómo importo contactos con su consentimiento?</value></data>
+  <data name="Screen.business.whatsapp.contacts.Ask.2" xml:space="preserve"><value>¿Cuándo puedo enviarle una difusión a un contacto?</value></data>
+  <data name="Screen.business.whatsapp.contacts.detail.Name" xml:space="preserve"><value>Contacto de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.contacts.detail.Ask.1" xml:space="preserve"><value>¿Cómo registro o quito el consentimiento de este contacto?</value></data>
+  <data name="Screen.business.whatsapp.broadcasts.Name" xml:space="preserve"><value>Difusiones</value></data>
+  <data name="Screen.business.whatsapp.broadcasts.Ask.1" xml:space="preserve"><value>¿Cómo se envía una difusión por WhatsApp?</value></data>
+  <data name="Screen.business.whatsapp.broadcasts.Ask.2" xml:space="preserve"><value>¿Por qué algunos contactos quedan afuera de una difusión?</value></data>
+  <data name="Screen.business.whatsapp.broadcasts.new.Name" xml:space="preserve"><value>Nueva difusión</value></data>
+  <data name="Screen.business.whatsapp.broadcasts.new.Ask.1" xml:space="preserve"><value>¿Qué plantillas se pueden usar para una difusión?</value></data>
+  <data name="Screen.business.whatsapp.broadcasts.detail.Name" xml:space="preserve"><value>Difusión</value></data>
+  <data name="Screen.business.whatsapp.broadcasts.detail.Ask.1" xml:space="preserve"><value>¿Cómo interpreto los estados de entrega de la difusión?</value></data>
+  <data name="Screen.business.whatsapp.assistant.Name" xml:space="preserve"><value>Asistente de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.assistant.Ask.1" xml:space="preserve"><value>¿Cómo configuro cuándo el asistente pasa el chat a una persona?</value></data>
+  <data name="Screen.business.whatsapp.assistants.Name" xml:space="preserve"><value>Asistentes de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.assistants.Ask.1" xml:space="preserve"><value>¿Cómo creo un asistente para atender clientes por WhatsApp?</value></data>
+  <data name="Screen.business.whatsapp.assistants.Ask.2" xml:space="preserve"><value>¿Cómo pruebo un asistente antes de activarlo?</value></data>
+  <data name="Screen.business.whatsapp.assistants.detail.Name" xml:space="preserve"><value>Asistente de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.assistants.detail.Ask.1" xml:space="preserve"><value>¿Qué fuentes de conocimiento puede usar este asistente?</value></data>
+  <data name="Screen.business.whatsapp.assistants.detail.Ask.2" xml:space="preserve"><value>¿Cómo elijo qué formularios puede ofrecer?</value></data>
+  <data name="Screen.business.whatsapp.unanswered.Name" xml:space="preserve"><value>Preguntas sin responder</value></data>
+  <data name="Screen.business.whatsapp.unanswered.Ask.1" xml:space="preserve"><value>¿Cómo resuelvo una pregunta que el asistente no supo contestar?</value></data>
+  <data name="Screen.business.whatsapp.bot.Name" xml:space="preserve"><value>Bot de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.bot.Ask.1" xml:space="preserve"><value>¿Cómo armo el menú de opciones del bot?</value></data>
+  <data name="Screen.business.whatsapp.teams.Name" xml:space="preserve"><value>Equipos de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.teams.Ask.1" xml:space="preserve"><value>¿Cómo asigno miembros a un equipo de atención?</value></data>
+  <data name="Screen.business.whatsapp.numbers.Name" xml:space="preserve"><value>Números de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.numbers.Ask.1" xml:space="preserve"><value>¿Cómo conecto un número de WhatsApp Business?</value></data>
+  <data name="Screen.business.whatsapp.templates.Name" xml:space="preserve"><value>Plantillas de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.templates.Ask.1" xml:space="preserve"><value>¿Cómo sincronizo las plantillas aprobadas por Meta?</value></data>
+  <data name="Screen.business.whatsapp.settings.Name" xml:space="preserve"><value>Configuración de WhatsApp</value></data>
+  <data name="Screen.business.whatsapp.settings.Ask.1" xml:space="preserve"><value>¿Qué plazos y retenciones se configuran para WhatsApp?</value></data>
+  <data name="Screen.business.whatsapp.load-phones.Name" xml:space="preserve"><value>Cargar teléfonos</value></data>
+  <data name="Screen.business.whatsapp.load-phones.Ask.1" xml:space="preserve"><value>¿Cómo cargo teléfonos para invitar personas por WhatsApp?</value></data>
+  <data name="Screen.platform.whatsapp.consultations.Name" xml:space="preserve"><value>Consultas por WhatsApp</value></data>
+  <data name="Screen.platform.whatsapp.consultations.Ask.1" xml:space="preserve"><value>¿Cómo se atienden las consultas que llegan a Plataforma?</value></data>
+  <data name="Screen.platform.whatsapp.consultations.detail.Name" xml:space="preserve"><value>Consulta por WhatsApp</value></data>
+  <data name="Screen.platform.whatsapp.consultations.detail.Ask.1" xml:space="preserve"><value>¿Cómo transfiero o cierro esta consulta?</value></data>
+  <data name="Screen.platform.whatsapp.bot.Name" xml:space="preserve"><value>Bot de Plataforma</value></data>
+  <data name="Screen.platform.whatsapp.bot.Ask.1" xml:space="preserve"><value>¿Cómo edito el mensaje de bienvenida y las opciones del bot?</value></data>
+  <data name="Screen.platform.whatsapp.teams.Name" xml:space="preserve"><value>Equipos de Plataforma</value></data>
+  <data name="Screen.platform.whatsapp.teams.Ask.1" xml:space="preserve"><value>¿Cómo asigno operadores a los equipos de atención?</value></data>
+  <data name="Screen.platform.whatsapp.number.Name" xml:space="preserve"><value>Número de Plataforma</value></data>
+  <data name="Screen.platform.whatsapp.number.Ask.1" xml:space="preserve"><value>¿Cómo verifico el estado del número conectado?</value></data>
+  <data name="Screen.platform.whatsapp.templates.Name" xml:space="preserve"><value>Plantillas de Plataforma</value></data>
+  <data name="Screen.platform.whatsapp.templates.Ask.1" xml:space="preserve"><value>¿Cómo sincronizo las plantillas de Plataforma con Meta?</value></data>
+  <data name="Report.whatsapp_chats@1.Example" xml:space="preserve"><value>Contame los chats de WhatsApp por equipo y estado</value></data>
+  <data name="Action.whatsappattention.edit@1.Example" xml:space="preserve"><value>Dejá que el asistente atienda primero los chats de Clientes</value></data>
+  <data name="Action.unansweredtopics.dismiss@1.Example" xml:space="preserve"><value>Descartá la pregunta sin responder sobre horarios</value></data>
+  <data name="Action.assistant.agent.edit@2.Example" xml:space="preserve"><value>Actualizá la presentación del asistente de WhatsApp</value></data>
+  <data name="Action.assistants.create@1.Example" xml:space="preserve"><value>Creá un asistente de WhatsApp llamado Posventa</value></data>
+  <data name="Action.assistants.remove@1.Example" xml:space="preserve"><value>Da de baja el asistente de WhatsApp Posventa</value></data>
+  <data name="Action.whatsappteams.assistant.edit@1.Example" xml:space="preserve"><value>Asigná el asistente Posventa al equipo Soporte</value></data>
 </root>

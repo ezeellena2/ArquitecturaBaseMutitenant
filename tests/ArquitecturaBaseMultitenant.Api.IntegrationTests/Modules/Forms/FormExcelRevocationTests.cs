@@ -99,6 +99,7 @@ public sealed class FormExcelRevocationTests(ApiFactory factory, ITestOutputHelp
         using var problem = JsonDocument.Parse(body);
         Assert.Equal(AccessErrors.WrongCode, problem.RootElement.GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("traceId").GetString()));
+        if (records) Assert.True(writer.LastRecordStreamDisposed, "El stream temporal de respuestas debe cerrarse si se revoca el permiso.");
     }
 
     private static bool ContainsMarker(byte[] bytes)
@@ -112,11 +113,17 @@ public sealed class FormExcelRevocationTests(ApiFactory factory, ITestOutputHelp
         : IFormRecordSpreadsheet, IFormCatalogSpreadsheet
     {
         public bool Pause { get; set; }
+        public bool LastRecordStreamDisposed { get; private set; }
         public TaskCompletionSource FirstRow { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<byte[]> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
-            CancellationToken ct) => records.WriteAsync(layout, HoldAsync(rows, ct), ct);
+        public async Task<Stream> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
+            CancellationToken ct)
+        {
+            var stream = await records.WriteAsync(layout, HoldAsync(rows, ct), ct);
+            LastRecordStreamDisposed = false;
+            return new TrackedStream(stream, () => LastRecordStreamDisposed = true);
+        }
 
         public Task<byte[]> WriteAsync(FormCatalogSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> rows,
             CancellationToken ct) => catalogs.WriteAsync(layout, HoldAsync(rows, ct), ct);
@@ -129,8 +136,41 @@ public sealed class FormExcelRevocationTests(ApiFactory factory, ITestOutputHelp
             await foreach (var row in rows.WithCancellation(ct))
             {
                 yield return row;
-                // El escritor ya cargó la fila en la hoja y todavía no llamó a SaveAs.
+                // El escritor ya cargó la fila en la hoja y todavía no cerró el paquete.
                 if (Pause && FirstRow.TrySetResult()) await Resume.Task.WaitAsync(ct);
+            }
+        }
+
+        private sealed class TrackedStream(Stream inner, Action onDisposed) : Stream
+        {
+            public override bool CanRead => inner.CanRead;
+            public override bool CanSeek => inner.CanSeek;
+            public override bool CanWrite => inner.CanWrite;
+            public override long Length => inner.Length;
+            public override long Position { get => inner.Position; set => inner.Position = value; }
+            public override void Flush() => inner.Flush();
+            public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                inner.ReadAsync(buffer, cancellationToken);
+            public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+            public override void SetLength(long value) => inner.SetLength(value);
+            public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    inner.Dispose();
+                    onDisposed();
+                }
+                base.Dispose(disposing);
+            }
+
+            public override async ValueTask DisposeAsync()
+            {
+                await inner.DisposeAsync();
+                onDisposed();
+                await base.DisposeAsync();
             }
         }
     }

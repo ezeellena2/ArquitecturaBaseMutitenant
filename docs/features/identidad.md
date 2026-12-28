@@ -1,6 +1,6 @@
 # Identidad e ingreso
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-27
 
 Una persona tiene una sola cuenta global, sin contraseña: entra con un código por correo o por WhatsApp, o con Google. Con ella usa dos accesos que no se mezclan, como persona (`consumer`, su espacio Personal) y como empresa (`business`, cada organización), más `platform` para los operadores. Esta ficha cuenta el ingreso, el registro, la cuenta, las invitaciones, la recuperación y la baja. Cómo se usa: [manual de Identidad](../manual/identidad/index.mdx). El modelo de accesos está en [multitenancy.md §2–§3](../architecture/multitenancy.md#2-quiénes-entran).
 

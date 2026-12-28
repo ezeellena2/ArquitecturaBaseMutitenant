@@ -21,6 +21,9 @@ public sealed class ReportQueryValidatorTests
         Version = 1,
         Access = Access.Business,
         Permissions = ["sales.read"],
+        Exposure = CapabilityExposure.Organization,
+        Routes = [],
+        Screen = "business.home",
         CompanyDimension = "company",
         Dimensions =
         [

@@ -1,14 +1,17 @@
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 
 /// <summary>
-/// Escribe el Excel de las respuestas de un formulario (.xlsx con ClosedXML; E15, B8). Solo traslada celdas: qué columnas van, en
-/// qué idioma y con qué formato lo decide el caso de uso. Un texto que empieza con <c>=</c>, <c>+</c>, <c>-</c> o <c>@</c> queda
-/// literal. Application no referencia ClosedXML.
+/// Escribe el Excel de las respuestas de un formulario por partes en un archivo temporal (.xlsx; E15, B8, KAN-839). Solo traslada
+/// celdas: qué columnas van, en qué idioma y con qué formato lo decide el caso de uso. Un texto que empieza con <c>=</c>,
+/// <c>+</c>, <c>-</c> o <c>@</c> queda literal. Application no referencia ClosedXML ni OpenXML.
 /// </summary>
 public interface IFormRecordSpreadsheet
 {
-    /// <summary>Una planilla de una hoja: los encabezados y las filas que van llegando, cada celda con su tipo de Excel.</summary>
-    Task<byte[]> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows, CancellationToken ct);
+    /// <summary>
+    /// Una planilla de una hoja escrita por partes: los encabezados y las filas que van llegando, cada celda con su tipo de Excel.
+    /// Devuelve un stream posicionado al comienzo; quien lo recibe debe cerrarlo.
+    /// </summary>
+    Task<Stream> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows, CancellationToken ct);
 }
 
 /// <summary>El nombre de la hoja y sus encabezados, en el idioma del pedido.</summary>

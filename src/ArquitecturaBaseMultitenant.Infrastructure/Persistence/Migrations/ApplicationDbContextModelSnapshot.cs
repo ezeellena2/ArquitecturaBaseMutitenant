@@ -765,6 +765,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AudioRequestId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ContextJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid");
 
@@ -792,6 +795,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("SubjectLabelsJson")
                         .HasColumnType("jsonb");
+
+                    b.PrimitiveCollection<Guid[]>("SubjectMemberIds")
+                        .HasColumnType("uuid[]");
 
                     b.PrimitiveCollection<Guid[]>("SubjectUserIds")
                         .IsRequired()
@@ -1884,6 +1890,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ContextJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid");
 
@@ -1911,6 +1920,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("SubjectLabelsJson")
                         .HasColumnType("jsonb");
+
+                    b.PrimitiveCollection<Guid[]>("SubjectMemberIds")
+                        .HasColumnType("uuid[]");
 
                     b.PrimitiveCollection<Guid[]>("SubjectUserIds")
                         .IsRequired()

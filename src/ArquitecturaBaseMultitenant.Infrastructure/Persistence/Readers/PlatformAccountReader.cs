@@ -132,6 +132,7 @@ internal sealed class PlatformAccountReader(ApplicationDbContext context) : IPla
                                                           : user.Status == UserStatus.Suspended ? PlatformAccountState.Suspended
                                                           : user.Status == UserStatus.PendingDeletion ? PlatformAccountState.PendingDeletion
                                                           : PlatformAccountState.Deleted,
+                                                      DeletionLeaseId = user.DeletionLeaseId,
                                                       // Lo que muestran las columnas que ordenan (264): el teléfono principal o el correo, el último ingreso
                                                       // (una invitación dice «Nunca») y la entrega de la invitación.
                                                       Contact = (user.Status == UserStatus.Deleted ? null : context.LoginMethods
@@ -195,7 +196,8 @@ internal sealed class PlatformAccountReader(ApplicationDbContext context) : IPla
                 ? InvitationDeliveryProjection.FromOutbox(InvitationDeliveryProjection.MessageStatus(account.InvitationOutboxMessageId,
                     context.OutboxMessages.Where(outbox => outbox.Id == account.InvitationOutboxMessageId)
                         .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()))
-                : null);
+                : null,
+            account.State == PlatformAccountState.Deleted || account.DeletionLeaseId != null);
 
     private sealed class AccountProjection
     {
@@ -209,5 +211,6 @@ internal sealed class PlatformAccountReader(ApplicationDbContext context) : IPla
         public string? Contact { get; init; }
         public DateTime? LastSignInAtUtc { get; init; }
         public InvitationDeliveryStatus? InvitationDelivery { get; init; }
+        public Guid? DeletionLeaseId { get; init; }
     }
 }

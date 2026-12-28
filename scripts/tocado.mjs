@@ -25,7 +25,12 @@ import { MEDICION, armarPartes } from './tocado/partes.mjs';
 import { paraLaPc, paraSubir, seleccionar } from './tocado/seleccion.mjs';
 
 const SOLUCION = 'ArquitecturaBaseMultitenant.slnx';
-const CONTRATOS = ['docs/contracts/openapi.json', 'docs/contracts/assistant-actions.json'];
+const CONTRATOS = [
+  'docs/contracts/openapi.json',
+  'docs/contracts/assistant-actions.json',
+  'docs/contracts/assistant-screens.json',
+  'docs/contracts/assistant-capabilities.json',
+];
 const proyecto = (nombre) => `tests/ArquitecturaBaseMultitenant.${nombre}/ArquitecturaBaseMultitenant.${nombre}.csproj`;
 // La arquitectura y la integración corren a la vez: entre las dos no piden más hilos que los que hay. Con más, vencen
 // esperas de pruebas sanas.

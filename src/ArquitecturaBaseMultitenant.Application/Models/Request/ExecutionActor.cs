@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
@@ -10,4 +11,7 @@ public sealed record ExecutionActor(Guid OwnerUserId, Access Access, Guid? Tenan
     public TenantKind? TenantKind { get; init; }
 
     public DateTime? SessionStartedAtUtc { get; init; }
+
+    /// <summary>El canal desde el que se originó la ejecución, para filtrar y autorizar capacidades en cada alcance hijo.</summary>
+    public CapabilityChannel Channel { get; init; } = CapabilityChannel.Assistant;
 }

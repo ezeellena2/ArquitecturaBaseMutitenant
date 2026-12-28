@@ -106,10 +106,10 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         var query = access == Access.Platform
             ? context.Set<PlatformAssistantMessage>().AsNoTracking()
                 .Where(value => value.ConversationId == conversationId && context.Set<PlatformAssistantConversation>().Any(conversation => conversation.Id == value.ConversationId && conversation.OwnerUserId == ownerUserId))
-                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson, AudioRequestId = (Guid?)null })
+                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson, value.ContextJson, AudioRequestId = (Guid?)null })
             : context.Set<AssistantMessage>().AsNoTracking().Where(value => value.TenantId == tenantId && value.ConversationId == conversationId
                 && context.Set<AssistantConversation>().Any(conversation => conversation.TenantId == value.TenantId && conversation.Id == value.ConversationId && conversation.OwnerUserId == ownerUserId && conversation.Access == access))
-                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson, value.AudioRequestId });
+                .Select(value => new { value.Id, value.Role, value.Status, value.Text, value.CreatedAtUtc, value.Version, value.PositiveFeedback, value.LinksJson, value.ContextJson, value.AudioRequestId });
         var page = await AssistantCursorPagination.ToCursorResultAsync(query, request.Limit ?? 50, request.Cursor,
             $"messages:{tenantId:N}:{ownerUserId:N}:{access}:{conversationId:N}", true,
             value => value.CreatedAtUtc, value => value.Id, ct);
@@ -130,14 +130,32 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
             ? await AssistantMessageAudioQuery.ListAsync(context, tenantId, ownerUserId, conversationId,
                 [.. page.Items.Where(row => row.AudioRequestId.HasValue).Select(row => row.AudioRequestId!.Value).Distinct()], ct)
             : new Dictionary<Guid, AssistantMessageAudioResponse>();
-        return new CursorResult<AssistantMessageResponse>([.. page.Items.Select(value => new AssistantMessageResponse(value.Id,
-            Enum.Parse<AssistantMessageRole>(value.Role), value.Text ?? "", Enum.Parse<AssistantMessageStatus>(value.Status.ToString()), value.CreatedAtUtc, value.Version,
-            attachments.GetValueOrDefault(value.Id) ?? [], value.LinksJson is null ? [] : JsonSerializer.Deserialize<AssistantLinkResponse[]>(value.LinksJson)!,
-            value.PositiveFeedback == null ? null : value.PositiveFeedback.Value ? AssistantRating.Up : AssistantRating.Down, proposalOf.GetValueOrDefault(value.Id), reportOf.GetValueOrDefault(value.Id))
-            {
-                Audio = value.AudioRequestId is { } audioId ? audioOf.GetValueOrDefault(audioId) : null,
-            })],
+        return new CursorResult<AssistantMessageResponse>([.. page.Items.Select(value =>
+            MapMessage(value.Id, value.Role, value.Status.ToString(), value.Text, value.CreatedAtUtc, value.Version,
+                value.PositiveFeedback, value.LinksJson, value.ContextJson, value.AudioRequestId,
+                attachments, proposalOf, reportOf, audioOf))],
             page.NextCursor, page.HasMore);
+    }
+
+    private static AssistantMessageResponse MapMessage(Guid id, string roleText, string statusText, string? text,
+        DateTime createdAtUtc, uint version, bool? positiveFeedback, string? linksJson, string? contextJson, Guid? audioRequestId,
+        Dictionary<Guid, AssistantAttachmentSummaryResponse[]> attachments,
+        IReadOnlyDictionary<Guid, AssistantMessageProposalResponse> proposalOf,
+        IReadOnlyDictionary<Guid, AssistantMessageReportResponse> reportOf,
+        IReadOnlyDictionary<Guid, AssistantMessageAudioResponse> audioOf)
+    {
+        var role = Enum.Parse<AssistantMessageRole>(roleText);
+        var replyContext = role == AssistantMessageRole.Assistant ? AssistantMessageContextStorage.TryReadReply(contextJson) : null;
+        return new AssistantMessageResponse(id, role, text ?? "", Enum.Parse<AssistantMessageStatus>(statusText), createdAtUtc, version,
+            attachments.GetValueOrDefault(id) ?? [], linksJson is null ? [] : JsonSerializer.Deserialize<AssistantLinkResponse[]>(linksJson)!,
+            positiveFeedback == null ? null : positiveFeedback.Value ? AssistantRating.Up : AssistantRating.Down,
+            proposalOf.GetValueOrDefault(id), reportOf.GetValueOrDefault(id))
+        {
+            Audio = audioRequestId is { } audioId ? audioOf.GetValueOrDefault(audioId) : null,
+            Context = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadUser(contextJson) : null,
+            StoredSources = replyContext?.Sources,
+            Choices = replyContext?.Choices is { Count: > 0 } choices ? choices : null,
+        };
     }
 
     public Task<bool> ExistsAttachmentAsync(Guid ownerUserId, Access access, Guid conversationId, Guid attachmentId, CancellationToken ct)
@@ -168,32 +186,58 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         return rows.SelectMany(list => list).Where(id => id != Guid.Empty).Distinct().Order().ToArray();
     }
 
-    public async Task<IReadOnlyDictionary<Guid, Guid[]>> ListPageSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
+    public async Task<AssistantConversationSubjectsRow> ListConversationAllSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct)
     {
         Validate(ownerUserId, access);
-        if (conversationIds.Count == 0) return new Dictionary<Guid, Guid[]>();
+        if (access == Access.Platform)
+            return new(await ListConversationSubjectsAsync(ownerUserId, access, conversationId, ct), []);
+
+        var rows = await context.Set<AssistantMessage>().AsNoTracking()
+            .Where(m => m.TenantId == tenant.RequiredTenantId && m.ConversationId == conversationId
+                && (m.SubjectUserIds.Length > 0 || (m.SubjectMemberIds != null && m.SubjectMemberIds.Length > 0))
+                && context.Set<AssistantConversation>().Any(c => c.TenantId == m.TenantId && c.Id == m.ConversationId && c.OwnerUserId == ownerUserId && c.Access == access))
+            .Select(m => new { m.SubjectUserIds, m.SubjectMemberIds })
+            .ToArrayAsync(ct);
+        return new(
+            rows.SelectMany(row => row.SubjectUserIds).Where(id => id != Guid.Empty).Distinct().Order().ToArray(),
+            rows.SelectMany(row => row.SubjectMemberIds ?? []).Where(id => id != Guid.Empty).Distinct().Order().ToArray());
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, Guid[]>> ListPageSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
+    {
+        var all = await ListPageAllSubjectsAsync(ownerUserId, access, conversationIds, ct);
+        return all.Where(pair => pair.Value.UserIds.Length > 0).ToDictionary(pair => pair.Key, pair => pair.Value.UserIds);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, AssistantConversationSubjectsRow>> ListPageAllSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
+    {
+        Validate(ownerUserId, access);
+        if (conversationIds.Count == 0) return new Dictionary<Guid, AssistantConversationSubjectsRow>();
         var rows = access == Access.Platform
             ? await context.Set<PlatformAssistantMessage>().AsNoTracking()
                 .Where(m => conversationIds.Contains(m.ConversationId) && m.SubjectUserIds.Length > 0
                     && context.Set<PlatformAssistantConversation>().Any(c => c.Id == m.ConversationId && c.OwnerUserId == ownerUserId))
-                .Select(m => new { m.ConversationId, m.SubjectUserIds })
+                .Select(m => new { m.ConversationId, m.SubjectUserIds, SubjectMemberIds = (Guid[]?)null })
                 .ToArrayAsync(ct)
             : await context.Set<AssistantMessage>().AsNoTracking()
-                .Where(m => m.TenantId == tenant.RequiredTenantId && conversationIds.Contains(m.ConversationId) && m.SubjectUserIds.Length > 0
+                .Where(m => m.TenantId == tenant.RequiredTenantId && conversationIds.Contains(m.ConversationId)
+                    && (m.SubjectUserIds.Length > 0 || (m.SubjectMemberIds != null && m.SubjectMemberIds.Length > 0))
                     && context.Set<AssistantConversation>().Any(c => c.TenantId == m.TenantId && c.Id == m.ConversationId && c.OwnerUserId == ownerUserId && c.Access == access))
-                .Select(m => new { m.ConversationId, m.SubjectUserIds })
+                .Select(m => new { m.ConversationId, m.SubjectUserIds, m.SubjectMemberIds })
                 .ToArrayAsync(ct);
         return rows.GroupBy(row => row.ConversationId).ToDictionary(
             group => group.Key,
-            group => group.SelectMany(row => row.SubjectUserIds).Where(id => id != Guid.Empty).Distinct().Order().ToArray());
+            group => new AssistantConversationSubjectsRow(
+                group.SelectMany(row => row.SubjectUserIds).Where(id => id != Guid.Empty).Distinct().Order().ToArray(),
+                group.SelectMany(row => row.SubjectMemberIds ?? []).Where(id => id != Guid.Empty).Distinct().Order().ToArray()));
     }
 
-    public async Task<IReadOnlyList<string>> ListDeletedSubjectLabelsAsync(Guid ownerUserId, Access access, Guid conversationId,
-        IReadOnlyCollection<Guid> deletedSubjectIds, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> ListSubjectLabelsAsync(Guid ownerUserId, Access access, Guid conversationId,
+        IReadOnlyCollection<Guid> subjectIds, CancellationToken ct)
     {
         Validate(ownerUserId, access);
-        if (deletedSubjectIds.Count == 0) return [];
-        var deleted = deletedSubjectIds.ToHashSet();
+        if (subjectIds.Count == 0) return [];
+        var wanted = subjectIds.ToHashSet();
         var payloads = access == Access.Platform
             ? await context.Set<PlatformAssistantMessage>().AsNoTracking()
                 .Where(m => m.ConversationId == conversationId && m.SubjectLabelsJson != null
@@ -208,9 +252,9 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         var collected = new HashSet<string>(StringComparer.Ordinal);
         foreach (var json in payloads)
         {
-            foreach (var (userId, labels) in Domain.Assistant.AssistantMessageBase.ParseSubjectLabels(json))
+            foreach (var (subjectId, labels) in Domain.Assistant.AssistantMessageBase.ParseSubjectLabels(json))
             {
-                if (!deleted.Contains(userId)) continue;
+                if (!wanted.Contains(subjectId)) continue;
                 foreach (var label in labels) collected.Add(label);
             }
         }

@@ -161,6 +161,7 @@ internal sealed class McpActionInvoker(IEnumerable<IMcpActionWriter> writers, IC
     private static async Task<Error?> AuthorizeAsync(ICapabilityCaller caller, AssistantActionDefinition action, Guid? companyId,
         CancellationToken ct)
     {
+        if (!action.Exposure.Allows(caller.Channel, Access.Business)) return CapabilityErrors.NotAvailable;
         var requirement = action.Requirement;
         if (requirement.Permission is not { } permission || !await McpCapabilityCatalog.AlsoRequiredModulesOnAsync(caller, action, ct))
             return CapabilityErrors.NotAvailable;

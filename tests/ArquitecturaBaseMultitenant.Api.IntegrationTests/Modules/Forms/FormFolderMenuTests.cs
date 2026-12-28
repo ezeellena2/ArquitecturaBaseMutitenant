@@ -3,16 +3,23 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
@@ -21,7 +28,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// y escrituras. También lo que lee la base: el menú, una fila por carpeta, y el panel, los primeros de cada una con sus totales exactos.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormFolderMenuTests(ApiFactory factory)
+public sealed partial class FormFolderMenuTests(ApiFactory factory)
 {
     private const string Folders = FormFolderTestData.Folders;
     private static readonly DateTime StartUtc = new(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc);
@@ -95,6 +102,43 @@ public sealed class FormFolderMenuTests(ApiFactory factory)
             NamesOf((await ReadAsync(owner, $"{Folders}/{world.ArchiveId:D}/forms?pageSize=50"))!.Value, "items"));
 
         await AssertSearchAsync(tenantId, world, people[Permissions.Forms.ApprovalsDecide]);
+    }
+
+    /// <summary>El ícono del Asistente relee la carpeta que se está mirando, que también puede ser una subcarpeta (E1a).</summary>
+    [Fact]
+    public async Task The_assistant_reads_a_subfolder_only_for_who_sees_it_in_the_panel_of_its_folder()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Subcarpetas del Asistente");
+        using var owner = client;
+        var reader = await PersonAsync(factory, tenantId, Permissions.Forms.Read);
+        var approver = await PersonAsync(factory, tenantId, Permissions.Forms.ApprovalsDecide);
+        var world = await SeedAsync(tenantId, ownerId, approver.MemberId);
+        var unused = await FormFolderTestData.InTenantAsync(factory, tenantId, db => db.Set<FormFolder>()
+            .Where(folder => folder.Name == "Sin uso").Select(folder => folder.Id).SingleAsync(Ct));
+        var (other, otherTenantId, _) = await FormsTestData.BusinessAsync(factory, "Subcarpetas ajenas");
+        using var foreignOwner = other;
+        var foreignRoot = FormFolderTestData.IdOf(await FormFolderTestData.CreateFolderAsync(foreignOwner, "Ajena"));
+        var foreignSub = FormFolderTestData.IdOf(await FormFolderTestData.CreateFolderAsync(foreignOwner, "Ajena adentro", foreignRoot));
+        Assert.NotEqual(tenantId, otherTenantId);
+
+        var sub = await MenuAsync(reader.UserId, world.SubId);
+        Assert.True(sub.IsSuccess, sub.IsFailure ? sub.Error.Code : "");
+        var shown = Projection(sub.Value);
+        Assert.Equal((world.SubId, "Clientes"), (shown.GetProperty("id").GetGuid(), shown.GetProperty("name").GetString()));
+        Assert.Equal(JsonValueKind.Null, shown.GetProperty("catalogCount").ValueKind);
+        Assert.Equal(2, shown.GetProperty("totalFormCount").GetInt32());
+        Assert.Equal(["Pedido", "Visita"], NamesOf(shown.GetProperty("forms"), "items"));
+        Assert.Empty(shown.GetProperty("subfolders").GetProperty("items").EnumerateArray());
+        // Quien administra carpetas ve también la vacía.
+        var empty = await MenuAsync(ownerId, unused);
+        Assert.True(empty.IsSuccess, empty.IsFailure ? empty.Error.Code : "");
+        Assert.Equal("Sin uso", Projection(empty.Value).GetProperty("name").GetString());
+
+        foreach (var hidden in new[] { unused, foreignSub, foreignRoot, Guid.NewGuid() })
+            Assert.Equal(FormFolderErrors.NotFoundCode, (await MenuAsync(reader.UserId, hidden)).Error.Code);
+
+        Task<Result<CapabilityData>> MenuAsync(Guid userId, Guid folderId) =>
+            AssistantReadAsync(tenantId, userId, "org_form_folder_menu", new { folderId });
     }
 
     [Fact]
@@ -378,6 +422,28 @@ public sealed class FormFolderMenuTests(ApiFactory factory)
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+    }
+
+    /// <summary>Una lectura del catálogo del Asistente en nombre de esa persona, como la ejecuta un turno.</summary>
+    private async Task<Result<CapabilityData>> AssistantReadAsync(Guid tenantId, Guid userId, string key, object arguments)
+    {
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<ICurrentUser>(new Actor(userId)))));
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var source = scope.ServiceProvider.GetServices<IReadCapabilitySource>()
+            .Single(row => row.Capabilities.Any(capability => capability.Key == key));
+        return await source.ExecuteAsync(source.Capabilities.Single(capability => capability.Key == key),
+            new CapabilityArguments(JsonSerializer.SerializeToElement(arguments)), Ct);
+    }
+
+    private static JsonElement Projection(CapabilityData data) =>
+        JsonSerializer.SerializeToElement(data.AssistantProjection!.Data, JsonSerializerOptions.Web);
+
+    private sealed class Actor(Guid id) : ICurrentUser
+    {
+        public Guid? UserId => id;
+        public Access? Access => Domain.Users.Access.Business;
     }
 
     /// <summary>El cuerpo de una lectura, o null si responde 403. Cualquier otro estado rompe con lo que dijo la Api.</summary>

@@ -56,6 +56,20 @@ ayuda | Assistant | sí | assistant.business, assistant.platform
 ayuda | Forms | sí | forms.library, forms.folders, forms.documents
 ayuda | Integrations | pendiente | Preguntar «¿cómo conecto un programa?» y recibir los pasos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, B1
 
+# icono: preguntarle a la IA desde la pantalla que está abierta, sin explicarle cuál es.
+icono | comun | sí | NotificationScreenSource
+icono | cuenta | sí | ProfileScreenSource
+icono | organizacion | sí | OrganizationSettingsScreenSource
+icono | usuarios | sí | OrganizationUserScreenSource, RoleScreenSource
+icono | empresas | sí | CompanyScreenSource
+icono | pagina-publica | sí | PublicSiteScreenSource
+icono | personal | sí | cuenta/ProfileScreenSource
+icono | plataforma | sí | PlatformScreenSource, OrganizationAuditScreenSource
+icono | WhatsApp | sí | WhatsAppScreenSource
+icono | Assistant | sí | AssistantScreenSource
+icono | Forms | sí | FormScreenSource
+icono | Integrations | sí | IntegrationsScreenSource
+
 # whatsapp: que llegue o se conteste en el teléfono.
 whatsapp | comun | sí | EmailLoginCodeChannel, EmailInvitationChannel, EmailAccountNoticeChannel, DisabledConversationAgent, DisabledStructuredFormSource
 whatsapp | cuenta | sí | LoginCodeDeliveryIssuer, AccountNoticeIssuer, AccountRecoveryNotifier

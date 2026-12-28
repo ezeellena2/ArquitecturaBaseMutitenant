@@ -461,6 +461,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── AssistantBrowser/  controles privados del recorrido real aislado
 │   │   │   ├── AssistantTurns/
 │   │   │   ├── Auditing/
+│   │   │   ├── Capabilities/  fuente de prueba de un área inventada para IA-04 (lectura, pantalla y textos sin tocar el motor)
 │   │   │   ├── Carga/
 │   │   │   ├── Features/
 │   │   │   ├── Idempotency/
@@ -486,6 +487,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── ReferenceData/
 │   │   ├── Resources/
 │   │   ├── Services/
+│   │   │   ├── Auditing/
 │   │   │   ├── Auth/
 │   │   │   ├── Companies/
 │   │   │   ├── Features/
@@ -756,6 +758,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/` | Pruebas de integración: Tenancy. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AccessStatusCacheTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/` | Pruebas de integración: Test Features. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/Access/BusinessOnlyController.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/` | Fixture privada del recorrido del asistente en Testing aislado. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/AssistantFileBridge.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantBrowser/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/Capabilities/` | Fuente de prueba de un área inventada para verificar registro de capacidades y pantallas sin tocar el motor (IA-04). | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/Capabilities/TestAreaCapabilitySource.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/Capabilities/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/` | Pruebas de integración: tiempo. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/TimeZoneServiceTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/` | Proyecto de pruebas de unidad. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/ModuleServiceControlProbe.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/` | Pruebas de unidad: trabajos de fondo. | [docs/rules/trabajos-de-fondo.md](../rules/trabajos-de-fondo.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/DrainGateTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/AGENTS.md) |

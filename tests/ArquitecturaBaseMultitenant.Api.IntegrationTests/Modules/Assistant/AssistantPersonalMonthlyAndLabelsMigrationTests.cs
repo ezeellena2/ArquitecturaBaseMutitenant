@@ -101,10 +101,11 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
         AssistantSubjectLabel[] labels = [new(owner.UserId, "Ana Pérez")];
 
         // Las etiquetas de una conversación de organización: la RLS forzada las esconde del dueño que corre la migración.
+        // Insertamos solo las columnas de esta migración: las columnas de migraciones posteriores todavía no existen acá.
         var message = AssistantMessage.Create(conversation.Id, "Assistant", "Complete", "Revisé a Ana Pérez.", nowUtc);
         message.SetPrivacySubjects([owner.UserId]);
         message.AddSubjectLabels(labels);
-        await WriteAsync(isolated, tenantId, context => context.Add(message));
+        await InsertMessageAsync(isolated, tenantId, message);
         Assert.Equal(0L, await ScalarAsync(isolated, """SELECT count(*) FROM tenant."AssistantMessages" WHERE "SubjectLabelsJson" IS NOT NULL"""));
         await RefusedAsync();
         await ExecuteAsync(isolated, tenantId, """UPDATE tenant."AssistantMessages" SET "SubjectLabelsJson" = NULL WHERE "Id" = @id""", message.Id);
@@ -113,7 +114,8 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
         var platformMessage = PlatformAssistantMessage.Create(platformConversation.Id, "Assistant", "Complete", "Revisé a Ana Pérez.", nowUtc);
         platformMessage.SetPrivacySubjects([owner.UserId]);
         platformMessage.AddSubjectLabels(labels);
-        await WriteAsync(isolated, null, context => context.AddRange(platformConversation, platformMessage));
+        await WriteAsync(isolated, null, context => context.Add(platformConversation));
+        await InsertMessageAsync(isolated, null, platformMessage);
         await RefusedAsync();
         await ExecuteAsync(isolated, null, """UPDATE platform."PlatformAssistantMessages" SET "SubjectLabelsJson" = NULL WHERE "Id" = @id""", platformMessage.Id);
 
@@ -198,6 +200,46 @@ public sealed class AssistantPersonalMonthlyAndLabelsMigrationTests
         await using var command = new NpgsqlCommand(sql, connection);
         if (id is { } row) command.Parameters.AddWithValue("id", row);
         return await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task InsertMessageAsync(ApiFactory isolated, Guid? tenantId, AssistantMessageBase message)
+    {
+        await using var connection = new NpgsqlConnection(isolated.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        if (tenantId is { } tenant)
+        {
+            await using var enter = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, false)", connection);
+            enter.Parameters.AddWithValue("tenant", tenant.ToString());
+            await enter.ExecuteNonQueryAsync(Ct);
+        }
+
+        var sql = tenantId.HasValue
+            ? """
+              INSERT INTO tenant."AssistantMessages"
+                  ("Id", "TenantId", "ConversationId", "Role", "Status", "Text", "CreatedAtUtc",
+                   "PrivacySubjectsKnown", "SubjectUserIds", "SubjectLabelsJson")
+              VALUES (@id, @tenantId, @conversationId, @role, @status, @text, @createdAtUtc,
+                   @known, @subjects, CAST(@labels AS jsonb))
+              """
+            : """
+              INSERT INTO platform."PlatformAssistantMessages"
+                  ("Id", "ConversationId", "Role", "Status", "Text", "CreatedAtUtc",
+                   "PrivacySubjectsKnown", "SubjectUserIds", "SubjectLabelsJson")
+              VALUES (@id, @conversationId, @role, @status, @text, @createdAtUtc,
+                   @known, @subjects, CAST(@labels AS jsonb))
+              """;
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("id", message.Id);
+        if (tenantId is { } tid) command.Parameters.AddWithValue("tenantId", tid);
+        command.Parameters.AddWithValue("conversationId", message.ConversationId);
+        command.Parameters.AddWithValue("role", message.Role);
+        command.Parameters.AddWithValue("status", message.Status.ToString());
+        command.Parameters.AddWithValue("text", (object?)message.Text ?? DBNull.Value);
+        command.Parameters.AddWithValue("createdAtUtc", message.CreatedAtUtc);
+        command.Parameters.AddWithValue("known", message.PrivacySubjectsKnown);
+        command.Parameters.AddWithValue("subjects", message.SubjectUserIds);
+        command.Parameters.AddWithValue("labels", (object?)message.SubjectLabelsJson ?? DBNull.Value);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
     }
 
     private static async Task WriteAsync(ApiFactory isolated, Guid? tenantId, Action<ApplicationDbContext> stage)

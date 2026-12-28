@@ -13,11 +13,21 @@ public interface ICapabilityCaller
     /// <summary>El acceso de quien llama, o <c>null</c> si no tiene uno firmado.</summary>
     Access? Access { get; }
 
+    /// <summary>El canal desde el que llama, que <c>CapabilityInvoker</c> aplica contra el <see cref="CapabilityExposure"/>.</summary>
+    CapabilityChannel Channel { get; }
+
     /// <summary>
     /// Si quien llama puede usar una capacidad con ese acceso, todos esos permisos y ese módulo prendido; con
     /// <paramref name="companyId"/>, los permisos se miden en esa empresa.
     /// </summary>
     Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Empresas activas donde quien llama tiene todos los permisos de empresa pedidos, o <c>null</c> si los tiene a nivel de
+    /// toda la organización o la capacidad no exige permisos de empresa.
+    /// </summary>
+    Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Filtra un listado de empresa sin autorizar la ejecución de ninguna de sus capacidades.</summary>

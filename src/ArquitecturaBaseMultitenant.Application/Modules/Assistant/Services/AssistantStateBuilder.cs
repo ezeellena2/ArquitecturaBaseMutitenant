@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// Arma lo que ve una persona al abrir el Asistente: si aceptó el aviso, qué puede consultar, cuánto le queda hoy y cuándo se repone.
 /// </summary>
 internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurrentUser user,
-    AssistantStateConfigurationBuilder configuration, AssistantToolResolver tools, IAssistantFinanceReader finance, AssistantQuotaDayResolver days, AssistantSpeechModelPolicy audio, TimeProvider clock)
+    AssistantStateConfigurationBuilder configuration, AssistantToolResolver tools, IAssistantFinanceReader finance, AssistantQuotaDayResolver days, AssistantSpeechModelPolicy audio, AssistantScreenContextPolicy screenContext, TimeProvider clock)
 {
     internal async Task<Result<AssistantStateResponse>> BuildAsync(CancellationToken ct)
     {
@@ -56,6 +56,7 @@ internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurr
             AudioRecording = accepted ? recording : null,
             MonthlyLimitReached = monthlyLimitReached,
             MonthlyResetAtUtc = monthlyResetAtUtc,
+            Context = screenContext.IsWritesEnabled,
         };
     }
 

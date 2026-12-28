@@ -46,7 +46,8 @@ internal sealed class MembershipDeletionParticipant(IAccountDeletionCleanupRepos
             // La membresía de esta cuenta termina abajo; la de otro invitado a estos destinos, si quedó sin invitación pendiente.
             foreach (var invitation in revoked.Where(invitation => invitation.MemberId != member?.Id)
                 .DistinctBy(invitation => invitation.MemberId))
-                if ((await access.RemoveUnacceptedMemberIfOrphanedAsync(invitation.Id, invitation.MemberId, ct)).IsFailure)
+                if ((await access.RemoveUnacceptedMemberIfOrphanedAsync(invitation.Id, invitation.MemberId, ct,
+                    MemberRemovalReason.AccountDeleted)).IsFailure)
                     throw new InvalidOperationException("An orphaned invited member could not be removed during account deletion.");
         }
         if (member is null || member.Status == MemberStatus.Removed) return;

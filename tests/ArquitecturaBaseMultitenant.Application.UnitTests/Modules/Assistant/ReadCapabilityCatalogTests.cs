@@ -36,15 +36,16 @@ public sealed class ReadCapabilityCatalogTests
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(20, capabilities.Count(capability => capability.Access == Access.Business));
-        Assert.Equal(6, capabilities.Count(capability => capability.Access == Access.Platform));
+        Assert.Equal(23, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(8, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Equal(
-            ["help_article", "my_account", "my_interactions", "my_organizations", "org_audit", "org_companies", "org_company_members",
+            ["help_article", "my_account", "my_interactions", "my_organizations", "org_assistant_usage", "org_audit", "org_companies", "org_company", "org_company_members",
              "org_find_person", "org_form", "org_form_catalogs", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
              "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_forms", "org_invitations",
-             "org_pending", "org_role_members", "org_roles", "org_users", "platform_accounts", "platform_assistant_usage", "platform_find_organization", "platform_organizations", "platform_recoveries", "platform_security"],
+             "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "platform_account", "platform_accounts", "platform_assistant_usage",
+             "platform_find_organization", "platform_organization", "platform_organizations", "platform_recoveries", "platform_security"],
             capabilities.Select(capability => capability.Key).Order(StringComparer.Ordinal));
         Assert.All(capabilities, capability =>
         {
@@ -79,21 +80,33 @@ public sealed class ReadCapabilityCatalogTests
         string[] menu = ["forms.manage", "forms.read", "formrecords.read", "formrecords.create", "formapprovals.decide"];
         Assert.Equal(menu, capabilities.Single(capability => capability.Key == "org_form_folder_menu").AnyOfPermissions);
         Assert.Equal([.. menu, "formcatalogs.read", "formcatalogs.manage"], capabilities.Single(capability => capability.Key == "org_form_folders").AnyOfPermissions!);
-        Assert.All(capabilities.Where(capability => capability.Key is not ("org_form_folders" or "org_form_folder_menu")), capability =>
+        Assert.Equal(["companies.read", "company.members.read"], capabilities.Single(capability => capability.Key == "org_company").AnyOfPermissions!);
+        Assert.All(capabilities.Where(capability => capability.Key is not ("org_form_folders" or "org_form_folder_menu" or "org_company")), capability =>
             Assert.Null(capability.AnyOfPermissions));
     }
 
-    /// <summary>El Asistente arma todas las herramientas de un turno juntas: una sola sin su texto lo deja sin contestar nada.</summary>
+    /// <summary>Cada fuente aporta descripción, tema y ejemplo en ambos idiomas, y Assistant.resx ya no duplica lecturas.</summary>
     [Fact]
     public void Every_read_has_the_text_that_describes_it_to_the_assistant_in_both_languages()
     {
-        var keys = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities)
-            .Select(capability => "Tool." + capability.Key).ToArray();
+        var sources = Registered().Select(descriptor => Instance(descriptor.ImplementationType!)).ToArray();
 
         foreach (var culture in new[] { CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("en") })
         {
-            var texts = AssistantToolTexts.ResourceManager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)!;
-            Assert.All(keys, key => Assert.False(string.IsNullOrWhiteSpace(texts.GetString(key)), $"{key} en «{culture.Name}»"));
+            var assistantSet = AssistantToolTexts.ResourceManager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)!;
+            foreach (var source in sources)
+            {
+                foreach (var capability in source.Capabilities)
+                {
+                    Assert.False(string.IsNullOrWhiteSpace(Application.Resources.CapabilityTexts.ReadDescription(source, capability, culture)),
+                        $"Description de {capability.Key}@{capability.Version} en «{culture.Name}»");
+                    Assert.False(string.IsNullOrWhiteSpace(Application.Resources.CapabilityTexts.ReadSubject(source, capability, culture)),
+                        $"Subject de {capability.Key}@{capability.Version} en «{culture.Name}»");
+                    Assert.False(string.IsNullOrWhiteSpace(Application.Resources.CapabilityTexts.ReadExample(source, capability, culture)),
+                        $"Example de {capability.Key}@{capability.Version} en «{culture.Name}»");
+                    Assert.Null(assistantSet.GetString("Tool." + capability.Key));
+                }
+            }
         }
     }
 

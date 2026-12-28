@@ -154940,7 +154940,8 @@
                       "monthlyBudgetProgress": null,
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "monthlyZero.es": {
@@ -154977,7 +154978,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "monthlyZero.en": {
@@ -155014,7 +155016,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "monthlyBelowNear.es": {
@@ -155051,7 +155054,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "monthlyBelowNear.en": {
@@ -155088,7 +155092,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "monthlyNear.es": {
@@ -155125,7 +155130,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "monthlyNear.en": {
@@ -155162,7 +155168,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "monthlyReached.es": {
@@ -155199,7 +155206,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": true,
-                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z",
+                      "context": false
                     }
                   },
                   "monthlyReached.en": {
@@ -155236,7 +155244,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": true,
-                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z",
+                      "context": false
                     }
                   },
                   "monthlyOver.es": {
@@ -155273,7 +155282,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": true,
-                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z",
+                      "context": false
                     }
                   },
                   "monthlyOver.en": {
@@ -155310,7 +155320,8 @@
                       },
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": true,
-                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z",
+                      "context": false
                     }
                   }
                 }
@@ -159141,7 +159152,10 @@
                         "rating": null,
                         "proposal": null,
                         "report": null,
-                        "audio": null
+                        "audio": null,
+                        "context": null,
+                        "sources": [ ],
+                        "choices": [ ]
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -160399,7 +160413,8 @@
               "turnId": "10000000-0000-0000-0000-000000000001",
               "toolKey": "example",
               "state": "running",
-              "labelKey": "example"
+              "labelKey": "example",
+              "label": "example"
             }
           },
           {
@@ -160432,7 +160447,10 @@
                 "rating": null,
                 "proposal": null,
                 "report": null,
-                "audio": null
+                "audio": null,
+                "context": null,
+                "sources": [ ],
+                "choices": [ ]
               },
               "conversationVersion": 1,
               "usage": {
@@ -161239,7 +161257,10 @@
                           "rating": null,
                           "proposal": null,
                           "report": null,
-                          "audio": null
+                          "audio": null,
+                          "context": null,
+                          "sources": [ ],
+                          "choices": [ ]
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -161253,7 +161274,10 @@
                           "rating": null,
                           "proposal": null,
                           "report": null,
-                          "audio": null
+                          "audio": null,
+                          "context": null,
+                          "sources": [ ],
+                          "choices": [ ]
                         }
                       ],
                       "result": {
@@ -165707,7 +165731,8 @@
                       "monthlyBudgetProgress": null,
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   },
                   "personalMonthlyReached.es": {
@@ -165735,7 +165760,8 @@
                       "monthlyBudgetProgress": null,
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": true,
-                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z",
+                      "context": false
                     }
                   },
                   "personalMonthlyReached.en": {
@@ -165763,7 +165789,8 @@
                       "monthlyBudgetProgress": null,
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": true,
-                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z",
+                      "context": false
                     }
                   }
                 }
@@ -168845,7 +168872,10 @@
                         "rating": null,
                         "proposal": null,
                         "report": null,
-                        "audio": null
+                        "audio": null,
+                        "context": null,
+                        "sources": [ ],
+                        "choices": [ ]
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -170008,7 +170038,8 @@
               "turnId": "10000000-0000-0000-0000-000000000001",
               "toolKey": "example",
               "state": "running",
-              "labelKey": "example"
+              "labelKey": "example",
+              "label": "example"
             }
           },
           {
@@ -170041,7 +170072,10 @@
                 "rating": null,
                 "proposal": null,
                 "report": null,
-                "audio": null
+                "audio": null,
+                "context": null,
+                "sources": [ ],
+                "choices": [ ]
               },
               "conversationVersion": 1,
               "usage": {
@@ -170741,7 +170775,10 @@
                           "rating": null,
                           "proposal": null,
                           "report": null,
-                          "audio": null
+                          "audio": null,
+                          "context": null,
+                          "sources": [ ],
+                          "choices": [ ]
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -170755,7 +170792,10 @@
                           "rating": null,
                           "proposal": null,
                           "report": null,
-                          "audio": null
+                          "audio": null,
+                          "context": null,
+                          "sources": [ ],
+                          "choices": [ ]
                         }
                       ],
                       "result": {
@@ -176783,7 +176823,8 @@
                       "monthlyBudgetProgress": null,
                       "dailyResetTimeZoneId": "UTC",
                       "monthlyLimitReached": false,
-                      "monthlyResetAtUtc": null
+                      "monthlyResetAtUtc": null,
+                      "context": false
                     }
                   }
                 }
@@ -179879,7 +179920,10 @@
                         "rating": null,
                         "proposal": null,
                         "report": null,
-                        "audio": null
+                        "audio": null,
+                        "context": null,
+                        "sources": [ ],
+                        "choices": [ ]
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -181044,7 +181088,8 @@
               "turnId": "10000000-0000-0000-0000-000000000001",
               "toolKey": "example",
               "state": "running",
-              "labelKey": "example"
+              "labelKey": "example",
+              "label": "example"
             }
           },
           {
@@ -181077,7 +181122,10 @@
                 "rating": null,
                 "proposal": null,
                 "report": null,
-                "audio": null
+                "audio": null,
+                "context": null,
+                "sources": [ ],
+                "choices": [ ]
               },
               "conversationVersion": 1,
               "usage": {
@@ -181779,7 +181827,10 @@
                           "rating": null,
                           "proposal": null,
                           "report": null,
-                          "audio": null
+                          "audio": null,
+                          "context": null,
+                          "sources": [ ],
+                          "choices": [ ]
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -181793,7 +181844,10 @@
                           "rating": null,
                           "proposal": null,
                           "report": null,
-                          "audio": null
+                          "audio": null,
+                          "context": null,
+                          "sources": [ ],
+                          "choices": [ ]
                         }
                       ],
                       "result": {
@@ -232848,6 +232902,136 @@
           }
         }
       },
+      "AssistantMessageChoiceResponse": {
+        "required": [
+          "id",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "description": "Opción tocable propuesta por el Asistente para desambiguar o elegir una empresa o registro."
+      },
+      "AssistantMessageContextHttpRequest": {
+        "type": "object",
+        "properties": {
+          "screen": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "record": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantMessageContextRecordHttpRequest"
+              }
+            ]
+          },
+          "filtered": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "unsaved": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Contexto de pantalla enviado por el cliente al preguntar desde el ícono del Asistente."
+      },
+      "AssistantMessageContextRecordHttpRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Identificador del registro que mostraba la pantalla desde donde se envió la pregunta."
+      },
+      "AssistantMessageContextRecordResponse": {
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Tipo e identificador del registro referenciado en un mensaje de la persona."
+      },
+      "AssistantMessageContextResponse": {
+        "required": [
+          "screen"
+        ],
+        "type": "object",
+        "properties": {
+          "screen": {
+            "type": "string"
+          },
+          "record": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantMessageContextRecordResponse"
+              }
+            ]
+          },
+          "filtered": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "unsaved": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Contexto de pantalla guardado en el mensaje de la persona."
+      },
       "AssistantMessageProposalResponse": {
         "required": [
           "id",
@@ -233057,6 +233241,39 @@
                 "$ref": "#/components/schemas/AssistantMessageAudioResponse"
               }
             ]
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Contexto de pantalla enviado con el mensaje de la persona, cuando existe y pertenece al acceso.",
+                "$ref": "#/components/schemas/AssistantMessageContextResponse"
+              }
+            ]
+          },
+          "sources": {
+            "maxItems": 3,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AssistantMessageSourceResponse"
+            },
+            "description": "Hasta tres enlaces «Ver…» a las pantallas de las lecturas que usó la respuesta."
+          },
+          "choices": {
+            "maxItems": 10,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AssistantMessageChoiceResponse"
+            },
+            "description": "Hasta diez opciones tocables devueltas por el Asistente para continuar la conversación."
           }
         },
         "description": "Un mensaje del historial y del SSE; `Proposal` es la propuesta del turno, si la hay (ADR 0068 §8), y `Report`, su\nreporte (ADR 0074, pilar 2)."
@@ -233067,6 +233284,28 @@
           "assistant"
         ],
         "type": "string"
+      },
+      "AssistantMessageSourceResponse": {
+        "required": [
+          "screen",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "screen": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Enlace «Ver…» armado por el servidor para una lectura usada en la respuesta; `Path` va solo si sigue autorizada."
       },
       "AssistantMessageStatus": {
         "enum": [
@@ -234296,7 +234535,8 @@
           "business.whatsapp.teams",
           "business.forms.documents"
         ],
-        "type": "string"
+        "type": "string",
+        "description": "Claves de enlaces históricos del asistente serializadas como enteros en `LinksJson`: cualquier valor nuevo se agrega\nal final para conservar la compatibilidad entre versiones (ADR 0060)."
       },
       "AssistantSecurityRowResponse": {
         "required": [
@@ -234360,6 +234600,7 @@
           "quickQueries",
           "dailyLimit",
           "dailyResetAtUtc",
+          "context",
           "monthlyResetAtUtc",
           "monthlyLimitReached",
           "noticeVersion",
@@ -234466,6 +234707,10 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "context": {
+            "type": "boolean",
+            "description": "Si el servidor acepta y escribe turnos con referencia de pantalla (motor 6, ADR 0060)."
           },
           "audioRecording": {
             "oneOf": [
@@ -234699,8 +234944,15 @@
           },
           "labelKey": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
-        }
+        },
+        "description": "Evento de progreso de una herramienta en el stream SSE: conserva `LabelKey` por convivencia y manda `Label` ya traducido."
       },
       "AssistantToolState": {
         "enum": [
@@ -258823,8 +259075,19 @@
               }
             ],
             "description": "Intención explícita de armar un formulario (Form) o catálogo (Catalog). Sólo en Empresa, con Formularios habilitado y el permiso correspondiente. Se aplica únicamente a este turno, también si lleva audio."
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantMessageContextHttpRequest"
+              }
+            ]
           }
-        }
+        },
+        "description": "Cuerpo HTTP para enviar un mensaje en una conversación del Asistente, con contexto de pantalla optativo."
       },
       "SendWhatsAppFormHttpRequest": {
         "type": "object",

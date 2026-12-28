@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
@@ -9,11 +10,17 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.AI;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Las herramientas de un turno: cuáles se ofrecen a quien pregunta y qué trae cada una, con las personas, el enlace y los permisos que el
+/// turno anota después. Vuelve a autorizar antes y después de ejecutar.
+/// </summary>
 internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, AssistantActionTools actions, AssistantConversationPolicy policy,
-    IExecutionActorContext actors, AssistantReportBuilder reports, AssistantAuthoringTools authoring, AssistantTurnAuthoringResolver authoringFiles)
+    IExecutionActorContext actors, AssistantReportBuilder reports, AssistantAuthoringTools authoring, AssistantTurnAuthoringResolver authoringFiles,
+    AssistantScreenCatalog screens)
 {
     /// <summary>
     /// Las herramientas del turno; con acciones selladas que se siguen ofreciendo, también las tres de las acciones (0068 §7), y con
@@ -23,13 +30,15 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         IReadOnlySet<string>? offeredAuthoring = null, IReadOnlySet<string>? offeredHomeHandoff = null,
         bool canContinueAuthoring = false, bool handoffAuthoringOnly = false)
     {
-        var tools = handoffAuthoringOnly ? [] : (await catalog.ListAsync(ct)).Select(tool => Declare(tool.Key, tool.DescriptionKey, tool.Schema)).ToList();
+        var culture = Culture();
+        var tools = handoffAuthoringOnly ? [] : (await catalog.ListAsync(ct))
+            .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Key, tool.Description(culture), tool.Schema(culture))).ToList();
         if (offeredHomeHandoff is { Count: > 0 })
         {
             var live = await authoring.HomeOfferedAsync(ct);
             var keys = offeredHomeHandoff.Where(live.Contains).ToHashSet(StringComparer.Ordinal);
             if (keys.Contains(AssistantAuthoringTools.ProposeForm) || keys.Contains(AssistantAuthoringTools.ProposeCatalog))
-                tools.Add(AssistantHomeAuthoringTool.Declare(Culture(), keys, canContinueAuthoring));
+                tools.Add(AssistantHomeAuthoringTool.Declare(culture, keys, canContinueAuthoring));
         }
         if (offersActions) tools.AddRange(AssistantActionTools.Keys.Select(key => Declare(key, "Tool." + key, AssistantActionTools.Schema(key))));
         if (offersReports) tools.Add(Declare(AssistantReportBuilder.ToolKey, "Tool." + AssistantReportBuilder.ToolKey, AssistantReportBuilder.Schema));
@@ -45,7 +54,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return null;
-        return await reports.ListAsync(Culture(), ct) is { } list ? new AssistantToolExecution(Serialize(list), []) : null;
+        return await reports.ListAsync(Culture(), ct) is { } list ? new AssistantToolExecution(AssistantProviderJson.Serialize(list), []) : null;
     }
     /// <summary>La lista precargada del turno, como dato; null si de lo sellado ya no se ofrece nada.</summary>
     internal async Task<AssistantToolExecution?> PreloadActionsAsync(AssistantActionTurn turn, CancellationToken ct)
@@ -53,11 +62,22 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return null;
         var list = await actions.ListAsync(turn, Culture(), ct);
-        return list.Actions is { Count: 0 } ? null : new AssistantToolExecution(Serialize(list), []);
+        return list.Actions is { Count: 0 } ? null : new AssistantToolExecution(AssistantProviderJson.Serialize(list), []);
     }
     internal string Label(string key) => AssistantActionTools.Handles(key) || AssistantAuthoringTools.Handles(key)
         || key == AssistantReportBuilder.ToolKey ? "Tool." + key
-        : catalog.Find(key)?.DescriptionKey ?? throw new InvalidOperationException("The tool is not in the server catalog.");
+        : catalog.Find(key)?.LabelKey ?? throw new InvalidOperationException("The tool is not in the server catalog.");
+
+    internal string LabelText(string key)
+    {
+        var culture = Culture();
+        if (AssistantActionTools.Handles(key) || AssistantAuthoringTools.Handles(key) || key == AssistantReportBuilder.ToolKey)
+            return Resources.AssistantToolTexts.ResourceManager.GetString("Tool." + key, culture)
+                ?? throw Invariant.Broken("The tool resource is missing.");
+        var tool = catalog.Find(key) ?? throw Invariant.Broken("The tool is not in the server catalog.");
+        return Resources.AssistantTexts.GetIn("Tool.Checking", culture)
+            .Replace("{0}", tool.Subject(culture), StringComparison.Ordinal);
+    }
 
     internal Task<Result<IReadOnlyList<AssistantAttachmentContent>>> ReadAttachmentsAsync(Guid conversationId,
         IReadOnlyList<Guid> ids, CancellationToken ct) => authoringFiles.ReadAttachmentsAsync(conversationId, ids, ct);
@@ -106,35 +126,48 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
-        if (key == AssistantReportBuilder.ToolKey)
+        if (key == AssistantReportBuilder.ToolKey) return await ExecuteReportAsync(arguments, reported, ct);
+        if (AssistantActionTools.Handles(key)) return await ExecuteActionToolAsync(key, arguments, turn, ct);
+        return await ExecuteReadToolAsync(key, arguments, ct);
+    }
+
+    private async Task<Result<AssistantToolExecution>> ExecuteReportAsync(JsonElement arguments, bool reported, CancellationToken ct)
+    {
+        // ADR 0074, pilar 2: lo rechazado vuelve al modelo como dato; pasar el tiempo de la consulta corta el turno.
+        var report = await reports.RunToolAsync(arguments, reported, Culture(), ct);
+        if (report.IsFailure) return report.Error;
+        var allowed = await policy.AuthorizeAsync(ct);
+        if (allowed.IsFailure) return allowed.Error;
+        var reportSource = report.Value.Draft is { } draft && actors.Actor?.Access is { } reportAccess
+            && reports.ScreenFor(draft.Dataset, draft.Version, reportAccess) is { } reportScreen
+            ? new AssistantStoredSource(reportScreen) : null;
+        var reportQueryKey = report.Value.Draft is { } acceptedDraft ? $"{acceptedDraft.Dataset}@{acceptedDraft.Version}" : null;
+        return Execution(report.Value, reportSource, reportQueryKey);
+    }
+
+    private async Task<Result<AssistantToolExecution>> ExecuteActionToolAsync(string key, JsonElement arguments, AssistantActionTurn? turn, CancellationToken ct)
+    {
+        if (turn is null) return AssistantErrors.QuickQueryNotAvailable;
+        // ADR 0068 §7: lo rechazado vuelve al modelo como dato, con la ruta de cada campo; no es un error que corte el turno.
+        AssistantActionToolData result = key switch
         {
-            // ADR 0074, pilar 2: lo rechazado vuelve al modelo como dato; pasar el tiempo de la consulta corta el turno.
-            var report = await reports.RunToolAsync(arguments, reported, Culture(), ct);
-            if (report.IsFailure) return report.Error;
-            allowed = await policy.AuthorizeAsync(ct);
-            if (allowed.IsFailure) return allowed.Error;
-            return Execution(report.Value);
-        }
-        if (AssistantActionTools.Handles(key))
-        {
-            if (turn is null) return AssistantErrors.QuickQueryNotAvailable;
-            // ADR 0068 §7: lo rechazado vuelve al modelo como dato, con la ruta de cada campo; no es un error que corte el turno.
-            AssistantActionToolData result = key switch
-            {
-                AssistantActionTools.ListKey => await actions.ListAsync(turn, Culture(), ct),
-                AssistantActionTools.ReadKey => await actions.ReadAsync(arguments, turn, Culture(), ct),
-                _ => await actions.ProposeAsync(arguments, turn, ct),
-            };
-            allowed = await policy.AuthorizeAsync(ct);
-            if (allowed.IsFailure) return allowed.Error;
-            return Execution(result);
-        }
+            AssistantActionTools.ListKey => await actions.ListAsync(turn, Culture(), ct),
+            AssistantActionTools.ReadKey => await actions.ReadAsync(arguments, turn, Culture(), ct),
+            _ => await actions.ProposeAsync(arguments, turn, ct),
+        };
+        var allowed = await policy.AuthorizeAsync(ct);
+        if (allowed.IsFailure) return allowed.Error;
+        return Execution(result);
+    }
+
+    private async Task<Result<AssistantToolExecution>> ExecuteReadToolAsync(string key, JsonElement arguments, CancellationToken ct)
+    {
         var tool = catalog.Find(key);
         if (tool is null || !await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;
         var data = await tool.ExecuteAsync(arguments, ct);
         // La consulta pasó su tiempo: la transacción del alcance quedó abortada y el turno se corta sin volver a leer en ella.
         if (data.IsFailure && data.Error.Code == Domain.Capabilities.ReportQueryErrors.TimeoutCode) return data.Error;
-        allowed = await policy.AuthorizeAsync(ct);
+        var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (!await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;
         // KAN-101: con quien pregunta todavía autorizado, un error de validación o de algo que no existe es del pedido del
@@ -145,7 +178,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
                 && data.Error.Code != Domain.Tenancy.CompanyErrors.NotFoundCode
                 ? Execution(new AssistantToolRejectionData(data.Error.Code) { Errors = (data.Error as ValidationError)?.Errors })
                 : data.Error;
-        return Execution(data.Value);
+        var source = ResolveSource(tool.Capability, arguments);
+        return Execution(data.Value, source, $"{tool.Capability.Key}@{tool.Capability.Version}");
     }
 
     /// <summary>
@@ -156,10 +190,9 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     {
         // Quick's typed projection protocol carries account copies explicitly, including a proven empty set.
         AssistantQuickToolData quick => quick.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray(),
-        AssistantPendingToolData { PrivacySubjectsKnown: true } pending => pending.SubjectUserIds.Distinct().ToArray(),
         AssistantCapabilityProjectionToolData projection => projection.SubjectUserIds.Distinct().ToArray(),
-        // Closed projections of organization/role names and authored help; no account-name copies.
-        AssistantRolesToolData or AssistantCompaniesToolData or AssistantHelpToolData or AssistantToolRejectionData => [],
+        // Authored help and validation rejections: no account-name copies.
+        AssistantHelpToolData or AssistantToolRejectionData => [],
         // 0068 §7 y §8: al proveedor van tipos de acción, campos y nombres de definiciones, nunca registros ni personas. Las
         // personas que nombra una propuesta aceptada (el destino y los Record de una persona) quedan como sujetos de su mensaje.
         AssistantActionToolData action => action.Resolution?.SubjectUserIds.Distinct().ToArray() ?? [],
@@ -168,16 +201,25 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         _ => null,
     };
 
-    private static Result<AssistantToolExecution> Execution(AssistantToolData data) => SubjectsOf(data) is { } subjects
-        ? new AssistantToolExecution(Serialize(data), subjects)
+    private static Result<AssistantToolExecution> Execution(AssistantToolData data,
+        AssistantStoredSource? source = null, string? queryKey = null) => SubjectsOf(data) is { } subjects
+        ? new AssistantToolExecution(AssistantProviderJson.Serialize(data), subjects)
         {
             Action = data as AssistantActionToolData,
             Report = (data as AssistantReportToolData)?.Draft,
             SubjectLabels = LabelsOf(data),
+            SubjectMemberIds = MemberSubjectsOf(data),
+            ScreenSource = source,
+            QueryKey = queryKey,
+            Choices = data.MessageChoices,
+            Requirement = data.Requirement,
         }
         : AssistantErrors.QuickQueryNotAvailable;
 
-    private static IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> LabelsOf(AssistantToolData data) => data switch
+    internal static Guid[] MemberSubjectsOf(AssistantToolData data) =>
+        data.SubjectMemberIds.Where(id => id != Guid.Empty).Distinct().Order().ToArray();
+
+    internal static IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> LabelsOf(AssistantToolData data) => data switch
     {
         AssistantActionToolData action when action.SubjectLabels.Count > 0 => action.SubjectLabels,
         AssistantActionToolData action => action.Resolution?.SubjectLabels
@@ -185,7 +227,28 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
             .ToArray() ?? [],
         _ => data.SubjectLabels,
     };
-    private static string Serialize(AssistantToolData data) => JsonSerializer.Serialize(data, data.GetType(), AssistantTurnJson.Options);
+
+    private AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments)
+    {
+        if (actors.Actor?.Access is not { } currentAccess) return null;
+        var screenKey = capability.Screen?.ForAccess(currentAccess);
+        if (string.IsNullOrWhiteSpace(screenKey)) return null;
+        var entry = screens.FindByKey(currentAccess, screenKey);
+        if (entry is null) return null;
+        string? id = null;
+        string? parentId = null;
+        if (entry.Screen.Record is { } spec && arguments.ValueKind == JsonValueKind.Object)
+        {
+            id = ReadArgumentString(arguments, spec.Parameter);
+            if (spec.ParentParameter is { } parentParam)
+                parentId = ReadArgumentString(arguments, parentParam);
+        }
+        return new AssistantStoredSource(entry.Screen.Key, id, parentId);
+    }
+
+    private static string? ReadArgumentString(JsonElement arguments, string name) =>
+        arguments.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            ? value.ToString() : null;
     private CultureInfo Culture() => CultureInfo.GetCultureInfo(actors.Actor?.Culture ?? throw new InvalidOperationException("A worker actor is required."));
     private AIFunctionDeclaration Declare(string key, string descriptionKey, JsonElement schema) => AIFunctionFactory.CreateDeclaration(key,
         Resources.AssistantToolTexts.ResourceManager.GetString(descriptionKey, Culture())

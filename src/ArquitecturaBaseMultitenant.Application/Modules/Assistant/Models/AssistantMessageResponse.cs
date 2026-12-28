@@ -13,5 +13,21 @@ public sealed record AssistantMessageResponse(Guid Id, AssistantMessageRole Role
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AssistantMessageAudioResponse? Audio { get; init; }
 
+    /// <summary>Contexto de pantalla enviado con el mensaje de la persona, cuando existe y pertenece al acceso.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AssistantMessageContextResponse? Context { get; init; }
+
+    /// <summary>Hasta tres enlaces «Ver…» a las pantallas de las lecturas que usó la respuesta.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AssistantMessageSourceResponse>? Sources { get; init; }
+
+    /// <summary>Hasta diez opciones tocables devueltas por el Asistente para continuar la conversación.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AssistantMessageChoiceResponse>? Choices { get; init; }
+
+    /// <summary>Fuentes persistidas pendientes de proyectar con permisos y cultura actuales.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<AssistantStoredSource>? StoredSources { get; init; }
+
     internal string PromptText() => Audio is null ? Text : string.IsNullOrWhiteSpace(Text) ? Audio.Transcript : $"{Text}\n{Audio.Transcript}";
 }

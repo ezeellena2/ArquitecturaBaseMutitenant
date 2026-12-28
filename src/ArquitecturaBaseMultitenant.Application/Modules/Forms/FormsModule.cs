@@ -280,5 +280,6 @@ public static class FormsModule
         services.AddScoped<FormTemplateFolderWriter>();
         services.AddScoped<IAssistantActionSource, FormFolderActionSource>();
         services.AddScoped<IReadCapabilitySource, FormFolderReadSource>();
+        services.AddScoped<IAssistantScreenSource, FormScreenSource>();
     }
 }

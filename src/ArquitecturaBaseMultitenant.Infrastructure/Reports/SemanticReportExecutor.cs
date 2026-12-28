@@ -34,7 +34,7 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
         if (resolved.IsFailure) return resolved.Error;
         var checkedQuery = ReportQueryPolicy.CheckResolved(query, resolved.Value);
         if (checkedQuery.IsFailure) return checkedQuery.Error;
-        if (!await CompaniesAreOwnAsync(definition, query, cancellationToken)) return CompanyErrors.NotFound;
+        if (!await CompaniesAreOwnAsync(definition, query, run, cancellationToken)) return CompanyErrors.NotFound;
 
         var timeZoneId = (await settings.FindCurrentAsync(cancellationToken))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
         var hasMoney = checkedQuery.Value.Metrics.Any(metric => metric.Money is not null
@@ -47,11 +47,11 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
         {
             var range = zones.GetDayRangeUtc(day, timeZoneId);
             return (range.StartUtc, range.EndUtc);
-        }, run.WholeOnly, run.Named, minorUnits), cancellationToken);
+        }, run.WholeOnly, run.Named, minorUnits, run.PermittedCompanyIds), cancellationToken);
     }
 
-    // La empresa que nombra un filtro (igual o en la lista) tiene que ser de la organización: una ajena es NotFound, no cero filas.
-    private async Task<bool> CompaniesAreOwnAsync(ReportDatasetDefinition dataset, ReportQuery query, CancellationToken ct)
+    // La empresa que nombra un filtro (igual o en la lista) tiene que ser de la organización y estar dentro del alcance permitido.
+    private async Task<bool> CompaniesAreOwnAsync(ReportDatasetDefinition dataset, ReportQuery query, ReportRun run, CancellationToken ct)
     {
         if (dataset.CompanyDimension is not { } company) return true;
         Guid[] ids = [.. query.Filters
@@ -59,6 +59,8 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
             .SelectMany(filter => filter.Op == ReportFilterOperator.In ? filter.Values! : [filter.Value!])
             .Select(value => (Guid)ReportFilterValue.Read(ReportDimensionType.Uuid, value)!)
             .Distinct()];
-        return ids.Length == 0 || await context.Companies.AsNoTracking().CountAsync(item => ids.Contains(item.Id), ct) == ids.Length;
+        if (ids.Length == 0) return true;
+        if (run.PermittedCompanyIds is { } permitted && ids.Any(id => !permitted.Contains(id))) return false;
+        return await context.Companies.AsNoTracking().CountAsync(item => ids.Contains(item.Id), ct) == ids.Length;
     }
 }

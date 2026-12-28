@@ -39,7 +39,7 @@ flowchart TD
 
 ### Cuándo cambia algo
 - **Prefijo nuevo fuera de `/api`:** va en `BackendPrefixes` (`SpaExtensions`), en `SpaHostingTests` y en el proxy de `vite.config.ts` ([guía](../guides/prefijo-de-backend.md)).
-- **Destinos del front:** las rutas de navegación se declaran solo en `Application/Models/Auth/ReturnUrls.cs`, y los avisos arman enlaces con `IPublicOrigin.Absolute(path)`.
+- **Destinos del front:** las rutas de navegación se declaran solo en `Application/Models/Auth/ReturnUrls.cs` y las pantallas del Asistente en `*ScreenSource.cs`, y los avisos arman enlaces con `IPublicOrigin.Absolute(path)`.
 - **Ejemplos de una corrida real:** toda respuesta que consume el front tiene ejemplos grabados por un test de integración del módulo en `docs/contracts/examples/<módulo>.json`, y el front los valida con zod estricto. La guarda pide uno por cada respuesta de éxito y por cada error de negocio del módulo.
 - **ProblemDetails:** `code` y `traceId` son obligatorios; `errors` y `retryAfter`, opcionales. Un 429 de una cuota usa `Security.RateLimit.Exceeded` y `Retry-After` ([cuotas](cuotas.md)).
 

@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -75,7 +76,10 @@ internal sealed class FormPersonDataActionSource(
             Module = "forms",
             SaveRoute = "POST " + Route,
             Confirmation = AssistantActionConfirmation.Dialog,
-            Screen = AssistantActionScreen.PersonDataEditor,
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Los datos de las personas se administran desde el asistente de la app."),
+            Screen = "business.forms.person-data",
             Fields =
             [
                 NameInput(required: true),
@@ -93,7 +97,10 @@ internal sealed class FormPersonDataActionSource(
             Module = "forms",
             SaveRoute = "PUT " + Route + "/{id}",
             Confirmation = AssistantActionConfirmation.Dialog,
-            Screen = AssistantActionScreen.PersonDataEditor,
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Los datos de las personas se administran desde el asistente de la app."),
+            Screen = "business.forms.person-data",
             Target = new("GET " + Route),
             Fields = [NameInput(required: false), TypeInput(required: false), CatalogInput, new() { Name = ActiveField, Type = AssistantActionFieldType.Boolean }],
         },
@@ -106,7 +113,10 @@ internal sealed class FormPersonDataActionSource(
             Module = "forms",
             SaveRoute = "PUT " + Route + "/members/{memberId}",
             Confirmation = AssistantActionConfirmation.Page,
-            Screen = AssistantActionScreen.MemberData,
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Los valores de datos personales se cargan desde la ficha en la app."),
+            Screen = "business.users.detail",
             Target = new("GET " + Route + "/members/{memberId}"),
             FieldsFromTarget = true,
         },

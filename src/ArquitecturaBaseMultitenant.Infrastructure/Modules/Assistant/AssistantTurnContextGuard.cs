@@ -1,67 +1,123 @@
 using System.Buffers.Binary;
+using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using Microsoft.Extensions.AI;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
-/// <summary>Conservative complete-context bound, computed only in provider memory before a billable call.</summary>
+/// <summary>
+/// Lo más que puede cobrar el proveedor por un pedido, calculado en memoria antes de cada llamada: cuenta un token por byte de lo que
+/// viaja, y ninguno ocupa menos. Es una cota a propósito y no una estimación, porque de su tope sale lo que se reserva por consulta.
+/// </summary>
 internal static partial class AssistantTurnContextGuard
 {
-    internal static bool Fits(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools, AssistantChatBinding binding)
+    // Sin sangría, como viaja: contarla casi duplicaba el peso de las herramientas.
+    private static readonly JsonSerializerOptions Sent = new(AIJsonUtilities.DefaultOptions) { WriteIndented = false };
+
+    // Lo que suma el proveedor por cada herramienta, además de su nombre, su descripción y su esquema.
+    private const long ToolFrameTokens = 64;
+
+    // Lo que ocupa de más cada campo con topes y cada objeto abierto cuando el adaptador los reescribe.
+    private const long MovedLimitsBytes = 20;
+    private const long ClosedObjectBytes = 32;
+
+    internal static bool Fits(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools, AssistantChatBinding binding) =>
+        Tokens(messages, tools, binding) <= AssistantTechnicalLimits.MaxInputTokens;
+
+    /// <summary>Lo más que pesa ese pedido; null si algo no se puede medir. Al pasar el tope deja de sumar.</summary>
+    internal static long? Tokens(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools, AssistantChatBinding binding)
     {
         try
         {
-            // UTF8 bytes overbound textual tokens, including opaque reasoning, function arguments,
-            // names, call IDs, result values and metadata. Extra framing covers the provider envelope.
-            long bytes = 1024 + JsonSerializer.SerializeToUtf8Bytes(new
+            // Extra framing covers the provider envelope.
+            var bytes = 1024 + Bytes(new
             {
                 binding.ProviderModelId,
                 binding.Effort,
                 MaxOutputTokens = AssistantTechnicalLimits.MaxOutputTokens,
-            }, AIJsonUtilities.DefaultOptions).LongLength;
-            long payloadBytes = bytes;
+            });
+            var payloadBytes = bytes;
             foreach (var message in messages)
             {
-                if (message.Contents.Any(content => content is not (TextContent or TextReasoningContent or FunctionCallContent or FunctionResultContent or DataContent)))
-                    return false;
-                var textOnly = new ChatMessage(message.Role, message.Contents.Where(content => content is not DataContent).ToList())
-                { AuthorName = message.AuthorName, AdditionalProperties = message.AdditionalProperties };
-                bytes += 64 + JsonSerializer.SerializeToUtf8Bytes(textOnly, AIJsonUtilities.DefaultOptions).LongLength;
-                payloadBytes += 64 + JsonSerializer.SerializeToUtf8Bytes(textOnly, AIJsonUtilities.DefaultOptions).LongLength;
-                foreach (var content in message.Contents.OfType<DataContent>())
-                {
-                    if (content.Data.Length == 0 || content.Data.Length > AssistantTechnicalLimits.MaxAttachmentBytes) return false;
-                    payloadBytes += 256 + ((content.Data.Length + 2L) / 3L * 4L);
-                    if (payloadBytes > AssistantTechnicalLimits.MaxProviderPayloadBytes) return false;
-                    if (Domain.Common.FileMediaTypes.Images.Contains(content.MediaType)) bytes += ImageTokens(content.Data.Span, content.MediaType);
-                    else if (content.MediaType == Domain.Common.FileMediaTypes.Pdf)
-                    {
-                        if (!TryAccountPdf(content.Data, ref bytes)) return false;
-                    }
-                    else return false;
-                }
-                if (bytes > AssistantTechnicalLimits.MaxInputTokens) return false;
+                if (!TryAccountMessage(message, ref bytes, ref payloadBytes)) return null;
+                if (bytes > AssistantTechnicalLimits.MaxInputTokens) return bytes;
             }
             foreach (var tool in tools)
             {
-                if (tool is not AIFunctionDeclaration function) return false;
-                bytes += 64 + JsonSerializer.SerializeToUtf8Bytes(new
+                if (tool is not AIFunctionDeclaration function) return null;
+                bytes += ToolFrameTokens + RewrittenBytes(function.JsonSchema) + Bytes(new
                 {
                     function.Name,
                     function.Description,
                     function.JsonSchema,
                     function.ReturnJsonSchema,
                     function.AdditionalProperties,
-                }, AIJsonUtilities.DefaultOptions).LongLength;
-                if (bytes > AssistantTechnicalLimits.MaxInputTokens) return false;
+                });
+                if (bytes > AssistantTechnicalLimits.MaxInputTokens) return bytes;
             }
-            return bytes <= AssistantTechnicalLimits.MaxInputTokens;
+            return bytes;
         }
-        catch (JsonException) { return false; }
-        catch (InvalidDataException) { return false; }
-        catch (NotSupportedException) { return false; }
+        catch (JsonException) { return null; }
+        catch (InvalidDataException) { return null; }
+        catch (NotSupportedException) { return null; }
     }
+
+    /// <summary>Lo más que suma ese mensaje, sin el resto del pedido; null si algo no se puede medir.</summary>
+    internal static long? Tokens(ChatMessage message)
+    {
+        long bytes = 0, payloadBytes = 0;
+        return TryAccountMessage(message, ref bytes, ref payloadBytes) ? bytes : null;
+    }
+
+    /// <summary>
+    /// UTF8 bytes overbound textual tokens, including opaque reasoning, function arguments, names, call IDs, result values and metadata.
+    /// Un texto o un resultado cuentan lo que dicen: sus comillas viajan escapadas, pero el proveedor cobra el texto ya leído.
+    /// </summary>
+    private static bool TryAccountMessage(ChatMessage message, ref long bytes, ref long payloadBytes)
+    {
+        if (message.Contents.Any(content => content is not (TextContent or TextReasoningContent or FunctionCallContent or FunctionResultContent or DataContent)))
+            return false;
+        var textOnly = new ChatMessage(message.Role, message.Contents.Where(content => content is not DataContent).ToList())
+        { AuthorName = message.AuthorName, AdditionalProperties = message.AdditionalProperties };
+        var sent = 64 + Bytes(textOnly);
+        payloadBytes += sent;
+        bytes += sent - textOnly.Contents.Sum(content => content switch
+        {
+            TextContent text => EscapeBytes(text.Text),
+            FunctionResultContent { Result: string result } => EscapeBytes(result),
+            _ => 0,
+        });
+        foreach (var content in message.Contents.OfType<DataContent>())
+        {
+            if (content.Data.Length == 0 || content.Data.Length > AssistantTechnicalLimits.MaxAttachmentBytes) return false;
+            payloadBytes += 256 + ((content.Data.Length + 2L) / 3L * 4L);
+            if (payloadBytes > AssistantTechnicalLimits.MaxProviderPayloadBytes) return false;
+            if (Domain.Common.FileMediaTypes.Images.Contains(content.MediaType)) bytes += ImageTokens(content.Data.Span, content.MediaType);
+            else if (content.MediaType != Domain.Common.FileMediaTypes.Pdf || !TryAccountPdf(content.Data, ref bytes)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Lo que crece un esquema al salir: el adaptador pasa los topes de cada campo (<c>maxLength</c>, <c>minimum</c>) a su descripción, y a
+    /// cada objeto que no dice <c>additionalProperties</c> se lo agrega.
+    /// </summary>
+    private static long RewrittenBytes(JsonElement schema)
+    {
+        if (schema.ValueKind == JsonValueKind.Array) return schema.EnumerateArray().Sum(RewrittenBytes);
+        if (schema.ValueKind != JsonValueKind.Object) return 0;
+        var keywords = schema.EnumerateObject().Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
+        var limited = keywords.Any(name => name.StartsWith("max", StringComparison.Ordinal) || name.StartsWith("min", StringComparison.Ordinal));
+        var open = keywords.Contains("properties") && !keywords.Contains("additionalProperties");
+        return (limited ? MovedLimitsBytes : 0) + (open ? ClosedObjectBytes : 0)
+            + schema.EnumerateObject().Sum(field => RewrittenBytes(field.Value));
+    }
+
+    private static long Bytes<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, Sent).LongLength;
+
+    // Sin las dos comillas que lo encierran.
+    private static long EscapeBytes(string text) => Bytes(text) - 2 - Encoding.UTF8.GetByteCount(text);
 
     // The most one image may count, whatever its size: above the documented high-resolution maximum (about 4784 tokens).
     internal const long MaxImageTokens = 8192;

@@ -96,9 +96,43 @@ internal sealed partial class AssistantTurnRunner(
         }
 
         var run = new TurnRun(scope.ServiceProvider, service, candidate, turn, lease);
-        var outcome = await RunTurnAsync(run, hostToken);
+        if (turn.PendingScreenContext is { } screenContext)
+        {
+            if (await PreloadScreenAsync(run, screenContext, activity, hostToken) is not { } withScreen) return;
+            run = run with { Turn = withScreen };
+        }
+
+        await CloseAsync(run, await RunTurnAsync(run, hostToken), activity);
+    }
+
+    /// <summary>
+    /// Suma al pedido lo que muestra la pantalla; null si el turno ya no sigue. Si la relectura se rompe, lo cierra con su error: antes
+    /// quedaba tomado y la respuesta, colgada hasta que vencía.
+    /// </summary>
+    private async Task<AssistantTurnExecution?> PreloadScreenAsync(TurnRun run, AssistantMessageContextResponse screen,
+        System.Diagnostics.Activity? activity, CancellationToken hostToken)
+    {
+        try
+        {
+            var preloaded = await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, screen, added => LeavesRoom(run, added), hostToken);
+            if (preloaded.IsSuccess) return run.Turn with { Messages = [.. run.Turn.Messages, .. preloaded.Value], PendingScreenContext = null };
+            if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code) await RecoverAsync(run.Candidate, run.Lease, activity);
+        }
+        catch (Exception exception) when (!hostToken.IsCancellationRequested)
+        {
+            ExceptionLog.Write(logger, "AssistantTurn", exception);
+            var outcome = new TurnOutcome();
+            outcome.Interrupt();
+            await CloseAsync(run, outcome, activity);
+        }
+
+        return null;
+    }
+
+    private Task CloseAsync(TurnRun run, TurnOutcome outcome, System.Diagnostics.Activity? activity)
+    {
         AssistantTracing.MarkOutcome(activity, outcome.Terminal, outcome.Code);
-        await FinalizeAsync(run, outcome, activity);
+        return FinalizeAsync(run, outcome, activity);
     }
 
     /// <summary>
@@ -183,7 +217,7 @@ internal sealed partial class AssistantTurnRunner(
             }
 
             var ended = await service.CheckpointAsync(turn.TurnId, lease, pendingDelta, counts, true, execution.Token);
-            if (ended.IsFailure) { outcome.Fail(ended.Error.Code); return null; }
+            if (ended.IsFailure) { outcome.Refuse(ended.Error.Code, counts); return null; }
             outcome.InFlight = false;
             if (!outcome.IsComplete) return null;
             var response = updates.ToChatResponse();
@@ -199,10 +233,10 @@ internal sealed partial class AssistantTurnRunner(
             if (calls.Any(call => call.Name == AssistantHomeAuthoringTool.Name))
                 return await StartHomeAuthoringAsync(run, sequence, calls, outcome, execution.Token);
             messages.AddMessages(response);
-            if (await RunToolsAsync(run, calls, outcome, execution.Token) is not { } results) return null;
+            if (await RunToolsAsync(run, messages, calls, sequence + 1, outcome, execution.Token) is not { } results) return null;
             foreach (var call in calls)
                 if (turn.OfferedAuthoring?.Contains(call.Name) == true) forwardedAuthoring.Add(call.Name);
-            messages.Add(new ChatMessage(ChatRole.Tool, results));
+            messages.Add(results);
         }
         return null;
     }
@@ -307,41 +341,13 @@ internal sealed partial class AssistantTurnRunner(
             if (flushedFirstText && pending.Length < CheckpointMaxCharacters && clock.GetElapsedTime(lastCheckpointAt) < CheckpointInterval)
                 continue;
             var checkpoint = await run.Service.CheckpointAsync(run.Turn.TurnId, run.Lease, pending.ToString(), counts, false, execution.Token);
-            if (checkpoint.IsFailure) { outcome.Fail(checkpoint.Error.Code); execution.Cancel(); break; }
+            if (checkpoint.IsFailure) { outcome.Refuse(checkpoint.Error.Code, counts); execution.Cancel(); break; }
             pending.Clear();
             flushedFirstText = true;
             lastCheckpointAt = clock.GetTimestamp();
         }
 
         return (updates, counts, pending.Length > 0 ? pending.ToString() : null);
-    }
-
-    /// <summary>Las herramientas que pidió el proveedor, de a una y anotadas; null si una falla, con el turno fallado.</summary>
-    private static async Task<List<AIContent>?> RunToolsAsync(TurnRun run, IReadOnlyList<FunctionCallContent> calls, TurnOutcome outcome,
-        CancellationToken ct)
-    {
-        var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
-        var results = new List<AIContent>();
-        foreach (var function in calls)
-        {
-            if (!turn.Tools.Any(tool => tool.Name == function.Name)) { outcome.Fail(AssistantErrors.QuickQueryNotAvailable.Code); return null; }
-            var running = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Running, ct);
-            if (running.IsFailure) { outcome.Fail(running.Error.Code); return null; }
-            var arguments = JsonSerializer.SerializeToElement(function.Arguments ?? new Dictionary<string, object?>());
-            var result = await service.ExecuteToolAsync(turn.TurnId, lease, function.Name, arguments, turn.DocumentAuthoringExample, ct);
-            if (result.IsFailure)
-            {
-                outcome.Fail(result.Error.Code);
-                await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Failed, ct);
-                return null;
-            }
-
-            var completed = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Complete, ct);
-            if (completed.IsFailure) { outcome.Fail(completed.Error.Code); return null; }
-            results.Add(new FunctionResultContent(function.CallId, result.Value.Data));
-        }
-
-        return results;
     }
 
     /// <summary>
@@ -353,8 +359,8 @@ internal sealed partial class AssistantTurnRunner(
         using var finalization = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
         try
         {
-            if (outcome.ProviderFailure == AssistantErrors.ProviderUnavailableCode)
-                await run.Service.CheckpointAsync(run.Turn.TurnId, run.Lease, null, NothingSent, true, finalization.Token);
+            if ((outcome.ProviderFailure == AssistantErrors.ProviderUnavailableCode ? NothingSent : outcome.UnsavedUsage) is { } usage)
+                await run.Service.CheckpointAsync(run.Turn.TurnId, run.Lease, null, usage, true, finalization.Token);
             var closed = await run.Service.CompleteAsync(run.Turn.TurnId, run.Lease, outcome.Terminal, outcome.Code, finalization.Token);
             if (closed.IsFailure) await RecoverAsync(run.Candidate, run.Lease, activity);
             else if (outcome.SettingsVersion is { } version && (outcome.IsComplete || outcome.ProviderFailure is not null))
@@ -382,7 +388,18 @@ internal sealed partial class AssistantTurnRunner(
         internal bool InFlight { get; set; }
         internal uint? SettingsVersion { get; set; }
         internal bool IsComplete => Terminal == "Complete";
+        /// <summary>
+        /// El uso de un paso cuyo texto no se guardó porque a quien pregunta le quitaron el permiso. El paso salió: se cobra por lo que
+        /// usó, no por lo máximo que se había reservado.
+        /// </summary>
+        internal AssistantCallUsage? UnsavedUsage { get; private set; }
         internal void Fail(string code) => (Terminal, Code) = ("Failed", code);
+        /// <summary>El turno no admitió lo que se iba a guardar.</summary>
+        internal void Refuse(string code, AssistantCallUsage? counts)
+        {
+            Fail(code);
+            if (code == AssistantErrors.TurnAccessRevokedCode) UnsavedUsage = counts;
+        }
         internal void Stop() => Terminal = "Stopped";
         internal void FailByProvider(string code) { Fail(code); ProviderFailure = code; }
         /// <summary>Cortado: incierto si un paso reservado pudo llegar al proveedor; si no, no disponible.</summary>

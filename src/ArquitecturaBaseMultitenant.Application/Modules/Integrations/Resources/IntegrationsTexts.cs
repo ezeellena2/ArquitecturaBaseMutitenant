@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localizati
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Resources;
 
-/// <summary>Recursos de Integraciones para sus pantallas y para el catálogo de trabajos.</summary>
+/// <summary>Acceso tipado a los textos localizados del módulo Integraciones y su proveedor de mensajes de error.</summary>
 public static class IntegrationsTexts
 {
     public static ResourceManager ResourceManager { get; } = new(
@@ -16,7 +16,7 @@ public static class IntegrationsTexts
         ?? throw new InvalidOperationException($"Integrations resource {key} is missing.");
 }
 
-/// <summary>Resuelve los mensajes de error del módulo de Integraciones en el idioma de la cuenta.</summary>
+/// <summary>Expone los mensajes de error localizados del módulo Integraciones al traductor común de errores.</summary>
 internal sealed class IntegrationErrorTextSource : IErrorTextSource
 {
     public string? Find(string code, CultureInfo culture) => IntegrationsTexts.Find(code, culture);

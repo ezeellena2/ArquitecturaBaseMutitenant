@@ -26,12 +26,15 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     }
 
     /// <summary>Las filas de esas respuestas, en su orden, con un pedido de nombres y uno de empresas para todas.</summary>
-    public Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
-        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, CancellationToken ct) =>
-        BuildManyAsync(schema, rows, values, files, null, ct);
-
-    /// <summary>Las filas con sus ítems hidratados cuando se recibió el lote de valores del bloque.</summary>
     public async Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
+        IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files, CancellationToken ct) =>
+        [.. await StreamManyAsync(schema, rows, values, files, null, ct)];
+
+    /// <summary>
+    /// Las mismas filas, armadas de a una a medida que se piden: el Excel las escribe y las suelta sin juntar el lote. Con
+    /// <paramref name="itemValues"/> en <c>null</c> no se pidieron los ítems; una lista vacía dice que ninguno tiene valores.
+    /// </summary>
+    public async Task<IEnumerable<FormRecordRowResponse>> StreamManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
         IEnumerable<FormRecordValueRow> values, IEnumerable<FormRecordFileRow> files,
         IReadOnlyList<FormRecordRowValueRow>? itemValues, CancellationToken ct)
     {
@@ -45,7 +48,7 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         var valuesByRecord = values.ToLookup(value => value.RecordId);
         var filesByRecord = files.ToLookup(file => file.RecordId);
         var itemsByRecord = itemValues?.ToLookup(item => item.Value.RecordId);
-        return [.. rows.Select(row => Row(schema, row, people, valuesByRecord[row.Id], filesByRecord[row.Id], itemsByRecord?[row.Id]))];
+        return rows.Select(row => Row(schema, row, people, valuesByRecord[row.Id], filesByRecord[row.Id], itemsByRecord?[row.Id]));
     }
 
     /// <summary>

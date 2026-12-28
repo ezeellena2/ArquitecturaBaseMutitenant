@@ -26,6 +26,9 @@ internal sealed class FormCatalogDatasetSource(ApplicationDbContext context, ITe
         Version = 1,
         Access = Access.Business,
         Permissions = [Permissions.Forms.CatalogsRead],
+        Exposure = CapabilityExposure.Organization,
+        Routes = ["GET api/organization/forms/catalogs"],
+        Screen = "business.forms.catalogs",
         Module = "forms",
         Dimensions =
         [

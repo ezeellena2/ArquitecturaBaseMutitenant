@@ -9,6 +9,7 @@ using static ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistenc
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
+/// <summary>Campos dinámicos, condiciones y agrupaciones del dataset de respuestas de formularios.</summary>
 internal sealed partial class FormSubmissionDatasetSource
 {
     private static FormRecordConditionInput?[] PlanConditions(IReadOnlyList<ReportFilter> filters,
@@ -102,7 +103,7 @@ internal sealed partial class FormSubmissionDatasetSource
             var slot = expansions.Count;
             if (grouping.Dimension == CompanyKey)
             {
-                expansions.Add(CompanyGroups());
+                expansions.Add(CompanyGroups(plan.PermittedCompanyIds));
                 definitions[CompanyKey] = GroupField(slot, ReportDimensionType.Uuid);
             }
             else if (byKey.TryGetValue(grouping.Dimension, out var field) && field.Expands)
@@ -115,10 +116,15 @@ internal sealed partial class FormSubmissionDatasetSource
         }
     }
 
-    private IQueryable<GroupValue> CompanyGroups() =>
-        from record in TenantRecords()
-        from company in record.RespondentCompanyIds
-        select new GroupValue { RecordId = record.Id, Id = company, Text = null, Number = null, Date = null, Bool = null };
+    private IQueryable<GroupValue> CompanyGroups(IReadOnlySet<Guid>? permittedCompanies)
+    {
+        var query = from record in TenantRecords()
+                    from company in record.RespondentCompanyIds
+                    select new GroupValue { RecordId = record.Id, Id = company, Text = null, Number = null, Date = null, Bool = null };
+        if (permittedCompanies is null) return query;
+        var ids = permittedCompanies.ToArray();
+        return query.Where(group => group.Id != null && ids.Contains(group.Id.Value));
+    }
 
     private IQueryable<GroupValue> ChoiceGroups(Guid tenantId, Guid fieldId) => FormRecordQueryFilters.Values(context, tenantId)
         .Where(value => value.FieldId == fieldId && value.ChoiceId != null)

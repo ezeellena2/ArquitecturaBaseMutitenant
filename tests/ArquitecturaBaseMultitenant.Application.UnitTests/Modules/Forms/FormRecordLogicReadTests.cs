@@ -60,6 +60,27 @@ public sealed class FormRecordLogicReadTests
         Assert.False(response.RootElement.TryGetProperty(childId.ToString(), out _));
     }
 
+    // El detalle, el PDF y la corrección leen de acá: «sin valores» no es lo mismo que «no se pidieron los ítems».
+    [Fact]
+    public void Items_without_any_value_are_listed_blank_instead_of_counted_only()
+    {
+        var versionId = Guid.NewGuid();
+        var blockId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var schema = Schema(versionId, [(versionId, 1, [
+            Question(blockId, FormQuestionType.Rows, "Productos") with { Rows = new(0, 20) },
+            Question(childId, FormQuestionType.Number, "Unidades") with { RowsOf = blockId },
+        ])]);
+        var count = new FormRecordValueRow(Guid.NewGuid(), blockId, 0, FormQuestionType.Rows, null, 2, null, null,
+            null, null, null, null, null, null, null);
+
+        var values = FormRecordRowBuilder.BuildValues(schema, versionId, [count], itemValues: []);
+
+        var rows = Assert.IsType<FormRecordRowsValueResponse>(values[blockId]).Rows!;
+        Assert.Equal(new short[] { 0, 1 }, rows.Select(row => row.Position));
+        Assert.All(rows, row => Assert.Null(row.Values[childId]));
+    }
+
     [Fact]
     public void Hydrated_items_keep_empty_positions_and_answers_from_the_sealed_version()
     {
