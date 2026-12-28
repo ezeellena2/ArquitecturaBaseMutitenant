@@ -168,6 +168,8 @@ internal static class PersistenceRegistration
         services.AddScoped<IWindowQuotaCounterRepository, WindowQuotaCounterRepository>();
         services.AddScoped<ITenantFeatureRepository, TenantFeatureRepository>();
         services.AddScoped<ITenantFeatureReader, TenantFeatureReader>();
+        services.AddScoped<IOrganizationModuleStateReader, OrganizationModuleStateReader>();
+        services.AddScoped<IOrganizationModuleRequestRepository, OrganizationModuleRequestRepository>();
         services.AddScoped<IModuleOfferRepository, ModuleOfferRepository>();
         services.AddScoped<IModuleOfferReader, ModuleOfferReader>();
         services.AddScoped<IPlatformPermissionAssignmentRepository, PlatformPermissionAssignmentRepository>();

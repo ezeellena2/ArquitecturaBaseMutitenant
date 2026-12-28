@@ -1,9 +1,11 @@
 using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using OpenTelemetry.Trace;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
 
+/// <summary>Registra el Asistente, sus contratos HTTP y la disponibilidad del chat ante un corte de emergencia.</summary>
 public static class AssistantApiModule
 {
     public const string ChatRoute = "Assistant.Chat";
@@ -33,9 +35,9 @@ public static class AssistantApiModule
         return services;
     }
     private sealed record RouteAvailability(string Key, bool IsAvailable) : IInstalledModuleRouteAvailability;
-    private sealed class ChatRouteAvailability(IConfiguration configuration) : IInstalledModuleRouteAvailability
+    private sealed class ChatRouteAvailability(IFeatureEmergencySwitch emergency) : IInstalledModuleRouteAvailability
     {
         public string Key => ChatRoute;
-        public bool IsAvailable => !bool.TryParse(configuration["FeatureManagement:assistant"], out var enabled) || enabled;
+        public bool IsAvailable => !emergency.IsDisabled("assistant");
     }
 }

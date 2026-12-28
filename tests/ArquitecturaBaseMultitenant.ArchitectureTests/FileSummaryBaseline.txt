@@ -50,7 +50,6 @@ src/ArquitecturaBaseMultitenant.Api/Files/StoredFileResults.cs
 src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyDurableAttribute.cs
 src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotencyMode.cs
 src/ArquitecturaBaseMultitenant.Api/Idempotency/IdempotentRequestContext.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantApiModule.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Audio.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Examples.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantContractContributor.Operations.cs

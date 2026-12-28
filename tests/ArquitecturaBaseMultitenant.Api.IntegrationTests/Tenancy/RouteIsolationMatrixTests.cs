@@ -3,11 +3,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.PublicSite;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -97,7 +99,7 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
                 new { roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>(), version = 1 })),
             ["PUT /api/users/{memberid:guid}/status"] = Foreign(w => Business($"/api/users/{w.B("member")}/status", new { isActive = false, version = 1 })),
             ["POST /api/organization/modules/{key}/requests"] = Shared("La clave identifica un módulo del catálogo global. La organización sale del acceso."),
-            ["DELETE /api/organization/modules/requests/{id:guid}"] = Foreign(w => Business($"/api/organization/modules/requests/{w.B("domain")}?version=1")),
+            ["DELETE /api/organization/modules/requests/{id:guid}"] = Foreign(w => Business($"/api/organization/modules/requests/{w.B("module-request")}?version=1")),
             ["DELETE /api/users/{memberid:guid}"] = Foreign(w => Business($"/api/users/{w.B("member")}?version=1")),
         };
         foreach (var route in new[]
@@ -344,11 +346,30 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
                 companies = new[] { new { companyId = world.B("company"), roleIds = new[] { companyRole } } },
             }, "invitationId");
         }
+        world.Foreign["module-request"] = await RejectedRequestAsync(world);
         world.Foreign["domain"] = await CreatedIdAsync(foreign, "/api/organization/settings/domains",
             new { domain = world.OrganizationMark + ".example.test" }, "id");
         world.Foreign["login-method"] = await CreatedIdAsync(world.ForeignClients[Caller.Consumer], "/api/me/login-methods",
             new { email = world.PersonMark + "@example.test" }, "methodId");
         return world;
+    }
+
+    private async Task<Guid> RejectedRequestAsync(World world)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(world.OrganizationB, TenantKind.Business);
+        var module = services.GetRequiredService<IFeatureCatalog>().All.FirstOrDefault(row => row.Supports(TenantKind.Business));
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var row = ModuleRequest.Create(world.OrganizationB, module?.Key ?? "removed", world.OwnerB.UserId, nowUtc);
+        Assert.True(row.Reject(world.OperatorB.UserId, nowUtc, world.OrganizationMark).IsSuccess);
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<IOrganizationModuleRequestRepository>().Add(row);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        return row.Id;
     }
 
     private async Task<Dictionary<string, string>> ForeignRowsAsync(World world)

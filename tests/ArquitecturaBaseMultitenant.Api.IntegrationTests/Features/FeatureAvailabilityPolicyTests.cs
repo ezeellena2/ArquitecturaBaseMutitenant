@@ -48,8 +48,8 @@ public sealed class FeatureAvailabilityPolicyTests
     }
     private static FeatureService Service(Access access, TenantKind? kind, Manager manager,
         IReadOnlyList<IFeatureAvailabilityPolicy> policies, bool emergency = false, bool businessOnly = false) =>
-        new(manager, new Catalog(businessOnly), new Tenant(kind), new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["FeatureManagement:own"] = emergency ? "false" : null }).Build(),
+        new(manager, new Catalog(businessOnly), new Tenant(kind), new FeatureEmergencySwitch(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["FeatureManagement:own"] = emergency ? "false" : null }).Build()),
             TimeProvider.System, NullLogger<FeatureService>.Instance, new User(access), policies, new EmptyGrants());
     private sealed class EmptyGrants : ITenantFeatureCache
     {

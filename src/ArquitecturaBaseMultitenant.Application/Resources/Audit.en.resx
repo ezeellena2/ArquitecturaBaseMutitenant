@@ -49,6 +49,15 @@
   <data name="Entity.Role" xml:space="preserve"><value>a role</value></data>
   <data name="Entity.RoleAssignment" xml:space="preserve"><value>a role assignment</value></data>
   <data name="Entity.TenantSettings" xml:space="preserve"><value>organization settings</value></data>
+  <data name="Entity.ModuleRequest" xml:space="preserve"><value>a module request</value></data>
+  <data name="Field.FeatureKey" xml:space="preserve"><value>Module</value></data>
+  <data name="Field.State" xml:space="preserve"><value>State</value></data>
+  <data name="Field.PublicReason" xml:space="preserve"><value>Public reason</value></data>
+  <data name="Field.ExpiresOn" xml:space="preserve"><value>Last day</value></data>
+  <data name="Value.ModuleRequest.State.Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Value.ModuleRequest.State.Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="Value.ModuleRequest.State.Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Value.ModuleRequest.State.Canceled" xml:space="preserve"><value>Canceled</value></data>
   <data name="Entity.TenantDomain" xml:space="preserve"><value>an email domain</value></data>
   <data name="Entity.PublicPage" xml:space="preserve"><value>the public page</value></data>
   <data name="Entity.Tenant" xml:space="preserve"><value>the organization</value></data>
