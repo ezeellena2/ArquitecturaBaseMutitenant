@@ -116,16 +116,21 @@ internal sealed partial class AssistantTurnRunner(
         {
             var preloaded = await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, screen, added => LeavesRoom(run, added), hostToken);
             if (preloaded.IsSuccess) return run.Turn with { Messages = [.. run.Turn.Messages, .. preloaded.Value], PendingScreenContext = null };
-            if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code) await RecoverAsync(run.Candidate, run.Lease, activity);
+            if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code)
+            {
+                await RecoverAsync(run.Candidate, run.Lease, activity);
+                return null;
+            }
         }
         catch (Exception exception) when (!hostToken.IsCancellationRequested)
         {
             ExceptionLog.Write(logger, "AssistantTurn", exception);
-            var outcome = new TurnOutcome();
-            outcome.Interrupt();
-            await CloseAsync(run, outcome, activity);
         }
 
+        // Detener puede llegar antes de que arranque el monitor. El cierre verifica la reserva y respeta la detención.
+        var outcome = new TurnOutcome();
+        outcome.Interrupt();
+        await CloseAsync(run, outcome, activity);
         return null;
     }
 
