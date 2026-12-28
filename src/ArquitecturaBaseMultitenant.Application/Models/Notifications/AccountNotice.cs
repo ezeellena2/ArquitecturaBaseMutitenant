@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Settings;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 namespace ArquitecturaBaseMultitenant.Application.Models.Notifications;
 
@@ -23,6 +24,10 @@ public abstract record AccountNotice
 
     public sealed record OrganizationRejected(string OrganizationName) : AccountNotice;
     public sealed record OrganizationApproved(string OrganizationName) : AccountNotice;
+
+    /// <summary>La marca y el día formateado se resuelven para todo el lote. Solo recibe el motivo público.</summary>
+    public sealed record ModuleRequestDecided(string OrganizationName, string ModuleName, bool Approved, bool WasOn,
+        string? LastDay, string? PublicReason, PlatformBrandingRow Branding) : AccountNotice;
 
     public sealed record PublicPageModerated(string OrganizationName, bool IsBlocked) : AccountNotice;
 

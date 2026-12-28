@@ -30,6 +30,28 @@ public sealed class EmailTemplateTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
+    [InlineData("es-AR", "Se aprobó el pedido de Formularios", "No se aprobó el pedido de Formularios", "31/03/2027")]
+    [InlineData("en-US", "The request for Forms was approved", "The request for Forms was declined", "03/31/2027")]
+    public async Task Module_decisions_use_the_recipient_language_and_escape_the_public_reason(string code,
+        string approved, string rejected, string day)
+    {
+        var profile = await new CultureProfiles(new JsonReferenceDataCatalog()).LoadAsync(code, Ct);
+        var renderer = new EmailTemplateRenderer(Options.Create(new EmailOptions { AppName = "Portal" }), CreateFormatter());
+        var notice = new AccountNotice.ModuleRequestDecided("<Grupo>", code == "es-AR" ? "Formularios" : "Forms",
+            true, true, day, null, new PlatformBrandingRow("Portal", "Portal", null));
+        var accepted = await renderer.RenderAccountNoticeAsync("owner@example.test", notice, profile, Ct);
+        Assert.Contains(approved, accepted.TextBody);
+        Assert.Contains(day, accepted.TextBody);
+        Assert.Contains("&lt;Grupo&gt;", accepted.HtmlBody);
+        var denied = await renderer.RenderAccountNoticeAsync("owner@example.test",
+            notice with { Approved = false, LastDay = null, PublicReason = "<público>" }, profile, Ct);
+        Assert.Contains(rejected, denied.TextBody);
+        Assert.Contains("<público>", denied.TextBody);
+        Assert.DoesNotContain("<público>", denied.HtmlBody);
+        Assert.DoesNotContain(day, denied.TextBody);
+    }
+
+    [Theory]
     [InlineData("es-AR", "Te invitaron a", "Ver la invitación", "08/10/2026", false)]
     [InlineData("en-US", "You were invited to", "View the invitation", "10/08/2026", false)]
     [InlineData("es-AR", "Te invitaron a", "Ver la invitación", "08/10/2026", true)]

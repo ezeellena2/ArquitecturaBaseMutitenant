@@ -31,6 +31,7 @@ internal static class PlatformRegistration
         services.AddScoped<PlatformTenantStateWriter>();
         services.AddScoped<PlatformAuditWriter>();
         services.AddScoped<PlatformTenantNotifier>();
+        services.AddScoped<ModuleRequestNotifier>();
         services.AddScoped<IPlatformScopeAccessService, PlatformScopeAccessService>();
         services.AddScoped<IPlatformPublicSiteService, PlatformPublicSiteService>();
         services.AddScoped<PlatformPublicSiteWriter>();

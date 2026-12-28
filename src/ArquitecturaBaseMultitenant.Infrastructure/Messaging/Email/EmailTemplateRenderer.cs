@@ -48,7 +48,7 @@ internal sealed partial class EmailTemplateRenderer(IOptions<EmailOptions> optio
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notice);
-        var branding = await BrandingAsync(cancellationToken);
+        var branding = notice is AccountNotice.ModuleRequestDecided decision ? decision.Branding : await BrandingAsync(cancellationToken);
         if (notice is AccountNotice.OperatorInvited operatorInvited)
             return await RenderOperatorInvitedAsync(branding, to, operatorInvited, culture, cancellationToken);
         var greeting = string.IsNullOrWhiteSpace(notice.RecipientName)
@@ -72,6 +72,15 @@ internal sealed partial class EmailTemplateRenderer(IOptions<EmailOptions> optio
             AccountNotice.OrganizationRejected rejected => ("OrganizationRejected", "AccountDeleted.html",
                 new[] { NotificationTexts.Format("OrganizationRejected.Body", culture, greeting, rejected.OrganizationName) },
                 string.Empty, string.Empty, NotificationTexts.Get("OrganizationRejected.PersonalUnaffected", culture)),
+            AccountNotice.ModuleRequestDecided module => (
+                module.Approved ? "ModuleApproved" : "ModuleRejected", "AccountDeleted.html",
+                new[] { NotificationTexts.Format(module.Approved ? "ModuleApproved.Body" : "ModuleRejected.Body", culture,
+                        greeting, module.ModuleName, module.OrganizationName),
+                    module.Approved ? module.LastDay is { } day
+                        ? NotificationTexts.Format(module.WasOn ? "ModuleApproved.Extended" : "ModuleApproved.Until", culture, day)
+                        : NotificationTexts.Get("ModuleApproved.NoEnd", culture)
+                    : NotificationTexts.Format("ModuleRejected.Reason", culture, module.PublicReason ?? string.Empty) },
+                string.Empty, string.Empty, NotificationTexts.Get("ModuleRequest.Note", culture)),
             AccountNotice.OrganizationApproved approved => ("OrganizationApproved", "AccountDeleted.html",
                 new[] { NotificationTexts.Format("OrganizationApproved.Body", culture, greeting, approved.OrganizationName) },
                 string.Empty, string.Empty, NotificationTexts.Get("OrganizationApproved.Note", culture)),

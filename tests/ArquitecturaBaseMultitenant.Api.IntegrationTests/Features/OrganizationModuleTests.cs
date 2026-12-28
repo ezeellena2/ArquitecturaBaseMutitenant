@@ -1,13 +1,16 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Carga;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -35,8 +38,9 @@ public sealed class OrganizationModuleTests(ApiFactory factory)
     [Fact]
     public async Task Two_hosts_race_replay_cancel_reopen_and_withdraw_without_another_row()
     {
-        using var one = Host(4);
-        using var two = Host(4);
+        var signals = new RequestSignals();
+        using var one = Host(4, signals: signals);
+        using var two = Host(4, signals: signals);
         using var alice = Client(one);
         using var ana = Client(two);
         using var manager = Client(one);
@@ -68,6 +72,7 @@ public sealed class OrganizationModuleTests(ApiFactory factory)
         Assert.Equal(id, (await replay.Content.ReadFromJsonAsync<ModuleRequestedResponse>(Ct))!.Id);
         Assert.Equal("true", Assert.Single(replay.Headers.GetValues("Idempotent-Replayed")));
 
+        await AssertBellPermissionsAsync(one, manager, op.UserId, id);
         var pending = await ReadAsync(ana);
         Assert.Equal(["cancelRequest"], pending.Can);
         var version = pending.Request!.Version;
@@ -77,9 +82,13 @@ public sealed class OrganizationModuleTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, noVersion.StatusCode);
         using var canceled = await ana.DeleteAsync($"{Modules}/requests/{id}?version={version}", Ct);
         Assert.Equal(HttpStatusCode.NoContent, canceled.StatusCode);
+        Assert.DoesNotContain(await BellAsync(manager), item => item.GetProperty("id").GetString() == $"moduleRequested:{id:N}");
         using var reopened = await SendAsync(alice, Guid.NewGuid());
         Assert.Equal(HttpStatusCode.Created, reopened.StatusCode);
         Assert.Equal(id, (await reopened.Content.ReadFromJsonAsync<ModuleRequestedResponse>(Ct))!.Id);
+        Assert.Equal(new LiveNoticeDelivery(LiveNoticeAddress.Platform, new LiveNotice(LiveNoticeKind.PlatformModuleRequest, id)),
+            Assert.Single(signals.Items));
+        Assert.Contains(await BellAsync(manager), item => item.GetProperty("id").GetString() == $"moduleRequested:{id:N}");
         using var stale = await ana.DeleteAsync($"{Modules}/requests/{id}?version={version}", Ct);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 
@@ -179,10 +188,46 @@ public sealed class OrganizationModuleTests(ApiFactory factory)
         return counter.Count;
     }
 
-    private WebApplicationFactory<Program> Host(int count, QueryCounter? counter = null) =>
+    private sealed class RequestSignals : ILiveNoticeOutbox
+    {
+        internal ConcurrentQueue<LiveNoticeDelivery> Items { get; } = new();
+
+        public void Add(LiveNoticeAddress address, LiveNotice notice)
+        {
+            if (notice.Kind == LiveNoticeKind.PlatformModuleRequest) Items.Enqueue(new(address, notice));
+        }
+    }
+
+    private static async Task<JsonElement[]> BellAsync(HttpClient client)
+    {
+        var response = await client.GetFromJsonAsync<JsonElement>("/api/notifications", Ct);
+        return response.GetProperty("items").EnumerateArray().ToArray();
+    }
+
+    private static async Task AssertBellPermissionsAsync(WebApplicationFactory<Program> host, HttpClient manager, Guid operatorId, Guid id)
+    {
+        using var auditor = Client(host);
+        var account = await AccountJourney.RegisterAsync(host, auditor, Ct);
+        await PlatformOperators.GrantAsync(host.Services, account.UserId, [PlatformPermissions.Audit.Read], Ct);
+        await AccountJourney.AuthorizeAsync(auditor, "platform", Ct);
+        var notice = Assert.Single(await BellAsync(manager), item => item.GetProperty("id").GetString() == $"moduleRequested:{id:N}");
+        Assert.Equal("Pedidos simultáneos", notice.GetProperty("params").GetProperty("organization").GetString());
+        Assert.Equal("/plataforma/modulos/pedidos?status=Pending", notice.GetProperty("link").GetString());
+        Assert.DoesNotContain(await BellAsync(auditor), item => item.GetProperty("kind").GetString() == "moduleRequested");
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var live = scope.ServiceProvider.GetRequiredService<ILiveNoticeService>();
+        var signal = new LiveNoticeDelivery(LiveNoticeAddress.Platform, new LiveNotice(LiveNoticeKind.PlatformModuleRequest, id));
+        Assert.True(await live.CanReadAsync(operatorId, Access.Platform, null, signal, Ct));
+        Assert.False(await live.CanReadAsync(account.UserId, Access.Platform, null, signal, Ct));
+        Assert.False(await live.CanReadAsync(operatorId, Access.Business, null, signal, Ct));
+    }
+
+    private WebApplicationFactory<Program> Host(int count, QueryCounter? counter = null, RequestSignals? signals = null) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestCatalog(count)));
+            if (signals is not null) services.Replace(ServiceDescriptor.Singleton<ILiveNoticeOutbox>(signals));
             if (counter is not null) services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(counter));
         }));
 

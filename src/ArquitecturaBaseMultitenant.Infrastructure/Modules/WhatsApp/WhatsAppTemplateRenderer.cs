@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
+/// <summary>Prepara los parámetros de plantillas disponibles y omite los avisos sin plantilla de WhatsApp.</summary>
 internal sealed class WhatsAppTemplateRenderer(IWhatsAppChannelSettings settings, WhatsAppTemplateCatalog catalog,
     DisplayFormatter formatter, IPublicOrigin origin) : IWhatsAppTemplateRenderer
 {
@@ -49,7 +50,7 @@ internal sealed class WhatsAppTemplateRenderer(IWhatsAppChannelSettings settings
             AccountNotice.RecoveryApproved approved => Message(channel.PhoneNumberId, channel.PlatformChannelId, destination, "RecoveryApproved", culture, [], UrlSuffix(approved.ActionUrl)),
             AccountNotice.RecoveryRejected => Message(channel.PhoneNumberId, channel.PlatformChannelId, destination, "RecoveryRejected", culture, []),
             AccountNotice.RecoveryRequested requested => Message(channel.PhoneNumberId, channel.PlatformChannelId, destination, "RecoveryRequested", culture, [Support(requested.SupportEmail?.DisplayValue, culture)]),
-            AccountNotice.OperatorInvited => null,
+            AccountNotice.OperatorInvited or AccountNotice.ModuleRequestDecided => null,
             _ => throw new ArgumentOutOfRangeException(nameof(notice)),
         };
         return message;

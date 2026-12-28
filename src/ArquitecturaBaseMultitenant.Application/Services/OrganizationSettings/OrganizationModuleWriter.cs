@@ -1,7 +1,9 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
@@ -12,7 +14,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
 
 /// <summary>Serializa el pedido y su cancelación con el cierre, la ficha y la decisión de Plataforma.</summary>
 internal sealed class OrganizationModuleWriter(IOrganizationModuleRequestRepository requests, ITenantFeatureRepository features,
-    ITenantContext tenant, ITenantReader tenants, OrganizationModuleResolver resolver, TimeProvider clock, IAuditLog audit)
+    ITenantContext tenant, ITenantReader tenants, OrganizationModuleResolver resolver, TimeProvider clock, IAuditLog audit,
+    ILiveNoticeOutbox liveNotices)
 {
     internal async Task<Result<ModuleRequestedResponse>> RequestAsync(string key, CancellationToken ct)
     {
@@ -41,6 +44,7 @@ internal sealed class OrganizationModuleWriter(IOrganizationModuleRequestReposit
         var row = ModuleRequest.Create(tenantId, key, actor, nowUtc);
         requests.Add(row);
         Record(row, AuditAction.Created);
+        liveNotices.Add(LiveNoticeAddress.Platform, new LiveNotice(LiveNoticeKind.PlatformModuleRequest, row.Id));
         return new ModuleRequestedResponse(row.Id);
     }
 

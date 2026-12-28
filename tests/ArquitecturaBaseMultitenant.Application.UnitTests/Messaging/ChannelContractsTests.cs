@@ -22,7 +22,7 @@ public sealed class ChannelContractsTests
         Assert.Equal(13, notices.Length);
         Assert.All(notices, type => Assert.True(type.IsSealed));
         Assert.Equal(["AccountDeleted", "DeletionCancelled", "DeletionRequested",
-                "LoginMethodChanged", "OperatorInvited", "OrganizationApproved", "OrganizationRejected", "PublicPageModerated", "RecoveryApproved",
+                "LoginMethodChanged", "ModuleRequestDecided", "OperatorInvited", "OrganizationApproved", "OrganizationRejected", "PublicPageModerated", "RecoveryApproved",
                 "RecoveryReceived", "RecoveryRejected", "RecoveryRequested", "ReviewLoginMethods"],
             notices.Select(type => type.Name).Order(StringComparer.Ordinal).ToArray());
     }

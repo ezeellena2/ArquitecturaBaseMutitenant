@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// <summary>La decisión, la vía aprobada y ambas auditorías se confirman juntas. La organización solo ve el motivo público.</summary>
 internal sealed class ModuleRequestDecisionWriter(ITenantFeatureRepository features, IModuleOfferRepository offers,
     IPlatformModuleRequestRepository requests, ITenantReader tenants, ModuleRequestPeriodPolicy period,
-    TenantFeatureWriter writer, PlatformAuditWriter audit, TimeProvider clock)
+    TenantFeatureWriter writer, PlatformAuditWriter audit, ModuleRequestNotifier notifier, TimeProvider clock)
 {
     internal async Task<Result<ModuleRequest>> DecideAsync(Guid id, Guid tenantId, FeatureDefinition module, Guid operatorId,
         uint version, string reason, bool approve, DateOnly? expiresOn, CancellationToken ct)
@@ -45,7 +45,7 @@ internal sealed class ModuleRequestDecisionWriter(ITenantFeatureRepository featu
             : request.Reject(operatorId, nowUtc, reason);
         if (decision.IsFailure) return decision.Error;
         audit.RecordModuleDecision(request, reason);
-        // B7: si está activa, avisar dentro de la transacción con request, organization, zone.Value y wasOn.
+        await notifier.NotifyAsync(request, organization, zone.Value, wasOn, ct);
         return request;
     }
 }
