@@ -75,7 +75,7 @@ public sealed class TenantJobRunnerTests
         ITenantContext? failedContext = null;
         var succeeded = new List<(ITenantContext Context, Guid TenantId)>();
 
-        await runner.RunAsync([first, second, third], (scope, ct) =>
+        var failures = await runner.RunAsync([first, second, third], (scope, ct) =>
         {
             var context = scope.GetRequiredService<ITenantContext>();
             if (context.RequiredTenantId == first)
@@ -90,6 +90,7 @@ public sealed class TenantJobRunnerTests
 
         Assert.NotNull(failedContext);
         Assert.Null(failedContext.TenantId);
+        Assert.Equal(1, failures);
         Assert.Equal([second, third], succeeded.Select(item => item.TenantId));
         Assert.All(succeeded, item =>
         {

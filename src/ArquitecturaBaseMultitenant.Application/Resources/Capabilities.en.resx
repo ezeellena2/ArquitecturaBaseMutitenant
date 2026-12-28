@@ -182,4 +182,30 @@
   <data name="Read.platform_organization_modules@1.Description" xml:space="preserve"><value>Lists access sources and dates for a single organization using the organizationId from platform_find_organization.</value></data>
   <data name="Read.platform_organization_modules@1.Subject" xml:space="preserve"><value>modules for an organization</value></data>
   <data name="Read.platform_organization_modules@1.Example" xml:space="preserve"><value>Which modules does Grupo Delta have?</value></data>
+  <data name="Screen.platform.jobs.Name" xml:space="preserve"><value>Schedules</value></data>
+  <data name="Screen.platform.jobs.Ask.1" xml:space="preserve"><value>Did everything go well last night?</value></data>
+  <data name="Screen.platform.jobs.Ask.2" xml:space="preserve"><value>Do I need to do anything?</value></data>
+  <data name="Screen.platform.jobs.Ask.3" xml:space="preserve"><value>When is the next run?</value></data>
+  <data name="Screen.platform.jobs.detail.Name" xml:space="preserve"><value>Job history</value></data>
+  <data name="Screen.platform.jobs.detail.Ask.1" xml:space="preserve"><value>What does it delete?</value></data>
+  <data name="Screen.platform.jobs.detail.Ask.2" xml:space="preserve"><value>When did it last succeed?</value></data>
+  <data name="Screen.platform.jobs.detail.Ask.3" xml:space="preserve"><value>What happens if it does not run?</value></data>
+  <data name="Screen.platform.jobs.stuck.Name" xml:space="preserve"><value>Stuck work</value></data>
+  <data name="Screen.platform.jobs.stuck.Ask.1" xml:space="preserve"><value>Is anything stuck?</value></data>
+  <data name="Screen.platform.jobs.stuck.Ask.2" xml:space="preserve"><value>How many people are affected?</value></data>
+  <data name="Screen.platform.jobs.stuck.Ask.3" xml:space="preserve"><value>Will it recover on its own?</value></data>
+  <data name="Screen.platform.jobs.technical.Name" xml:space="preserve"><value>Technical details</value></data>
+  <data name="Screen.platform.jobs.technical.Ask.1" xml:space="preserve"><value>Are there any queues without a listener?</value></data>
+  <data name="Read.platform_jobs@1.Description" xml:space="preserve"><value>Schedules, status and failures in 30 days.</value></data>
+  <data name="Read.platform_jobs@1.Subject" xml:space="preserve"><value>jobs</value></data>
+  <data name="Read.platform_jobs@1.Example" xml:space="preserve"><value>Did everything go well last night?</value></data>
+  <data name="Read.platform_job@1.Description" xml:space="preserve"><value>Details and last ten runs by jobId.</value></data>
+  <data name="Read.platform_job@1.Subject" xml:space="preserve"><value>job history</value></data>
+  <data name="Read.platform_job@1.Example" xml:space="preserve"><value>When did it last succeed?</value></data>
+  <data name="Read.platform_stuck_work@1.Description" xml:space="preserve"><value>Backlog by function, impact and next steps.</value></data>
+  <data name="Read.platform_stuck_work@1.Subject" xml:space="preserve"><value>stuck work</value></data>
+  <data name="Read.platform_stuck_work@1.Example" xml:space="preserve"><value>Are emails going out?</value></data>
+  <data name="Read.platform_queues@1.Description" xml:space="preserve"><value>Listeners and messages by queue.</value></data>
+  <data name="Read.platform_queues@1.Subject" xml:space="preserve"><value>queues</value></data>
+  <data name="Read.platform_queues@1.Example" xml:space="preserve"><value>Are any queues unattended?</value></data>
 </root>

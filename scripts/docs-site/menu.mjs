@@ -61,6 +61,7 @@ export const tabs = [
           ['features/plataforma-cuentas', 'Cuentas', 'users', 'Qué ve y qué puede hacer un operador con la cuenta de una persona.'],
           ['features/plataforma-recuperaciones', 'Recuperaciones', 'life-buoy', 'Cómo se resuelve un pedido de «Recuperar mi cuenta».'],
           ['features/plataforma-legales-y-auditoria', 'Legales y auditoría', 'scale', 'Los términos que se publican y el registro de lo que hizo cada operador.'],
+          ['features/plataforma-trabajos', 'Trabajos', 'calendar-clock', 'Cuándo corrió cada tarea y qué pedidos siguen trabados.'],
           ['features/plataforma-configuracion', 'Configuración', 'settings', 'Los topes y plazos que valen para toda la plataforma.'],
         ]),
       ]),

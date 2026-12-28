@@ -37,7 +37,7 @@ public sealed class ReadCapabilityCatalogTests
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(24, capabilities.Count(capability => capability.Access == Access.Business));
-        Assert.Equal(11, capabilities.Count(capability => capability.Access == Access.Platform));
+        Assert.Equal(15, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Equal(
@@ -45,8 +45,8 @@ public sealed class ReadCapabilityCatalogTests
              "org_find_person", "org_form", "org_form_catalogs", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
              "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_forms", "org_invitations",
              "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "platform_account", "platform_accounts", "platform_assistant_usage",
-             "platform_find_organization", "platform_module_requests", "platform_modules", "platform_organization",
-             "platform_organization_modules", "platform_organizations", "platform_recoveries", "platform_security"],
+             "platform_find_organization", "platform_job", "platform_jobs", "platform_module_requests", "platform_modules", "platform_organization",
+             "platform_organization_modules", "platform_organizations", "platform_queues", "platform_recoveries", "platform_security", "platform_stuck_work"],
             capabilities.Select(capability => capability.Key).Order(StringComparer.Ordinal));
         Assert.All(capabilities, capability =>
         {

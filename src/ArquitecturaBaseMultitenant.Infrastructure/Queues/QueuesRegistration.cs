@@ -2,6 +2,7 @@ using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -114,6 +115,8 @@ public static class QueuesRegistration
         ArgumentNullException.ThrowIfNull(environment);
 
         services.TryAddSingleton<QueuedMessageCatalog>();
+        services.TryAddSingleton<WorkFunctionCatalog>();
+        services.TryAddSingleton<RabbitMqHealthCheck>();
         services.TryAddSingleton<OrganizationTurnMetrics>();
         services.TryAddScoped<OrganizationTurnQueue>();
         services.TryAddScoped<IOrganizationTurnQueue>(provider => provider.GetRequiredService<OrganizationTurnQueue>());
@@ -134,7 +137,6 @@ public static class QueuesRegistration
         if (configuration.GetValue<bool>("FileDispatch:Enabled"))
         {
             services.AddSingleton<DispatchMetrics>();
-            services.AddSingleton<RabbitMqHealthCheck>();
             services.AddHealthChecks().AddCheck<RabbitMqHealthCheck>("rabbitmq",
                 failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded);
             services.AddHostedService<DispatchHost>();

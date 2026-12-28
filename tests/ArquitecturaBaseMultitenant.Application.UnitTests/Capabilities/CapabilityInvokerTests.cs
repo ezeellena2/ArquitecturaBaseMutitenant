@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Services.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -190,6 +191,27 @@ public sealed class CapabilityInvokerTests
 
         Assert.True(revoked.IsFailure);
         Assert.Equal(CapabilityErrors.NotAvailableCode, revoked.Error.Code);
+    }
+
+    [Theory]
+    [InlineData(Access.Business, CapabilityChannel.WhatsApp)]
+    [InlineData(Access.Consumer, CapabilityChannel.WhatsApp)]
+    [InlineData(Access.Business, CapabilityChannel.Mcp)]
+    [InlineData(Access.Business, CapabilityChannel.Assistant)]
+    [InlineData(Access.Consumer, CapabilityChannel.Assistant)]
+    public async Task Platform_job_reads_are_unknown_even_by_key_outside_platform(Access access, CapabilityChannel channel)
+    {
+        var invoker = new CapabilityInvoker(new FakeCaller(access, channel), new FakeReadOnlyScope());
+        var reads = new PlatformJobReadSource(null!, null!, TimeProvider.System).Capabilities;
+        Assert.Empty(await invoker.ListAvailableAsync(reads, read => read, Ct));
+        foreach (var read in reads)
+        {
+            var arguments = read.Key == "platform_job"
+                ? JsonSerializer.SerializeToElement(new { jobId = "rate-limit.counter-cleanup" }) : EmptyArgs;
+            var result = await invoker.InvokeAsync<CapabilityData>(read, arguments,
+                (_, _) => throw new InvalidOperationException("No debe leer datos de Plataforma."), Ct);
+            Assert.Equal(CapabilityErrors.NotAvailableCode, result.Error.Code);
+        }
     }
 
     private sealed class FakeCaller(Access access, CapabilityChannel channel) : ICapabilityCaller

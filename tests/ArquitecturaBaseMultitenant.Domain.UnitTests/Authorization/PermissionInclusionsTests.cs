@@ -20,6 +20,16 @@ public sealed class PermissionInclusionsTests
     }
 
     [Fact]
+    public void Viewing_jobs_is_independent_from_auditing_and_managing_operators()
+    {
+        const string read = "platform.jobs.read";
+        Assert.Equal([read], PlatformPermissions.Inclusions.Effective([read]));
+        Assert.DoesNotContain(read, PlatformPermissions.Inclusions.Effective(
+            [PlatformPermissions.Audit.Read, PlatformPermissions.Operators.Manage]));
+        Assert.DoesNotContain(read, PlatformPermissions.RequiringRecentProof);
+    }
+
+    [Fact]
     public void Modules_are_organization_wide_and_only_platform_management_requires_recent_proof()
     {
         foreach (var permission in new[] { "modules.read", "modules.manage" })

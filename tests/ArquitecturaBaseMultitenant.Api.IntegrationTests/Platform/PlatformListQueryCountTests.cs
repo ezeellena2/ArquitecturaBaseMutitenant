@@ -1,8 +1,12 @@
+using System.Net;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -59,6 +63,49 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
                      ("GET /api/platform/tenants/paged", "/api/platform/tenants/paged"),
                  })
             await ConstantQueryCount.AssertAsync(recorder, route, size => ConstantQueryCount.GetPageAsync(client, path, size, Ct));
+    }
+
+    [Fact]
+    [ConstantQueryRoute("GET /api/platform/scheduled-jobs/runs")]
+    public async Task Job_history_contract_needs_the_same_queries_with_or_without_filters()
+    {
+        const string path = "/api/platform/scheduled-jobs/runs";
+        var recorder = new RequestSqlRecorder();
+        await using var host = recorder.Attach(factory);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(host, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, [PlatformPermissions.Jobs.Read], Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+
+        const string id = "invitations.retention";
+        await using var scope = factory.Services.CreateAsyncScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
+        long number = 0;
+        for (var row = 0; row < 11; row++)
+        {
+            number = (await runs.StartAsync(id, Ct)).Value;
+            Assert.True((await runs.FinishAsync(number, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
+                FailedScopes: 1), Ct)).IsSuccess);
+        }
+
+        await ConstantQueryCount.AssertAsync(recorder, "GET " + path,
+            () => ReadAsync($"?jobId={id}&number={number}&attention=true", 1),
+            () => ReadAsync(string.Empty, 10));
+
+        recorder.Take();
+        using var list = await client.GetAsync("/api/platform/scheduled-jobs", Ct);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var commands = recorder.Take();
+        Assert.Single(commands, query => query.Sql.Contains("hangfire.hash", StringComparison.Ordinal));
+        Assert.Equal(2, commands.Count(query => query.Sql.Contains("ScheduledJobRuns", StringComparison.Ordinal)));
+
+        async Task ReadAsync(string query, int rows)
+        {
+            using var response = await client.GetAsync(path + query, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var page = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(Ct));
+            Assert.Equal(rows, page.RootElement.GetProperty("items").GetArrayLength());
+        }
     }
 
     [Fact]

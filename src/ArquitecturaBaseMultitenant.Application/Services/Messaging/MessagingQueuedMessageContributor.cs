@@ -1,13 +1,24 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Resources;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 
 /// <summary>
-/// Declara en el catálogo cerrado de mensajería la señal de drenaje del outbox (<c>messaging.drain-outbox</c>).
+/// Declara las funciones del núcleo y la señal de drenaje del outbox (<c>messaging.drain-outbox</c>).
 /// </summary>
-internal sealed class MessagingQueuedMessageContributor : IQueuedMessageContributor
+internal sealed class MessagingQueuedMessageContributor : IQueuedMessageContributor, IWorkFunctionContributor
 {
+    public IEnumerable<WorkFunction> Functions { get; } =
+    [
+        new("deliveries", true, WorkTexts.ResourceManager),
+        new("accounts", true, WorkTexts.ResourceManager),
+        new("invitations", false, WorkTexts.ResourceManager),
+        new("notifications", false, WorkTexts.ResourceManager),
+        new("limits", false, WorkTexts.ResourceManager),
+        new("files", false, WorkTexts.ResourceManager),
+    ];
+
     public const string DrainOutboxIdentity = "messaging.drain-outbox";
 
     public IEnumerable<QueuedMessageDefinition> Messages
@@ -21,7 +32,7 @@ internal sealed class MessagingQueuedMessageContributor : IQueuedMessageContribu
                 runsAsPlatform: true,
                 queue: CoreQueueNames.Outbox,
                 fairness: QueuedMessageFairness.Bounded("Una señal de drenaje de Plataforma; el outbox ya elige por turnos de organización (0066 §6).")) with
-            { IsDrainSignal = true };
+            { Function = "deliveries", IsDrainSignal = true };
         }
     }
 }

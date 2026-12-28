@@ -1,8 +1,11 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +28,8 @@ internal sealed class AssistantRetentionJob(
 {
     public static string Id => "assistant.retention";
 
+    public static string Function => "assistant.conversations";
+    public static ResourceManager Texts => AssistantTexts.ResourceManager;
     public static string Cron => "20 4 * * *";
 
     /// <summary>
@@ -33,16 +38,20 @@ internal sealed class AssistantRetentionJob(
     /// </summary>
     private const int ParallelScopes = 4;
 
-    public async Task RunAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
-        await RunOnceAsync(ct);
+        var result = await CleanAsync(ct);
         // Lo que se cortó antes de anotarse no tiene contenido, y el diario que revisa la pasada no lo devuelve.
         await using var scope = scopes.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IFileStoreMaintenance>().DiscardInterruptedAsync(
             "assistant", clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
+        return result;
     }
 
-    internal async Task<int> RunOnceAsync(CancellationToken ct)
+    internal async Task<int> RunOnceAsync(CancellationToken ct) =>
+        checked((int)(await CleanAsync(ct)).Affected.GetValueOrDefault());
+
+    private async Task<ScheduledJobResult> CleanAsync(CancellationToken ct)
     {
         IReadOnlyList<Guid> tenantIds;
         var nowUtc = clock.GetUtcNow().UtcDateTime;

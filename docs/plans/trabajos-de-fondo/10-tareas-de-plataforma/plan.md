@@ -2,9 +2,9 @@
 
 _Fecha de origen · 2026-12-18 · rehecho el 2026-12-26_
 
-**Estado:** pendiente · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. **No se programa hasta que lo avise el coordinador.** [Hoja de ruta](../../plan-de-desarrollo.md).
+**Estado:** en curso · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. La entrega 1 arrancó el 27/12 con el contrato y las pantallas de consulta. [Hoja de ruta](../../plan-de-desarrollo.md).
 
-**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../guides/condicion-de-cierre.md).
 
 **Spec:** [principal](spec.md) · [catálogo](spec-parte-catalogo.md) · [canales y preguntas](spec-parte-canales.md) · [contrato y datos](spec-parte-contrato.md) · [casos de una organización](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
@@ -36,7 +36,7 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 
 | Qué | De quién | Frena |
 |---|---|---|
-| El punto 7. El 12 era el último y salió del calendario el 26/12/2026 | Quien cierra el punto 7 lo confirma | Todo hasta esa confirmación. B2, B3 y B5 tocan los mismos trabajos y sus descubrimientos |
+| Orden de las migraciones | Ícono de la IA | Antes de integrar, B1 y B5 deben quedar en serie después de la migración del ícono |
 | Su E1: canales, pantallas, textos, ayuda y control por área | Base de IA | Solo B7. La pantalla sale igual |
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
@@ -48,7 +48,7 @@ Se cierra cuando un operador contesta las preguntas en la pantalla y en el Asist
 
 ### K1 · Contrato de la 1
 
-Escribir en `docs/contracts/openapi.json` las cinco rutas de la 1 ([spec](spec.md#contrato) y [ejemplos](spec-parte-contrato.md)), con sus dos controllers en `Api/Controllers/Platform/` devolviendo 501, y sumarlas a `OpenStageTemporary501Routes` y a `GrowingCollectionContractTests`. Acá nacen `platform.jobs.read` (la constante, lo que incluye y sus textos), los estados y motivos como enumeraciones, y los errores con su texto en los dos idiomas. Los ejemplos traen un trabajo de cada estado, uno sin datos, uno de otra versión y una vista sin nada trabado. En el front, `npm run contracts` y los dobles en `src/test/mocks`. **Prueba:** `RouteIsolationMatrixTests` y `contracts:check`.
+Escribir en `docs/contracts/openapi.json` las cinco rutas de la 1 ([spec](spec.md#contrato) y [ejemplos](spec-parte-contrato.md)), con sus dos controllers en `Api/Controllers/Platform/` devolviendo 501, y sumarlas a `OpenStageTemporary501Routes` y a `GrowingCollectionContractTests`. Acá nacen `platform.jobs.read` (la constante, lo que incluye y sus textos), los estados y motivos como enumeraciones, y los errores con su texto en los dos idiomas. Los ejemplos traen un trabajo de cada estado, uno sin datos, uno de otra versión y una vista sin nada trabado. En el front, `npm run contracts` y los dobles en `src/test/mocks`. **Prueba:** `RouteIsolationMatrixTests` y `contracts:check`. En K1, `PlatformListQueryCountTests` mide el historial provisional con y sin filtros. En B4 pasa a medir las corridas guardadas y se retiran los 501 de Horarios. En B6 se retiran los de Qué está trabado.
 
 ### Back
 
@@ -62,20 +62,21 @@ Rutas desde `src/ArquitecturaBaseMultitenant.`. (R) lleva revisión adversarial.
 | B4 · Leer los trabajos | `PlatformScheduledJobsController`, `PlatformScheduledJobService` y dos lectores: el de corridas y `ScheduledJobCalendarReader`, que lee `hangfire.hash`, el estado de lo último encolado en `hangfire.job` y si el bloqueo está tomado, con la conexión de EF | `PlatformAuditController` y `PlatformAuditService` | `PlatformScheduledJobTests` nuevo: TR-01, TR-03, TR-04 y TR-06. La próxima vez, igual a `GetRecurringJobs()`. Tres consultas en `PlatformListQueryCountTests` |
 | B5 · Las funciones de lo trabado (R) | Una migración con `messaging.read_stuck_work` y sus índices, creados sin bloquear, y las dos que cuentan archivos y difusiones de todas las organizaciones, cada una con su política. La línea de Difusiones en `StorageCrossings.txt`: es la que cruza, por `platform.Tenants` | `messaging.has_work_signal` y su índice, en `DispatchWorkSignalIndex` | `StuckWorkFunctionTests` nuevo: TR-05, y que ninguna devuelva un identificador ni corra dentro de una organización. Que `mt_app` siga sin leer `dispatch`, como `DispatchOutboxMigrationTests`. Con 100.000 mensajes, plan por índice y menos de 500 ms. La vuelta atrás saca funciones e índices sin tocar un mensaje |
 | B6 · Leer lo trabado (R) | `PlatformStuckWorkController`, `PlatformStuckWorkService` y `IWorkBacklogReader`, el puerto para lo que lee su dato propio: Correos y Archivos en el núcleo, Difusiones en WhatsApp y Avisos del tope en el Asistente. `DispatchHost` guarda el estado de cada cola, también las apagadas | `StoredFileCleanupReader` para la forma de llamar, `WhatsAppChannelReader` y `PlatformAuditService` | `PlatformStuckWorkTests` nuevo: TR-04 a TR-06, el orden, lo de más de 30 días y el tope de 1.000. Con el correo rechazado, no dice «al día». Cinco consultas. Si falla una, falla la vista |
-| B7 · IA de la 1 | Registrar `PlatformJobReadSource` y `PlatformJobScreenSource`, con sus textos y ejemplos. Artículo `platform.jobs`, `CapabilityCoverage/jobs.tsv` y las preguntas en `TestFeatures/ChannelQuestions/jobs` | Lo que deje la Base de IA. `PlatformSecurityReadSource` | La batería de preguntas con el permiso y sin él. TR-04 por cada clave. Las dos reglas de [canales](spec-parte-canales.md#acciones-del-asistente), con una infracción de cada una |
+| B7 · IA de la 1 | Conectar el contexto de la ficha de F1 al ícono. Registrar `PlatformJobReadSource` y `PlatformJobScreenSource`, con sus textos y ejemplos. Artículo `platform.jobs`, `CapabilityCoverage/jobs.tsv` y las preguntas en `TestFeatures/ChannelQuestions/jobs` | Lo que deje la Base de IA. `PlatformSecurityReadSource` | La batería de preguntas con el permiso y sin él. TR-04 por cada clave. Las dos reglas de [canales](spec-parte-canales.md#acciones-del-asistente), con una infracción de cada una |
 
 **Detalles que no se pueden perder**
 
-- **B1.** `Number` es una secuencia de la base, y es el número que ve la persona. La tabla nace con `RequestedAtUtc`, `StartedAtUtc` nulo y la referencia al evento, que recién se escriben en la 2. «Abierta» es solo la que tiene inicio.
+- **B1.** `Number` es una secuencia de la base, y es el número que ve la persona. Como excepción a la clave Guid de `Entity`, la propia secuencia es la clave del historial. La tabla nace con `RequestedAtUtc`, `StartedAtUtc` nulo y la referencia al evento, que recién se escriben en la 2. «Abierta» es solo la que tiene inicio.
 - **B2.** Anotar corre en su propio alcance, con 3 segundos de tope, y nunca frena el trabajo: si falla, va al log. Quien empieza una corrida cierra la que haya quedado abierta del mismo trabajo, porque tiene el bloqueo.
 - **B2.** El filtro de Hangfire es síncrono y no puede esperar al servicio. La omisión es un `INSERT` directo por la conexión del bloqueo, antes de cerrarla: una excepción a la regla de guardado que se escribe en su ficha.
 - **B2.** El número de la corrida va en el ámbito del log, para encontrar qué organización falló. Los sobres que ya existen en Hangfire no cambian: `ScheduledJobDispatcher.RunAsync(id, ct)` conserva nombre y firma.
 - **B4 y B6.** La palabra, si requiere atención y el orden se deciden en un solo lugar, `WorkStatePolicy`. Las funciones de PostgreSQL reciben los plazos y cuentan: no deciden. Las vistas, Inicio y el Asistente muestran lo que ya vino decidido.
 - **B4.** «En curso» es una corrida abierta con el bloqueo `scheduled-job:<id>` tomado en `pg_locks`, filtrando por la base. Abierta y sin bloqueo es «Falló, se cortó».
 - **B4.** Demorada: la próxima vez pasó hace más de 10 minutos, o lo último encolado lleva 10 minutos sin empezar. Hangfire adelanta la próxima vez al encolar. Lo que corrió sin dejar fila es «Sin datos».
+- **B5.** Archivos abarca tanto `tenant.StoredFiles` como `platform.PlatformStoredFiles`, según el lado del pedido. Difusiones declara `WorkFunction.RequiredFeature`. Tanto sus pendientes como sus mensajes con organización consultan `platform.Tenants` y `platform.TenantFeatures`. Las señales globales se mantienen. Las funciones reutilizan las políticas de descubrimiento de `mt_owner`. Como `WithModule` es LINQ, la función SQL recibe el valor de entrada del catálogo y reproduce la regla por origen. `StuckWorkFunctionTests` compara sus resultados con `WithModule`.
 - **B5.** Todo se mide desde `coalesce(delivery_at, inserted_at)`: ventana, plazos e índice. Lo que nadie tomó no se corta a las 24 horas. Si con volumen no entra, la vista lo dice.
 - **B5.** La función recibe del catálogo qué mensajes se resuelven con otro y cómo ([tabla](spec-parte-catalogo.md#con-qué-se-da-por-resuelto-cada-mensaje)). La difusión sale del cuerpo sin devolverla. El plazo sin tomar suma el `EffectiveExecutionTimeout` de cada mensaje.
-- **B5.** Parte de lo pendiente, con índices parciales: la tabla no se limpia. Cada índice cuesta una entrada por mensaje: medir el alta antes y después, y si pasa del 5 % probar uno de bloques.
+- **B5.** Parte de lo pendiente, con índices parciales y las [claves de publicaciones sin toma](spec-parte-contrato.md#datos). B1 instala los triggers para soltar el bloqueo de creación antes de cargar el histórico en B5. La tabla de eventos no se limpia. Cada índice cuesta una entrada por mensaje: medir el alta antes y después, y si pasa del 5 % probar uno de bloques.
 - **B5 y B6.** Difusiones y Avisos del tope dejan afuera las organizaciones suspendidas o con el módulo apagado. Los dos lectores filtran con `WithModule`, que ya existe: es la misma condición con que hoy un aviso no se manda. Los de un espacio personal cuentan.
 - **B6.** No se atrapa la falla de una fuente para seguir: la vista diría «al día».
 
@@ -83,7 +84,7 @@ Rutas desde `src/ArquitecturaBaseMultitenant.`. (R) lleva revisión adversarial.
 
 | Tarea | Qué hace y archivos | Copia de | Prueba dirigida |
 |---|---|---|---|
-| F1 · Horarios | «Trabajos» en `src/layouts/navigation/platform.ts`. En `src/areas/platform/jobs`, `/plataforma/trabajos`: el selector de dos vistas, la lista, la ficha rápida y el historial en `?trabajo=`. La ficha le dice al ícono qué trabajo es. En `PlatformToResolve.tsx`, el grupo Trabajos, primero ([orden](../../plan-de-desarrollo.md#seis-desarrollos-en-tandas)): si su consulta falla, los otros siguen. `platformJobs.json` en es y en | `JP1-Tareas` y `JP1-Historial` en «Solo consulta», `ARQ-Horarios` y `ARQ-Inicio`. `SecurityAuditPage.tsx` y el `SegmentedControl` de Chats | `JobsPage.test.tsx`: cada palabra de estado, buscar, filtrar, volver al mismo lugar, recargar la ficha, una cuenta en otra zona donde cambia el día, sin permiso, sin datos y una entrada de menú que aparece solo con el permiso |
+| F1 · Horarios | «Trabajos» en `src/layouts/navigation/platform.ts`. En `src/areas/platform/jobs`, `/plataforma/trabajos`: el selector de dos vistas, la lista, la ficha rápida y el historial en `?trabajo=`. En B7, con E1 de la Base de IA, la ficha le pasa el trabajo a `useAssistantContext`. En `PlatformToResolve.tsx`, el grupo Trabajos, primero ([orden](../../plan-de-desarrollo.md#seis-desarrollos-en-tandas)): si su consulta falla, los otros siguen. `platformJobs.json` en es y en | `JP1-Tareas` y `JP1-Historial` en «Solo consulta», `ARQ-Horarios` y `ARQ-Inicio`. `SecurityAuditPage.tsx` y el `SegmentedControl` de Chats | `JobsPage.test.tsx`: cada palabra de estado, buscar, filtrar, volver al mismo lugar, recargar la ficha, una cuenta en otra zona donde cambia el día, sin permiso, sin datos y una entrada de menú que aparece solo con el permiso |
 | F2 · Qué está trabado | `/plataforma/trabajos/trabados`, el detalle de una función y `/plataforma/trabajos/tecnico` | `ARQ-Resumen` y `ARQ-Diagnostico`. `QuickDetail.tsx` y `DetailGrid.tsx` | `StuckWorkPage.test.tsx`: orden, los dos filtros, buscar «código» desde el filtro de atención y encontrarlo, todo al día, error que no dice «al día», y 20 idas y vueltas sin pedidos en reposo |
 
 Buscar mira todas las funciones y también lo que incluyen, aunque el filtro esté puesto. «Ver por organización» no va en la 1: aparece con la 3 y su permiso.
@@ -218,4 +219,8 @@ Cada ficha `job-*.md` de esta carpeta tiene su decisión, sus defectos y sus pru
 
 ## Cambios al contrato
 
-Vacía al empezar.
+El ícono de la Base de IA ya está disponible. La ficha de Horarios usa `platform.jobs.detail` para que la misma dirección tenga preguntas distintas con un trabajo elegido. El acceso y el permiso son los de la lista.
+
+La batería de B7 comprueba los turnos escritos. Queda pendiente repetirla con voz cuando la Base de IA permita grabar en Plataforma. Hoy el grabador y el endpoint de audio se ofrecen solo en Empresa.
+
+La pregunta 3 distingue corridas parciales y fallidas. La consulta agrupa ambas en un solo viaje y las lecturas del Asistente exponen `partialLast30Days` por separado. La lista y la ficha suman `lastExecutionAtUtc` para la fecha que dejó otra versión. La hora diaria usa `HH:mm:ss`. Personas, organizaciones y fallas tienen su propio indicador de tope ([contrato](spec-parte-contrato.md)).

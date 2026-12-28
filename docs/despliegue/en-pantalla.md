@@ -46,6 +46,8 @@ En `appsettings` (o fijo en el código) queda solo lo secreto, lo que fija un pr
 
 | Valor | Dónde | Motivo |
 |---|---|---|
+| Historial de 90 días, purga de 500 por final y 3 segundos por anotación | `ScheduledJobRunService`, `ScheduledJobDispatcher` y `ScheduledJobLocks` | Acotan las escrituras del registro técnico sin detener la tarea |
+| Ventana de 30 días, límite visible de 1.000, esperas de publicación, toma y recuperación, demora del calendario y ejecución prolongada | `StuckWorkPolicy` y `WorkStatePolicy` | Hacen comparables los resultados de las copias y separan las fallas de las esperas normales |
 | Vigencia, largo, intentos, espera para reenviar y bloqueo de los códigos de ingreso | `Authentication:LoginCode` | seguridad: frenan la adivinación, y valen igual para todas las organizaciones |
 | Vigencia de una invitación | `Authentication:Invitations:LifetimeDays` | seguridad: es lo que dura un enlace que da acceso a una organización |
 | Vida del código de autorización, del token, del refresh y de la cookie | `Authentication:Lifetimes` | seguridad de la sesión |

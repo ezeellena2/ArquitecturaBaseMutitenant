@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -98,7 +99,7 @@ public sealed class InvitationRetentionAdversarialTests(ApiFactory factory)
         }
     }
 
-    private Task RunAsync<TJob>() where TJob : IScheduledJob =>
+    private Task<ScheduledJobResult> RunAsync<TJob>() where TJob : IScheduledJob =>
         ActivatorUtilities.CreateInstance<TJob>(factory.Services).RunAsync(Ct);
 
     private static Email Mail(string name) => Email.Create($"{name}-{Guid.NewGuid():N}@example.test").Value;

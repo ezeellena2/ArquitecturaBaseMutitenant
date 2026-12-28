@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -39,7 +40,7 @@ internal static class SchedulingRegistration
         {
             var connections = provider.GetRequiredService<DatabaseConnections>();
             var options = provider.GetRequiredService<IOptions<ScheduledJobOptions>>().Value;
-            return CreateStorage(connections, options);
+            return CreateStorage(connections, options, provider.GetRequiredService<ILogger<ScheduledJobLocks>>());
         }));
 
         services.AddScheduledJobInfrastructure();
@@ -58,7 +59,8 @@ internal static class SchedulingRegistration
         return services;
     }
 
-    internal static ScheduledJobStorage CreateStorage(DatabaseConnections connections, ScheduledJobOptions options)
+    internal static ScheduledJobStorage CreateStorage(DatabaseConnections connections, ScheduledJobOptions options,
+        ILogger<ScheduledJobLocks>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(connections);
         ArgumentNullException.ThrowIfNull(options);
@@ -76,7 +78,7 @@ internal static class SchedulingRegistration
             connections.Jobs,
             connections.JobLocks,
             storageOptions,
-            TimeSpan.FromDays(options.FailedRetentionDays));
+            TimeSpan.FromDays(options.FailedRetentionDays), logger: logger);
     }
 
     /// <summary>El almacenamiento sobre el pool de Hangfire, con los locks de los trabajos en conexiones propias sin pool.</summary>
@@ -85,9 +87,10 @@ internal static class SchedulingRegistration
         string jobLocksConnectionString,
         PostgreSqlStorageOptions storageOptions,
         TimeSpan? failedRetention = null,
-        TimeSpan? lockWatchInterval = null) =>
+        TimeSpan? lockWatchInterval = null,
+        ILogger<ScheduledJobLocks>? logger = null) =>
         new(new NpgsqlConnectionFactory(jobsConnectionString, storageOptions), storageOptions,
-            new ScheduledJobLocks(jobLocksConnectionString, lockWatchInterval),
+            new ScheduledJobLocks(jobLocksConnectionString, lockWatchInterval, logger),
             failedRetention ?? TimeSpan.FromDays(14));
 
     internal static void ConfigureServer(

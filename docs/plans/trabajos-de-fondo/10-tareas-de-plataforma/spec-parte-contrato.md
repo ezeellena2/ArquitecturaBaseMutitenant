@@ -7,25 +7,28 @@
 **`GET scheduled-jobs`**
 
 ```json
-{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 1,
+{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 1, "firstPriority": 40,
   "jobs": [{
-    "id": "rate-limit.counter-cleanup", "name": "Limpieza de límites de uso",
+    "id": "rate-limit.counter-cleanup", "name": "Limpieza de límites de uso", "purpose": "Borra los contadores que ya no cuentan.",
     "function": { "key": "limits", "name": "Límites de uso" },
-    "schedule": { "kind": "daily", "timeOfDay": "03:35", "timeZoneId": "UTC" },
+    "schedule": { "kind": "daily", "timeOfDay": "03:00:00", "timeZoneId": "UTC" },
     "state": "partial", "needsAttention": true,
     "nextStep": "Nada por ahora. A la próxima vuelve a probar. Si mañana sigue igual, avisale a quien mantiene el servicio.",
-    "lastRun": { "number": 481, "startedAtUtc": "2026-12-26T03:35:00Z", "finishedAtUtc": "2026-12-26T03:35:09Z",
-      "outcome": "partial", "reason": "scopesFailed", "failedScopes": 1, "affected": 1240, "unit": "contadores" },
-    "lastCompletedAtUtc": "2026-12-25T03:35:09Z", "failuresLast30Days": 2, "nextRunAtUtc": "2026-12-27T03:35:00Z",
+    "lastExecutionAtUtc": "2026-12-26T03:00:00Z",
+    "lastRun": { "number": 481, "startedAtUtc": "2026-12-26T03:00:00Z", "finishedAtUtc": "2026-12-26T03:00:09Z",
+      "outcome": "partial", "reason": "scopesFailed", "failedScopes": 1, "affected": 1000, "limitReached": true, "unit": "contadores",
+      "resultText": "Falló en 1 organización. En las demás borró más de 1.000 contadores." },
+    "lastCompletedAtUtc": "2026-12-25T03:00:09Z", "failuresLast30Days": 0, "partialLast30Days": 2, "nextRunAtUtc": "2026-12-27T03:00:00Z",
     "editable": false, "notEditableReason": "Todavía no se puede cambiar desde acá." }] }
 ```
 
 **`GET stuck-work`**
 
 ```json
-{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 3, "older": 0,
+{ "observedAtUtc": "2026-12-26T12:40:00Z", "attention": 3, "firstPriority": 20, "older": 0,
   "functions": [{
     "key": "files", "name": "Archivos", "includes": "Fotos, audios y documentos que ya no se usan",
+    "measurement": "Revisamos la cola y los archivos liberados hace más de una hora que siguen guardados.",
     "state": "failed", "needsAttention": true, "noticed": false, "sinceUtc": "2026-12-26T09:30:00Z",
     "items": 2, "unit": "archivos", "organizations": 1, "people": null,
     "meanwhile": "Siguen ocupando lugar. No los ve nadie.",
@@ -38,15 +41,21 @@
 
 | Ruta | Campos |
 |---|---|
-| `scheduled-jobs/{id}` | Los del listado, `purpose`, `meanwhile` y `work`: la fila de su función en lo trabado, o `null` si no tiene cola |
-| `scheduled-jobs/runs` | `items`, `nextCursor` y `hasMore`, de a 10. Cada corrida lleva `jobId`, `jobName`, `origin` y los campos de `lastRun` |
+| `scheduled-jobs/{id}` | Los del listado y `work`: la fila de su función en lo trabado, o `null` si no tiene cola |
+| `scheduled-jobs/runs` | `items`, `nextCursor` y `hasMore`, de a 10. Enviá el valor recibido en `nextCursor` como `cursor` para continuar con los mismos filtros. Cada corrida lleva `jobId`, `jobName`, `origin` y los campos de `lastRun` |
 | `stuck-work/technical` | `observedAtUtc`, `version`, `startedAtUtc` y `publisherConnected`; `queues`, con `queue`, `enabled` y `listening`; `messages`, con `contract`, `queue`, `functionName`, `state`, `items` y `sinceUtc`; y `older` |
 
 - `state` y `outcome` son los de la tabla de palabras: `completed`, `upToDate`, `requested`, `running`, `retrying`, `partial`, `skipped`, `late`, `failed`, `review` y `noData`. Los textos llegan traducidos del servidor.
-- `reason` es un código cerrado. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
+- `lastExecutionAtUtc` es la fecha conocida de la última ejecución en la lista y en la ficha. Si la ejecutó otra versión y no dejó una fila, la fecha viene del calendario, `lastRun` queda en `null` y se ve «Sin datos». No se inventa un número de corrida.
+- La lista y la ficha separan las fallas (`failuresLast30Days`) de las ejecuciones parciales (`partialLast30Days`). Su `reasonText` explica el estado actual, por ejemplo, el turno que no empezó. La última ejecución y cada fila del historial tienen su propio `reasonText` y un `resultText` con el resultado en palabras del trabajo cuando hay una cantidad que informar.
+- `reason` es un código cerrado. `reasonText` trae la explicación traducida. En TR-02, `processingDisabled` indica que el proceso está apagado en esta copia y `keyRingMismatch` que las claves de esta copia no coinciden. En ambos casos `affected` cuenta las cuentas derivadas, incluso cero. Con alguna derivación fallida, `outcome` es `partial`, `reason` es `handOverFailed` y `failedScopes` cuenta las fallidas. Nunca viaja el mensaje de una excepción, un nombre de servidor ni un identificador de organización.
+- `firstPriority` permite comparar las primeras filas de las dos listas en Inicio. Lo calcula `WorkStatePolicy` con el mismo criterio de orden de las vistas. El valor menor va primero, en empate se muestra la función y sin pendientes llega `null`.
+- El listado incluye `purpose` para buscar por nombre, función y propósito sin consultar una ficha por fila.
+- `measurement` explica qué se revisó en la ficha de la función. Lo traduce el área que conoce si además de la cola se revisaron sus datos.
 - `noticed` dice si la gente nota que esa función se frene. Lo declara la función y ordena la lista.
+- `unit` viene traducida en singular para una unidad y en plural para las demás cantidades.
 - `organizations` es `null` cuando el pedido no dice de cuál es. `people`, cuando no se puede contar.
-- Las cantidades tienen tope: pasado 1.000 llegan con `limitReached` y se leen «más de 1.000».
+- Cada cantidad que pasa de 1.000 se lee «más de 1.000». `limitReached` se refiere solo a la cantidad principal del objeto (`items`, `affected` u `older`). Para personas, organizaciones y fallas se usan, respectivamente, `peopleLimitReached`, `organizationsLimitReached` y `failedScopesLimitReached`. Con 1.000 exactos el indicador es falso.
 - Un horario que no entra en «cada tanto», «cada hora» o «todos los días» llega como `custom`, con su próxima vez.
 - **En qué zona se dice la hora.** El horario del código viene en UTC y se dice en la zona de la cuenta de quien mira, sacada de la próxima vez: en otra zona puede cambiar el día. El que se guardó en la 2 se dice en la zona elegida, con su nombre, porque ahí se decidió. La última y la próxima vez, siempre en la de quien mira.
 
@@ -69,7 +78,8 @@
 - **Volumen.** Con los horarios del punto 7 son unas 37 corridas por día. Se guardan 90 días. Las viejas se borran al anotar cada final, de a 500, sin otro trabajo por reloj.
 - **El calendario** se lee de `hangfire.hash` y `hangfire.job` con la conexión de la lectura, no con la de Hangfire. Así respeta el solo lectura y el límite de tiempo del catálogo de IA. Una prueba lo compara con `GetRecurringJobs()` para notar un cambio al actualizar el paquete.
 - **Lo trabado** sale de tres funciones de PostgreSQL: `messaging.read_stuck_work`, para los pedidos, y una para Archivos y otra para Difusiones, cuyas tablas son de cada organización. Las tres cumplen lo mismo: devuelven solo cantidades y fechas, llevan `search_path` fijo, nadie más que la aplicación las corre y fallan si hay una organización activa. La aplicación sigue sin leer `dispatch`. Correos y Avisos del tope se leen directo.
-- **Índices en `dispatch`:** uno parcial para los efectos sin terminar, otro para lo que no se pudo leer y otro por contrato y fecha en que tocaba. Se eligen midiendo con 100.000 mensajes: la tabla no se limpia y recorrerla entera no sirve.
+- **Índices en `dispatch`.** Dos parciales cubren los efectos sin terminar y la fecha efectiva de los pedidos sin publicar, incluidos los ilegibles. Otro índice busca la última sustitución posterior por contrato, alcance, identificador del trabajo cuando corresponde y fecha. Un pedido anterior terminado no resuelve uno posterior. Para los publicados sin efecto, la condición depende de dos tablas. `dispatch.unclaimed_events` guarda solo la clave de entrega (origen, clave de efecto y revisión). Al publicar, un trigger la agrega si todavía no hay efecto. La primera toma la quita. Si la toma llega antes de la confirmación, la confirmación comprueba el efecto y deja la clave afuera.
+- **Convivencia y reversión.** B1 instala el registro privado y los dos triggers para ambas versiones. B1 también permite que `dispatch.work_id` reconozca las difusiones anteriores. B5 crea el índice de sustituciones sin bloquear las escrituras y carga las claves anteriores una vez, después de soltar los bloqueos de creación. La lectura revalida cada candidato para descartar tomas concurrentes. Al revertir B5 salen las consultas y los tres índices. Al revertir B1 se descarta el registro auxiliar. No cambia ningún evento ni efecto. Al volver a subir se recuperan incluso pedidos que llevan más de 30 días esperando.
 - **Dos versiones.** La tabla y las funciones son aditivas. Una copia vieja corre sin anotar y se ve «Sin datos».
 - **Sin caché ni cuota propias.** Cuentan las cuotas generales. Las dos vistas leen de PostgreSQL, así que contestan aunque RabbitMQ o Redis estén caídos.
 - **Cero consultas periódicas nuevas:** se lee al abrir la pantalla, al entrar a Inicio o al preguntar.

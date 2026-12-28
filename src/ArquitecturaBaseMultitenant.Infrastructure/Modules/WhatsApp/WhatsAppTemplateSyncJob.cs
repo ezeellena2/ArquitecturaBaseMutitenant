@@ -1,7 +1,10 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,18 +29,19 @@ internal sealed partial class WhatsAppTemplateSyncJob(
 {
     public static string Id => "whatsapp.template-sync";
 
+    public static string Function => "whatsapp.templates";
+    public static ResourceManager Texts => WhatsAppTexts.ResourceManager;
     public static string Cron => "55 4 * * *";
 
-    public async Task RunAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
         // 0064 §11: una copia con otro anillo no abre lo que guardaron las demás ni escribe lo que ellas no podrían abrir.
-        var blocked = !options.Value.ProcessInboundInBackground ? "background processing is off in this copy"
-            : await keyRings.AllMatchAsync(ct) ? null : "the key ring of this copy does not match";
-        if (blocked is null) await RunOnceAsync(ct);
-        else await HandOverAsync(blocked, ct);
+        if (!options.Value.ProcessInboundInBackground) return await HandOverAsync(JobRunReason.ProcessingDisabled, ct);
+        if (!await keyRings.AllMatchAsync(ct)) return await HandOverAsync(JobRunReason.KeyRingMismatch, ct);
+        return await RunOnceAsync(ct);
     }
 
-    internal Task RunOnceAsync(CancellationToken ct) => ForEachPendingAsync(async (account, provider, token) =>
+    internal Task<ScheduledJobResult> RunOnceAsync(CancellationToken ct) => ForEachPendingAsync(async (account, provider, token) =>
     {
         var sync = provider.GetRequiredService<IWhatsAppTemplateSyncService>();
         var listed = await sync.SyncAccountAsync(account, token);
@@ -46,15 +50,18 @@ internal sealed partial class WhatsAppTemplateSyncJob(
     }, ct);
 
     // Buscar lo pendiente y dejar el aviso no abre ninguna clave.
-    private Task HandOverAsync(string reason, CancellationToken ct)
+    private Task<ScheduledJobResult> HandOverAsync(JobRunReason reason, CancellationToken ct)
     {
-        LogHandedOver(logger, reason);
+        LogHandedOver(logger, reason == JobRunReason.ProcessingDisabled
+            ? "background processing is off in this copy"
+            : "the key ring of this copy does not match");
         return ForEachPendingAsync(async (account, provider, token) => (await provider
-            .GetRequiredService<IWhatsAppTemplateSyncTriggerService>().RequestAsync(account.ChannelId, token)).IsSuccess, ct);
+            .GetRequiredService<IWhatsAppTemplateSyncTriggerService>().RequestAsync(account.ChannelId, token)).IsSuccess, ct, reason);
     }
 
-    private async Task ForEachPendingAsync(
-        Func<WhatsAppTemplateAccountRow, IServiceProvider, CancellationToken, Task<bool>> work, CancellationToken ct)
+    private async Task<ScheduledJobResult> ForEachPendingAsync(
+        Func<WhatsAppTemplateAccountRow, IServiceProvider, CancellationToken, Task<bool>> work, CancellationToken ct,
+        JobRunReason? handOver = null)
     {
         IReadOnlyList<WhatsAppTemplateAccountRow> accounts;
         IReadOnlyList<Guid> organizations;
@@ -81,6 +88,11 @@ internal sealed partial class WhatsAppTemplateSyncJob(
             }
         }
         if (failed > 0) LogPartial(logger, failed, accounts.Count);
+        var completedCount = accounts.Count - failed;
+        if (handOver is null) return CleanupProgress.Result(failed, false, completedCount);
+        return failed > 0
+            ? new(JobRunOutcome.Partial, JobRunReason.HandOverFailed, failed, Affected: completedCount)
+            : new(JobRunOutcome.Skipped, handOver, Affected: completedCount);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "WhatsApp template sync partial: {Failed} of {Total} accounts incomplete")]

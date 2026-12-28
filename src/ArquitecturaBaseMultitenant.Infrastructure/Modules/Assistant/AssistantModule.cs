@@ -20,6 +20,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
+/// <summary>Conecta el almacenamiento, los proveedores y los trabajos del Asistente con el núcleo.</summary>
 public static class AssistantModule
 {
     /// <summary>La cola dedicada de los turnos (KAN-426): la escucha el oyente y la mira el rescate antes de reencolar.</summary>
@@ -107,6 +108,7 @@ public static class AssistantModule
     private static void AddBudgetNotices(IServiceCollection services)
     {
         services.AddScoped<IAssistantBudgetAlertRepository, AssistantBudgetAlertRepository>();
+        services.AddScoped<IWorkBacklogReader, AssistantBudgetBacklogReader>();
         services.AddScoped<IAssistantBudgetEmailRenderer, Email.AssistantBudgetEmailRenderer>();
         services.AddScoped<IBackgroundSafetyNetParticipant, AssistantBudgetSafetyNetParticipant>();
     }

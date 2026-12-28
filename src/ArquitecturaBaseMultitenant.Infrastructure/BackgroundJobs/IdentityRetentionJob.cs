@@ -1,6 +1,8 @@
-using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,10 +23,13 @@ internal sealed partial class IdentityRetentionJob(
 {
     public static string Id => "identity.retention";
 
+    public static string Function => "accounts";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "10 3 * * *";
 
-    public async Task RunAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
+        var progress = new CleanupProgress();
         var codes = new Tally("login codes");
         var audits = new Tally("sign-ins");
         var tokens = new Tally("OpenIddict tokens");
@@ -38,11 +43,11 @@ internal sealed partial class IdentityRetentionJob(
         // Un carril por clase de dato: una purga que falla no frena a las otras y ninguna gasta sola el presupuesto.
         CleanupLane[] lanes =
         [
-            Batches(codes, (service, token) => service.PurgeLoginCodesAsync(token)),
+            Batches(progress, codes, (service, token) => service.PurgeLoginCodesAsync(token)),
             async token =>
             {
                 var batch = await InScopeAsync(service => service.PurgeLoginAuditsAsync(afterAudit, token));
-                if (batch.IsFailure) return Fail(batch.Error.Code);
+                if (batch.IsFailure) return Fail(progress, batch.Error.Code);
                 audits.Total += batch.Value.Removed;
                 afterAudit = batch.Value.Next;
                 return afterAudit is not null;
@@ -50,40 +55,42 @@ internal sealed partial class IdentityRetentionJob(
             async token =>
             {
                 var tranche = await InScopeAsync(service => service.PruneSessionsAsync(from, token));
-                if (tranche.IsFailure) return Fail(tranche.Error.Code);
+                if (tranche.IsFailure) return Fail(progress, tranche.Error.Code);
                 tokens.Total += tranche.Value.Tokens;
                 authorizations.Total += tranche.Value.Authorizations;
                 from = tranche.Value.NextFromUtc;
                 return from is not null;
             },
-            Batches(buckets, (service, token) => service.PurgeMessageQuotaBucketsAsync(token)),
-            Batches(closedSessions, (service, token) => service.PurgeClosedBrowserSessionsAsync(token)),
-            Batches(cancelTickets, (service, token) => service.PurgeCancelTicketsAsync(token)),
+            Batches(progress, buckets, (service, token) => service.PurgeMessageQuotaBucketsAsync(token)),
+            Batches(progress, closedSessions, (service, token) => service.PurgeClosedBrowserSessionsAsync(token)),
+            Batches(progress, cancelTickets, (service, token) => service.PurgeCancelTicketsAsync(token)),
         ];
 
         TimeProvider clock;
         await using (var scope = scopes.CreateAsyncScope())
             clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
-        if (!await CleanupDrain.RunAsync(clock, lanes, ct, exception => ExceptionLog.Write(logger, nameof(IdentityRetentionJob), exception)))
-            CleanupDrain.LogUnfinished(logger, Id);
-
-        foreach (var tally in (Tally[])[codes, audits, tokens, authorizations, buckets, closedSessions, cancelTickets])
+        var completed = await CleanupDrain.RunScheduledAsync(clock, lanes, progress, logger, Id, ct);
+        Tally[] totals = [codes, audits, tokens, authorizations, buckets, closedSessions, cancelTickets];
+        foreach (var tally in totals)
             if (tally.Total > 0) LogRemoved(logger, tally.Total, tally.Kind);
+        progress.Affected = totals.Sum(tally => tally.Total);
+        return progress.Finish(completed);
     }
 
     /// <summary>El carril de una purga por lotes: pide uno por vuelta hasta que no encuentra nada.</summary>
-    private CleanupLane Batches(Tally tally, Func<IIdentityRetentionService, CancellationToken, Task<Result<int>>> purge) => async token =>
+    private CleanupLane Batches(CleanupProgress progress, Tally tally,
+        Func<IIdentityRetentionService, CancellationToken, Task<Result<int>>> purge) => async token =>
     {
         var removed = await InScopeAsync(service => purge(service, token));
-        if (removed.IsFailure) return Fail(removed.Error.Code);
+        if (removed.IsFailure) return Fail(progress, removed.Error.Code);
         tally.Total += removed.Value;
         return removed.Value != 0;
     };
 
-    private bool Fail(string failure)
+    private bool Fail(CleanupProgress progress, string failure)
     {
         LogFailed(logger, failure);
-        return false;
+        return progress.StopFailed();
     }
 
     private sealed class Tally(string kind)

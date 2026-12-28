@@ -28,6 +28,10 @@ public sealed class GrowingCollectionContractTests
         // Lo que incluye un permiso (260) son códigos de su mismo catálogo cerrado; los países que reciben códigos, del de países.
         "PermissionItem.includes", "PlatformPermissionItem.includes", "PlatformWhatsAppSettingsResponse.allowedCountries",
         "PlatformAccountDetailResponse.loginMethods", "PlatformAccountDetailResponse.organizations", "PlatformAccountDetailResponse.soleOwnerOrganizations",
+        // Los trabajos, las funciones, sus estados y los contratos de cola son catálogos cerrados. El historial usa cursor.
+        "ScheduledJobsResponse.jobs", "StuckWorkResponse.functions",
+        "WorkFunctionResponse.breakdown", "WorkFunctionResponse.jobs",
+        "TechnicalWorkResponse.queues", "TechnicalWorkResponse.messages",
         "OrganizationModuleResponse.sources", "OrganizationModuleResponse.can", "PlatformModuleRequestResponse.can",
         "ModuleRequestFilterCounts.statuses", "ModuleRequestFilterCounts.modules",
         "PlatformFeatureResponse.rows", "PlatformFeatureResponse.can",

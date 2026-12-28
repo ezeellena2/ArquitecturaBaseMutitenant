@@ -1,6 +1,9 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Retention;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -21,12 +24,16 @@ internal sealed partial class OutboxRetentionJob(
 {
     public static string Id => "messaging.outbox-retention";
 
+    public static string Function => "deliveries";
+    public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "30 3 * * *";
 
-    public Task RunAsync(CancellationToken ct) => PurgeOnceAsync(ct);
+    internal async Task<int> PurgeOnceAsync(CancellationToken ct) =>
+        checked((int)(await RunAsync(ct)).Affected.GetValueOrDefault());
 
-    internal async Task<int> PurgeOnceAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
+        var progress = new CleanupProgress();
         var removed = 0;
         var failedOrganizations = new HashSet<Guid>();
         RetentionCursor? after = null;
@@ -45,7 +52,7 @@ internal sealed partial class OutboxRetentionJob(
                 if (result.IsFailure)
                 {
                     LogFailed(logger, result.Error.Code);
-                    return false;
+                    return progress.StopFailed();
                 }
                 plan = result.Value;
             }
@@ -61,15 +68,16 @@ internal sealed partial class OutboxRetentionJob(
                 if (purged.IsFailure)
                 {
                     LogFailed(logger, purged.Error.Code);
-                    return false;
+                    return progress.StopFailed();
                 }
                 removed += purged.Value;
             }
             return after is not null;
         };
-        if (!await CleanupDrain.RunAsync(clock, [batch], ct)) CleanupDrain.LogUnfinished(logger, Id);
+        var completed = await CleanupDrain.RunAsync(clock, [batch], ct);
+        if (!completed) CleanupDrain.LogUnfinished(logger, Id);
         if (removed > 0) LogRemoved(logger, removed);
-        return removed;
+        return CleanupProgress.Result(progress.Failures + failedOrganizations.Count, !completed, removed);
     }
 
     /// <summary>

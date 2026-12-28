@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -389,7 +390,7 @@ public sealed class DurableIdempotencyTests(ApiFactory factory)
         }
 
         // Un vencido de A tomado por otra transacción se saltea. Que el almacén de claves falle no frena a los demás carriles, y la
-        // corrida igual queda fallida.
+        // corrida informa la falla.
         var lockedKey = Guid.CreateVersion7();
         var expiredOfB = Guid.CreateVersion7();
         await InsertExpiredBindingAsync(tenantA, ownerAUserId, lockedKey, expiredUtc);
@@ -411,7 +412,11 @@ public sealed class DurableIdempotencyTests(ApiFactory factory)
 
             var unreachable = new IdempotencyStore("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2", TimeProvider.System);
             var job = ActivatorUtilities.CreateInstance<IdempotencyCleanupJob>(factory.Services, unreachable);
-            await Assert.ThrowsAnyAsync<NpgsqlException>(() => job.RunAsync(Ct));
+            var result = await job.RunAsync(Ct);
+            Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+            Assert.Equal(JobRunReason.ScopesFailed, result.Reason);
+            Assert.Equal(1, result.FailedScopes);
+            Assert.True(result.Affected >= 1);
         }
 
         Assert.Equal(1L, await CountTenantBindingsByKeyAsync(tenantA, lockedKey));

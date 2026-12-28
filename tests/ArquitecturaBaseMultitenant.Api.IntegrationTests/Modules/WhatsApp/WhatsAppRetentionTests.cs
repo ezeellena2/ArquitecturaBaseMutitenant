@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -241,8 +242,12 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
             factoryLogs.CreateLogger<RetentionJob>());
-        await worker.RunOnceAsync(Ct);
+        var result = await worker.RunAsync(Ct);
 
+        Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+        Assert.Equal(JobRunReason.ScopesFailed, result.Reason);
+        Assert.Equal(1, result.FailedScopes);
+        Assert.True(result.HasPendingWork);
         Assert.Contains(logs.Records, entry => entry.Level == LogLevel.Warning
             && entry.Text.Contains("WhatsApp retention partial", StringComparison.Ordinal));
         Guid[] failingIds = [.. failing.Select(row => row.Id)];
@@ -292,8 +297,11 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
             factoryLogs.CreateLogger<RetentionJob>());
-        await worker.RunOnceAsync(Ct);
+        var result = await worker.RunAsync(Ct);
 
+        Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+        Assert.True(result.HasPendingWork);
+        Assert.Null(result.Reason);
         Assert.Contains(logs.Records, entry => entry.Level == LogLevel.Warning
             && entry.Text.Contains("protected True", StringComparison.Ordinal));
         // Sin una resolución de la incidencia tampoco se puede borrar la entrada agotada.
@@ -336,7 +344,10 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
                 Assert.Equal((long)held.Length, await lockRows.ExecuteScalarAsync(Ct));
             }
 
-            await worker.RunOnceAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            var result = await worker.RunAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+            Assert.True(result.HasPendingWork);
+            Assert.Null(result.Reason);
             Assert.Equal((held.Length, 0), (await CountAsync(host.Services, heldIds), await CountAsync(host.Services, freeIds)));
             await lockTransaction.RollbackAsync(Ct);
         }
@@ -366,7 +377,8 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         }, Ct);
 
         var dispatcher = host.Services.GetRequiredService<ScheduledJobDispatcher>();
-        await dispatcher.RunAsync(RetentionJob.Id, Ct);
+        var failure = await Assert.ThrowsAsync<ScheduledJobFailedException>(() => dispatcher.RunAsync(RetentionJob.Id, Ct));
+        Assert.Equal(nameof(JobRunReason.ScopesFailed), failure.ExceptionType);
         Assert.Equal(0, gate.FailingPlans);
         Assert.Equal(1, await CountAsync(host.Services, [expired.Id]));
 

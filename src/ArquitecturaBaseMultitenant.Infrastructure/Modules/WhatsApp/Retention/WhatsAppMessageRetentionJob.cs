@@ -1,7 +1,10 @@
+using System.Resources;
 using System.Runtime.ExceptionServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -25,6 +28,8 @@ internal sealed partial class WhatsAppMessageRetentionJob(
 {
     public static string Id => "whatsapp.message-retention";
 
+    public static string Function => "whatsapp.chats";
+    public static ResourceManager Texts => WhatsAppTexts.ResourceManager;
     public static string Cron => "45 3 * * *";
 
     /// <summary>Los trabajos globales que vacían lo vencido lote por lote, después de purgar los mensajes.</summary>
@@ -35,9 +40,10 @@ internal sealed partial class WhatsAppMessageRetentionJob(
         (retention, token) => retention.ClearExpiredPlatformChatsAsync(token),
     ];
 
-    public Task RunAsync(CancellationToken ct) => RunOnceAsync(ct);
+    internal async Task<int> RunOnceAsync(CancellationToken ct) =>
+        checked((int)(await RunAsync(ct)).Affected.GetValueOrDefault());
 
-    internal async Task<int> RunOnceAsync(CancellationToken ct)
+    public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
         IReadOnlyList<Guid> dueOrganizations = [];
         ExceptionDispatchInfo? discoveryFailure = null;
@@ -63,26 +69,31 @@ internal sealed partial class WhatsAppMessageRetentionJob(
         var progress = new Progress();
         await DrainAsync(clock, [MessagesLane(progress), .. Drains.Select(drain => DrainLane(drain, progress))], progress, ct);
         LogPartial(progress);
-        var cleared = progress.Cleared + await PurgeOrganizationsAsync(dueOrganizations, clock, ct);
+        var chats = await PurgeChatsAsync(dueOrganizations, clock, ct);
+        var cleared = progress.Cleared + chats.Cleared;
         if (cleared != 0) LogCleared(logger, cleared);
         discoveryFailure?.Throw();
-        return cleared;
+        return CleanupProgress.Result(progress.Failures + chats.Failures, progress.Exhausted || chats.Exhausted, cleared,
+            retained: progress.Retained > 0 || progress.HasProtected || chats.HasProtected);
     }
 
     /// <summary>Los chats de esas organizaciones, un lote de cada una por vuelta, hasta que no queda nada vencido o se gasta el presupuesto.</summary>
-    internal async Task<int> PurgeOrganizationsAsync(IReadOnlyList<Guid> organizationIds, TimeProvider clock, CancellationToken ct)
+    internal async Task<int> PurgeOrganizationsAsync(IReadOnlyList<Guid> organizationIds, TimeProvider clock, CancellationToken ct) =>
+        (await PurgeChatsAsync(organizationIds, clock, ct)).Cleared;
+
+    private async Task<Progress> PurgeChatsAsync(IReadOnlyList<Guid> organizationIds, TimeProvider clock, CancellationToken ct)
     {
         var progress = new Progress();
         await DrainAsync(clock, [.. organizationIds.Select(id => OrganizationLane(id, progress))], progress, ct);
         LogPartial(progress);
-        return progress.Cleared;
+        return progress;
     }
 
     private async Task DrainAsync(TimeProvider clock, CleanupLane[] lanes, Progress progress, CancellationToken ct)
     {
         var completed = await CleanupDrain.RunAsync(clock, lanes, ct, exception =>
         {
-            progress.Failed = true;
+            progress.Failures++;
             ExceptionLog.Write(logger, nameof(WhatsAppMessageRetentionJob), exception);
         });
         progress.Exhausted |= !completed;
@@ -90,15 +101,15 @@ internal sealed partial class WhatsAppMessageRetentionJob(
 
     private void LogPartial(Progress progress)
     {
-        if (progress.Exhausted || progress.Failed || progress.Retained > 0 || progress.HasProtected)
-            LogPartial(logger, progress.Cleared, progress.Retained, progress.Exhausted, progress.Failed, progress.HasProtected);
+        if (progress.Exhausted || progress.Failures > 0 || progress.Retained > 0 || progress.HasProtected)
+            LogPartial(logger, progress.Cleared, progress.Retained, progress.Exhausted, progress.Failures > 0, progress.HasProtected);
     }
 
     private sealed class Progress
     {
         public int Cleared { get; set; }
         public int Retained { get; set; }
-        public bool Failed { get; set; }
+        public int Failures { get; set; }
         public bool Exhausted { get; set; }
         public bool HasProtected { get; set; }
     }
@@ -116,7 +127,7 @@ internal sealed partial class WhatsAppMessageRetentionJob(
                     .PlanExpiredMessagesAsync(retained, ct);
                 if (result.IsFailure)
                 {
-                    progress.Failed = true;
+                    progress.Failures++;
                     LogFailed(logger, result.Error.Code);
                     return false;
                 }
@@ -129,8 +140,7 @@ internal sealed partial class WhatsAppMessageRetentionJob(
             foreach (var organization in plan.Organizations)
             {
                 if (!failedOrganizations.Contains(organization.OrganizationId) && await TryConsolidateAsync(organization, ct)) continue;
-                progress.Failed = true;
-                failedOrganizations.Add(organization.OrganizationId);
+                if (failedOrganizations.Add(organization.OrganizationId)) progress.Failures++;
                 retained.UnionWith(organization.MessageIds);
             }
 
@@ -142,7 +152,7 @@ internal sealed partial class WhatsAppMessageRetentionJob(
                 .PurgeExpiredMessagesAsync(purgeable, ct);
             if (purged.IsFailure)
             {
-                progress.Failed = true;
+                progress.Failures++;
                 LogFailed(logger, purged.Error.Code);
                 return false;
             }
@@ -200,7 +210,7 @@ internal sealed partial class WhatsAppMessageRetentionJob(
     {
         if (result.IsFailure)
         {
-            progress.Failed = true;
+            progress.Failures++;
             LogFailed(logger, result.Error.Code);
             return false;
         }

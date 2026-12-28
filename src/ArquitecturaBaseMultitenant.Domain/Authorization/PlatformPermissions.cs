@@ -49,6 +49,11 @@ public static class PlatformPermissions
         public const string Manage = "platform.operators.manage";
     }
 
+    public static class Jobs
+    {
+        public const string Read = "platform.jobs.read";
+    }
+
     public static class Audit
     {
         public const string Read = "platform.audit.read";
@@ -93,6 +98,7 @@ public static class PlatformPermissions
         Legal.Manage,
         Operators.Manage,
         Audit.Read,
+        Jobs.Read,
         Settings.Manage,
         Assistant.Use,
         Assistant.Configure,

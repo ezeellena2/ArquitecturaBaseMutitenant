@@ -41,6 +41,7 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
         DescribeDelegation(document);
         DescribeEmailQuota(document);
         DescribeReads(document);
+        DescribeJobs(document);
         DescribeSettings(document);
         DescribeSchemas(document);
     }
@@ -85,6 +86,22 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
         const string Quota = "Por correo (ADR 0063 y 256): un tope global y los de cada código o invitación cuentan las últimas 24 horas, por horas; al llegar, 429 Messaging.Email.DailyLimit con retryAfter (segundos, con una hora de precisión) y Retry-After, sin mandar ni guardar nada. Lo que va por otro canal no cuenta acá: tiene sus propios topes.";
         foreach (var path in EmailCodePaths.Concat(EmailInvitationPaths))
             Describe(document, path, HttpMethod.Post, Quota, [E(429, EmailQuotaErrors.DailyLimitCode)]);
+    }
+
+    private static void DescribeJobs(OpenApiDocument document)
+    {
+        var missing = E(404, ScheduledJobErrors.NotFoundCode);
+        Describe(document, "/api/platform/scheduled-jobs", HttpMethod.Get,
+            "Horarios instalados, última corrida y próxima ejecución. Requiere platform.jobs.read.", [], true);
+        Describe(document, "/api/platform/scheduled-jobs/{id}", HttpMethod.Get,
+            "Detalle de un trabajo y estado de su función si tiene cola.", [missing], true);
+        Describe(document, "/api/platform/scheduled-jobs/runs", HttpMethod.Get,
+            "Historial de a diez corridas, filtrado por trabajo, número y atención. Continuá con nextCursor.",
+            [E(400, "Validation.Failed"), missing], true);
+        Describe(document, "/api/platform/stuck-work", HttpMethod.Get,
+            "Demoras y fallas por función, sin identificar organizaciones ni personas.", [], true);
+        Describe(document, "/api/platform/stuck-work/technical", HttpMethod.Get,
+            "Escuchas de esta copia y mensajes con problemas por contrato.", [], true);
     }
 
     private static void DescribeReads(OpenApiDocument document)

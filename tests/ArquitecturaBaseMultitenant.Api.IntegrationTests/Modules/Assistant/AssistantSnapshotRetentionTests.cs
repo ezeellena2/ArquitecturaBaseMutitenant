@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -311,7 +312,13 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
             await locked.Task.WaitAsync(Ct);
             var first = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
             var second = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
-            await Task.WhenAll(first.RunAsync(Ct), second.RunAsync(Ct));
+            var results = await Task.WhenAll(first.RunAsync(Ct), second.RunAsync(Ct));
+            Assert.All(results, result =>
+            {
+                Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+                Assert.True(result.HasPendingWork);
+                Assert.Null(result.Reason);
+            });
             using var read = factory.Services.CreateScope();
             var db = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Assert.Equal("{}", (await db.Set<PlatformAssistantDurableOperation>().AsNoTracking().SingleAsync(row => row.Id == binding.Id, Ct)).SnapshotJson);

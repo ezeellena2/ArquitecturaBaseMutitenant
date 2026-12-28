@@ -1,6 +1,8 @@
 using System.Net;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -57,9 +59,39 @@ public sealed partial class DispatchCutoverTests
         Assert.Equal("Degraded", await response.Content.ReadAsStringAsync(ct));
         using var alive = await client.GetAsync("/alive", ct);
         Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+        if (consumeFiles)
+        {
+            Assert.Equal(1, await SwitchAsync(admin, 1, ct));
+            await ReleaseAsync(host.Services, TimeSpan.Zero, ct);
+            // El publicador no pudo entregar el pedido durante más de dos minutos.
+            await using var delay = admin.CreateCommand("""
+                UPDATE dispatch.dispatch_events SET delivery_at=now()-interval '3 minutes'
+                WHERE contract='files.delete-stored-files' AND published_at IS NULL
+                """);
+            Assert.Equal(1, await delay.ExecuteNonQueryAsync(ct));
+            await CheckPanelsAsync(WorkState.Late, 1);
+        }
         Assert.Equal(0L, (await broker.ExecAsync(["rabbitmqctl", "start_app"], ct)).ExitCode);
         if (!consumeFiles) await ReleaseAsync(host.Services, TimeSpan.Zero, ct);
         await ExpectAsync(HealthStatus.Healthy);
+        if (consumeFiles)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            await WaitForAsync(admin, "SELECT count(*)=1 FROM dispatch.dispatch_effects WHERE status='done'", null, timeout.Token);
+            await CheckPanelsAsync(WorkState.UpToDate, 0);
+        }
+
+        async Task CheckPanelsAsync(WorkState expected, int items)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var jobs = scope.ServiceProvider.GetRequiredService<IPlatformScheduledJobService>();
+            var work = scope.ServiceProvider.GetRequiredService<IPlatformStuckWorkService>();
+            Assert.NotEmpty((await jobs.ListAsync(ct)).Value.Jobs);
+            var files = Assert.Single((await work.ListAsync(ct)).Value.Functions, row => row.Key == "files");
+            Assert.Equal(expected, files.State);
+            Assert.Equal(items, files.Items);
+        }
 
         async Task ExpectAsync(HealthStatus status)
         {

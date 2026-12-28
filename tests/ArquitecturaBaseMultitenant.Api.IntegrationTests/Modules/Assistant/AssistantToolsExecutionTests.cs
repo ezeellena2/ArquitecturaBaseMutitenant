@@ -24,7 +24,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 [Collection(ApiTestGroup.Name)]
-public sealed class AssistantToolsExecutionTests(ApiFactory factory)
+public sealed partial class AssistantToolsExecutionTests(ApiFactory factory)
 {
     [Fact]
     public async Task Specific_company_permission_never_grants_another_company_and_is_rechecked_after_assignment_removal()

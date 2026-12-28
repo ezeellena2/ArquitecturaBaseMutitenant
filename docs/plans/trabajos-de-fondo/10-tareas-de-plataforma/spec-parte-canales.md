@@ -1,6 +1,6 @@
 # Trabajos de Plataforma · Canales y preguntas de cierre
 
-**Estado:** pendiente · Parte de la [spec](spec.md). Se declara con la definición de la Base de IA (`ia-base-comun/spec-parte-declaracion.md`). Acá no se inventa otra.
+**Estado:** en curso · Parte de la [spec](spec.md). Se declara con la definición de la Base de IA (`ia-base-comun/spec-parte-declaracion.md`). Acá no se inventa otra.
 
 ## Acciones del asistente
 
@@ -50,7 +50,7 @@ Una fila por operación. El MCP interno es el mismo catálogo que usa el Asisten
 | Pantallas | las tres de esta columna | | cada una con su ayuda y sus preguntas |
 | Ayuda | `platform.jobs`, en `Help/Articles/jobs/`. Declara el permiso: sin eso la lee cualquier operador | | |
 
-**El ícono** toma la pantalla de la dirección. El trabajo elegido va en la consulta y no en la dirección, así que la ficha se lo dice con `useAssistantContext`. Es lo único que se escribe en el front para la IA.
+**El ícono** toma la pantalla de la dirección. En Horarios, la ficha y el historial usan la variante `platform.jobs.detail` de la misma pantalla. La dirección enlazable lleva `?trabajo={id}` y `useAssistantContext` comunica el registro que la ficha ya validó. Es lo único que se escribe en el front para la IA.
 
 **Lo que ve el modelo:** los nombres, las palabras de estado, las cantidades, las fechas y los dos renglones de la vista. Las claves técnicas, solo en `platform_queues`. Siempre van el total y `observedAtUtc`. Las horas se contestan en la zona de quien pregunta. No hay personas, así que no lleva `subjectUserIds`.
 

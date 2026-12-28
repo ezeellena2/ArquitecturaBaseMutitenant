@@ -67,6 +67,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 | `platform.SecurityEvents` | central | Auditoría de seguridad de Plataforma y de las cuentas. No se edita | `registro` · cuenta e IP enmascarada |
 | `platform.OpenIddictApplications`, `platform.OpenIddictScopes`, `platform.OpenIddictAuthorizations`, `platform.OpenIddictTokens` | central | Clientes y sesiones de ingreso | `técnico` · sesiones de la cuenta |
 | `platform.DataProtectionKeys` | central | Anillo de claves con el que todas las copias abren cookies, chats y secretos | `técnico` · claves |
+| `platform.ScheduledJobRuns` | central | El historial global solo guarda horarios y resultados de todas las copias del servicio | — |
 | `platform.RateLimitCounters` | central | Cuotas por cuenta, IP o ruta: valen entre organizaciones | `técnico` · seudónimo |
 | `platform.PlatformStoredFiles` | central | Archivos de los chats y del trabajo de Plataforma | `autoría` · archivos que mandó la persona |
 
@@ -150,7 +151,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 
 | Qué | Dónde va | Qué hacer |
 |---|---|---|
-| `dispatch.*`, seis tablas y una vista | En las dos: el evento nace con el negocio | Cada base es un origen con su linaje (H07) |
+| `dispatch.*`, siete tablas y una vista | En ambas. El evento nace con el negocio y `unclaimed_events` conserva su clave hasta la primera toma en esa misma base | Cada base es un origen con su linaje (H07) |
 | `hangfire.*`, 12 tablas | Central | Un solo calendario que recorre los destinos |
 | `messaging.wolverine_*`, 29 tablas | En ninguna base nueva | Quedaron sin uso con el retiro de Wolverine. Las funciones de `messaging` que reparten el trabajo sí van en las dos |
 | `__EFMigrationsHistory` | Una por base | H03 separa el historial por responsabilidad |
@@ -215,6 +216,7 @@ Lo que cruza sin ser una operación, de menor a mayor esfuerzo. Las operaciones 
 | **archivos-sueltos** | El borrado de archivos sin confirmar del Asistente busca su fila en todas las organizaciones (`tenant.list_referenced_assistant_files`) | Buscar en todas las bases y no borrar nada si una no responde | chico | H07 |
 | **propuesta-y-recibo** | El Asistente busca en `IdempotencyKeys` si una acción propuesta ya se guardó (`AssistantProposalBuilder.ReadAttemptsAsync`), sin decir la ruta. La propuesta es operativa, e invitar o crear un rol se confirman en la central | Buscar con la ruta de la acción (`SaveRoute`), que dice en qué base quedó el recibo. Si no, una acción ya hecha figura «Sin confirmar» | chico | H04 |
 | **ancla** | 53 claves foráneas a `platform.Tenants` | Una fila local por organización asignada (id, versión, habilitada), también en la base inicial. Las claves pasan a apuntar a ella, y esa misma fila es la barrera de H06 | medio | H02, H03, H06 |
+| **paneles** | `messaging.read_stuck_work` y `tenant.read_stuck_files` miran los archivos de Plataforma y de cada organización. `messaging.read_stuck_work` y `tenant.read_stuck_broadcasts` verifican si la organización y WhatsApp están activos. `AssistantBudgetBacklogReader` filtra los avisos del mes según la organización y el módulo | Medir cada lado donde viven sus archivos y pedidos. Pasar desde la central las organizaciones habilitadas para difusiones y para avisos del Asistente. Combinar cantidades y fechas sin duplicar pedidos. Si falta una base, avisar que no se pudo medir | medio | H07 |
 | **descubrimiento** | 14 funciones de la base y `FormPublicationRepository` buscan en todas las organizaciones quién tiene algo vencido, y miran módulo, número y topes. Otras once hacen lo mismo solo con tablas de la operativa, tres de ellas para saber dónde hay algo de una cuenta que se da de baja | Las 25 corren en cada base operativa. Las catorce primeras reciben los topes como parámetro y devuelven candidatas, que el servicio filtra después en la central | medio | H07 |
 | **lecturas-previas** | Topes, módulo, permiso, zona, idioma, tarifa y plantilla que se leen dentro del guardado de la operativa | Leerlos antes de abrirlo, en una foto de la central. Cada lugar es chico, pero son muchos | medio | H05 |
 | **bloqueos-por-base** | Los bloqueos consultivos (`pg_advisory_xact_lock`) valen dentro de una base. Los de cuenta, miembro, quien atiende, teléfono, Dueños y datos de persona hoy ordenan las dos partes | La regla común o el recibo de cada operación. Los demás quedan en la base de su dato | medio | H06 |
@@ -283,7 +285,7 @@ Ubicaciones que declararon las [ampliaciones del traspaso 22](../../traspasos/22
 - **H02.** El destino de un espacio personal es fijo. Dar de alta una organización asigna su base y deja la obligación de crear su ancla. Hasta que exista, sus módulos no operan.
 - **H03.**
   - Una operativa nueva lleva las 73 tablas operativas, las 14 que viven en las dos, las 12 de referencia y el ancla. Su identidad de caché (`p:database`) se genera en cada una y nunca se copia de otra.
-  - Diecinueve funciones de la base nombran tablas de los dos lados y fallarían en una que tenga solo las suyas: las 14 de `descubrimiento`, `engagement.whatsapp_link_cutoffs`, `platform.purge_outbox_messages`, `dispatch.route_files`, `messaging.route_files` y `tenant.list_referenced_assistant_files`.
+  - Veintidós funciones de la base nombran tablas de los dos lados y fallarían en una que tenga solo las suyas: las 14 de `descubrimiento`, las 3 de `paneles`, `engagement.whatsapp_link_cutoffs`, `platform.purge_outbox_messages`, `dispatch.route_files`, `messaging.route_files` y `tenant.list_referenced_assistant_files`.
 - **H04.** La base de un guardado `quien confirma` sale de la operación, no de `ITenantContext`. Lo mismo al buscar una clave de idempotencia: la base sale de la ruta. Las lecturas de la central con un guardado abierto usan su propio grupo de conexiones, como la caché ([ADR 0076](../../../decisions/0076-mensajeria-y-trabajos-programados.md)): en el mismo grupo, unos diez guardados a la vez se trabarían esperando la segunda conexión.
 - **H05.** Empezar por una respuesta de formulario cargada en la web: guarda número, valores, adjuntos, acciones, comprobante y envío, y de la central solo necesita leer.
 - **H06.** La barrera local es el ancla, bloqueada en modo compartido hasta confirmar.

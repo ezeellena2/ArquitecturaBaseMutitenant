@@ -2087,6 +2087,121 @@
       }
     },
     {
+      "key": "platform.jobs",
+      "access": "platform",
+      "route": "/plataforma/trabajos",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "helpTopics": [
+        "platform.jobs"
+      ],
+      "texts": {
+        "es": {
+          "name": "Horarios",
+          "asks": [
+            "\u00BFSali\u00F3 todo bien anoche?",
+            "\u00BFTengo que hacer algo?",
+            "\u00BFCu\u00E1ndo corre la pr\u00F3xima?"
+          ]
+        },
+        "en": {
+          "name": "Schedules",
+          "asks": [
+            "Did everything go well last night?",
+            "Do I need to do anything?",
+            "When is the next run?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.jobs.detail",
+      "access": "platform",
+      "route": "/plataforma/trabajos?trabajo={id}",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "record": {
+        "type": "job"
+      },
+      "helpTopics": [
+        "platform.jobs"
+      ],
+      "texts": {
+        "es": {
+          "name": "Historial del trabajo",
+          "asks": [
+            "\u00BFQu\u00E9 borra?",
+            "\u00BFCu\u00E1ndo anduvo bien por \u00FAltima vez?",
+            "\u00BFQu\u00E9 pasa si no corre?"
+          ]
+        },
+        "en": {
+          "name": "Job history",
+          "asks": [
+            "What does it delete?",
+            "When did it last succeed?",
+            "What happens if it does not run?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.jobs.stuck",
+      "access": "platform",
+      "route": "/plataforma/trabajos/trabados",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "helpTopics": [
+        "platform.jobs"
+      ],
+      "texts": {
+        "es": {
+          "name": "Qu\u00E9 est\u00E1 trabado",
+          "asks": [
+            "\u00BFHay algo trabado?",
+            "\u00BFA cu\u00E1nta gente le pega?",
+            "\u00BFSe arregla solo?"
+          ]
+        },
+        "en": {
+          "name": "Stuck work",
+          "asks": [
+            "Is anything stuck?",
+            "How many people are affected?",
+            "Will it recover on its own?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.jobs.technical",
+      "access": "platform",
+      "route": "/plataforma/trabajos/tecnico",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "helpTopics": [
+        "platform.jobs"
+      ],
+      "texts": {
+        "es": {
+          "name": "Detalle t\u00E9cnico",
+          "asks": [
+            "\u00BFHay alguna cola sin atender?"
+          ]
+        },
+        "en": {
+          "name": "Technical details",
+          "asks": [
+            "Are there any queues without a listener?"
+          ]
+        }
+      }
+    },
+    {
       "key": "platform.legal",
       "access": "platform",
       "route": "/plataforma/legales",

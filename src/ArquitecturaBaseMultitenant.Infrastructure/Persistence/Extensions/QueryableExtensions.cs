@@ -19,8 +19,6 @@ public static class QueryableExtensions
     private static readonly MethodInfo RowLessThanMethod = typeof(NpgsqlDbFunctionsExtensions)
         .GetMethod(nameof(NpgsqlDbFunctionsExtensions.LessThan),
             [typeof(DbFunctions), typeof(ITuple), typeof(ITuple)])!;
-    private static readonly ConstructorInfo CursorRowConstructor = typeof(ValueTuple<DateTime, Guid>)
-        .GetConstructor([typeof(DateTime), typeof(Guid)])!;
     private static readonly MethodInfo StringCompareMethod = typeof(string).GetMethod(nameof(string.Compare),
         [typeof(string), typeof(string)])!;
     private static readonly ConcurrentDictionary<MemberKey, Delegate> MemberAccessors = new();
@@ -237,12 +235,23 @@ public static class QueryableExtensions
             node == from ? to : base.VisitParameter(node);
     }
 
-    public static async Task<CursorResult<T>> ToCursorResultAsync<T>(
-        this IQueryable<T> query,
-        CursorRequest request,
-        Expression<Func<T, DateTime>> sortUtc,
-        Expression<Func<T, Guid>> id,
-        CancellationToken cancellationToken = default)
+    public static Task<CursorResult<T>> ToCursorResultAsync<T>(
+        this IQueryable<T> query, CursorRequest request, Expression<Func<T, DateTime>> sortUtc,
+        Expression<Func<T, Guid>> id, CancellationToken cancellationToken = default) =>
+        ReadCursorAsync(query, request, sortUtc, id, CursorCodec.Encode,
+            after => CursorCodec.TryDecode(after, out var position) ? (position.SortUtc, position.Id) : null,
+            cancellationToken);
+
+    /// <summary>Desempata por número de secuencia, sin convertir la columna ni perder precisión.</summary>
+    public static Task<CursorResult<T>> ToCursorResultAsync<T>(
+        this IQueryable<T> query, CursorRequest request, Expression<Func<T, DateTime>> sortUtc,
+        Expression<Func<T, long>> id, CancellationToken cancellationToken = default) =>
+        ReadCursorAsync(query, request, sortUtc, id, CursorCodec.EncodeNumber, CursorCodec.DecodeNumber, cancellationToken);
+
+    private static async Task<CursorResult<T>> ReadCursorAsync<T, TKey>(
+        IQueryable<T> query, CursorRequest request, Expression<Func<T, DateTime>> sortUtc,
+        Expression<Func<T, TKey>> id, Func<DateTime, TKey, string> encode,
+        Func<string, (DateTime SortUtc, TKey Id)?> decode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(request);
@@ -253,7 +262,7 @@ public static class QueryableExtensions
 
         if (request.After is { } after)
         {
-            if (!CursorCodec.TryDecode(after, out var position))
+            if (decode(after) is not { } position)
             {
                 throw new InvalidCursorException();
             }
@@ -261,7 +270,8 @@ public static class QueryableExtensions
             var parameter = Expression.Parameter(typeof(T), "entry");
             var sortValue = new ReplaceParameterVisitor(sortUtc.Parameters[0], parameter).Visit(sortUtc.Body)!;
             var idValue = new ReplaceParameterVisitor(id.Parameters[0], parameter).Visit(id.Body)!;
-            var row = Expression.Convert(Expression.New(CursorRowConstructor, sortValue, idValue), typeof(ITuple));
+            var constructor = typeof(ValueTuple<DateTime, TKey>).GetConstructor([typeof(DateTime), typeof(TKey)])!;
+            var row = Expression.Convert(Expression.New(constructor, sortValue, idValue), typeof(ITuple));
             var cursorSortUtc = position.SortUtc;
             var cursorId = position.Id;
             Expression<Func<ITuple>> cursorAccessor = () => ValueTuple.Create(cursorSortUtc, cursorId);
@@ -279,7 +289,7 @@ public static class QueryableExtensions
         }
 
         var nextCursor = hasMore
-            ? CursorCodec.Encode(Accessor(sortUtc)(page[^1]), Accessor(id)(page[^1]))
+            ? encode(Accessor(sortUtc)(page[^1]), Accessor(id)(page[^1]))
             : null;
         return new CursorResult<T>(page, nextCursor, hasMore);
     }

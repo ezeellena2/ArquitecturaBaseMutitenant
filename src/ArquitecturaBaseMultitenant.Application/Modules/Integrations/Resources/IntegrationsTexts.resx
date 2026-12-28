@@ -23,6 +23,23 @@
   <data name="Platform.IntegrationReadReason" xml:space="preserve"><value>Consulta de integraciones de la organización.</value></data>
   <data name="IntegrationCredentialExpiring.Title" xml:space="preserve"><value>Está por vencer una integración</value></data>
   <data name="IntegrationCredentialExpiring.Body" xml:space="preserve"><value>La integración {0} vence el {1}. Si la seguís usando, rotá su secreto.</value></data>
+  <data name="WorkFunction.integrations.Name" xml:space="preserve"><value>Integraciones</value></data>
+  <data name="WorkFunction.integrations.Includes" xml:space="preserve"><value>Credenciales por vencer</value></data>
+  <data name="WorkFunction.integrations.Meanwhile" xml:space="preserve"><value>Puede demorarse el aviso de vencimiento.</value></data>
+  <data name="WorkFunction.integrations.NextStep" xml:space="preserve"><value>Revisá los vencimientos en Integraciones.</value></data>
+  <data name="WorkFunction.integrations.Unit" xml:space="preserve"><value>avisos</value></data>
+  <data name="WorkFunction.integrations.UnitOne" xml:space="preserve"><value>aviso</value></data>
+  <data name="WorkFunction.integrations.Measurement" xml:space="preserve"><value>Revisamos los pedidos en cola. No comprobamos el resultado final de cada uno.</value></data>
+  <data name="Job.integrations.feedback-retention.Name" xml:space="preserve"><value>Limpieza de comentarios de integraciones</value></data>
+  <data name="Job.integrations.feedback-retention.Purpose" xml:space="preserve"><value>Borra los comentarios viejos de las integraciones. El plazo se elige en Configuración.</value></data>
+  <data name="Job.integrations.feedback-retention.Meanwhile" xml:space="preserve"><value>Nadie lo nota.</value></data>
+  <data name="Job.integrations.feedback-retention.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.integrations.feedback-retention.Unit" xml:space="preserve"><value>comentarios</value></data>
+  <data name="Job.integrations.feedback-retention.UnitOne" xml:space="preserve"><value>comentario</value></data>
+  <data name="Job.integrations.feedback-retention.Result" xml:space="preserve"><value>Borró {0} {1}.</value></data>
+  <data name="Job.integrations.feedback-retention.Zero" xml:space="preserve"><value>No encontró nada para borrar.</value></data>
+  <data name="Job.integrations.feedback-retention.FailedOne" xml:space="preserve"><value>Falló en 1 organización.</value></data>
+  <data name="Job.integrations.feedback-retention.Failed" xml:space="preserve"><value>Falló en {0} organizaciones.</value></data>
   <data name="Screen.business.integrations.Name" xml:space="preserve"><value>Integraciones</value></data>
   <data name="Screen.business.integrations.Ask.1" xml:space="preserve"><value>¿Cómo creo una integración para conectar por MCP?</value></data>
   <data name="Screen.business.integrations.Ask.2" xml:space="preserve"><value>¿Qué permisos hereda una credencial de integración?</value></data>

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -375,7 +376,7 @@ public sealed partial class FormsMembershipEndTests
         return $"{(int)response.StatusCode} {(await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString()}";
     }
 
-    private static Task RunAsync<TJob>(IServiceProvider services) where TJob : IScheduledJob =>
+    private static Task<ScheduledJobResult> RunAsync<TJob>(IServiceProvider services) where TJob : IScheduledJob =>
         ActivatorUtilities.CreateInstance<TJob>(services).RunAsync(Ct);
 
     private static string NewEmail(string name) => $"{name}-{Guid.NewGuid():N}@example.test";

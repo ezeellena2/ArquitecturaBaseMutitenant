@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -11,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 /// corta a mitad de la corrida, PostgreSQL lo suelta y el vigía de la sesión cancela de inmediato el token del trabajo en
 /// curso para que no corran dos copias a la vez. Hay a lo sumo uno por worker de Hangfire en cada copia.
 /// </summary>
-internal sealed class ScheduledJobLocks(string connectionString, TimeSpan? watchInterval = null)
+internal sealed class ScheduledJobLocks(string connectionString, TimeSpan? watchInterval = null,
+    ILogger<ScheduledJobLocks>? logger = null)
 {
     private const string TryLockSql = "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))";
     private const string PingSql = "SELECT 1";
@@ -23,7 +26,7 @@ internal sealed class ScheduledJobLocks(string connectionString, TimeSpan? watch
     private readonly ConcurrentDictionary<string, Held> _active = new(StringComparer.Ordinal);
 
     /// <summary>El lock del trabajo, que se suelta al descartarlo; null si otra corrida lo tiene en cualquier copia.</summary>
-    internal IDisposable? TryAcquire(string jobId)
+    internal IDisposable? TryAcquire(string jobId, bool recordOverlap = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
         var connection = new NpgsqlConnection(connectionString);
@@ -39,6 +42,8 @@ internal sealed class ScheduledJobLocks(string connectionString, TimeSpan? watch
                 held.StartWatch();
                 return held;
             }
+
+            if (recordOverlap) RecordOverlap(connection, jobId);
         }
         catch
         {
@@ -48,6 +53,25 @@ internal sealed class ScheduledJobLocks(string connectionString, TimeSpan? watch
 
         connection.Dispose();
         return null;
+    }
+
+    // El filtro síncrono aún tiene esta conexión abierta y no hay un scope de ejecución para la corrida omitida.
+    private void RecordOverlap(NpgsqlConnection connection, string jobId)
+    {
+        try
+        {
+            using var command = new NpgsqlCommand("""
+                INSERT INTO platform."ScheduledJobRuns"
+                    ("JobId", "Origin", "StartedAtUtc", "FinishedAtUtc", "Outcome", "Reason", "HasPendingWork")
+                VALUES (@id, 'Scheduled', now(), now(), 'Skipped', 'AlreadyRunning', false)
+                """, connection) { CommandTimeout = 3 };
+            command.Parameters.AddWithValue("id", jobId);
+            command.ExecuteNonQuery();
+        }
+        catch (Exception exception)
+        {
+            if (logger is not null) ExceptionLog.Write(logger, jobId, exception);
+        }
     }
 
     /// <summary>Token que se cancela en cuanto la sesión PostgreSQL que sostiene el advisory lock se cierra o se corta.</summary>

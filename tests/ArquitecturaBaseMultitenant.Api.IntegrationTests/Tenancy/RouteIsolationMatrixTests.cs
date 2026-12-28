@@ -123,6 +123,7 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             "POST /api/platform/tenants/{id:guid}/retry-provisioning", "POST /api/platform/tenants/{id:guid}/suspend",
         })
             cases[route] = Shared(PlatformWide);
+        cases["GET /api/platform/scheduled-jobs/{id}"] = Shared("El id es la clave pública de un trabajo instalado, sin datos de una organización");
         cases["POST /api/notifications/{id}/read"] = Shared(ViewerNotification);
         AddAssistantCases(cases);
         AddWhatsAppCases(cases);
@@ -148,6 +149,28 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         var stale = Cases.Keys.Except(routes).ToArray();
         Assert.True(missing.Length == 0 && stale.Length == 0,
             "Sin caso:\n" + string.Join('\n', missing) + "\nSobran:\n" + string.Join('\n', stale));
+    }
+
+    [Fact]
+    public async Task Only_the_operator_with_jobs_read_reaches_the_five_job_contracts()
+    {
+        using var reader = (await OperatorAsync([PlatformPermissions.Jobs.Read])).Client;
+        using var other = (await OperatorAsync([PlatformPermissions.Accounts.Read])).Client;
+        string[] paths =
+        [
+            "/api/platform/scheduled-jobs",
+            "/api/platform/scheduled-jobs/rate-limit.counter-cleanup",
+            "/api/platform/scheduled-jobs/runs",
+            "/api/platform/stuck-work",
+            "/api/platform/stuck-work/technical",
+        ];
+        foreach (var path in paths)
+        {
+            var denied = await SendAsync(other, "GET", path, null);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.Status);
+            var allowed = await SendAsync(reader, "GET", path, null);
+            Assert.Equal(HttpStatusCode.OK, allowed.Status);
+        }
     }
 
     [Fact]
@@ -430,11 +453,11 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         return owner with { Client = await TokenAsync(owner, "business", tenantId) };
     }
 
-    private async Task<Person> OperatorAsync()
+    private async Task<Person> OperatorAsync(IReadOnlyCollection<string>? permissions = null)
     {
         var client = Client("https://localhost");
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
-        await PlatformOperators.GrantAsync(factory.Services, account.UserId, PlatformOperators.All, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, permissions ?? PlatformOperators.All, Ct);
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
         return new Person(account, client, Guid.Empty);
     }

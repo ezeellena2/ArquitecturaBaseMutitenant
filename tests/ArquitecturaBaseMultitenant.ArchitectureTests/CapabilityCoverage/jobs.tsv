@@ -1,0 +1,6 @@
+# Ruta	Lectura	Canal excluido (o - si se prepara para todos los canales del operador)	Motivo
+GET api/platform/scheduled-jobs	platform_jobs	-	-
+GET api/platform/scheduled-jobs/{id}	platform_job	-	-
+GET api/platform/scheduled-jobs/runs	platform_job	-	-
+GET api/platform/stuck-work	platform_stuck_work	-	-
+GET api/platform/stuck-work/technical	platform_queues	-	-
