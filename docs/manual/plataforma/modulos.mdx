@@ -38,7 +38,7 @@ En una ventana angosta o en el celular, cada módulo ocupa una fila con el nombr
     Buscá el módulo en la lista. El origen puede ser **Plataforma**, **Cortesía** o **Pedido aprobado**. Cuando hay más de una vía activa, el acceso dura hasta el último día de la que termina más tarde. Una vía sin vencimiento mantiene el módulo prendido.
   </Step>
   <Step title="Completá y confirmá">
-    Abrí **⋮** y elegí **Prender**, **Cambiar la fecha** o **Apagar**. Escribí el **Motivo**. Al cambiar la fecha, **Hasta** es el último día de uso en la zona horaria de la organización. Si lo dejás vacío, el acceso no vence.
+    Abrí **⋮** y elegí **Prender**, **Cambiar la fecha** o **Apagar**. Escribí el **Motivo**. Al cambiar la fecha, **Hasta** es el último día de uso en la zona horaria de la organización. Podés elegir hoy o cualquier día posterior. Si dejás el campo vacío, el acceso no vence.
   </Step>
   <Step title="Comprobalo">
     Ves **Prendimos *módulo*.**, **Cambiamos la fecha de *módulo*.** o **Apagamos *módulo*.** Entrá a la organización con un miembro que tenga el permiso y comprobá la función.
@@ -63,6 +63,8 @@ Si la organización está suspendida o cerrada, solo podés apagar un módulo qu
 | **Cambiar la fecha** | Lo sigue usando hasta el final del día elegido. Si tenía un pedido aprobado, la nueva fecha reemplaza la de ese pedido. |
 | **Apagar** | Deja de tener acceso, también si lo tenía por un pedido aprobado. Los datos se conservan. |
 
+Cuando se apaga una vía antes del vencimiento, la lista y el detalle la muestran como **Apagado**. Si venció por el paso del tiempo, ves el último día de uso. Al reemplazar un pedido por una cortesía, consultá la fecha de la cortesía para saber hasta cuándo sigue el acceso.
+
 ## Comportamientos no obvios
 
 <AccordionGroup>
@@ -82,13 +84,16 @@ Si la organización está suspendida o cerrada, solo podés apagar un módulo qu
 | Mensaje | Qué hacer |
 |---|---|
 | Otra persona cambió el acceso. | Cerrá el cuadro y revisá las fechas antes de volver a intentarlo. |
+| «Elegí hoy o una fecha posterior.» | Revisá qué día es en la organización. El acceso y el pedido pendiente siguen como estaban. |
 | «Escribí la fecha como dd/mm/aaaa.» | Corregí la fecha. |
 | «El módulo no está disponible para este perfil.» | Ese módulo no existe para organizaciones. |
 | «No encontramos el módulo.» | Volvé a abrir la ficha: puede que ya no esté instalado. |
 
 ## Para probar
 
-**Solo un pedido aprobado.** Buscá un módulo prendido únicamente por un pedido aprobado hasta el 31/03. Cambiá la fecha al 31/01 y verificá que rija el 31/01. Repetí la prueba con **Apagar** y comprobá que el módulo deje de estar disponible. Si alguien aprueba otro pedido mientras el cuadro está abierto, el cambio se frena y conserva el motivo.
+**Último día de uso.** Elegí ayer y comprobá que el cuadro conserve el motivo y muestre el error junto a la fecha. Abrí la ficha de nuevo y revisá que siga vigente la aprobación. Elegí hoy y comprobá que se pueda usar hasta terminar el día en la organización. Probá también dejar el campo vacío.
+
+**Solo un pedido aprobado.** Buscá un módulo prendido únicamente por un pedido aprobado hasta el 31/03. Cambiá la fecha al 31/01 y verificá que rija el 31/01. Repetí la prueba con **Apagar** y comprobá que el módulo deje de estar disponible. En ambos casos, volvé a abrir la pestaña y el detalle. La vía del pedido debe figurar apagada, sin indicar que ya terminó el 31/03. Si alguien aprueba otro pedido mientras el cuadro está abierto, el cambio se frena y conserva el motivo.
 
 **Retiro de gestión.** Con la confirmación de apagado abierta, conservá la lectura y perdé el permiso de gestión. Comprobá que se cierre la confirmación, que el foco vuelva al módulo y que siga encendido. Al recuperar el permiso, el cuadro debe permanecer cerrado.
 

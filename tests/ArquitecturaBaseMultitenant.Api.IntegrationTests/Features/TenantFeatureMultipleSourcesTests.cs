@@ -221,9 +221,89 @@ public sealed class TenantFeatureMultipleSourcesTests
         var updated = await FeatureDetailAsync(manager, basePath);
         Assert.Equal(version, updated.GetProperty("version").GetUInt32());
         Assert.Equal(replaceWithDate, updated.GetProperty("on").GetBoolean());
-        Assert.False((await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Approved)).Enabled);
+        var stopped = Assert.Single(updated.GetProperty("rows").EnumerateArray(), row => row.GetProperty("source").GetString() == "Request");
+        Assert.False(stopped.GetProperty("active").GetBoolean());
+        Assert.False(stopped.TryGetProperty("endsOn", out var planned) && planned.ValueKind != JsonValueKind.Null);
+        var persisted = await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Approved);
+        Assert.False(persisted.Enabled);
+        Assert.Equal(end, persisted.ExpiresAtUtc);
         Assert.Empty(activation.Calls);
         Assert.Single(activation.Changes);
+    }
+
+    [Theory]
+    [InlineData("America/Argentina/Buenos_Aires", 1, 3)]
+    [InlineData("Europe/Madrid", 2, -1)]
+    public async Task Sheet_checks_the_last_local_day_before_changing_either_grant_or_the_pending_request(
+        string zone, int localDay, int midnightOffset)
+    {
+        // En el mismo instante Madrid ya está a medianoche del 2 y Buenos Aires todavía en el 1.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 1, 23, 0, 0, TimeSpan.Zero));
+        using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()));
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+        }));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(host, owner, "Taller con aprobación", Ct, zone);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        using var manager = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var op = await AccountJourney.RegisterAsync(host, manager, Ct);
+        await PlatformOperators.GrantAsync(host.Services, op.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+        var today = new DateOnly(2027, 1, localDay);
+        var midnight = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(midnightOffset);
+        const string key = "test-business";
+        await AddAsync(host.Services, tenantId, key, true, TenantFeatureSource.Trial, midnight, today.AddDays(-1));
+        await AddAsync(host.Services, tenantId, key, true, TenantFeatureSource.Approved, midnight.AddDays(31), today.AddDays(30));
+        using var offer = await manager.PutAsJsonAsync("/api/platform/modules/" + key,
+            new { offered = true, version = 0, reason = "Habilitar pedidos" }, Ct);
+        await SavedVersion.ReadAsync(offer, Ct);
+        using var pending = await AccountJourney.PostAsync(client, "/api/organization/modules/" + key + "/requests", new { }, Ct);
+        Assert.Equal(HttpStatusCode.Created, pending.StatusCode);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var request = db.ModuleRequests.AsNoTracking().Where(row => row.TenantId == tenantId && row.FeatureKey == key);
+        var original = (await request.SingleAsync(Ct)).Version;
+        var path = $"/api/platform/tenants/{tenantId:D}";
+        var target = path + "/features/" + key;
+        var initial = await FeatureDetailAsync(manager, path);
+        var version = initial.GetProperty("version").GetUInt32();
+        var approvedVersion = initial.GetProperty("approvedVersion").GetUInt32();
+        var expired = Assert.Single(initial.GetProperty("rows").EnumerateArray(), row => !row.GetProperty("active").GetBoolean());
+        Assert.Equal(today.AddDays(-1), expired.GetProperty("endsOn").Deserialize<DateOnly>());
+
+        using var invalid = await manager.PutAsJsonAsync(target, new
+        { enabled = true, source = "Trial", version, approvedVersion, expiresOn = today.AddDays(-1), reason = "Fecha pasada" }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var error = await invalid.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        Assert.Equal(ModuleRequestErrors.ExpiryInPastCode, error!.RootElement.GetProperty("code").GetString());
+        var unchanged = await FeatureDetailAsync(manager, path);
+        Assert.True(unchanged.GetProperty("on").GetBoolean());
+        Assert.Equal(approvedVersion, unchanged.GetProperty("approvedVersion").GetUInt32());
+        Assert.Equal(version, unchanged.GetProperty("version").GetUInt32());
+        Assert.Equal(original, (await request.SingleAsync(Ct)).Version);
+
+        using var unlimited = await manager.PutAsJsonAsync(target, new
+        { enabled = true, source = "Manual", version, expiresOn = (DateOnly?)null, reason = "Sin fecha" }, Ct);
+        var next = await SavedVersion.ReadAsync(unlimited, Ct);
+        var permanent = await FeatureDetailAsync(manager, path);
+        Assert.True(permanent.GetProperty("on").GetBoolean());
+        Assert.Equal(approvedVersion, permanent.GetProperty("approvedVersion").GetUInt32());
+        Assert.False(permanent.TryGetProperty("endsOn", out var end) && end.ValueKind != JsonValueKind.Null);
+        Assert.NotEqual(original, (await request.SingleAsync(Ct)).Version);
+
+        using var shorten = await manager.PutAsJsonAsync(target, new
+        { enabled = true, source = "Trial", version = next, approvedVersion, expiresOn = today, reason = "Hasta hoy" }, Ct);
+        await SavedVersion.ReadAsync(shorten, Ct);
+        var current = await FeatureDetailAsync(manager, path);
+        Assert.True(current.GetProperty("on").GetBoolean());
+        Assert.Equal(today, current.GetProperty("endsOn").Deserialize<DateOnly>());
+        var trial = await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Trial);
+        Assert.Equal(midnight.AddDays(1), trial.ExpiresAtUtc);
     }
 
     [Fact]

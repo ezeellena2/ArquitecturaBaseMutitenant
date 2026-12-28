@@ -43,17 +43,12 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
             ? rows.SingleOrDefault(row => row.Source == TenantFeatureSource.Approved && row.IsEnabledAt(nowUtc)) : null;
         if (replaceApproval && approved?.Version != approvedVersion) throw new ConcurrencyConflictException();
 
-        DateTime? expiresAtUtc = null;
-        if (expiresOn is { } lastDay)
-        {
-            var preferences = await settings.GetCurrentAsync(ct);
-            if (preferences is null) return SettingsErrors.TenantNotFound;
-            expiresAtUtc = timeZones.GetDayRangeUtc(lastDay, preferences.DefaultTimeZoneId).EndUtc;
-        }
+        var expiry = await ResolveExpiryAsync(enabled, expiresOn, nowUtc, ct);
+        if (expiry.IsFailure) return expiry.Error;
 
         var wasEnabled = TenantFeatureRow.IsModuleEnabled(rows.Select(TenantFeatureRow.From), key, definition.DefaultEnabled, nowUtc);
         var changes = new SecurityEventChanges();
-        var result = Change(tenantId, definition, feature, approved, enabled, source, expiresOn, expiresAtUtc, nowUtc, expectedVersion, changes);
+        var result = Change(tenantId, definition, feature, approved, enabled, source, expiresOn, expiry.Value, nowUtc, expectedVersion, changes);
         if (result.IsFailure) return result.Error;
         if (source.IsPlatformManaged()) await requests.TouchPendingAsync(tenantId, key, ct);
         audit.RecordFeatures(tenantId, reason, changes);
@@ -61,6 +56,17 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
         var activated = !wasEnabled && result.Value.IsEnabledAt(nowUtc);
         await NotifyObserversAsync(tenantId, definition.Key, activated, ct);
         return result;
+    }
+
+    private async Task<Result<DateTime?>> ResolveExpiryAsync(bool enabled, DateOnly? expiresOn, DateTime nowUtc, CancellationToken ct)
+    {
+        if (expiresOn is not { } lastDay) return Result.Success<DateTime?>(null);
+        var preferences = await settings.GetCurrentAsync(ct);
+        if (preferences is null) return SettingsErrors.TenantNotFound;
+        // Hoy todavía sirve. Una fecha ya vencida no puede cortar una aprobación ni modificar el pedido pendiente.
+        var endUtc = timeZones.GetDayRangeUtc(lastDay, preferences.DefaultTimeZoneId).EndUtc;
+        if (enabled && endUtc <= nowUtc) return ModuleRequestErrors.ExpiryInPast;
+        return Result.Success<DateTime?>(endUtc);
     }
 
     private async Task NotifyObserversAsync(Guid tenantId, string key, bool activated, CancellationToken ct)

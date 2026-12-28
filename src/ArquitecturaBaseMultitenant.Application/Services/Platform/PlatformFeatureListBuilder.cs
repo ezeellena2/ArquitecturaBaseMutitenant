@@ -43,7 +43,8 @@ internal sealed class PlatformFeatureListBuilder(ITenantReader tenants, ITenantF
                 Rows = rows.Select(row => new PlatformModuleSourceResponse(
                     OrganizationModuleStatePolicy.DescribeSource(row.Source), row.IsEnabledAt(nowUtc),
                     row.EnabledSinceUtc is { } since ? DateOnly.FromDateTime(zones.ConvertToLocal(since, zone)) : null,
-                    row.ExpiresOn)).ToArray(),
+                    // Al apagar antes, la fecha pactada queda en la base y ya no describe el fin de la vía.
+                    row.EndedAtUtc is null ? row.ExpiresOn : null)).ToArray(),
                 Can = OrganizationModuleStatePolicy.SheetActions(manage, tenant.Status, on),
             };
         }).ToArray();
