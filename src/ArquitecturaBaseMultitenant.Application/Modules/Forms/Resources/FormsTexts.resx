@@ -684,7 +684,7 @@
   <data name="Action.formpersondata.create@1.Area" xml:space="preserve"><value>Catálogos y datos de las personas</value></data>
   <data name="Action.formpersondata.create@1.CatalogDescription" xml:space="preserve"><value>Crea un dato para cargarles a las personas, como «Zona».</value></data>
   <data name="Action.formpersondata.edit@1.Area" xml:space="preserve"><value>Catálogos y datos de las personas</value></data>
-  <data name="Action.formpersondata.edit@1.CatalogDescription" xml:space="preserve"><value>Cambia el nombre o el tipo de un dato de las personas, o lo desactiva. Cambiar el tipo borra sus valores.</value></data>
+  <data name="Action.formpersondata.edit@1.CatalogDescription" xml:space="preserve"><value>Cambia el nombre o el tipo de un dato de las personas, o lo da de baja. Cambiar el tipo borra sus valores.</value></data>
   <data name="Action.formpersondata.values.edit@1.Area" xml:space="preserve"><value>Catálogos y datos de las personas</value></data>
   <data name="Action.formpersondata.values.edit@1.CatalogDescription" xml:space="preserve"><value>Le carga sus datos a una persona.</value></data>
   <data name="Action.formrecords.void@1.Area" xml:space="preserve"><value>Respuestas y documentos</value></data>

@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
@@ -21,3 +23,8 @@ public sealed record AssistantCapabilityItem(string Kind, string Key, int Versio
     string? ConfirmIn, string? Permission, IReadOnlyList<AssistantCapabilityChannel> Channels);
 
 public sealed record AssistantCapabilityChannel(string Channel, bool On, string? Reason);
+
+/// <summary>Declaración del área antes de aplicar el acceso y los canales habilitados.</summary>
+internal sealed record AssistantCatalogEntry(string Kind, string Key, int Version, string Area, string Example, string Description,
+    IReadOnlyList<string> Modules, IReadOnlyList<string> Required, IReadOnlyList<string> AnyOf, CapabilityExposure Exposure,
+    bool Mcp, AssistantActionDefinition? Action = null);

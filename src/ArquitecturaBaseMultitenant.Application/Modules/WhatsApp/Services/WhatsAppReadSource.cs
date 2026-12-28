@@ -90,7 +90,10 @@ internal sealed class WhatsAppReadSource(IConversationAgentReader agents, IWhats
             // Editar compara también el conocimiento compartido. La baja solo compara la versión del asistente.
             return CapabilityValue.Of(new
             {
-                row.Id, row.Name, row.IsPrimary, row.IsActive,
+                row.Id,
+                row.Name,
+                row.IsPrimary,
+                row.IsActive,
                 Version = WhatsAppConfigurationActionPolicy.LaterVersion(row.Version, row.KnowledgeVersion ?? 0),
                 RemovalVersion = row.Version,
             }, new(new { row.Id, row.Name, row.IsPrimary, row.IsActive }, []));
@@ -126,7 +129,12 @@ internal sealed class WhatsAppReadSource(IConversationAgentReader agents, IWhats
         }, ct);
         return list.IsFailure ? list.Error : Page(list.Value.Map(row => new
         {
-            row.Id, row.Name, Inbox = row.Inbox.ToString(), row.MemberCount, row.NotifyAfterMinutes, row.Version,
+            row.Id,
+            row.Name,
+            Inbox = row.Inbox.ToString(),
+            row.MemberCount,
+            row.NotifyAfterMinutes,
+            row.Version,
         }));
     }
 
@@ -157,7 +165,10 @@ internal sealed class WhatsAppReadSource(IConversationAgentReader agents, IWhats
         var row = result.Value;
         return CapabilityValue.Of(row, new(new
         {
-            row.ChatRetentionDays, row.MaxOrganizationChatRetentionDays, row.FlowSessionHours, row.MaxFlowSessionHours,
+            row.ChatRetentionDays,
+            row.MaxOrganizationChatRetentionDays,
+            row.FlowSessionHours,
+            row.MaxFlowSessionHours,
         }, []));
     }
 }

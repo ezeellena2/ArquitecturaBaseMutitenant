@@ -188,7 +188,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
             && data.Error.Metadata?["choices"] is IReadOnlyList<CapabilityCompanyChoice> choices)
         {
             var projection = new CapabilityAssistantProjection(new { Code = CapabilityData.CompanyRequired, Choices = choices },
-                Array.Empty<Guid>()) { Choices = choices };
+                Array.Empty<Guid>())
+            { Choices = choices };
             var result = AssistantToolDataBuilder.Project(projection) with
             {
                 Requirement = AssistantReadRequirement.Of(tool.Capability, choices.Select(option => option.Id).ToHashSet()),

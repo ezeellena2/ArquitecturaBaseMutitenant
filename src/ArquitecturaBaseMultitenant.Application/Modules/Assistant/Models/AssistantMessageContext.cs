@@ -117,6 +117,11 @@ public static class AssistantMessageContextStorage
             queries.Count > 0 ? queries : null,
             finalChoices is { Count: > 0 } ? finalChoices : null,
             choices is { Count: > 0 } ? queryKey : current?.ChoiceQuery);
+        return SerializeReply(merged, existingJson);
+    }
+
+    private static string? SerializeReply(AssistantStoredReplyContext merged, string? existingJson)
+    {
         var serialized = JsonSerializer.Serialize(merged, Json);
         if (Encoding.UTF8.GetByteCount(serialized) <= AssistantMessageBase.MaxContextJsonBytes)
             return serialized;

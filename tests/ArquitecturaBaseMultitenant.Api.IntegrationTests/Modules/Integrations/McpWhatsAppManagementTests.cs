@@ -77,13 +77,15 @@ public sealed class McpWhatsAppManagementTests(ApiFactory factory)
         const string remove = "assistants_remove_v1";
         await McpTestData.RejectedAsync(mcp, token, remove, new
         {
-            target = assistantId, version = assistant.GetProperty("removalVersion").GetUInt32(),
+            target = assistantId,
+            version = assistant.GetProperty("removalVersion").GetUInt32(),
         }, RequestErrors.ConcurrencyConflict.Code);
         var current = await ValueAsync(mcp, token, Agents, new { assistantId });
         Assert.True(current.GetProperty("isActive").GetBoolean());
         await McpTestData.ReadAsync(mcp, token, remove, new
         {
-            target = assistantId, version = current.GetProperty("removalVersion").GetUInt32(),
+            target = assistantId,
+            version = current.GetProperty("removalVersion").GetUInt32(),
         });
         Assert.False((await ValueAsync(mcp, token, Agents, new { assistantId })).GetProperty("isActive").GetBoolean());
     }

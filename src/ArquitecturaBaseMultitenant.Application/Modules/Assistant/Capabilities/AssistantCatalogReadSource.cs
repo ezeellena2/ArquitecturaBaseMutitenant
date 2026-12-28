@@ -50,7 +50,7 @@ internal sealed class AssistantCatalogReadSource(Func<IAssistantCapabilityCatalo
                 .Select(item => item.Message).Distinct(StringComparer.Ordinal).Take(2).ToArray();
             var explanation = messages.Length == 1 ? messages[0] : AssistantTexts.Get("Catalog.NoMatch");
             return new AssistantCapabilityProjectionToolData(new { Items = Array.Empty<object>(), Explanation = explanation }, [])
-                { AdditionalRequirements = result.Value.Requirements };
+            { AdditionalRequirements = result.Value.Requirements };
         }
         var size = Math.Min(arguments.PageSize, CapabilityLimits.PageRows);
         var items = rows.Skip((arguments.Page - 1) * size).Take(size).ToArray();
@@ -59,7 +59,8 @@ internal sealed class AssistantCatalogReadSource(Func<IAssistantCapabilityCatalo
             Items = items,
             Total = rows.Length,
             Partial = rows.Length > items.Length,
-        }, []) { AdditionalRequirements = result.Value.Requirements };
+        }, [])
+        { AdditionalRequirements = result.Value.Requirements };
 
         bool Matches(string text)
         {

@@ -128,11 +128,8 @@ public static class AssistantModule
         services.AddScoped<IAssistantPolicyService, AssistantPolicyService>();
         services.AddScoped<AssistantSessionPolicy>();
         services.AddScoped<AssistantAccessPolicy>();
-        services.AddScoped<AssistantCapabilityCatalogBuilder>();
-        services.AddScoped<IAssistantCapabilityCatalogService, AssistantCapabilityCatalogService>();
         // ADR 0074: la persona del chat es quien llama a las capacidades; el invocador es el del núcleo, el mismo que usa el MCP.
         services.Replace(ServiceDescriptor.Scoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities.ICapabilityCaller, AssistantCapabilityCaller>());
-        services.AddScoped<AssistantHelpAvailabilityPolicy>();
         services.AddScoped<AssistantInteractionsBuilder>();
         services.AddScoped<AssistantToolResolver>();
         services.AddScoped<AssistantQuickResponseBuilder>();
@@ -163,10 +160,9 @@ public static class AssistantModule
 
     private static void AddCapabilities(IServiceCollection services)
     {
+        services.AddScoped<AssistantHelpAvailabilityPolicy>();
         services.AddScoped<IReadCapabilitySource, Capabilities.HelpArticleReadSource>();
-        // El catálogo enumera las fuentes, incluida esta. Recién se lo necesita al ejecutar la consulta.
-        services.AddScoped<Func<IAssistantCapabilityCatalogService>>(provider => provider.GetRequiredService<IAssistantCapabilityCatalogService>);
-        services.AddScoped<IReadCapabilitySource, Capabilities.AssistantCatalogReadSource>();
+        AddCapabilityCatalog(services);
         services.AddScoped<IReadCapabilitySource, Capabilities.AssistantInteractionReadSource>();
         services.AddScoped<IReadCapabilitySource, Capabilities.AssistantUsageReadSource>();
         services.AddScoped<IAssistantScreenSource, Capabilities.AssistantScreenSource>();
@@ -211,6 +207,16 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnAdmissionGuard>();
         services.AddScoped<AssistantTurnSignalIssuer>();
         services.AddScoped<AssistantTurnQueueGuard>();
+    }
+
+    private static void AddCapabilityCatalog(IServiceCollection services)
+    {
+        services.AddScoped<AssistantCatalogActionPolicy>();
+        services.AddScoped<AssistantCapabilityCatalogBuilder>();
+        services.AddScoped<IAssistantCapabilityCatalogService, AssistantCapabilityCatalogService>();
+        // El catálogo enumera las fuentes, incluida esta. Recién se lo necesita al ejecutar la consulta.
+        services.AddScoped<Func<IAssistantCapabilityCatalogService>>(provider => provider.GetRequiredService<IAssistantCapabilityCatalogService>);
+        services.AddScoped<IReadCapabilitySource, Capabilities.AssistantCatalogReadSource>();
     }
 
     private static void AddBudgetAlerts(IServiceCollection services)

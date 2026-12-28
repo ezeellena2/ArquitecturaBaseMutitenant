@@ -182,7 +182,12 @@ internal sealed class FormManagementReadSource(ITenantContext tenant, IFormSetti
         });
         return CapabilityValue.Of(new
         {
-            metadata.Items, metadata.TotalCount, metadata.Page, metadata.PageSize, metadata.HasNext, IsReading = isReading,
+            metadata.Items,
+            metadata.TotalCount,
+            metadata.Page,
+            metadata.PageSize,
+            metadata.HasNext,
+            IsReading = isReading,
         }, new(new
         {
             Items = metadata.Items.Take(CapabilityLimits.PageRows).ToArray(),
