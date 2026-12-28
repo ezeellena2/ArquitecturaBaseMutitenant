@@ -232936,6 +232936,7 @@
             "format": "uint32"
           },
           "reason": {
+            "maxLength": 500,
             "type": [
               "null",
               "string"
@@ -259172,6 +259173,7 @@
             "format": "uint32"
           },
           "publicReason": {
+            "maxLength": 500,
             "type": [
               "null",
               "string"
