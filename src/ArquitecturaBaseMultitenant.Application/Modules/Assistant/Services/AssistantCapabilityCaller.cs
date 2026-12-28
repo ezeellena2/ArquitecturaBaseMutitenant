@@ -1,17 +1,22 @@
-using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>
-/// La persona del chat como quien llama a una capacidad (ADR 0074): el acceso firmado, la puerta del Asistente, el aviso
-/// vigente y los permisos efectivos de <see cref="AssistantAccessPolicy.CanExecuteAsync"/>, más el módulo de la capacidad prendido.
+/// La persona del chat como quien llama a una capacidad (ADR 0074): el acceso firmado, el canal del actor, la puerta del
+/// Asistente, el aviso vigente y los permisos efectivos de <see cref="AssistantAccessPolicy.CanExecuteAsync"/>, más el módulo
+/// de la capacidad prendido.
 /// </summary>
-internal sealed class AssistantCapabilityCaller(AssistantAccessPolicy policy, IFeatureService features) : IBusinessCapabilityCaller
+internal sealed class AssistantCapabilityCaller(AssistantAccessPolicy policy, IFeatureService features,
+    IExecutionActorContext? actors = null) : IBusinessCapabilityCaller
 {
     public Access? Access => policy.CurrentAccess;
+
+    public CapabilityChannel Channel => actors?.Actor?.Channel ?? CapabilityChannel.Assistant;
 
     public async Task<IReadOnlySet<ReadCapability>> FilterBusinessAsync(IReadOnlyList<ReadCapability> candidates,
         CancellationToken ct)
@@ -36,4 +41,8 @@ internal sealed class AssistantCapabilityCaller(AssistantAccessPolicy policy, IF
         CancellationToken cancellationToken) =>
         await policy.CanExecuteAsync(access, permissions, companyId, cancellationToken)
         && (module is null || await features.IsEnabledAsync(module, cancellationToken));
+
+    public Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
+        CancellationToken cancellationToken) =>
+        policy.PermittedCompanyIdsAsync(access, permissions, module, cancellationToken);
 }

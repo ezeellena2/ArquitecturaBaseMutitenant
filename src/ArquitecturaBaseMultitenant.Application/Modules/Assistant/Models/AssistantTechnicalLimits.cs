@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
+/// <summary>Los topes técnicos del Asistente, iguales para todos: no son reglas de negocio y por eso no se cambian en una pantalla.</summary>
 public static class AssistantTechnicalLimits
 {
     public static IReadOnlyList<string> AttachmentMediaTypes { get; } = Array.AsReadOnly(FileMediaTypes.Images.Append(FileMediaTypes.Pdf).ToArray());
@@ -24,6 +25,12 @@ public static class AssistantTechnicalLimits
     public static readonly TimeSpan UnboundAttachmentLifetime = TimeSpan.FromHours(24);
     /// <summary>Los campos de una propuesta de una acción, como mucho (ADR 0068 §12).</summary>
     public const int MaxProposalFields = 40;
+    /// <summary>Enlaces «Ver…» que muestra una respuesta del Asistente como máximo.</summary>
+    public const int MaxMessageSources = 3;
+    /// <summary>Opciones tocables que puede ofrecer una respuesta del Asistente como máximo.</summary>
+    public const int MaxMessageChoices = 10;
+    /// <summary>Consultas distintas registradas en el contexto de una respuesta del Asistente.</summary>
+    public const int MaxContextQueries = 16;
     public const long MaxProviderPayloadBytes = 32L * 1024 * 1024;
     public const int QuickRows = Application.Models.Capabilities.CapabilityLimits.PageRows;
     /// <summary>Las filas de un reporte que ve el modelo en el turno, como mucho (ADR 0074, pilar 2); la tarjeta muestra <see cref="QuickRows"/>.</summary>
@@ -51,9 +58,9 @@ public static class AssistantTechnicalLimits
     // Includes the title call. Admission/reservations and the provider loop are supplied by T05/T06.
     public const int MaxCallsPerTurn = 5;
     /// <summary>
-    /// Llamadas a herramientas que el modelo puede pedir en un mismo paso (KAN-96), aparte de los pasos del turno. Un turno tiene
-    /// como mucho 13 herramientas (las 9 de empresa, help_article y las 3 de acciones): 16 cubre una llamada en paralelo a cada
-    /// una y repetir alguna. Lo que devuelven vuelve al proveedor solo si entra en <see cref="MaxInputTokens"/>.
+    /// Llamadas a herramientas que el modelo puede pedir en un mismo paso (KAN-96), aparte de los pasos del turno: alcanzan para
+    /// mirar varias áreas a la vez y repetir alguna. Lo que devuelve una y no entra en <see cref="MaxInputTokens"/> vuelve al
+    /// proveedor como un aviso.
     /// </summary>
     public const int MaxToolCallsPerStep = 16;
     /// <summary>

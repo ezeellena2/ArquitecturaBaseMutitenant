@@ -22,6 +22,10 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Arma un formulario o un catálogo que pidió un empleado por WhatsApp: decide si lo pidió, llama al modelo con las herramientas de autoría
+/// y revalida el vínculo de su cuenta antes de cada paso.
+/// </summary>
 internal sealed class AssistantChannelAuthoringRequester(AssistantChannelModelPolicy models, AssistantChannelContextResolver context,
     IAssistantChannelAuthoringProvider provider, IAssistantChannelLedgerService ledger, ILinkedChannelCapabilityReadOnlyScope linkedScope,
     IAssistantSettingsService settings, ITenantContext tenant, IOptions<AssistantOptions> options, TimeProvider clock,
@@ -103,9 +107,9 @@ internal sealed class AssistantChannelAuthoringRequester(AssistantChannelModelPo
         run.Messages.AddRange(first.Value.Messages);
         run.Messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent(calls[0].CallId, intent.ToString())]));
         if (intent == AssistantChannelAuthoringIntent.Continue)
-            run.Messages.Add(new ChatMessage(ChatRole.User, AssistantTurnJson.Serialize(new { kind = "previousDraft", draft = run.Input.Continuation!.Draft })));
+            run.Messages.Add(new ChatMessage(ChatRole.User, AssistantProviderJson.Serialize(new { kind = "previousDraft", draft = run.Input.Continuation!.Draft })));
         if (run.Input.Spreadsheet is { } spreadsheet)
-            run.Messages.Add(new ChatMessage(ChatRole.User, AssistantTurnJson.Serialize(new { kind = "spreadsheet", sample = spreadsheet.Sample })));
+            run.Messages.Add(new ChatMessage(ChatRole.User, AssistantProviderJson.Serialize(new { kind = "spreadsheet", sample = spreadsheet.Sample })));
 
         for (var sequence = 2; sequence <= AssistantTechnicalLimits.MaxCallsPerTurn; sequence++)
         {
@@ -179,7 +183,7 @@ internal sealed class AssistantChannelAuthoringRequester(AssistantChannelModelPo
             ?? throw new InvalidOperationException("The assistant system resource is missing.");
         var instruction = Resources.AssistantTexts.ResourceManager.GetString("Runtime.ChannelAuthoringPrompt", tools.Culture)
             ?? throw new InvalidOperationException("The channel authoring resource is missing.");
-        var flags = AssistantTurnJson.Serialize(new { canContinue, alreadyClarified });
+        var flags = AssistantProviderJson.Serialize(new { canContinue, alreadyClarified });
         var messages = new List<ChatMessage> { new(ChatRole.System, system + "\n\n" + instruction + "\n" + flags) };
         messages.AddRange(AssistantChannelTurnBuilder.StableMessages(turn.Messages.Where(message => message.AtUtc > nowUtc.AddHours(-24))
             .ToArray(), turn.TurnId).Select(message => new ChatMessage(message.IsIncoming ? ChatRole.User : ChatRole.Assistant, message.Text)));

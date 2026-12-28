@@ -415,6 +415,9 @@ public sealed class AssistantTurnProviderRoundtripTests
     {
         public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct) =>
             inner.ClaimAsync(turnId, leaseId, ct);
+        public Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(Guid turnId, Guid leaseId,
+            AssistantMessageContextResponse screenContext, Func<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>, bool> fits, CancellationToken ct) =>
+            inner.PreloadScreenContextAsync(turnId, leaseId, screenContext, fits, ct);
         public Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct) =>
             inner.BeginCallAsync(turnId, leaseId, sequence, ct);
         public Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid turnId, Guid leaseId, CancellationToken ct) =>

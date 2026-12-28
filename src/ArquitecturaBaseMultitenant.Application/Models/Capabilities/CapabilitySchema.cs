@@ -1,5 +1,8 @@
+using System.Globalization;
+using System.Resources;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Resources;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 
@@ -11,27 +14,48 @@ public static class CapabilitySchema
     public static JsonElement Of(IReadOnlyList<CapabilityParameter> parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
-        return JsonSerializer.SerializeToElement(ObjectSchema(parameters), Options);
+        return JsonSerializer.SerializeToElement(ObjectSchema(parameters, null, null, CultureInfo.InvariantCulture), Options);
     }
 
-    private static object ObjectSchema(IReadOnlyList<CapabilityParameter> parameters) => new
+    /// <summary>Esquema de una lectura enriquecido con las descripciones <c>.Param.*</c> de los recursos del área.</summary>
+    public static JsonElement ForRead(ReadCapability capability, ResourceManager texts, CultureInfo culture)
     {
-        type = "object",
-        additionalProperties = false,
-        properties = parameters.ToDictionary(parameter => parameter.Name, ParameterSchema),
-        required = parameters.Where(parameter => parameter.Required).Select(parameter => parameter.Name).ToArray(),
+        ArgumentNullException.ThrowIfNull(capability);
+        ArgumentNullException.ThrowIfNull(texts);
+        ArgumentNullException.ThrowIfNull(culture);
+        return JsonSerializer.SerializeToElement(ObjectSchema(capability.Parameters, texts, capability, culture), Options);
+    }
+
+    private static object ObjectSchema(IReadOnlyList<CapabilityParameter> parameters, ResourceManager? texts,
+        ReadCapability? capability, CultureInfo culture) => new
+        {
+            type = "object",
+            additionalProperties = false,
+            properties = parameters.ToDictionary(parameter => parameter.Name,
+                parameter => ParameterSchema(parameter,
+                    texts is not null && capability is not null
+                        ? CapabilityTexts.ReadParameterDescription(texts, capability, parameter.Name, culture) : null)),
+            required = parameters.Where(parameter => parameter.Required).Select(parameter => parameter.Name).ToArray(),
+        };
+
+    private static object ParameterSchema(CapabilityParameter parameter, string? description = null) => parameter.Type switch
+    {
+        "object" => new
+        {
+            type = "object",
+            description,
+            additionalProperties = false,
+            properties = parameter.Fields!.ToDictionary(field => field.Name, field => ParameterSchema(field)),
+            required = parameter.Fields!.Where(field => field.Required).Select(field => field.Name).ToArray(),
+        },
+        "array" => new { type = "array", description, items = ParameterSchema(parameter.Item!), maxItems = parameter.MaxItems },
+        _ => ScalarSchema(parameter, description),
     };
 
-    private static object ParameterSchema(CapabilityParameter parameter) => parameter.Type switch
-    {
-        "object" => ObjectSchema(parameter.Fields!),
-        "array" => new { type = "array", items = ParameterSchema(parameter.Item!), maxItems = parameter.MaxItems },
-        _ => ScalarSchema(parameter),
-    };
-
-    private static object ScalarSchema(CapabilityParameter parameter) => new
+    private static object ScalarSchema(CapabilityParameter parameter, string? description) => new
     {
         type = parameter.Type switch { "integer" => "integer", "boolean" => "boolean", _ => "string" },
+        description,
         format = parameter.Type == "uuid" ? "uuid" : parameter.Type == "utc" ? "date-time" : null,
         minimum = parameter.Type == "integer" ? 1 : (int?)null,
         maximum = parameter.Name == "pageSize" ? CapabilityLimits.PageRows : parameter.Type == "integer" ? MaxInteger(parameter) : (int?)null,

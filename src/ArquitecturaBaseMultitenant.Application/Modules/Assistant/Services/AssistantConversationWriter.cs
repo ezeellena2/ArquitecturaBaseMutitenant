@@ -92,7 +92,8 @@ internal sealed class AssistantConversationWriter(AssistantConversationWriteGuar
     {
         // Identity shares precede every durable/conversation lock, as in every other writer: the cited accounts are read
         // without a lock and fenced before the conversation lock, so a deletion that holds one is waited for first.
-        var subjects = await policy.ListConversationSubjectsAsync(Owner, Access, id, ct);
+        var allSubjects = await policy.ListConversationAllSubjectsAsync(Owner, Access, id, ct);
+        var subjects = allSubjects.UserIds;
         var states = await privacy.LockAsync(Owner, subjects, ct);
         if (states.IsFailure) return states.Error;
         await durable.LockAsync(Owner, Access, Guid.Empty, id, ct);
@@ -102,13 +103,18 @@ internal sealed class AssistantConversationWriter(AssistantConversationWriteGuar
         if (row is null) return AssistantErrors.ConversationNotFound;
         CheckVersion(row, input.Version);
         // A turn that ended between the read and the lock can cite someone new: retry from a fresh read, never take late shares.
-        if ((await policy.ListConversationSubjectsAsync(Owner, Access, id, ct)).Except(subjects).Any()) return RequestErrors.InProgress;
+        var latestSubjects = await policy.ListConversationAllSubjectsAsync(Owner, Access, id, ct);
+        if (latestSubjects.UserIds.Except(subjects).Any()) return RequestErrors.InProgress;
         // KAN-51: la regla del GET sobre los estados bloqueados. Si una cuenta citada empezó la baja, la conversación sin
         // guardar ya no existe: guardarla desde una pestaña vieja la dejaría legible, exportable y fuera de la retención.
         var deleted = AssistantConversationReadPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
         if (deleted.IsFailure) return deleted.Error;
+        var memberDeleted = await policy.InspectAllSubjectsAsync(Owner, Access, row.IsSaved,
+            new AssistantConversationSubjectsRow([], latestSubjects.MemberIds), ct);
+        if (memberDeleted.IsFailure) return memberDeleted.Error;
+        var hasDeleted = deleted.Value.Count > 0 || memberDeleted.Value.Deleted.Count > 0;
         // Guardada, es de solo lectura, como para un turno o una subida: dejar de guardarla la haría desaparecer sin aviso.
-        if (deleted.Value.Count > 0 && input.IsSaved == false) return AssistantErrors.ConversationNotFound;
+        if (hasDeleted && input.IsSaved == false) return AssistantErrors.ConversationNotFound;
         row.Update(input.Title, input.IsSaved!.Value, clock.GetUtcNow().UtcDateTime);
         MarkUpdated(row);
         return Result.Success(row);

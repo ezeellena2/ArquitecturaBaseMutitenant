@@ -2,6 +2,7 @@ using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -44,7 +45,10 @@ internal sealed class FormDefinitionActionSource(IFormReader forms) : IAssistant
             Module = Module,
             SaveRoute = "POST api/organization/forms/{id}/deactivation",
             Confirmation = AssistantActionConfirmation.Dialog,
-            Screen = AssistantActionScreen.Forms,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Dar de baja un formulario afecta canales publicados y requiere revisión en la app."),
+            Screen = "business.forms",
             // Deja de ofrecerse en WhatsApp, y sus Flows se deprecan en Meta cuando vencen los envíos abiertos.
             Effect = AssistantActionEffect.ChangesWhatsApp,
             Target = FormTarget,
@@ -58,7 +62,10 @@ internal sealed class FormDefinitionActionSource(IFormReader forms) : IAssistant
             Module = Module,
             SaveRoute = "DELETE api/organization/forms/{id}",
             Confirmation = AssistantActionConfirmation.RemoveConfirmation,
-            Screen = AssistantActionScreen.Forms,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp,
+                "Borrar un formulario es definitivo y requiere confirmación en la app."),
+            Screen = "business.forms",
             // Si llegó a publicarse, sus Flows se deprecan en Meta.
             Effect = AssistantActionEffect.ChangesWhatsApp,
             Target = FormTarget,

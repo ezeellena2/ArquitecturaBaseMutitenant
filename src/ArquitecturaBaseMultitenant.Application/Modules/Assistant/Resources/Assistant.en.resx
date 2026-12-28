@@ -22,40 +22,10 @@
   <data name="Link.View" xml:space="preserve"><value>View</value></data>
   <data name="Link.ViewOrganization" xml:space="preserve"><value>View organization</value></data>
   <data name="Link.ViewAccount" xml:space="preserve"><value>View My account</value></data>
-  <data name="Tool.org_users" xml:space="preserve"><value>Read org users</value></data>
-  <data name="Tool.org_find_person" xml:space="preserve"><value>Read org find person</value></data>
-  <data name="Tool.org_role_members" xml:space="preserve"><value>Read org role members</value></data>
-  <data name="Tool.org_companies" xml:space="preserve"><value>Read org companies</value></data>
-  <data name="Tool.org_company_members" xml:space="preserve"><value>Read org company members</value></data>
-  <data name="Tool.org_invitations" xml:space="preserve"><value>Read org invitations</value></data>
-  <data name="Tool.org_audit" xml:space="preserve"><value>Read org audit</value></data>
-  <data name="Tool.org_pending" xml:space="preserve"><value>Read org pending</value></data>
-  <data name="Tool.platform_organizations" xml:space="preserve"><value>Read platform organizations</value></data>
-  <data name="Tool.platform_find_organization" xml:space="preserve"><value>Read platform find organization</value></data>
-  <data name="Tool.platform_accounts" xml:space="preserve"><value>Read platform accounts</value></data>
-  <data name="Tool.platform_recoveries" xml:space="preserve"><value>Read platform recoveries</value></data>
-  <data name="Tool.platform_security" xml:space="preserve"><value>Read platform security</value></data>
-  <data name="Tool.org_roles" xml:space="preserve"><value>Read org roles</value></data>
-  <data name="Tool.platform_assistant_usage" xml:space="preserve"><value>Read platform assistant usage</value></data>
-  <data name="Tool.my_account" xml:space="preserve"><value>Read my account</value></data>
-  <data name="Tool.my_organizations" xml:space="preserve"><value>Read my organizations</value></data>
-  <data name="Tool.my_interactions" xml:space="preserve"><value>Read my interactions</value></data>
-  <data name="Tool.help_article" xml:space="preserve"><value>Read help article</value></data>
   <data name="Tool.assistant_actions" xml:space="preserve"><value>Read actions</value></data>
   <data name="Tool.read_action" xml:space="preserve"><value>Read an action</value></data>
   <data name="Tool.propose_action" xml:space="preserve"><value>Prepare an action</value></data>
   <data name="Tool.report" xml:space="preserve"><value>Build a report</value></data>
-  <data name="Tool.org_forms" xml:space="preserve"><value>List forms and the folders each one is in: up to 20 in folders, and folderCount says how many there are. withoutFolder returns the ones without a folder.</value></data>
-  <data name="Tool.org_form" xml:space="preserve"><value>Read a form definition and its rules</value></data>
-  <data name="Tool.org_form_lifecycle" xml:space="preserve"><value>Read the lifecycle of a form</value></data>
-  <data name="Tool.org_form_records_overview" xml:space="preserve"><value>List published forms with responses</value></data>
-  <data name="Tool.org_form_record_columns" xml:space="preserve"><value>Read response questions and columns</value></data>
-  <data name="Tool.org_form_record_search" xml:space="preserve"><value>Search responses to a form</value></data>
-  <data name="Tool.org_form_record" xml:space="preserve"><value>Read a sealed form response</value></data>
-  <data name="Tool.org_form_folders" xml:space="preserve"><value>List and search form and catalog folders. If several share a name, refer to the right one by its id. rootsOnly is only for people who manage forms.</value></data>
-  <data name="Tool.org_form_folder" xml:space="preserve"><value>Read a folder and how many subfolders, forms, and catalogs it has.</value></data>
-  <data name="Tool.org_form_folder_menu" xml:space="preserve"><value>Tell where a form is opened: with search, the folder of each matching form. Without search, the menu folders or, with folderId, the forms in a top-level folder, one page at a time with the total.</value></data>
-  <data name="Tool.org_form_catalogs" xml:space="preserve"><value>List catalogs and the folders each one is in: up to 20 in folders, and folderCount says how many there are. withoutFolder returns the ones without a folder.</value></data>
   <data name="Tool.read_forms" xml:space="preserve"><value>Read the names and questions of available forms, without answers.</value></data>
   <data name="Tool.read_catalogs" xml:space="preserve"><value>Read the names and fields of active catalogs, without option values.</value></data>
   <data name="Tool.propose_form" xml:space="preserve"><value>Prepare a form draft for the person to review.</value></data>

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 
@@ -37,7 +38,14 @@ public sealed record AssistantActionDefinition
 
     public required AssistantActionConfirmation Confirmation { get; init; }
 
-    public required AssistantActionScreen Screen { get; init; }
+    /// <summary>Dónde se confirma la propuesta: con un botón en el chat o abriendo la pantalla completa.</summary>
+    public required AssistantActionConfirmIn ConfirmIn { get; init; }
+
+    /// <summary>Por qué canales se ofrece y se ejecuta esta acción.</summary>
+    public required CapabilityExposure Exposure { get; init; }
+
+    /// <summary>La clave declarada de la pantalla donde se confirma o se ve esta acción.</summary>
+    public required string Screen { get; init; }
 
     public AssistantActionEffect Effect { get; init; } = AssistantActionEffect.None;
 
@@ -74,6 +82,15 @@ public enum AssistantActionConfirmation
     Dialog,
     Page,
     RemoveConfirmation,
+}
+
+/// <summary>Dónde confirma la persona una propuesta: con un botón en la conversación o abriendo la pantalla completa.</summary>
+public enum AssistantActionConfirmIn
+{
+    /// <summary>Botón de confirmación directo en el chat o en WhatsApp (si no sube a pantalla al resolver).</summary>
+    Chat,
+    /// <summary>Abre la pantalla completa precargada para revisar y confirmar.</summary>
+    Screen,
 }
 
 /// <summary>El efecto fuera del sistema que tiene guardar (lista cerrada): la pantalla lo avisa antes de guardar.</summary>

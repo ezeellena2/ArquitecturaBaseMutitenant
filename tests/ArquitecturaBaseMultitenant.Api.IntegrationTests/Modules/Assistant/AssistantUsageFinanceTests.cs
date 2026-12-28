@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Net;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
@@ -8,7 +9,9 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -79,6 +82,51 @@ public sealed class AssistantUsageFinanceTests
         AssertMoney(person, "cost", .000010m);
         Assert.DoesNotContain(owner.Email.Value, byPerson.RootElement.GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("conversationId", byPerson.RootElement.GetRawText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// La misma consulta por MCP. Una credencial no es una persona ni tiene sesión: valen el permiso de sus roles y el módulo de su
+    /// organización, y nunca ve el uso de otra.
+    /// </summary>
+    [Fact]
+    public async Task A_credential_reads_the_usage_of_its_own_organization_with_its_permission_and_the_module_on()
+    {
+        const string tool = "org_assistant_usage_v1";
+        var asked = new { month = "2026-10", page = 1, pageSize = 20 };
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var host = Host(factory);
+        using var client = Client(host);
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var other = await OrganizationAsync(factory, client, owner, "Usage of another organization");
+        await OperationAsync(host, owner.UserId, Access.Business, other, await MonthAsync(host, other), AssistantKeyFunding.PlatformKey,
+            99m, NowUtc, [9m], 5);
+        var tenant = await OrganizationAsync(factory, client, owner, "Usage by credential");
+        await OperationAsync(host, owner.UserId, Access.Business, tenant, await MonthAsync(host, tenant), AssistantKeyFunding.PlatformKey,
+            10m, NowUtc, [.000002m], 5);
+        await McpTestData.EnableAsync(factory, tenant);
+        var allowed = await McpTestData.IssueAsync(client, Permissions.Assistant.Configure);
+        var without = await McpTestData.IssueAsync(client, Permissions.Roles.Read);
+        using var mcp = McpTestData.Client(host);
+
+        var usage = (await McpTestData.ReadAsync(mcp, allowed, tool, asked)).GetProperty("value");
+        Assert.Equal(1, usage.GetProperty("totalQueries").GetInt32());
+        AssertMoney(usage, "cost", .000002m);
+
+        // Sin el permiso no figura, y pedirla por su nombre tampoco contesta.
+        Assert.DoesNotContain(tool, await McpTestData.ToolsAsync(mcp, without));
+        Assert.True((await McpTestData.CallAsync(mcp, without, tool, asked)).TryGetProperty("error", out _));
+
+        await WriteAsync(host, tenant, async services =>
+        {
+            var feature = await services.GetRequiredService<ApplicationDbContext>().Set<TenantFeature>()
+                .SingleAsync(row => row.TenantId == tenant && row.FeatureKey == AssistantFeature.Key, Ct);
+            services.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, tenant, "Usage by credential, module off", NowUtc));
+            return feature.Update(false, TenantFeatureSource.Manual, null);
+        });
+        Assert.DoesNotContain(tool, await McpTestData.ToolsAsync(mcp, allowed));
+        Assert.True((await McpTestData.CallAsync(mcp, allowed, tool, asked)).TryGetProperty("error", out _));
     }
 
     [Theory]

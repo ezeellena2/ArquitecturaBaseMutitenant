@@ -1,3 +1,4 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
@@ -6,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -21,7 +23,17 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
 {
     internal const string Help = "help_article";
 
-    public IReadOnlyList<ReadCapability> Capabilities { get; } = [new(Help, 1, null, [], null, [new("topicKey", "string"), new("search", "string")])];
+    public ResourceManager Texts => AssistantTexts.ResourceManager;
+
+    public IReadOnlyList<ReadCapability> Capabilities { get; } =
+    [
+        new(Help, 1, null, [], null, [new("topicKey", "string"), new("search", "string")])
+        {
+            Exposure = CapabilityExposure.Organization.Without(CapabilityChannel.Mcp, "En MCP la ayuda sale por la herramienta dedicada org_help_v1."),
+            Routes = [],
+            Screen = null,
+        },
+    ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
     {

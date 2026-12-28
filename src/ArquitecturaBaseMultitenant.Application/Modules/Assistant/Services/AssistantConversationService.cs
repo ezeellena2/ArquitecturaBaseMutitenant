@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Las conversaciones de una persona con el Asistente: crearlas, leerlas, escribirles, guardarlas y borrarlas.</summary>
 internal sealed class AssistantConversationService(IAssistantConversationReader reader, ICurrentUser user, AssistantNoticeWriter notice,
     AssistantConversationWriter writer, AssistantConversationPolicy policy, AssistantQuickPreparationBuilder preparation,
     AssistantStateBuilder state, AssistantTurnRequester turns, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock, ILogger<AssistantConversationService> logger) : IAssistantConversationService
@@ -74,10 +75,10 @@ internal sealed class AssistantConversationService(IAssistantConversationReader 
             if (conversation is null) return AssistantErrors.ConversationNotFound;
             // 0064 §6: lo que esta versión no sabe leer no se arma; la conversación se puede borrar.
             if (!conversation.Available) return AssistantErrors.ConversationUnavailable;
-            var subjects = await reader.ListConversationSubjectsAsync(ownerId, access, id, cancellationToken);
-            var privacyResult = await policy.InspectDeletedSubjectsAsync(ownerId, conversation.IsSaved, subjects, cancellationToken);
+            var subjects = await reader.ListConversationAllSubjectsAsync(ownerId, access, id, cancellationToken);
+            var privacyResult = await policy.InspectAllSubjectsAsync(ownerId, access, conversation.IsSaved, subjects, cancellationToken);
             if (privacyResult.IsFailure) return privacyResult.Error;
-            if (privacyResult.Value.Count > 0) conversation = conversation with { HasDeletedAccount = true };
+            if (privacyResult.Value.Deleted.Count > 0) conversation = conversation with { HasDeletedAccount = true };
             var messages = await reader.ListMessagesAsync(ownerId, access, id, request, cancellationToken);
             var filtered = await policy.FilterHistoryLinksAsync(messages.Items, cancellationToken);
             if (filtered.IsFailure) return filtered.Error;
@@ -106,7 +107,7 @@ internal sealed class AssistantConversationService(IAssistantConversationReader 
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (request.AttachmentIds!.Count > AssistantTechnicalLimits.MaxAttachments) return AssistantErrors.AttachmentTooMany;
-            var prepared = await turns.PrepareAsync(id, cancellationToken);
+            var prepared = await turns.PrepareAsync(id, cancellationToken, request.Context);
             if (prepared.IsFailure) return prepared.Error;
             try { return await unitOfWork.ExecuteInTransactionAsync(ct => turns.AdmitAsync(id, request, prepared.Value, ct), CommitPolicy.OnSuccess, cancellationToken); }
             catch (ArquitecturaBaseMultitenant.Application.Common.Exceptions.UniqueConstraintViolationException exception)

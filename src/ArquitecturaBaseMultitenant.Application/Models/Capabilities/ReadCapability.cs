@@ -17,4 +17,14 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 /// <param name="AnyOfPermissions">Permisos alternativos: alcanza con tener al menos uno (además de <paramref name="Permissions"/>).</param>
 public sealed record ReadCapability(string Key, int Version, Access? Access, IReadOnlyList<string> Permissions,
     string? Module, IReadOnlyList<CapabilityParameter> Parameters, Func<bool>? Requires = null,
-    IReadOnlyList<string>? AnyOfPermissions = null);
+    IReadOnlyList<string>? AnyOfPermissions = null)
+{
+    /// <summary>Por qué canales se ofrece y se ejecuta esta lectura.</summary>
+    public required CapabilityExposure Exposure { get; init; }
+
+    /// <summary>Las rutas HTTP que muestran lo mismo en la aplicación.</summary>
+    public required IReadOnlyList<string> Routes { get; init; }
+
+    /// <summary>La clave de la pantalla donde se ve este dato, o <c>null</c> explícito si no tiene pantalla.</summary>
+    public required CapabilityScreen? Screen { get; init; }
+}

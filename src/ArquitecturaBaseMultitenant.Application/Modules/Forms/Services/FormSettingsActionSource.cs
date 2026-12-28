@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -49,7 +50,9 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
         Module = "forms",
         SaveRoute = SaveRoute,
         Confirmation = AssistantActionConfirmation.Page,
-        Screen = AssistantActionScreen.FormSettings,
+        ConfirmIn = AssistantActionConfirmIn.Chat,
+        Exposure = CapabilityExposure.Organization,
+        Screen = "business.forms.settings",
         Target = new("GET api/organization/forms/settings"),
         Fields = [Maximum],
     };

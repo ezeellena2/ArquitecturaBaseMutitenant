@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -40,7 +41,9 @@ public sealed class AssistantActionCatalogTests
         Requirement = AssistantActionRequirement.Organization(Permission),
         SaveRoute = "POST api/things",
         Confirmation = AssistantActionConfirmation.Dialog,
-        Screen = AssistantActionScreen.InviteUser,
+        ConfirmIn = AssistantActionConfirmIn.Chat,
+        Exposure = CapabilityExposure.Organization,
+        Screen = "business.users",
         Fields =
         [
             new() { Name = "email", Type = AssistantActionFieldType.Email, Required = true, MaxLength = 254 },

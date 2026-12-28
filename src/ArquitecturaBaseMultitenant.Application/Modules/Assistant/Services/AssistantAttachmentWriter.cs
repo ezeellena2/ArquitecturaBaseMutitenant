@@ -42,8 +42,11 @@ internal sealed class AssistantAttachmentWriter(ICurrentUser user, AssistantConv
         if (conversation is null) return AssistantErrors.ConversationNotFound;
         if (conversation.Version != input.ConversationVersion) throw new ConcurrencyConflictException("The conversation changed.");
         // KAN-51: la que cita una cuenta con la baja empezada es de solo lectura; como el envío de un turno, no recibe adjuntos.
-        var readable = await privacy.CheckAsync(Owner, await policy.ListConversationSubjectsAsync(Owner, Access, conversationId, ct), ct);
+        var allSubjects = await policy.ListConversationAllSubjectsAsync(Owner, Access, conversationId, ct);
+        var readable = await privacy.CheckAsync(Owner, allSubjects.UserIds, ct);
         if (readable.IsFailure) return readable.Error;
+        var membersReadable = await policy.CheckMemberSubjectsAsync(Access, allSubjects.MemberIds, ct);
+        if (membersReadable.IsFailure) return membersReadable.Error;
         // Cuentan solo los pendientes recientes: los que dejó un envío cortado no los ve nadie y no frenan la conversación.
         var pendingSinceUtc = clock.GetUtcNow().UtcDateTime - AssistantTechnicalLimits.UnboundAttachmentWindow;
         if (await attachments.CountUnboundAsync(Access, conversationId, pendingSinceUtc, ct) >= AssistantTechnicalLimits.MaxUnboundAttachmentsPerConversation)

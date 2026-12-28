@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +10,7 @@ internal static class NotificationsRegistration
 {
     internal static IServiceCollection AddNotifications(this IServiceCollection services)
     {
+        services.AddScoped<IAssistantScreenSource, NotificationScreenSource>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ILiveNoticeService, LiveNoticeService>();
         services.AddScoped<INotificationSource, PersonalLoginMethodNotificationSource>();

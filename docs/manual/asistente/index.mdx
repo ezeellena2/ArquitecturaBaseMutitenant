@@ -9,7 +9,7 @@ iconoArea: "sparkles"
 keywords: ["IA", "inteligencia artificial", "qué le puedo pedir", "pedirle por WhatsApp", "la IA cambia cosas sola"]
 ---
 
-El **Asistente** es un chat con IA que está en tu **Inicio**. Trabaja en el perfil desde el que lo abriste (como persona, en una organización o en Plataforma) y **lee solo lo que vos podés ver**: usa tus permisos, los módulos que tiene prendidos tu organización y su configuración. No guarda nada por su cuenta: lo que prepara lo confirmás vos.
+El **Asistente** es un chat con IA que está en tu **Inicio** y también disponible desde el botón **Asistente** (con el ícono de estrellas) en las pantallas privadas. Trabaja en el perfil desde el que lo abriste (como persona, en una organización o en Plataforma) y **lee solo lo que vos podés ver**: usa tus permisos, los módulos que tiene prendidos tu organización y su configuración. No guarda nada por su cuenta: lo que prepara lo confirmás vos.
 
 <Frame caption="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación.">
   <img src="/manual/asistente/img/index.jpg" alt="Desde el inicio del Asistente podés escribir una consulta o abrir una conversación." />
@@ -49,9 +49,29 @@ flowchart TD
 | «Armame un formulario para los pedidos» | Prepara el borrador. Lo revisás y lo publicás vos. | [Crear y publicar](/manual/formularios/publicar#pedírselo-al-asistente) |
 | «Contá los miembros por estado» | Arma un reporte con descarga en Excel o CSV. | [Pedir un reporte](/manual/asistente/reportes) |
 
+Como empresa también podés preguntar **«¿Qué tengo para resolver?»**. De una respuesta de un formulario que espera tu aprobación te dice que está pendiente y si es urgente, sin decir de quién es: eso lo ves en tu **Inicio**.
+
 Los formularios y los reportes se piden **como empresa**, dentro de una organización. **Como persona** contesta sobre tu cuenta, tus organizaciones y tus conversaciones. **En Plataforma**, sobre organizaciones, cuentas, recuperaciones, seguridad y uso de la IA.
 
 Invitar a alguien, cambiarle los roles o anular una respuesta **todavía no se le puede pedir**: se hace en su pantalla. Cuando la plataforma lo habilite, va a funcionar así: [Propuestas y cambios](/manual/asistente/acciones).
+
+## Preguntar desde cualquier pantalla
+
+En la barra superior de las pantallas privadas (como Usuarios, Roles, Empresas, Formularios, Mi cuenta o Plataforma) aparece el botón **Asistente** (en el teléfono, solo el ícono).
+
+<Frame caption="El panel del Asistente, abierto al lado de la ficha de un rol.">
+  <img src="/manual/asistente/img/panel.jpg" alt="La ficha del rol Vendedores y, a la derecha, el panel del Asistente. Arriba dice Estás en Roles · Vendedores; abajo contesta quiénes tienen el rol, con el enlace Ver rol." />
+</Frame>
+
+- Al abrirlo se despliega un panel lateral sin perder lo que estabas mirando ni lo que tenías escrito.
+- Si lo cerrás y lo volvés a abrir, seguís en la misma conversación y con la consulta que estabas escribiendo. Al cambiar de organización o de perfil, empieza de cero.
+- Con los tres puntos (**Opciones de la conversación**) empezás una **Nueva conversación**, y guardás, renombrás, exportás o borrás la que tenés abierta.
+- Arriba te muestra **Estás en …** con la pantalla o el registro actual y hasta tres preguntas sugeridas que no gastan consultas hasta que las enviás.
+- Si querés preguntar algo general sin referencia a esa pantalla, tocá la **×** del rótulo (**Sin pantalla de referencia**); podés volver a tomarla con **Usar esta**.
+- El servidor siempre vuelve a leer el registro con tus permisos vigentes. Si ya no podés verlo, te avisa sin exponer datos.
+- A quien invitaste solo por teléfono el Asistente no lo nombra con su número, porque el número no se le manda a la IA: te dice que la invitación fue por teléfono. Para ver el número, abrí [Usuarios](/manual/organizacion/usuarios).
+- Cuando la respuesta usa datos de una pantalla que podés abrir, muestra enlaces **Ver…** para ir directo ahí. En el teléfono el panel ocupa toda la pantalla, así que se cierra al tocar un enlace.
+- Si abrís algo que también se muestra al costado, como una respuesta de un formulario, en una pantalla ancha se ven los dos. **Esc** cierra primero el que está adelante.
 
 ## Desde dónde podés pedirlo
 
@@ -102,7 +122,14 @@ Cada persona tiene un cupo de consultas por día y la organización tiene un top
 
 ## Para probar
 
-Usá una cuenta de consulta y otra con permisos de gestión en la misma organización de prueba. Hacé el mismo pedido desde las dos. Cada una tiene que recibir solo los datos que ve en sus pantallas, aunque el texto de la respuesta cambie.
+1. Usá una cuenta de consulta y otra con permisos de gestión en la misma organización de prueba. Hacé el mismo pedido desde las dos: cada una tiene que recibir solo los datos que ve en sus pantallas, aunque el texto de la respuesta cambie.
+2. Abrí una pantalla de detalle (por ejemplo, un rol o un usuario) y tocá el botón **Asistente** en la barra superior. Comprobá que el panel muestra **Estás en …** con el nombre visible, que podés quitar la referencia con **×** y volverla a activar con **Usar esta**, y que cerrar con **Esc** o **Volver** conserva lo que estabas viendo atrás.
+3. Probá cambiar de organización o de acceso con el panel abierto: el panel se cierra y la conversación anterior no queda visible.
+4. Hacé una pregunta, empezá a escribir otra y cerrá el panel. Al abrirlo de nuevo tiene que estar la misma conversación y el texto que dejaste a medias.
+5. En el teléfono, tocá **Ver…** en una respuesta: el panel se cierra y quedás en esa pantalla.
+6. En la compu, con el panel abierto, abrí una respuesta de un formulario. Se tienen que ver los dos, y **Esc** los cierra de a uno.
+7. Invitá a alguien solo por teléfono y preguntale al Asistente qué invitaciones hay pendientes. La respuesta dice que fue invitado por teléfono y no muestra el número, que en **Usuarios** se sigue viendo.
+8. Con una respuesta de un formulario esperando tu aprobación, preguntale **«¿Qué tengo para resolver?»**. Tiene que contestar con ese pendiente, sin nombrar a quien la mandó, y no negarse a contestar.
 
 ## Seguí con
 

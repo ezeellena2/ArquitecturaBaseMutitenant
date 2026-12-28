@@ -98,7 +98,7 @@ internal abstract class AssistantTurnStore<TTurn, TMessage, TBinding, TConversat
         return await query.ToArrayAsync(ct);
     }
     public override async Task<AssistantHistoryMessageRow[]> ListHistoryPrivacyAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => await Messages(owner, access, conversationId).AsNoTracking().OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id).Select(row => new AssistantHistoryMessageRow(row.Id, row.Role, row.PrivacySubjectsKnown, row.SubjectUserIds,
-        AssistantKnownMessages.Roles.Contains(row.Role) && AssistantKnownMessages.Statuses.Contains(row.Status))).ToArrayAsync(ct);
+        AssistantKnownMessages.Roles.Contains(row.Role) && AssistantKnownMessages.Statuses.Contains(row.Status), row.SubjectMemberIds)).ToArrayAsync(ct);
     public override Task<Guid[]> ListTurnIdsAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Turns(owner, access).Where(row => row.ConversationId == conversationId).Select(row => row.Id).ToArrayAsync(ct);
 }
 

@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -18,7 +19,8 @@ internal sealed class ExecutionActorFactory(ICurrentUser currentUser, ITenantCon
     {
         cancellationToken.ThrowIfCancellationRequested();
         return currentUser.UserId is { } owner && currentUser.Access is { } access
-            ? ReadAsync(owner, access, tenant.TenantId, tenant.TenantKind, currentUser.SessionStartedAtUtc, cancellationToken)
+            ? ReadAsync(owner, access, tenant.TenantId, tenant.TenantKind, currentUser.SessionStartedAtUtc,
+                CapabilityChannel.Assistant, cancellationToken)
             : Task.FromResult(Result.Failure<ExecutionActor>(AccessErrors.Wrong));
     }
 
@@ -27,13 +29,14 @@ internal sealed class ExecutionActorFactory(ICurrentUser currentUser, ITenantCon
         ArgumentNullException.ThrowIfNull(actor);
         cancellationToken.ThrowIfCancellationRequested();
         context.EnsureCanEnter();
-        return ReadAsync(actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind, actor.SessionStartedAtUtc, cancellationToken);
+        return ReadAsync(actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind, actor.SessionStartedAtUtc,
+            actor.Channel, cancellationToken);
     }
 
     private async Task<Result<ExecutionActor>> ReadAsync(Guid owner, Access access, Guid? tenantId, TenantKind? kind,
-        DateTime? sessionStartedAtUtc, CancellationToken ct)
+        DateTime? sessionStartedAtUtc, CapabilityChannel channel, CancellationToken ct)
     {
-        if (owner == Guid.Empty || !Enum.IsDefined(access)) return AccessErrors.Wrong;
+        if (owner == Guid.Empty || !Enum.IsDefined(access) || !Enum.IsDefined(channel)) return AccessErrors.Wrong;
         var account = await accounts.GetByIdAsync(owner, ct);
         if (account is null || account.Status != UserStatus.Active || account.HasPendingOperatorInvitation
             || await identities.GetStatusAsync(owner, ct) != UserStatus.Active
@@ -58,6 +61,7 @@ internal sealed class ExecutionActorFactory(ICurrentUser currentUser, ITenantCon
         {
             TenantKind = kind,
             SessionStartedAtUtc = sessionStartedAtUtc,
+            Channel = channel,
         };
     }
 }

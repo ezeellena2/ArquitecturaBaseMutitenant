@@ -344,6 +344,8 @@ public sealed class CompanyServiceTests
             throw new NotSupportedException();
         public Task<IReadOnlyList<MemberPeriodRow>> ListByPeriodIdsAsync(IReadOnlyCollection<Guid> periodIds,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Application.Models.Tenancy.MemberSubjectStateRow>> ListSubjectStatesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Application.Models.Tenancy.MemberSubjectStateRow>>([]);
         public Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult<MemberRow?>(null);
         public Task<IReadOnlyList<MemberRow>> ListCurrentTenantAsync(CancellationToken cancellationToken) =>

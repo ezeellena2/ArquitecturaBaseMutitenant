@@ -45,7 +45,7 @@ En todas las privadas de Organización, Personal y Plataforma. **No va** en:
 |---|---|
 | Ingreso, registro, invitación, recuperación, legales y página pública | no hay sesión, y el Asistente exige una cuenta |
 | Aceptar términos y cuenta en baja | el Asistente pide los documentos aceptados y una cuenta activa |
-| Inicio y la sección Asistente del teléfono | el chat ya está ahí. En el Inicio el ícono lleva a la caja |
+| Inicio y la sección Asistente del teléfono | el chat ya está ahí |
 | Páginas de error e impresión | no hay una pantalla de la que hablar |
 
 En las pantallas con claves (credenciales, métodos de ingreso, configuración de la IA) va sin registro: explica, y ninguna lectura devuelve un secreto. Con un diálogo abierto, el ícono queda atrás.

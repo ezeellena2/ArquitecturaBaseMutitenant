@@ -104,13 +104,15 @@ public sealed class McpCapabilityCatalogTests
 
     private sealed class Source : IReadCapabilitySource
     {
+        public System.Resources.ResourceManager Texts { get; } = new StubResourceManager();
+
         public IReadOnlyList<ReadCapability> Capabilities { get; } =
         [
-            new("org_users", 1, Access.Business, OrganizationGrant, null, []),
-            new("organization_audit", 1, Access.Business, OrganizationGrant, null, []),
-            new("company_users", 1, Access.Business, ["company.users.read"], null, [new("companyId", "uuid", true)]),
-            new("another_area", 1, Access.Business, ["other.read"], null, []),
-            new("disabled_area", 1, Access.Business, OrganizationGrant, "disabled", []),
+            new("org_users", 1, Access.Business, OrganizationGrant, null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.users" },
+            new("organization_audit", 1, Access.Business, OrganizationGrant, null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.audit" },
+            new("company_users", 1, Access.Business, ["company.users.read"], null, [new("companyId", "uuid", true)]) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.companies.members" },
+            new("another_area", 1, Access.Business, ["other.read"], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+            new("disabled_area", 1, Access.Business, OrganizationGrant, "disabled", []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
         ];
 
         internal Action? BeforeReturn { get; set; }
@@ -141,7 +143,12 @@ public sealed class McpCapabilityCatalogTests
     {
         public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } =
         [
-            new() { Key = "members", Version = 1, Access = Access.Business, Permissions = OrganizationGrant, Dimensions = [], Metrics = [] },
+            new()
+            {
+                Key = "members", Version = 1, Access = Access.Business, Permissions = OrganizationGrant,
+                Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.users",
+                Dimensions = [], Metrics = [],
+            },
         ];
     }
 
@@ -188,7 +195,9 @@ public sealed class McpCapabilityCatalogTests
             Requirement = AssistantActionRequirement.Organization(OrganizationGrant[0]),
             SaveRoute = Writer.Route,
             Confirmation = AssistantActionConfirmation.Dialog,
-            Screen = AssistantActionScreen.WhatsAppAgentCreate,
+            ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.whatsapp.assistants",
         };
 
         public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request,
@@ -259,5 +268,10 @@ public sealed class McpCapabilityCatalogTests
             throw new NotSupportedException();
         public Task<bool> ExistsTaxIdAsync(string country, string type, string number, Guid? excludedCompanyId,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class StubResourceManager : System.Resources.ResourceManager
+    {
+        public override string GetString(string name, System.Globalization.CultureInfo? culture) => name;
     }
 }

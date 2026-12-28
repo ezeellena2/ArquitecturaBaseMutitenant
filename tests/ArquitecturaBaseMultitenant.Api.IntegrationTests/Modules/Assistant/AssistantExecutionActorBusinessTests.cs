@@ -77,7 +77,10 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
                 Assert.Equal(allowed, result.IsSuccess);
                 if (allowed)
                 {
-                    Assert.Equal("users", Assert.Single(Assert.IsType<AssistantPendingToolData>(result.Value).Pending).Area);
+                    var pending = JsonSerializer.SerializeToElement(
+                        Assert.IsType<AssistantCapabilityProjectionToolData>(result.Value).Data, JsonSerializerOptions.Web)
+                        .GetProperty("pending").EnumerateArray().ToArray();
+                    Assert.Equal("users", Assert.Single(pending).GetProperty("area").GetString());
                     var companyTool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "org_company_members");
                     Assert.True((await companyTool.ExecuteAsync(JsonSerializer.SerializeToElement(new { companyId = north, page = 1, pageSize = 20 }), Ct)).IsSuccess);
                     Assert.Equal(CompanyErrors.NotFound.Code, (await companyTool.ExecuteAsync(JsonSerializer.SerializeToElement(new { companyId = south, page = 1, pageSize = 20 }), Ct)).Error.Code);

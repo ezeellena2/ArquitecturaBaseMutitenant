@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
@@ -75,7 +76,8 @@ internal sealed class FormFolderActionSource(
             Id = CreateId, Version = 1, Kind = AssistantActionKind.Create,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "POST api/organization/forms/folders",
-            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.Forms,
+            Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization, Screen = "business.forms",
             Fields = [NameInput, ParentInput, IconInput],
         },
         new()
@@ -83,7 +85,8 @@ internal sealed class FormFolderActionSource(
             Id = EditId, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/folders/{id}",
-            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.Forms,
+            Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization, Screen = "business.forms",
             Target = FolderTarget, Fields = [NameInput, IconInput],
         },
         new()
@@ -91,7 +94,8 @@ internal sealed class FormFolderActionSource(
             Id = MoveId, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/folders/{id}/parent",
-            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.Forms,
+            Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization, Screen = "business.forms",
             Target = FolderTarget, Fields = [ParentInput, IconInput],
         },
         new()
@@ -99,7 +103,8 @@ internal sealed class FormFolderActionSource(
             Id = RemoveId, Version = 1, Kind = AssistantActionKind.Remove,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "DELETE api/organization/forms/folders/{id}",
-            Confirmation = AssistantActionConfirmation.RemoveConfirmation, Screen = AssistantActionScreen.Forms,
+            Confirmation = AssistantActionConfirmation.RemoveConfirmation, ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization, Screen = "business.forms",
             Target = FolderTarget,
         },
         new()
@@ -107,7 +112,8 @@ internal sealed class FormFolderActionSource(
             Id = FolderFormsId, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/folders/{id}/forms",
-            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.Forms,
+            Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization, Screen = "business.forms",
             Target = FolderTarget,
             Fields = [new() { Name = FormsField, Type = AssistantActionFieldType.Choices, Required = true, MaxItems = FormFolderLimits.MaxBatchFormIds }],
         },
@@ -116,7 +122,8 @@ internal sealed class FormFolderActionSource(
             Id = FormFoldersId, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/{id}/folders",
-            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.Forms,
+            Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization, Screen = "business.forms",
             Target = FormTarget,
             Fields = [new() { Name = FoldersField, Type = AssistantActionFieldType.Choices, Required = true, MaxItems = FormFolderLimits.MaxFoldersPerOrganization }],
         },
@@ -125,7 +132,8 @@ internal sealed class FormFolderActionSource(
             Id = CatalogFoldersId, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.CatalogsManage),
             Module = Module, SaveRoute = "PUT api/organization/forms/catalogs/{id}/folders",
-            Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.CatalogEditor,
+            Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.Organization, Screen = "business.forms.catalogs.detail",
             Target = CatalogTarget,
             Fields = [new() { Name = FoldersField, Type = AssistantActionFieldType.Choices, Required = true, MaxItems = FormFolderLimits.MaxFoldersPerOrganization }],
         },

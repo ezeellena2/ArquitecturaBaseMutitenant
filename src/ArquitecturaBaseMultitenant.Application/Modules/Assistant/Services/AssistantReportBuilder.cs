@@ -28,7 +28,6 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     internal const string PreloadCallId = "report-datasets-preload";
     private const int DatasetLength = AssistantReport.DatasetLength + 12;
 
-    private static readonly JsonElement NoArguments = JsonSerializer.SerializeToElement(new { });
     private static readonly JsonSerializerOptions QueryJson = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
@@ -44,6 +43,10 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
 
     /// <summary>El esquema de <c>report</c>: el dataset con su versión y la consulta estructurada.</summary>
     internal static JsonElement Schema { get; } = BuildSchema();
+
+    /// <summary>La pantalla declarada para ese dataset en el acceso actual, o null si no tiene.</summary>
+    internal string? ScreenFor(string dataset, int version, Domain.Users.Access access) =>
+        policy.Find(dataset, version)?.Screen?.ForAccess(access);
 
     /// <summary>La lista precargada del turno; null si quien pregunta no puede usar ningún dataset.</summary>
     internal async Task<AssistantReportToolData?> ListAsync(CultureInfo culture, CancellationToken ct)
@@ -64,8 +67,13 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
         if (Read(arguments) is not { } query) return Invalid("query");
         if (policy.Find(query.Dataset, query.Version) is not { } definition)
             return AssistantReportToolData.Reject(ReportQueryErrors.UnknownDatasetCode);
-        // Al modelo, sin nombres: los uuid quedan como ids.
-        var result = await RunAsync(definition, query, new ReportRun(AssistantTechnicalLimits.ReportRows), ct);
+        // Al modelo, sin nombres: los uuid quedan como ids. Las empresas que sumó quedan para volver a mirarlas mientras contesta.
+        IReadOnlySet<Guid>? summed = null;
+        var result = await invoker.InvokeReportAsync(definition, query, new ReportRun(AssistantTechnicalLimits.ReportRows), (run, inner) =>
+        {
+            summed = run.PermittedCompanyIds;
+            return executor.RunAsync(query, run, inner);
+        }, ct);
         if (result.IsFailure)
             return result.Error switch
             {
@@ -87,6 +95,7 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
             TotalRows = report.TotalRows,
             Truncated = report.Truncated,
             Draft = new AssistantReportDraft(id, definition.Key, definition.Version, Serialize(query), report.SubjectUserIds),
+            Requirement = AssistantReadRequirement.Of(definition.ToCapability(), summed),
         };
     }
 
@@ -95,8 +104,7 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// lectura que abrió quien llama: sin el acceso, el permiso o el módulo, <see cref="CapabilityErrors.NotAvailable"/>.
     /// </summary>
     internal Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, ReportQuery query, ReportRun run, CancellationToken ct) =>
-        invoker.InvokeAsync<ReportResult>(definition.ToCapability(export: run.WholeOnly), NoArguments,
-            (_, inner) => executor.RunAsync(query, run, inner), ct);
+        invoker.InvokeReportAsync(definition, query, run, (effectiveRun, inner) => executor.RunAsync(query, effectiveRun, inner), ct);
 
     /// <summary>Las columnas del resultado, con su nombre en <paramref name="culture"/>.</summary>
     internal static IReadOnlyList<AssistantReportColumnResponse> Columns(ReportDatasetDefinition definition, ReportResult report, CultureInfo culture) =>

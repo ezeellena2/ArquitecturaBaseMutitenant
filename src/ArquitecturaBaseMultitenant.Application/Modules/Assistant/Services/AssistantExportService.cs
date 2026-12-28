@@ -1,3 +1,4 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -11,6 +12,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Exporta una conversación propia. Mira a quién ya no se puede nombrar antes y después de leer los mensajes, porque alguien puede darse de
+/// baja en el medio.
+/// </summary>
 internal sealed class AssistantExportService(ICurrentUser user, AssistantConversationPolicy policy, IAssistantConversationReader reader,
     IAssistantExportRenderer renderer, IRequestValidator validator, TimeProvider clock, ILogger<AssistantExportService> logger) : IAssistantExportService
 {
@@ -24,15 +29,9 @@ internal sealed class AssistantExportService(ICurrentUser user, AssistantConvers
             if (conversation is null) return AssistantErrors.ConversationNotFound;
             // 0064 §6: lo que esta versión no sabe leer no se exporta, como su GET; la conversación se puede borrar.
             if (!conversation.Available) return AssistantErrors.ConversationUnavailable;
-            var subjects = await reader.ListConversationSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
-            var privacyResult = await policy.InspectDeletedSubjectsAsync(user.UserId.Value, conversation.IsSaved, subjects, ct);
-            if (privacyResult.IsFailure) return privacyResult.Error;
-            IReadOnlyList<string> redactedLabels = [];
-            if (privacyResult.Value.Count > 0)
-            {
-                conversation = conversation with { HasDeletedAccount = true };
-                redactedLabels = await reader.ListDeletedSubjectLabelsAsync(user.UserId.Value, user.Access.Value, id, privacyResult.Value, ct);
-            }
+            var subjects = await reader.ListConversationAllSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
+            var privacy = await policy.InspectAllSubjectsAsync(user.UserId.Value, user.Access.Value, conversation.IsSaved, subjects, ct);
+            if (privacy.IsFailure) return privacy.Error;
             var messages = new List<AssistantMessageResponse>();
             string? cursor = null;
             do
@@ -46,14 +45,20 @@ internal sealed class AssistantExportService(ICurrentUser user, AssistantConvers
             allowed = await policy.AuthorizeAsync(ct);
             if (allowed.IsFailure) return allowed.Error;
             if (await reader.FindByIdAsync(user.UserId.Value, user.Access.Value, id, ct) is null) return AssistantErrors.ConversationNotFound;
-            var latestSubjects = await reader.ListConversationSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
-            var latestPrivacy = await policy.InspectDeletedSubjectsAsync(user.UserId.Value, conversation.IsSaved, latestSubjects, ct);
-            if (latestPrivacy.IsFailure) return latestPrivacy.Error;
-            if (latestPrivacy.Value.Count > 0 && latestPrivacy.Value.Except(privacyResult.Value).Any())
+            // Alguien pudo darse de baja, o quedar sin su invitación, mientras se leían los mensajes: a quién tapar sale de lo último.
+            subjects = await reader.ListConversationAllSubjectsAsync(user.UserId.Value, user.Access.Value, id, ct);
+            privacy = await policy.InspectAllSubjectsAsync(user.UserId.Value, user.Access.Value, conversation.IsSaved, subjects, ct);
+            if (privacy.IsFailure) return privacy.Error;
+            if (privacy.Value.Deleted.Count > 0) conversation = conversation with { HasDeletedAccount = true };
+            var redaction = new AssistantExportRedaction(
+                await reader.ListSubjectLabelsAsync(user.UserId.Value, user.Access.Value, id, privacy.Value.Deleted, ct),
+                await reader.ListSubjectLabelsAsync(user.UserId.Value, user.Access.Value, id, privacy.Value.EndedInvitations, ct));
+            var screenNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var key in filtered.Value.Select(message => message.Context?.Screen).OfType<string>().Distinct(StringComparer.Ordinal))
             {
-                conversation = conversation with { HasDeletedAccount = true };
-                redactedLabels = await reader.ListDeletedSubjectLabelsAsync(user.UserId.Value, user.Access.Value, id, latestPrivacy.Value, ct);
+                if (policy.ScreenDisplayName(user.Access.Value, key, CultureInfo.CurrentUICulture) is { } display)
+                    screenNames[key] = display;
             }
-            return renderer.Render(conversation, filtered.Value, format ?? AssistantExportFormat.Markdown, redactedLabels);
+            return renderer.Render(conversation, filtered.Value, format ?? AssistantExportFormat.Markdown, redaction, screenNames);
         });
 }

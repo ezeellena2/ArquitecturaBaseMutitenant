@@ -1,6 +1,6 @@
 # WhatsApp
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-27
 
 Conecta con Meta los números de WhatsApp de Plataforma y de cada organización. Con él, una organización atiende chats y manda difusiones, Plataforma responde consultas y cada persona ve lo suyo en «Mensajes». El sistema lo usa además para mandar códigos, invitaciones y avisos.
 

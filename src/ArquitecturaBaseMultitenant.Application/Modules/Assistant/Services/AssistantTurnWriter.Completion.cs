@@ -48,22 +48,39 @@ internal sealed partial class AssistantTurnWriter
         await signals.WakeAfterFinishAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         // Deletion can race a provider callback; no deleted content is reconstructed.
         if (!mayWriteContent) return Result.Success();
+        return await WriteCompletionSnapshotAsync(id, work, status, code, ct);
+    }
+
+    private async Task<Result> WriteCompletionSnapshotAsync(Guid id, AssistantTurnWork work, string status, string? code, CancellationToken ct)
+    {
         var safe = await privacy.CheckAsync(Owner, [], ct);
         if (safe.IsFailure) return Result.Success();
         var turn = await turns.GetAsync(Owner, Access, id, true, ct);
         if (turn is null) return Result.Success();
-        var allowed = await policy.AuthorizeAsync(ct);
+        // La que ya falló no entrega nada nuevo. Las demás se cierran con su motivo si a quien pregunta le quitaron algo de lo
+        // consultado: lo guardado estaba autorizado cuando se guardó, así que queda, y la conversación sigue.
+        var allowed = await policy.AuthorizeAsync(status == "Failed" ? [] : _consulted, ct);
+        if (allowed.IsFailure && allowed.Error.Code == AssistantErrors.TurnAccessRevokedCode)
+        {
+            (status, code) = ("Failed", allowed.Error.Code);
+            work.Finish(status);
+        }
         // Only technical terminal metadata changes after revocation; do not read partial chat for a new snapshot.
-        if (allowed.IsFailure) return await FailWithoutContentAsync(turn, work, ct);
+        else if (allowed.IsFailure) return await FailWithoutContentAsync(turn, work, ct);
         var binding = await durable.GetByIdAsync(Owner, Access, turn.BindingId, ct);
         if (binding?.SnapshotJson is null) return Result.Success();
         var safeSubjects = await privacy.CheckAsync(Owner, binding.SubjectUserIds, ct);
         if (safeSubjects.IsFailure) return await FailWithoutContentAsync(turn, work, ct);
+        var historyMembers = (await turns.ListHistoryPrivacyAsync(Owner, Access, turn.ConversationId, ct))
+            .SelectMany(row => row.SubjectMemberIds ?? []).Distinct().ToArray();
+        if (historyMembers.Length > 0 && (await policy.CheckMemberSubjectsAsync(Access, historyMembers, ct)).IsFailure)
+            return await FailWithoutContentAsync(turn, work, ct);
         await turns.CheckpointMessageAsync(Owner, Access, turn, null, status, ct);
         turn.Finish(status);
-        var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.AssistantMessageId],
-            System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(work.Culture);
+        var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.AssistantMessageId], culture);
         var message = messages.Single(row => row.Id == turn.AssistantMessageId) with { Status = Enum.Parse<AssistantMessageStatus>(status), Version = 0 };
+        message = await policy.ProjectReplySourcesAsync(Access, message, culture, ct);
         var counted = await usage.ReadTurnUsageAsync(Binding, id, ct);
         var result = new AssistantTurnResultResponse(id, message, 0, counted);
         var conversation = await turns.GetConversationAsync(Owner, Access, turn.ConversationId, null, ct);

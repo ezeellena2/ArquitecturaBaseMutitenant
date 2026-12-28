@@ -24,42 +24,16 @@ internal sealed partial class AssistantTurnWriter
         IReadOnlyList<AssistantMessageResponse> messages = [];
         if (!recover)
         {
-            var metadata = (await turns.ListHistoryPrivacyAsync(Owner, Access, turn.ConversationId, ct))
-                .Where(message => turn.ContextMessageIds.Contains(message.Id)).ToArray();
-            if (metadata.Length != turn.ContextMessageIds.Length || !AssistantTurnPreparationBuilder.HasKnownProvenance(metadata))
-                return AssistantErrors.ConversationNotFound;
-            // Un mensaje del contexto que cambió una versión más nueva no se arma: el turno se cierra, sin leerlo (0064 §6).
-            if (!AssistantTurnPreparationBuilder.IsReadable(metadata)) return AssistantErrors.ConversationUnavailable;
-            var contextSubjects = metadata.SelectMany(message => message.SubjectUserIds).Distinct().ToArray();
-            if (contextSubjects.Except(admitted.SubjectUserIds).Any()) return AssistantErrors.ConversationNotFound;
-            var safe = await privacy.CheckAsync(Owner, contextSubjects, ct);
-            if (safe.IsFailure) return safe.Error;
-            messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, turn.ContextMessageIds);
-            if (messages.Count != turn.ContextMessageIds.Length) return AssistantErrors.ConversationNotFound;
-            safe = await privacy.CheckAsync(Owner, contextSubjects, ct);
-            if (safe.IsFailure) return safe.Error;
+            var verified = await LoadVerifiedContextMessagesAsync(turn, admitted.SubjectUserIds, ct);
+            if (verified.IsFailure) return verified.Error;
+            messages = verified.Value;
         }
-        var prompt = new List<Microsoft.Extensions.AI.ChatMessage>();
-        if (!recover)
-        {
-            var system = Resources.AssistantTexts.ResourceManager.GetString("Runtime.SystemPrompt", System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
-                ?? throw new InvalidOperationException("The assistant system resource is missing.");
-            if (handoff)
-            {
-                var qualified = Resources.AssistantTexts.ResourceManager.GetString("Runtime.HomeQualifiedAuthoring",
-                    System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
-                    ?? throw new InvalidOperationException("The authoring system resource is missing.");
-                system += "\n\n" + qualified;
-            }
-            prompt.Add(new(Microsoft.Extensions.AI.ChatRole.System, system));
-            foreach (var message in messages.Where(row => row.Id != turn.AssistantMessageId))
-                prompt.Add(new(message.Role == AssistantMessageRole.User ? Microsoft.Extensions.AI.ChatRole.User : Microsoft.Extensions.AI.ChatRole.Assistant, message.PromptText()));
-        }
+        var prompt = recover ? [] : BuildClaimPrompt(work, turn, messages, handoff);
         IReadOnlyList<string> sealedKeys = recover || turn is not AssistantTurn local ? [] : local.ReadOfferedActions();
         var authoring = handoff && !recover && homeAuthoring is not null && turn is AssistantTurn authoringTurn
             ? await homeAuthoring.ReadToolsAsync(authoringTurn, work, ct) : AssistantAuthoringTools.ReadSealed(sealedKeys);
         if (handoff && !recover && authoring.Count == 0) return AccessErrors.Wrong;
-        var offeredHandoff = !handoff && !recover && work.EngineVersion == AssistantTurnWork.HomeAuthoringHandoffEngineVersion
+        var offeredHandoff = !handoff && !recover && work.EngineVersion >= AssistantTurnWork.HomeAuthoringHandoffEngineVersion
             ? AssistantHomeAuthoringTool.ReadSealed(sealedKeys) : null;
         var binding = new AssistantChatBinding(
             work.Funding == AssistantKeyFunding.OwnKey ? AssistantMode.OwnKey : AssistantMode.PlatformKey,
@@ -77,5 +51,51 @@ internal sealed partial class AssistantTurnWriter
             StartCallSequence = resume ? work.CallSequence + 1 : 1,
             MaxOutputTokens = AssistantCostPolicy.OutputTokens(title: false, authoring: binding.OffersAuthoring),
         };
+    }
+
+    private async Task<Result<IReadOnlyList<AssistantMessageResponse>>> LoadVerifiedContextMessagesAsync(
+        IAssistantTurn turn, IReadOnlyCollection<Guid> admittedSubjectUserIds, CancellationToken ct)
+    {
+        var metadata = (await turns.ListHistoryPrivacyAsync(Owner, Access, turn.ConversationId, ct))
+            .Where(message => turn.ContextMessageIds.Contains(message.Id)).ToArray();
+        if (metadata.Length != turn.ContextMessageIds.Length || !AssistantTurnPreparationBuilder.HasKnownProvenance(metadata))
+            return AssistantErrors.ConversationNotFound;
+        // Un mensaje del contexto que cambió una versión más nueva no se arma: el turno se cierra, sin leerlo (0064 §6).
+        if (!AssistantTurnPreparationBuilder.IsReadable(metadata)) return AssistantErrors.ConversationUnavailable;
+        var contextSubjects = metadata.SelectMany(message => message.SubjectUserIds).Distinct().ToArray();
+        var contextMemberSubjects = metadata.SelectMany(message => message.SubjectMemberIds ?? []).Distinct().ToArray();
+        if (contextSubjects.Except(admittedSubjectUserIds).Any()) return AssistantErrors.ConversationNotFound;
+        var safe = await privacy.CheckAsync(Owner, contextSubjects, ct);
+        if (safe.IsFailure) return safe.Error;
+        var membersSafe = await policy.CheckMemberSubjectsAsync(Access, contextMemberSubjects, ct);
+        if (membersSafe.IsFailure) return membersSafe.Error;
+        var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, turn.ContextMessageIds);
+        if (messages.Count != turn.ContextMessageIds.Length) return AssistantErrors.ConversationNotFound;
+        safe = await privacy.CheckAsync(Owner, contextSubjects, ct);
+        if (safe.IsFailure) return safe.Error;
+        membersSafe = await policy.CheckMemberSubjectsAsync(Access, contextMemberSubjects, ct);
+        return membersSafe.IsFailure ? membersSafe.Error : Result.Success(messages);
+    }
+
+    private static List<Microsoft.Extensions.AI.ChatMessage> BuildClaimPrompt(AssistantTurnWork work, IAssistantTurn turn,
+        IReadOnlyList<AssistantMessageResponse> messages, bool handoff)
+    {
+        var prompt = new List<Microsoft.Extensions.AI.ChatMessage>();
+        var system = Resources.AssistantTexts.ResourceManager.GetString("Runtime.SystemPrompt", System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
+            ?? throw new InvalidOperationException("The assistant system resource is missing.");
+        if (handoff)
+        {
+            var qualified = Resources.AssistantTexts.ResourceManager.GetString("Runtime.HomeQualifiedAuthoring",
+                System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
+                ?? throw new InvalidOperationException("The authoring system resource is missing.");
+            system += "\n\n" + qualified;
+        }
+        // Lo que recibe de la pantalla no se explica solo: sin esto, «hay un filtro» al lado de los datos parece decir que ya vienen filtrados.
+        else if (messages.LastOrDefault(row => row.Role == AssistantMessageRole.User)?.Context is not null)
+            system += "\n\n" + Resources.AssistantTexts.GetIn("Runtime.ScreenContext", System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
+        prompt.Add(new(Microsoft.Extensions.AI.ChatRole.System, system));
+        foreach (var message in messages.Where(row => row.Id != turn.AssistantMessageId))
+            prompt.Add(new(message.Role == AssistantMessageRole.User ? Microsoft.Extensions.AI.ChatRole.User : Microsoft.Extensions.AI.ChatRole.Assistant, message.PromptText()));
+        return prompt;
     }
 }

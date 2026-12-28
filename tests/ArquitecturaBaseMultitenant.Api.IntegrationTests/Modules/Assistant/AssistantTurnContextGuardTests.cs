@@ -51,6 +51,43 @@ public sealed class AssistantTurnContextGuardTests
         Assert.True(AssistantTurnContextGuard.Fits(messages, [Declaration("Description")], Binding));
     }
 
+    /// <summary>
+    /// El proveedor cobra el texto ya leído: las comillas de un resultado viajan escapadas y cuentan una vez. Un acento son dos bytes, y así
+    /// cuenta. Lo que no es texto suelto, como los argumentos de una llamada, sigue contando como JSON.
+    /// </summary>
+    [Fact]
+    public void A_text_or_a_result_counts_what_it_says_and_not_what_is_escaped_to_send_it()
+    {
+        const int length = 10_000;
+        foreach (var content in new Func<string, AIContent>[] { text => new FunctionResultContent("call", text), text => new TextContent(text) })
+        {
+            var plain = Weigh(content(new string('x', length)));
+            Assert.Equal(plain, Weigh(content(new string('"', length))));
+            Assert.Equal(plain, Weigh(content(new string('\n', length))));
+            Assert.Equal(plain + length, Weigh(content(new string('ó', length))));
+            // Medio emoji, como deja un texto cortado, no rompe la cuenta.
+            Assert.True(Weigh(content("cortado \ud83d")) > 0);
+        }
+
+        Assert.True(Weigh(Call(new string('"', length))) > Weigh(Call(new string('x', length))));
+
+        static long Weigh(AIContent content) => AssistantTurnContextGuard.Tokens(new ChatMessage(ChatRole.Tool, [content]))!.Value;
+        static FunctionCallContent Call(string text) => new("call", "my_account", new Dictionary<string, object?> { ["search"] = text });
+    }
+
+    /// <summary>La sangría no viaja: con ella, un esquema con muchos campos pesaba más del doble.</summary>
+    [Fact]
+    public void A_tool_counts_its_schema_without_indentation()
+    {
+        var fields = Enumerable.Range(1, 40).ToDictionary(number => "field" + number, _ => new { type = "string", format = "uuid" });
+        var schema = JsonSerializer.SerializeToElement(new { type = "object", additionalProperties = false, properties = fields });
+        var tool = AIFunctionFactory.CreateDeclaration("my_account", "Description", schema);
+
+        var weight = AssistantTurnContextGuard.Tokens([], [tool], Binding)!.Value - AssistantTurnContextGuard.Tokens([], [], Binding)!.Value;
+
+        Assert.InRange(weight, schema.GetRawText().Length, schema.GetRawText().Length + 300);
+    }
+
     private static AIFunctionDeclaration Declaration(string description) => AIFunctionFactory.CreateDeclaration("my_account", description,
         JsonSerializer.SerializeToElement(new { type = "object", properties = new { }, additionalProperties = false }));
 

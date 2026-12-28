@@ -15,6 +15,9 @@ public interface IMemberReader
     /// <summary>Vínculos a cuentas de los miembros pedidos, incluidos los que ya salieron de la organización.</summary>
     Task<IReadOnlyDictionary<Guid, Guid>> ListUserIdsByMemberIdAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
 
+    /// <summary>Cómo quedaron las membresías citadas: si la persona se dio de baja o solo terminó su invitación. La que falta no está más.</summary>
+    Task<IReadOnlyList<MemberSubjectStateRow>> ListSubjectStatesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
+
     Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MemberRow>> ListCurrentTenantAsync(CancellationToken cancellationToken);

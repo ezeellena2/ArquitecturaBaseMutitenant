@@ -55,13 +55,19 @@ public sealed class AssistantExecutionActorTests(ApiFactory factory)
             var tools = services.GetRequiredService<AssistantToolCatalog>().All.ToDictionary(tool => tool.Key);
             var organizations = await tools["my_organizations"].ExecuteAsync(Args(), Ct);
             Assert.True(organizations.IsSuccess, organizations.Error.Code);
-            var rows = Assert.IsType<AssistantOrganizationsQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(organizations.Value).Data).Organizations;
-            Assert.Equal(new[] { one, two }.Order(), rows.Select(row => row.Id).Order());
-            Assert.DoesNotContain(rows, row => row.Id == foreign);
+            var organizationIds = JsonSerializer.SerializeToElement(
+                Assert.IsType<AssistantCapabilityProjectionToolData>(organizations.Value).Data, Json)
+                .GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).ToArray();
+            Assert.Equal(new[] { one, two }.Order(), organizationIds.Order());
+            Assert.DoesNotContain(foreign, organizationIds);
             var signin = await tools["my_account"].ExecuteAsync(Args(), Ct);
             Assert.True(signin.IsSuccess, signin.Error.Code);
-            var safe = Assert.IsType<AssistantAccountQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(signin.Value).Data);
-            Assert.DoesNotContain(safe.LoginMethods, method => method.MaskedValue.Contains(account.Email.Value, StringComparison.Ordinal));
+            var safeMethods = JsonSerializer.SerializeToElement(
+                Assert.IsType<AssistantCapabilityProjectionToolData>(signin.Value).Data, Json)
+                .GetProperty("loginMethods").EnumerateArray()
+                .Select(method => method.TryGetProperty("maskedValue", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null)
+                .ToArray();
+            Assert.DoesNotContain(safeMethods, value => value is not null && value.Contains(account.Email.Value, StringComparison.Ordinal));
         }
         Assert.Null(services.GetRequiredService<ICurrentUser>().UserId);
         Assert.Null(services.GetRequiredService<ITenantContext>().TenantId);

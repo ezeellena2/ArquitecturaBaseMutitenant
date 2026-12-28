@@ -1,8 +1,8 @@
 # Turnos
 
-**Revisado:** 2026-12-16
+**Revisado:** 2026-12-27
 
-Cómo se admite, encola y corre un turno, la respuesta en vivo por SSE y cómo se llama al proveedor y se clasifican sus fallas. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
+Cómo se admite, encola y corre un turno, qué pasa con lo que no entra en un pedido, la respuesta en vivo por SSE y cómo se llama al proveedor y se clasifican sus fallas. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
 ## Turnos
 
@@ -40,7 +40,8 @@ flowchart TD
 - **Consultas a la vez** (`AssistantTurnPlaces`, [0064 §12](../decisions/0064-reglas-de-toda-la-ia.md)): un tope por organización y otro entre todas las que usan la clave de Plataforma, que se cambian en la configuración de Plataforma. La que no tiene lugar queda en espera sin ocupar el oyente; la despierta la que termina. El plazo del turno corre desde que empieza, y detener una en espera la cierra enseguida. Los turnos del canal de WhatsApp no ocupan estos lugares.
 - **Autorización del worker.** Al comprobar el aviso, `AssistantNoticePolicy` agrupa la lectura de [versiones de caché](../rules/cache.md) para documentos legales, habilitación del módulo y permisos. Con la caché de Empresa cargada alcanza una lectura para esa decisión. El alcance se cierra aunque se deniegue el acceso. La próxima autorización vuelve a comprobar las versiones, incluso si la misma persona sigue en el mismo turno o cambia de organización.
 - **Herramientas y reportes de Empresa.** Al preparar cada lista, `CapabilityInvoker` filtra por acceso y requisitos. El asistente comprueba una vez por lista la sesión, la organización, los documentos legales, el aviso y los permisos efectivos. Comprueba cada módulo requerido y aplica todos los permisos de cada elemento. Descarta las lecturas al terminar la lista. Antes y después de ejecutar una lectura vuelve a autorizar con los permisos vigentes y el alcance de la empresa indicada. Lo verifican `AssistantAccessPolicyTests`, `AssistantExecutionActorBusinessTests` y `AssistantDynamicAuthorizationTests`.
-- **El turno** (`AssistantTurnRunner`): el proveedor corre fuera de toda transacción; cada fase que escribe (claim, llamada, checkpoint, herramienta, cierre, recuperación) tiene su propia transacción. Hasta `MaxCallsPerTurn` llamadas, título incluido, y `MaxToolCallsPerStep` herramientas por paso, dentro de `MaxInputTokens` y `MaxOutputTokens`. Los datos de una herramienta nunca son instrucciones.
+- **Permiso quitado mientras contesta.** Cada guardado de texto, cada llamada nueva al modelo, el título y el cierre vuelven a mirar lo que la respuesta ya consultó (`AssistantReadRequirement`): sus permisos, su módulo y sus empresas, con una sola lectura de permisos. Si falta algo, cierra con `Assistant.Turn.AccessRevoked`. Lo que ya se guardó queda y la conversación sigue. Sin nada consultado no suma ninguna lectura.
+- **El turno** (`AssistantTurnRunner`): el proveedor corre fuera de toda transacción; cada fase que escribe (claim, llamada, checkpoint, herramienta, cierre, recuperación) tiene su propia transacción. Hasta `MaxCallsPerTurn` llamadas, título incluido, y `MaxToolCallsPerStep` herramientas por paso, dentro de `MaxInputTokens` ([qué pasa con lo que no entra](#lo-que-no-entra-en-un-pedido)) y `MaxOutputTokens`. Los datos de una herramienta nunca son instrucciones.
 - **El lease** dura `LeaseDuration` y se renueva con un latido mientras espera al proveedor; el plazo técnico es `TurnTimeout` (`AssistantOptions`). El monitor se despierta al recibir Detener o al renovar la reserva (10 s por defecto). Al renovar revalida la cuenta, los permisos, el aviso y la habilitación. Un trabajo recuperado que ya llamó al proveedor cierra `Failed` sin repetir la llamada y conserva el costo estimado.
 - **Al arrancar**, `AssistantTurnSafetyNetParticipant` recupera por páginas los turnos listos sin señal propia. Primero atiende las señales perdidas y después los turnos que esperan cupo. El consumidor reclama cada turno antes de procesarlo.
 - **Cerrar la pestaña** o cambiar de conversación corta solo la lectura: el turno sigue y se guarda. Reabrir la conversación recupera el parcial o el final. Reintentar es un turno nuevo con otra clave.
@@ -54,9 +55,26 @@ flowchart TD
 | 3 | canal de WhatsApp |
 | 4 | Inicio con audio o autoría, o canal con autoría |
 | 5 | Inicio que puede derivar un pedido a la autoría; se escribe solo con `Assistant:Authoring:HomeHandoffWritesEnabled` |
+| 6 | Inicio o ícono con la pantalla de referencia; se escribe solo con `Assistant:Context:WritesEnabled` |
 
 - **Una conversación ilegible** (un rol o estado que esta versión no conoce) sale `available: false`; leerla, exportarla o escribirle da 409 `Assistant.Conversation.Unavailable`, y se puede borrar.
 - **El apagado** deja de tomar turnos y lo no reservado vuelve a pendiente. **Planeado (E10):** el estado `Interrupted` para el turno que no termina antes del apagado; hoy no existe.
+
+## Lo que no entra en un pedido
+
+Cada pedido al modelo tiene un tope, `AssistantTechnicalLimits.MaxInputTokens`, y de él sale lo que se reserva por consulta. `AssistantTurnContextGuard` lo controla antes de cada llamada. Cuenta un token por byte de lo que viaja, que siempre es más de lo que se cobra. Por eso importa cuánto pesan los datos: `AssistantProviderJson` escribe los acentos tal cual y no manda los campos vacíos de cada fila.
+
+| Qué no entra | Qué pasa |
+|---|---|
+| La conversación o los adjuntos, por sí solos | la persona lee `Assistant.Provider.ContextTooLarge` y no se llama al modelo |
+| Lo que devolvió una herramienta, también si entra pero no deja lugar para que la respuesta siga | la respuesta sigue. A la IA le llega un aviso en su lugar: que lo pida con menos filas, de a una página o con un filtro y, si ya lo hizo, que le diga a la persona que achique la consulta o empiece una conversación nueva. Si va a leerlo en la última de sus `MaxCallsPerTurn` llamadas, le dice que ya no puede volver a pedirlo |
+| Una de varias herramientas del mismo paso | el aviso va solo en esa. Cada una tiene guardado el lugar de su respuesta, así que la primera no deja afuera a las demás |
+| Lo que la IA escribe para pedir algo más, si aun con ese lugar no alcanza | la persona lee `Assistant.Provider.ContextTooLarge` |
+| El registro de la pantalla desde la que se pregunta, si no deja ese lugar | va con `tooLarge` y su identificador, para que la IA pida la parte que le haga falta |
+
+- **El pedido crece solo por el final.** El razonamiento de la IA vuelve en cada llamada del turno y vale solo con la conversación exacta que lo produjo: si cambia algo que ya se le mandó, el proveedor [puede rechazar el pedido](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks) y la persona se queda sin respuesta. Por eso nunca se achica lo que ya leyó. El lugar para seguir (`RoomToContinue`: lo que puede escribir en el paso siguiente y un aviso por cada herramienta) se guarda antes de darle cada lectura. En la última llamada no hace falta, porque después no sigue nada.
+- **Lo que la IA no llegó a leer no queda anotado:** ni el enlace «Ver…», ni la consulta, ni las personas, ni los permisos que se vuelven a mirar mientras contesta. Un reporte que no entró no se guarda, así que puede pedir otro en la misma respuesta. Una propuesta aceptada llega siempre: ocupa menos que el aviso.
+- **Lo que va en cada pregunta** (las instrucciones, las herramientas y las listas de acciones y de reportes) tiene su propio tope en `AssistantTurnRoomTests`, que arma el pedido con el catálogo real de Empresa y todos los módulos prendidos. Falla si una lectura nueva lo pasa, o si veinte filas de Auditoría, de usuarios o de invitaciones ya no entran a la primera con ese lugar guardado. También compara la cuenta con lo que manda el adaptador de verdad, en el pedido entero y en cada herramienta sola, porque a quien tiene pocos permisos le van pocas.
 
 ## Respuesta en vivo (SSE)
 

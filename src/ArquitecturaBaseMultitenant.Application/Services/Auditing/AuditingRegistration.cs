@@ -10,6 +10,7 @@ internal static class AuditingRegistration
     internal static IServiceCollection AddAuditing(this IServiceCollection services)
     {
         services.AddScoped<IReadCapabilitySource, OrganizationAuditReadSource>();
+        services.AddScoped<IAssistantScreenSource, OrganizationAuditScreenSource>();
         services.AddScoped<IOrganizationAuditService, OrganizationAuditService>();
         services.AddScoped<OrganizationAuditEntryBuilder>();
         return services;

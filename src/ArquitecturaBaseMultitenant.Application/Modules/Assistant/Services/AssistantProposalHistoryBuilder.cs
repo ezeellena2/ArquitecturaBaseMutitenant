@@ -39,7 +39,7 @@ internal sealed class AssistantProposalHistoryBuilder(IAssistantProposalReposito
                 if (visibility.TryGetValue(row.Id, out var available) && available.Unavailable is null)
                 {
                     var shown = Project(row).Present(available);
-                    data.Add(row.MessageId, AssistantTurnJson.Serialize(new { kind = shown.Kind, state = shown.State, content = shown.Content }));
+                    data.Add(row.MessageId, AssistantProviderJson.Serialize(new { kind = shown.Kind, state = shown.State, content = shown.Content }));
                 }
                 continue;
             }

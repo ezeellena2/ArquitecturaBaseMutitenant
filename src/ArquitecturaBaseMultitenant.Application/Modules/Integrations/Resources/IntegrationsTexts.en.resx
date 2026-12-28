@@ -23,4 +23,13 @@
   <data name="Platform.IntegrationReadReason" xml:space="preserve"><value>Looked up organization integrations.</value></data>
   <data name="IntegrationCredentialExpiring.Title" xml:space="preserve"><value>An integration is about to expire</value></data>
   <data name="IntegrationCredentialExpiring.Body" xml:space="preserve"><value>The integration {0} expires on {1}. If you still use it, rotate its secret.</value></data>
+  <data name="Screen.business.integrations.Name" xml:space="preserve"><value>Integrations</value></data>
+  <data name="Screen.business.integrations.Ask.1" xml:space="preserve"><value>How do I create an integration to connect over MCP?</value></data>
+  <data name="Screen.business.integrations.Ask.2" xml:space="preserve"><value>Which permissions does an integration credential inherit?</value></data>
+  <data name="Screen.business.integrations.new.Name" xml:space="preserve"><value>New integration</value></data>
+  <data name="Screen.business.integrations.new.Ask.1" xml:space="preserve"><value>Which roles should I assign to an integration?</value></data>
+  <data name="Screen.business.integrations.new.Ask.2" xml:space="preserve"><value>How many times is the generated secret shown?</value></data>
+  <data name="Screen.business.integrations.detail.Name" xml:space="preserve"><value>Integration</value></data>
+  <data name="Screen.business.integrations.detail.Ask.1" xml:space="preserve"><value>How do I rotate the secret without breaking access?</value></data>
+  <data name="Screen.business.integrations.detail.Ask.2" xml:space="preserve"><value>What happens if I suspend or revoke this credential?</value></data>
 </root>

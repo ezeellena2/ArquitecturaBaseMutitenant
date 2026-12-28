@@ -18,8 +18,17 @@ internal sealed partial class AssistantTurnWriter(IAssistantTurnRepository turns
     private Domain.Users.Access Access => identity.Access;
     private AssistantFinancialBinding Binding => new(Owner, Access, identity.TenantId);
 
+    // Lo que consultó la respuesta en curso: cada guardado de texto, cada llamada nueva al modelo y el cierre vuelven a mirar que quien
+    // pregunta lo siga pudiendo ver. Vive con el alcance del turno: uno retomado después de una caída no tiene texto nuevo que guardar.
+    private readonly List<AssistantReadRequirement> _consulted = [];
+
+    internal void Remember(AssistantReadRequirement? consulted)
+    {
+        if (consulted is not null) _consulted.Add(consulted);
+    }
+
     private async Task<Result<(IAssistantTurn Turn, AssistantTurnWork Work)>> LoadAsync(Guid id, Guid? lease, bool authorize, CancellationToken ct,
-        IReadOnlyList<Guid>? additionalSubjects = null)
+        IReadOnlyList<Guid>? additionalSubjects = null, bool usesConsulted = false)
     {
         var hint = await turns.GetAsync(Owner, Access, id, false, ct);
         if (hint is null) return AssistantErrors.TurnNotFound;
@@ -41,7 +50,7 @@ internal sealed partial class AssistantTurnWriter(IAssistantTurnRepository turns
         if (safeSubjects.IsFailure) return safeSubjects.Error;
         if (authorize)
         {
-            var allowed = await policy.AuthorizeAsync(ct);
+            var allowed = await policy.AuthorizeAsync(usesConsulted ? _consulted : [], ct);
             if (allowed.IsFailure) return allowed.Error;
         }
         return (turn, work);

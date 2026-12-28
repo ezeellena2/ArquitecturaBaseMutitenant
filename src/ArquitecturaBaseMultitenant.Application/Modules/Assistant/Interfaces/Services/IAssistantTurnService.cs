@@ -7,9 +7,14 @@ using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 
+/// <summary>Los pasos de un turno del Asistente, cada uno con su propia transacción: el motor llama al proveedor afuera de todas.</summary>
 public interface IAssistantTurnService
 {
     Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct);
+    /// <summary>La pantalla desde la que se pregunta, releída; <paramref name="fits"/> dice si esos mensajes entran en el pedido.</summary>
+    Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(Guid turnId, Guid leaseId,
+        AssistantMessageContextResponse screenContext, Func<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>, bool> fits, CancellationToken ct) =>
+        Task.FromResult(Result.Success<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>([]));
     Task<Result> StartHomeAuthoringAsync(Guid turnId, Guid leaseId, int sequence, AssistantHomeAuthoringKind kind, CancellationToken ct) =>
         Task.FromResult<Result>(AssistantErrors.TurnNotFound);
     Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct);
@@ -20,8 +25,13 @@ public interface IAssistantTurnService
     Task<Result> RecoverAsync(Guid turnId, Guid leaseId, CancellationToken ct);
     Task<Result> RecordToolAsync(Guid turnId, Guid leaseId, string key, AssistantToolState state, CancellationToken ct);
     Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments, CancellationToken ct);
+    /// <summary>
+    /// Corre una herramienta y anota lo que dejó: las personas, el enlace, los permisos que hay que volver a mirar y la propuesta o el
+    /// reporte. Antes pasa por <paramref name="admit"/>, que devuelve lo que de verdad le llega a la IA: lo que no llegó, no se anota.
+    /// </summary>
     Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments,
-        StructuredAuthoringExampleOffer? example, CancellationToken ct) => ExecuteToolAsync(turnId, leaseId, key, arguments, ct);
+        StructuredAuthoringExampleOffer? example, Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct) =>
+        ExecuteToolAsync(turnId, leaseId, key, arguments, ct);
     Task<Result> CompleteAsync(Guid turnId, Guid leaseId, string status, string? code, CancellationToken ct);
     Task<Result<bool>> CheckExecutionAsync(Guid turnId, Guid leaseId, CancellationToken ct);
     Task<Result<bool>> CanForwardAuthoringAsync(Guid turnId, Guid leaseId, IReadOnlySet<string> keys, CancellationToken ct) =>

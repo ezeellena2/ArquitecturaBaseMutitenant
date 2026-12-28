@@ -32,17 +32,33 @@ internal sealed class AssistantTurnTestProvider
     internal string? ToolKey { get; set; }
     /// <summary>Los argumentos de cada llamada a <see cref="ToolKey"/>; sin ninguno, por defecto.</summary>
     internal Dictionary<string, object?> ToolArguments { get; set; } = [];
+    /// <summary>La herramienta de la llamada número N, si no son todas la misma.</summary>
+    internal Func<int, string>? ToolKeyAt { get; set; }
+    /// <summary>Los argumentos de la llamada número N, si cada una pide algo distinto.</summary>
+    internal Func<int, Dictionary<string, object?>>? ToolArgumentsAt { get; set; }
     internal int ToolCycles { get; set; } = 1;
     internal int ToolCallsPerRound { get; set; } = 1;
     internal int ToolCallIdSize { get; set; }
     internal ConcurrentQueue<string> ToolResults { get; } = new();
+    internal ConcurrentQueue<string> PreloadedScreenContexts { get; } = new();
+    internal ConcurrentQueue<string[]> OfferedTools { get; } = new();
     internal ConcurrentQueue<string> Contexts { get; } = new();
+    /// <summary>Cada pedido como le llega al proveedor, con lo que trae y las herramientas que ofrece.</summary>
+    internal ConcurrentQueue<(IReadOnlyList<ChatMessage> Messages, IReadOnlyList<AITool> Tools)> Requests { get; } = new();
+    /// <summary>Cada pedido tal como viajó, mensaje por mensaje: a diferencia de <see cref="Requests"/>, no cambia si después se toca uno.</summary>
+    internal ConcurrentQueue<string[]> Sent { get; } = new();
     internal bool FailAfterPartial { get; set; }
+    internal string? ReplyText { get; set; }
     internal bool OmitUsage { get; set; }
     internal const string SensitiveProviderError = "isolated-sensitive-provider-payload";
     internal AssistantTurnTestLogCapture Logs { get; } = new();
     internal HttpMessageHandler? Transport { get; set; }
     internal DbCommandInterceptor? DatabaseObserver { get; set; }
+
+    /// <summary>Los momentos de una respuesta con texto en los que una prueba puede cambiar algo; el proveedor la espera.</summary>
+    internal enum Moment { BeforeText, BetweenTexts, Title }
+    internal Func<Moment, Task>? Reached { get; set; }
+    private Task ReachAsync(Moment moment) => Reached?.Invoke(moment) ?? Task.CompletedTask;
 
     internal void Release() => _release.TrySetResult();
     internal IChatClientFactory Factory(IServiceProvider services) => new Clients(this, services);
@@ -86,15 +102,16 @@ internal sealed class AssistantTurnTestProvider
 
     private sealed class Client(AssistantTurnTestProvider probe, IServiceProvider services, IChatClient? transport = null) : IChatClient
     {
-        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+        public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             probe.Record(services, title: true);
-            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "Título de prueba"))
+            await probe.ReachAsync(Moment.Title);
+            return new ChatResponse(new ChatMessage(ChatRole.Assistant, "Título de prueba"))
             {
                 Usage = new UsageDetails { InputTokenCount = 1, OutputTokenCount = 1, TotalTokenCount = 2 },
-            });
+            };
         }
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
@@ -107,7 +124,15 @@ internal sealed class AssistantTurnTestProvider
                 yield break;
             }
             probe.Record(services, title: false);
+            probe.OfferedTools.Enqueue(options?.Tools?.Select(tool => tool.Name).ToArray() ?? []);
             probe.Contexts.Enqueue(string.Join("\n", messages.Select(message => message.Text)));
+            probe.Requests.Enqueue(([.. messages], [.. options?.Tools ?? []]));
+            probe.Sent.Enqueue([.. messages.Select(message => JsonSerializer.Serialize(message, AIJsonUtilities.DefaultOptions))]);
+            foreach (var preloaded in messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>()
+                .Where(result => result.CallId == Application.Modules.Assistant.Services.AssistantScreenContextResolver.PreloadCallId))
+            {
+                probe.PreloadedScreenContexts.Enqueue(preloaded.Result is string text ? text : JsonSerializer.Serialize(preloaded.Result));
+            }
             if (probe.ToolKey is { } toolKey)
             {
                 // Las listas precargadas (acciones y datasets) son resultados que el turno arma solo, no respuestas a sus llamadas.
@@ -117,11 +142,13 @@ internal sealed class AssistantTurnTestProvider
                 {
                     var calls = Enumerable.Range(0, probe.ToolCallsPerRound).Select(index =>
                     {
-                        var ordinal = (results.Length + index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        var number = results.Length + index + 1;
+                        var ordinal = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
                         var callId = probe.ToolCallIdSize == 0
                             ? (probe.ToolCallsPerRound == 1 ? "isolated-turn-tool" : "isolated-turn-tool-" + ordinal)
                             : new string('x', probe.ToolCallIdSize) + "-" + ordinal;
-                        return (AIContent)new FunctionCallContent(callId, toolKey, new Dictionary<string, object?>(probe.ToolArguments));
+                        return (AIContent)new FunctionCallContent(callId, probe.ToolKeyAt?.Invoke(number) ?? toolKey,
+                            new Dictionary<string, object?>(probe.ToolArgumentsAt?.Invoke(number) ?? probe.ToolArguments));
                     }).ToList();
                     yield return new ChatResponseUpdate
                     {
@@ -138,11 +165,22 @@ internal sealed class AssistantTurnTestProvider
                 foreach (var result in results)
                     probe.ToolResults.Enqueue(result.Result is string text ? text : JsonSerializer.Serialize(result.Result));
             }
-            yield return new ChatResponseUpdate(ChatRole.Assistant, Prefix);
-            // La primera lectura debe verse antes de liberar al proveedor; no medimos milisegundos.
-            await probe._release.Task.WaitAsync(cancellationToken);
-            if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
-            yield return new ChatResponseUpdate(ChatRole.Assistant, Suffix);
+            if (probe.ReplyText is { } customReply)
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, customReply);
+                await probe._release.Task.WaitAsync(cancellationToken);
+                if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
+            }
+            else
+            {
+                await probe.ReachAsync(Moment.BeforeText);
+                yield return new ChatResponseUpdate(ChatRole.Assistant, Prefix);
+                // La primera lectura debe verse antes de liberar al proveedor; no medimos milisegundos.
+                await probe._release.Task.WaitAsync(cancellationToken);
+                await probe.ReachAsync(Moment.BetweenTexts);
+                if (probe.FailAfterPartial) throw new HttpRequestException(SensitiveProviderError);
+                yield return new ChatResponseUpdate(ChatRole.Assistant, Suffix);
+            }
             if (probe.OmitUsage)
             {
                 yield return new ChatResponseUpdate { FinishReason = ChatFinishReason.Stop };

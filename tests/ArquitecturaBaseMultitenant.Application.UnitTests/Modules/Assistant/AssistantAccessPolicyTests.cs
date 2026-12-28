@@ -58,15 +58,15 @@ public sealed class AssistantAccessPolicyTests
         var invoker = new CapabilityInvoker(new AssistantCapabilityCaller(Policy(cache), features), null!);
         ReadCapability[] capabilities =
         [
-            new("any", 1, null, [], null, []),
-            new("role", 1, Access.Business, [Permissions.Roles.Read], null, []),
-            new("company", 1, Access.Business, [Permissions.Company.Members.Manage], "forms", []),
-            new("both", 1, Access.Business, [Permissions.Roles.Read, Permissions.Audit.Read], null, []),
-            new("wrong", 1, Access.Consumer, [], null, []),
-            new("off", 1, Access.Business, [], null, [], () => false),
+            new("any", 1, null, [], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+            new("role", 1, Access.Business, [Permissions.Roles.Read], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.roles" },
+            new("company", 1, Access.Business, [Permissions.Company.Members.Manage], "forms", []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = "business.companies.members" },
+            new("both", 1, Access.Business, [Permissions.Roles.Read, Permissions.Audit.Read], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+            new("wrong", 1, Access.Consumer, [], null, []) { Exposure = CapabilityExposure.Person, Routes = [], Screen = "personal.home" },
+            new("off", 1, Access.Business, [], null, [], () => false) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
         ];
         var source = Stub.Of<IReadCapabilitySource>(new() { ["get_Capabilities"] = _ => capabilities });
-        var catalog = new AssistantToolCatalog([source], invoker, null!);
+        var catalog = new AssistantToolCatalog([source], invoker);
 
         Assert.Equal(["any", "role", "company"], (await catalog.ListAsync(Ct)).Select(tool => tool.Key));
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
@@ -103,7 +103,11 @@ public sealed class AssistantAccessPolicyTests
         });
         var policy = Policy(cache, context: tenant, notice: notice, enabled: change != "disabled", legal: change != "legal");
         var invoker = new CapabilityInvoker(new AssistantCapabilityCaller(policy, null!), null!);
-        ReadCapability[] candidates = [new("any", 1, null, [], null, []), new("org", 1, Access.Business, [], null, [])];
+        ReadCapability[] candidates =
+        [
+            new("any", 1, null, [], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+            new("org", 1, Access.Business, [], null, []) { Exposure = CapabilityExposure.Organization, Routes = [], Screen = null },
+        ];
         Assert.Empty(await invoker.ListAvailableAsync(candidates, item => item, Ct));
     }
 
@@ -146,6 +150,82 @@ public sealed class AssistantAccessPolicyTests
 
         Assert.Equal(projected, await Policy(cache).CanUseAsync(Access.Business, [Permissions.Roles.Read], null, Ct));
         Assert.Equal((1, 1), (cache.OrganizationReads, cache.CompanyReads));
+    }
+
+    /// <summary>
+    /// Lo que una respuesta ya consultó se vuelve a mirar en cada guardado de su texto: con las reglas de siempre y una sola lectura de
+    /// permisos para todo, no una por consulta.
+    /// </summary>
+    [Theory]
+    [InlineData("nothing", true)]
+    [InlineData("a permission", false)]
+    [InlineData("one of the two companies", false)]
+    [InlineData("the module", false)]
+    [InlineData("one of two alternatives", true)]
+    public async Task What_an_answer_consulted_is_checked_again_with_a_single_read(string lost, bool allowed)
+    {
+        var organization = new List<string> { Permissions.Assistant.Use, Permissions.Roles.Read, Permissions.Companies.Read, Permissions.Forms.Read };
+        var companies = new Dictionary<Guid, IReadOnlyList<string>>
+        {
+            [MemberCompany] = [Permissions.Company.Members.Read],
+            [OtherCompany] = [Permissions.Company.Members.Read],
+        };
+        var both = new HashSet<Guid> { MemberCompany, OtherCompany };
+        AssistantReadRequirement[] consulted =
+        [
+            new([Permissions.Roles.Read], [], null, new HashSet<Guid>()),
+            new([Permissions.Company.Members.Read], [], null, new HashSet<Guid> { MemberCompany }),
+            new([Permissions.Company.Members.Read], [], null, both),
+            new([], [Permissions.Companies.Read, Permissions.Company.Members.Read], null, new HashSet<Guid> { OtherCompany }),
+            new([Permissions.Forms.Read], [], "forms", new HashSet<Guid>()),
+        ];
+        if (lost == "a permission") organization.Remove(Permissions.Roles.Read);
+        if (lost == "one of the two companies") companies.Remove(OtherCompany);
+        if (lost == "one of two alternatives") organization.Remove(Permissions.Companies.Read);
+        var cache = new CountingPermissionCache(organization, companies);
+
+        Assert.Equal(allowed, await Policy(cache, formsEnabled: lost != "the module").StillMeetsAsync(consulted, Ct));
+        // Con el módulo apagado ni llega a mirarlos.
+        var reads = lost == "the module" ? 0 : 1;
+        Assert.Equal((reads, reads), (cache.OrganizationReads, cache.CompanyReads));
+    }
+
+    /// <summary>
+    /// Un reporte que sumó toda la organización (sin empresas anotadas) se corta si a la persona le queda el permiso solo en algunas;
+    /// lo que nombró una empresa que conserva, no. Perderlo del todo corta los dos.
+    /// </summary>
+    [Fact]
+    public async Task A_report_of_the_whole_organization_is_not_covered_by_some_of_its_companies()
+    {
+        AssistantReadRequirement whole = new([Permissions.Company.Members.Read], [], null, null);
+        AssistantReadRequirement named = whole with { CompanyIds = new HashSet<Guid> { MemberCompany } };
+        var none = new Dictionary<Guid, IReadOnlyList<string>>();
+        var some = new Dictionary<Guid, IReadOnlyList<string>> { [MemberCompany] = [Permissions.Company.Members.Read] };
+        var everywhere = Policy(new CountingPermissionCache([Permissions.Assistant.Use, Permissions.Company.Members.Read], none));
+        var somewhere = Policy(new CountingPermissionCache([Permissions.Assistant.Use], some));
+        var nowhere = Policy(new CountingPermissionCache([Permissions.Assistant.Use], none));
+
+        Assert.True(await everywhere.StillMeetsAsync([whole, named], Ct));
+        Assert.False(await somewhere.StillMeetsAsync([whole], Ct));
+        Assert.True(await somewhere.StillMeetsAsync([named], Ct));
+        Assert.False(await nowhere.StillMeetsAsync([named], Ct));
+    }
+
+    [Fact]
+    public void AssistantCapabilityCaller_preserves_channel_from_execution_actor_context()
+    {
+        var actor = new ExecutionActor(Guid.CreateVersion7(), Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires")
+        {
+            Channel = CapabilityChannel.WhatsApp,
+        };
+        var whatsappContext = Stub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => actor });
+        var caller = new AssistantCapabilityCaller(null!, null!, whatsappContext);
+
+        Assert.Equal(CapabilityChannel.WhatsApp, caller.Channel);
+
+        var emptyContext = Stub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => null });
+        var defaultCaller = new AssistantCapabilityCaller(null!, null!, emptyContext);
+        Assert.Equal(CapabilityChannel.Assistant, defaultCaller.Channel);
     }
 
     [Theory]
@@ -356,7 +436,7 @@ public sealed class AssistantAccessPolicyTests
         }
         var port = Stub.Of<IStructuredAuthoring>(new() { ["ReadAsync"] = _ => ReadAsync() });
         var tools = new AssistantAuthoringTools(new WithAuthoringPort(port), Policy(permissions));
-        var builder = new AssistantTurnToolBuilder(null!, null!, null!, null!, null!, tools, null!);
+        var builder = new AssistantTurnToolBuilder(null!, null!, null!, null!, null!, tools, null!, new Application.Modules.Assistant.Capabilities.AssistantScreenCatalog([]));
         var keys = new HashSet<string>(StringComparer.Ordinal) { AssistantAuthoringTools.ReadCatalogs, AssistantAuthoringTools.ProposeForm };
         var request = new AssistantMessageResponse(Guid.NewGuid(), AssistantMessageRole.User, "Armá un formulario",
             AssistantMessageStatus.Complete, new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc), 1, [], [], null);

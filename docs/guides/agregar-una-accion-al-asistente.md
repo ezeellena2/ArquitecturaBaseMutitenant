@@ -35,7 +35,7 @@ flowchart TD
      - el requisito, **copiado del atributo de la ruta** que guarda. Si es de empresa, nombrá el campo de la empresa: el permiso se mira en esa;
      - el módulo, si es de un módulo, y la `SaveRoute` (`"POST api/suppliers"`);
      - cómo se confirma: `Dialog`, `Page` o `RemoveConfirmation`. Lo que nace en borrador no es una acción: sigue con su propuesta (0057);
-     - la pantalla, de la lista cerrada del núcleo (`AssistantActionScreen`), y el efecto fuera del sistema. Una pantalla nueva suma su valor y su traducción a `AssistantRouteKey` en el módulo;
+     - dónde se confirma (`ConfirmIn`: con un botón en el chat o abriendo la pantalla), por qué canales sale (`Exposure`), la pantalla (`Screen`) y el efecto fuera del sistema. La pantalla es una clave que ya declara un `*ScreenSource`; si es nueva, sumala al del área;
      - los campos;
      - para editar o eliminar, qué lectura de la pantalla encuentra el registro.
    - **Registrala** como `IAssistantActionSource` en `<Área>Registration.cs` o, si es de un módulo, en su `<Módulo>Module.cs` de Application, como `FormCatalogActionSource` en `FormsModule.cs`.

@@ -250,6 +250,23 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
     internal Task<HttpResponseMessage> OpenStreamAsync(HttpRequestMessage request, CancellationToken ct) =>
         Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).WaitAsync(TimeSpan.FromSeconds(20), ct);
 
+    /// <summary>
+    /// Pregunta en esa conversación, como está ahora, y espera el final de la respuesta: qué consulta el modelo antes de contestar y qué dice.
+    /// </summary>
+    internal async Task<AssistantSseTestReader.Frame> AskAsync(Guid conversationId, string? tool = null,
+        Dictionary<string, object?>? arguments = null, string? reply = null)
+    {
+        (Provider.ToolKey, Provider.ToolArguments, Provider.ReplyText) = (tool, arguments ?? [], reply);
+        var current = (await HistoryAsync(conversationId, Ct))!.Conversation;
+        using var request = Request(HttpMethod.Post, Path + $"/conversations/{conversationId:D}/messages", Body(current), Guid.NewGuid());
+        using var response = await OpenStreamAsync(request, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        return await stream.TerminalAsync(Ct);
+    }
+
+    /// <summary>Lo último que recibió el modelo de una herramienta, con sus acentos y sus puntos a la vista.</summary>
+    internal string LastToolResult() => System.Text.RegularExpressions.Regex.Unescape(Provider.ToolResults.Last());
+
     internal static string Body(AssistantConversationSummaryResponse conversation, string text = "Consulta privada de prueba") =>
         JsonSerializer.Serialize(new { text, attachmentIds = Array.Empty<Guid>(), conversationVersion = conversation.Version });
 

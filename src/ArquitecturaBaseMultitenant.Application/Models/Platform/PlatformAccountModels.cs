@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -56,6 +57,10 @@ public sealed record PlatformAccountResponse(Guid Id, string? DisplayName, Email
 
     /// <summary>Estado de entrega de la invitación de operador pendiente; null sin invitación pendiente (B6).</summary>
     public InvitationDeliveryStatus? InvitationDelivery { get; init; }
+
+    /// <summary>Se dio de baja o su baja ya empezó: a la IA no le llegan su nombre ni su correo, ni queda anotada.</summary>
+    [JsonIgnore]
+    public bool DeletionStarted { get; init; }
 }
 
 public sealed record PlatformAccountStateCount(PlatformAccountState State, int Count);
@@ -76,6 +81,10 @@ public sealed record PlatformAccountDetailResponse(Guid Id, string? DisplayName,
 
     /// <summary>Estado de entrega de la invitación de operador pendiente; null sin invitación pendiente (B6).</summary>
     public InvitationDeliveryStatus? InvitationDelivery { get; init; }
+
+    /// <summary>Se dio de baja o su baja ya empezó: a la IA no le llegan su nombre ni su correo, ni queda anotada.</summary>
+    [JsonIgnore]
+    public bool DeletionStarted { get; init; }
 
     public override string ToString() => nameof(PlatformAccountDetailResponse);
 }
@@ -106,7 +115,7 @@ public sealed record PlatformAccountMembershipResponse(Guid TenantId, string Nam
 public sealed record PlatformAccountRow(Guid Id, string? DisplayName, Email? PrimaryEmail, bool IsOperator,
     PlatformAccountState State, bool HasPersonalSpace, int OrganizationCount, DateTime? LastSignInAtUtc,
     LoginAuditMethod? LastSignInMethod, DateTime? InvitationExpiresAtUtc, string? PrimaryPhone,
-    InvitationDeliveryStatus? InvitationDelivery = null)
+    InvitationDeliveryStatus? InvitationDelivery = null, bool DeletionStarted = false)
 {
     public override string ToString() => nameof(PlatformAccountRow);
 }

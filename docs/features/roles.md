@@ -1,6 +1,6 @@
 # Roles y permisos
 
-**Revisado:** 2026-12-20
+**Revisado:** 2026-12-27
 
 Autorización dentro de una organización: el catálogo de permisos es global y estable; los roles y sus asignaciones son privados de cada organización, con RLS. La usan quienes administran una organización o una empresa, y es el área de referencia para copiar código. Manual: [Roles y permisos](../manual/organizacion/roles.mdx).
 

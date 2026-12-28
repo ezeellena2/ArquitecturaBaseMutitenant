@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -13,6 +14,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Declaración y resolución de alta, baja y asignación a equipos de los asistentes de WhatsApp.</summary>
 internal sealed partial class WhatsAppAgentActionSource
 {
     internal const string CreateKey = "assistants.create@1";
@@ -32,7 +34,8 @@ internal sealed partial class WhatsAppAgentActionSource
             Id = "assistants.create", Version = 1, Kind = AssistantActionKind.Create, Module = WhatsAppFeature.Key,
             AlsoRequires = [AssistantModule],
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage),
-            SaveRoute = CreateRoute, Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.WhatsAppAgentCreate,
+            SaveRoute = CreateRoute, Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization, Screen = "business.whatsapp.assistants",
             Fields = [new() { Name = "name", Type = AssistantActionFieldType.Text, MaxLength = TextLimits.OrganizationName, Required = true }],
         },
         new()
@@ -41,7 +44,8 @@ internal sealed partial class WhatsAppAgentActionSource
             AlsoRequires = [AssistantModule],
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage),
             Target = AgentTarget, SaveRoute = RemoveRoute, Confirmation = AssistantActionConfirmation.RemoveConfirmation,
-            Screen = AssistantActionScreen.WhatsAppAgents,
+            ConfirmIn = AssistantActionConfirmIn.Screen, Exposure = CapabilityExposure.Organization,
+            Screen = "business.whatsapp.assistants",
         },
         new()
         {
@@ -49,7 +53,8 @@ internal sealed partial class WhatsAppAgentActionSource
             AlsoRequires = [AssistantModule],
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage),
             Target = new("GET api/organization/whatsapp/teams/{id}"),
-            SaveRoute = AssignRoute, Confirmation = AssistantActionConfirmation.Dialog, Screen = AssistantActionScreen.WhatsAppTeamAssistant,
+            SaveRoute = AssignRoute, Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Screen,
+            Exposure = CapabilityExposure.Organization, Screen = "business.whatsapp.teams",
             Fields = [new() { Name = AssistantField, Type = AssistantActionFieldType.Choice }],
         },
     ];
