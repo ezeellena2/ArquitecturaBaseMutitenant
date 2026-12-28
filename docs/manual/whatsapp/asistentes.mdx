@@ -85,6 +85,11 @@ Para sacar uno de servicio, en el ⋮ de su fila tocá **Dar de baja** y confirm
   <Accordion title="Varios asistentes en Clientes">
     Si hay más de uno activo, el menú del bot elige el equipo. Si la persona escribe en vez de elegir, el bot le reenvía el menú una vez y después contesta el principal.
   </Accordion>
+  <Accordion title="Llega una foto o un PDF sin formulario disponible">
+    **Disponibilidad.** La primera actualización permite elegir en listas ya recibidas. El envío de listas nuevas queda apagado hasta la segunda actualización. Si se vuelve a la primera, todavía podés elegir una opción vigente.
+
+    Si el Asistente ya atiende el chat y ningún caso resolvió el mensaje, avisa una vez que no pudo asociar el archivo. Con **Ver opciones** la persona puede elegir entre las opciones actuales del número, sin volver a la bienvenida. Si no hay opciones, el mensaje explica cómo pedir ayuda. Solo se pasa el chat a una persona si lo piden o si configuraste una regla de pase.
+  </Accordion>
   <Accordion title="Cuando no sabe qué contestar">
     El chat no queda sin respuesta: se deriva con el **Mensaje fijo al derivar** y pasa a atención de una persona. Lo que preguntaron y no estaba en el conocimiento aparece en [Preguntas sin respuesta](/manual/whatsapp/preguntas-sin-respuesta).
   </Accordion>
@@ -108,6 +113,8 @@ Para sacar uno de servicio, en el ⋮ de su fila tocá **Dar de baja** y confirm
 | «No pudimos conectarnos. Revisá tu conexión.» | En la lista, **Reintentar** repite **Dar de baja** o **Reactivar**. En la ficha, lo que escribiste sigue ahí: tocá otra vez **Guardar cambios**. |
 
 ## Para probar
+
+En la primera actualización, mandá una foto sin formulario disponible y comprobá que no llegue una lista nueva. Con el envío habilitado, repetí en un chat que ya atiende el Asistente, sin casos para documentos, y agregá una pregunta al pie. Con un menú configurado, comprobá que llegue una sola respuesta con **Ver opciones** y que el equipo se mantenga. Quitá la opción antes de tocarla y verificá que no se ejecute. Repetí con un PDF sin pie y sin menú. El mensaje tiene que explicar cómo pedir hablar con una persona, sin botón vacío. Si alguien toma el chat antes del envío, no debe salir la respuesta automática.
 
 En una organización recién creada, con los módulos WhatsApp y Asistente prendidos, abrí **WhatsApp › Asistentes** por primera vez. Sin recargar, arriba tiene que decir **1 asistente** y en la lista tiene que estar el **Principal**.
 

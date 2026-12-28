@@ -11,9 +11,11 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Revalida el turno bajo bloqueo inmediatamente antes de comenzar el envío externo.</summary>
 internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionRepository actions, IWhatsAppChatRepository chats,
     IWhatsAppConversationLinkRepository links, ILinkedChannelCapabilityReadOnlyScope linkedScope,
-    WhatsAppAssistantTurnPolicy policy, WhatsAppAppOnlyFormGuard appOnlyForms, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantDeliveryService> logger)
+    WhatsAppAssistantTurnPolicy policy, WhatsAppAppOnlyFormGuard appOnlyForms, WhatsAppDocumentMenuGuard menus,
+    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantDeliveryService> logger)
     : IWhatsAppAssistantDeliveryService
 {
     public Task<Result<bool>> BeginAsync(Guid outboxMessageId, WhatsAppOutboundMessage message, Guid? sendingChannelId, CancellationToken ct) =>
@@ -27,9 +29,13 @@ internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionR
                 var allowed = isProposal
                     ? await CanSendProposalAsync(action, chat, message, sendingChannelId, token)
                     : await policy.CanRunAsync(token) && await appOnlyForms.CanSendAsync(action, chat, message, token);
+                var details = WhatsAppAssistantActionDetails.Read(action.Details);
+                if (allowed && details?.DocumentMenu is { } menu)
+                    allowed = await menus.CanDeliverAsync(chat, action, menu, sendingChannelId, message, details.Text, token);
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 // Una propuesta siempre tiene los dos plazos sellados. La espera de los bloqueos puede agotarlos.
                 var onTime = message.ReplyExpiresAtUtc > nowUtc && message.DeliveryExpiresAtUtc > nowUtc;
+                if (details?.DocumentMenu is not null && !onTime) return false;
                 if (isProposal && (!allowed || !onTime))
                 {
                     action.TryConsolidate(nowUtc);
