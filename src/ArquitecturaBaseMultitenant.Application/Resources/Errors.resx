@@ -54,6 +54,14 @@
   <data name="Features.Module.InvalidKey" xml:space="preserve"><value>Revisá el módulo.</value></data>
   <data name="Features.Module.InvalidSource" xml:space="preserve"><value>Elegí un origen válido para el módulo.</value></data>
   <data name="Features.Module.ExpiryRequired" xml:space="preserve"><value>Escribí cuándo termina la prueba.</value></data>
+  <data name="Features.Request.NotFound" xml:space="preserve"><value>No encontramos el pedido.</value></data>
+  <data name="Features.Request.NotAllowed" xml:space="preserve"><value>Este módulo ya no se ofrece.</value></data>
+  <data name="Features.Request.AlreadyPending" xml:space="preserve"><value>Ya hay un pedido pendiente para este módulo.</value></data>
+  <data name="Features.Request.AlreadyOn" xml:space="preserve"><value>El módulo ya está activo sin fecha de fin.</value></data>
+  <data name="Features.Request.NotPending" xml:space="preserve"><value>El pedido ya se resolvió o se canceló.</value></data>
+  <data name="Features.Request.ExpiryInPast" xml:space="preserve"><value>Elegí hoy o una fecha posterior.</value></data>
+  <data name="Features.Request.ExpiryShortens" xml:space="preserve"><value>Elegí una fecha que mantenga o extienda el plazo actual.</value></data>
+  <data name="Features.Organization.Unavailable" xml:space="preserve"><value>La organización está suspendida o cerrada.</value></data>
   <data name="Features.Module.NotFound" xml:space="preserve"><value>No encontramos el módulo.</value></data>
   <data name="Features.Module.InvalidScope" xml:space="preserve"><value>El módulo no está disponible para este perfil.</value></data>
   <data name="Tenancy.Member.CannotDisableSelf" xml:space="preserve"><value>No podés darte de baja a vos misma.</value></data>

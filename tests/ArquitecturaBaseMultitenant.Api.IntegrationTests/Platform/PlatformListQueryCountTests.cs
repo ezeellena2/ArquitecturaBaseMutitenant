@@ -27,6 +27,20 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    [ConstantQueryRoute("GET /api/platform/modules/requests/paged")]
+    public async Task Module_requests_without_orders_keep_a_constant_query_count()
+    {
+        const string path = "/api/platform/modules/requests/paged";
+        var recorder = new RequestSqlRecorder();
+        await using var host = recorder.Attach(factory);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var viewer = await AccountJourney.RegisterAsync(host, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, viewer.UserId, ["platform.modules.read"], Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+        await ConstantQueryCount.AssertEmptyAsync(recorder, "GET " + path, client, path, Ct);
+    }
+
+    [Fact]
     [ConstantQueryRoute("GET /api/platform/accounts/paged")]
     [ConstantQueryRoute("GET /api/platform/tenants/paged")]
     public async Task Platform_account_and_organization_lists_make_the_same_queries_for_ten_or_one_hundred_rows()

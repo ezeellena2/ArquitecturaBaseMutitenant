@@ -96,6 +96,8 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             ["PUT /api/users/{memberid:guid}"] = Foreign(w => Business($"/api/users/{w.B("member")}",
                 new { roleIds = Array.Empty<Guid>(), companies = Array.Empty<object>(), version = 1 })),
             ["PUT /api/users/{memberid:guid}/status"] = Foreign(w => Business($"/api/users/{w.B("member")}/status", new { isActive = false, version = 1 })),
+            ["POST /api/organization/modules/{key}/requests"] = Shared("La clave identifica un módulo del catálogo global. La organización sale del acceso."),
+            ["DELETE /api/organization/modules/requests/{id:guid}"] = Foreign(w => Business($"/api/organization/modules/requests/{w.B("domain")}?version=1")),
             ["DELETE /api/users/{memberid:guid}"] = Foreign(w => Business($"/api/users/{w.B("member")}?version=1")),
         };
         foreach (var route in new[]
@@ -106,6 +108,8 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             "POST /api/platform/accounts/{id:guid}/revoke-sessions", "POST /api/platform/accounts/{id:guid}/suspend",
             "GET /api/platform/audit/{id:guid}", "GET /api/platform/legal-documents/{id:guid}",
             "DELETE /api/platform/operators/{id:guid}/invitation", "POST /api/platform/operators/{id:guid}/invitation/resend",
+            "PUT /api/platform/modules/{key}", "POST /api/platform/modules/requests/{id:guid}/approve",
+            "POST /api/platform/modules/requests/{id:guid}/reject",
             "POST /api/platform/recoveries/{id:guid}/approve", "POST /api/platform/recoveries/{id:guid}/reject",
             "GET /api/platform/tenants/{id:guid}", "POST /api/platform/tenants/{id:guid}/approve", "POST /api/platform/tenants/{id:guid}/close",
             "GET /api/platform/tenants/{id:guid}/domains", "GET /api/platform/tenants/{id:guid}/domains/paged",

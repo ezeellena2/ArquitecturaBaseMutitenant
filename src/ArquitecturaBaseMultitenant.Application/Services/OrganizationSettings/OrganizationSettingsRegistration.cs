@@ -12,6 +12,7 @@ internal static class OrganizationSettingsRegistration
         services.AddScoped<IAssistantScreenSource, OrganizationSettingsScreenSource>();
         services.AddScoped<IPendingItemSource, OrganizationDomainPendingItems>();
         services.AddScoped<IOrganizationSettingsService, OrganizationSettingsService>();
+        services.AddScoped<IOrganizationModuleService, OrganizationModuleService>();
         services.AddScoped<IOrganizationDomainService, OrganizationDomainService>();
         services.AddScoped<OrganizationDomainRegistrar>();
         services.AddScoped<OrganizationDomainVerifier>();

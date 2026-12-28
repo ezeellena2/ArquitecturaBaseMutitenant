@@ -34,6 +34,7 @@ internal static class PlatformRegistration
         services.AddScoped<IPlatformAccountService, PlatformAccountService>();
         services.AddScoped<IPlatformAccountStateService, PlatformAccountStateService>();
         services.AddScoped<IPlatformAccountDeletionService, PlatformAccountDeletionService>();
+        services.AddScoped<IPlatformModuleService, PlatformModuleService>();
         services.AddScoped<IPlatformRecoveryService, PlatformRecoveryService>();
         services.AddScoped<IPlatformRecoveryDecisionService, PlatformRecoveryDecisionService>();
         services.AddScoped<PlatformRecoveryNotifier>();

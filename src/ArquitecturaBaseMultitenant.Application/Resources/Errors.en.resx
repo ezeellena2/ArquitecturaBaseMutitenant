@@ -54,6 +54,14 @@
   <data name="Features.Module.InvalidKey" xml:space="preserve"><value>Check the module.</value></data>
   <data name="Features.Module.InvalidSource" xml:space="preserve"><value>Choose a valid module source.</value></data>
   <data name="Features.Module.ExpiryRequired" xml:space="preserve"><value>Enter when the trial ends.</value></data>
+  <data name="Features.Request.NotFound" xml:space="preserve"><value>The module request was not found.</value></data>
+  <data name="Features.Request.NotAllowed" xml:space="preserve"><value>This module is no longer offered.</value></data>
+  <data name="Features.Request.AlreadyPending" xml:space="preserve"><value>There is already a pending request for this module.</value></data>
+  <data name="Features.Request.AlreadyOn" xml:space="preserve"><value>This module is already active without an end date.</value></data>
+  <data name="Features.Request.NotPending" xml:space="preserve"><value>The request has already been resolved or canceled.</value></data>
+  <data name="Features.Request.ExpiryInPast" xml:space="preserve"><value>Choose today or a later date.</value></data>
+  <data name="Features.Request.ExpiryShortens" xml:space="preserve"><value>Choose a date that maintains or extends the current term.</value></data>
+  <data name="Features.Organization.Unavailable" xml:space="preserve"><value>The organization is suspended or closed.</value></data>
   <data name="Features.Module.NotFound" xml:space="preserve"><value>We couldn't find the module.</value></data>
   <data name="Features.Module.InvalidScope" xml:space="preserve"><value>The module is not available for this profile.</value></data>
   <data name="Tenancy.Member.CannotDisableSelf" xml:space="preserve"><value>You can't deactivate yourself.</value></data>

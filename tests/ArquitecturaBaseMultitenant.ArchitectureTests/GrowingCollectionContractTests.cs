@@ -28,6 +28,9 @@ public sealed class GrowingCollectionContractTests
         // Lo que incluye un permiso (260) son códigos de su mismo catálogo cerrado; los países que reciben códigos, del de países.
         "PermissionItem.includes", "PlatformPermissionItem.includes", "PlatformWhatsAppSettingsResponse.allowedCountries",
         "PlatformAccountDetailResponse.loginMethods", "PlatformAccountDetailResponse.organizations", "PlatformAccountDetailResponse.soleOwnerOrganizations",
+        "OrganizationModuleResponse.sources", "OrganizationModuleResponse.can", "PlatformModuleRequestResponse.can",
+        "ModuleRequestFilterCounts.statuses", "ModuleRequestFilterCounts.modules",
+        "PlatformFeatureResponse.rows", "PlatformFeatureResponse.can",
         "PlatformTenantDetailResponse.owners", "PlatformTenantFeaturesResponse.features",
         "PlatformLegalDocumentGroupResponse.versions", "PlatformLegalDocumentResponse.contents",
         "OrganizationAuditEntryResponse.changes", "PlatformAuditEventResponse.changes",
@@ -154,6 +157,7 @@ public sealed class GrowingCollectionContractTests
         "ReferenceDataController.GetCurrencies", "ReferenceDataController.GetCountries", "ReferenceDataController.GetTimeZones",
         "ReferenceDataController.GetCultures", "ReferenceDataController.GetTaxIdTypes", "PermissionsController.List",
         // El catálogo de permisos de un operador (260 y 269): PlatformPermissions.All, cerrado como el de la organización.
+        "OrganizationModulesController.List", "PlatformModulesController.List",
         "PlatformPermissionsController.List",
         // Los dos grupos Terms/Privacy son el catálogo cerrado de tipos de documentos, no una lista de recursos.
         "PlatformLegalDocumentsController.List",
