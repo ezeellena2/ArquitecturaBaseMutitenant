@@ -74,7 +74,7 @@ public sealed class AssistantHelpTests
             foreach (var language in new[] { "es", "en" })
             {
                 var context = new HelpArticleContext(metadata.Accesses[0], language, [metadata.RouteKey],
-                    metadata.PermissionChoices[0], metadata.Module is { } module ? [module] : []);
+                    metadata.PermissionChoices[0], metadata.RequiredModules);
                 var document = Assert.Single(await reader.SearchAsync(new(metadata.TopicKey, null), context, Ct));
                 Assert.Equal(metadata.Titles[language], document.Title);
                 Assert.NotEmpty(document.Text);
@@ -82,8 +82,11 @@ public sealed class AssistantHelpTests
                 Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { AllowedRoutes = [] }, Ct));
                 if (metadata.PermissionChoices[0].Count > 0)
                     Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { Permissions = [] }, Ct));
-                if (metadata.Module is not null)
-                    Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { Modules = [] }, Ct));
+                foreach (var missing in metadata.RequiredModules)
+                {
+                    var partial = context with { Modules = [.. metadata.RequiredModules.Where(key => key != missing)] };
+                    Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), partial, Ct));
+                }
                 var wrongAccess = metadata.Accesses.Contains(Access.Consumer) ? Access.Platform : Access.Consumer;
                 if (!metadata.Accesses.Contains(wrongAccess))
                     Assert.Empty(await reader.SearchAsync(new(metadata.TopicKey, null), context with { Access = wrongAccess }, Ct));
