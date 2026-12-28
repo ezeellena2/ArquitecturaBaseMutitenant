@@ -39,6 +39,8 @@ public sealed class IntegrationToolsEndpointTests(ApiFactory factory)
         var after = await owner.GetFromJsonAsync<JsonElement>($"{Path}?credentialId={id}", Ct);
         Assert.True(after.GetProperty("lastUsedAtUtc").GetDateTime() > DateTime.MinValue);
         var all = await owner.GetFromJsonAsync<JsonElement>(Path, Ct);
+        Assert.Equal(tools.Select(row => row.GetProperty("name").GetString()),
+            all.GetProperty("tools").EnumerateArray().Select(row => row.GetProperty("name").GetString()));
         Assert.All(all.GetProperty("tools").EnumerateArray(), tool =>
             Assert.True(!tool.TryGetProperty("visible", out var flag) || flag.ValueKind == JsonValueKind.Null));
         var detail = await owner.GetFromJsonAsync<JsonElement>($"/api/organization/integrations/{id}", Ct);

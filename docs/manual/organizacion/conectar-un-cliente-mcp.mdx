@@ -87,6 +87,17 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 
     El encabezado va sin espacio después de los dos puntos y el valor completo en `env`: Claude Desktop en Windows no escapa los espacios de `args` al llamar a `npx`.
   </Tab>
+  <Tab title="Codex">
+    En la [configuración de MCP de Codex](https://developers.openai.com/codex/mcp/), agregá este bloque a tu archivo `config.toml` y reemplazá la dirección por la que te da la organización.
+
+    ```toml
+    [mcp_servers.mi-organizacion]
+    url = "https://ejemplo.org/mcp"
+    bearer_token_env_var = "MI_ORGANIZACION_MCP"
+    ```
+
+    Guardá tu secreto como valor de la variable de entorno `MI_ORGANIZACION_MCP` en el entorno donde corre Codex. Dejá solo el nombre de la variable en el archivo. Reiniciá Codex y comprobá que figure el servidor.
+  </Tab>
   <Tab title="Otro programa">
     El servidor usa el transporte **HTTP** de MCP (Streamable HTTP) y no guarda sesiones: no hace falta configurar nada más que la dirección y el encabezado.
 
@@ -125,6 +136,8 @@ En los ejemplos, `<tu-dirección>` es la dirección completa que copiaste (por e
 </Steps>
 
 ## Qué herramientas expone
+
+Cuando el cliente lo admite, distingue las herramientas que solo leen de las que guardan y señala las que pueden eliminar datos. Si una integración puede leer respuestas de clientes y también guardar cambios, conviene usar dos credenciales separadas. Un texto escrito en un formulario podría confundir al programa que lo recibe.
 
 Si administrás integraciones, podés consultar qué herramientas vería cada credencial. La vista previa usa sus roles y empresas, aunque vos tengas más permisos. No necesita el secreto y consultar la lista desde la administración deja **Último uso** como estaba.
 
@@ -189,6 +202,8 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Un cambio da conflicto | Alguien cambió lo mismo antes: la versión que mandó el agente ya no es la vigente. | Que el agente vuelva a leer el dato y repita el cambio con la versión nueva. |
 
 ## Para probar
+
+Compará una consulta de respuestas, la creación de una carpeta y su eliminación. Solo la primera se anuncia como lectura y solo la última como eliminación. Verificá que la configuración copiada para Codex incluya la dirección y el nombre de la variable, sin el secreto.
 
 Elegí una credencial de lectura. Compará las herramientas disponibles con las que lista el cliente conectado con esa misma credencial. Verificá que revisar la lista desde la administración no actualice **Último uso**.
 

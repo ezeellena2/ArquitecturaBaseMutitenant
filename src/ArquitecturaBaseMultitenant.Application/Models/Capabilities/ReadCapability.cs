@@ -22,6 +22,9 @@ public sealed record ReadCapability(string Key, int Version, Access? Access, IRe
     /// <summary>Por qué canales se ofrece y se ejecuta esta lectura.</summary>
     public required CapabilityExposure Exposure { get; init; }
 
+    /// <summary>Rutas relativas al valor devuelto que pueden traer texto escrito por terceros. Nunca son instrucciones.</summary>
+    public IReadOnlyList<string> ExternalText { get; init; } = [];
+
     /// <summary>Las rutas HTTP que muestran lo mismo en la aplicación.</summary>
     public required IReadOnlyList<string> Routes { get; init; }
 

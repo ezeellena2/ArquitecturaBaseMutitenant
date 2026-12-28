@@ -250132,7 +250132,8 @@
           "title",
           "description",
           "saves",
-          "example"
+          "example",
+          "readsThirdPartyText"
         ],
         "type": "object",
         "properties": {
@@ -250162,6 +250163,9 @@
               "null",
               "boolean"
             ]
+          },
+          "readsThirdPartyText": {
+            "type": "boolean"
           }
         }
       },

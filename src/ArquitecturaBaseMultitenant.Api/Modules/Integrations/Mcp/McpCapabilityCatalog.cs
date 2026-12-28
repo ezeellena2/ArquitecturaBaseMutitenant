@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
@@ -44,13 +46,14 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
             : (await ProjectAsync(discovery, null, cancellationToken)).Select(entry => entry.Tool.Name).ToHashSet(StringComparer.Ordinal);
         var result = new List<IntegrationToolResponse>();
         var culture = CultureInfo.CurrentUICulture;
-        void Add(string name, string title, string description, bool saves, string? permission, string example) =>
-            result.Add(new(name, title, description, saves, permission, example, selected ? visible.Contains(name) : null));
+        void Add(string name, string title, string description, bool saves, string? permission, string example,
+            bool external = false) =>
+            result.Add(new(name, title, description, saves, permission, example, selected ? visible.Contains(name) : null, external));
 
         foreach (var (source, read) in PublishedReads)
             Add(Name(read.Key, read.Version), CapabilityTexts.ReadSubject(source, read, culture),
                 CapabilityTexts.ReadDescription(source, read, culture), false, Required(read.Permissions, read.AnyOfPermissions),
-                CapabilityTexts.ReadExample(source, read, culture));
+                CapabilityTexts.ReadExample(source, read, culture), read.ExternalText.Count > 0);
         foreach (var report in PublishedReports)
             Add(Name(report.Key, report.Version), ReportTexts.Name(report, culture), ReportDescription(report), false,
                 Required(report.Permissions), ReportTexts.Example(report, culture) ?? ReportTexts.Name(report, culture));
@@ -115,7 +118,11 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 list.Add(new McpCapability(new Tool
                 {
                     Name = name,
-                    Description = CapabilityTexts.ReadDescription(source, read, culture),
+                    Annotations = new ToolAnnotations { ReadOnlyHint = true, DestructiveHint = false },
+                    Description = read.ExternalText.Count == 0 ? CapabilityTexts.ReadDescription(source, read, culture)
+                        : $"{CapabilityTexts.ReadDescription(source, read, culture)} {McpTexts.Get("ExternalText")}",
+                    Meta = read.ExternalText.Count == 0 ? null
+                        : new JsonObject { ["externalText"] = JsonSerializer.SerializeToNode(read.ExternalText) },
                     InputSchema = CapabilitySchema.ForRead(read, source.Texts, culture),
                 }, needsCompany ? liveCompanyInvoker : liveInvoker, Read: read));
         }
@@ -135,6 +142,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 {
                     Name = name,
                     Description = ReportDescription(report),
+                    Annotations = new ToolAnnotations { ReadOnlyHint = true, DestructiveHint = false },
                     InputSchema = McpSchemas.Report(report),
                 }, needsCompany ? liveCompanyInvoker : liveInvoker, Report: report));
         }
@@ -152,6 +160,11 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
             {
                 Name = name,
                 Description = source.Texts.GetString(ActionTexts.DescriptionKey(action), CultureInfo.CurrentUICulture),
+                Annotations = new ToolAnnotations
+                {
+                    ReadOnlyHint = false,
+                    DestructiveHint = action.Kind == AssistantActionKind.Remove || action.SaveRoute.StartsWith("DELETE ", StringComparison.Ordinal),
+                },
                 InputSchema = McpActionSchema.Of(action, source.Texts),
             }, Action: new McpAction(source, action)));
         }

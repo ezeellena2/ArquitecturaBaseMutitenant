@@ -253,6 +253,35 @@ public sealed class McpFormFolderTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Tool_annotations_distinguish_reads_removals_and_fields_with_external_text()
+    {
+        var (owner, _, _) = await BusinessAsync("Avisos de herramientas");
+        using var client = owner;
+        using var mcp = McpTestData.Client(factory);
+        var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Forms.Manage, Permissions.Forms.RecordsRead);
+        var tools = (await McpTestData.RpcAsync(mcp, token, "tools/list", new { })).GetProperty("result")
+            .GetProperty("tools").EnumerateArray().ToDictionary(tool => tool.GetProperty("name").GetString()!, StringComparer.Ordinal);
+        var read = tools["org_form_record_v1"];
+        Assert.True(read.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        Assert.False(read.GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
+        Assert.Contains(read.GetProperty("_meta").GetProperty("externalText").EnumerateArray(), path => path.GetString() == "values");
+        Assert.True(tools["formfolders_remove_v1"].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
+        Assert.False(tools["formfolders_create_v1"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        Assert.False(tools["submit_feedback_v1"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        Assert.True(tools["org_help_v1"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        using var response = await client.GetAsync($"/api/organization/integrations/tools?credentialId={id}", TestContext.Current.CancellationToken);
+        var preview = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var rows = preview.GetProperty("tools").EnumerateArray().Where(row => row.GetProperty("visible").GetBoolean());
+        foreach (var row in rows)
+        {
+            var advertised = tools[row.GetProperty("name").GetString()!];
+            Assert.Equal(!row.GetProperty("saves").GetBoolean(), advertised.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+            Assert.Equal(row.GetProperty("readsThirdPartyText").GetBoolean(), advertised.TryGetProperty("_meta", out var meta)
+                && meta.TryGetProperty("externalText", out _));
+        }
+    }
+
+    [Fact]
     public async Task Help_discovery_search_and_direct_reads_enforce_the_same_actor_and_modules()
     {
         var (owner, organization, _) = await BusinessAsync("Alcance de ayuda por MCP");

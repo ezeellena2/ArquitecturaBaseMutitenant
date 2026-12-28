@@ -54,9 +54,11 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
             new("submittedFromUtc", "utc"), new("submittedToUtc", "utc"), RecordFilters,
             new("sort", "string", Values: [.. SearchFormRecordsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field })]),
             new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")],
-            ["POST api/organization/forms/{id}/records/search"], "business.forms.records"),
+            ["POST api/organization/forms/{id}/records/search"], "business.forms.records")
+            with { ExternalText = ["items[].values", "items[].respondent"] },
         Define(Get, [FormId, new("recordId", "uuid", true)],
-            ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail"),
+            ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail")
+            with { ExternalText = ["values", "respondent"] },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)

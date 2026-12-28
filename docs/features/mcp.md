@@ -36,6 +36,8 @@ flowchart TD
 
 ## Rutas
 
+En `tools/list`, `annotations.readOnlyHint` distingue las consultas de las escrituras y `destructiveHint` señala las eliminaciones. Son indicaciones para el cliente y no dan permisos. Las lecturas con `ExternalText` publican en `_meta.externalText` las rutas relativas a `value` que pueden incluir texto de terceros. La vista previa usa esa declaración para `readsThirdPartyText`.
+
 | Método y ruta | Permiso | Qué hace |
 |---|---|---|
 | `GET /api/organization/integrations` | `integrations.manage` | Lista paginada, con filtro por estado. |

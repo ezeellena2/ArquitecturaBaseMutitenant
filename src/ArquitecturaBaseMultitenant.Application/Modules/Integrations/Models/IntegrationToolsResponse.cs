@@ -4,4 +4,4 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 public sealed record IntegrationToolsResponse(string Address, DateTime? LastUsedAtUtc, IReadOnlyList<IntegrationToolResponse> Tools);
 
 public sealed record IntegrationToolResponse(string Name, string Title, string Description, bool Saves, string? Permission,
-    string Example, bool? Visible);
+    string Example, bool? Visible, bool ReadsThirdPartyText);

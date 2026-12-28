@@ -33,6 +33,7 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
     {
         Name = Name,
         Description = McpTexts.Get("Help"),
+        Annotations = new ToolAnnotations { ReadOnlyHint = true, DestructiveHint = false },
         InputSchema = JsonSerializer.SerializeToElement(McpSchemas.Object(new JsonObject
         {
             ["topicKey"] = McpSchemas.Text(80),
