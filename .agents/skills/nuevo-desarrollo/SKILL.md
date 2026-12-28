@@ -9,6 +9,8 @@ Tomá como raíz el back donde vive esta skill. Si arrancaste en el front, está
 
 ## 1. Elegí el alcance antes de editar
 
+[Consultá la documentación de la tarea](../../../docs/rules/documentacion.md#entregables-de-un-desarrollo) antes de proponer una pantalla o escribir código.
+
 - **Ticket KAN individual.** Empezá por [ticket](../ticket/SKILL.md) y su `preparar` antes de tomarlo o editar. Respetá su reserva, verificación y entrega sin commit directo. Usá la guía de desarrollo para el diseño dentro de ese alcance.
 - **Análisis, traspaso o planificación.** Si pidieron solo eso, entregá la comparación o el plan solicitado con los controles previstos. Dejá el código, las migraciones y la ejecución de la etapa para cuando se pidan. Para el plan ejecutable usá [plan-etapa](../plan-etapa/SKILL.md).
 - **Implementación.** Para una etapa seguí [la conducción de etapas](../../../docs/guides/conducir-una-etapa.md). Para una tarea acotada, aplicá los pasos pertinentes sin crear una etapa ni abrir otras sesiones.

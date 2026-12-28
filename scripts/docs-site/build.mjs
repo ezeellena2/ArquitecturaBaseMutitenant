@@ -32,7 +32,7 @@ const lookOf = new Map([
 // para quien usa el producto. Va en MDX tal cual (pasos, recuadros, tarjetas), sin escapar.
 const manualDir = 'manual';
 // Las fichas conservan su URL y su contenido técnico. El enlace lleva a la tarea correspondiente.
-const manualForFeature = {
+export const manualForFeature = {
   modulos: 'plataforma/modulos',
   'auditoria-tecnica': 'pruebas/auditoria-tecnica',
   identidad: 'identidad/index', personal: 'identidad/persona-o-empresa',
@@ -41,6 +41,7 @@ const manualForFeature = {
   formularios: 'formularios/index', whatsapp: 'whatsapp/index', asistente: 'asistente/index',
   reportes: 'asistente/reportes', mcp: 'organizacion/integraciones',
   // Las subpáginas que tienen una tarea propia en el manual; las demás heredan el de su ficha.
+  'plataforma-trabajos': 'plataforma/trabajos',
   'plataforma-operadores': 'plataforma/operadores', 'plataforma-segundo-factor': 'plataforma/entrar',
   'plataforma-organizaciones': 'plataforma/organizaciones', 'plataforma-cuentas': 'plataforma/cuentas',
   'plataforma-recuperaciones': 'plataforma/recuperaciones', 'plataforma-legales-y-auditoria': 'plataforma/documentos-legales',

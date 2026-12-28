@@ -5,7 +5,7 @@ Plantilla multitenant **B2B + B2C** de `../ArquitecturaBase` para cualquier nego
 
 Rigen este índice y las [fichas de reglas](docs/rules/README.md). Consultá [capas, patrones y carpetas](docs/architecture/backend.md), [organizaciones, empresas y aislamiento](docs/architecture/multitenancy.md), [decisiones](docs/decisions/README.md) y [plan](docs/plans/plan-de-desarrollo.md).
 
-**Documentación.** `docs/` se cambia como el código: [en tu copia y por PR](#forma-de-trabajo). Para planes y especificaciones, empezá por el [índice por área](docs/plans/README.md). Las pruebas y las salidas van a `.local/`.
+**Documentación.** En cada desarrollo, [consultá primero la guía existente y contrastala con Mintlify](docs/rules/documentacion.md#entregables-de-un-desarrollo) antes de planificar o editar. `docs/` se cambia como el código: [en tu copia y por PR](#forma-de-trabajo). Para planes y especificaciones, empezá por el [índice por área](docs/plans/README.md). Las pruebas y las salidas van a `.local/`.
 
 Antes de cambiar la conducta o los límites de un área, leé su ficha en `docs/features/`, como [Identidad e ingreso](docs/features/identidad.md). Para copiar código, usá como referencia [Roles y permisos](docs/features/roles.md).
 
