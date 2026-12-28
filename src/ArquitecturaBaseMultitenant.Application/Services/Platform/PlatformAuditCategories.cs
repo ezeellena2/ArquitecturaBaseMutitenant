@@ -36,7 +36,8 @@ internal static class PlatformAuditCategories
         SecurityEventType.PlatformOperatorGranted or SecurityEventType.PlatformOperatorInvited
             or SecurityEventType.PlatformOperatorInvitationResent or SecurityEventType.PlatformOperatorInvitationRevoked
             or SecurityEventType.PlatformOperatorPermissionsChanged or SecurityEventType.PlatformOperatorRemoved => Operators,
-        SecurityEventType.PlatformSettingsChanged or SecurityEventType.LegalDocumentPublished => Settings,
+        SecurityEventType.PlatformSettingsChanged or SecurityEventType.LegalDocumentPublished
+            or SecurityEventType.ModuleOfferChanged => Settings,
         _ => Other,
     };
 

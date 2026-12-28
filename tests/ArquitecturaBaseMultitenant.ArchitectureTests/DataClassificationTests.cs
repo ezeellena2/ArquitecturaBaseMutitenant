@@ -57,6 +57,7 @@ public sealed class DataClassificationTests
         typeof(ReservedTenantSlug).FullName!, // Reservas globales que impiden colisiones de dominios entre organizaciones.
         typeof(TenantDomain).FullName!, // Verificación de dominios global, administrada desde cada organización.
         typeof(PlatformSettings).FullName!,
+        typeof(ModuleOffer).FullName!, // Decisión global de Plataforma para todo el catálogo.
         typeof(TenantFeature).FullName!, // Habilitaciones administradas globalmente por Plataforma.
         typeof(PlatformPermissionAssignment).FullName!, // Autorización global de operadores, independiente de una organización.
         typeof(AccountRecoveryRequest).FullName!, // «Recuperar mi cuenta»: pedido público global, anterior a cualquier sesión u organización.

@@ -120,6 +120,7 @@
   <data name="SecurityEvent.OrganizationCreated" xml:space="preserve"><value>Creó la organización</value></data>
   <data name="SecurityEvent.OrganizationProvisioningRetried" xml:space="preserve"><value>Reintentó el alta de la organización</value></data>
   <data name="SecurityEvent.PlatformTenantEntered" xml:space="preserve"><value>Entró a los datos de la organización</value></data>
+  <data name="SecurityEvent.ModuleOfferChanged" xml:space="preserve"><value>Cambió la oferta de un módulo</value></data>
   <data name="SecurityEvent.TenantFeaturesChanged" xml:space="preserve"><value>Cambió los módulos de la organización</value></data>
   <data name="SecurityEvent.PublicPageUnpublished" xml:space="preserve"><value>Despublicó la página pública</value></data>
   <data name="SecurityEvent.PublicPagePublicationAllowed" xml:space="preserve"><value>Permitió publicar la página pública</value></data>

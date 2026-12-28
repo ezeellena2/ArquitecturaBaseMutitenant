@@ -136,6 +136,10 @@ public sealed class SecurityEvent : Entity, IGrowsWithoutBound
         return ev;
     }
 
+    /// <summary>Un operador cambió la oferta global. El detalle identifica la clave y la decisión.</summary>
+    public static SecurityEvent ForModuleOffer(Guid operatorId, string reason, DateTime occurredAtUtc) =>
+        ForPlatformAction(SecurityEventType.ModuleOfferChanged, AuditActorKind.PlatformOperator, operatorId, reason, occurredAtUtc);
+
     /// <summary>Un operador publicó una versión nueva de un documento legal; no tiene destino.</summary>
     public static SecurityEvent ForLegalPublication(Guid operatorId, string reason, DateTime occurredAtUtc) =>
         ForPlatformAction(SecurityEventType.LegalDocumentPublished, AuditActorKind.PlatformOperator, operatorId,

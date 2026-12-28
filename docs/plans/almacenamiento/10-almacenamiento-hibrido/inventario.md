@@ -49,6 +49,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 | `platform.Tenants` | central | Registro de organizaciones y espacios personales. Cada operativa necesita solo su **ancla** | `empresa` · quién la registró |
 | `platform.TenantCounters`, `platform.PendingTenantOwners` | central | Resúmenes que mantienen los triggers de miembros, empresas e invitaciones | `empresa` · contacto del Dueño invitado |
 | `platform.ReservedTenantSlugs`, `platform.TenantDomains` | central | Dirección pública y dominio, únicos en todo el sistema | — |
+| `platform.ModuleOffers` | central | Oferta global de Plataforma por módulo, con motivo y autoría | — |
 | `platform.TenantFeatures` | central | Derecho a usar cada módulo: lo decide Plataforma | — |
 | `tenant.Members` | central | El miembro mantiene los índices de ingreso y emite el [período de membresía](../../../rules/multitenancy.md#período-de-membresía). La operativa copia `PeriodId` sin clave foránea | `empresa` · vínculo con la cuenta y período vigente |
 | `tenant.Companies`, `tenant.CompanyMemberships`, `tenant.Roles`, `tenant.RoleAssignments` | central | Los accesos: actualizan los índices de ingreso en el mismo guardado (ADR 0081) | `empresa` · vínculo con la cuenta y permisos |

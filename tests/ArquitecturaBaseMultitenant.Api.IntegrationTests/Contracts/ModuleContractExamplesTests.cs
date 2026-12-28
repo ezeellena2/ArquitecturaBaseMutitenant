@@ -48,7 +48,11 @@ public sealed class ModuleContractExamplesTests(ApiFactory factory)
         await PlatformOperators.GrantAsync(host.Services, op.UserId,
             [PlatformPermissions.Modules.Manage, PlatformPermissions.Tenants.Manage], Ct);
         await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
-        await RecordAsync("P01", Platform, manager.GetAsync(Platform, Ct));
+        var catalog = await RecordAsync("P01", Platform, manager.GetAsync(Platform, Ct));
+        var offer = Assert.Single(catalog.EnumerateArray());
+        Assert.False(offer.GetProperty("offered").GetBoolean());
+        Assert.Equal(0u, offer.GetProperty("version").GetUInt32());
+        Assert.Equal(0, offer.GetProperty("organizationsOn").GetInt32());
         await RecordAsync("P03-missing", Platform + "/{key}", manager.PutAsJsonAsync(Platform + "/unknown",
             new { offered = true, version = 0, reason = "Oferta de ejemplo" }, Ct), HttpStatusCode.NotFound);
         await RecordAsync("P05", Requests + "/paged", manager.GetAsync(Requests + "/paged", Ct));
@@ -68,6 +72,13 @@ public sealed class ModuleContractExamplesTests(ApiFactory factory)
         Assert.Equal("Widgets de prueba", row.GetProperty("name").GetString());
         await RecordAsync("P20", features + "/{featureKey}", manager.PutAsJsonAsync($"{path}/{TestAreaCapabilitySource.ModuleKey}",
             new { enabled = true, source = "Manual", version = row.GetProperty("version").GetUInt32(), reason = "Alta de ejemplo" }, Ct));
+        var updated = await RecordAsync("P03", Platform + "/{key}", manager.PutAsJsonAsync(
+            $"{Platform}/{TestAreaCapabilitySource.ModuleKey}", new { offered = true, version = 0, reason = "Oferta de ejemplo" }, Ct));
+        var offered = Assert.Single((await RecordAsync("P01-offered", Platform, manager.GetAsync(Platform, Ct))).EnumerateArray());
+        Assert.True(offered.GetProperty("offered").GetBoolean());
+        Assert.Equal(1, offered.GetProperty("organizationsOn").GetInt32());
+        Assert.Equal(updated.GetProperty("version").GetUInt32(), offered.GetProperty("version").GetUInt32());
+        Assert.Equal(op.UserId, offered.GetProperty("lastChange").GetProperty("by").GetProperty("id").GetGuid());
         examples.Publish();
     }
 

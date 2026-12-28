@@ -261543,6 +261543,7 @@
             "format": "uint32"
           },
           "reason": {
+            "maxLength": 500,
             "type": [
               "null",
               "string"

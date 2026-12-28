@@ -68,7 +68,18 @@
       "method": "GET",
       "path": "/api/platform/modules",
       "status": 200,
-      "body": []
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "offered": false,
+          "organizationsOn": 0,
+          "pendingRequests": 0,
+          "version": 1,
+          "lastChange": null
+        }
+      ]
     },
     {
       "name": "P03-missing",
@@ -186,6 +197,40 @@
       "body": {
         "version": 2
       }
+    },
+    {
+      "name": "P03",
+      "method": "PUT",
+      "path": "/api/platform/modules/{key}",
+      "status": 200,
+      "body": {
+        "version": 3
+      }
+    },
+    {
+      "name": "P01-offered",
+      "method": "GET",
+      "path": "/api/platform/modules",
+      "status": 200,
+      "body": [
+        {
+          "key": "testwidgets",
+          "name": "Widgets de prueba",
+          "description": "Consultá los widgets de tu organización.",
+          "offered": true,
+          "organizationsOn": 1,
+          "pendingRequests": 0,
+          "version": 3,
+          "lastChange": {
+            "atUtc": "2026-11-27T12:00:00Z",
+            "by": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": null
+            },
+            "reason": "Oferta de ejemplo"
+          }
+        }
+      ]
     }
   ]
 }

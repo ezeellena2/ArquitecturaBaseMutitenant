@@ -86,7 +86,7 @@ public sealed class TenantFeaturesBySourceMigrationTests
     public async Task Activation_dates_start_unknown_and_block_downgrade_only_when_recorded()
     {
         const string beforeDates = "20261228121055_PlatformOperatorModulePermissions";
-        const string withDates = "20261228132857_ModuleOffersAndRequests";
+        const string withDates = "20261228140109_ModuleOffersAndRequests";
         var ct = TestContext.Current.CancellationToken;
         await using var isolated = new ApiFactory { ManualDispatch = true };
         await isolated.InitializeAsync();

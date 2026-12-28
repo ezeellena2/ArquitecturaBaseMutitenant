@@ -44,4 +44,5 @@ public enum SecurityEventType
     IntegrationCredentialCreatedByOperator,
     IntegrationCredentialRotatedByOperator,
     IntegrationCredentialRevokedByOperator,
+    ModuleOfferChanged,
 }

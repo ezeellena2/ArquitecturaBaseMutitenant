@@ -27,6 +27,7 @@ public static class UniqueKeys
     public const string TenantDomain = "IX_TenantDomains_Domain";
 
     /// <summary>Un módulo tiene una sola fila por organización y origen (ADR 0069).</summary>
+    public const string ModuleOffer = "IX_ModuleOffers_FeatureKey";
     public const string TenantFeature = "IX_TenantFeatures_TenantId_FeatureKey_Source";
 
     /// <summary>La identificación fiscal de una empresa es única dentro de su organización.</summary>

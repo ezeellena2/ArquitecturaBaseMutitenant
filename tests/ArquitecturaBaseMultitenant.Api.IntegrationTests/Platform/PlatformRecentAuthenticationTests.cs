@@ -112,6 +112,20 @@ public sealed class PlatformRecentAuthenticationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Module_offers_require_recent_proof_only_for_the_change()
+    {
+        var (manager, userId) = await OperatorAsync([PlatformPermissions.Modules.Manage]);
+        await ExpireProofAsync(userId);
+        const string path = "/api/platform/modules";
+        using var catalog = await manager.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.OK, catalog.StatusCode);
+        using var denied = await manager.PutAsJsonAsync(path + "/unknown",
+            new { offered = true, version = 0, reason = "Oferta inicial" }, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(PlatformReauthenticationErrors.RequiredCode, (await JsonAsync(denied)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Missing_permissions_answer_first_and_reads_never_ask_for_the_proof()
     {
         var (reader, readerId) = await OperatorAsync([PlatformPermissions.Accounts.Read, PlatformPermissions.Tenants.Read]);

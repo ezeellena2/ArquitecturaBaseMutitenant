@@ -31,6 +31,10 @@ internal sealed class PlatformAuditWriter(ICurrentUser currentUser, ISecurityEve
             ? id
             : throw new InvalidOperationException("An authenticated platform operator is required.");
 
+    internal void RecordModuleOffer(string reason, SecurityEventChanges changes) =>
+        events.Add(SecurityEvent.ForModuleOffer(CurrentOperatorId(), reason, clock.GetUtcNow().UtcDateTime)
+            .WithEvidence(changes, requestInfo.IpAddress));
+
     internal void RecordLegalPublication(string reason, SecurityEventChanges changes) =>
         events.Add(SecurityEvent.ForLegalPublication(CurrentOperatorId(), reason, clock.GetUtcNow().UtcDateTime)
             .WithEvidence(changes, requestInfo.IpAddress));
