@@ -1,11 +1,12 @@
 # Guarda de main
 
-Los cambios entran a main [por PR](../../AGENTS.md#forma-de-trabajo). Estas cuatro piezas mantienen el main de la PC igual al de
+Los cambios entran a main [por PR](../../AGENTS.md#forma-de-trabajo). Estas cinco piezas mantienen el main de la PC igual al de
 GitHub y avisan si queda en rojo:
 
 | Pieza | Qué hace |
 |---|---|
 | `pre-commit` | Comprueba las [reglas del cambio](../arneses/README.md#reglas-del-cambio) sobre el índice. Ejecuta las pruebas de comportamiento asociadas a las fuentes preparadas y comprueba el formato de los `.cs` que entran (`dotnet format whitespace --folder` sobre una copia de esos archivos y sus `.editorconfig` del índice). |
+| `commit-msg` | Comprueba el manual y la justificación de QA del commit con `impacto.mjs`. En una copia usá el [control por rango](../arneses/README.md#flujo-de-un-ticket). |
 | `post-commit` | Solo actúa si alguien commitea en main, que no corresponde: corre `sincronizar-main.sh` y ese commit **se sube a GitHub sin PR**. |
 | `sincronizar-main.sh` | Deja main local igual a GitHub sin tocar el trabajo sin commitear: adelanta main si GitHub tiene commits nuevos, mezcla si los dos tienen commits propios y no hay conflictos ni archivos traídos con cambios sin commitear, y sube lo que falta. Si no puede, no toca nada y lo anota. |
 | `aviso-main` (en `ci.yml`) | Si el CI de un push a main falla, abre el issue «main en rojo» en GitHub (o le suma la corrida). También si falla la pasada completa de la noche. Lo cierra el verde que vuelve a probar lo que falló. |
