@@ -20,6 +20,9 @@ public sealed partial class IdentityStorageAccessTests
         Infrastructure + "Identity.UserLookup",
         Infrastructure + "Identity.UserDisplayNameReader", // Batch names for an authorized page; omits accounts whose deletion began.
         Infrastructure + "Identity.UserStatusReader",
+        // La entrada de exportación verifica cuenta y espacio. Solo la fuente del núcleo lee los contactos y los ingresos.
+        Infrastructure + "Identity.PersonalDataExportSource",
+        Infrastructure + "Identity.AccountDataExportSource",
         // E11: si un teléfono es un método Phone verificado de un miembro activo de la organización actual (Internos).
         Infrastructure + "Identity.ActiveMemberPhoneReader",
         // E14 (B8): solo el código de idioma de la cuenta activa que recibe un formulario, por id o teléfono verificado (T6 y T10).

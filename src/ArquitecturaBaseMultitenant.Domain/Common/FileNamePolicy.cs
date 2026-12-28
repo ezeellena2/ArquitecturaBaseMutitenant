@@ -3,6 +3,7 @@ using System.Text;
 
 namespace ArquitecturaBaseMultitenant.Domain.Common;
 
+/// <summary>Ajusta el nombre y la extensión de la descarga al tipo de archivo verificado.</summary>
 public static class FileNamePolicy
 {
     public static string ForDownload(string? fileName, string verifiedMediaType, string fallbackName)
@@ -36,6 +37,7 @@ public static class FileNamePolicy
         FileMediaTypes.ExcelOpenXml => "xlsx",
         FileMediaTypes.PowerPointOpenXml => "pptx",
         FileMediaTypes.PlainText => "txt",
+        FileMediaTypes.Json => "json",
         FileMediaTypes.AudioAac => "aac",
         FileMediaTypes.AudioAmr => "amr",
         FileMediaTypes.AudioMpeg => "mp3",

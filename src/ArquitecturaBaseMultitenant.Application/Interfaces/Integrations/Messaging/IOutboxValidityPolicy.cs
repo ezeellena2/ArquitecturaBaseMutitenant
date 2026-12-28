@@ -118,14 +118,20 @@ public interface IOutboxValidityPolicy
             throw new ArgumentException("CreatedAtUtc must be in UTC.", nameof(createdAtUtc));
         }
 
-        if (notice is AccountNotice.OperatorInvited operatorInvited)
+        var ownDeadline = notice switch
         {
-            if (operatorInvited.ExpiresAtUtc.Kind != DateTimeKind.Utc)
+            AccountNotice.OperatorInvited invited => invited.ExpiresAtUtc,
+            AccountNotice.DataExportReady ready => ready.ExpiresAtUtc,
+            _ => (DateTime?)null,
+        };
+        if (ownDeadline is { } expiresAtUtc)
+        {
+            if (expiresAtUtc.Kind != DateTimeKind.Utc)
             {
                 throw new ArgumentException("ExpiresAtUtc must be in UTC.", nameof(notice));
             }
 
-            return operatorInvited.ExpiresAtUtc;
+            return expiresAtUtc;
         }
 
         var category = notice is AccountNotice.DeletionRequested or AccountNotice.AccountDeleted

@@ -114,7 +114,7 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
     }
 
     private IEnumerable<HelpArticleMetadata> Visible(HelpArticleContext context) => help.Catalog
-        .Where(article => article.IsVisibleTo(context.Access, context.Permissions, context.Modules))
+        .Where(article => article.IsVisibleTo(context.Access, context.Permissions, context.Modules, context.Channel))
         .OrderBy(article => article.TopicKey, StringComparer.Ordinal);
 
     // Los permisos y los módulos pudieron cambiar mientras se leía el texto: antes de entregarlo se miran de nuevo.
@@ -141,12 +141,15 @@ internal sealed class McpHelpTool(IHelpArticleReader help, ICurrentUser currentU
             if (await features.IsEnabledAsync(module, ct)) modules.Add(module);
 
         var routes = help.Catalog
-            .Where(article => article.IsVisibleTo(Access.Business, business.Assigned, modules))
+            .Where(article => article.IsVisibleTo(Access.Business, business.Assigned, modules, CapabilityChannel.Mcp))
             .Select(article => article.RouteKey)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        return new HelpArticleContext(Access.Business, ResolveLanguage(language), routes, business.Assigned, modules);
+        return new HelpArticleContext(Access.Business, ResolveLanguage(language), routes, business.Assigned, modules)
+        {
+            Channel = CapabilityChannel.Mcp,
+        };
     }
 
     private static string ResolveLanguage(string? requested)

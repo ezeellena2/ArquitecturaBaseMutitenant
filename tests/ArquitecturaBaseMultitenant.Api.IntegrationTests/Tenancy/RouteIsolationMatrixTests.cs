@@ -75,6 +75,9 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
                 w => Business($"/api/companies/{w.B("company")}/invitations/{w.B("invitation")}"),
                 w => Business($"/api/companies/{w.A("company")}/invitations/{w.B("invitation")}")),
             ["GET /api/directory/{slug}/logo"] = Foreign(w => new Probe(Caller.Anonymous, $"/api/directory/{w.BText("slug")}/logo")),
+            ["GET /api/me/data-export/{id:guid}/download"] = Foreign(
+                w => Consumer($"/api/me/data-export/{w.B("data-export")}/download"),
+                w => Business($"/api/me/data-export/{w.B("data-export")}/download")),
             ["POST /api/me/login-methods/{methodid:guid}/code"] = Foreign(w => Consumer($"/api/me/login-methods/{w.B("login-method")}/code")),
             ["POST /api/me/login-methods/{methodid:guid}/verify"] = Foreign(w => Consumer($"/api/me/login-methods/{w.B("login-method")}/verify", new { code = "123456" })),
             ["PUT /api/me/login-methods/{methodid:guid}/primary"] = Foreign(w => Consumer($"/api/me/login-methods/{w.B("login-method")}/primary")),
@@ -372,6 +375,8 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         world.Foreign["module-request"] = await RejectedRequestAsync(world);
         world.Foreign["domain"] = await CreatedIdAsync(foreign, "/api/organization/settings/domains",
             new { domain = world.OrganizationMark + ".example.test" }, "id");
+        world.Foreign["data-export"] = await CreatedIdAsync(world.ForeignClients[Caller.Consumer],
+            "/api/me/data-export", new { confirmedEmail = ownerB.Account.Email.Value }, "id");
         world.Foreign["login-method"] = await CreatedIdAsync(world.ForeignClients[Caller.Consumer], "/api/me/login-methods",
             new { email = world.PersonMark + "@example.test" }, "methodId");
         return world;

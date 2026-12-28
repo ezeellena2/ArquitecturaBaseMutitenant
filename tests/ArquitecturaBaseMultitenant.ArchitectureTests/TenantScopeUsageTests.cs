@@ -62,6 +62,8 @@ public sealed partial class TenantScopeUsageTests
         {
             // La cola y la retención consultan el directorio global. La baja usa la clase leída al reclamar su trabajo.
             TenantJobRunner, AccountDeletionProcessingService,
+            // La exportación resuelve el espacio Personal activo de la cuenta desde el índice global.
+            "ArquitecturaBaseMultitenant.Infrastructure.Identity.PersonalDataExportSource",
         };
         ContributeClassifiedTenantScopeCallers(declared);
         return declared;

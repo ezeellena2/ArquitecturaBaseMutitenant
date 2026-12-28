@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Identity;
@@ -44,8 +45,11 @@ internal sealed class AccountLoginMethodsService(ICurrentUser currentUser, ILogi
                         : PersonalDataMask.LoginMethod(backup.Type, backup.Value, backup.ContactEmail?.Value)));
             }
             var platform = await settings.FindAsync(ct) ?? throw new InvalidOperationException("Platform settings have not been seeded.");
+            var email = currentUser.Access is Access.Consumer or Access.Business
+                ? await availability.FindExportEmailAsync(userId, all, ct) : null;
             return new AccountLoginMethodsResponse(rows, google.IsEnabled && !all.Any(method => method.Type == LoginMethodType.Google),
                 !await availability.HasPersonalBackupAsync(userId, all, ct), platform.AccountDeletionGraceDays,
-                await soleOwners.ListSoleOwnedOrganizationsAsync(userId, ct));
+                await soleOwners.ListSoleOwnedOrganizationsAsync(userId, ct),
+                email?.Type == LoginMethodType.Email ? Email.Create(email.Value).Value : email?.ContactEmail);
         });
 }
