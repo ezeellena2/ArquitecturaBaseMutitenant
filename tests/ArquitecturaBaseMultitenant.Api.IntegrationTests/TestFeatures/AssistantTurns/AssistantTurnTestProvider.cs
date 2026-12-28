@@ -45,6 +45,8 @@ internal sealed class AssistantTurnTestProvider
     internal ConcurrentQueue<string> Contexts { get; } = new();
     /// <summary>Cada pedido como le llega al proveedor, con lo que trae y las herramientas que ofrece.</summary>
     internal ConcurrentQueue<(IReadOnlyList<ChatMessage> Messages, IReadOnlyList<AITool> Tools)> Requests { get; } = new();
+    /// <summary>Cada pedido tal como viajó, mensaje por mensaje: a diferencia de <see cref="Requests"/>, no cambia si después se toca uno.</summary>
+    internal ConcurrentQueue<string[]> Sent { get; } = new();
     internal bool FailAfterPartial { get; set; }
     internal string? ReplyText { get; set; }
     internal bool OmitUsage { get; set; }
@@ -125,6 +127,7 @@ internal sealed class AssistantTurnTestProvider
             probe.OfferedTools.Enqueue(options?.Tools?.Select(tool => tool.Name).ToArray() ?? []);
             probe.Contexts.Enqueue(string.Join("\n", messages.Select(message => message.Text)));
             probe.Requests.Enqueue(([.. messages], [.. options?.Tools ?? []]));
+            probe.Sent.Enqueue([.. messages.Select(message => JsonSerializer.Serialize(message, AIJsonUtilities.DefaultOptions))]);
             foreach (var preloaded in messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>()
                 .Where(result => result.CallId == Application.Modules.Assistant.Services.AssistantScreenContextResolver.PreloadCallId))
             {

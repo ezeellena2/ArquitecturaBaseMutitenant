@@ -43,10 +43,11 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) : IClassFixture<AssistantTurnRoomTests.Stage>
 {
     /// <summary>
-    /// Lo que pueden pesar las instrucciones, las herramientas y las listas que van en cada pregunta. Lo que queda, unos 15.000, es una página
-    /// de veinte filas de la lista más pesada, otra consulta de diez y lo que escribe la IA entre las dos.
+    /// Lo que pueden pesar las instrucciones, las herramientas y las listas que van en cada pregunta. Lo que queda, 18.500, es lo que se guarda para
+    /// que la respuesta siga (<see cref="AssistantTurnRunner.RoomToContinue"/>) y la lectura de todos los días que más ocupa: veinte filas de
+    /// Auditoría, unos 10.300.
     /// </summary>
-    private const int FixedCeiling = 36_000;
+    private const int FixedCeiling = 32_700;
 
     /// <summary>Lo que la cota deja para lo que suma el proveedor por su cuenta: sus instrucciones para usar herramientas llegan a 675 tokens.</summary>
     private const int ProviderEnvelope = 1024;
@@ -84,6 +85,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         using var read = JsonDocument.Parse(Assert.Single(Provider.ToolResults));
         var rows = read.RootElement.GetProperty("data").GetProperty("items").EnumerateArray().ToArray();
         Assert.Equal(20, rows.Length);
+        Assert.InRange(RoomLeft(), 0, AssistantTechnicalLimits.MaxInputTokens);
         if (tool == "org_audit") Assert.All(rows, row => Assert.Equal(4, row.GetProperty("changes").GetArrayLength()));
     }
 
@@ -97,6 +99,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         Assert.Equal(40, screen.RootElement.GetProperty("record").GetProperty("data").GetProperty("data").GetProperty("questions").GetArrayLength());
         using var read = JsonDocument.Parse(Assert.Single(Provider.ToolResults));
         Assert.Equal(10, read.RootElement.GetProperty("data").GetProperty("items").GetArrayLength());
+        Assert.InRange(RoomLeft(), 0, AssistantTechnicalLimits.MaxInputTokens);
     }
 
     /// <summary>
@@ -149,7 +152,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     [Fact]
     public async Task A_read_that_does_not_fit_reaches_the_model_as_a_notice_and_is_noted_only_when_it_fits()
     {
-        using var weight = stage.WeighRoles(arguments => arguments.PageSize * 1_500);
+        using var weight = stage.WeighRoles(arguments => arguments.PageSize * 900);
         var chat = await Session.ConversationAsync();
 
         await AnsweredAsync(chat, "org_roles", new() { ["page"] = 1, ["pageSize"] = 20 });
@@ -223,11 +226,38 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     }
 
     /// <summary>
-    /// La primera lectura ocupó todo el lugar y la IA quiere seguir: lo que ya leyó se cambia por el aviso y la respuesta sigue. Así, una
-    /// propuesta que prepara después llega entera, con su tarjeta.
+    /// El pedido crece solo por el final. El razonamiento de la IA vale únicamente con la conversación exacta que lo produjo: si cambia algo que ya
+    /// se le mandó, el proveedor puede rechazar el pedido siguiente. Dos lecturas grandes seguidas: una primera que deja justo el lugar para seguir,
+    /// y una que entraría, pero se lo comería.
     /// </summary>
+    [Theory]
+    [InlineData(-20)]
+    [InlineData(AssistantTurnRunner.RoomToContinue - 200)]
+    public async Task Each_request_of_a_turn_starts_exactly_as_the_one_before(int beyond)
+    {
+        const int small = 40;
+        int left;
+        using (stage.WeighRoles(_ => small))
+        {
+            await AnsweredAsync(await Session.ConversationAsync(), "org_roles", new() { ["page"] = 1, ["pageSize"] = 10 });
+            left = RoomLeft();
+        }
+        using var weight = stage.WeighRoles(_ => small + left + beyond);
+        Provider.ToolCycles = 2;
+        Provider.ToolArgumentsAt = call => new() { ["page"] = call, ["pageSize"] = 10 };
+
+        await AnsweredAsync(await Session.ConversationAsync(), "org_roles");
+
+        var requests = Provider.Sent.ToArray();
+        Assert.Equal(3, requests.Length);
+        foreach (var (before, after) in requests.Zip(requests.Skip(1)))
+            Assert.Equal(before, after.Take(before.Length));
+        Assert.Equal([beyond > 0, true], Provider.ToolResults.Select(IsNotice));
+    }
+
+    /// <summary>Una lectura entra solo si deja lugar para seguir: la propuesta que la IA prepara después llega entera, con su tarjeta.</summary>
     [Fact]
-    public async Task What_was_already_read_makes_room_for_what_follows_and_an_accepted_proposal_arrives_whole()
+    public async Task What_fits_leaves_room_to_go_on_and_an_accepted_proposal_arrives_whole()
     {
         const int small = 40;
         int left;
@@ -254,14 +284,17 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         var terminal = await AnsweredAsync(chat, "org_roles");
 
         var results = Provider.ToolResults.ToArray();
-        Assert.True(IsNotice(results[0]));
+        Assert.Contains("Rol pesado", results[0], StringComparison.Ordinal);
         Assert.Contains("\"outcome\":\"accepted\"", results[1], StringComparison.Ordinal);
         Assert.Equal("roles.create", terminal.Data.GetProperty("message").GetProperty("proposal").GetProperty("action").GetString());
     }
 
-    /// <summary>Hay un reporte por respuesta: el que la IA no llegó a leer no se guarda, así que puede pedirlo de nuevo.</summary>
+    /// <summary>
+    /// Hay un reporte por respuesta: el que la IA no llegó a leer no se guarda, así que puede pedirlo de nuevo. En su última llamada entra, porque
+    /// después ya no sigue nada y no hace falta guardar lugar.
+    /// </summary>
     [Fact]
-    public async Task A_report_that_did_not_fit_is_not_saved_and_the_next_one_is()
+    public async Task A_report_that_did_not_fit_is_not_saved_and_fits_in_the_last_call()
     {
         const int small = 40;
         int spare;
@@ -273,11 +306,11 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
 
         // Con esto en la primera lectura, al reporte le faltan cien bytes para entrar y al aviso no.
         using var weight = stage.WeighRoles(_ => small + spare + 100);
-        var terminal = await AskForReportsAsync(2);
+        var terminal = await AskForReportsAsync(AssistantTechnicalLimits.MaxCallsPerTurn - 2);
 
         var results = Provider.ToolResults.ToArray();
-        Assert.True(IsNotice(results[1]));
-        using var accepted = JsonDocument.Parse(results[2]);
+        Assert.Equal([false, true, true, false], results.Select(IsNotice));
+        using var accepted = JsonDocument.Parse(results[^1]);
         Assert.Equal(accepted.RootElement.GetProperty("reportId").GetGuid(),
             terminal.Data.GetProperty("message").GetProperty("report").GetProperty("id").GetGuid());
 
@@ -299,15 +332,14 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     }
 
     /// <summary>
-    /// Un registro que no deja lugar para consultar nada más va solo con su identificador, sin enlace. Si a la IA le hace falta para contestar,
-    /// lo pide con él y entra.
+    /// Un registro que no deja lugar para seguir va solo con su identificador, sin enlace. Con él, la IA pide la parte que le haga falta.
     /// </summary>
     [Fact]
-    public async Task A_screen_record_that_leaves_no_room_goes_by_its_id_and_the_model_can_ask_for_it()
+    public async Task A_screen_record_that_leaves_no_room_goes_by_its_id_and_the_model_can_ask_for_a_part()
     {
         await AnsweredAsync(await Session.ConversationAsync(), from: Screen("business.roles.detail", "role", stage.SalesRoleId));
         var left = RoomLeft();
-        using var weight = stage.WeighRoles(_ => left - 4_000);
+        using var weight = stage.WeighRoles(arguments => arguments.PageSize == 10 ? 1_000 : left + 4_000);
         var chat = await Session.ConversationAsync();
 
         await AnsweredAsync(chat, from: Screen("business.roles.detail", "role", stage.SalesRoleId));
@@ -316,7 +348,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         Assert.Equal("business.roles.detail", screen.RootElement.GetProperty("screen").GetString());
         var record = screen.RootElement.GetProperty("record");
         Assert.Equal(("tooLarge", stage.SalesRoleId), (record.GetProperty("status").GetString(), record.GetProperty("id").GetGuid()));
-        Assert.Contains("pedilo con su identificador", record.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Contains("pedí con su identificador solo la parte que necesites", record.GetProperty("message").GetString(), StringComparison.Ordinal);
         Assert.False(record.TryGetProperty("data", out _));
         Assert.Null((await stage.LastReplyAsync(chat.Id)).ContextJson);
 
@@ -362,11 +394,11 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     private static long Weigh(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools) => AssistantTurnContextGuard.Tokens(messages, tools,
         new AssistantChatBinding(AssistantMode.PlatformKey, Guid.Empty, "claude-sonnet-5-5", AssistantEffort.Medium))!.Value;
 
-    /// <summary>Lo que quedó libre en el último pedido.</summary>
+    /// <summary>Lo que todavía se podía leer en el último pedido, sin tocar lo que se guarda para que la respuesta siga.</summary>
     private int RoomLeft()
     {
         var (messages, tools) = Provider.Requests.Last();
-        return AssistantTechnicalLimits.MaxInputTokens - (int)Weigh(messages, tools);
+        return AssistantTechnicalLimits.MaxInputTokens - AssistantTurnRunner.RoomToContinue - (int)Weigh(messages, tools);
     }
 
     /// <summary>El pedido tal como lo arma el adaptador de verdad, sin que salga a ningún lado.</summary>
@@ -509,6 +541,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
             var provider = Session.Provider;
             (provider.ToolKey, provider.ToolArguments) = (tool, arguments ?? []);
             provider.Requests.Clear();
+            provider.Sent.Clear();
             provider.ToolResults.Clear();
             var current = (await Session.HistoryAsync(chat.Id, AssistantTurnTestSession.Ct))!.Conversation;
             var body = JsonSerializer.Serialize(new { text = "¿Qué cambió esta semana?", attachmentIds = Array.Empty<Guid>(), conversationVersion = current.Version, context = from });

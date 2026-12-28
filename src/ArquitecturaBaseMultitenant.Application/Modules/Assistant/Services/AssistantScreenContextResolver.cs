@@ -52,7 +52,7 @@ internal sealed class AssistantScreenContextResolver(
 
     /// <summary>
     /// Lo que va al modelo sobre la pantalla. Un registro que <paramref name="fits"/> no admite va solo con su identificador: con él la IA
-    /// lo pide si le hace falta, y no queda anotado como leído.
+    /// pide la parte que le haga falta, y no queda anotado como leído.
     /// </summary>
     internal async Task<AssistantScreenContextResolution?> ResolveAsync(AssistantMessageContextResponse context, Func<string, bool> fits,
         CancellationToken ct)

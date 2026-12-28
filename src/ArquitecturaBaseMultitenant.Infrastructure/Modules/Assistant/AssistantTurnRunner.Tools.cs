@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
@@ -15,29 +14,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 /// </summary>
 internal sealed partial class AssistantTurnRunner
 {
-    /// <summary>Lo que tiene que quedar libre después del registro de la pantalla: una consulta de diez filas y lo que la IA escribe para pedirla.</summary>
-    private const int RoomAfterScreen = 8_192;
+    /// <summary>
+    /// Lo que tiene que quedar libre para que la respuesta siga: lo que la IA puede escribir en el paso siguiente y un aviso por cada herramienta
+    /// que pida. Se guarda antes de darle el registro de la pantalla o una lectura, porque lo que ya se le mandó no se puede achicar: su
+    /// razonamiento vale solo con la conversación exacta que lo produjo, y si algo anterior cambia el proveedor puede rechazar el pedido.
+    /// </summary>
+    internal const int RoomToContinue = 8_192;
 
     private static bool LeavesRoom(TurnRun run, IReadOnlyList<ChatMessage> screen) =>
-        AssistantTurnContextGuard.Tokens([.. run.Turn.Messages, .. screen], run.Turn.Tools, run.Turn.Binding) + RoomAfterScreen
+        AssistantTurnContextGuard.Tokens([.. run.Turn.Messages, .. screen], run.Turn.Tools, run.Turn.Binding) + RoomToContinue
             <= AssistantTechnicalLimits.MaxInputTokens;
-
-    /// <summary>
-    /// Lo que escribe la IA entre una lectura y otra también ocupa. Si con eso el pedido ya no entra, la lectura más grande de esta respuesta,
-    /// que ya leyó, se cambia por el aviso, y así hasta que entre o no quede ninguna para cambiar.
-    /// </summary>
-    private static void MakeRoom(TurnRun run, IReadOnlyList<ChatMessage> messages, string notice)
-    {
-        while (!AssistantTurnContextGuard.Fits(messages, run.Turn.Tools, run.Turn.Binding))
-        {
-            var largest = messages.Skip(run.Turn.Messages.Count).SelectMany(message => message.Contents).OfType<FunctionResultContent>()
-                .MaxBy(result => Bytes(result.Result));
-            if (largest is null || Bytes(largest.Result) <= Bytes(notice)) return;
-            largest.Result = notice;
-        }
-
-        static int Bytes(object? result) => Encoding.UTF8.GetByteCount(result as string ?? string.Empty);
-    }
 
     /// <summary>
     /// Las herramientas que pidió el proveedor, de a una y anotadas, con lo que se le contesta en el pedido número <paramref name="readAt"/>;
@@ -48,11 +34,13 @@ internal sealed partial class AssistantTurnRunner
         int readAt, TurnOutcome outcome, CancellationToken ct)
     {
         var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
-        var notice = TooLargeNotice(run, readAt);
+        var isLastCall = readAt == AssistantTechnicalLimits.MaxCallsPerTurn;
+        var notice = TooLargeNotice(run, isLastCall);
         var results = calls.Select(call => new FunctionResultContent(call.CallId, notice)).ToArray();
         var answer = new ChatMessage(ChatRole.Tool, [.. results]);
-        MakeRoom(run, [.. messages, answer], notice);
-        var used = AssistantTurnContextGuard.Tokens(messages, turn.Tools, turn.Binding);
+        // Después de la última llamada no sigue nada: ahí se puede ocupar todo.
+        var room = AssistantTechnicalLimits.MaxInputTokens - (isLastCall ? 0 : RoomToContinue)
+            - AssistantTurnContextGuard.Tokens(messages, turn.Tools, turn.Binding);
         foreach (var (index, function) in calls.Index())
         {
             if (!turn.Tools.Any(tool => tool.Name == function.Name)) { outcome.Fail(AssistantErrors.QuickQueryNotAvailable.Code); return null; }
@@ -77,19 +65,18 @@ internal sealed partial class AssistantTurnRunner
                 var withNotice = AssistantTurnContextGuard.Tokens(answer);
                 results[index].Result = execution.Data;
                 var withData = AssistantTurnContextGuard.Tokens(answer);
-                return withData <= withNotice || used + withData <= AssistantTechnicalLimits.MaxInputTokens
-                    ? execution : new AssistantToolExecution(notice, []);
+                return withData <= withNotice || withData <= room ? execution : new AssistantToolExecution(notice, []);
             }
         }
 
         return answer;
     }
 
-    /// <summary>El aviso en el idioma de quien pregunta. En la última llamada, <paramref name="readAt"/>, la IA ya no puede volver a pedir.</summary>
-    private static string TooLargeNotice(TurnRun run, int readAt) => AssistantProviderJson.Serialize(new
+    /// <summary>El aviso en el idioma de quien pregunta. Si la IA lo lee en su última llamada, ya no puede volver a pedir.</summary>
+    private static string TooLargeNotice(TurnRun run, bool isLastCall) => AssistantProviderJson.Serialize(new
     {
         outcome = "tooLarge",
-        message = AssistantTexts.GetIn(readAt < AssistantTechnicalLimits.MaxCallsPerTurn ? "Context.ResultTooLarge" : "Context.ResultTooLargeLastCall",
+        message = AssistantTexts.GetIn(isLastCall ? "Context.ResultTooLargeLastCall" : "Context.ResultTooLarge",
             CultureInfo.GetCultureInfo(run.Candidate.Actor.Culture)),
     });
 }
