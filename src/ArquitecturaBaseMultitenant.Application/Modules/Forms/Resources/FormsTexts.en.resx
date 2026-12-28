@@ -581,10 +581,10 @@
   <data name="Read.org_form_record_columns@1.Description" xml:space="preserve"><value>Reads the questions and columns available to filter responses for a form by formId.</value></data>
   <data name="Read.org_form_record_columns@1.Subject" xml:space="preserve"><value>response columns</value></data>
   <data name="Read.org_form_record_columns@1.Example" xml:space="preserve"><value>Which columns are in this form's response table?</value></data>
-  <data name="Read.org_form_record_search@1.Description" xml:space="preserve"><value>Searches responses to a form by dates, channel, company, or field conditions.</value></data>
+  <data name="Read.org_form_record_search@1.Description" xml:space="preserve"><value>Searches responses by date, channel, company or field conditions. The Assistant omits text, choices and row details. Omitted does not mean blank.</value></data>
   <data name="Read.org_form_record_search@1.Subject" xml:space="preserve"><value>form responses</value></data>
   <data name="Read.org_form_record_search@1.Example" xml:space="preserve"><value>How many responses arrived today via WhatsApp?</value></data>
-  <data name="Read.org_form_record@1.Description" xml:space="preserve"><value>Reads a sealed form response by formId and recordId.</value></data>
+  <data name="Read.org_form_record@1.Description" xml:space="preserve"><value>Reads a sealed form response. The Assistant omits text, choices and row details. Omitted does not mean blank.</value></data>
   <data name="Read.org_form_record@1.Subject" xml:space="preserve"><value>the response</value></data>
   <data name="Read.org_form_record@1.Example" xml:space="preserve"><value>Show me the details of response ORD-00012</value></data>
   <data name="Read.org_form_folders@1.Description" xml:space="preserve"><value>Lists and searches form and catalog folders. scope picks forms or catalogs; rootsOnly is only for people who manage forms.</value></data>

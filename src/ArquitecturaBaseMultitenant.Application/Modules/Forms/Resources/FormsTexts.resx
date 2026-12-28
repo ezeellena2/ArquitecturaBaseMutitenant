@@ -581,10 +581,10 @@
   <data name="Read.org_form_record_columns@1.Description" xml:space="preserve"><value>Consulta las preguntas y columnas disponibles para filtrar respuestas de un formulario por formId.</value></data>
   <data name="Read.org_form_record_columns@1.Subject" xml:space="preserve"><value>columnas de respuestas</value></data>
   <data name="Read.org_form_record_columns@1.Example" xml:space="preserve"><value>¿Qué columnas tiene la planilla de respuestas de este formulario?</value></data>
-  <data name="Read.org_form_record_search@1.Description" xml:space="preserve"><value>Busca respuestas de un formulario por fechas, canal, empresa o condiciones.</value></data>
+  <data name="Read.org_form_record_search@1.Description" xml:space="preserve"><value>Busca respuestas por fechas, canal, empresa o condiciones. El Asistente omite textos, opciones y detalle de filas. No implica que estén en blanco.</value></data>
   <data name="Read.org_form_record_search@1.Subject" xml:space="preserve"><value>respuestas del formulario</value></data>
   <data name="Read.org_form_record_search@1.Example" xml:space="preserve"><value>¿Cuántas respuestas llegaron hoy por WhatsApp?</value></data>
-  <data name="Read.org_form_record@1.Description" xml:space="preserve"><value>Consulta una respuesta sellada de un formulario por formId y recordId.</value></data>
+  <data name="Read.org_form_record@1.Description" xml:space="preserve"><value>Consulta una respuesta sellada. El Asistente omite textos, opciones y detalle de filas. No implica que estén en blanco.</value></data>
   <data name="Read.org_form_record@1.Subject" xml:space="preserve"><value>la respuesta</value></data>
   <data name="Read.org_form_record@1.Example" xml:space="preserve"><value>Mostrame el detalle de la respuesta PED-00012</value></data>
   <data name="Read.org_form_folders@1.Description" xml:space="preserve"><value>Lista y busca carpetas de formularios y catálogos. scope elige formularios o catálogos; rootsOnly es solo para quien administra formularios.</value></data>
