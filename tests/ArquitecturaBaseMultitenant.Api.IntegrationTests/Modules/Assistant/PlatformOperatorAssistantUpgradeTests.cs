@@ -23,11 +23,11 @@ public sealed class PlatformOperatorAssistantUpgradeTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly string[] Added =
         [PlatformPermissions.Assistant.Use, PlatformPermissions.Assistant.Configure, PlatformPermissions.Assistant.Read];
-    // Los upgrades posteriores agregan WhatsApp, la lectura incluida en Settings.Manage, Integraciones, la Biblioteca y Trabajos.
+    // Los upgrades posteriores agregan WhatsApp, la lectura incluida en Settings.Manage, Integraciones, la Biblioteca, Trabajos y Módulos.
     private static readonly string[] LaterUpgrades = [.. PlatformPermissions.All.Where(permission =>
-        permission is PlatformPermissions.Jobs.Read or "platform.whatsapp.manage" or "platform.whatsapp.attend"
-            or PlatformPermissions.Settings.Read
-            or "platform.integrations.read" or "platform.integrations.manage" or "platform.formtemplates.manage")];
+        permission is PlatformPermissions.Jobs.Read or "platform.whatsapp.manage" or "platform.whatsapp.attend" or PlatformPermissions.Settings.Read
+            or "platform.integrations.read" or "platform.integrations.manage" or "platform.formtemplates.manage"
+            or "platform.modules.read" or "platform.modules.manage")];
 
     [Fact]
     public async Task Upgrade_appends_only_missing_permissions_preserves_accounts_and_audits_once_per_changed_assignment()

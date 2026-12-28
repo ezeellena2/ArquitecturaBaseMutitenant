@@ -4,8 +4,12 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Features;
 
 /// <summary>Datos persistidos sin cachear el resultado temporal de la habilitación.</summary>
 public sealed record TenantFeatureRow(string Key, bool Enabled, TenantFeatureSource Source,
-    DateTime? ExpiresAtUtc, uint Version, DateOnly? ExpiresOn = null)
+    DateTime? ExpiresAtUtc, uint Version, DateOnly? ExpiresOn = null,
+    DateTime? EnabledSinceUtc = null, DateTime? EndedAtUtc = null)
 {
+    internal static TenantFeatureRow From(TenantFeature row) =>
+        new(row.FeatureKey, row.Enabled, row.Source, row.ExpiresAtUtc, row.Version, row.ExpiresOn, row.EnabledSinceUtc, row.EndedAtUtc);
+
     public bool IsEnabledAt(DateTime nowUtc) => Enabled && (ExpiresAtUtc is null || nowUtc < ExpiresAtUtc);
 
     /// <summary>

@@ -48,7 +48,7 @@ internal sealed partial class EmailTemplateRenderer(IOptions<EmailOptions> optio
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notice);
-        var branding = await BrandingAsync(cancellationToken);
+        var branding = notice is AccountNotice.ModuleRequestDecided decision ? decision.Branding : await BrandingAsync(cancellationToken);
         if (notice is AccountNotice.OperatorInvited operatorInvited)
             return await RenderOperatorInvitedAsync(branding, to, operatorInvited, culture, cancellationToken);
         var greeting = string.IsNullOrWhiteSpace(notice.RecipientName)
@@ -56,44 +56,8 @@ internal sealed partial class EmailTemplateRenderer(IOptions<EmailOptions> optio
             : NotificationTexts.Format("Greeting.Named", culture, notice.RecipientName);
 
         var appName = branding.AppName;
-        var (key, template, paragraphs, actionLabel, actionUrl, note) = notice switch
-        {
-            AccountNotice.LoginMethodChanged changed => await MethodChangedAsync(changed, greeting, appName, culture, cancellationToken),
-            AccountNotice.ReviewLoginMethods review => (
-                "ReviewLoginMethods", "AccountDeletionCancelled.html",
-                [NotificationTexts.Format("ReviewLoginMethods.Body", culture, greeting, review.OrganizationName, appName),
-                    NotificationTexts.Format("ReviewLoginMethods.ManagedEmail", culture, review.OrganizationName)],
-                NotificationTexts.Get("ReviewLoginMethods.Action", culture), review.ActionUrl, string.Empty),
-            AccountNotice.DeletionRequested requested => await DeletionRequestedAsync(requested, greeting, appName, culture, cancellationToken),
-            AccountNotice.DeletionCancelled cancelled => await DeletionCancelledAsync(cancelled, greeting, appName, culture, cancellationToken),
-            AccountNotice.AccountDeleted => ("AccountDeleted", "AccountDeleted.html",
-                new[] { NotificationTexts.Format("AccountDeleted.Body", culture, greeting, appName),
-                    NotificationTexts.Get("AccountDeleted.After", culture) }, string.Empty, string.Empty, string.Empty),
-            AccountNotice.OrganizationRejected rejected => ("OrganizationRejected", "AccountDeleted.html",
-                new[] { NotificationTexts.Format("OrganizationRejected.Body", culture, greeting, rejected.OrganizationName) },
-                string.Empty, string.Empty, NotificationTexts.Get("OrganizationRejected.PersonalUnaffected", culture)),
-            AccountNotice.OrganizationApproved approved => ("OrganizationApproved", "AccountDeleted.html",
-                new[] { NotificationTexts.Format("OrganizationApproved.Body", culture, greeting, approved.OrganizationName) },
-                string.Empty, string.Empty, NotificationTexts.Get("OrganizationApproved.Note", culture)),
-            AccountNotice.PublicPageModerated moderated => ("PublicPageModeration", "AccountDeleted.html",
-                new[] { NotificationTexts.Format(moderated.IsBlocked ? "PublicPageModeration.BlockedBody" : "PublicPageModeration.AllowedBody",
-                    culture, greeting, moderated.OrganizationName) },
-                string.Empty, string.Empty, NotificationTexts.Get("PublicPageModeration.Note", culture)),
-            AccountNotice.RecoveryReceived => ("RecoveryReceived", "AccountDeleted.html",
-                new[] { NotificationTexts.Format("RecoveryReceived.Body", culture, appName) },
-                string.Empty, string.Empty, NotificationTexts.Get("RecoveryReceived.Note", culture)),
-            AccountNotice.RecoveryRequested requested => await RecoveryRequestedAsync(requested, greeting, appName,
-                culture, cancellationToken),
-            AccountNotice.RecoveryApproved approved => ("RecoveryApproved", "AccountDeletionCancelled.html",
-                new[] { NotificationTexts.Format("RecoveryApproved.Body", culture, appName) },
-                NotificationTexts.Get("Action.Login", culture), approved.ActionUrl,
-                NotificationTexts.Get("RecoveryApproved.Note", culture)),
-            AccountNotice.RecoveryRejected => ("RecoveryRejected", "AccountDeleted.html",
-                new[] { NotificationTexts.Get("RecoveryRejected.Body", culture),
-                    NotificationTexts.Get("RecoveryRejected.Again", culture) },
-                string.Empty, string.Empty, string.Empty),
-            _ => throw new NotSupportedException("This account notice template belongs to a later stage."),
-        };
+        var (key, template, paragraphs, actionLabel, actionUrl, note) =
+            await NoticeContentAsync(notice, greeting, appName, culture, cancellationToken);
         var title = NotificationTexts.Get(key + ".Title", culture);
         var subject = NotificationTexts.Get(key + ".Subject", culture);
         var htmlContent = Fill(template, new Dictionary<string, string>
@@ -118,6 +82,61 @@ internal sealed partial class EmailTemplateRenderer(IOptions<EmailOptions> optio
         if (note.Length > 0) textParts.Add(note);
         textParts.Add(NotificationTexts.Format("Layout.Footer", culture, appName));
         return new EmailMessage(to, subject, html, string.Join(Environment.NewLine + Environment.NewLine, textParts));
+    }
+
+    private async Task<(string Key, string Template, string[] Paragraphs, string Action, string Url, string Note)>
+        NoticeContentAsync(AccountNotice notice, string greeting, string appName, CultureProfile culture, CancellationToken cancellationToken) =>
+        notice switch
+        {
+            AccountNotice.LoginMethodChanged changed => await MethodChangedAsync(changed, greeting, appName, culture, cancellationToken),
+            AccountNotice.ReviewLoginMethods review => (
+                "ReviewLoginMethods", "AccountDeletionCancelled.html",
+                [NotificationTexts.Format("ReviewLoginMethods.Body", culture, greeting, review.OrganizationName, appName),
+                    NotificationTexts.Format("ReviewLoginMethods.ManagedEmail", culture, review.OrganizationName)],
+                NotificationTexts.Get("ReviewLoginMethods.Action", culture), review.ActionUrl, string.Empty),
+            AccountNotice.DeletionRequested requested => await DeletionRequestedAsync(requested, greeting, appName, culture, cancellationToken),
+            AccountNotice.DeletionCancelled cancelled => await DeletionCancelledAsync(cancelled, greeting, appName, culture, cancellationToken),
+            AccountNotice.AccountDeleted => ("AccountDeleted", "AccountDeleted.html",
+                new[] { NotificationTexts.Format("AccountDeleted.Body", culture, greeting, appName),
+                    NotificationTexts.Get("AccountDeleted.After", culture) }, string.Empty, string.Empty, string.Empty),
+            AccountNotice.OrganizationRejected rejected => ("OrganizationRejected", "AccountDeleted.html",
+                new[] { NotificationTexts.Format("OrganizationRejected.Body", culture, greeting, rejected.OrganizationName) },
+                string.Empty, string.Empty, NotificationTexts.Get("OrganizationRejected.PersonalUnaffected", culture)),
+            AccountNotice.ModuleRequestDecided module => ModuleDecision(module, greeting, culture),
+            AccountNotice.OrganizationApproved approved => ("OrganizationApproved", "AccountDeleted.html",
+                new[] { NotificationTexts.Format("OrganizationApproved.Body", culture, greeting, approved.OrganizationName) },
+                string.Empty, string.Empty, NotificationTexts.Get("OrganizationApproved.Note", culture)),
+            AccountNotice.PublicPageModerated moderated => ("PublicPageModeration", "AccountDeleted.html",
+                new[] { NotificationTexts.Format(moderated.IsBlocked ? "PublicPageModeration.BlockedBody" : "PublicPageModeration.AllowedBody",
+                    culture, greeting, moderated.OrganizationName) },
+                string.Empty, string.Empty, NotificationTexts.Get("PublicPageModeration.Note", culture)),
+            AccountNotice.RecoveryReceived => ("RecoveryReceived", "AccountDeleted.html",
+                new[] { NotificationTexts.Format("RecoveryReceived.Body", culture, appName) },
+                string.Empty, string.Empty, NotificationTexts.Get("RecoveryReceived.Note", culture)),
+            AccountNotice.RecoveryRequested requested => await RecoveryRequestedAsync(requested, greeting, appName,
+                culture, cancellationToken),
+            AccountNotice.RecoveryApproved approved => ("RecoveryApproved", "AccountDeletionCancelled.html",
+                new[] { NotificationTexts.Format("RecoveryApproved.Body", culture, appName) },
+                NotificationTexts.Get("Action.Login", culture), approved.ActionUrl,
+                NotificationTexts.Get("RecoveryApproved.Note", culture)),
+            AccountNotice.RecoveryRejected => ("RecoveryRejected", "AccountDeleted.html",
+                new[] { NotificationTexts.Get("RecoveryRejected.Body", culture),
+                    NotificationTexts.Get("RecoveryRejected.Again", culture) },
+                string.Empty, string.Empty, string.Empty),
+            _ => throw new NotSupportedException("This account notice template belongs to a later stage."),
+        };
+
+    private static (string Key, string Template, string[] Paragraphs, string Action, string Url, string Note)
+        ModuleDecision(AccountNotice.ModuleRequestDecided module, string greeting, CultureProfile culture)
+    {
+        var key = module.Approved ? "ModuleApproved" : "ModuleRejected";
+        var detail = module.Approved ? module.LastDay is { } day
+            ? NotificationTexts.Format(module.WasOn ? "ModuleApproved.Extended" : "ModuleApproved.Until", culture, day)
+            : NotificationTexts.Get("ModuleApproved.NoEnd", culture)
+            : NotificationTexts.Format("ModuleRejected.Reason", culture, module.PublicReason ?? string.Empty);
+        return (key, "AccountDeleted.html",
+            [NotificationTexts.Format(key + ".Body", culture, greeting, module.ModuleName, module.OrganizationName), detail],
+            string.Empty, string.Empty, NotificationTexts.Get("ModuleRequest.Note", culture));
     }
 
     /// <summary>Lienzo v89: fecha y hora del pedido en la zona de la cuenta, sin botón y sin el método nuevo.</summary>

@@ -93,7 +93,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
 | `whatsapp.transcribe-chat-audios` | `whatsapptranscription`, turno por organización | 5 min | los audios pendientes de una organización, de a 3 (`KAN-706`) |
 | `whatsapp.prepare-form-document` | `whatsappassistant` | 5 min | un documento que llega por el chat para un formulario |
-| `forms.resume-activation` | `forms` | 60 s | siguiente página al reactivar Formularios |
+| `forms.resume-activation` | `forms` | 60 s | primera página y continuaciones al reactivar Formularios, con reintentos durante un día |
 | `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
 | `forms.execute-action` | `forms`, turno por organización | 5 min (`KAN-701`) | las acciones pendientes de una organización, de a 10 o 30 s, con su consulta en duda y su aviso de trabada (`KAN-700`) |
 | `forms.reconcile-action` | `forms` | 60 s | solo el sobre de la versión anterior: la consulta en duda va en el turno |

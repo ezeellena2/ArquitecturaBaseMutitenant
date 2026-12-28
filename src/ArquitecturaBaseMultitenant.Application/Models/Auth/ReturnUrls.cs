@@ -12,6 +12,7 @@ public static class ReturnUrls
     public const string InvitationPath = "/invitacion";
     public const string ConsumerHomePath = "/";
     public const string BusinessHomePath = "/org";
+    public const string OrganizationModulesPath = BusinessHomePath + "/modulos";
     public const string OrganizationFormsPath = BusinessHomePath + "/formularios";
     public const string AccountPath = "/cuenta";
     public const string BusinessLoginPath = "/login/empresa";
@@ -19,6 +20,8 @@ public static class ReturnUrls
     public const string BusinessSignupPath = "/registro/empresa";
     public const string PlatformPath = "/plataforma";
     public const string PlatformOrganizationsPath = "/plataforma/organizaciones";
+    public const string PlatformModulesPath = PlatformPath + "/modulos";
+    public const string PlatformModuleRequestsPath = PlatformModulesPath + "/pedidos";
     public const string PlatformRecoveriesPath = "/plataforma/recuperaciones";
     public const string CallbackPath = "/auth/callback";
     public const string SilentRenewPath = "/silent-renew.html";

@@ -214,9 +214,6 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             Assert.True(updated.IsSuccess, updated.Error.Code);
         }
 
-        await using var consumer = CreateHost(channel, workerEnabled: true, isolated);
-        using var _ = consumer.CreateClient();
-
         // Con forms apagado para la organización, la red de seguridad no encola nada.
         await RunRescueAsync(producer.Services);
 
@@ -224,7 +221,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         Assert.Empty(channel.PublishCalls);
         Assert.Empty(await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct));
 
-        // Al volver a prender forms desde Plataforma, IModuleActivationObserver la despierta en la misma UoW y se publica sola sin correr rescate.
+        // Sin consumidor, la activación solo deja su señal. La segunda copia la recibe sin correr rescate.
         using var platform = producer.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"),
@@ -242,6 +239,13 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         using var reenabledRes = await platform.PutAsJsonAsync($"/api/platform/tenants/{tenantId:D}/features/forms",
             new { enabled = true, source = "Manual", version = disabledVersion, reason = "Reactivar Formularios (KAN-427)" }, Ct);
         await SavedVersion.ReadAsync(reenabledRes, Ct);
+        var signal = Assert.Single(await DispatchTestEvents.PendingAsync(producer.Services, "forms.resume-activation", Ct));
+        Assert.Equal(tenantId, signal.TenantId);
+        Assert.Empty(await DispatchTestEvents.PendingAsync(producer.Services, "forms.execute-publication", Ct));
+        Assert.Empty(channel.PublishCalls);
+
+        await using var consumer = CreateHost(channel, workerEnabled: true, isolated);
+        using var _ = consumer.CreateClient();
 
         await WaitForWorkStatusAsync(consumer.Services, publicationId, FormPublicationWorkStatus.Completed);
         Assert.Equal([publicationId], channel.PublishCalls.ToArray());
@@ -318,6 +322,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         (isolated ?? factory).WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Forms:PublicationWorkerEnabled", workerEnabled ? "true" : "false");
+            builder.UseSetting("Forms:ActionWorkerEnabled", workerEnabled ? "true" : "false");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IStructuredFormChannel>();

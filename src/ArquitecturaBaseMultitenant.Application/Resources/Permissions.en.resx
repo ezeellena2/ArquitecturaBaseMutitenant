@@ -5,6 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Area.users" xml:space="preserve"><value>Users</value></data>
+  <data name="Area.modules" xml:space="preserve"><value>Modules</value></data>
   <data name="Area.roles" xml:space="preserve"><value>Roles</value></data>
   <data name="Area.companies" xml:space="preserve"><value>Companies</value></data>
   <data name="Area.settings" xml:space="preserve"><value>Settings</value></data>
@@ -132,4 +133,12 @@
   <data name="Area.platformFormTemplates" xml:space="preserve"><value>Forms library</value></data>
   <data name="Permission.platform.formtemplates.manage" xml:space="preserve"><value>Manage the forms library</value></data>
   <data name="PermissionDescription.platform.formtemplates.manage" xml:space="preserve"><value>Create, edit, publish and retire the library templates and their categories.</value></data>
+  <data name="Permission.modules.read" xml:space="preserve"><value>View modules</value></data>
+  <data name="PermissionDescription.modules.read" xml:space="preserve"><value>View organization modules, their dates and requests.</value></data>
+  <data name="Permission.modules.manage" xml:space="preserve"><value>Manage modules</value></data>
+  <data name="PermissionDescription.modules.manage" xml:space="preserve"><value>Request modules for the entire organization and cancel pending requests.</value></data>
+  <data name="Permission.platform.modules.read" xml:space="preserve"><value>View modules</value></data>
+  <data name="PermissionDescription.platform.modules.read" xml:space="preserve"><value>View the catalog and module requests from organizations.</value></data>
+  <data name="Permission.platform.modules.manage" xml:space="preserve"><value>Manage modules</value></data>
+  <data name="PermissionDescription.platform.modules.manage" xml:space="preserve"><value>Change module availability and approve or reject requests.</value></data>
 </root>

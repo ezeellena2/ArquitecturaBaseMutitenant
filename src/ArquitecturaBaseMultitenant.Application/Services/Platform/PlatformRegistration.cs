@@ -12,6 +12,7 @@ internal static class PlatformRegistration
     internal static IServiceCollection AddPlatform(this IServiceCollection services)
     {
         services.AddScoped<IReadCapabilitySource, PlatformOrganizationReadSource>();
+        services.AddScoped<IReadCapabilitySource, PlatformModuleReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformAccountReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformRecoveryReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformSecurityReadSource>();
@@ -30,6 +31,7 @@ internal static class PlatformRegistration
         services.AddScoped<PlatformTenantStateWriter>();
         services.AddScoped<PlatformAuditWriter>();
         services.AddScoped<PlatformTenantNotifier>();
+        services.AddScoped<ModuleRequestNotifier>();
         services.AddScoped<IPlatformScopeAccessService, PlatformScopeAccessService>();
         services.AddScoped<IPlatformPublicSiteService, PlatformPublicSiteService>();
         services.AddScoped<PlatformPublicSiteWriter>();
@@ -37,6 +39,11 @@ internal static class PlatformRegistration
         services.AddScoped<IPlatformAccountService, PlatformAccountService>();
         services.AddScoped<IPlatformAccountStateService, PlatformAccountStateService>();
         services.AddScoped<IPlatformAccountDeletionService, PlatformAccountDeletionService>();
+        services.AddScoped<IPlatformModuleService, PlatformModuleService>();
+        services.AddScoped<IPlatformModuleRequestService, PlatformModuleRequestService>();
+        services.AddScoped<IPlatformModuleRequestDecisionService, PlatformModuleRequestDecisionService>();
+        services.AddScoped<ModuleRequestDecisionWriter>();
+        services.AddScoped<ModuleRequestPeriodPolicy>();
         services.AddScoped<IPlatformRecoveryService, PlatformRecoveryService>();
         services.AddScoped<IPlatformRecoveryDecisionService, PlatformRecoveryDecisionService>();
         services.AddScoped<PlatformRecoveryNotifier>();

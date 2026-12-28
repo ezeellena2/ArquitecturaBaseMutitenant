@@ -109,6 +109,8 @@ internal static class TenantIsolationModelValidator
         type == typeof(ReservedTenantSlug) ||
         type == typeof(TenantDomain) ||
         type == typeof(PlatformSettings) ||
+        type == typeof(ModuleRequest) ||
+        type == typeof(ModuleOffer) ||
         type == typeof(TenantFeature) ||
         type == typeof(PlatformPermissionAssignment) ||
         type == typeof(AccountRecoveryRequest) ||

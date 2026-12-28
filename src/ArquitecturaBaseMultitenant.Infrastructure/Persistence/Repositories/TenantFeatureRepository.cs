@@ -11,19 +11,16 @@ internal sealed class TenantFeatureRepository(ApplicationDbContext context) : IT
     public Task LockAsync(Guid tenantId, string key, CancellationToken cancellationToken) =>
         context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.TenantFeature(tenantId, key)], cancellationToken);
 
-    public async Task<(TenantFeature? PlatformGrant, bool? IsEnabled)> GetForUpdateAsync(Guid tenantId, string key,
-        uint expectedVersion, DateTime nowUtc, CancellationToken cancellationToken)
+    public Task LockForChangeAsync(Guid tenantId, string key, CancellationToken cancellationToken) =>
+        context.AcquireAdvisoryLocksAsync(
+            [AdvisoryLockKeys.TenantState(tenantId), AdvisoryLockKeys.TenantFeature(tenantId, key)], cancellationToken);
+
+    public async Task<IReadOnlyList<TenantFeature>> ListForUpdateAsync(Guid tenantId, string key, CancellationToken cancellationToken)
     {
         context.RequireTransaction();
-        // Plataforma edita solo su fila (Plan, Manual o Trial), nunca la de otro origen (ADR 0069); si hubiera varias, la más
-        // reciente. Se eligen en memoria porque son a lo sumo una por origen y IsPlatformManaged es la única regla.
-        var rows = await context.TenantFeatures.Where(row => row.TenantId == tenantId && row.FeatureKey == key)
-            .ToListAsync(cancellationToken);
-        var feature = rows.Where(row => row.Source.IsPlatformManaged())
-            .OrderByDescending(row => row.ModifiedAtUtc ?? row.CreatedAtUtc).ThenBy(row => row.Source.ToString(), StringComparer.Ordinal)
-            .FirstOrDefault();
-        if (feature is not null) context.Entry(feature).Property(row => row.Version).OriginalValue = expectedVersion;
-        return (feature, rows.Count == 0 ? null : rows.Any(row => row.IsEnabledAt(nowUtc)));
+        return await context.TenantFeatures.Where(row => row.TenantId == tenantId && row.FeatureKey == key)
+            .OrderByDescending(row => row.ModifiedAtUtc ?? row.CreatedAtUtc).ThenBy(row => row.Source)
+            .ToArrayAsync(cancellationToken);
     }
 
     public void Add(TenantFeature feature)
@@ -32,9 +29,11 @@ internal sealed class TenantFeatureRepository(ApplicationDbContext context) : IT
         context.TenantFeatures.Add(feature);
     }
 
-    public void MarkUpdated(TenantFeature feature)
+    public void MarkUpdated(TenantFeature feature, uint? expectedVersion = null)
     {
         context.RequireTransaction();
-        context.Entry(feature).State = EntityState.Modified;
+        var entry = context.Entry(feature);
+        if (expectedVersion is { } version) entry.Property(row => row.Version).OriginalValue = version;
+        entry.State = EntityState.Modified;
     }
 }

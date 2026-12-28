@@ -210,6 +210,41 @@ public sealed class SystemRolePermissionUpgradeTests
         return new ApplicationDbContext(options.Options, new TenantContext());
     }
 
+    [Fact]
+    public async Task Module_permissions_complete_only_the_owner_once_even_after_reapplying()
+    {
+        await using var factory = ApiFactory.ForMigrationBeforeBankEntities(backgroundJobs: false);
+        await factory.InitializeAsync();
+        using var client = Client(factory);
+        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var space = await CreateSpaceAsync(factory, owner.UserId, false);
+        await using var db = AdminContext(factory);
+        var migrations = db.Database.GetMigrations().ToArray();
+        var index = Array.FindIndex(migrations, m => m.EndsWith("_SystemRoleModulePermissions", StringComparison.Ordinal));
+        Assert.True(index > 0);
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(migrations[index - 1], Ct);
+        await SqlAsync(factory, space.Id, """
+            UPDATE tenant."Roles" SET "Permissions" = array_remove("Permissions", 'modules.manage')
+            WHERE "IsSystemRole" AND "Name" = 'TenantAdmin';
+            """);
+        var before = await RolesAsync(factory, space.Id);
+        Assert.Contains(before, role => role.Name == SystemRoles.TenantAdmin && role.Permissions.Contains("modules.read"));
+        for (var pass = 0; pass < 2; pass++)
+        {
+            await migrator.MigrateAsync(migrations[index], Ct);
+            foreach (var saved in await RolesAsync(factory, space.Id))
+            {
+                var old = before.Single(role => role.Id == saved.Id);
+                var expected = old.Name == SystemRoles.TenantAdmin ? old.Permissions.Append("modules.manage") : old.Permissions;
+                Assert.Equal(expected, saved.Permissions);
+            }
+            if (pass == 0) await migrator.MigrateAsync(migrations[index - 1], Ct);
+        }
+        await migrator.MigrateAsync(cancellationToken: Ct);
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
+
     private static (string Previous, string Current) MigrationPair(ApplicationDbContext db)
     {
         var migrations = db.Database.GetMigrations().ToArray();

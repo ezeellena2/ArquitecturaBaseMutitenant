@@ -65,6 +65,9 @@ public static class DependencyInjection
         services.AddSingleton<WindowQuotaWindowResolver>();
         // Los topes de los módulos (ADR 0069 §4): cada módulo suma su IModuleLimitContributor en su propio registro.
         services.AddScoped<ModuleLimitResolver>();
+        services.AddScoped<TenantFeatureWriter>();
+        services.AddScoped<OrganizationModuleResolver>();
+        services.AddSingleton<Resources.ModuleTexts>();
         services.AddScoped<Interfaces.Services.IStoredFileService, Services.Files.StoredFileService>();
         // ADR 0074, pilar 2: la consulta de un reporte se valida contra los datasets registrados, igual en todos los canales.
         services.AddScoped<Services.Capabilities.ReportQueryPolicy>();

@@ -24,3 +24,6 @@ ce1494d7f620e0e152a12fde2c8d2eeea5b791e6:docs/reviews/2026-10-09-etapa-8b-contra
 
 # El argumento de prueba --devolucion=1 junto a la clave del ticket ficticio KAN-90001.
 01e53dccb88f5a8925f67eeb48ea2c60eacd1cd2:scripts/arneses/coordinador/ticket.test.mjs:generic-api-key:109
+
+# Marcador ficticio del motivo interno que la prueba de pedidos busca en las respuestas y los avisos.
+d2e8a88499c083118587fa81eac3ead0d5a66d87:tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Features/PlatformModuleRequestTests.cs:generic-api-key:50

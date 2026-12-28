@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · rehecho el 26/12/2026. La entrega 1 está lista para programarse: el trabajo 11 ya está en `main`. Ninguna tarea empezó.
+**Estado:** en curso · entrega 1 en revisión · 28/12/2026.
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -44,6 +44,8 @@ El contrato y los datos están en la [spec](spec.md#contrato-), y los casos VP-0
 |---|---|---|---|---|
 | K0 · Lo que entró antes | Confirma en `main` los dos métodos de `IModuleActivationObserver`, los reintentos largos del trabajo 11, la última migración y que no haya una versión desplegada. Si algo difiere, lo anota en «Cambios al contrato» | — | Las cuatro filas de «Qué verificar al arrancar» | Trabajo 11 |
 | K1 · R · Contrato y permisos | `Permissions.cs` (en `OrganizationScoped`, sin darlos desde una empresa) y `PlatformPermissions.cs`, con sus `Includes`, sus textos es y en, los errores, los contratos HTTP, los modelos y las rutas. **Ninguna responde 501:** salen contestando de verdad, vacías o con su 404, hasta que su tarea las completa. Dos migraciones de permisos. OpenAPI. Las tres direcciones, en `ReturnUrls.cs` y `frontend-routes.json`. En el front, los tipos y los códigos de permiso con sus textos | `OrganizationDomainsController.cs`, `PlatformRecoveriesController.cs`, `20261212141500_SystemRoleFormRulesPermissions.cs` y `20261209200112_PlatformOperatorIntegrationPermissions.cs` | Las listas cerradas que frenan una ruta o un permiso nuevo: `ExplicitRouteInventoryTests`, `ConstantQueryRouteInventoryTests` (P05, vacía), `GrowingCollectionContractTests`, `RouteIsolationMatrixTests`, `PermissionInclusionsTests` y `PlatformOperatorAssistantUpgradeTests`. Además `AccessDeclarationTests`, `IdempotentActionsTests` y `FrontendReturnUrlTests`. En el front, `usePermissions.test.ts` y `permissionCatalog.test.tsx`. La migración le suma los permisos al Dueño una vez | K0 |
+
+Los dos repositorios comparten el contrato y los cuatro permisos. `docs/contracts/examples/modules.json` recoge los ejemplos de las once operaciones y sus errores. El front los valida en `modules-contract.test.ts`. La migración `ModuleOffersAndRequests` incorpora las tablas y las dos columnas de vigencia. `TenantFeaturesBySourceMigrationTests` verifica el retroceso y bloquea la pérdida de actividad.
 
 ### Back
 
@@ -193,7 +195,13 @@ Módulos les deja:
 
 ## Cambios al contrato
 
-Vacía.
+B6 · En la ficha, `rows[].since` muestra el día del operador para el instante de alta que conoce Plataforma. El vencimiento conserva el último día civil de uso en la organización.
+
+B8 · El pedido se identifica por su ruta concreta. El comparador de altas solo admitía rutas fijas. Como excepción acotada a B8 se amplió `AssistantActionField` y `AssistantProposalBuilder` para reconocer una elección obligatoria en la ruta (`RouteParameter`) y su recibo (`ChoiceReceipt`). Si se corrige la elección, deben coincidir la ruta y el `Location` guardados para la misma persona, organización e intento. El comparador sigue siendo común y desconoce los módulos. La [ficha de operación](../../features/modulos-operacion.md#alcance-por-canal) detalla las consultas y cuándo se habilita cada acción.
+
+B1 y F1 · P01 suma `description` para «Para qué sirve» en el detalle de `MS-E1-Catalogo`. Los dos accesos usan el mismo texto localizado del módulo, como en `MS-Entrega1/escenas.js` del front.
+
+K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleChangedAsync` en cada escritura y a `OnModuleActivatedAsync` al activarse. WhatsApp ya reintenta hasta un día. Están `ConfirmIn`, `Exposure`, `Routes` y `Screen`. Para la pantalla ya se puede copiar `RoleScreenSource`. GitHub solo registra despliegues de `docs-site`, sin versión de la aplicación publicada. Al comenzar, la última migración era `20261227215321_AssistantMessageContext`. Con Paneles en `main` se regeneraron las dos de permisos y `20261228150806_ModuleOffersAndRequests` sobre `20261228112142_PlatformStuckWorkFunctions`.
 
 ## Para decidir
 

@@ -108,6 +108,8 @@ public sealed class PlatformFeatureAdministrationTests
             var feature = await context.TenantFeatures.AsNoTracking().SingleAsync(row => row.TenantId == tenantId && row.FeatureKey == "test-business", Ct);
             Assert.True(feature.Enabled);
             Assert.Equal(expires, feature.ExpiresAtUtc);
+            Assert.NotNull(feature.EnabledSinceUtc);
+            Assert.Null(feature.EndedAtUtc);
             var events = await context.SecurityEvents.AsNoTracking().Where(row => row.Type == SecurityEventType.TenantFeaturesChanged
                 && row.TargetTenantId == tenantId).ToListAsync(Ct);
             var trial = Assert.Single(events, row => row.Reason == "Prueba contratada");
@@ -121,7 +123,20 @@ public sealed class PlatformFeatureAdministrationTests
         // El siguiente guardado sale con la versión que respondió el anterior, sin releer.
         using var extended = await client.PutAsJsonAsync(path + "/test-business", new
         { enabled = true, source = "Trial", expiresOn, version = savedVersion, reason = "Prueba extendida" }, Ct);
-        Assert.NotEqual(savedVersion, await SavedVersion.ReadAsync(extended, Ct));
+        var extendedVersion = await SavedVersion.ReadAsync(extended, Ct);
+        Assert.NotEqual(savedVersion, extendedVersion);
+        using var disabled = await client.PutAsJsonAsync(path + "/test-business", new
+        { enabled = false, source = "Manual", version = extendedVersion, reason = "Fin anticipado" }, Ct);
+        disabled.EnsureSuccessStatusCode();
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var rowsAfter = await scope.ServiceProvider.GetRequiredService<ITenantFeatureReader>().ListAsync(tenantId, Ct);
+            var disabledRow = Assert.Single(rowsAfter, row => row.Key == "test-business");
+            Assert.False(disabledRow.Enabled);
+            Assert.NotNull(disabledRow.EnabledSinceUtc);
+            Assert.True(disabledRow.EndedAtUtc >= disabledRow.EnabledSinceUtc);
+            Assert.Equal(expires, disabledRow.ExpiresAtUtc);
+        }
         await GrantAsync(host.Services, account.UserId, PlatformOperators.Reduced);
         using var support = await client.PutAsJsonAsync(path + "/test-business", new
         { enabled = false, source = "Manual", version, reason = "Sin permiso" }, Ct);

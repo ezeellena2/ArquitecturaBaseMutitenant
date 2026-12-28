@@ -622,4 +622,7 @@
   <data name="Action.formfolders.forms.assign@1.Example" xml:space="preserve"><value>Sumá el formulario Remito a la carpeta Logística</value></data>
   <data name="Action.forms.folders.assign@1.Example" xml:space="preserve"><value>Asigná las carpetas Ventas y Logística al formulario Pedido</value></data>
   <data name="Action.formcatalogs.folders.assign@1.Example" xml:space="preserve"><value>Asigná la carpeta Ventas al catálogo Productos</value></data>
+  <data name="Module.forms.Name" xml:space="preserve"><value>Formularios</value></data>
+  <data name="Module.forms.Description" xml:space="preserve"><value>Enviá formularios por WhatsApp, cargalos en la web y revisá respuestas.</value></data>
+  <data name="Module.forms.WhenOff" xml:space="preserve"><value>Nadie puede cargar ni ver respuestas. Lo cargado queda guardado.</value></data>
 </root>

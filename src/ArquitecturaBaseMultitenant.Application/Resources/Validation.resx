@@ -55,4 +55,5 @@
   <data name="ReportValueInvalid" xml:space="preserve"><value>Revisá ese valor del reporte.</value></data>
   <data name="ReportMixedCurrencies" xml:space="preserve"><value>Para sumar montos, agrupá o filtrá por su moneda.</value></data>
   <data name="ReportTooComplex" xml:space="preserve"><value>El reporte pide demasiadas cosas a la vez. Simplificalo.</value></data>
+  <data name="ModuleExpiryShortens" xml:space="preserve"><value>El módulo ya está prendido hasta el {0}. Elegí esa fecha o una posterior.</value></data>
 </root>

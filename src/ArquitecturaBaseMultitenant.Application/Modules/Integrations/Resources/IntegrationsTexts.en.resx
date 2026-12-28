@@ -49,4 +49,7 @@
   <data name="Screen.business.integrations.detail.Name" xml:space="preserve"><value>Integration</value></data>
   <data name="Screen.business.integrations.detail.Ask.1" xml:space="preserve"><value>How do I rotate the secret without breaking access?</value></data>
   <data name="Screen.business.integrations.detail.Ask.2" xml:space="preserve"><value>What happens if I suspend or revoke this credential?</value></data>
+  <data name="Module.integrations.Name" xml:space="preserve"><value>Integrations</value></data>
+  <data name="Module.integrations.Description" xml:space="preserve"><value>Connect other systems to your data with the permissions you choose.</value></data>
+  <data name="Module.integrations.WhenOff" xml:space="preserve"><value>Connected systems can’t access your data. Credentials stay saved.</value></data>
 </root>

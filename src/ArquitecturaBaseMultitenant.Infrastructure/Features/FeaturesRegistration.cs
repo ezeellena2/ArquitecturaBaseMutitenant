@@ -12,6 +12,7 @@ internal static class FeaturesRegistration
     public static IServiceCollection AddFeatures(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IFeatureCatalog, FeatureCatalog>();
+        services.AddSingleton<IFeatureEmergencySwitch, FeatureEmergencySwitch>();
         services.AddScoped<FeatureService>();
         services.AddScoped<IFeatureService>(provider => provider.GetRequiredService<FeatureService>());
         services.AddScoped<IPlatformTenantFeatureAvailability>(provider => provider.GetRequiredService<FeatureService>());

@@ -91,5 +91,8 @@ public static class ValidationTexts
 
     public static string ReportTooComplex => Get(nameof(ReportTooComplex));
 
+    public static string ModuleExpiryShortens(string currentEnd) =>
+        Get(nameof(ModuleExpiryShortens)).Replace("{0}", currentEnd, StringComparison.Ordinal);
+
     private static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? key;
 }

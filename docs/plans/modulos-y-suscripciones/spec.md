@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · puesta al día el 26/12/2026 contra el código del back `34a43b6ec` y del front `cf26824e`. Nada de esto está programado. El trabajo 11, K1 y Carpetas ya están en `main`: la entrega 1 arranca con el aviso del coordinador.
+**Estado:** en curso · entrega 1 desde el 28/12/2026. Avance y comprobaciones en el [plan](plan.md).
 
 La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma lo aprueba o lo rechaza. Después se suman la prueba gratis, los precios y los topes, y al final el cobro.
 
@@ -158,7 +158,7 @@ Todas las rutas son del núcleo, sin `[FeatureGate]`. Las de la organización ll
 - `request`: el último de ese módulo, `{id, state, requestedAtUtc, decidedAtUtc?, publicReason?, version}`, también si se canceló. Nunca lleva el motivo interno ni quién decidió. Quién lo pidió está en la Auditoría.
 - `can`: `request` y `cancelRequest`. Vacío para quien solo puede ver y para una credencial, aunque tenga «Administrar módulos».
 
-**`PlatformModuleResponse`:** `{key, name, offered, organizationsOn, pendingRequests, version, lastChange?: {atUtc, by, reason}}`. Versión 0 si nunca se tocó.
+**`PlatformModuleResponse`:** `{key, name, description, offered, organizationsOn, pendingRequests, version, lastChange?: {atUtc, by, reason}}`. Versión 0 si nunca se tocó.
 
 **Un pedido en la bandeja:** `{id, tenantId, organizationName, organizationSlug, organizationStatus, key, moduleName, offered, state, requestedBy, requestedAtUtc, decidedBy?, decidedAtUtc?, reason?, publicReason?, expiresOn?, on, endsOn?, previous?, version, can[]}`. `requestedBy` y `decidedBy` son `{id, name?}`: sin nombre, la cuenta se dio de baja. `on` y `endsOn` son del módulo hoy. `previous` es la última respuesta a esa organización por ese módulo. Ordena por organización, estado y fecha del pedido.
 
@@ -218,7 +218,7 @@ Para no rehacer nada cuando una organización tenga su propia base:
 | Suscripción, cobros, bandeja y conexión (entrega 4) | central | — |
 | Exportación y avance del borrado (entrega 5) | operativa | Intención en la central y recibo en la operativa |
 
-**Un cruce menos.** Hoy prender un módulo escribe `tenant.FormActionExecutions` dentro del guardado de Plataforma. Es el corte `activar-modulo` del inventario. Aprobar sumaría otro igual. En su lugar, Formularios manda su mensaje de siempre y arma la primera página al consumirlo. `StorageCrossings.txt` baja una línea.
+**Un cruce menos.** En el corte `activar-modulo` del inventario, el guardado de Plataforma encola `forms.resume-activation`. El consumidor arma la primera página y actualiza `tenant.FormActionExecutions` en su propia transacción. Así se elimina ese cruce de `StorageCrossings.txt`.
 
 ### Quién puede escribir el derecho
 

@@ -8,14 +8,13 @@ using FeatureDefinition = ArquitecturaBaseMultitenant.Domain.Features.FeatureDef
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.FeatureManagement;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Features;
 
 /// <summary>Adapta FeatureManagement para el núcleo sin exponer la librería a Application.</summary>
 internal sealed class FeatureService(IFeatureManager manager, IFeatureCatalog catalog,
-    ITenantContext tenantContext, IConfiguration configuration, TimeProvider timeProvider,
+    ITenantContext tenantContext, IFeatureEmergencySwitch emergency, TimeProvider timeProvider,
     ILogger<FeatureService> logger, ICurrentUser currentUser, IEnumerable<IFeatureAvailabilityPolicy> policies,
     ITenantFeatureCache grants) : IFeatureService, IPlatformTenantFeatureAvailability
 {
@@ -49,11 +48,8 @@ internal sealed class FeatureService(IFeatureManager manager, IFeatureCatalog ca
             return TenantFeatureRow.IsModuleEnabled(assigned, key, definition.DefaultEnabled, timeProvider.GetUtcNow().UtcDateTime);
         });
 
-    private FeatureDefinition? FindActiveDefinition(string key)
-    {
-        var emergencyDisabled = bool.TryParse(configuration[$"FeatureManagement:{key}"], out var enabled) && !enabled;
-        return emergencyDisabled ? null : catalog.All.SingleOrDefault(row => row.Key == key);
-    }
+    private FeatureDefinition? FindActiveDefinition(string key) =>
+        emergency.IsDisabled(key) ? null : catalog.All.SingleOrDefault(row => row.Key == key);
 
     private async Task<bool> IsEnabledCoreAsync(string key, CancellationToken cancellationToken)
     {

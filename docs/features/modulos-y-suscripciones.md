@@ -1,6 +1,8 @@
 # Módulos y suscripciones
 
-Un módulo es una parte del sistema que se prende por organización, como Formularios, WhatsApp o el Asistente. **Hoy lo prende Plataforma**, con o sin fecha de fin, y la organización no tiene dónde verlo ni cómo pedirlo. Verlo, pedirlo, probarlo y pagarlo desde la aplicación tiene el diseño aprobado y **todavía no está programado**: es la [etapa MS](../plans/modulos-y-suscripciones/plan.md), y es lo que describe esta página. Qué se puede comprobar hoy y qué no está en [operación y pruebas](modulos-operacion.md). Va en cinco entregas:
+Un módulo es una parte del sistema que se prende por organización, como Formularios, WhatsApp o el Asistente. En **Administración → Módulos** la organización puede [consultar y pedir](/manual/organizacion/modulos). Desde **Gestión → Módulos**, Plataforma decide qué se ofrece y resuelve los pedidos. También puede [cambiar la vigencia](/manual/plataforma/modulos) desde la ficha de la organización. La entrega 1 permite estas operaciones sin precio ni cobro.
+
+La tabla separa la primera entrega de las cuatro previstas. Consultá [operación y pruebas](modulos-operacion.md) para comprobar cada parte.
 
 | Entrega | Qué suma |
 | --- | --- |
@@ -14,7 +16,11 @@ Un módulo es una parte del sistema que se prende por organización, como Formul
 
 ```mermaid
 flowchart TD
-  A["Plataforma lo prende y escribe el motivo"] --> B["Aparece en el menú de esa organización"]
+  A["Plataforma lo ofrece"] --> P["Una persona autorizada lo pide"]
+  P --> R{"¿Se aprueba?"}
+  R -->|Sí| B["Aparece en el menú de esa organización"]
+  R -->|No| N["Se comunica el motivo del rechazo"]
+  M["Plataforma lo prende desde la ficha"] --> B
   B --> C["Lo usa quien tiene un rol que lo permite"]
   C --> D["Plataforma lo apaga, o llega la fecha de fin"]
   D --> E["Deja de verse, y sus datos se conservan"]
@@ -33,17 +39,31 @@ Lucía administra Grupo Delta. Puede tener acceso Personal y trabajar también e
 | Quien tiene «Ver módulos» (`modules.read`) | Qué módulos hay, cuáles están prendidos, hasta cuándo y en qué quedó cada pedido. No pide. |
 | Quien tiene «Administrar módulos» (`modules.manage`) | Lo anterior, y además pide y cancela. Con las entregas siguientes, prueba, suscripción, tarjeta, baja y exportación, según el estado. |
 | Operador de Plataforma | Las funciones individuales que tenga habilitadas para catálogo, precios, pedidos, suscripciones, organizaciones o configuración. |
-| Asistente, en el Inicio o con el ícono | Contesta con los permisos de quien pregunta y arma un pedido, que la persona confirma con un botón. |
-| WhatsApp del empleado | Lo mismo que el Asistente, con su teléfono vinculado. Un cliente no recibe nada de módulos. |
+| Asistente, en el Inicio o con el ícono | Consulta con los permisos de quien pregunta. La confirmación de pedidos mediante un botón depende de E3. |
+| WhatsApp del empleado | Las preguntas del empleado con su teléfono vinculado dependen de E2. Un cliente no recibe nada de módulos. |
 | Cliente MCP | Consulta estado, fecha de fin y pedidos, si la credencial tiene «Ver módulos». No pide ni contrata. |
 
 La [matriz de canales](../plans/modulos-y-suscripciones/spec-parte-canales.md) dice qué se puede desde cada lugar, cómo se confirma y por qué no se puede desde los demás.
+
+## Operaciones de la primera entrega
+
+| Lugar | Acceso necesario | Qué se puede hacer |
+| --- | --- | --- |
+| Administración → Módulos | `modules.read` | Ver la disponibilidad, las vías de acceso, la fecha de fin y el último pedido de la organización activa. |
+| Detalle de un módulo | `modules.manage` | Pedir, pedir para seguir o cancelar mientras esté pendiente. Volver a pedir tras cancelar reabre el mismo pedido. |
+| Gestión → Módulos | `platform.modules.read` | Ver las ofertas y los pedidos, filtrarlos y distinguir organizaciones homónimas por su dirección. |
+| Catálogo y Pedidos | `platform.modules.manage` y segundo factor reciente | Cambiar la oferta, aprobar con motivo interno o rechazar con una explicación para la organización. |
+| Ficha de la organización | Permisos individuales para consultar o administrar organizaciones | Examinar las vías, prender, apagar o corregir una fecha. Una organización suspendida o cerrada solo admite apagar. |
+
+Las pantallas usan las acciones que devuelve la API. Si alguien modifica la vigencia mientras otra persona tiene abierto el pedido, hay que volver a leerlo antes de decidir. Una aprobación para seguir mantiene como mínimo el último día de acceso en la zona de la organización. Retirar la oferta conserva los accesos vigentes y deja cancelar o rechazar los pedidos pendientes.
+
+La campana de Plataforma muestra el pendiente a quienes pueden resolverlo. Reabrirlo conserva el identificador y evita otro aviso en vivo. Al resolver para una organización activa se encola un correo por administrador con un contacto verificado apto. Se usa el idioma de la cuenta y la fecha de la organización. El correo omite el motivo interno. El detalle permite consultar el resultado aunque nadie tenga una dirección válida.
 
 ## Recorrido de una organización
 
 ### Elegir y solicitar
 
-El diseño aprobado presenta los módulos en filas comparables en escritorio y fichas en celular. En Administración → Módulos, Lucía encuentra qué tiene prendido, hasta cuándo y qué puede hacer. Desde la entrega 2, también el precio por mes en pesos y el que viene. En el menú de Formularios elige Pedir. Puede pedirlo directamente o revisar una propuesta del asistente. En ambos casos la persona confirma el envío. El pedido no inicia una suscripción ni genera un cargo. Si cambian el permiso o la oferta antes de confirmar, el pedido no se envía. Se crea sin texto libre. Otro administrador que lo intenta ve que ya hay un pedido pendiente. La organización puede cancelarlo mientras siga pendiente.
+El diseño aprobado presenta los módulos en filas comparables en escritorio y fichas en celular. En Administración → Módulos, Lucía encuentra qué tiene prendido, hasta cuándo y qué puede hacer. Desde la entrega 2, también el precio por mes en pesos y el que viene. En el menú de Formularios elige Pedir. Confirma el envío en la aplicación. Las propuestas del Asistente dependen de la [habilitación de cada canal](../plans/modulos-y-suscripciones/plan.md#back). El pedido no inicia una suscripción ni genera un cargo. Si cambian el permiso o la oferta antes de confirmar, el pedido no se envía. Se crea sin texto libre. Otro administrador que lo intenta ve que ya hay un pedido pendiente. La organización puede cancelarlo mientras siga pendiente.
 
 Al aprobar, Plataforma puede fijar un vencimiento al final de un día en la zona de Grupo Delta. El acceso se habilita sin cargo. Al rechazar, se muestra únicamente el motivo comunicable. La nota de seguridad del operador permanece privada. La respuesta queda en Módulos y llega por correo a quien administra los módulos y tiene uno verificado.
 
@@ -158,4 +178,4 @@ La lectura segura excluye referencias financieras, medios de pago, motivos inter
 
 ## Lo verifica
 
-Hoy `TenantFeatureMultipleSourcesTests`, `FeatureGateTests` y `ModuleLimitResolverTests` cubren las costuras existentes. Cada tarea del [plan](../plans/modulos-y-suscripciones/plan.md) trae la suya, y las [catorce preguntas](../plans/modulos-y-suscripciones/spec-parte-canales.md#las-preguntas-con-que-se-cierra) se repiten por el Asistente, WhatsApp y MCP. La aprobación de producto no acredita cobros reales, recorridos de la aplicación ni entrega efectiva de avisos.
+`ModuleOfferTests`, `OrganizationModuleTests`, `ModuleRequestNoticeTests` y `ModuleContractExamplesTests` prueban los cambios de oferta, las carreras entre dos réplicas, los destinatarios y los contratos compartidos. `TenantFeatureMultipleSourcesTests`, `FeatureGateTests` y `ModuleLimitResolverTests` cubren la vigencia y los límites. Cada tarea del [plan](../plans/modulos-y-suscripciones/plan.md) trae la suya, y las [catorce preguntas](../plans/modulos-y-suscripciones/spec-parte-canales.md#las-preguntas-con-que-se-cierra) se repiten por el Asistente, WhatsApp y MCP. La aprobación de producto no acredita cobros reales, recorridos de la aplicación ni entrega efectiva de avisos.

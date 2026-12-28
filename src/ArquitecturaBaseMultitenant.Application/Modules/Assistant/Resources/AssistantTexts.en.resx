@@ -204,4 +204,7 @@
   <data name="Read.help_article@1.Description" xml:space="preserve"><value>Reads product help guides visible for the caller's access, permissions, and enabled modules.</value></data>
   <data name="Read.help_article@1.Subject" xml:space="preserve"><value>help guides</value></data>
   <data name="Read.help_article@1.Example" xml:space="preserve"><value>How do I invite a new person?</value></data>
+  <data name="Module.assistant.Name" xml:space="preserve"><value>Assistant</value></data>
+  <data name="Module.assistant.Description" xml:space="preserve"><value>Ask about the system and prepare tasks using your permissions.</value></data>
+  <data name="Module.assistant.WhenOff" xml:space="preserve"><value>The Assistant is hidden and the WhatsApp bot stops replying with AI.</value></data>
 </root>
