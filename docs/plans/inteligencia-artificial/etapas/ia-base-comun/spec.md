@@ -1,6 +1,6 @@
 # Base común de IA · Especificación
 
-**Estado:** pendiente · diseño del 26/12/2026, sin programar. [Plan](plan.md) · clave `ia-base-comun`.
+**Estado:** en curso · diseño del 26/12/2026. Avance por entrega en el [plan](plan.md) · clave `ia-base-comun`.
 
 Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pantalla, el Asistente, WhatsApp y MCP.
 
@@ -13,6 +13,7 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 | [Hacer con un botón](spec-parte-acciones.md) | qué se confirma en el chat y qué en la pantalla, las acciones de hoy clasificadas y cuánto cuesta probarlas |
 | [WhatsApp del empleado](spec-parte-whatsapp.md) | quién puede preguntar, cómo se permite, quién paga, la empresa, qué se ve en Internos y el botón |
 | [Operadores fuera de la web](spec-parte-operadores.md) | cómo pregunta un operador por WhatsApp o desde su propio Claude |
+| [Tareas y pruebas](spec-parte-tareas.md) | archivos, pruebas y dependencias por entrega del back y del front |
 | [Canales](spec-parte-canales.md) | la matriz por operación, qué se contesta cuando no se puede y las diez preguntas |
 
 ## Qué leer ✓
