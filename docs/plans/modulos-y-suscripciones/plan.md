@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** entrega 1 en curso · K0, K1, B1, F1, B2 y F2 comprobados el 28/12/2026. Siguen B3 y F3.
+**Estado:** entrega 1 en verificación · 28/12/2026.
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -45,11 +45,7 @@ El contrato y los datos están en la [spec](spec.md#contrato-), y los casos VP-0
 | K0 · Lo que entró antes | Confirma en `main` los dos métodos de `IModuleActivationObserver`, los reintentos largos del trabajo 11, la última migración y que no haya una versión desplegada. Si algo difiere, lo anota en «Cambios al contrato» | — | Las cuatro filas de «Qué verificar al arrancar» | Trabajo 11 |
 | K1 · R · Contrato y permisos | `Permissions.cs` (en `OrganizationScoped`, sin darlos desde una empresa) y `PlatformPermissions.cs`, con sus `Includes`, sus textos es y en, los errores, los contratos HTTP, los modelos y las rutas. **Ninguna responde 501:** salen contestando de verdad, vacías o con su 404, hasta que su tarea las completa. Dos migraciones de permisos. OpenAPI. Las tres direcciones, en `ReturnUrls.cs` y `frontend-routes.json`. En el front, los tipos y los códigos de permiso con sus textos | `OrganizationDomainsController.cs`, `PlatformRecoveriesController.cs`, `20261212141500_SystemRoleFormRulesPermissions.cs` y `20261209200112_PlatformOperatorIntegrationPermissions.cs` | Las listas cerradas que frenan una ruta o un permiso nuevo: `ExplicitRouteInventoryTests`, `ConstantQueryRouteInventoryTests` (P05, vacía), `GrowingCollectionContractTests`, `RouteIsolationMatrixTests`, `PermissionInclusionsTests` y `PlatformOperatorAssistantUpgradeTests`. Además `AccessDeclarationTests`, `IdempotentActionsTests` y `FrontendReturnUrlTests`. En el front, `usePermissions.test.ts` y `permissionCatalog.test.tsx`. La migración le suma los permisos al Dueño una vez | K0 |
 
-K1 · Los tipos y los cuatro permisos están en las dos ramas. `docs/contracts/examples/modules.json` contiene las respuestas de las once operaciones que ya se pueden grabar. B3–B5 suman los casos con ofertas, pedidos y decisiones al mismo archivo. Las nueve rutas nuevas devuelven listas vacías o 404 hasta B3–B5. En B4, reemplazar en la matriz el identificador ajeno de control por un pedido real con el motivo marcado. En B5, medir también la bandeja poblada. En B6, completar los campos nuevos de la ficha y aplicar la versión aprobada. En F4 y F5, retirar la reserva de cada dirección de `frontend-routes-contract.test.ts` al registrar la pantalla.
-
-B2 · La migración `ModuleOffersAndRequests` abre las dos columnas de vigencia. B3 y B4 la regeneran con las tablas de la entrega y conservan la guarda del Down y la prueba de reversión en `TenantFeaturesBySourceMigrationTests`.
-
-F2 · `/org/modulos` ya tiene pantalla. La lista, los estados y el detalle se probaron con respuestas simuladas. En B4 se comprueban con la consulta real de la organización. Pedir y cancelar corresponden a F3.
+Los dos repositorios comparten el contrato y los cuatro permisos. `docs/contracts/examples/modules.json` recoge los ejemplos de las once operaciones y sus errores. El front los valida en `modules-contract.test.ts`. La migración `ModuleOffersAndRequests` incorpora las tablas y las dos columnas de vigencia. `TenantFeaturesBySourceMigrationTests` verifica el retroceso y bloquea la pérdida de actividad.
 
 ### Back
 
@@ -198,6 +194,10 @@ Módulos les deja:
 - **A Notificaciones,** los [diez hechos con su identidad](spec-parte-invariantes.md#avisos), y la lista de destinatarios por permiso.
 
 ## Cambios al contrato
+
+B6 · En la ficha, `rows[].since` muestra el día del operador para el instante de alta que conoce Plataforma. El vencimiento conserva el último día civil de uso en la organización.
+
+B8 · El pedido se identifica por su ruta concreta. El campo obligatorio de módulo aporta `RouteParameter` para comprobar el resultado guardado de la misma operación. La [ficha de operación](../../features/modulos-operacion.md#alcance-por-canal) detalla las consultas y cuándo se habilita cada acción.
 
 B1 y F1 · P01 suma `description` para «Para qué sirve» en el detalle de `MS-E1-Catalogo`. Los dos accesos usan el mismo texto localizado del módulo, como en `MS-Entrega1/escenas.js` del front.
 

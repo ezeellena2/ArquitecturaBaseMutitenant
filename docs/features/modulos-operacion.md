@@ -1,6 +1,15 @@
 # Módulos · operación e integración
 
-**Alcance previsto.** Guía técnica de la [contratación de módulos](modulos-y-suscripciones.md) para desarrollo y validación. Las garantías de esta página todavía se deben demostrar. La [spec](../plans/modulos-y-suscripciones/spec.md) y su [matriz de canales](../plans/modulos-y-suscripciones/spec-parte-canales.md) definen contrato y acceso.
+Guía técnica de [Módulos](modulos-y-suscripciones.md). La entrega 1 cubre consultar, ofrecer, pedir y decidir. Los apartados de cobros, exportación y retiro describen las entregas siguientes. La [spec](../plans/modulos-y-suscripciones/spec.md) y su [matriz de canales](../plans/modulos-y-suscripciones/spec-parte-canales.md) definen contrato y acceso.
+
+## Ver y pedir
+
+Las tres tablas están en la base central. `ModuleOffers` registra qué deja pedir Plataforma. Si falta la fila, no se ofrece. `ModuleRequests` admite un único pendiente por organización y clave, incluso con varias réplicas. `TenantFeatures` conserva las vías de acceso. La fecha inicial de una habilitación anterior queda desconocida.
+
+- La organización se toma de la sesión. Para pedir o cancelar se verifica de nuevo quién administra sus módulos. El último pedido solo proyecta el motivo público. Repetir una operación con la misma clave de idempotencia conserva el resultado.
+- Plataforma consulta solo las claves instaladas. Al decidir, autoriza y registra la entrada en la organización antes de abrir la transacción. Al guardar se comprueban el pedido, la oferta si va a aprobar y las vías vigentes. `TenantFeatureWriter` cambia la versión del pendiente al editar la ficha. Una decisión con la versión anterior recibe 409.
+- La campana y los pendientes del inicio se restringen a `platform.modules.manage`. La campana emite una señal sin nombres al crear, revalida el permiso en la entrega y mantiene el identificador al reabrir. El inicio consulta el conteo por separado.
+- Una decisión para una organización activa encola el correo en la misma transacción. `NoticeEmailPolicy` descarta los contactos administrados por terceros y elige uno verificado por persona. Los contactos se leen en lote y el vencimiento del envío se calcula una sola vez. WhatsApp queda pendiente de su plantilla.
 
 ## Añadir un módulo
 
@@ -101,6 +110,6 @@ Las costuras se localizan en `Application/Services/Features`, `Infrastructure/Fe
 
 ## Lo verifica
 
-`ModuleChannelsTests` controla la información que se entrega al modelo y las exclusiones de canal. `McpModuleTests` consulta con una credencial y comprueba que ni pedir ni cancelar se descubren o ejecutan por nombre. `AssistantActionContractTests` usa una calificación simulada para probar las propuestas y la pérdida de permisos. `ModuleChannelQuestionsTests` y `AssistantTurnRevocationTests` ejercitan las preguntas con el proveedor simulado en la web y el retiro del permiso antes de entregar. El caso de cliente comprueba que el acceso personal no ofrece la consulta interna. El control entre canales queda sujeto a las entregas de la Base de IA. `AssistantActionDeclarationTests`, `CapabilityDeclarationTests` y `McpDocumentationTests` cruzan permisos, pantallas, recursos y ejemplos.
+`ModuleOfferTests`, `OrganizationModuleTests`, `PlatformModuleRequestTests`, `TenantFeatureMultipleSourcesTests` y `ModuleRequestNoticeTests` cubren las escrituras, sus versiones y los avisos. `ModuleChannelsTests` controla la información que se entrega al modelo y las exclusiones de canal. `McpModuleTests` consulta con una credencial y comprueba que ni pedir ni cancelar se descubren o ejecutan por nombre. `AssistantActionContractTests` usa una calificación simulada para probar las propuestas y la pérdida de permisos. `ModuleChannelQuestionsTests` y `AssistantTurnRevocationTests` ejercitan las preguntas con el proveedor simulado en la web y el retiro del permiso antes de entregar. El caso de cliente comprueba que el acceso personal no ofrece la consulta interna. El control entre canales queda sujeto a las entregas de la Base de IA. `AssistantActionDeclarationTests`, `CapabilityDeclarationTests` y `McpDocumentationTests` cruzan permisos, pantallas, recursos y ejemplos.
 
 La validación documental cubre trazabilidad e inventario. La etapa deberá ejecutar las pruebas dirigidas, integración con aislamiento real, revisión de seguridad, ensayos de restauración y recorrido comercial. Solo el entorno de prueba autorizado puede acreditar la compatibilidad del proveedor. El modo Real tiene su condición fiscal independiente.
