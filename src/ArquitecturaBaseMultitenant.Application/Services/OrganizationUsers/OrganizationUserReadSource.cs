@@ -131,20 +131,19 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
         var subjects = new List<CapabilitySubject>();
         foreach (var row in rows)
         {
-            if (row.InvitationId is not { } id || row.InvitationExpiresAtUtc is not { } expiresAtUtc
+            if (row.InvitationId is null || row.InvitationExpiresAtUtc is not { } expiresAtUtc
                 || row.State is not (OrganizationUserState.Invited or OrganizationUserState.Expired))
                 return CapabilityErrors.NotAvailable;
             var status = row.State == OrganizationUserState.Invited ? PendingInvitation : ExpiredInvitation;
             items.Add(new
             {
-                InvitationId = id,
                 row.MemberId,
-                DisplayName = PhoneNamePolicy.Visible(row.DisplayName),
-                InvitedByPhone = InvitedByPhone(row),
+                DisplayName = PhoneNamePolicy.VisibleBesideEmail(row.DisplayName, row.Email?.DisplayValue),
+                InvitedByPhone = InvitedByPhone(row) ? true : (bool?)null,
                 Email = row.Email?.DisplayValue,
                 Status = status,
                 ExpiresAtUtc = expiresAtUtc,
-                Roles = ProjectRoles(row.Roles),
+                Roles = ProjectRowRoles(row.Roles),
                 Companies = ProjectCompanies(row.Companies),
             });
             subjects.AddRange(SubjectsOf(row));
@@ -207,11 +206,11 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
             Items = rows.Select(row => new
             {
                 row.MemberId,
-                DisplayName = PhoneNamePolicy.Visible(row.DisplayName),
-                InvitedByPhone = InvitedByPhone(row),
+                DisplayName = PhoneNamePolicy.VisibleBesideEmail(row.DisplayName, row.Email?.DisplayValue),
+                InvitedByPhone = InvitedByPhone(row) ? true : (bool?)null,
                 Email = row.Email?.DisplayValue,
                 State = row.State.ToString(),
-                Roles = ProjectRoles(row.Roles),
+                Roles = ProjectRowRoles(row.Roles),
                 Companies = ProjectCompanies(row.Companies),
             }).ToArray(),
             page.TotalCount,
@@ -240,6 +239,10 @@ internal sealed class OrganizationUserReadSource(IOrganizationUserService users,
 
     private static object[] ProjectRoles(IReadOnlyList<OrganizationUserRoleRow> roles) =>
         [.. roles.Select(role => new { role.Id, role.Name, Scope = role.Scope.ToString(), role.CompanyId })];
+
+    // En una lista, sin lo que se repite en cada fila: estos roles son siempre de toda la organización, y los de una empresa van en ella.
+    private static object[] ProjectRowRoles(IReadOnlyList<OrganizationUserRoleRow> roles) =>
+        [.. roles.Select(role => new { role.Id, role.Name })];
 
     private static object[] ProjectCompanies(IReadOnlyList<OrganizationUserCompanyRow> companies) =>
         [.. companies.Select(company => new

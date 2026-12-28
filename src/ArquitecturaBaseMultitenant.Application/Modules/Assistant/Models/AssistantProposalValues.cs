@@ -20,8 +20,8 @@ public sealed record AssistantProposalHistory(
     [property: JsonPropertyName("values")] IReadOnlyList<AssistantProposalHistoryValue> Values)
 {
     /// <summary>Como entra en la historia: la llamada que el modelo hizo, aceptada.</summary>
-    public string Render() => JsonSerializer.Serialize(new Dictionary<string, object> { ["propose_action"] = this, ["outcome"] = "accepted" },
-        AssistantTurnJson.Options);
+    public string Render() =>
+        AssistantProviderJson.Serialize(new Dictionary<string, object> { ["propose_action"] = this, ["outcome"] = "accepted" });
 }
 
 public sealed record AssistantProposalHistoryValue([property: JsonPropertyName("field")] string Field, [property: JsonPropertyName("value")] JsonElement Value);

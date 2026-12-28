@@ -45,10 +45,9 @@ internal sealed class AssistantScreenContextResolver(
     internal const string PreloadCallId = "screen-context-preload";
     internal const string PreloadKey = "screen_context";
 
-    private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions PayloadJson = new(AssistantProviderJson.Options)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter(), new AssistantTurnMoneyConverter() },
     };
 
     internal async Task<AssistantScreenContextResolution?> ResolveAsync(AssistantMessageContextResponse context, CancellationToken ct)
@@ -94,15 +93,14 @@ internal sealed class AssistantScreenContextResolver(
 
         var memberSubjects = AssistantTurnToolBuilder.MemberSubjectsOf(data.Value);
         var labels = AssistantTurnToolBuilder.LabelsOf(data.Value);
-        var recordData = JsonSerializer.SerializeToNode(data.Value, data.Value.GetType(), AssistantTurnJson.Options);
-        DropEmptyItemFields(recordData);
         var payload = new ScreenContextPayload(
             entry.Screen.Key,
             screenName,
             context.Filtered == true ? true : null,
             context.Unsaved == true ? true : null,
             helpTitles.Count > 0 ? helpTitles : null,
-            new ScreenContextRecordPayload("loaded", record.Type, Sent(spec.Parameter), Sent(spec.ParentParameter), recordData, null));
+            new ScreenContextRecordPayload("loaded", record.Type, Sent(spec.Parameter), Sent(spec.ParentParameter),
+                AssistantProviderJson.ToNode(data.Value), null));
 
         return new AssistantScreenContextResolution(
             JsonSerializer.Serialize(payload, PayloadJson),
@@ -115,20 +113,6 @@ internal sealed class AssistantScreenContextResolver(
 
         // El identificador tal como se leyó: con él la IA pide el detalle de ese registro y no tiene que buscarlo por el nombre.
         string? Sent(string? parameter) => parameter is null ? null : arguments.Value.GetProperty(parameter).ToString();
-    }
-
-    /// <summary>
-    /// Saca los campos vacíos de cada elemento de una lista: en un formulario largo, los de cada pregunta se repetían en cada llamada al
-    /// modelo. Los del propio registro quedan, porque «sin dato» también contesta.
-    /// </summary>
-    private static void DropEmptyItemFields(JsonNode? node, bool isItem = false)
-    {
-        if (node is JsonArray items)
-            foreach (var item in items) DropEmptyItemFields(item, isItem: true);
-        if (node is not JsonObject fields) return;
-        foreach (var (name, value) in fields.ToArray())
-            if (value is not null) DropEmptyItemFields(value, isItem);
-            else if (isItem) fields.Remove(name);
     }
 
     private static AssistantScreenContextResolution ScreenOnly(string screenKey, string screenName,

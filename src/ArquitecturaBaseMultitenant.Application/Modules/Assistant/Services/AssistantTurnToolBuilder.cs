@@ -14,6 +14,10 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Las herramientas de un turno: cuáles se ofrecen a quien pregunta y qué trae cada una, con las personas, el enlace y los permisos que el
+/// turno anota después. Vuelve a autorizar antes y después de ejecutar.
+/// </summary>
 internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, AssistantActionTools actions, AssistantConversationPolicy policy,
     IExecutionActorContext actors, AssistantReportBuilder reports, AssistantAuthoringTools authoring, AssistantTurnAuthoringResolver authoringFiles,
     AssistantScreenCatalog screens)
@@ -50,7 +54,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return null;
-        return await reports.ListAsync(Culture(), ct) is { } list ? new AssistantToolExecution(Serialize(list), []) : null;
+        return await reports.ListAsync(Culture(), ct) is { } list ? new AssistantToolExecution(AssistantProviderJson.Serialize(list), []) : null;
     }
     /// <summary>La lista precargada del turno, como dato; null si de lo sellado ya no se ofrece nada.</summary>
     internal async Task<AssistantToolExecution?> PreloadActionsAsync(AssistantActionTurn turn, CancellationToken ct)
@@ -58,7 +62,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return null;
         var list = await actions.ListAsync(turn, Culture(), ct);
-        return list.Actions is { Count: 0 } ? null : new AssistantToolExecution(Serialize(list), []);
+        return list.Actions is { Count: 0 } ? null : new AssistantToolExecution(AssistantProviderJson.Serialize(list), []);
     }
     internal string Label(string key) => AssistantActionTools.Handles(key) || AssistantAuthoringTools.Handles(key)
         || key == AssistantReportBuilder.ToolKey ? "Tool." + key
@@ -199,7 +203,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
 
     private static Result<AssistantToolExecution> Execution(AssistantToolData data,
         AssistantStoredSource? source = null, string? queryKey = null) => SubjectsOf(data) is { } subjects
-        ? new AssistantToolExecution(Serialize(data), subjects)
+        ? new AssistantToolExecution(AssistantProviderJson.Serialize(data), subjects)
         {
             Action = data as AssistantActionToolData,
             Report = (data as AssistantReportToolData)?.Draft,
@@ -245,7 +249,6 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     private static string? ReadArgumentString(JsonElement arguments, string name) =>
         arguments.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
             ? value.ToString() : null;
-    private static string Serialize(AssistantToolData data) => JsonSerializer.Serialize(data, data.GetType(), AssistantTurnJson.Options);
     private CultureInfo Culture() => CultureInfo.GetCultureInfo(actors.Actor?.Culture ?? throw new InvalidOperationException("A worker actor is required."));
     private AIFunctionDeclaration Declare(string key, string descriptionKey, JsonElement schema) => AIFunctionFactory.CreateDeclaration(key,
         Resources.AssistantToolTexts.ResourceManager.GetString(descriptionKey, Culture())

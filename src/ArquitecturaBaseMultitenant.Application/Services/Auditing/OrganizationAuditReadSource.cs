@@ -83,19 +83,17 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
             .Where(change => !hiddenFields.Contains(change.Field) && !(hideEmail && IsEmailField(change.Field)))
             .Select(change => new { change.Field, change.OldValue, change.NewValue })
             .ToArray();
+        // Va lo que se lee en la pantalla. Los códigos internos y el identificador de la fila, que ninguna otra lectura pide, no: ocupaban la
+        // quinta parte.
         return new
         {
-            row.Id,
             row.OccurredAtUtc,
-            row.Action,
             ActionText = actionText,
-            row.EntityType,
             row.EntityText,
             AffectedDisplayName = affected,
             row.WhereText,
-            row.ActorKind,
-            row.ActorText,
-            ActorDisplayName = row.ActorDeletionStarted ? FormattingTexts.DeletedAccount : row.ActorDisplayName,
+            // Quién fue, como en la pantalla: su nombre o, si no fue una persona, «Sistema», «Plataforma» o la integración.
+            ActorDisplayName = row.ActorDeletionStarted ? FormattingTexts.DeletedAccount : row.ActorDisplayName ?? row.ActorText,
             Changes = changes,
         };
     }

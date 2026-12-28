@@ -108,6 +108,32 @@ public sealed class OrganizationAuditReadSourceTests
         Assert.Empty(projection.Subjects);
     }
 
+    /// <summary>
+    /// Quién fue se lee en un solo dato, como en la pantalla: el nombre de la persona o, sin una, «Sistema», «Plataforma» o la integración.
+    /// Lo interno no va: ocupaba la quinta parte de lo que lee la IA.
+    /// </summary>
+    [Theory]
+    [InlineData(nameof(AuditActorKind.User), "Persona", "Lucía Fernández", "Lucía Fernández")]
+    [InlineData(nameof(AuditActorKind.User), "Persona", null, "Persona")]
+    [InlineData(nameof(AuditActorKind.System), "Sistema", null, "Sistema")]
+    [InlineData(nameof(AuditActorKind.PlatformOperator), "Plataforma", null, "Plataforma")]
+    [InlineData(nameof(AuditActorKind.Integration), "Integración ERP", null, "Integración ERP")]
+    public async Task A_row_says_who_did_it_in_one_field_and_carries_nothing_internal(string kind, string text, string? name, string expected)
+    {
+        var row = Row("Invitation", "Created", "an•••@example.test", "Invitó a an•••@example.test") with
+        {
+            ActorKind = kind,
+            ActorText = text,
+            ActorDisplayName = name,
+        };
+
+        var (item, _) = await ReadAsync(row);
+
+        Assert.Equal(expected, item.GetProperty("actorDisplayName").GetString());
+        Assert.Equal(["occurredAtUtc", "actionText", "entityText", "affectedDisplayName", "whereText", "actorDisplayName", "changes"],
+            item.EnumerateObject().Select(field => field.Name));
+    }
+
     private static OrganizationAuditEntryResponse Row(string entityType, string action, string affected, string actionText) =>
         new(Guid.NewGuid(), new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc), action, actionText, entityType, "Invitación",
             affected, Where, nameof(AuditActorKind.System), "Sistema", null, null,

@@ -15,6 +15,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>
+/// Los pasos de un turno del Asistente con su transacción: tomarlo y armar lo que va al modelo, cada llamada, cada herramienta, la pantalla
+/// releída y el cierre. Lo que lee una herramienta corre en un alcance de solo lectura y descartado, y recién después se anota.
+/// </summary>
 internal sealed class AssistantTurnService(AssistantTurnWriter writer, AssistantTurnBuilder builder, AssistantTurnToolBuilder tools,
     IAssistantTurnNotifier notifier, AssistantRequestTimeBuilder requestTime, ICapabilityReadOnlyScope readOnly,
     AssistantToolResultWriter results, AssistantTurnSignalIssuer signals, IUnitOfWork unitOfWork, TimeProvider clock,
@@ -67,7 +71,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                     if (spreadsheet.IsFailure) return spreadsheet.Error;
                     if (spreadsheet.Value is { } prepared)
                         messages[index + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(
-                            AssistantTurnJson.Serialize(new { kind = "spreadsheet", sample = prepared.Sample })));
+                            AssistantProviderJson.Serialize(new { kind = "spreadsheet", sample = prepared.Sample })));
                 }
             }
             if (asked >= 0 && result.Value.StartCallSequence > 1
@@ -81,7 +85,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                     if (spreadsheet.IsFailure) return spreadsheet.Error;
                     if (spreadsheet.Value is { } prepared)
                         messages[asked + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(
-                            AssistantTurnJson.Serialize(new { kind = "spreadsheet", sample = prepared.Sample })));
+                            AssistantProviderJson.Serialize(new { kind = "spreadsheet", sample = prepared.Sample })));
                 }
             }
             // 0068 §7: el mensaje con una propuesta lleva la acción y lo que escribió el modelo, nunca lo resuelto ni los nombres.

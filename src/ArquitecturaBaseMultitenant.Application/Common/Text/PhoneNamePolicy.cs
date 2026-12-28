@@ -12,4 +12,8 @@ public static class PhoneNamePolicy
 
     /// <summary>El nombre que puede ver la IA: vacío si en realidad es un teléfono.</summary>
     public static string Visible(string? name) => name is null || IsPhone(name) ? string.Empty : name;
+
+    /// <summary>Lo mismo en una lista, que ya trae el correo: null si el nombre es ese correo, como se muestra a quien todavía no tiene otro.</summary>
+    public static string? VisibleBesideEmail(string? name, string? email) =>
+        string.Equals(name, email, StringComparison.Ordinal) ? null : Visible(name);
 }

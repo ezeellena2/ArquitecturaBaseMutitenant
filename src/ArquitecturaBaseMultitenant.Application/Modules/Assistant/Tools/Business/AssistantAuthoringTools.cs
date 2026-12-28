@@ -214,7 +214,7 @@ internal sealed class AssistantAuthoringTools(ICapabilityReadOnlyScope readOnly,
     private static string? Text(JsonElement args, string key) =>
         args.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static AssistantToolExecution Data<T>(T result) => new(AssistantTurnJson.Serialize(result), []);
+    private static AssistantToolExecution Data(object result) => new(AssistantProviderJson.Serialize(result), []);
 
     private static AssistantToolExecution Rejected(Error error) =>
         Data(new { outcome = "rejected", code = error.Code, fields = (error as ValidationError)?.Errors });

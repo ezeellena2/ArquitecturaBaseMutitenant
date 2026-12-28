@@ -120,12 +120,13 @@ internal sealed class CompanyReadSource(ICompanyService companies, ICompanyMembe
             Items = rows.Select(row => new
             {
                 row.MemberId,
-                DisplayName = PhoneNamePolicy.Visible(row.DisplayName),
+                DisplayName = PhoneNamePolicy.VisibleBesideEmail(row.DisplayName, row.Email?.DisplayValue),
                 InvitedByPhone = row.State is CompanyMemberState.Invited or CompanyMemberState.Expired
-                    && PhoneNamePolicy.IsPhone(row.DisplayName),
+                    && PhoneNamePolicy.IsPhone(row.DisplayName) ? true : (bool?)null,
                 Email = row.Email?.DisplayValue,
                 State = row.State.ToString(),
-                Roles = row.Roles.Select(role => new { role.Id, role.Name, Scope = role.Scope.ToString(), role.CompanyId }).ToArray(),
+                // Los que tiene en esta empresa, que es la que se pidió.
+                Roles = row.Roles.Select(role => new { role.Id, role.Name }).ToArray(),
             }).ToArray(),
             page.Value.TotalCount,
             page.Value.HasNext,
