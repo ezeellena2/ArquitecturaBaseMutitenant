@@ -48,6 +48,25 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 - **Lo que hoy está excluido sigue excluido,** con su motivo: lo personal, lo de Plataforma que nombra personas y lo que muestra un secreto.
 - **Una vista es una pieza chica,** no la aplicación dentro de un marco. Para lo que no entra, como editar un formulario entero, muestra el resumen y el enlace.
 
+### Cómo funciona, de punta a punta
+
+1. **El programa sabe qué puede pedir.** Al conectarse, nuestro MCP le pasa las acciones permitidas y los campos de cada una. No los decide el programa.
+2. **La persona pide** «invitá a Martín para que cargue gastos en Norte», y el programa manda la acción con lo que entendió.
+3. **Nuestro servidor prepara.** Busca en la base la empresa y el rol, mira los permisos y arma la revisión, sin guardar.
+4. **Devuelve los datos y la vista,** que el programa muestra adentro del chat. La vista es nuestra y vive en nuestro servidor: el programa solo le presta el lugar.
+5. **Un desplegable pregunta al abrirse.** La vista le pide a nuestro servidor qué se puede elegir. Llega lo que hay en ese momento y solo lo permitido, de a páginas y con buscador. Va a la vista y no al modelo.
+6. **La persona confirma.** Se revisan los permisos otra vez y recién ahí se guarda. Lo hecho se ve enseguida en la web, como si se hubiera hecho ahí.
+
+La persona no instala nada nuestro: conecta su programa una vez.
+
+| Por dónde entra | Qué ve |
+|---|---|
+| **La web** | Las pantallas completas de siempre. No cambian y no se suma ninguna al menú |
+| **Nuestro Asistente** | La vista, al pedirle algo |
+| **Claude u otro programa que muestre vistas** | La misma vista, adentro del chat |
+| **Un programa que no las muestra** | Texto, como hoy |
+| **WhatsApp** | Lo mismo con botones, listas y formulario, en V3 |
+
 ## Pantallas ✓
 
 | Tablero | Qué muestra |
