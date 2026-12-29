@@ -37,7 +37,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 | **Ficha** | Una lectura de un registro | Las consultas de uno solo, con sus acciones | V2 |
 | **Reporte** | Un conjunto de datos y la tarjeta que ya existe | Todos los reportes | V2 |
 
-- **Una declaración, todos los lugares.** El área declara su acción o su consulta una vez. Se ve en nuestro Asistente, en Claude y en cualquier programa que muestre vistas, sin tocar esos lugares.
+- **Una declaración, todos los lugares.** El área declara su acción o su consulta una sola vez, sin tocar los lugares donde se ve.
 - **WhatsApp muestra lo mismo con sus piezas:** botones, lista y formulario, porque no puede mostrar una pantalla nuestra. Va en la entrega V3, con E2 y E3 de la [base común](../ia-base-comun/plan.md).
 - **Lo que se cree después la tiene desde el primer día.** Una acción o una consulta nueva se ve sin programar nada en pantalla, y una prueba falla si usa un tipo de campo que las vistas no saben mostrar.
 - **La IA nunca confirma,** y el servidor lo comprueba. Se guarda exactamente lo último que la persona vio, con un comprobante que solo recibe la vista.
@@ -58,7 +58,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 5. **Un desplegable pregunta al abrirse.** La vista le pide a nuestro servidor qué se puede elegir. Llega lo que hay en ese momento y solo lo permitido, de a páginas y con buscador. Va a la vista y no al modelo.
 6. **La persona confirma.** Se revisan los permisos otra vez y recién ahí se guarda. Lo hecho se ve enseguida en la web, como si se hubiera hecho ahí.
 
-La persona no instala nada nuestro: conecta su programa una vez.
+La persona conecta su programa una vez y no instala nada.
 
 | Por dónde entra | Qué ve |
 |---|---|
