@@ -1,6 +1,6 @@
 # Documentos · lectura genérica con IA (spec)
 
-**Estado:** pendiente · spec aprobada por el dueño el 19/12/2026, falta programarla. Reemplaza la lectura de planillas por títulos ([KAN-774](https://ezequielellena0003.atlassian.net/browse/KAN-774), [KAN-775](https://ezequielellena0003.atlassian.net/browse/KAN-775) y la lógica de totales de [KAN-773](https://ezequielellena0003.atlassian.net/browse/KAN-773)). [KAN-758](https://ezequielellena0003.atlassian.net/browse/KAN-758) sigue aparte. Enmienda el [ADR 0056](../../../decisions/0056-lectura-de-documentos-con-ia.md#enmiendas).
+**Estado:** pendiente · [Plan de ejecución](plan.md) · spec aprobada por el dueño el 19/12/2026, falta programarla. Reemplaza la lectura de planillas por títulos ([KAN-774](https://ezequielellena0003.atlassian.net/browse/KAN-774), [KAN-775](https://ezequielellena0003.atlassian.net/browse/KAN-775) y la lógica de totales de [KAN-773](https://ezequielellena0003.atlassian.net/browse/KAN-773)). [KAN-758](https://ezequielellena0003.atlassian.net/browse/KAN-758) sigue aparte. Enmienda el [ADR 0056](../../../decisions/0056-lectura-de-documentos-con-ia.md#enmiendas).
 
 ## Qué leer ✓
 
@@ -39,7 +39,7 @@ Si no coincide, o si el valor no cita una celda (por ejemplo, lo calculó la IA)
 
 **Límites, configurables y en pantalla.**
 - **Con la clave de Plataforma:** «Hojas por archivo» (10 por defecto) y «Filas por hoja» (1000 por defecto). Plataforma fija el máximo y la organización elige dentro del rango, como `FormDocumentLimits`.
-- **Con clave propia** (`AssistantMode.OwnKey`) la organización puede dejarlos sin tope de negocio. Revalidar la fuente efectiva para Documentos antes de cada lectura. Con la clave de Plataforma nunca interpretar `null` como ilimitado. Aplicar el valor por defecto acotado al máximo vigente si no hay límite propio y comprobar la transición en `FormSettingsTests`.
+- **Con clave propia** (`AssistantMode.OwnKey`) la organización puede dejarlos sin tope de negocio. Revalidar la fuente efectiva para Documentos antes de cada lectura. Con la clave de Plataforma nunca interpretar `null` como ilimitado. Aplicar el valor por defecto acotado al máximo vigente si no hay límite propio y comprobar la transición en `FormSettingsResolverTests` y `FormSettingsActionSourceTests`.
 - Siguen los topes técnicos que protegen al servidor: tamaño de archivo, descompresión, adjunto de 10 MB al proveedor y la ventana del modelo, que se cubre dividiendo en bloques.
 - **Si el archivo supera los límites:** no se lee. Se avisa a quien lo mandó y en la bandeja, con los números: «El archivo tiene 14 hojas y se leen hasta 10». Nunca se lee una parte en silencio.
 - Las 50 filas fijas del código desaparecen. El máximo de operaciones por archivo sale de hojas × filas. La autocarga sigue con «Cargas por planilla».
@@ -89,7 +89,7 @@ Las cuatro diferencias están pendientes de diseño y aprobación antes de F1 y 
 
 | # | Qué hace | Archivos | Copia de | Test |
 | --- | --- | --- | --- | --- |
-| B1 | Límites nuevos en dominio, configuración y Plataforma, con «sin tope» solo con clave propia | `FormDocumentLimits.cs`, `FormSettingsService.cs`, migración | `LoadsPerSpreadsheet` | `FormSettingsTests` (rangos, clave propia, 0060) |
+| B1 | Límites nuevos en dominio, configuración y Plataforma, con «sin tope» solo con clave propia | `FormDocumentLimits.cs`, `FormSettingsService.cs`, migración | `LoadsPerSpreadsheet` | `FormFileSettingsTests`, `FormSettingsResolverTests` y `FormSettingsActionSourceTests` (rangos, clave propia, 0060 y campos preservados por MCP) |
 | B2 | Preparar el libro entero como texto estructurado, sin ejecutar nada, con los topes técnicos | `TabularSpreadsheet.cs` (método nuevo), `FormDocumentTextExtractor.cs` | `ReadWorkbook` y `ScanXlsx` | `TabularSpreadsheetTests` (hojas, fórmulas, combinadas, tablas, gráficos, bombas de descompresión) |
 | B3 | Puerto y pedido al proveedor por bloques, con elección única del formulario | `IStructuredDocumentReader.cs`, `AssistantDocumentPromptBuilder.cs`, `AssistantDocumentReader.cs` | `ClassifyAsync` | `FormDocumentReaderTests` con un doble de IA (bloques, contradicción, presupuesto agotado) |
 | B4 | Verificación de cada valor contra la celda citada | `FormDocumentValuePolicy.cs` o una pieza `*Policy` nueva | `CheckAsync` | Pruebas unitarias por tipo (monto exacto, fecha, texto, sin celda) |
@@ -97,7 +97,7 @@ Las cuatro diferencias están pendientes de diseño y aprobación antes de F1 y 
 | B6 | Releer con otro formulario desde el texto preparado (775) | `FormDocumentReclassificationService.cs`, `FormDocumentService.cs` | `ExtractAsync` | `FormDocumentReclassificationTests` (A → B conserva la columna; no se mandan respuestas) |
 | B7 | Respuestas, contrato y ejemplos | `FormDocumentResponses.cs`, `FormDocumentQueryService.cs`, `openapi.json` | `FormDocumentRowResponse` | `FormDocumentHttpContractTests` |
 | B8 | Segundo despliegue: retirar `MapSheetAsync`, `FormDocumentSheetBuilder` y los totales de Documentos | los archivos citados | — | `DuplicateCodeTests`, build y Catálogos verdes |
-| F1 | Origen en bandeja y detalle, celda citada y omitidas | `documents/**`, `locales` | detalle vigente de Documentos | `DocumentsPage.test.tsx` y `DocumentPanel.test.tsx` |
+| F1 | Origen en bandeja y detalle, celda citada y omitidas | `documents/**`, `locales` | detalle vigente de Documentos | `DocumentsPage.test.tsx` y `DocumentReadingSection.test.tsx`. Añadir `DocumentPanel.test.tsx` para las citas |
 | F2 | Límites en Configuración y Plataforma | pantallas de configuración existentes | campo de cargas por planilla | sus pruebas existentes ampliadas |
 | D1 | Ficha, manual con «Para probar» y enmienda de la 0056 | `formularios-documentos.md`, `documentos.mdx` | — | `docs-site/build.test.mjs` |
 
@@ -106,15 +106,16 @@ Las cuatro diferencias están pendientes de diseño y aprobación antes de F1 y 
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|
 | Leer un documento recibido (cola `forms`) | Organización del canal, módulo Forms y Asistente, remitente con formularios elegibles | No es una acción: la dispara el mensaje entrante | Sí: la bandeja y su detalle, que ya existen | Excluido: documentos privados de terceros | B3, B5 |
-| Cambiar los límites de hojas y filas | Organización, `forms.manage` | Se suma a la acción vigente de configuración (`FormSettingsActionSource`), con confirmación | No | Excluido: configuración interna | B1, F2 |
-| Revisar y pasar al formulario | Sin cambios | Sin cambios | Sin cambios | Sin cambios | — |
+| Cambiar los límites propios de hojas y filas | Organización, `forms.manage` | Se suma a la acción vigente de configuración (`FormSettingsActionSource`), con confirmación | No | Campos nuevos excluidos. Conservar ajustes previos de `forms.settings.edit` y comprobar el [límite por operación](plan.md#canales-y-permisos) | B1, F2 |
+| Consultar o cambiar máximos globales de hojas y filas (`GET` y `PUT` en `api/platform/forms/settings`) | Operador de Plataforma con `platform.settings.manage` en ambas operaciones | En la pantalla de Plataforma. Para cambiar, verificar versión y autenticación reciente | Solo configuración global, sin acceso a documentos | La credencial de organización no administra Plataforma | B1, F2. Extender `FormFileSettingsTests`. Denegar ambas operaciones con credencial de Empresa y rechazar el guardado si se retira el permiso después de leer |
+| Consultar estado y revisar o registrar | Organización con `formrecords.read` para consultar. Conservar controles de bandeja y registro | Sin cambios en la confirmación personal | Conservar listado y detalle autorizados | Solo metadatos y estado por `org_form_documents_v1`. Sin revisión ni registro por la integración | B7, `McpFormManagementTests` |
 
 ## Qué verificar al arrancar ✓
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
-| Ventana del modelo | Tamaño de bloque seguro para `Assistant:Documents:ProviderModelId` | Bloques por hoja y filas, medidos con el contador de tokens del proveedor |
-| Clave propia | `AssistantChannelModelPolicy.ResolveDocumentAsync` expone el modo para decidir el tope | Existe `AssistantMode.OwnKey` |
+| Ventana del modelo | Medir con el modelo efectivo de Documentos en Funcionamiento. `Assistant:Documents:ProviderModelId` solo identifica el modelo de arranque | Bloques por hoja y filas, medidos con el contador de tokens del proveedor |
+| Clave propia | `AssistantChannelModelPolicy.ResolveDocumentAsync` expone el modo para decidir el tope | Verificar `Binding.Mode` del resultado y revalidar la fuente en cada bloque |
 | Costo | Medir con un proveedor real 1 hoja × 50 filas y 10 × 1000 antes de fijar los valores por defecto | Requiere el visto bueno del dueño |
 
 ## Decisiones tomadas
