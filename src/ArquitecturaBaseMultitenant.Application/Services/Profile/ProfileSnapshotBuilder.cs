@@ -38,7 +38,7 @@ internal sealed class ProfileSnapshotBuilder(IUserRepository users, IUserTenantA
         var mayReadOrganizationCountry = mayReadSettings && access == Access.Business
             && activeMembership?.Kind == TenantKind.Business;
         var profilePreferences = await preferences.ResolveAsync(account.Culture, mayReadSettings,
-            mayReadOrganizationCountry, cancellationToken);
+            mayReadOrganizationCountry, account.Status == UserStatus.Active, cancellationToken);
         var methods = await loginMethods.ListByUserIdAsync(userId, cancellationToken);
         var hasPersonalMethod = await availability.HasPersonalBackupAsync(userId, methods, cancellationToken);
         var effectivePermissions = await permissions.BuildAsync(userId, access, mayReadSettings, cancellationToken);
@@ -58,6 +58,7 @@ internal sealed class ProfileSnapshotBuilder(IUserRepository users, IUserTenantA
                     && method.VerifiedAtUtc is not null) is { } primaryPhone
                 ? PersonalDataMask.Phone(primaryPhone.Value) : null,
             OrganizationCountryCode = profilePreferences.OrganizationCountryCode,
+            OrganizationBrand = profilePreferences.OrganizationBrand,
             Version = account.ProfileVersion,
             PendingLegalDocuments = await legal.PendingAsync(userId, cancellationToken),
             NeedsPersonalLoginMethod = !hasPersonalMethod,

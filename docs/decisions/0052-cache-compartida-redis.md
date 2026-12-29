@@ -32,6 +32,7 @@ El TTL administra espacio; no sustituye la invalidación. Los responsables inval
 | Permisos por rol, `t:…:role-permissions:<id>` | 1 h | roles de organización | Roles: editar, inactivar o quitar |
 | Permisos efectivos y proyección de empresa por persona, `t:…:permissions:<userId>` | 60 s | organización, cuenta, roles, asignaciones y empresas de organización | Roles/asignaciones; membresías de organización y empresa; cambios de estado de empresa/cuenta |
 | Módulos y vencimientos, `t:…:features` | 5 min | módulos de organización | Plataforma y provisión; el vencimiento se evalúa con TimeProvider en cada uso |
+| Colores y letra, `t:…:brand` | 5 min | marca de la organización | OrganizationBrand, que también avanza PublicSites |
 | Preferencias de organización, `t:…:settings` | 5 min | preferencias de organización | Configuración/nombre de organización |
 | Configuración no sensible de Plataforma, `p:settings` | 5 min | configuración de plataforma | PlatformSettingsService y seed |
 | Monedas, países, zonas, culturas y tipos fiscales, `p:ref:<catálogo>` | 1 h | referencias | ReferenceDataSeeder/DatabaseSeeder |
@@ -85,3 +86,5 @@ Fuentes técnicas: [HybridCache](https://learn.microsoft.com/en-us/aspnet/core/p
 **2026-12-16 · Vigencia según el dato.** Para la marca, las preferencias de organización y los catálogos de referencia, la clave lleva únicamente la identidad fija de la base como sufijo. Tras el commit el adaptador elimina las claves afectadas. Si se pierde el borrado, una carga previa termina después o escribe una versión anterior del sistema, se acepta que el dato dure hasta su vencimiento absoluto (5 minutos para marca y preferencias, 1 hora para referencias). Un cambio por SQL también tiene ese límite. Se siguen avanzando las generaciones para las copias anteriores. La primera lectura tras vencer vuelve a cargar los datos sin tareas programadas.
 
 Para accesos se mantiene la invalidación transaccional. El Asistente y las comprobaciones de permisos de los workers comparten la lectura de generaciones solo dentro de una decisión. Una nueva autorización consulta otra vez las generaciones. Las lecturas HTTP mantienen su alcance por pedido. Ver [regla de caché](../rules/cache.md) y `DistributedCacheTests`.
+
+**2026-12-28 · Marca de organización.** Solo se guarda en caché el resumen de colores, letra y versión. La etiqueta privada avanza en la transacción junto con la de sitios públicos, antes de que estos lean la marca. Para el historial y los nombres se consulta la base en cada lectura autorizada.

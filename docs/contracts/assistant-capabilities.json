@@ -194,6 +194,58 @@
       ]
     },
     {
+      "key": "org_brand",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "settings.read"
+      ],
+      "routes": [
+        "GET api/organization/brand"
+      ],
+      "screen": "business.brand",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_brand_preview",
+      "version": 1,
+      "access": "business",
+      "permissions": [
+        "settings.manage"
+      ],
+      "routes": [],
+      "screen": "business.brand",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_companies",
       "version": 1,
       "access": "business",
@@ -1738,6 +1790,35 @@
       "confirmation": "removeConfirmation",
       "confirmIn": "screen",
       "screen": "business.whatsapp.assistants",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "brand.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "settings.manage"
+      },
+      "saveRoute": "PUT api/organization/brand",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.brand",
       "exposure": "organization",
       "channels": [
         {

@@ -167,6 +167,7 @@ internal sealed class OrganizationAuditEntryBuilder(DisplayFormatter formatter, 
         if (Guid.TryParse(text, out _)) return (false, null);
         var shown = field switch
         {
+            "Font" when entityType == "OrganizationBrand" => AuditTexts.BrandFont(text),
             "DefaultTimeZoneId" or "TimeZoneId" => await formatter.FormatTimeZoneAsync(text, context, cancellationToken),
             // El idioma, en su propio idioma, como el selector de idioma y región y el tablero.
             "DefaultCulture" => await formatter.FormatCultureInItsOwnLanguageAsync(text, cancellationToken),

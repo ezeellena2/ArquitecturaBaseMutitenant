@@ -170,6 +170,7 @@ El cliente ve solo las herramientas que permiten los **roles de la integración*
 | Ver lo que hay para resolver | `org_pending_v1` |
 | Listar empresas y sus miembros | `org_companies_v1`, `org_company_members_v1` |
 | Listar roles y quiénes los tienen | `org_roles_v1`, `org_role_members_v1` |
+| Consultar los colores y la letra de la organización | `org_brand_v1` |
 | Leer la auditoría | `org_audit_v1` |
 | Reportes de personas, de auditoría y de chats de WhatsApp | `members_v1`, `audit_entries_v1`, `whatsapp_chats_v1` |
 
@@ -205,6 +206,7 @@ Antes de modificar un asistente de WhatsApp, consultá su ficha con `assistantId
 
 | Qué hace | Herramienta |
 |---|---|
+| Simular la marca sin guardar y cambiarla | `org_brand_preview_v1`, `brand_edit_v1` |
 | Crear, editar o quitar un rol | `roles_create_v1`, `roles_edit_v1`, `roles_remove_v1` |
 | Invitar, cambiar los roles o quitar a una persona | `users_invite_v1`, `users_edit_v1`, `users_remove_v1` |
 | Editar las opciones de un catálogo o descartar uno propuesto | `catalogoptions_edit_v1`, `formcatalogs_discard_v1` |
@@ -221,6 +223,12 @@ Antes de modificar un asistente de WhatsApp, consultá su ficha con `assistantId
 |---|---|
 | Leer cómo se usa la aplicación, solo de lo que la integración puede usar | `org_help_v1` |
 | Avisar qué le faltó o no entendió al agente; lo ves en **Comentarios del agente** | `submit_feedback_v1` |
+
+### Cómo probar un color sin aplicarlo
+
+Con **Ver la configuración**, pedile «Mostrame la letra y los colores de la organización». Con **Cambiar la configuración**, probá «Simulá el color principal #FFD400, contame qué se ajustaría y dejá la marca como está». La vista previa conserva los demás colores y la letra.
+
+Para aplicar el cambio, el programa tiene que indicar la organización y la versión que revisaste. Si alguien guardó otra versión mientras tanto, consultá la nueva y repetí la vista previa antes de decidir. Los cambios se ven en [Marca](/manual/organizacion/marca).
 
 ## Errores comunes
 
@@ -240,6 +248,8 @@ Las credenciales de una integración de la organización no dan acceso a la copi
 ## Para probar
 
 Con una credencial de prueba, buscá un catálogo y usá su identificador para consultar las opciones. Volvé a leerlo después de un cambio y comprobá que el programa detecte el conflicto si intenta editarlo con la versión anterior.
+
+**Versión de Marca.** En una organización de prueba, simulá un cambio y guardá otro desde la pantalla de Marca. Intentá aplicar la primera propuesta con la versión anterior. Comprobá que el programa informa el conflicto y que se conserva el último cambio de la pantalla.
 
 Con un tema de prueba, guardá la versión, agregá otra pregunta al tema y pedí descartarlo con la versión anterior. Comprobá que se informe el conflicto y que el tema siga pendiente.
 

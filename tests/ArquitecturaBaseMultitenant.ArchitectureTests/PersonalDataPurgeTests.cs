@@ -56,6 +56,7 @@ public sealed class PersonalDataPurgeTests
         ["identity.AspNetUsers"] = Kept("la cuenta: vive mientras exista, y la baja la deja anonimizada (ADR 0035)"),
         ["identity.LegalAcceptances"] = Kept("la prueba legal: la baja le retira solo la IP y el navegador"),
         ["identity.UserTenantAccesses"] = Kept("índice técnico de los accesos que mantienen los triggers de los miembros"),
+        ["tenant.OrganizationBrandRevisions"] = Kept("hasta diez elecciones por organización, con el id de la cuenta que la baja anonimiza"),
         ["tenant.Members"] = Kept("la auditoría nombra al miembro y el contacto enmascarado identifica a quien no entró. Member.Remove vacía el período al salir, también por baja de la cuenta"),
         ["platform.Tenants"] = Kept("la organización, con la cuenta que la registró"),
         ["platform.SecurityEvents"] = Kept("la auditoría de seguridad es append-only (0015) y guarda la IP enmascarada"),

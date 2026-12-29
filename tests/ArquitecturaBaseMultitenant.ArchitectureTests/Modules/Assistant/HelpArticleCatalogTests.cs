@@ -85,6 +85,10 @@ public sealed class HelpArticleCatalogTests
         .BuildServiceProvider();
 
     [Theory]
+    [InlineData("es", Access.Business, "¿Cómo cambio la letra y los colores?", "business.brand")]
+    [InlineData("es", Access.Business, "tipografía", "business.brand")]
+    [InlineData("en", Access.Business, "brand colors and font", "business.brand")]
+    [InlineData("en", Access.Business, "typeface", "business.brand")]
     [InlineData("es", Access.Business, "¿Cómo cambio el logo?", "business.publicpage")]
     [InlineData("es", Access.Business, "LOGOTIPO", "business.publicpage")]
     [InlineData("es", Access.Business, "invitar", "business.users")]

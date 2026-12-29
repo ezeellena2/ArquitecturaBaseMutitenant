@@ -230,7 +230,7 @@ public sealed class McpFormFolderTests(ApiFactory factory)
         var token = await McpTestData.IssueAsync(owner, Permissions.Audit.Read, Permissions.Companies.Read, Permissions.Roles.Read, Permissions.Users.Read,
             Permissions.Forms.Manage);
         // Diseñar incluye leer. El módulo Asistente no está habilitado en esta organización.
-        string[] topics = ["business.audit", "business.companies", "business.home", "business.roles", "business.users",
+        string[] topics = ["business.audit", "business.brand", "business.companies", "business.home", "business.roles", "business.users",
             "forms.detail", "forms.folders", "forms.library", "forms.new", "forms.settings"];
 
         Assert.Equal(topics.Select(topic => "help://" + topic), await McpTestData.ResourcesAsync(mcp, token));
@@ -242,11 +242,11 @@ public sealed class McpFormFolderTests(ApiFactory factory)
 
         // La guía de carpetas le llega a quien usa carpetas, también por los catálogos, y no a quien solo audita.
         var catalogs = await McpTestData.IssueAsync(owner, Permissions.Forms.CatalogsManage);
-        Assert.Equal(["help://business.home", "help://forms.catalogs", "help://forms.catalogs.new", "help://forms.folders"],
+        Assert.Equal(["help://business.brand", "help://business.home", "help://forms.catalogs", "help://forms.catalogs.new", "help://forms.folders"],
             await McpTestData.ResourcesAsync(mcp, catalogs));
         var auditor = await McpTestData.IssueAsync(owner, Permissions.Audit.Read);
-        Assert.Equal(["help://business.audit", "help://business.home"], await McpTestData.ResourcesAsync(mcp, auditor));
-        Assert.Equal(["business.audit", "business.home"], Topics(await McpTestData.ReadAsync(mcp, auditor, "org_help_v1", new { topicKey = "forms.folders" })));
+        Assert.Equal(["help://business.audit", "help://business.brand", "help://business.home"], await McpTestData.ResourcesAsync(mcp, auditor));
+        Assert.Equal(["business.audit", "business.brand", "business.home"], Topics(await McpTestData.ReadAsync(mcp, auditor, "org_help_v1", new { topicKey = "forms.folders" })));
         Assert.True((await McpTestData.RpcAsync(mcp, auditor, "resources/read", new { uri = "help://forms.folders" })).TryGetProperty("error", out _));
 
         static string[] Topics(JsonElement answer) => [.. answer.GetProperty("topics").EnumerateArray().Select(topic => topic.GetProperty("topicKey").GetString()!)];

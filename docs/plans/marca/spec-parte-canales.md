@@ -1,6 +1,6 @@
 # Marca · Canales
 
-**Estado:** pendiente · parte de la [spec](spec.md). Sigue el [contrato de Base de IA](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md). El MCP interno es el mismo catálogo.
+**Estado:** en curso · parte de la [spec](spec.md). Antes de E3 se confirma en la pantalla. La confirmación directa con recibo y la restauración desde los canales quedan en B5. Sigue el [contrato de Base de IA](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md). El MCP interno es el mismo catálogo.
 
 ## Las tres preguntas del pedido
 

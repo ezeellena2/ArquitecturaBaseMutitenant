@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Branding;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.PublicSite;
@@ -16,7 +17,7 @@ public static class OrganizationAuditCategories
             ["users"] = [nameof(Member), nameof(Invitation)],
             ["roles"] = [nameof(Role), nameof(RoleAssignment)],
             ["companies"] = [nameof(Company), nameof(CompanyMembership)],
-            ["settings"] = [nameof(TenantSettings), nameof(TenantDomain)],
+            ["settings"] = [nameof(TenantSettings), nameof(TenantDomain), nameof(OrganizationBrand)],
             ["organization"] = [nameof(PublicPage), nameof(Tenant), nameof(ModuleRequest)],
         }.AsReadOnly();
 }

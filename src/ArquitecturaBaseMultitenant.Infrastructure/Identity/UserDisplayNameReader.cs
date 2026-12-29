@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Identity;
 
+/// <summary>Resuelve los nombres visibles de las cuentas por lote y respeta las bajas al mostrar autoría.</summary>
 internal sealed class UserDisplayNameReader(ApplicationDbContext context) : IUserDisplayNameReader
 {
     public async Task<IReadOnlyDictionary<Guid, string>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
@@ -14,6 +15,12 @@ internal sealed class UserDisplayNameReader(ApplicationDbContext context) : IUse
             .Select(user => new { user.Id, Name = user.DisplayName! })
             .ToDictionaryAsync(user => user.Id, user => user.Name, cancellationToken);
     }
+
+    /// <summary>Una cuenta sin nombre conserva su autoría sin mostrar su correo. Si comenzó la baja se omite.</summary>
+    internal Task<Dictionary<Guid, string>> FindAuthorsAsync(Guid[] userIds, string unnamed, CancellationToken ct) =>
+        VisibleAccounts().Where(user => userIds.Contains(user.Id))
+            .Select(user => new { user.Id, Name = string.IsNullOrEmpty(user.DisplayName) ? unnamed : user.DisplayName! })
+            .ToDictionaryAsync(user => user.Id, user => user.Name, ct);
 
     internal IQueryable<UserDisplayNameRow> Project(IQueryable<Guid> authorizedUserIds) =>
         NamedAccounts().Where(user => authorizedUserIds.Contains(user.Id))
@@ -35,11 +42,14 @@ internal sealed class UserDisplayNameReader(ApplicationDbContext context) : IUse
         return labels;
     }
 
-    private IQueryable<ApplicationUser> NamedAccounts() => context.Users.AsNoTracking()
-        .Where(user => user.DeletedAtUtc == null && user.DeletionLeaseId == null
-            && user.DisplayName != null && user.DisplayName != string.Empty);
+    private IQueryable<ApplicationUser> NamedAccounts() => VisibleAccounts()
+        .Where(user => user.DisplayName != null && user.DisplayName != string.Empty);
+
+    private IQueryable<ApplicationUser> VisibleAccounts() => context.Users.AsNoTracking()
+        .Where(user => user.DeletedAtUtc == null && user.DeletionLeaseId == null);
 }
 
+/// <summary>Proyección del identificador y el nombre para resolver los autores de una consulta en lote.</summary>
 internal sealed class UserDisplayNameRow
 {
     public required Guid Id { get; init; }

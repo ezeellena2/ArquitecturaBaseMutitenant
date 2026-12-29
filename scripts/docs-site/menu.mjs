@@ -44,6 +44,7 @@ export const tabs = [
         ['features/identidad', 'Identidad e ingreso', 'key-round', 'Cuentas, códigos, Google, invitaciones y sesiones.'],
         ['features/personal', 'Espacio personal', 'user', 'La receta para sumar un módulo pensado para personas.'],
         ['features/inicio', 'Inicio de la organización', 'house', 'De dónde salen las tarjetas y «Para resolver».'],
+        ['features/marca', 'Marca', 'palette', 'Colores, letra, vista previa, historial y permisos de la organización.'],
         ['features/organizaciones', 'Organizaciones y empresas', 'building-2', 'Miembros, empresas, dominio de correo y configuración.'],
         ['features/roles', 'Roles y permisos', 'shield-check', 'El área de referencia: si vas a copiar código, copiá este.'],
         ['features/sitio-publico', 'Página pública', 'globe', 'Cómo se publica la página de una organización en su propia dirección.'],

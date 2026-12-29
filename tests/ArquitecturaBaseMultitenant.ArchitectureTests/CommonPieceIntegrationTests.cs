@@ -53,6 +53,7 @@ public sealed partial class CommonPieceIntegrationTests
         ["Identity"] = "cuenta",
         ["Legal"] = "cuenta",
         ["Profile"] = "cuenta",
+        ["Branding"] = "marca",
         ["OrganizationSettings"] = "organizacion",
         ["Invitations"] = "usuarios",
         ["OrganizationUsers"] = "usuarios",

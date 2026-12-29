@@ -174,4 +174,21 @@
   <data name="SecurityEvent.ModuleOfferChanged" xml:space="preserve"><value>Changed the module offering</value></data>
   <data name="SecurityEvent.ModuleRequestApproved" xml:space="preserve"><value>Approved a module request</value></data>
   <data name="SecurityEvent.ModuleRequestRejected" xml:space="preserve"><value>Rejected a module request</value></data>
+  <data name="AuditSummary.OrganizationBrand.Created" xml:space="preserve"><value>Set up the organization’s brand</value></data>
+  <data name="AuditSummary.OrganizationBrand.Updated" xml:space="preserve"><value>Changed the organization’s brand</value></data>
+  <data name="Entity.OrganizationBrand" xml:space="preserve"><value>the organization’s brand</value></data>
+  <data name="Field.Primary" xml:space="preserve"><value>Primary color</value></data>
+  <data name="Field.Menu" xml:space="preserve"><value>Menu</value></data>
+  <data name="Field.MenuAccent" xml:space="preserve"><value>Menu accent</value></data>
+  <data name="Field.TopBar" xml:space="preserve"><value>Top bar</value></data>
+  <data name="Field.Header" xml:space="preserve"><value>Header</value></data>
+  <data name="Field.AlternateRow" xml:space="preserve"><value>Alternate row</value></data>
+  <data name="Field.Font" xml:space="preserve"><value>Font</value></data>
+  <data name="Value.OrganizationBrand.Font.inter" xml:space="preserve"><value>Inter</value></data>
+  <data name="Value.OrganizationBrand.Font.public-sans" xml:space="preserve"><value>Public Sans</value></data>
+  <data name="Value.OrganizationBrand.Font.ibm-plex-sans" xml:space="preserve"><value>IBM Plex Sans</value></data>
+  <data name="Value.OrganizationBrand.Font.source-sans-3" xml:space="preserve"><value>Source Sans 3</value></data>
+  <data name="Value.OrganizationBrand.Font.hanken-grotesk" xml:space="preserve"><value>Hanken Grotesk</value></data>
+  <data name="Value.OrganizationBrand.Font.nunito-sans" xml:space="preserve"><value>Nunito Sans</value></data>
+  <data name="Value.OrganizationBrand.Font.poppins" xml:space="preserve"><value>Poppins</value></data>
 </root>

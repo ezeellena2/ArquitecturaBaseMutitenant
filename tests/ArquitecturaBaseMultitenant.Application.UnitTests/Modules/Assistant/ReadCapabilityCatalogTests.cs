@@ -37,13 +37,13 @@ public sealed class ReadCapabilityCatalogTests
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(33, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(35, capabilities.Count(capability => capability.Access == Access.Business));
         Assert.Equal(15, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Single(capabilities, capability => capability.Key == "assistant_catalog" && capability.Access is null);
         Assert.Equal(
-            ["assistant_catalog", "help_article", "my_account", "my_interactions", "my_organizations", "org_assistant_usage", "org_audit", "org_companies", "org_company", "org_company_members",
+            ["assistant_catalog", "help_article", "my_account", "my_interactions", "my_organizations", "org_assistant_usage", "org_audit", "org_brand", "org_brand_preview", "org_companies", "org_company", "org_company_members",
              "org_find_person", "org_form", "org_form_catalog", "org_form_catalogs", "org_form_documents", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
              "org_form_missing_topics", "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_form_settings", "org_forms", "org_invitations",
              "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "org_whatsapp_assistants", "org_whatsapp_attention",
@@ -65,6 +65,8 @@ public sealed class ReadCapabilityCatalogTests
             Assert.False(fields.TryGetProperty("sql", out _));
             if (fields.TryGetProperty("pageSize", out var size)) Assert.Equal(CapabilityLimits.PageRows, size.GetProperty("maximum").GetInt32());
         });
+        Assert.Equal(["settings.read"], capabilities.Single(capability => capability.Key == "org_brand").Permissions);
+        Assert.Equal(["settings.manage"], capabilities.Single(capability => capability.Key == "org_brand_preview").Permissions);
         Assert.Equal(["modules.read"], capabilities.Single(capability => capability.Key == "org_modules").Permissions);
         Assert.Equal(["platform.modules.read"], capabilities.Single(capability => capability.Key == "platform_module_requests").Permissions);
         Assert.Equal(["roles.read", "users.read"], capabilities.Single(capability => capability.Key == "org_role_members").Permissions);

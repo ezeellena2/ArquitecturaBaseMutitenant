@@ -1,29 +1,30 @@
-using System.Globalization;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Models.Branding;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
-using ArquitecturaBaseMultitenant.Application.Models.Profile;
-using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
-using ArquitecturaBaseMultitenant.Application.Services.Legal;
-using ArquitecturaBaseMultitenant.Domain.Legal;
-using ArquitecturaBaseMultitenant.Application.Services.Profile;
+using ArquitecturaBaseMultitenant.Application.Models.Profile;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
+using ArquitecturaBaseMultitenant.Application.Services.Legal;
+using ArquitecturaBaseMultitenant.Application.Services.Profile;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
-using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Application.Validation.Profile;
-using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Globalization;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Profile;
 
@@ -94,6 +95,28 @@ public sealed class ProfileServiceTests
     }
 
     [Theory]
+    [InlineData(UserStatus.Suspended)]
+    [InlineData(UserStatus.PendingDeletion)]
+    [InlineData(UserStatus.Deleted)]
+    public async Task An_inactive_account_never_receives_the_brand_from_a_still_active_membership(UserStatus status)
+    {
+        using var fixture = new ServiceFixture<ProfileService>();
+        var userId = Guid.CreateVersion7();
+        var tenantId = Guid.CreateVersion7();
+        var memberships = new StubAccesses([
+            new(tenantId, TenantKind.Business, "Perfil", "perfil", TenantStatus.Active, MemberStatus.Active, null),
+        ]);
+        var service = CreateService(new StubCurrentUser(userId, Access.Business),
+            new FakeTenantContext { TenantId = tenantId, TenantKind = TenantKind.Business },
+            new StubUsers(Account(userId) with { Status = status }), memberships, new StubSettings(null), fixture);
+
+        var result = await service.GetAsync(Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.OrganizationBrand);
+    }
+
+    [Theory]
     [InlineData(Access.Business, TenantKind.Business, TenantStatus.Active, MemberStatus.Active, "es-AR", "en-US", "AR", 1)]
     [InlineData(Access.Business, TenantKind.Business, TenantStatus.Active, MemberStatus.Active, "en-US", "es-AR", "US", 1)]
     [InlineData(Access.Consumer, TenantKind.Personal, TenantStatus.Active, MemberStatus.Active, "es-AR", "en-US", null, 1)]
@@ -126,6 +149,11 @@ public sealed class ProfileServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal(personalCulture, result.Value.Culture);
         Assert.Equal(expectedCountry, result.Value.OrganizationCountryCode);
+        if (access == Access.Business && kind == TenantKind.Business &&
+            tenantStatus == TenantStatus.Active && memberStatus == MemberStatus.Active)
+            Assert.Equal(42u, result.Value.OrganizationBrand?.Version);
+        else
+            Assert.Null(result.Value.OrganizationBrand);
         Assert.Equal(expectedReads, settings.Reads);
         Assert.Empty(result.Value.Permissions);
     }
@@ -144,7 +172,7 @@ public sealed class ProfileServiceTests
         var method = new LoginMethodRow(Guid.CreateVersion7(), LoginMethodType.Google, "subject", true,
             verified ? fixture.TimeProvider.GetUtcNow().UtcDateTime : null, managed ? Guid.CreateVersion7() : null);
         var snapshots = new ProfileSnapshotBuilder(new StubUsers(Account(id)), new StubAccesses([]),
-            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog), new StubMethods([method]),
+            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog, new StubBrands()), new StubMethods([method]),
             new LoginMethodAvailabilityPolicy([], new StubGoogle(available), new StubMemberships()),
             new LegalAcceptanceGuard(new StubLegal(), fixture.TimeProvider),
             new ProfileEffectivePermissionsBuilder(new StubPermissions(), new StubPlatformPermissions()), new ProfileModulesBuilder(new StubFeatures(), []));
@@ -167,7 +195,7 @@ public sealed class ProfileServiceTests
         using var fixture = new ServiceFixture<ProfileService>();
         var verifiedAtUtc = fixture.TimeProvider.GetUtcNow().UtcDateTime;
         var snapshots = new ProfileSnapshotBuilder(new StubUsers(Account(id)), new StubAccesses([]),
-            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog), new StubMethods([
+            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog, new StubBrands()), new StubMethods([
                 new(Guid.CreateVersion7(), LoginMethodType.Email, "ana@example.test", true, verifiedAtUtc, null),
                 new(Guid.CreateVersion7(), LoginMethodType.Email, "ana@empresa-a.test", false, verifiedAtUtc, managedId),
             ]),
@@ -203,7 +231,7 @@ public sealed class ProfileServiceTests
                 verifiedManaged ? verifiedAtUtc : null, organizationId),
         ]);
         var snapshots = new ProfileSnapshotBuilder(new StubUsers(Account(id)), new StubAccesses([]),
-            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog), methods,
+            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog, new StubBrands()), methods,
             new LoginMethodAvailabilityPolicy([], new StubGoogle(), new StubMemberships()),
             new LegalAcceptanceGuard(new StubLegal(), fixture.TimeProvider),
             new ProfileEffectivePermissionsBuilder(new StubPermissions(), new StubPlatformPermissions()),
@@ -223,7 +251,7 @@ public sealed class ProfileServiceTests
         var catalog = new JsonReferenceDataCatalog();
         using var fixture = new ServiceFixture<ProfileService>();
         var snapshots = new ProfileSnapshotBuilder(new StubUsers(Account(id) with { Status = UserStatus.Deleted }), new StubAccesses([]),
-            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog), new StubMethods([
+            new ProfilePreferencesResolver(new StubSettings(null), catalog, catalog, new StubBrands()), new StubMethods([
                 new(Guid.CreateVersion7(), LoginMethodType.Phone, "+5491155554521", true, fixture.TimeProvider.GetUtcNow().UtcDateTime, null),
             ]), new LoginMethodAvailabilityPolicy([], new StubGoogle(), new StubMemberships()),
             new LegalAcceptanceGuard(new StubLegal(), fixture.TimeProvider),
@@ -545,7 +573,7 @@ public sealed class ProfileServiceTests
         var effectivePermissions = new ProfileEffectivePermissionsBuilder(permissions ?? new StubPermissions(),
             platformPermissions ?? new PlatformPermissionService(users, platformAssignments ?? new StubPlatformAssignments(null),
                 fixture.TimeProvider, NullLogger<PlatformPermissionService>.Instance));
-        var snapshots = new ProfileSnapshotBuilder(users, accesses, new ProfilePreferencesResolver(settings, catalog, catalog), new StubMethods(),
+        var snapshots = new ProfileSnapshotBuilder(users, accesses, new ProfilePreferencesResolver(settings, catalog, catalog, new StubBrands()), new StubMethods(),
             availability, new LegalAcceptanceGuard(new StubLegal(), fixture.TimeProvider), effectivePermissions,
             new ProfileModulesBuilder(features ?? new StubFeatures(), []));
         return new ProfileService(current, context, snapshots, users, fixture.Validator,
@@ -566,6 +594,15 @@ public sealed class ProfileServiceTests
             return Task.FromResult(rows);
         }
 
+    }
+
+    private sealed class StubBrands : IOrganizationBrandReader
+    {
+        public Task<OrganizationBrandSummaryRow?> FindCurrentAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationBrandSummaryRow?>(new(42, new("#123456", null, null, null, null, null), "inter"));
+
+        public Task<OrganizationBrandRow?> FindDetailAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class StubSettings(TenantSettingsRow? row) : ITenantSettingsReader

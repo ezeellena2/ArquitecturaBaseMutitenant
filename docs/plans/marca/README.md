@@ -4,6 +4,7 @@ Cada organización elige sus colores, su letra, su logo y su ícono, y se ven en
 
 | Documento | Qué contiene |
 |---|---|
+| [Ficha funcional](../../features/marca.md) | colores y letra, permisos, historial y límites por canal |
 | [Spec](spec.md) | qué se puede cambiar y qué no, quién, dónde se ve, contrato y datos |
 | [Colores](spec-parte-colores.md) | la regla para que siempre se lea bien, qué pinta cada color y cómo se probó |
 | [Imágenes](spec-parte-imagenes.md) | logo, ícono, página pública, correos y PDF, qué los frena y cómo pasa el logo que ya está cargado |

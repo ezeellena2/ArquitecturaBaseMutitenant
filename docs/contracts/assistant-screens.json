@@ -142,6 +142,35 @@
       }
     },
     {
+      "key": "business.brand",
+      "access": "business",
+      "route": "/org/marca",
+      "permissions": [
+        "settings.read"
+      ],
+      "helpTopics": [
+        "business.brand"
+      ],
+      "texts": {
+        "es": {
+          "name": "Marca",
+          "asks": [
+            "\u00BFQu\u00E9 colores tenemos?",
+            "\u00BFPor qu\u00E9 mis enlaces no son del color que eleg\u00ED?",
+            "\u00BFC\u00F3mo vuelvo a la marca de antes?"
+          ]
+        },
+        "en": {
+          "name": "Brand",
+          "asks": [
+            "Which colors do we use?",
+            "Why do my links differ from the color I chose?",
+            "How can I restore the previous brand?"
+          ]
+        }
+      }
+    },
+    {
       "key": "business.companies",
       "access": "business",
       "route": "/org/empresas",

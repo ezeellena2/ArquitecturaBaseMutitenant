@@ -1,6 +1,6 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-28
 
 El lado empresa de una cuenta: cada organización tiene su gente, sus empresas, su configuración, sus dominios de correo, su página pública y su auditoría. La usan el Dueño y quienes tienen permisos de organización o de empresa. El tenant sale siempre del claim `tenant_id`, nunca del host ([multitenancy](../architecture/multitenancy.md)); los permisos, de [roles](roles.md). Manual: [Tu organización](../manual/organizacion/index.mdx).
 
@@ -192,11 +192,7 @@ flowchart TD
 
 ## Marca
 
-**Todavía nadie puede cargar una marca.** Están el contrato y la regla de los colores. Falta guardar, la pantalla y aplicarla: el orden está en el [plan](../plans/marca/plan.md), y la ficha propia llega con la primera entrega.
-
-- `GET /api/organization/brand` (`settings.read`) y `PUT` (`settings.manage`) responden 501, y `organizationBrand` de `/api/me` no trae nada.
-- `BrandPaletteRule.Derive` recibe los colores elegidos y devuelve solo los tokens que cambian y lo que corrigió para que se lea. Lo que no devuelve vale el de fábrica.
-- Un color que no se lee no se rechaza: se corrige y se avisa. Se rechaza lo que no es un color (`Branding.Brand.ColorInvalid`, en `colors.{piece}`) y una letra que no está en la lista (`Branding.Brand.FontUnknown`, en `font`).
+[Marca](marca.md) permite elegir los colores y la letra de la aplicación en el acceso de Empresa. La organización comparte la configuración entre sus empresas. Cada miembro activo recibe el resumen al cargar su perfil. Para consultar las versiones hace falta `settings.read` y para guardar, `settings.manage`.
 
 ## Auditoría
 

@@ -32,6 +32,10 @@ public sealed record OrganizationBrandResponse(
     string? SavedBy,
     IReadOnlyList<OrganizationBrandRevisionResponse> Revisions)
 {
+    // El Asistente necesita saber qué cuenta olvidar, pero el identificador no sale por HTTP.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? SavedByUserId { get; init; }
+
     public const int MaxRevisions = 10;
     public const int MaxAdjustments = 8;
 }

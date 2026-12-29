@@ -6,18 +6,18 @@ _Fecha de origen · 2026-12-24_
 
 Inventario del [plan de E10-H](plan.md) según la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md): en qué base va a vivir cada tabla, qué operaciones tocan las dos y cómo se recuperan si se cortan a la mitad. Hoy todo sigue en una sola base y nada de esto cambia lo que hace el sistema.
 
-El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario actualizado con KAN-65 reúne 197 tablas.
+El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario incluye ahora 201 tablas, entre ellas las dos de Marca.
 
 ## Cómo leerlo
 
 | Ubicación | Qué quiere decir | Tablas |
 |---|---|---|
-| `central` | Una sola para toda la instalación | 95 |
+| `central` | Una sola para toda la instalación | 99 |
 | `operativa` | Vive en la base asignada a la organización y se muda con ella | 76 |
 | `quien confirma` | La tabla existe en las dos. Cada fila queda en la base que guarda el cambio que la origina | 14 |
 | `referencia` | Manda la central y cada operativa tiene su copia de solo lectura | 12 |
 
-- **El esquema no decide.** 12 tablas de `tenant` quedan centrales y dos de `platform` se mudan con la organización.
+- **El esquema no decide.** 14 tablas de `tenant` quedan centrales y dos de `platform` se mudan con la organización.
 - **Un espacio personal no se muda.** Su destino fijo es la base que aloja la central, así que esa base también lleva las tablas operativas.
 - **En `quien confirma` decide el guardado, no el alcance del pedido.** Si alguien de la empresa contrata un módulo, la suscripción es central: su clave de idempotencia, su comprobante y su auditoría van a la central aunque el pedido tenga organización.
 - **Las gemelas no cruzan.** `platform.PlatformX` y `tenant.X` son la misma pieza para Plataforma y para una organización. El código elige una.
@@ -55,6 +55,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 | `tenant.Members` | central | El miembro mantiene los índices de ingreso y emite el [período de membresía](../../../rules/multitenancy.md#período-de-membresía). La operativa copia `PeriodId` sin clave foránea | `empresa` · vínculo con la cuenta y período vigente |
 | `tenant.Companies`, `tenant.CompanyMemberships`, `tenant.Roles`, `tenant.RoleAssignments` | central | Los accesos: actualizan los índices de ingreso en el mismo guardado (ADR 0081) | `empresa` · vínculo con la cuenta y permisos |
 | `tenant.Invitations` | central | Crea el miembro, el índice de ingreso y el envío en un solo guardado | `empresa` · correo o teléfono del invitado |
+| `tenant.OrganizationBrands`, `tenant.OrganizationBrandRevisions` | central | La sesión lee la marca y la organización confirma la revisión junto con el cambio | `empresa` · autor de cada versión |
 | `tenant.TenantSettings` | central | Idioma, moneda y zona: los usan el ingreso y el sitio público | `propio` en Personal · preferencias |
 | `public_site.PublicPages` | central | El sitio público y el directorio se leen sin sesión y entre organizaciones (ADR 0081). Guarda también el logo | — |
 

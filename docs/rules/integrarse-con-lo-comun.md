@@ -2,7 +2,7 @@
 
 **Regla:** todo desarrollo contesta, por cada pieza común, si le sirve, cómo se integra o por qué no: al planificar y otra vez al cerrar. Quien entrega una pieza común nueva les pregunta lo mismo a todas las áreas, en el mismo PR. Lo que falta queda pendiente con su tarea anotada.
 
-Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la campana o la ayuda. Un **área** es una parte del producto: cuenta, organización, usuarios, empresas, página pública, personal, plataforma y cada módulo.
+Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la campana o la ayuda. Un **área** es una parte del producto: cuenta, organización, marca, usuarios, empresas, página pública, personal, plataforma y cada módulo.
 
 ## Cómo se hace
 1. **Recorré la tabla** con tu área en mente, al planificar y al cerrar: un «no» de entonces puede haber cambiado. Si la pregunta te da que sí, integrate copiando el ejemplo.
