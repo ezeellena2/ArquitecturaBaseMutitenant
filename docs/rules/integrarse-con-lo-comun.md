@@ -16,6 +16,7 @@ Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la
 | contarlo, agruparlo o bajarlo en una planilla | `reportes` | `IReportDatasetSource` ([reportes](../features/reportes.md)) | `MemberDatasetSource.cs` |
 | que le expliquen cómo se usa | `ayuda` | un artículo en es y en, con su entrada en `index.json` | `Help/Articles/forms/folders.es.md` |
 | preguntarle a la IA por lo que tiene en pantalla, sin explicarle qué es | `icono` | `IAssistantScreenSource`: la dirección de cada pantalla, sus permisos y con qué lectura se relee ([receta](../guides/agregar-una-herramienta-al-asistente.md)) | `RoleScreenSource.cs` |
+| revisar una acción en el Asistente, Claude u otra IA compatible | `vista` | Por cada operación de la pantalla, indicar qué se puede preparar y confirmar, con qué identidad, o el motivo de exclusión. Reutilizar la vista de acción sin duplicar el formulario | [E3 y F7](../plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-tareas.md#front) |
 | recibirlo o contestarlo en el teléfono | `whatsapp` | los canales `IAccountNoticeChannel` e `IInvitationChannel`, sin nombrar WhatsApp | `AccountNoticeIssuer.cs` |
 | enterarse de que algo espera su decisión | `resolver` | `IPendingGroupSource` para «Para resolver», `INotificationSource` para la campana | `OrganizationUserPendingItems.cs` |
 | verlo apenas entra | `inicio` | `IModuleHomeCardSource`; lo de una persona, `IConsumerInteractionSource` | `WhatsAppModuleHomeCardSource.cs` |
@@ -53,8 +54,7 @@ En el mismo PR: sumá su fila acá, declarala en `CommonPieceIntegrationTests` y
 - `Application/Services/Roles/RoleReadSource.cs` y `Application/Services/Roles/RoleActionSource.cs`: preguntar y hacer. Para el ejemplo de arriba, `Application/Modules/Integrations/Services/IntegrationCredentialExpiryService.cs`.
 
 ## Lo verifica
-- `CommonPieceIntegrationTests` (E10): falta una respuesta, un «sí» sin clase, un «no» que el código desmiente, un motivo vacío, un `pendiente` sin tarea, o un módulo o una carpeta nueva sin contestar.
+- `premisas.test.mjs` exige decidir sobre `vista` en el paso 7 y al cerrar. `CommonPieceIntegrationTests` (E10) detecta si falta una respuesta, un «sí» sin clase, un «no» que el código desmiente, un motivo vacío, un `pendiente` sin tarea, o un módulo o una carpeta nueva sin contestar.
 - `ModuleIsolationTests` (E8): nadie nombra a otro módulo. El control que corre antes de cada commit avisa si entra un puerto del núcleo que otros podrían usar y nadie tocó la lista. A mano, en la revisión: que el motivo sea cierto.
-
 ## Detalle
 [Condición de cierre](../guides/condicion-de-cierre.md) · [empezar un desarrollo](../guides/nuevo-desarrollo.md) · [módulos](modulos.md)

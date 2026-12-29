@@ -8,7 +8,7 @@ La regla que aplica cada área está en [¿Botón o pantalla?](spec-parte-declar
 
 ## Las acciones de hoy
 
-El [contrato](../../../../contracts/assistant-actions.json) del 28/12 incluye 34 acciones y 35 definiciones porque `forms.settings.edit` conserva dos versiones. La tabla recoge la clasificación inicial de E3. Al revisar H1, incluir también Carpetas, `modules.request` y `modules.withdraw` y aplicar la regla a cada versión. Las cinco acciones iniciales de la vista MCP no amplían los permisos de confirmación del panel.
+El [contrato](../../../../contracts/assistant-actions.json) del 28/12 incluye 34 acciones y 35 definiciones porque `forms.settings.edit` conserva dos versiones. La tabla recoge la clasificación inicial de E3. Al revisar H1, incluir también Carpetas, `modules.request` y `modules.withdraw` y aplicar la regla a cada versión. La vista común se incorpora a las 24 acciones que ya admiten escritura MCP. Se habilitan cinco con clave, trece ediciones con versión y otras seis, de una en una con las pruebas de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). Hasta entonces, o si el cliente no ofrece vistas, conservar la herramienta vigente. El panel mantiene sus reglas de confirmación.
 
 | Acción | Se confirma con | Motivo o condición |
 |---|---|---|

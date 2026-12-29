@@ -253,6 +253,7 @@ Las premisas siguientes corresponden a B9–B12 y F8–F11. Las tareas de las de
 | ★ [MCP](../../rules/api-http.md) | Sí | B12-mcp · Revalidar lecturas del catálogo | `ModuleChannelQuestionsTests.cs` | Permiso revocado deniega. O05 excluida |  |
 | ☆ [Por WhatsApp](../../rules/permisos.md) | Sí | B12-canal · Respetar habilitación de E2 | `spec-parte-canales.md` | Empleado vinculado y autorizado. Cliente excluido |  |
 | ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | B12-reporte · Comprobar vencimientos de Plataforma | `PlatformModuleReadSource.cs` | Sin importes cobrados ni acceso de organización |  |
+| ★ [Vista de la acción en el Asistente u otra IA](../../rules/integrarse-con-lo-comun.md) | No | Módulos 2 permite consultar oferta, precios y topes en `org_modules@1` y su sucesora. Iniciar la prueba O05 o cambiar condiciones exige confirmación personal en pantalla. La credencial de empresa no puede hacerlo | — | — |  |
 
 ## 8. Por detrás
 

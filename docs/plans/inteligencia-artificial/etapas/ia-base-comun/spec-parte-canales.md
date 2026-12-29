@@ -108,6 +108,32 @@ Con el modelo simulado se comprueba qué consulta corre, qué datos llegan y los
 
 Hoy la 3, la 4 y la 9 **no** se pueden contestar en el chat aunque MCP las dé: la consulta le esconde al modelo el correo, los roles y qué registro cambió. Y la 2 sale a medias: ninguno de los 32 artículos de ayuda dice los pasos. E1 corrige las cuatro, con la [proyección de cada área](spec-parte-declaracion.md#lo-que-ve-el-modelo) y los artículos.
 
+## Rutas sin acción
+
+**Revisión de planificación sobre `7aa323c07`.** Cruzar método y ruta sin distinguir mayúsculas ni la barra inicial de [OpenAPI](../../../../contracts/openapi.json) con `saveRoute` de [acciones](../../../../contracts/assistant-actions.json). Hay 289 POST, PUT, PATCH y DELETE. Algunas son consultas con cuerpo. Descontar 34 rutas distintas (35 definiciones por las dos versiones de `forms.settings.edit`). Quedan **255 sin acción**, no 255 altas pendientes. Las excepciones por canal y los pendientes por acceso siguen en [los TSV](../../../../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverage). No sumar filas por cada acceso ni sumar la deuda de adaptadores a la de acciones.
+
+**Orden propuesto después del corte.** Conservar cada motivo hasta revisar el contrato. La credencial de una organización no sustituye a una persona. Distinguir preparación, identidad, permiso y confirmación.
+
+| Grupo sin acción | Rutas | Prioridad y condición |
+|---|---:|---|
+| Formularios y catálogos · pendientes MCP | 9 | Primero preparar altas, copias, borradores y publicación. Resolver o descartar una publicación requiere al responsable. La vista previa de oferta es auxiliar. Importar conserva la revisión del archivo por la persona. |
+| Empresas y usuarios · pendientes MCP | 11 | Después, preparar empresas, miembros e invitaciones. Exigir una persona para decidir sobre altas de miembros, accesos, estados y reenvíos. Revalidar la empresa y lo que puede delegar. |
+| WhatsApp · pendientes MCP | 30 | En la última tanda, priorizar respuesta y pase al equipo. Las 14 de atención de clientes e internos necesitan identificar al agente. Las tres de difusión requieren revisar audiencia y efecto. Después, las 13 de configuración, números, equipos, contactos e importación con sus permisos. Mantener vinculaciones externas y archivos en pantalla. |
+| Página pública y configuración · pendientes MCP | 7 | Preparar descripción y cambios de configuración. Publicar, retirar, verificar o cambiar dominios exige revisión del administrador. |
+| Marca | 1 | En esta base la ruta es provisional. Reutilizar [MO33P y la matriz de Marca](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/283). Consulta con `settings.read`, simulación y edición por versión con `settings.manage`. Logo en pantalla y restauración después de B5/E3. Contar de nuevo al integrar. |
+| Exclusiones de Empresa y cuenta compartida | 90 | Aplicar los límites de abajo. No son altas automáticas. |
+| Personal exclusivo | 13 | Diez operaciones del chat propio y tres de vinculación de WhatsApp. Conservar sesión de la persona y prueba de posesión para el vínculo. No exponerlas a la credencial de Empresa. |
+| Plataforma exclusiva | 75 | 58 fuera de WhatsApp, según la clasificación siguiente. Las 17 de WhatsApp quedan para la última tanda. |
+| Ingreso, invitaciones públicas y recepción técnica | 19 | Doce de autenticación, cuatro de recuperación, dos de invitaciones y un webhook. Son pasos del protocolo o pruebas de identidad. Una acción externa no reemplaza esos pasos. |
+
+**Qué conviene revisar dentro de las 90 exclusiones.** Las 41 de Formularios incluyen filtros privados, vistas previas y exportaciones. No convertir esos POST en acciones. Cargar, corregir y aprobar tienen prioridad por utilidad, pero exigen el usuario real por adjuntos, autoría, versión y prohibición de aprobar lo propio. Preparar solamente, sin cambiar las decisiones de E20/E21. En las 19 de WhatsApp, conservar adjuntos, revisión de envíos, equipo, ventana y estado de la conversación. Un clic por sí solo es un motivo débil para excluir. Reevaluar fijar, resolver y descartar sugerencias con agente identificado. Las 15 de IA son del turno, configuración o cuota de quien consulta. Las cuatro de integraciones administran secretos. Las otras once son de cuenta (9), aceptación legal (1) y lectura de campana (1). Mantener las decisiones del titular en la aplicación.
+
+**Tandas propuestas.** A · Empresa, primero Formularios y Empresas. B · Plataforma, primero el Asistente del operador y después MCP por persona con P5. C · Ampliar WhatsApp al final. Esto no posterga Motor. En Personal, preparar cambios de perfil y pedir la copia propia exige titular y revisión de las exclusiones de cuenta. El ingreso, métodos de acceso y baja siguen personales.
+
+**Plataforma.** Propuesta tras la [enmienda del 28/12 al ADR 0074](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). Revisar 40 candidatas por permiso individual y efecto. Organizaciones 13 (incluye política de IA, módulos y dominios), formularios 9, modelos y ajustes 4, cuentas 4, módulos 3, invitaciones de operadores 3, recuperaciones 2, configuración y legales 2. No habilitar por conteo. Separar las 18 restantes en diez pasos internos del chat, reautenticación, comprobación de publicación, dar o quitar acceso de operador, restablecer factor y tres operaciones de credenciales. Crear y rotar secretos siguen solo en web. Revocar no emite un secreto, pero queda fuera hasta resolver su alcance. Los cuatro motivos de módulos en `todos` describen la restricción actual. Revisarlos por función al implementar el nuevo control.
+
+**Control de solapamientos.** De 59 `pendiente-mcp`, 57 están arriba. Borrar y desactivar formularios ya tienen acción, y su motivo histórico «pendiente de su acción» quedó viejo. Falta resolver el canal. Otras nueve rutas con acción conservan exclusión MCP. Las cuatro de Plataforma con varios canales cuentan una sola vez. Los motivos de identidad, efectos externos, credenciales, datos privados y archivos siguen vigentes. Revisar el canal para la vista previa de oferta de catálogo antes de tratarla como escritura. No mover filas ni reducir topes hasta resolver cada caso con [CapabilityCoverageTests](../../../../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverageTests.cs).
+
 ## Lo que queda afuera y por qué
 
 | | Qué | Motivo | Qué lo cuida |
@@ -118,9 +144,9 @@ Hoy la 3, la 4 y la 9 **no** se pueden contestar en el chat aunque MCP las dé: 
 | d | Datos de una organización, para un operador | Plataforma no entra a mirar lo de una organización | `Access.Platform` no ve lecturas de Empresa |
 | e | Plataforma, por WhatsApp o MCP: todo hasta E5, y siempre lo que nombra personas | su cuenta entra con segundo factor, y ni el número ni una credencial lo piden. Desde E5 cada operador [lo permite con ese factor y vence](spec-parte-operadores.md), solo para consultar | nace cerrado (`CapabilityExposure.Platform`), y una prueba con datos |
 | f | Credenciales y claves, por MCP | una credencial no puede ver ni dar otras | `integrations.manage` no llega a una credencial |
-| g | Guardar un cambio de Plataforma desde el chat, WhatsApp o MCP | pide el segundo factor y el motivo, en la pantalla | `ConfirmIn` distinto de `Screen` no compila en Plataforma |
+| g | Cambios de Plataforma sin confirmación o sin prueba reciente del segundo factor | [Regla del operador](spec-parte-operadores.md) · hoy solo en web. La ampliación espera implementación | Revocar permiso o vencer el factor impide guardar |
 | h | Lo que un cliente escribió en un formulario, en el chat | puede nombrar a otra persona, y no se podría borrar de una conversación guardada si esa persona pide la baja. Se contesta cuántas hay y el enlace a la planilla | la proyección de `FormRecordReadSource` |
-| i | Lo que hoy no guarda MCP | cada ruta tiene su motivo en `McpWriteCoverage.tsv` | `CapabilityCoverageTests` |
+| i | Lo que hoy no guarda MCP | consultar los motivos por área en [CapabilityCoverage](../../../../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverage) y la [clasificación](#rutas-sin-acción) | `CapabilityCoverageTests` |
 | j | Confirmar con un «sí», hablado o escrito | se presta a guardar por una frase ambigua o un texto reenviado | la batería general de la calificación |
 | k | Descargar un archivo | la IA da el enlace | el archivo de exclusiones de cada área |
 | l | Permitir o prender algo desde el mismo WhatsApp | el que tiene el teléfono en la mano no es siempre su dueño. Se hace con la sesión de la app | `WhatsAppAssistantAccessTests` |

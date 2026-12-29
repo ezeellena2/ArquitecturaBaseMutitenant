@@ -20,7 +20,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 | E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | Motor y KAN-876/877 integrados |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección de Motor. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
-| E5 · Operadores fuera de la web | un operador consulta por WhatsApp o desde su propio Claude | E2 |
+| E5 · Operadores fuera de la web | consultas de operador y cambios por P5 | Consultas por WhatsApp tras E2 |
 
 Un dueño por vez para catálogo, `McpToolEndpoint` y entrada de WhatsApp. Regenerar migraciones en orden. E1b no requiere migración.
 
@@ -62,9 +62,9 @@ Cada prueba enlaza el detalle técnico de su entrega, con los archivos y las dep
 
 ### Motor
 
-**Decisión 340.** Responder con fuentes permitidas, reconocer lo desconocido y ofrecer opciones. Pase solo a pedido o por configuración explícita. [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas) arrancan con espacio para herramientas y el dibujo del menú aprobado. Qué mostrar ante falla y ante tope requiere dos decisiones pendientes e independientes. Aprobar el menú no las resuelve. Ninguna demora el arranque. Reutilizar 876/877. P3 comprueba continuidad. El acceso privado por WhatsApp espera E2.
+**Decisión 340.** Responder con fuentes permitidas, reconocer lo desconocido y ofrecer opciones. Pase solo a pedido o por configuración explícita. [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas) arrancan con espacio para herramientas y el dibujo del menú aprobado. Falla y tope esperan decisiones separadas. El sí al menú no las aprueba. Ninguna frena el arranque. Reutilizar 876/877. P3 comprueba continuidad. El acceso privado por WhatsApp espera E2.
 
-**Corte del 3/1/2027.** La meta del 2/1 incluye Resolver y Menú. Revisar cada parte al terminar y pasarla a PR. El 3/1 revisar en el mismo `main` el aislamiento por canal, los arreglos 876 y 877, las 101 pantallas tras corregir las 47 observadas y el acierto, tiempo y costo de las ocho preguntas. El [código de ingreso y las ocho comprobaciones](../../../traspasos/23/plan.md#alcance-y-dependencias) avanzan en paralelo. E3 y E2 requieren el visto bueno de Ezequiel en el corte y conservan sus dependencias técnicas.
+**Corte del 3/1/2027.** Resolver y Menú entran en la meta del 2/1. Revisar y pasar cada parte a PR al terminar. En el mismo `main` comprobar aislamiento por canal, 876/877, las 101 pantallas tras corregir las 47 observadas y acierto, tiempo y costo de ocho preguntas. [Ingreso y ocho comprobaciones](../../../traspasos/23/plan.md#alcance-y-dependencias) en paralelo. E3 y E2 esperan el sí de Ezequiel y mantienen sus dependencias.
 
 Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento de intentos (`AssistantFailed`) en `WhatsAppAssistantTurnService`, además de `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Verificar que ninguna de esas causas derive por sí sola. Distinguir el menú de equipos de las opciones autorizadas de la bandeja.
 
@@ -292,6 +292,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 | ★ [MCP](../../../../rules/api-http.md) | Sí | B4-catalogo · Separar relevancia del turno y exposición externa | `McpCapabilityCatalog.cs` | F4 y F5 conservan la oferta autorizada. Capacidad de prueba con otro esquema sin cambiar el motor |  |
 | ☆ [Por WhatsApp](../../../../rules/permisos.md) | Sí | W4-canal · Separar atención pública de consultas vinculadas | `ConversationCasePolicy.cs` | Sin vínculo, la consulta privada se rechaza |  |
 | ☆ [Reportes](../../../../rules/paginado-y-busqueda.md) | Sí | P1-reportes · Conservar lecturas y reportes de la app. Motor no agrega fuentes | `SemanticReportExecutor.cs` | Recuento propio, denegación ajena, sin ventas ficticias |  |
+| ★ [Vista de la acción en el Asistente u otra IA](../../../../rules/integrarse-con-lo-comun.md) | Sí | F7-vista · Compartir la revisión con MCP por acción y versión | `AssistantActionCard.tsx` | Mismos datos con igual permiso. Sin vista se conserva el catálogo |  |
 
 ## 8. Por detrás
 

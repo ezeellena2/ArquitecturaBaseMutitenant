@@ -2,7 +2,7 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** pendiente · [spec](spec.md) · [plan del área](../../plan.md)
+**Estado:** en curso · B1 y B2 integrados. Historial pendiente · [spec](spec.md) · [plan del área](../../plan.md)
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -10,7 +10,7 @@
 
 **Al terminar:** Lucía se entera de que le aprobaron la S-082, la encuentra un mes después y lo puede preguntar. También puede preguntar qué sigue esperando.
 
-Va en tres entregas chicas: **preguntar** (B1 y B2, sin tablas), **guardar** (B3 a B10) y **la pantalla** (F1 a F4). Las tres esperan [N0](../n00-cimientos/plan.md): sin él, quien vuelve encontraría lo de antes en su chat. Las dos últimas van a la par desde el contrato.
+Va en tres entregas chicas: **preguntar** (B1 y B2, sin tablas), **guardar** (B3 a B10) y **la pantalla** (F1 a F4). Con [N0](../n00-cimientos/plan.md) integrado, el historial y la pantalla esperan el turno posterior al corte y su contrato.
 
 ## Contrato
 
@@ -22,7 +22,7 @@ Contrastar la spec con `main`: N0, Carpetas y K1 integrados, y qué dejó la bas
 
 Primero el contrato: los modelos, las rutas nuevas y los campos que se suman, con su documento generado y los tipos del front. Fijar ahí el formato de `id` y los valores de `kind`: sin eso el front no puede arrancar. La ruta entra con su servicio y devuelve la lista vacía hasta B5: así no hay respuestas 501 que limpiar.
 
-Las dos rutas que guardan una novedad van ya acá a las exclusiones de MCP, con su motivo: en `McpWriteCoverage.tsv` y en la lista cerrada de `CapabilityCoverageTests`, como `FormEntryRoutes`. El archivo está en su tope de 105. Si E1b ya entró, van en `CapabilityCoverage/notifications.tsv`.
+K1 · E1b ya entró. Al incorporar cada escritura personal del historial, justificar su exclusión en `CapabilityCoverage/notifications.tsv` como la lectura de la campana. No registrar por anticipado rutas que aún no existen.
 
 | Caso | Tareas |
 |---|---|
@@ -142,6 +142,9 @@ Vacía.
 | ★ [MCP](../../../../rules/api-http.md) | Sí | T26 · B2 y K1. Excluir lecturas personales y escrituras de estado. Conservar ambas versiones organizativas durante un despliegue. | `ReadCapabilityCatalogTests.cs` | AV-01F. Una credencial recibe el esquema y resultado pedidos. Las operaciones personales figuran como inexistentes. |  |
 | ☆ [Por WhatsApp](../../../../rules/permisos.md) | Sí | T27 · B1–B2 y B10 con E2. Consultar como empleado autenticado y autorizado. | `ModuleChannelQuestionsTests.cs` | AV-01F. Mismo alcance que en el Asistente. Sin permiso se ocultan los datos. |  |
 | ☆ [Reportes](../../../../rules/paginado-y-busqueda.md) | Sí | T28 · B2. Incorporar estado en form_submissions@2 con formrecords.read. | `FormSubmissionDatasetSource.cs` | El total por estado coincide con la planilla y se mantiene el contrato @1. |  |
+| ★ [Vista de la acción en el Asistente u otra IA](../../../../rules/integrarse-con-lo-comun.md) | No | B1/B2 son consultas. La campana y el historial requieren la identidad personal. Ninguna lectura confirma una decisión | — | — |  |
+
+**Alcance de T26.** B1/B2 integrados. Con Formularios y `formrecords.read`, Claude u otra IA por MCP de Empresa puede contar por estado, buscar y consultar respuestas de la organización (`form_submissions_v2`, `org_form_record_search_v2`, `org_form_record_v2`). `org_pending_v1` excluye aprobaciones. Consultar no aprueba ni rechaza. La credencial de la organización no representa a la persona. Quedan fuera campana, mis aprobaciones, mis respuestas y marcar leído. También el futuro historial, guardar o quitar avisos y el plazo que administrará Plataforma. [Matriz](../../spec-parte-canales.md#matriz-por-operación) y [motivos](../../spec-parte-canales.md#lo-que-queda-afuera-y-por-qué).
 
 ## 8. Por detrás
 

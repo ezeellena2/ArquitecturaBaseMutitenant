@@ -78,6 +78,8 @@ Completá la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-op
 
 En la spec enlazá el plan. Borrá esta tabla de la copia. El [comando de planificación](../guides/nuevo-desarrollo.md#premisas-del-plan) toma de esta plantilla los diez pasos de `plan.md`. 🔴 indica una pregunta obligatoria y 🟡 una optativa. Las respuestas se revisan en el mismo plan al cerrar. Cada pregunta remite a sus fichas, a [una pieza común](../rules/integrarse-con-lo-comun.md#preguntate) o a la [condición de cierre](../guides/condicion-de-cierre.md).
 
+**Vista de una acción.** El paso 7 se contesta por desarrollo aunque el área ya tenga antecedentes. Indicá acción, versión, permisos, canal, confirmación, prueba y qué se conserva si el cliente no muestra vistas. Una lectura o una operación reservada a la aplicación explica su límite. Si queda para después, nombrá la tarea. Al cierre comprobá el comportamiento o revalidá el motivo. Una propuesta, un ícono o una ruta HTTP por sí solos no habilitan una escritura. La pieza está en planificación hasta que se entregue el componente común. Al entregar B1, reemplazar `PlannedView` por la detección del aporte real en `CommonPieceIntegrationTests` y actualizar las respuestas de las áreas.
+
 | Paso | Pregunta | Nivel | Fichas | Piezas | Cierre |
 |---|---|---|---|---|---|
 | 1. Qué es | Qué resuelve y para quién | 🔴 | [documentacion](../rules/documentacion.md) | — | — |
@@ -111,6 +113,7 @@ En la spec enlazá el plan. Borrá esta tabla de la copia. El [comando de planif
 | 7. IA | Preguntar | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | preguntar | Asistente, WhatsApp y MCP |
 | 7. IA | Pedir que lo haga | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | hacer | — |
 | 7. IA | Ícono en la pantalla | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | icono | — |
+| 7. IA | Vista de la acción en el Asistente u otra IA | 🔴 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | vista | — |
 | 7. IA | Ayuda | 🔴 | [documentacion](../rules/documentacion.md) | ayuda | — |
 | 7. IA | MCP | 🔴 | [api-http](../rules/api-http.md) [permisos](../rules/permisos.md) | — | — |
 | 7. IA | Por WhatsApp | 🟡 | [permisos](../rules/permisos.md) | — | — |

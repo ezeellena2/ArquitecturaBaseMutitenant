@@ -36,6 +36,25 @@ test('la plantilla reparte cada ficha, pieza vigente y regla de cierre una sola 
   assert.ok(JSON.parse(await leer('scripts/arneses/alinear-etapas/arnes.json')).detectores.includes('premisas'));
 });
 
+test('vista es obligatoria en el paso 7 y el área no decide por una pantalla nueva', async () => {
+  const vista = lista[6].preguntas.filter(p=>p.piezas.includes('vista'));
+  assert.equal(vista.length,1);
+  const titulo = vista[0].titulo;
+  const sinVista = completo.split('\n').filter(l=>!l.includes(titulo)).join('\n');
+  assert.deepEqual(control(sinVista).errores.map(e=>e.real),[titulo+' · sin respuesta']);
+  const registro = await leer('tests/ArquitecturaBaseMultitenant.ArchitectureTests/CommonPieces.txt');
+  for (const area of ['usuarios','cuenta']) {
+    const actualizado = crear(sinVista,{area,registro});
+    assert.equal(control(actualizado).errores.length,1);
+    assert.match(control(actualizado).errores[0].real,/Vista/);
+    assert.match(actualizado,/Vista de la acción.*Área · (no|pendiente) ·/);
+    const afirmativo = actualizado.replace(/(Vista de la acción.*?\|)  \|  \| (Área .*?) \|  \|/, '$1 Sí | V1 · Revisar | $2 | Probar |');
+    assert.match(control(afirmativo).errores[0].real,/archivo de ejemplo/);
+    assert.deepEqual(control(crear(completo,{area,registro})),{errores:[],avisos:[]});
+  }
+  assert.ok(control(completo,true).errores.some(e=>e.real.startsWith(titulo)));
+});
+
 test('diez pasos, resumen visible, rojo obligatorio, amarillo optativo y completo verde', () => {
   const borrador = crear();
   assert.equal(filas.length, lista.flatMap(p=>p.preguntas).length);
