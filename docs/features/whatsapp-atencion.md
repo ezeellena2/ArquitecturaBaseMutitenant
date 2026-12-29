@@ -1,6 +1,6 @@
 # Atención
 
-**Revisado:** 2026-12-28
+**Revisado:** 2026-12-29
 
 Cubre el bot, los equipos y la atención de las bandejas, el modo de atención con asistentes y los archivos del chat. Lo común del módulo (rutas, permisos y puertos) está en el [resumen](whatsapp.md).
 
@@ -95,7 +95,7 @@ Requiere el módulo Asistente; la configuración de los casos, los topes y los a
 flowchart TD
   S["Un chat nuevo toma el modo de su bandeja"] --> A["Modo Asistente"]
   S --> B["«Atención manual»"]
-  A -->|"El Asistente lo deriva"| C["Queda marcado «Necesita una persona»"]
+  A -->|"Pedido de una persona o regla expresa"| C["Queda marcado «Necesita una persona»"]
   A -->|"Alguien lo toma"| B
   C --> B
   B -->|"A mano, o por retorno"| A
@@ -104,6 +104,8 @@ flowchart TD
 - Cada bandeja de organización tiene su modo inicial y su regla de retorno (`WhatsAppInboxAttention`; «por inactividad», de 5 a 1440 minutos). Una conversación fijada conserva su modo.
 - Tomar, responder o pasar (a una persona o a un equipo) pasa el chat a atención manual e invalida el turno y cualquier respuesta del Asistente en camino; tomar, responder o pasar a una persona quita además «Necesita una persona», y pasar a un equipo empieza la espera de una persona desde ese momento. Pasar a Asistente pide `whatsapp.manage` además del permiso de la bandeja. El menú del bot se usa en Clientes en atención manual.
 - Los mensajes entrantes agrupan la ráfaga; el turno es el mensaje durable `RunWhatsAppAssistantTurn`, que comprueba ventana, módulo, modo y la entrada que abrió la ráfaga. Si una persona tomó o pasó el chat mientras tanto, la respuesta del Asistente no sale (si quedó en atención manual con borrador sugerido, solo queda como borrador).
+- **Orientación y menú.** Un saludo solo se atiende localmente. Se puede contestar una pregunta con conocimiento permitido aun sin un caso específico. El menú de respuesta pertenece al número y a la bandeja del chat. No sustituye la bienvenida ni el selector de equipos. Si falta el dato, se reconoce sin inventarlo. El límite mensual, un fallo o el fin de los reintentos no cambian el modo de atención. La toma humana detiene cualquier respuesta pendiente.
+- **Entrega en dos versiones.** Primero se admiten elecciones pendientes, con el inicio de nuevas botoneras apagado. Tras verificar que todas las copias y las imágenes de reversión son lectoras, se habilita el inicio en una entrega aparte. Al volver atrás se deja de ofrecer el menú y se conservan las elecciones vigentes. [KAN-876](../plans/traspasos/23/spec.md) conserva su activación independiente.
 - **Saludo y formulario.** En «Hola, quiero cargar gastos» o «Quiero cargar gastos, gracias», la cortesía no requiere otra respuesta. Se ofrece una vez el formulario habilitado para esa persona. Una pregunta conserva su sentido y pedir atención humana tiene prioridad. Ver [Asistentes](../manual/whatsapp/asistentes.mdx) y [Formularios por WhatsApp](../manual/formularios/por-whatsapp.mdx).
 - Si el modelo combina una oferta con otra acción, se descarta todo el conjunto. En una ráfaga automática, el puerto devuelve `Conversation.Agent.NoAction` y el chat la termina bajo bloqueo, sin envío, pase ni segunda llamada al modelo. Aunque se retire el formulario o se deshabilite `Ignore` entre la llamada y el guardado, el chat sigue en atención automática. Una propuesta real siempre se revalida con el contexto y los permisos vigentes.
 - Al liquidar una mezcla se guardan juntos dos recibos cifrados sin el contenido de la respuesta. El lector anterior conserva el `Ignore` ligado al contexto original. El actual reconoce además el descarte por organización, canal, conversación, mensaje y vencimiento de la ráfaga. Los dos vencen a las 24 horas y los elimina la limpieza habitual. La garantía exige retirar las réplicas anteriores y conservar una imagen con el arreglo para volver atrás. Una copia vieja todavía puede derivar al cambiar el contexto. Lo verifican `AssistantChannelProposalTests`, `AssistantConversationAgentTests`, `WhatsAppAssistantTurnTests` y `WhatsAppMixedOfferTests`.
@@ -111,6 +113,23 @@ flowchart TD
 - El historial de cambios de modo guarda fecha, motivo y cuenta cuando intervino una persona; la baja de cuenta borra esa atribución.
 - «Preguntas sin respuesta» agrupa temas sin nombres ni mensajes; quien tiene `whatsapp.manage` los revisa o descarta con su versión, y una consulta posterior puede reabrir uno descartado.
 - **Asistente por equipo:** cada equipo usa uno de la organización o el principal. En Clientes, con varios activos, el menú elige equipo; si la persona escribe en vez de elegir, el bot reenvía el menú una vez y después contesta el principal. Al pasarlo a otro equipo queda en atención manual; si luego vuelve a modo Asistente (a mano o por retorno), conserva ese equipo y la ráfaga siguiente usa el asistente del destino. Dar de baja un secundario pasa sus equipos al principal, y una respuesta suya en curso se descarta.
+
+### Menú del Asistente
+
+Una falla al transcribir un audio, una segunda duda al crear o un error al ofrecer un formulario desde un documento conservan el modo Asistente. Pedir texto o aclarar qué falló. El indicador de pase de una aclaración de autoría agotada se interpreta como duda, sin autorizar una derivación. Un pedido humano explícito se atiende antes de iniciar la creación.
+
+**Convivencia.** Primero se instala el lector con la emisión de botones nuevos desactivada. El texto sigue disponible. Después de comprobar todas las réplicas y las imágenes de reversión, se puede habilitar por separado el emisor de Menú. Al volver al lector, una selección pendiente conserva su efecto único, incluso si llega repetida. No volver a una versión anterior al lector mientras haya opciones pendientes. La lista de adjuntos de KAN-876 tiene otro emisor y conserva su propio control.
+
+| Operación | Alcance y control |
+|---|---|
+| Contestar u orientar | Clientes e Internos de la organización, dentro de la ventana. Validar la configuración antes de guardar y enviar. Nunca usar el número para conceder acceso a datos privados. |
+| Abrir y elegir | Bloquear el chat, comprobar el destinatario, la bandeja, el equipo y las opciones autorizadas. Volver a comprobar la versión del formulario. Una opción que se retiró no se ejecuta ni revela su contenido. |
+| Pedir atención | Solo el pedido de la persona o una regla expresa vigente permite el pase. Un error de entrega no implica otro intento de IA. |
+| App, Plataforma, informes y MCP | Esta interacción se limita a una conversación de WhatsApp. No agrega herramientas, datos privados ni una nueva operación administrativa. |
+
+**Carpetas.** `Application/Modules/WhatsApp/Actions` y `Services` resuelven la conversación. `Models` conserva el recibo de selección en la acción existente.
+
+**Lo verifica.** `ConversationActionCatalogTests`, `WhatsAppResponseMenuTests`, `WhatsAppAssistantTurnTests` y `WhatsAppMixedOfferTests`. [Guía de Asistentes](../manual/whatsapp/asistentes.mdx).
 
 ## Archivos del chat
 

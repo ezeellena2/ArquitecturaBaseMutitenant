@@ -19,9 +19,26 @@ En un chat ya iniciado y atendido por el Asistente, si una foto o un PDF válido
 | Tablero | Qué muestra |
 |---|---|
 | T23-Atencion | Adjunto sin destino con «Ver opciones», oferta única y ventana cerrada |
-| T23-Aclaracion | Propuesta del motor y P3 para consulta vaga, dato faltante, menú, falla y tope, fuera de estos dos arreglos |
+| T23-Aclaracion | Seis momentos aprobados el 29/12/2026 para Motor, con su par de teléfono. Incluye saludos solos, falla y tope. |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). La confirmación de los demás tableros (347) sigue pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
+
+### Menú de respuestas · decisión del 29/12/2026
+
+Dentro de [Motor](../../inteligencia-artificial/etapas/ia-base-comun/spec-parte-casos.md#motor-de-respuestas), la entrada de WhatsApp aplica estas salidas en Clientes e Internos. Se conserva el menú de equipos. No se crean herramientas de MCP, consultas privadas por teléfono, reportes ni etapas.
+
+| Entrada | Qué recibe la persona |
+|---|---|
+| Saludo solo o consulta vaga | Una orientación con «Ver menú» y acceso a una persona. El saludo con un formulario deja una sola oferta y el saludo con una pregunta conserva la consulta. |
+| Ver menú | Lista de opciones vigentes del número y formularios publicados para esa audiencia. Un renglón e ícono por opción. El botón corto de atención se identifica como «Pedir una persona» y en la lista figura «Hablar con una persona». |
+| Falta un dato | Reconocerlo y ofrecer lo que sí se conoce, sin inventar la respuesta. Registrar el tema solo con contexto válido. |
+| Pedido de una persona | Un solo pase al solicitarlo o por una regla expresa vigente. La toma manual detiene los envíos automáticos. |
+| Límite mensual | «Ahora no puedo responder esa consulta. Podés elegir otra opción o pedir ayuda.» Sin mencionar presupuesto, consumo ni precios internos. |
+| Falla de IA o reintentos agotados | «No pude consultar ese dato. Podés elegir otra opción o pedir ayuda.» Sin otra inferencia. Una entrega externa incierta no se repite a ciegas. |
+
+Para orientación, respuesta, falta de datos, falla y límite, ofrecer el menú y el acceso a una persona cuando se habilite la emisión. El servidor revalida organización, canal, bandeja, identidad, acceso y versiones al elegir y antes del efecto. Una opción retirada no revela su contenido. La respuesta y la marca de elección se guardan juntas. Comprobar los seis casos en `WhatsAppResponseMenuTests`, el agotamiento en `WhatsAppAssistantTurnTests` y el rechazo de la oferta mixta en `WhatsAppMixedOfferTests`.
+
+**Convivencia (ADR 0060).** Los lectores anteriores reconocen el formato de identificación pero no saben resolver estas opciones. Primero instalar lectores y ofrecer solo texto en la composición normal. Ensayar emisión y reversión con dobles, incluida una elección pendiente atendida una vez por la versión lectora. Habilitar los botones en una entrega separada tras comprobar todas las réplicas y las versiones de reversión. La activación de adjuntos 876 se decide por separado.
 
 ## Contrato ✓
 
@@ -33,7 +50,7 @@ AssistantChannelTurnBuilder ya pide que OfferForm vaya solo. Concretar en las in
 
 **Lista vigente en KAN-876.** Conservar `WhatsAppDocumentMenuWriter` y `WhatsAppDocumentChoiceWriter`. La aprobación del menú de Motor no habilita la emisión de listas de adjuntos. Respetar los [dos despliegues compatibles](../../../features/whatsapp-atencion.md). Usar el emisor de listas de WhatsApp y las opciones activas del número y la bandeja. Respetar idioma, límites, equipo y destino autorizado. Al seleccionar, validar que la opción ofrecida siga disponible. No reiniciar la bienvenida ni cambiar a la persona de equipo por mostrar la lista. Si no hay opciones, explicar la limitación y cómo pedir a una persona, sin botón vacío, formulario inventado ni pase. Si hay pedido de persona en el pie o una regla expresa de pase, respetar ese destino una sola vez, sin otra respuesta automática.
 
-La toma humana prevalece en cualquier momento. Fuera de las 24 horas, cero mensajes y cero plantillas automáticas, sin generar un pase por vencimiento. Conservar el motivo interno y la opción manual de 321. El indicador de 880 va aparte. Una falla o un tope tampoco provocan un pase automático. El [motor posterior a E1b](../../inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) propone su salida visual y el menú nuevo. Ambos quedan fuera de 876 y 877.
+La toma humana prevalece en cualquier momento. Fuera de las 24 horas, cero mensajes y cero plantillas automáticas, sin generar un pase por vencimiento. Conservar el motivo interno y la opción manual de 321. El indicador de 880 va aparte. Una falla o un tope tampoco provocan un pase automático. El [motor posterior a E1b](../../inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) incorpora la salida aprobada y el menú nuevo fuera de 876 y 877.
 
 Antes de descubrir, ejecutar y entregar, revalidar cuenta registrada, sesión, acceso, organización, empresa aplicable, suscripción, módulo y permisos. El canal solo restringe. Fuera de ámbito, 404 sin pistas. Denegación de operación propia, 403. Conservar el contrato de mantenimiento y cuotas de la ruta. La interfaz cancela respuestas tardías, borra datos privados al perder acceso y no ofrece datos viejos en otro contexto.
 

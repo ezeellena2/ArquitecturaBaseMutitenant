@@ -7,10 +7,15 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Guarda la acción de la conversación y su salida asociada en la transacción del turno.</summary>
 internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepository actions,
     IWhatsAppAssistantFormOfferIssuer forms, WhatsAppReplyIssuer replies, WhatsAppConversationMessageWriter messages,
-    WhatsAppHandoffWriter handoff, WhatsAppSuggestionWriter? suggestions = null)
+    WhatsAppHandoffWriter handoff, WhatsAppGuidanceWriter guidance, WhatsAppSuggestionWriter? suggestions = null)
 {
+    internal Task<Result> WriteGuidanceAsync(WhatsAppChat chat, Guid turnId, ConversationAgentConfig config,
+        WhatsAppNeedsPersonReason? reason, DateTime nowUtc, CancellationToken ct) =>
+        guidance.WriteAsync(chat, turnId, config, reason, nowUtc, ct);
+
     internal void SaveDraft(WhatsAppChat chat, Guid turnId, string text, DateTime nowUtc, Guid? agentId)
     {
         var action = WhatsAppAssistantAction.Suggest(chat.Id, turnId, nameof(ConversationActionKind.AnswerFromKnowledge),
@@ -19,41 +24,40 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
         chat.SetAssistantDraft(action.Id);
     }
 
-    internal async Task<Result> WriteAsync(WhatsAppChat chat, ConversationTurn turn, IReadOnlyList<WhatsAppPlannedAction> plan,
+    internal async Task<Result> WriteAsync(WhatsAppChat chat, ConversationTurn turn, ConversationAgentConfig config,
+        IReadOnlyList<WhatsAppPlannedAction> plan,
         WhatsAppAssistantReplyWindow? window, IReadOnlyDictionary<WhatsAppConversationCharge, WhatsAppAssistantReservation> reservations,
         DateTime nowUtc, CancellationToken ct, IReadOnlyDictionary<Guid, Guid>? suggestedActions = null)
     {
+        var orient = plan is [{ Text: not null, AppOnlyFormId: null }]
+            && plan[0].Kind is ConversationActionKind.AnswerFromKnowledge or ConversationActionKind.ExactReply
+            && turn.Messages.LastOrDefault(item => item.Id == turn.TurnId)?.Kind != ConversationInputKind.Document;
+        var menu = orient ? await guidance.CaptureAsync(chat, turn.AgentId, config, plan[0].Kind, ct) : null;
+        if (orient && menu is null) return WhatsAppAssistantErrors.ReplyNotAllowed;
         for (var position = 0; position < plan.Count; position++)
         {
             var step = plan[position];
-            var details = new WhatsAppAssistantActionDetails(step.Text, step.Proposal.Why, step.Proposal.Used, step.Buttons, step.CaseName)
+            var details = new WhatsAppAssistantActionDetails(step.Text, step.Proposal.Why, step.Proposal.Used,
+                menu is null ? step.Buttons : null, step.CaseName)
             {
                 AppOnlyFormId = step.AppOnlyFormId,
+                ResponseMenu = menu,
             }.Write();
             var action = WhatsAppAssistantAction.Decide(chat.Id, turn.TurnId, position, step.Kind.ToString(), step.Proposal.CaseId,
                 step.Candidate?.DefinitionId, details, nowUtc, turn.AgentId);
-            var issued = await IssueAsync(chat, action, step, window, nowUtc, suggestedActions, ct);
-            if (issued.IsFailure) return issued;
+            if (menu is not null && window is not null && step.Text is { } text)
+                await guidance.SendAsync(chat, action, window, text, menu, nowUtc, ct);
+            else
+            {
+                var issued = await IssueAsync(chat, action, step, window, nowUtc, suggestedActions, ct);
+                if (issued.IsFailure) return issued;
+            }
             if (reservations.TryGetValue(step.Charge, out var reservation))
                 action.SealQuota((int)reservation.Key.Purpose, reservation.Key.WindowKey, reservation.Key.SubjectHash);
             actions.Add(action);
         }
 
         return Result.Success();
-    }
-
-    internal async Task WriteHandoffAsync(WhatsAppChat chat, WhatsAppNeedsPersonReason reason, string? text, DateTime nowUtc,
-        CancellationToken ct, int? replyLimit = null, string? reasonCode = null, Guid? agentId = null, Guid? documentTurnId = null)
-    {
-        var turnId = documentTurnId ?? chat.AssistantBurstMessageId;
-        var sent = await handoff.WriteAsync(chat, reason, text, nowUtc, ct, replyLimit);
-        if (turnId is not { } currentTurn) return;
-
-        var details = new WhatsAppAssistantActionDetails(text, null, null, ReasonCode: reasonCode ?? reason.ToString()).Write();
-        var action = WhatsAppAssistantAction.Decide(chat.Id, currentTurn, 0, nameof(ConversationActionKind.Handoff), null, null, details, nowUtc,
-            agentId);
-        if (sent is { } receipt) action.SealDelivery(receipt.MessageId, receipt.OutboxMessageId);
-        actions.Add(action);
     }
 
     private async Task<Result> IssueAsync(WhatsAppChat chat, WhatsAppAssistantAction action, WhatsAppPlannedAction step,

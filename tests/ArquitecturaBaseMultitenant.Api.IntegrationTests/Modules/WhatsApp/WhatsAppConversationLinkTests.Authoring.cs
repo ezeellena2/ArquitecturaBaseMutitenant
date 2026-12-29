@@ -46,6 +46,7 @@ public sealed partial class WhatsAppConversationLinkTests
     [InlineData(true, "wrong-number")]
     [InlineData(false, "reply-expired")]
     [InlineData(true, "delivery-expired")]
+    [InlineData(false, "ambiguous")]
     public async Task A_queued_summary_requires_live_access_at_the_provider_boundary(bool catalog, string change)
     {
         var title = "Inspección " + Guid.NewGuid().ToString("N")[..8];
@@ -64,7 +65,7 @@ public sealed partial class WhatsAppConversationLinkTests
             services.AddSingleton<IConversationAgent>(model);
             services.AddSingleton<IConversationAgentReader>(model);
             services.AddScoped<IConversationAuthoringAgent>(provider =>
-                new SimulatedAuthor(provider.GetRequiredService<ILinkedChannelCapabilityReadOnlyScope>(), catalog, title));
+                new SimulatedAuthor(provider.GetRequiredService<ILinkedChannelCapabilityReadOnlyScope>(), catalog, title, change == "ambiguous"));
         }));
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (admin, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
@@ -117,6 +118,32 @@ public sealed partial class WhatsAppConversationLinkTests
             Assert.True((await worker.ConsumeAsync(burst, Ct)).IsSuccess);
         }
         var action = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(a => a.TurnId == burst.MessageId, Ct);
+        if (change == "ambiguous")
+        {
+            Assert.Equal("AuthoringClarification", action.Kind);
+            await WhatsAppFormSendTests.DrainOutboxAsync(host.Services);
+            var clock = services.GetRequiredService<TimeProvider>();
+            await WhatsAppAttentionJourney.ReceiveAsync(host, inbound, number, phone, "No sé, algo para mi negocio.", Ct, clock.GetUtcNow().AddSeconds(1));
+            var followUp = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+            var retry = new RunWhatsAppAssistantTurn(tenantId, chat.Id, Assert.IsType<Guid>(followUp.AssistantBurstMessageId),
+                Assert.IsType<DateTime>(followUp.TurnDueAtUtc));
+            await using var next = host.Services.CreateAsyncScope();
+            using var selected = next.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId, TenantKind.Business);
+            var consumer = next.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>();
+            Assert.True((await consumer.ConsumeAsync(retry, Ct)).IsSuccess);
+            Assert.True((await consumer.ConsumeAsync(retry, Ct)).IsSuccess);
+            var finished = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+            Assert.Equal(WhatsAppAttentionMode.Assistant, finished.AttentionMode);
+            Assert.Null(finished.NeedsPersonAtUtc);
+            Assert.Null(finished.AssistantBurstMessageId);
+            var answer = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.TurnId == retry.MessageId, Ct);
+            Assert.Null(answer.ProposalId);
+            Assert.NotNull(answer.OutboxMessageId);
+            Assert.Contains("No pude entender qué querés crear", (await OutboxAsync(host, phone))[^1].Body);
+            Assert.False(await db.Set<FormAuthoringOutcome>().AsNoTracking().AnyAsync(Ct));
+            Assert.Equal(0, model.Proposals);
+            return;
+        }
         Assert.NotNull(action.ProposalId);
         Assert.Null(action.ProviderAttemptAtUtc);
         var outbound = (await OutboxAsync(host, phone))[^1];
@@ -210,13 +237,18 @@ public sealed partial class WhatsAppConversationLinkTests
         }
     }
 
-    private sealed class SimulatedAuthor(ILinkedChannelCapabilityReadOnlyScope readOnly, bool catalog, string title) : IConversationAuthoringAgent
+    private sealed class SimulatedAuthor(ILinkedChannelCapabilityReadOnlyScope readOnly, bool catalog, string title, bool ambiguous)
+        : IConversationAuthoringAgent
     {
         public async Task<Result<ConversationAuthoringDecision>> ProposeAsync(ConversationTurn turn, Guid linkedAccountId,
             StructuredAuthoringSpreadsheetInput? spreadsheet, ConversationAuthoringContinuation? continuation, bool alreadyClarified,
             Func<CancellationToken, Task<bool>> revalidateLink, CancellationToken ct)
         {
             Assert.True(await revalidateLink(ct));
+            if (ambiguous)
+                return alreadyClarified
+                    ? new ConversationAuthoringDecision(Handoff: true)
+                    : new ConversationAuthoringDecision(Clarification: "¿Querés crear un formulario o un catálogo?");
             var kind = catalog ? StructuredAuthoringKind.Catalog : StructuredAuthoringKind.Form;
             var arguments = catalog
                 ? JsonSerializer.SerializeToElement(new

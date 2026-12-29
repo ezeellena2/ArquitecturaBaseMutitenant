@@ -90,19 +90,27 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         }
 
         var dispatch = services.GetRequiredService<IOutboxDispatchService>();
+        var outgoing = db.Set<WhatsAppChatMessage>().Where(row => row.ChatId == chat.Id && row.OutboxMessageId != null);
+        var beforeExpiry = await outgoing.CountAsync(Ct);
         var expiry = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         Assert.True((await dispatch.RecordExpiredAsync("whatsapp", receipt, expiry, Ct)).IsSuccess);
         Assert.True((await dispatch.RecordExpiredAsync("whatsapp", receipt, expiry, Ct)).IsSuccess);
         var consolidated = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.Id == action.Id, Ct);
         Assert.NotNull(consolidated.QuotaReleasedAtUtc);
         Assert.Null(consolidated.ProviderAttemptAtUtc);
+        var afterExpiry = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+        Assert.Equal(WhatsAppAttentionMode.Assistant, afterExpiry.AttentionMode);
+        Assert.Null(afterExpiry.NeedsPersonAtUtc);
+        Assert.Equal(beforeExpiry, await outgoing.CountAsync(Ct));
 
+        var path = $"/api/organization/whatsapp/customers/conversations/{chat.Id:D}";
+        using var taken = await owner.PostAsync($"{path}/take", null, Ct);
+        Assert.Equal(HttpStatusCode.OK, taken.StatusCode);
         await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Otra consulta", Ct);
         var inPerson = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
         Assert.Equal(WhatsAppAttentionMode.Person, inPerson.AttentionMode);
         var draft = Burst(tenantId, inPerson, manual: true);
         Assert.True((await worker.ConsumeAsync(draft, Ct)).IsSuccess);
-        var path = $"/api/organization/whatsapp/customers/conversations/{chat.Id:D}";
         var detail = await owner.GetFromJsonAsync<JsonElement>(path, Ct);
         Assert.Equal(draft.MessageId, detail.GetProperty("assistantDraft").GetProperty("sourceMessageId").GetGuid());
         Assert.Equal("Te puedo ayudar.", detail.GetProperty("assistantDraft").GetProperty("text").GetString());
@@ -124,15 +132,17 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         Assert.True(!expired.TryGetProperty("assistantDraft", out var suggestion) || suggestion.ValueKind == JsonValueKind.Null);
     }
 
-    public enum RetirementMoment { Queued, BeforeProvider, DuringProvider }
+    public enum AgentChange { Queued, BeforeProvider, DuringProvider, ProfileChanged, KnowledgeChanged }
 
     [Theory]
-    [InlineData(RetirementMoment.Queued)]
-    [InlineData(RetirementMoment.BeforeProvider)]
-    [InlineData(RetirementMoment.DuringProvider)]
-    public async Task Retiring_a_secondary_keeps_automatic_attention_and_never_copies_its_reply_to_the_primary(RetirementMoment moment)
+    [InlineData(AgentChange.Queued)]
+    [InlineData(AgentChange.BeforeProvider)]
+    [InlineData(AgentChange.DuringProvider)]
+    [InlineData(AgentChange.ProfileChanged)]
+    [InlineData(AgentChange.KnowledgeChanged)]
+    public async Task Changing_a_secondary_keeps_automatic_attention_and_never_copies_its_reply_to_the_primary(AgentChange moment)
     {
-        var model = new FakeAgent { Retirement = moment };
+        var model = new FakeAgent { Change = moment };
         await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
         await using var cloudHost = graphHost.WithFakeCloud();
         await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -174,10 +184,11 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         Assert.Null(stored.NeedsPersonAtUtc);
 
         var expectedMessageId = queued.MessageId;
-        if (moment == RetirementMoment.DuringProvider)
+        if (moment is AgentChange.DuringProvider or AgentChange.ProfileChanged or AgentChange.KnowledgeChanged)
         {
             Assert.Equal(model.SecondaryId, model.LastTurn!.AgentId);
             Assert.False(await db.Set<WhatsAppAssistantAction>().AnyAsync(row => row.ChatId == chat.Id, Ct));
+            Assert.False(await db.Set<WhatsAppUnansweredTopic>().AnyAsync(Ct));
             await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta siguiente", Ct);
             stored = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
             var next = Burst(tenantId, stored);
@@ -196,9 +207,9 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Only_abandonment_hands_off_the_turn_of_a_retired_secondary_not_a_rejected_mixed_offer(bool mixedOffer)
+    public async Task Exhausted_retries_offer_help_once_but_a_rejected_mixed_offer_stays_silent(bool mixedOffer)
     {
-        var model = new FakeAgent { Retirement = RetirementMoment.Queued, MixedOffer = mixedOffer };
+        var model = new FakeAgent { Change = AgentChange.Queued, MixedOffer = mixedOffer };
         await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
         await using var cloudHost = graphHost.WithFakeCloud();
         await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -245,19 +256,31 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         }
 
         await worker.GiveUpAsync(queued, Ct);
+        await worker.GiveUpAsync(queued, Ct);
 
         Assert.Equal(0, model.Proposals);
         var stored = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
-        Assert.NotNull(stored.NeedsPersonAtUtc);
+        Assert.Equal(WhatsAppAttentionMode.Assistant, stored.AttentionMode);
+        Assert.Null(stored.NeedsPersonAtUtc);
         Assert.Null(stored.AssistantBurstMessageId);
-        var handoff = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == chat.Id, Ct);
-        Assert.Equal(model.PrimaryId, handoff.AgentId);
+        var guidance = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == chat.Id, Ct);
+        Assert.Equal(model.PrimaryId, guidance.AgentId);
+        Assert.Equal(queued.MessageId, guidance.TurnId);
+        Assert.NotEqual(nameof(ConversationActionKind.Handoff), guidance.Kind);
+        Assert.NotNull(guidance.OutboxMessageId);
+        Assert.Contains("No pude consultar ese dato", WhatsAppAssistantActionDetails.Read(guidance.Details)!.Text);
     }
 
-    [Fact]
-    public async Task A_burst_that_fails_for_good_while_a_new_message_arrives_leaves_the_new_burst_to_be_answered()
+    [Theory]
+    [InlineData("Otra consulta", false, false)]
+    [InlineData("Quiero cargar gastos y hablar con una persona", true, false)]
+    [InlineData("Quiero cargar gastos y hablar con una persona", true, true)]
+    [InlineData("Quiero cargar gastos y no quiero hablar con una persona", false, false)]
+    [InlineData("El ejemplo dice «Quiero cargar gastos y hablar con una persona»", false, false)]
+    public async Task A_burst_that_fails_for_good_while_a_new_message_arrives_leaves_the_new_burst_to_be_answered(
+        string input, bool requestsPerson, bool providerFails)
     {
-        var model = new FakeAgent();
+        var model = new FakeAgent { ProviderFails = providerFails };
         await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
         await using var cloudHost = graphHost.WithFakeCloud();
         await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -297,7 +320,7 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         Assert.Equal(first.AssistantBurstMessageId, claimed.Version);
 
         // Mientras tanto llega otro mensaje: la ráfaga es otra, con sus intentos en cero.
-        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Otra consulta", Ct);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, input, Ct);
         var fresh = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == first.Id, Ct);
         Assert.NotEqual(first.AssistantBurstMessageId, fresh.AssistantBurstMessageId);
 
@@ -312,11 +335,19 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         Assert.Null(kept.NeedsPersonAtUtc);
         Assert.False(await db.Set<WhatsAppAssistantAction>().AsNoTracking().AnyAsync(row => row.ChatId == first.Id, Ct));
 
-        // La nueva igual se contesta, con su mensaje.
-        Assert.True((await services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>()
-            .ConsumeAsync(Burst(tenantId, kept), Ct)).IsSuccess);
+        // Solo manda el pedido vigente, incluso si el modelo propone una respuesta equivocada o falla.
+        var worker = services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>();
+        var pending = Burst(tenantId, kept);
+        Assert.True((await worker.ConsumeAsync(pending, Ct)).IsSuccess);
+        Assert.True((await worker.ConsumeAsync(pending, Ct)).IsSuccess);
         Assert.Equal(1, model.Proposals);
         Assert.Equal(kept.AssistantBurstMessageId, model.LastTurn!.Messages.Last(row => row.IsIncoming).Id);
+        var final = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == first.Id, Ct);
+        Assert.Null(final.AssistantBurstMessageId);
+        Assert.Equal(requestsPerson ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant, final.AttentionMode);
+        var action = await db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleAsync(row => row.ChatId == first.Id, Ct);
+        Assert.Equal(pending.MessageId, action.TurnId);
+        Assert.Equal(requestsPerson ? nameof(ConversationActionKind.Handoff) : nameof(ConversationActionKind.ExactReply), action.Kind);
     }
 
     private static RunWhatsAppAssistantTurn Burst(Guid tenantId, WhatsAppChat chat, bool manual = false) =>
@@ -368,27 +399,35 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
 
         internal Guid PrimaryId { get; } = Guid.NewGuid();
         internal Guid SecondaryId { get; } = Guid.NewGuid();
-        internal RetirementMoment? Retirement { get; init; }
+        internal AgentChange? Change { get; init; }
         internal StructuredMissingForm? MissingForm { get; init; }
         internal bool HandsOff { get; init; }
         internal bool MixedOffer { get; init; }
+        internal bool ProviderFails { get; init; }
         internal int Proposals { get; private set; }
         internal ConversationTurn? LastTurn { get; private set; }
 
         public Task<Result<ConversationProposal>> ProposeAsync(ConversationTurn turn, CancellationToken ct)
         {
-            if (turn.AgentId == SecondaryId && Retirement == RetirementMoment.BeforeProvider)
+            if (turn.AgentId == SecondaryId && Change == AgentChange.BeforeProvider)
             {
                 _secondaryRetired = true;
                 return Task.FromResult<Result<ConversationProposal>>(ConversationAgentErrors.NotFound);
             }
             Proposals++;
             LastTurn = turn;
+            if (ProviderFails) return Task.FromResult<Result<ConversationProposal>>(ConversationAgentErrors.ProviderFailed);
             if (MixedOffer)
                 return Task.FromResult<Result<ConversationProposal>>(Error.Conflict("Conversation.Agent.NoAction", "Mixed offer."));
-            if (turn.AgentId == SecondaryId && Retirement == RetirementMoment.DuringProvider) _secondaryRetired = true;
+            if (turn.AgentId == SecondaryId && Change == AgentChange.DuringProvider) _secondaryRetired = true;
+            if (turn.AgentId == SecondaryId && Change is AgentChange.ProfileChanged or AgentChange.KnowledgeChanged)
+                return Task.FromResult<Result<ConversationProposal>>(new ConversationProposal(
+                    [new(null, ConversationActionKind.AnswerFromKnowledge, null, "El local abre a las nueve.", null, [], [])])
+                {
+                    UnansweredTopic = new(turn.TurnId, turn.ChannelConversationId, "Envíos", "¿Hacen envíos a Salta?"),
+                });
             return Task.FromResult<Result<ConversationProposal>>(new ConversationProposal(
-                [HandsOff ? new(null, ConversationActionKind.Handoff, null, null, null, [], [])
+                [HandsOff ? new(_caseId, ConversationActionKind.Handoff, null, null, null, [], [])
                     : new(_caseId, ConversationActionKind.ExactReply, null, "Otro texto", null, [], [])], MissingForm));
         }
 
@@ -397,13 +436,16 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
 
         public Task<Result<ConversationAgentConfig>> GetAsync(Guid? agentId, CancellationToken ct)
         {
-            if (agentId == SecondaryId && (Retirement == RetirementMoment.Queued || _secondaryRetired))
+            if (agentId == SecondaryId && (Change == AgentChange.Queued || _secondaryRetired))
                 return Task.FromResult<Result<ConversationAgentConfig>>(ConversationAgentErrors.NotFound);
+            var changed = agentId == SecondaryId && Proposals > 0;
             return Task.FromResult<Result<ConversationAgentConfig>>(new ConversationAgentConfig(new("Asistente", "", "", "", "", "", "Te paso con una persona."),
                 [new(_caseId, "Consulta", "Respondé una consulta", ConversationCaseAudience.Both, ConversationInputKind.Any,
-                    new(ConversationActionKind.ExactReply, null, "Respuesta configurada", null), 0, true)],
-                new(new(200, 2, 1, null), new(200, 2, 1, null)), 1, null, null)
-            { Identity = Retirement is null ? null : new(agentId ?? PrimaryId, "Asistente", agentId != SecondaryId, IsActive: true) });
+                    HandsOff ? new(ConversationActionKind.Handoff, null, null, null)
+                        : new(ConversationActionKind.ExactReply, null, "Respuesta configurada", null), 0, true)],
+                new(new(200, 2, 1, null), new(200, 2, 1, null)), changed && Change == AgentChange.ProfileChanged ? 2u : 1u, null,
+                changed && Change == AgentChange.KnowledgeChanged ? 2u : null)
+            { Identity = Change is null ? null : new(agentId ?? PrimaryId, "Asistente", agentId != SecondaryId, IsActive: true) });
         }
 
         public Task<Result> CheckCanTakeChatAsync(StructuredConversationInbox inbox, CancellationToken ct) => Task.FromResult(Result.Success());
@@ -411,7 +453,7 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         public Task<bool> HasMultipleActiveAsync(CancellationToken ct) => Task.FromResult(false);
 
         public Task<bool> LockActiveAsync(Guid agentId, CancellationToken ct) =>
-            Task.FromResult(agentId == PrimaryId || agentId == SecondaryId && Retirement != RetirementMoment.Queued && !_secondaryRetired);
+            Task.FromResult(agentId == PrimaryId || agentId == SecondaryId && Change != AgentChange.Queued && !_secondaryRetired);
 
         public Task<Result<PagedResult<ConversationAgentIdentity>>> ListAsync(ConversationAgentListRequest request, CancellationToken ct) =>
             Task.FromResult<Result<PagedResult<ConversationAgentIdentity>>>(

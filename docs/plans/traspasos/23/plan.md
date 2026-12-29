@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · KAN-875 a 878 integrados. Ocho comprobaciones terminadas, sin arreglos nuevos. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
+**Estado:** en curso · KAN-875 a 878 integrados. Ocho comprobaciones terminadas, solo se autorizó corregir KAN-885. De los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) se aprobó la pareja T23-Aclaracion el 29/12/2026. Los otros 22 continúan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
 
 ## Qué leer
 
@@ -10,9 +10,9 @@ _Fecha de origen · 2026-12-28_
 
 ## Diseños por confirmar
 
-Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los accesos, estados y componentes de cada recorrido.
+Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los accesos, estados y componentes de cada recorrido. La única pareja aprobada hasta ahora es la del menú.
 
-| Trabajo existente | Parejas propuestas |
+| Trabajo existente | Parejas del Estudio |
 |---|---|
 | KAN-876, 877 y 880 · atención | T23-Atencion |
 | KAN-878 · ingreso | T23-Codigo |
@@ -20,20 +20,20 @@ Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los 
 | KAN-883 y 884 · errores y borradores | T23-Servicio, T23-Asistente y T23-Borrador |
 | KAN-887 · roles | T23-Roles |
 | KAN-882 · emoji | T23-Formulario, T23-Catalogo y T23-Canal |
-| Motor y [P3](../../inteligencia-artificial/etapas/ia-p3-atencion/spec.md) · orientación y pase | T23-Aclaracion |
+| Motor y [P3](../../inteligencia-artificial/etapas/ia-p3-atencion/spec.md) · orientación y pase | T23-Aclaracion · seis momentos aprobados, incluidos falla y tope |
 
 ## Alcance y dependencias
 
-Mantener una rama por error y revisar cada entrega al terminar. Para la [meta del 2/1 y el corte del 3/1](../../plan-de-desarrollo.md#traspaso-23--alcance-del-28122026), las respuestas y el menú de WhatsApp esperan la aprobación del dibujo del menú. El chat PR integra lo ya autorizado por Ezequiel al cumplir los controles del proyecto. Las excepciones y lo que quede fuera del plan aprobado requieren su visto bueno.
+Mantener una rama por error y revisar cada entrega al terminar. Para la [meta del 2/1 y el corte del 3/1](../../plan-de-desarrollo.md#traspaso-23--alcance-del-28122026), Resolver y Menú avanzan en la [base común de IA](../../inteligencia-artificial/etapas/ia-base-comun/plan.md#motor). El saludo solo ofrece el menú. Se conserva la oferta única de KAN-877 y sigue apagado el envío de KAN-876. El chat PR integra lo ya autorizado por Ezequiel al cumplir los controles del proyecto. Las excepciones y lo que quede fuera del plan aprobado requieren su visto bueno.
 
 1. **KAN-875**. Excluir a quienes corrigieron del circuito de decisión. Probar cadena histórica, cola y falta de decisores antes de 820.
 2. **KAN-876**. Foto o PDF sin formulario posible. Ofrecer la lista actual una vez, sin pase automático. Coordinar con IA, lectura genérica de planillas y reenvíos de 872 y 776.
 3. **KAN-877**. Saludo accesorio con una única oferta válida. Ambos [arreglos del canal](spec.md) ya entraron. Traspaso conserva la entrada durante Resolver y Menú. E2 espera Motor y aprobación.
 4. **KAN-878**. Integrado en el front (#115) y en el manual (#285), independiente de 877. `src/shared/ui/OtpInput.test.tsx` comprueba que al borrar o reemplazar una cifra en `OtpInput.tsx` las demás conservan su posición, incluso al pegar. Se verificaron ingreso y registro en navegador a 1440 y 390 px. En ambas capturas de ingreso se distingue el logo sobre fondo blanco. Queda comprobar el teclado y la legibilidad del logo en un teléfono físico.
 
-**Ocho comprobaciones terminadas el 29/12.** Con datos ficticios se reprodujeron siete problemas. No se hicieron arreglos. La aprobación del menú no los autoriza.
+**Ocho comprobaciones terminadas el 29/12.** Con datos ficticios se reprodujeron siete problemas. Se autorizó por separado KAN-885. Los otros casos conservan su alcance de comprobación.
 
-- **885, prioridad por privacidad.** Al volver atrás apareció en otra cuenta de otra organización el pedido anterior al Asistente. No hubo envío automático. Se aisló la prueba y se avisó a Ezequiel. El arreglo espera su autorización.
+- **885, prioridad por privacidad.** Al volver atrás apareció en otra cuenta de otra organización el pedido anterior al Asistente. No hubo envío automático. Se aisló la prueba y se avisó a Ezequiel. Ezequiel autorizó el arreglo el 29/12. Período membresía comprueba que la propuesta no reaparezca al cambiar de cuenta u organización.
 - **879, 886 y 888 a 890.** Se perdió un filtro con navegación pendiente, se contó un permiso retirado con datos antiguos simulados, se activó un control táctil vecino y se perdió el foco al enviar y al paginar.
 - **892.** Se adelantaron consultas al abrir los diálogos con la caché fría.
 - **891.** En la muestra de validación no se recuperaron todas las opciones de los catálogos. Hubo espera durante una edición concurrente. La medición aislada no permite atribuir la demora al volumen ni evaluar el recorrido completo.

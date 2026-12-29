@@ -198,10 +198,6 @@ transacción | OrganizationUserService.UpdateAsync -> tenant.WhatsAppChats | cam
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppChannels | acuse-de-envio
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppMessages | acuse-de-envio
 transacción | OutboxDispatchService.CompleteAsync -> platform.SecurityEvents | acuse-de-envio
-transacción | OutboxDispatchService.RecordExpiredAsync -> engagement.WhatsAppConversationLinks | copia-personal
-transacción | OutboxDispatchService.RecordExpiredAsync -> engagement.WhatsAppLinkedMessages | copia-personal
-transacción | OutboxDispatchService.RecordSettlementAsync -> engagement.WhatsAppConversationLinks | copia-personal
-transacción | OutboxDispatchService.RecordSettlementAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | PlatformAccountStateService.ChangeAsync -> tenant.WhatsAppChats | aparente
 transacción | PlatformOperatorService.ChangePermissionsAsync -> tenant.WhatsAppChats | aparente
 transacción | PlatformOperatorService.RemoveAsync -> tenant.WhatsAppChats | aparente

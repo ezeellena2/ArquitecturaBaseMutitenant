@@ -2,16 +2,15 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Emite el formulario identificado en un documento o deja una sola explicación por adjunto si la oferta falla.</summary>
 internal sealed class WhatsAppDocumentOfferIssuer(WhatsAppFormActionNoticeIssuer originLocks,
     IWhatsAppAssistantActionRepository actions, WhatsAppAssistantFormOfferIssuer offers, WhatsAppSuggestionWriter suggestions,
-    WhatsAppLiveNoticeIssuer notices, WhatsAppHandoffWriter handoff, WhatsAppRecipientCultureResolver cultures,
-    IPlatformTenantFeatureAvailability features, TimeProvider clock)
+    WhatsAppLiveNoticeIssuer notices, WhatsAppGuidanceWriter guidance, IPlatformTenantFeatureAvailability features, TimeProvider clock)
 {
     internal async Task<bool> LockAsync(StructuredDocumentOrigin origin, CancellationToken ct) =>
         await originLocks.LockDocumentOriginAsync(origin, ct, requireAssistant: false) is not null;
@@ -36,9 +35,9 @@ internal sealed class WhatsAppDocumentOfferIssuer(WhatsAppFormActionNoticeIssuer
         var issued = await offers.IssueDocumentAsync(chat, document, ct);
         if (issued.IsFailure)
         {
-            var culture = await cultures.ResolveAsync(chat.Inbox, chat.MemberUserId, chat.WaId, ct);
-            var text = WhatsAppTexts.Get("Flow.DocumentOfferNeedsReview", culture);
-            await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, text, nowUtc, ct);
+            // Las filas de una misma planilla comparten el mensaje de origen, pero cada una conserva su sugerencia.
+            var response = await guidance.WriteFailureAsync(chat, document.Origin.MessageId, WhatsAppGuidanceFailure.Document, nowUtc, ct);
+            if (response.IsFailure) return response;
         }
         suggestions.SaveDocument(chat.Id, document, nowUtc, alreadySent: true, receipt: issued.IsSuccess ? issued.Value : null);
         return Result.Success();

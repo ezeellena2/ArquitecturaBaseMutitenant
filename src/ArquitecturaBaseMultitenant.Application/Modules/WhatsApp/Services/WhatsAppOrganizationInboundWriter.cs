@@ -42,8 +42,9 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         if (!message.IsEcho && !privateInput)
         {
             // Una difusión: la baja por su botón, por mensaje completo de baja o la respuesta del contacto (B6, KAN-52).
-            var isUnsubscribe = entry.Customer is not null && !WhatsAppDocumentChoicePayload.TryRead(message.ReplyId, out _, out _)
-                && WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId);
+            // El título de una opción del asistente no es un mensaje de baja, aunque el proveedor lo devuelva como tal.
+            var isUnsubscribe = entry.Customer is not null && !IsSelection(message.ReplyId) &&
+                WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId);
             if (entry.Customer is not null)
                 await recipients.RecordInboundAsync(entry.Customer, isUnsubscribe, entry.OccurredAtUtc, ct);
             var button = new WhatsAppAuthoringButtonContext(message.ReplyId, entry.AssistantBeforeInbound, context.AuthoringSender);
@@ -130,14 +131,16 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         var member = await members.FindMemberUserIdAsync(waId, ct);
         await chats.LockAsync(channel.Id, waId.Value, ct);
         var chat = await chats.GetAsync(channel.Id, waId.Value, member is null ? WhatsAppInbox.Customers : WhatsAppInbox.Internal, ct);
-        if (chat is not null && (WhatsAppAssistantButtonPayload.TryRead(message.ReplyId, out _, out _)
-            || WhatsAppDocumentChoicePayload.TryRead(message.ReplyId, out _, out _)))
+        if (chat is not null && IsSelection(message.ReplyId))
             chat = await chats.GetByIdForUpdateAsync(chat.Id, ct);
         var customer = member is null ? await CustomerAsync(waId, nowUtc, ct) : null;
         return new Entry(waId, member, customer, chat, message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc,
             message.ContentType is WhatsAppMessage.LocationContentType or WhatsAppMessage.ContactContentType
                 ? null : content.Unprotect(message.EncryptedText), MediaKind(message.ContentType));
     }
+
+    private static bool IsSelection(string? replyId) =>
+        WhatsAppAssistantButtonPayload.TryRead(replyId, out _, out _) || WhatsAppDocumentChoicePayload.TryRead(replyId, out _, out _);
 
     private WhatsAppChat Open(WhatsAppInboundChannel channel, Entry entry, DateTime startedAtUtc)
     {

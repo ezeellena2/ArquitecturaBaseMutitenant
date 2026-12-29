@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -40,15 +41,18 @@ public sealed class WhatsAppChatAudioTests(ApiFactory factory)
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task Stored_audio_is_transcribed_once_or_handed_to_a_person(bool unavailable, bool exhausted)
+    public async Task Stored_audio_is_transcribed_once_or_asks_for_text_without_handoff(bool unavailable, bool exhausted)
     {
         var speech = new Speech(unavailable);
+        var agent = new WhatsAppAssistantTurnTests.FakeAgent();
         await using var graph = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), settings:
             new Dictionary<string, string> { ["Speech:OpenAI:ApiKey"] = "simulated-key" });
         await using var cloud = graph.WithFakeCloud();
         await using var host = cloud.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IAssistantSpeechClient>(speech);
+            services.AddSingleton<IConversationAgentReader>(agent);
+            services.AddSingleton<IConversationAgent>(agent);
             if (!exhausted) return;
             var original = services.Single(item => item.ImplementationType?.Name == "AssistantModuleLimitContributor");
             services.Remove(original);
@@ -91,7 +95,15 @@ public sealed class WhatsAppChatAudioTests(ApiFactory factory)
         {
             Assert.False(displayed.TryGetProperty("transcript", out _));
             Assert.True(displayed.GetProperty("transcriptionFailed").GetBoolean());
-            Assert.Equal("AudioTranscriptionFailed", detail.GetProperty("conversation").GetProperty("needsPerson").GetProperty("reason").GetString());
+            var current = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chatId, Ct);
+            Assert.Equal(WhatsAppAttentionMode.Assistant, current.AttentionMode);
+            Assert.Null(current.NeedsPersonAtUtc);
+            Assert.False(detail.GetProperty("conversation").TryGetProperty("needsPerson", out _));
+            var answer = await db.Set<WhatsAppAssistantAction>().AsNoTracking()
+                .SingleAsync(row => row.ChatId == chatId && row.TurnId == message.Id, Ct);
+            Assert.NotNull(answer.OutboxMessageId);
+            Assert.Contains("No pudimos pasar este audio a texto", WhatsAppAssistantActionDetails.Read(answer.Details)?.Text);
+            Assert.Equal(0, agent.Proposals);
         }
         else
         {
