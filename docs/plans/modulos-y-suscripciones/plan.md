@@ -1,12 +1,14 @@
 # Módulos y suscripciones · plan por entregas
 
+> Premisas · 🔴 0 · 🟡 0
+
 _Fecha de origen · 2026-12-16_
 
-**Estado:** en curso · entrega 1 en revisión · 28/12/2026.
+**Estado:** en curso · entrega 1 integrada · entrega 2 pendiente · 28/12/2026.
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
-**Spec:** [Módulos y suscripciones](spec.md) · [Casos](spec-parte-casos.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md) · [Cómo se cierra](spec-parte-cierre.md).
+**Spec:** [Módulos y suscripciones](spec.md) · [Detalle de tareas](spec-parte-tareas.md) · [Casos](spec-parte-casos.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md) · [Cómo se cierra](spec-parte-cierre.md).
 
 [ADR 0069](../../decisions/0069-modulos-y-suscripciones.md) · [Diseño](diseno.md) · [Hoja de ruta](../plan-de-desarrollo.md)
 
@@ -14,8 +16,8 @@ _Fecha de origen · 2026-12-16_
 
 | Entrega | Qué puede hacer la gente al terminar | Arranca con |
 |---|---|---|
-| **1 · Ver y pedir** | La organización ve sus módulos y pide uno. Plataforma decide | El aviso del coordinador. El trabajo 11, K1 y Carpetas ya están en `main` |
-| **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | Entrega 1 en `main` |
+| **1 · Ver y pedir** | La organización ve sus módulos y pide uno. Plataforma decide | Integrada en #262 y front #105 |
+| **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | Entrega 1 integrada. Espera turno de base y coordinación de catálogo |
 | **3 · WhatsApp apagado y de vuelta** | Cortar WhatsApp de verdad en una emergencia, y revisar lo que quedó esperando al reactivarlo | B13, ya y suelta. Lo demás, con la 1 |
 | **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta y darse de baja, sin plata real | Entrega 2 en `main`. K2, con la cuenta de prueba |
 | **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado | La decisión de KAN-573 |
@@ -38,49 +40,35 @@ Contrato primero (K1). Después, back y front a la par, con la prueba dirigida d
 
 El contrato y los datos están en la [spec](spec.md#contrato-), y los casos VP-01 a VP-14, en [su parte](spec-parte-casos.md).
 
-### Antes de separar back y front
-
-| Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
-|---|---|---|---|---|
-| K0 · Lo que entró antes | Confirma en `main` los dos métodos de `IModuleActivationObserver`, los reintentos largos del trabajo 11, la última migración y que no haya una versión desplegada. Si algo difiere, lo anota en «Cambios al contrato» | — | Las cuatro filas de «Qué verificar al arrancar» | Trabajo 11 |
-| K1 · R · Contrato y permisos | `Permissions.cs` (en `OrganizationScoped`, sin darlos desde una empresa) y `PlatformPermissions.cs`, con sus `Includes`, sus textos es y en, los errores, los contratos HTTP, los modelos y las rutas. **Ninguna responde 501:** salen contestando de verdad, vacías o con su 404, hasta que su tarea las completa. Dos migraciones de permisos. OpenAPI. Las tres direcciones, en `ReturnUrls.cs` y `frontend-routes.json`. En el front, los tipos y los códigos de permiso con sus textos | `OrganizationDomainsController.cs`, `PlatformRecoveriesController.cs`, `20261212141500_SystemRoleFormRulesPermissions.cs` y `20261209200112_PlatformOperatorIntegrationPermissions.cs` | Las listas cerradas que frenan una ruta o un permiso nuevo: `ExplicitRouteInventoryTests`, `ConstantQueryRouteInventoryTests` (P05, vacía), `GrowingCollectionContractTests`, `RouteIsolationMatrixTests`, `PermissionInclusionsTests` y `PlatformOperatorAssistantUpgradeTests`. Además `AccessDeclarationTests`, `IdempotentActionsTests` y `FrontendReturnUrlTests`. En el front, `usePermissions.test.ts` y `permissionCatalog.test.tsx`. La migración le suma los permisos al Dueño una vez | K0 |
-
-Los dos repositorios comparten el contrato y los cuatro permisos. `docs/contracts/examples/modules.json` recoge los ejemplos de las once operaciones y sus errores. El front los valida en `modules-contract.test.ts`. La migración `ModuleOffersAndRequests` incorpora las tablas y las dos columnas de vigencia. `TenantFeaturesBySourceMigrationTests` verifica el retroceso y bloquea la pérdida de actividad.
-
 ### Back
 
-| Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
-|---|---|---|---|---|
-| B1 · Los textos los trae el módulo | `IFeatureDefinitionContributor` suma `Texts`. Los cuatro módulos dan `Module.<clave>.Name`, `.Description` y `.WhenOff` en es y en desde sus recursos. `.WhenOff` dice, en WhatsApp, que lo que escriban mientras tanto no entra, y en Asistente, que el bot deja de contestar con IA. `Resources/ModuleTexts.cs` los lee en la cultura que se le pida | `ReportTexts.cs` y `ReportDatasetDefinition.Texts` | Una prueba nueva falla si a un módulo instalado le falta un texto en algún idioma (VP-10). `CoreTextsNeutralTests` | K1 |
-| B2 · R · Un solo escritor del derecho | `Services/Features/TenantFeatureWriter.cs`: bloquea, lee todas las filas, escribe la de su vía con `EnabledSinceUtc` y `EndedAtUtc`, registra `TenantFeaturesChanged` con su motivo (sin eso el guardado lanza) y avisa. `PlatformFeatureWriter` pasa a usarlo. `IModuleActivationObserver.OnModuleChangedAsync` pierde los dos datos que nadie lee. Abre la migración de la entrega; B3 y B4 le suman sus tablas, y al PR va una sola. **Formularios deja de escribir en el guardado de Plataforma:** `FormsModuleActivationObserver` manda `ResumeFormActivation` con el uuid máximo como tope, y `FormActivationService` arma la primera página con su control de siempre, `FormActionModuleGuard`, y un día de reintentos. Baja una línea de `StorageCrossings.txt` | `PlatformFeatureWriter.cs` y `WhatsAppQueuedMessageContributor.cs` del trabajo 11 | `TenantFeatureMultipleSourcesTests` y `StorageLocationTests`. `FormActionFairnessTests`, `FormPublicationExecutionTests` y `BackgroundCatalogTests.Forms.cs` miran la primera página después del consumidor y siguen exigiendo lo mismo (VP-03, VP-09) | K1 |
-| B3 · Qué se ofrece | `Domain/Features/ModuleOffer.cs` con `IGlobalSecurityAudited`, su configuración, repositorio, reader y validador (en `Validation/Platform`), `PlatformModuleService.cs` y `PlatformModulesController.cs`. Cuántas organizaciones lo usan sale de `WithModule`. Suma su tabla al inventario como central, a `DataClassificationTests` y a `TableRetention.txt` | `PlatformFeatureService.cs`, `TenantFeatureConfiguration.cs` | 409 con versión vieja, motivo y segundo factor, su evento en `PlatformAuditCategories`, y el módulo sin fila como «No se ofrece». Up y Down de la migración | B1, B2 |
-| B4 · R · Consultar, pedir y cancelar | `Domain/Features/ModuleRequest.cs`, su tabla, en las mismas listas que B3 y en `PersonalDataPurgeTests`, y su puerto de la organización, por `ITenantContext`. `OrganizationModuleStatePolicy.cs` calcula estado, fechas y `can` con lo que le da un `OrganizationModuleStateReader` de Infrastructure: catálogo, filas, emergencia y último pedido. La usan la página, Plataforma y las acciones del Asistente. `OrganizationModuleService.cs` y su controller. El puerto `IFeatureEmergencySwitch`, que pasan a usar `FeatureService` y `AssistantApiModule`: hoy cada uno lee la clave por su cuenta. Pedir toma la clave del cierre y la del módulo, y relee la organización. Alta y cancelación, con `IAuditLog`. Dos líneas en `McpWriteCoverage.tsv` y en su lista de rutas sin MCP, por D7, hasta que E1b las mueva | `AccountRecoveryRequest.cs`, `TenantDomainReader.cs` y `OrganizationDomainRegistrar.cs` | VP-01, VP-05, VP-06 y VP-13 con dos hosts. Prueba de arquitectura con la lista cerrada de clases que tocan las dos tablas, como `IdentityStorageAccessTests`. En la matriz, un rechazo ajeno con una marca en el motivo. La misma cantidad de consultas con cuatro módulos y con cuarenta. Una credencial recibe `can` vacío y no lanza | B3 |
-| B5 · R · Bandeja y decisión | `PlatformModuleRequestService.cs`, `PlatformModuleRequestDecisionService.cs` con `ModuleRequestDecisionWriter.cs`, su puerto de Plataforma y su controller. Lista y cuenta solo módulos instalados. Las dos decisiones entran con `PlatformActionGuard` y `platform.modules.manage`; rechazar, con el motivo público. Aprobar escribe por B2. La decisión queda además en la auditoría de la organización, a nombre de Plataforma: módulo, resultado, último día y motivo público. `PlatformTenantStateWriter` cancela los pendientes al cerrar y lo cuenta en su mismo `SecurityEvent` | `PlatformRecoveryService.cs`, `PlatformRecoveryDecisionService.cs`, `AccountRecoveryReader.cs` y `PlatformPublicSiteWriter.cs` | VP-02, VP-05, VP-07, VP-08 y VP-14. Los conteos coinciden con la lista. `GrowingTablePagingTests`, `SortMapTests` y `SortIndexTests`. Los eventos y la entidad, en `PlatformAuditCategories`, `OrganizationAuditCategories` y `Audit.resx`. Un motivo interno marcado no aparece en O01, la auditoría de la organización, MCP ni el correo | B2, B4 |
-| B6 · R · La ficha | `PlatformFeatureListBuilder.cs`, `PlatformFeatureResponse.cs`, `UpdatePlatformFeatureRequest.cs` y `PlatformFeatureWriter.cs`. Apagar y cambiar la fecha terminan la aprobada, y todo cambio toca el pedido pendiente. Prender y cambiar la fecha dan 409 con la organización suspendida o cerrada. Corrige `modulos-habilitados.md` y `plataforma-organizaciones.md`, que dicen que el PUT toca una sola fila | `PlatformFeatureAdministrationTests.cs` | VP-02, VP-03, VP-04 y VP-07. Con el cliente anterior, los campos de siempre valen lo mismo. Una cortesía vencida y después apagada conserva su fecha | B4 |
-| B7 · R · Correo, campana y pendientes | `AccountNotice.ModuleRequestDecided` con sus plantillas es y en, y el texto de [Frases que cambian](diseno.md#frases-que-cambian). `ModuleRequestNotifier.cs` calcula el vencimiento una vez y encola con `IOutbox`. `IMemberNoticeReader` suma una lista por permiso, con los correos posibles de cada persona en una consulta. Cuál se usa lo decide `NoticeEmailPolicy`: es la regla de `PlatformTenantNotifier`, que sale de ahí y la usan los dos. El canal de WhatsApp devuelve `null` para este aviso. `ModuleRequestNotificationSource.cs`, y el tema nuevo en `LiveNoticeKind` y en `LiveNoticeService`. Suena al crear, no al reabrir | `MemberDirectoryReader.Notices.cs`, que no mira quién administra cada correo, y `RecoveryRequestedNotificationSource.cs` | VP-12, `EmailTemplateTests` y `ChannelContractsTests`. Suena solo para quien puede resolver. Con 500 administradores, una consulta y un alta | B5 |
-| B8 · R · Canales | **Consultas:** `OrganizationModuleReadSource.cs`, `PlatformModuleReadSource.cs`, `ModuleScreenSource.cs`, los dos artículos de ayuda y el ejemplo de MCP en la ficha. **Acciones:** `ModuleActionSource.cs`, `PlatformModuleActionSource.cs` y `ModuleActionWriter.cs` en la Api, para el botón de WhatsApp. Y `CapabilityCoverage/modules.tsv` con las catorce preguntas | `RoleReadSource.cs`, `PlatformOrganizationReadSource.cs`, `OrganizationUserActionSource.cs` y `OrganizationUserMcpWriter.cs` | VP-10 y VP-11. `AssistantActionDeclarationTests`, `CapabilityCoverageTests` y `McpDocumentationTests`. Llamar por su nombre lo excluido no hace nada | B5, B6 y la tabla de abajo |
+Se conservan el [detalle técnico](spec-parte-tareas.md#back) y las [condiciones por canal](spec-parte-canales.md). Reusar el escritor de derechos y el catálogo instalados. La entrega 1 no habilita cobros.
 
-**Cuándo anda cada canal.** La Base de IA entra en partes, y B8 se suma a cada una. La página, el correo y Plataforma no esperan ninguna.
-
-| Qué se puede hacer | Con qué de la Base de IA |
+| Tarea | Prueba |
 |---|---|
-| Preguntar en el Asistente, con el ícono y por MCP | E1a |
-| Las preguntas automáticas y el archivo de exclusiones | E1b |
-| Preguntar por WhatsApp del empleado | E2, sin tocar nada de Módulos |
-| Pedir un módulo con un botón, en la app y después por WhatsApp | E3. Se ofrece recién cuando pase su calificación con un modelo real, que lleva el visto bueno de Ezequiel |
-| Preparar un cambio en Plataforma | E4 |
-| Que un operador consulte por WhatsApp y desde su propio Claude | E5, sin tocar nada de Módulos |
+| K0 · Lo que entró antes | [Dependencias integradas](spec-parte-tareas.md#antes-de-separar-back-y-front) |
+| K1 · R · Contrato y permisos | [Permisos separados](spec-parte-tareas.md#antes-de-separar-back-y-front) |
+| B1 · Los textos los trae el módulo | [Textos por idioma](spec-parte-tareas.md#back) |
+| B2 · R · Un solo escritor del derecho | [Vigencia por vía](spec-parte-tareas.md#back) |
+| B3 · Qué se ofrece | [Oferta retirada](spec-parte-tareas.md#back) |
+| B4 · R · Consultar, pedir y cancelar | [Pedido simultáneo](spec-parte-tareas.md#back) |
+| B5 · R · Bandeja y decisión | [Resolución concurrente](spec-parte-tareas.md#back) |
+| B6 · R · La ficha | [Dos vías activas](spec-parte-tareas.md#back) |
+| B7 · R · Correo, campana y pendientes | [Destinatarios vigentes](spec-parte-tareas.md#back) |
+| B8 · R · Canales | [Canal deshabilitado](spec-parte-tareas.md#back) |
 
 ### Front
 
-| Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
-|---|---|---|---|---|
-| F1 · Contrato | Tipos generados, clientes en `areas/business/modules/api` y `areas/platform/modules/api`, y los textos es y en. Las dos carpetas, con su `AGENTS.md`, su `CLAUDE.md` y su fila en `arbol.md` | `areas/platform/recoveries/api/recoveries.ts` | Zod estricto contra los ejemplos grabados, y `harness.test.ts` | K1 |
-| F2 · R · Módulos | `ModulesPage.tsx` con su lista compacta y su detalle, el correo de soporte de `GET /api/contact`, `navigation/business.ts` después de Configuración ([el orden del menú](../plan-de-desarrollo.md#seis-desarrollos-en-tandas)), y la ruta `/org/modulos` | La lista de Usuarios y `RecoveriesPage.tsx` | Cada estado del tablero, solo ver, teléfono, 320 px, teclado y axe. Al cambiar de organización no queda nada de la anterior. `routes.test.tsx` y `navigation.test.tsx` | F1 y Carpetas en `main` |
-| F3 · R · Pedir y cancelar | Los cuadros de `MS-Pedir`, también para seguir, y los adaptadores de las dos acciones | `AddDomainDialog.tsx`, `useIdempotentMutation.ts` y `users/assistantActions.ts` | Doble toque, clave conservada al reintentar, pedido de otra persona, oferta retirada y permiso perdido con el cuadro abierto | F2 |
-| F4 · Catálogo | `CatalogPage.tsx`, «Cambiar oferta» y la sección «Módulos» en Gestión, con Catálogo y Pedidos. `ReasonDialog` admite un casillero | `RecoveriesPage.tsx` y `ReasonDialog.tsx` | Motivo, segundo factor, 409 con lo escrito a la vista, y solo lectura | F1 |
-| F5 · R · Pedidos | `RequestsPage.tsx` y sus dos cuadros. `ReasonDialog` admite una fecha opcional. Su grupo en `PlatformToResolve.tsx`, el último, que se lee aparte: si falla, los otros siguen ([orden](../plan-de-desarrollo.md#seis-desarrollos-en-tandas)). El texto de la campana | `areas/platform/recoveries/` | Filtros al volver, decisión ajena, organización suspendida y cerrada, oferta retirada, dos con el mismo nombre y la fecha de fin | F4 |
-| F6 · R · La ficha | `OrganizationModulesTab.tsx`: las vías con sus fechas, «Apagar» y «Cambiar la fecha», que reemplaza a «Extender prueba». Pasan a mirar `on` los cuatro que hoy miran `enabled`: esa pestaña, `ModuleRegistry.tsx`, `OrganizationAssistantPolicy.tsx` y `PlatformIntegrationTab.tsx` | Lo que ya hace esa pestaña | VP-04 desde la pantalla. Con un módulo prendido solo por un pedido, lo que aporta cada módulo se ve y anda | F1, B6 |
+Reusar las [pantallas y sus pruebas](spec-parte-tareas.md#front) de organización y Plataforma.
+
+| Tarea | Prueba |
+|---|---|
+| F1 · Contrato | [Contrato generado](spec-parte-tareas.md#front) |
+| F2 · R · Módulos | [Lista accesible](spec-parte-tareas.md#front) |
+| F3 · R · Pedir y cancelar | [Confirmación repetida](spec-parte-tareas.md#front) |
+| F4 · Catálogo | [Oferta actualizada](spec-parte-tareas.md#front) |
+| F5 · R · Pedidos | [Decisión simultánea](spec-parte-tareas.md#front) |
+| F6 · R · La ficha | [Historia de accesos](spec-parte-tareas.md#front) |
 
 ### Quién responde por cada caso
 
@@ -101,17 +89,11 @@ Los dos repositorios comparten el contrato y los cuatro permisos. `docs/contract
 | [VP-13](spec-parte-casos.md#aceptación-de-contrato) | B4, B5, F3 |
 | [VP-14](spec-parte-casos.md#aceptación-de-contrato) | B5, B8, F5 |
 
-### Cómo arrancar cada parte
-
-**Contrato y back.**
-
-> Programá K0, K1 y B1 a B8 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md`, en ese orden. Leé primero la spec, sus casos y su parte de canales. Respetá lo que vale para todas las tareas. No sumes precio, prueba, suscripción ni borrado. B8 va por partes, según la tabla de canales: usá la declaración de la Base de IA y no edites sus archivos centrales. Avisale al coordinador cuando el contrato se pueda tomar: el front arranca desde ahí.
-
-**Front.**
-
-> Programá F1 a F6 de la entrega 1 de `docs/plans/modulos-y-suscripciones/plan.md` del back, con el contrato de K1. Respetá lo que vale para todas las tareas. Mandan los tableros de la sección «Pantallas» de la spec, sin nada de lo que figura en «Qué no aparece» y con las once de «Frases que cambian», en `diseno.md`. Qué se puede hacer lo dice `can`, nunca una cuenta del front. Los textos de un módulo vienen del servidor. Esperá a Carpetas para tocar el menú.
-
 ## Entrega 2 · Prueba, precios y topes
+
+**Punto de partida del 28/12.** En `8e00b46e7`, `ModuleLimitResolver` solo lee el máximo de Plataforma e ignora la organización tanto en `ResolveAsync` como en `ResolveManyAsync`. Ampliar ambos en B11. Con excepción 800, plan 500 y máximo 2.000, vencer la excepción debe devolver 500. Si baja el máximo a 350, ambos caminos devuelven 350.
+
+**Antes de ampliar canales.** `OrganizationModuleReadSource` ya publica `org_modules@1`. Actualizar descripción, ayuda, contrato y ejemplos junto con la versión 2. Conservar la lectura anterior durante la convivencia. Medir espacio del catálogo con `AssistantTurnRoomTests` y coordinar la selección de herramientas con IA. Respetar [la matriz](spec-parte-canales.md) y [los cuatro hechos de la entrega](spec-parte-invariantes.md#avisos). Sin proveedor real ni cobro.
 
 Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un plazo entra a Configuración con lo que lo usa: acá, los días de prueba y los de aviso de precio.
 
@@ -128,63 +110,56 @@ Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un pla
 
 Toca `PlatformSettings`: un solo dueño de esa tabla por vez, con el panel de trabajos, Marca y Soporte.
 
+### Cómo arrancar cada parte
+
+**Back.** Confirmar B9–B12 con el contrato vigente y reservar el turno de base. Reusar `TenantFeatureWriter` y las políticas de oferta. Probar con dos réplicas, cambio de permiso entre consulta y escritura, otra organización y reentrega.
+
+**Front.** Una vez fijado el contrato, regenerar tipos y ejecutar F8–F11. Contrastar `ModulesPage.tsx`, `CatalogPage.tsx` y `OrganizationModulesTab.tsx` con los tableros en escritorio y celular. Verificar teclado, versiones anteriores y plazos solo de lectura.
+
 ## Entrega 3 · WhatsApp apagado y de vuelta
 
-| Tarea | Qué hace | Prueba |
-|---|---|---|
-| B13 · R · Apagado de emergencia | `WhatsAppModulePolicy` consulta `IFeatureEmergencySwitch`, también al leer sin caché (KAN-497). Lo que entra mientras dura se guarda y espera sin gastar intentos: nadie apagó el módulo. Si la entrega 1 todavía no entró, crea ese puerto | Con `FeatureManagement:whatsapp=false`: la cola de entrada, el webhook, el aviso de espera, las difusiones y la cola de salida no hacen nada. Al sacarlo sigue todo, una vez |
-| B14 · R · Desde cuándo estuvo apagado | El escritor de B2 calcula el instante en que terminó el último derecho con `EndedAtUtc`, o con su fecha si venció solo, y lo manda al prender | Dos vías, un vencimiento sin nadie mirando y dos apagados seguidos |
-| B15 · R · Lo que quedó esperando | Clasifica lo aceptado antes del corte y lo deja para una persona (KAN-825), con el [contrato aprobado](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) | Ninguna respuesta automática. Un formulario válido se registra una vez. Dos operadores, una resolución |
-| F12 · Reactivar y pendientes | `T22R-Reactivar` y `T22R-Pendientes` | «Solo formularios», «Flow registrado», «Eco conciliado» y «Contacto nuevo», además de la revisión humana |
+[Tareas, pruebas y condiciones de inicio](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta).
 
-B13 toca la entrada de WhatsApp, igual que K1 y el trabajo 12: va después de K1 y avisa antes de empezar.
+| Tarea | Prueba |
+|---|---|
+| B13 · R · Apagado de emergencia | [Corte inmediato](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
+| B14 · R · Desde cuándo estuvo apagado | [Último derecho](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
+| B15 · R · Lo que quedó esperando | [Recepción única](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
+| F12 · Reactivar y pendientes | [Pendientes al volver](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
 
 ## Entrega 4 · Mercado Pago en Prueba
 
-**Antes hay que decidir** qué pasa con el cobro de una organización suspendida. Hoy seguiría pagando: no puede entrar a darse de baja y Plataforma solo consulta. Recomiendo que Plataforma pueda darla de baja desde la ficha de la suscripción, con motivo y segundo factor. Esa misma baja es la que corta un módulo pago: «Apagar» no alcanza mientras se siga cobrando.
+[Tareas, pruebas y condiciones de inicio](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba).
 
-| Tarea | Qué hace | Prueba |
-|---|---|---|
-| K2 · Calificar el proveedor | La [tabla A a F](spec-parte-pasos-y-verificar.md#qué-comprobar-con-mercado-pago) con la cuenta de prueba (KAN-789). Las claves las carga Ezequiel | Lo que no se pudo comprobar queda bloqueado |
-| B16 · R · Conexión | `IPaymentProvider`, su adaptador y uno simulado, claves cifradas, CSP, P18 y P19 | `SecurityHeadersTests` con los orígenes. Rotación con cobros pendientes, y Real cerrado también por llamada directa |
-| B17 · R · Alta, tarjeta y baja | O02, O06 a O08: reservar, llamar afuera y confirmar en otro guardado | Respuesta perdida, doble alta, precio que cambió y baja que respeta lo pagado |
-| B18 · R · Aviso firmado | `POST /webhooks/mercadopago`: comprueba la firma, guarda y contesta. Un consumidor `IQueuedMessageConsumer<T>` consulta el recurso | Repetido, desordenado, firma inválida y base caída |
-| B19 · R · Conciliar | Cobros, gracia, precio por cuota y bajas, por evento o por el vencimiento de cada contrato. Sin recorrido periódico | Dos copias, contracargo, pago repetido y RabbitMQ vacío |
-| B20 · Avisos | Cobro rechazado, suspensión y baja, y «Para resolver» de la organización | Un aviso por hecho y persona |
-| F13 · R · Suscribirme, tarjeta y baja | `MS-Suscribir` y `MS-Confirmar` | Casilla vacía, regreso manipulado y recarga con el cobro sin confirmar |
-| F14 · Suscripciones y cobros | `MS-Suscripciones`, en `/plataforma/modulos/suscripciones` | Cobro repetido y «Factura pendiente» |
-| F15 · Conexión y plazos | La zona «Mercado Pago» y los días de gracia | Solo los últimos cuatro, y Real con su motivo |
+| Tarea | Prueba |
+|---|---|
+| K2 · Calificar el proveedor | [Proveedor simulado](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| B16 · R · Conexión | [Rotación de claves](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| B17 · R · Alta, tarjeta y baja | [Doble alta](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| B18 · R · Aviso firmado | [Firma inválida](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| B19 · R · Conciliar | [Reconciliación repetida](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| B20 · Avisos | [Aviso único](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| F13 · R · Suscribirme, tarjeta y baja | [Regreso manipulado](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| F14 · Suscripciones y cobros | [Cobro repetido](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
+| F15 · Conexión y plazos | [Conexión de prueba](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba) |
 
 ## Entrega 5 · Exportar y borrar
 
-Hasta que se decida KAN-573 no se programa. Esa decisión dice qué respuestas de Formularios se exportan, se borran o se conservan, con la referencia de cliente de KAN-783 y lo que hay obligación de guardar. No es el plazo comercial ni la baja de una cuenta.
+[Tareas, pruebas y condiciones de inicio](spec-parte-tareas.md#entrega-5--exportar-y-borrar).
 
-| Tarea | Qué hace | Prueba |
-|---|---|---|
-| B21 · R · Exportar | Un `IModuleDataExporter` por módulo, que declara qué permiso de lectura piden sus datos, y el archivo en `StoredFiles`, solo para quien lo pidió (D6). Armarlo en segundo plano es una pieza nueva: la del Asistente lo arma en el pedido | Archivo ajeno, reemplazado o con el permiso perdido: 404. Con «Administrar módulos» y sin poder leer los chats, no se los lleva |
-| B22 · R · Guardar y borrar | Plazo, aviso previo y un `IModuleDataPurger` por módulo que borra por lotes | Volver a prenderlo antes del primer lote lo cancela. Sin aviso posible no se borra |
-| F16 · Exportar | `MS-Exportar` y los dos plazos que faltan | Preparando, lista, falló y borrado en curso |
+| Tarea | Prueba |
+|---|---|
+| B21 · R · Exportar | [Solicitante autorizado](spec-parte-tareas.md#entrega-5--exportar-y-borrar) |
+| B22 · R · Guardar y borrar | [Baja interrumpida](spec-parte-tareas.md#entrega-5--exportar-y-borrar) |
+| F16 · Exportar | [Archivo fallido](spec-parte-tareas.md#entrega-5--exportar-y-borrar) |
 
 ## Revisión y cierre
 
-**Primero, las reglas del proyecto, una por una,** con [cómo se cierra](spec-parte-cierre.md). Quien programó dice dónde se cumple cada ficha de `docs/rules/` que toca. Otro agente las revisa sin leer esa conclusión. Una que no se cumple se arregla, o Ezequiel acepta la excepción y queda escrita.
-
-Además, la revisión de la entrega 1 busca tres cosas:
-
-1. Un camino por el que una organización vea, pida o cancele algo de otra, o reciba su correo.
-2. Una secuencia que deje un módulo prendido después de «Apagar», apagado con una vía vigente, o más corto después de aprobar.
-3. Un canal que conteste sin permiso, o que guarde sin que alguien toque un botón.
-
-Los riesgos MS-01–16 y quién responde por cada uno están en la [ficha de operación](../../features/modulos-operacion.md#cobertura-de-la-revisión). La entrega 1 cierra MS-07, MS-08 y MS-14, y la parte que le toca de MS-10, MS-13 y MS-15.
-
-**Al cerrar:** la ficha pasa a contar lo que funciona, con su matriz. Se suma `docs/manual/organizacion/modulos.mdx` y se amplía `docs/manual/plataforma/modulos.mdx`, los dos con «Para probar».
+Aplicar [las reglas de cierre](spec-parte-cierre.md) y la [revisión de aislamiento, derechos y canales](spec-parte-tareas.md#revisión-y-cierre-de-la-entrega-1). Conservar MS-10 como exclusión de la mudanza de base mientras siga frenada. Verificar las tareas y premisas de la entrega con código y resultados reales. No cerrar el plan entero con una entrega parcial.
 
 ## Verificación de la entrega 1
 
-1. **E2E real,** con dos organizaciones y un operador: ofrecer, pedir, aprobar con fecha, usar el módulo, rechazar otro, dejar de ofrecer, apagar desde la ficha y volver a pedir.
-2. **Intentos de romperla:** doble envío, dos pestañas, permiso quitado a mitad de camino, apagar desde la ficha con el pedido abierto, dos organizaciones con el mismo nombre, organización suspendida, fecha anterior a la que ya tiene y celular.
-3. **Las catorce preguntas,** con modelo simulado.
-4. **Galería** en 1440 y 390, con las cuatro marcas y los dos idiomas: `MS-E1-Modulos`, `MS-Pedir`, `MS-E1-Catalogo`, `LC2-MS-Pedidos`, `MS-Pedidos`, `LC2-MS-Organizacion` y `MS-Mensajes`, con sus `M-`. Las once [frases que cambian](diseno.md#frases-que-cambian) no son una diferencia.
+[Recorrido y controles que se deben conservar](spec-parte-tareas.md#verificación-de-la-entrega-1).
 
 ## Relación con las otras áreas
 
@@ -195,18 +170,116 @@ Módulos les deja:
 
 ## Cambios al contrato
 
-B6 · En la ficha, `rows[].since` muestra el día del operador para el instante de alta que conoce Plataforma. El vencimiento conserva el último día civil de uso en la organización.
-
-B8 · El pedido se identifica por su ruta concreta. El comparador de altas solo admitía rutas fijas. Como excepción acotada a B8 se amplió `AssistantActionField` y `AssistantProposalBuilder` para reconocer una elección obligatoria en la ruta (`RouteParameter`) y su recibo (`ChoiceReceipt`). Si se corrige la elección, deben coincidir la ruta y el `Location` guardados para la misma persona, organización e intento. El comparador sigue siendo común y desconoce los módulos. La [ficha de operación](../../features/modulos-operacion.md#alcance-por-canal) detalla las consultas y cuándo se habilita cada acción.
-
-B1 y F1 · P01 suma `description` para «Para qué sirve» en el detalle de `MS-E1-Catalogo`. Los dos accesos usan el mismo texto localizado del módulo, como en `MS-Entrega1/escenas.js` del front.
-
-K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleChangedAsync` en cada escritura y a `OnModuleActivatedAsync` al activarse. WhatsApp ya reintenta hasta un día. Están `ConfirmIn`, `Exposure`, `Routes` y `Screen`. Para la pantalla ya se puede copiar `RoleScreenSource`. GitHub solo registra despliegues de `docs-site`, sin versión de la aplicación publicada. Al comenzar, la última migración era `20261227215321_AssistantMessageContext`. Con Paneles en `main` se regeneraron las dos de permisos y `20261228150806_ModuleOffersAndRequests` sobre `20261228112142_PlatformStuckWorkFunctions`.
+[Decisiones y compatibilidad de la primera entrega](spec-parte-tareas.md#cambios-al-contrato-de-la-entrega-1).
 
 ## Para decidir
 
 Lo de la entrega 1 está [decidido](spec.md#qué-está-decidido). Quedan tres, cada una antes de su entrega:
 
 1. **Antes de la 3 · ¿Qué hace el bot con lo que llegó durante un corte de emergencia?** Un cliente escribe 10:05 y WhatsApp vuelve a las 11. **Recomiendo que conteste,** en orden y si sigue abierta la ventana de 24 horas. Es la misma pregunta que la del mantenimiento, la decisión 2 del [inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto).
-2. **Antes de la 4 · ¿Qué pasa con el cobro de una organización suspendida?** Mi recomendación está en [esa entrega](#entrega-4--mercado-pago-en-prueba).
+2. **Antes de la 4 · ¿Qué pasa con el cobro de una organización suspendida?** Mi recomendación está en [esa entrega](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba).
 3. **Antes de la 5 · ¿Cuánto se guardan los datos de un módulo apagado?** KAN-573.
+
+Las premisas siguientes corresponden a B9–B12 y F8–F11. Las tareas de las demás entregas conservan su alcance y se revisan al retomarlas.
+
+## 1. Qué es
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Qué resuelve y para quién](../../rules/documentacion.md) | Sí | F8-vista · Mostrar precio, prueba y topes | `ModulesPage.tsx` | Administrador y lector ven opciones distintas |  |
+| ★ [Qué queda afuera](../../rules/capas-y-flujo.md) | No | Cobro en entrega 4. Exportación en 5 |  |  |  |
+| ★ [Qué puede fallar](../../rules/result-y-errores.md) | Sí | B10-corte · Calcular vigencia con reloj | `TenantFeature.cs` | Sin cola vence igualmente |  |
+
+## 2. Módulo
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Va en el núcleo o es un módulo](../../rules/modulos.md) | Sí | B10-nucleo · Reusar derechos centrales | `TenantFeatureWriter.cs` | La prueba no sustituye otra vía |  |
+| ★ [Se quita sin romper nada](../../rules/modulos.md) | Sí | B11-retiro · Usar aportes instalados | `IModuleLimitContributor.cs` | Quitar módulo elimina sus claves |  |
+| ★ [A quién necesita y quién lo necesita](../../rules/modulos.md) | Sí | B9-cruce · Coordinar PlatformSettings | `PlatformSettingsService.cs` | Migración sobre la última integrada |  |
+| ☆ [Se prende por organización](../../rules/modulos-habilitados.md) | Sí | B10-acceso · Verificar oferta y organización | `OrganizationModuleStatePolicy.cs` | Retirar oferta impide probar |  |
+| ☆ [Podría separarse como servicio](../../rules/capas-y-flujo.md) | No | La escritura del derecho exige transacción local |  |  |  |
+
+## 3. Datos y seguridad
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [De quién es cada dato](../../rules/multitenancy.md) | Sí | B11-aislar · Separar precios globales y excepciones privadas | `ModuleOfferConfiguration.cs` | Otra organización no obtiene la excepción |  |
+| ★ [Permisos](../../rules/permisos.md) | Sí | B10-permiso · Exigir modules.manage | `OrganizationModulesController.cs` | Solo lectura no inicia O05 |  |
+| ★ [Base y migración, con dos versiones a la vez](../../rules/persistencia-ef.md) | Sí | B9-version · Agregar antes de escribir | `ModuleOffer.cs` | La versión anterior sigue leyendo ofertas |  |
+| ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../rules/datos-personales.md) | Sí | B10-baja · Revisar autor y destinatarios al salir | `IMemberReader.cs` | Salir no restablece la prueba ni deja avisos personales |  |
+| ★ [Auditoría](../../rules/auditoria.md) | Sí | B11-audit · Registrar motivo y cambio | `PlatformSettingsAuditWriter.cs` | Auditoría distingue operador y organización |  |
+
+## 4. Reglas del negocio
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Validaciones y errores](../../rules/validacion.md) | Sí | B10-error · Validar uso anterior | `ModuleRequestErrors.cs` | Segundo intento distinto devuelve 409 |  |
+| ★ [Dos personas a la vez y no repetir](../../rules/concurrencia.md) | Sí | B10-carrera · Asegurar unicidad y recibo | `OrganizationModuleWriter.cs` | Dos réplicas otorgan una prueba |  |
+| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../rules/fechas-y-zonas.md) | Sí | B9-moneda · Usar ARS y vigencia civil | `Money.cs` | Cambio de día sin adelantar precio |  |
+| ☆ [Límites que se cambian en pantalla](../../rules/validacion.md) | Sí | F11-plazos · Configurar ambos plazos | `PlatformSettingsController.cs` | Cambiar mañana conserva lo prometido |  |
+
+## 5. Pantallas
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Diseño aprobado](../../rules/documentacion.md) | Sí | F9-diseno · Cotejar ficha y precio | `diseno.md` | Comparar MS-Ficha y MS-Precio |  |
+| ★ [Textos y traducciones](../../rules/textos-y-traducciones.md) | Sí | F8-texto · Localizar precio y estado | `ModulesPage.tsx` | Importe y período en ambos idiomas |  |
+| ★ [Paginado, búsqueda y filtros](../../rules/paginado-y-busqueda.md) | Sí | B9-lista · Paginar precios de P02 | `PlatformModulesController.cs` | Orden estable sin repeticiones |  |
+| ★ [Celular y accesibilidad](../../rules/tests.md) | Sí | F10-movil · Probar ficha angosta | `OrganizationModulesTab.test.tsx` | Teclado y 320 px sin recorte |  |
+| ☆ [Marca](../../rules/integrarse-con-lo-comun.md) | Sí | F8-marca · Mantener estilos aprobados | `ModulesPage.tsx` | Cambiar organización no arrastra estilos |  |
+| ☆ [Inicio](../../rules/integrarse-con-lo-comun.md) | No | La entrega no agrega tarjeta al inicio |  |  |  |
+| ☆ [Ver cambios sin recargar](../../rules/concurrencia.md) | No | No se definió un flujo en vivo nuevo para precios |  |  |  |
+
+## 6. Avisos
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Campana y «Para resolver»](../../rules/integrarse-con-lo-comun.md) | No | Se conserva la campana de pedidos. P4 usa correo |  |  |  |
+| ☆ [Correo](../../rules/emails.md) | Sí | B12-correo · Revisar vigencia y destinatarios | `ModuleRequestNotifier.cs` | Otra vía vigente impide avisar corte |  |
+| ☆ [WhatsApp](../../rules/integrarse-con-lo-comun.md) | Sí | B12-plantillas · Aplicar matriz de avisos | `spec-parte-invariantes.md` | Prueba y precio con plantilla habilitada. P4 solo correo |  |
+| ☆ [Recordatorios y demoras](../../rules/trabajos-de-fondo.md) | Sí | B12-demora · Programar vencimientos por hecho | `IOutbox.cs` | Reprogramar evita aviso obsoleto |  |
+
+## 7. IA
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Preguntar](../../rules/capas-y-flujo.md) | Sí | B12-leer · Ampliar org_modules a v2 | `OrganizationModuleReadSource.cs` | Preguntas 1 y 9 distinguen precio y cobro |  |
+| ★ [Pedir que lo haga](../../rules/capas-y-flujo.md) | Sí | B12-accion · Derivar prueba y cambios a pantalla | `ModuleActionSource.cs` | O05 nunca ejecuta por chat |  |
+| ★ [Ícono en la pantalla](../../rules/capas-y-flujo.md) | Sí | B12-contexto · Respetar ficha activa | `ModuleScreenSource.cs` | Cambiar ámbito descarta el contexto |  |
+| ★ [Ayuda](../../rules/documentacion.md) | Sí | B12-ayuda · Actualizar ayuda de precio y prueba | `spec-parte-canales.md` | Explicar sin prometer suscripción |  |
+| ★ [MCP](../../rules/api-http.md) | Sí | B12-mcp · Revalidar lecturas del catálogo | `ModuleChannelQuestionsTests.cs` | Permiso revocado deniega. O05 excluida |  |
+| ☆ [Por WhatsApp](../../rules/permisos.md) | Sí | B12-canal · Respetar habilitación de E2 | `spec-parte-canales.md` | Empleado vinculado y autorizado. Cliente excluido |  |
+| ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | B12-reporte · Comprobar vencimientos de Plataforma | `PlatformModuleReadSource.cs` | Sin importes cobrados ni acceso de organización |  |
+
+## 8. Por detrás
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ☆ [RabbitMQ](../../rules/rabbitmq.md) | Sí | B12-cola · Reusar transporte de avisos | `IOutbox.cs` | Reentrega no duplica el correo |  |
+| ☆ [Hangfire](../../rules/trabajos-de-fondo.md) | No | La entrega diferida evita sondear vencimientos |  |  |  |
+| ☆ [Caché en Redis](../../rules/cache.md) | Sí | B11-cache · Mantener autoridad en PostgreSQL | `ModuleLimitResolverTests.cs` | Caída parcial sin exceder el límite |  |
+| ☆ [Cuotas](../../rules/cuotas.md) | Sí | B11-cuota · Disputar última unidad | `ModuleLimitResolver.cs` | Solo una reserva al límite |  |
+| ☆ [Archivos](../../rules/archivos.md) | No | Sin adjuntos. El ZIP corresponde a la entrega 5 |  |  |  |
+| ☆ [Formularios](../../rules/integrarse-con-lo-comun.md) | No | Los módulos declaran límites sin crear formularios |  |  |  |
+| ★ [Paneles de Plataforma, si hay trabajos](../../rules/trabajos-de-fondo.md) | Sí | B12-panel · Revisar operación con controles existentes | `ModuleRequestNotifier.cs` | Distinguir entrega pendiente de derecho vencido |  |
+| ★ [Registros](../../rules/logs.md) | Sí | B10-log · Conservar trazabilidad sin datos privados | `OrganizationModuleService.cs` | Sin motivos ni datos personales en logs |  |
+| ★ [Volumen y varias copias](../../rules/rendimiento.md) | Sí | B11-lote · Extender ResolveManyAsync | `ModuleLimitResolver.cs` | Mismo resultado individual y por lote sin lecturas por fila |  |
+
+## 9. Código
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Capas](../../rules/capas-y-flujo.md) | Sí | B9-capas · Separar contrato y persistencia | `PlatformModulesController.cs` | Sin EF en el controlador |  |
+| ★ [SOLID y responsabilidades](../../rules/capas-y-flujo.md) | Sí | B10-escritor · Mantener un escritor por derecho | `TenantFeatureWriter.cs` | Al vencer una vía, otra vigente mantiene acceso |  |
+| ★ [Patrones y piezas que ya existen](../../rules/duplicacion.md) | Sí | B11-piezas · Extender el resolutor actual | `ModuleLimitResolverTests.cs` | Excepción vencida vuelve al plan |  |
+| ★ [Inyección de dependencias](../../rules/capas-y-flujo.md) | Sí | B11-di · Registrar aportes por interfaz | `IModuleLimitContributor.cs` | Rechazar claves repetidas |  |
+| ☆ [Librería antes que código propio](../../rules/duplicacion.md) | No | Money y el transporte existente cubren esta entrega |  |  |  |
+
+## 10. Cierre
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Pruebas que pueden fallar](../../rules/tests.md) | Sí | B10-prueba · Probar doble inicio y vencimiento | `OrganizationModuleTests.cs` | Falla si una cortesía consume la prueba |  |
+| ★ [Manual y documentación](../../rules/documentacion.md) | Sí | F8-guia · Actualizar ficha y manual | `modulos.mdx` | El ejemplo distingue probar de pagar |  |
+| ★ [Qué se le muestra a Ezequiel](../../rules/tests.md) | Sí | F8-recorrido · Mostrar prueba y precio | `ModulesPage.test.tsx` | Dos organizaciones y una excepción vencida |  |

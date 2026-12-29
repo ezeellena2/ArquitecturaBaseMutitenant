@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** en curso · entrega 1 desde el 28/12/2026. Avance y comprobaciones en el [plan](plan.md).
+**Estado:** en curso · entrega 1 integrada el 28/12/2026. Entrega 2 pendiente. Avance y comprobaciones en el [plan](plan.md).
 
 La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma lo aprueba o lo rechaza. Después se suman la prueba gratis, los precios y los topes, y al final el cobro.
 
@@ -14,7 +14,7 @@ La organización ve qué módulos tiene y hasta cuándo, pide uno, y Plataforma 
 | Contrato y datos de las entregas 2 a 5 | [datos y contrato](spec-parte-datos-y-contrato.md) |
 | Lo que el cobro no puede romper (MS-01 a MS-16) | [invariantes](spec-parte-invariantes.md) |
 | Reactivación de WhatsApp y qué comprobar con Mercado Pago | [pasos y verificar](spec-parte-pasos-y-verificar.md) |
-| Tareas, archivos y pruebas | [plan](plan.md) |
+| Tareas, archivos y pruebas | [Plan y entrega 2](plan.md) · [Detalle de las entregas 1 y 3 a 5](spec-parte-tareas.md) |
 
 ## Qué está decidido
 
@@ -47,34 +47,7 @@ Las técnicas están en [Decisiones tomadas](#decisiones-tomadas).
 
 ### Entrega 1 · Ver y pedir
 
-**En la organización, Administración → Módulos.** La página es del núcleo: anda con todos los módulos apagados.
-
-- **Qué lista:** lo que Plataforma ofrece, y lo que la organización tiene, tuvo o pidió. Lo que nunca se ofreció ni se prendió no aparece.
-- **De cada uno:** nombre, para qué sirve, si está prendido, hasta qué día, por qué vía (Plataforma, cortesía o pedido aprobado) y qué pasa mientras está apagado. «Hasta el 31/01» incluye todo ese día en la zona de la organización.
-- **Con dos vías vigentes** vale la que termina más tarde. Si una no vence, no hay fecha de fin.
-- **Cuando se termina** dice qué día, y si lo apagó Plataforma. Los datos siguen guardados con sus plazos de siempre.
-- **Pedir:** una confirmación, sin texto libre y sin cargo. Un solo pedido pendiente por módulo, que se cancela mientras espera. Volver a pedir después de cancelar reabre el mismo.
-- **Pedir para seguir (P2):** el cuadro dice hasta cuándo lo tiene hoy. Aprobar nunca acorta.
-- **Seguir el pedido:** enviado, aprobado, rechazado con el motivo que escribió Plataforma, o cancelado. El último queda a la vista en el detalle. Si dejaron de ofrecerlo mientras esperaba, lo dice.
-- **Quién:** «Ver módulos» consulta, y se le dice quién puede pedir. «Administrar módulos» lo incluye, y además pide y cancela. Poder pedir un módulo no da permiso para usarlo.
-- **Para lo demás,** el correo de soporte que Plataforma ya carga en su configuración.
-
-**En Plataforma, Gestión → Módulos.**
-
-- **Catálogo:** todos los módulos instalados. De cada uno, si se ofrece, cuántas organizaciones lo usan y cuántos pedidos esperan. Al instalar no se ofrece ninguno. **En esta entrega, ofrecer es dejar que lo pidan:** separarlo tiene sentido cuando haya otra forma de tenerlo.
-- **Dejar de ofrecer** pide motivo y segundo factor, y avisa cuántas lo usan y cuántos pedidos esperan. Cierra los pedidos nuevos, también para seguir. Lo prendido sigue hasta su fecha. Un pedido que esperaba no se puede aprobar hasta volver a ofrecerlo, pero sí rechazar o cancelar.
-- **Pedidos:** los pendientes primero, con búsqueda por organización y filtros por estado y módulo. Cada uno muestra la dirección de la organización, porque dos pueden llamarse igual, qué tiene hoy y la respuesta anterior.
-  - Aprobar pide un motivo interno y acepta un último día. Sin fecha, no vence.
-  - Rechazar pide un solo texto, el que lee la organización, como en el tablero aprobado.
-  - Si alguien tocó ese módulo en la ficha con el pedido abierto, la decisión no se guarda y hay que mirarlo de nuevo.
-  - Con la organización suspendida no se aprueba. Al cerrarla, sus pedidos pendientes se cancelan.
-- **La ficha de una organización, pestaña Módulos:** cada módulo con sus vías y sus fechas. Prender, cambiar la fecha y apagar siguen acá. Con la organización suspendida o cerrada solo se puede apagar.
-- **Quién deshace.** Apagar y cambiar la fecha son de «Administrar organizaciones», como hoy. Quien solo administra módulos aprueba y rechaza.
-- **Los pendientes llegan solos:** a la campana y a «Para resolver» de quien puede resolverlos.
-
-**El correo.** Al resolver, le llega a cada persona activa con «Administrar módulos», en su idioma: a su principal verificado si no lo administra otra organización, y si no, a otro verificado. Quien no tiene ninguno lo ve en la página, y el cuadro no le promete un correo. Dice el resultado, la fecha que rige o el motivo público. Con la organización suspendida no sale. Por WhatsApp espera la plantilla de Meta.
-
-**En los canales.** «¿Qué módulos tenemos y hasta cuándo?» y «¿en qué quedó mi pedido?» se contestan igual en el Asistente, en WhatsApp del empleado y por MCP. «Quiero Formularios» arma el pedido y se confirma con un botón. Todo está en [canales](spec-parte-canales.md).
+La organización consulta, pide y cancela. Plataforma ofrece y decide. El [detalle de pantallas, permisos y avisos](spec-parte-tareas.md#comportamiento-de-la-entrega-1) se conserva con las tareas de esta entrega.
 
 ### Las entregas que siguen
 
