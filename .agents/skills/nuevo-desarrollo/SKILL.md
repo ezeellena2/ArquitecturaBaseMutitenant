@@ -11,6 +11,8 @@ Tomá como raíz el back donde vive esta skill. Si arrancaste en el front, está
 
 Para un desarrollo nuevo, después de consultar el manual, empezá por [Premisas](../../../docs/guides/nuevo-desarrollo.md#premisas-del-plan). Desde el back usá `node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/<área>/plan.md --crear "Título"` o `--actualizar` sobre su plan abierto. Mostrá los pendientes al planificar, resolvé los rojos antes de programar y verificá con `--cierre` contra código y pruebas al entregar. Respetá las respuestas y tareas existentes. Los bugs y arreglos quedan fuera.
 
+**Paso 2.** Al apagar o retirar el módulo, comprobar que desaparezca de Claude y del Asistente, incluso al invocar por nombre. **Paso 7. Usarlo desde Claude u otra IA.** Por operación de cada función o módulo, indicar quién y responder sí con vista, no con motivo o después con tarea. Conservar en MCP el contrato técnico. Seguir la matriz de la guía y cotejar permisos, efectos, errores y auditoría al cerrar.
+
 [Consultá la documentación de la tarea](../../../docs/rules/documentacion.md#entregables-de-un-desarrollo) antes de proponer una pantalla o escribir código.
 
 - **Ticket KAN individual.** Empezá por [ticket](../ticket/SKILL.md) y su `preparar` antes de tomarlo o editar. Respetá su reserva, verificación y entrega sin commit directo. Usá la guía de desarrollo para el diseño dentro de ese alcance.

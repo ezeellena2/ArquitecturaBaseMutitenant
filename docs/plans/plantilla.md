@@ -78,7 +78,9 @@ Completá la [matriz por operación](../guides/nuevo-desarrollo.md#matriz-por-op
 
 En la spec enlazá el plan. Borrá esta tabla de la copia. El [comando de planificación](../guides/nuevo-desarrollo.md#premisas-del-plan) toma de esta plantilla los diez pasos de `plan.md`. 🔴 indica una pregunta obligatoria y 🟡 una optativa. Las respuestas se revisan en el mismo plan al cerrar. Cada pregunta remite a sus fichas, a [una pieza común](../rules/integrarse-con-lo-comun.md#preguntate) o a la [condición de cierre](../guides/condicion-de-cierre.md).
 
-**Vista de una acción.** El paso 7 se contesta por desarrollo aunque el área ya tenga antecedentes. Indicá acción, versión, permisos, canal, confirmación, prueba y qué se conserva si el cliente no muestra vistas. Una lectura o una operación reservada a la aplicación explica su límite. Si queda para después, nombrá la tarea. Al cierre comprobá el comportamiento o revalidá el motivo. Una propuesta, un ícono o una ruta HTTP por sí solos no habilitan una escritura. La pieza está en planificación hasta que se entregue el componente común. Al entregar B1, reemplazar `PlannedView` por la detección del aporte real en `CommonPieceIntegrationTests` y actualizar las respuestas de las áreas.
+**Paso 2.** Al apagar o quitar el módulo, verificar que sus operaciones desaparezcan de Claude y del Asistente y no se puedan invocar por nombre. Revalidar antes de entregar.
+
+**Paso 7. Usarlo desde Claude u otra IA.** Por cada consulta, alta, edición o baja de la función o módulo, indicar quién puede hacerlo. Responder sí con vista genérica o detalle propio, no con motivo o después con tarea. Usar la matriz de operaciones del plan para el detalle. Reservar MCP para el nombre, permisos, contrato y pruebas. Al cerrar, comparar permisos, efectos, errores y auditoría con la web y el Asistente. Al entregar B1 de vistas, sustituir `PlannedView` por la comprobación del aporte real en `CommonPieceIntegrationTests`.
 
 | Paso | Pregunta | Nivel | Fichas | Piezas | Cierre |
 |---|---|---|---|---|---|
@@ -113,7 +115,7 @@ En la spec enlazá el plan. Borrá esta tabla de la copia. El [comando de planif
 | 7. IA | Preguntar | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | preguntar | Asistente, WhatsApp y MCP |
 | 7. IA | Pedir que lo haga | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | hacer | — |
 | 7. IA | Ícono en la pantalla | 🔴 | [capas-y-flujo](../rules/capas-y-flujo.md) | icono | — |
-| 7. IA | Vista de la acción en el Asistente u otra IA | 🔴 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | vista | — |
+| 7. IA | Usarlo desde Claude u otra IA | 🔴 | [integrarse-con-lo-comun](../rules/integrarse-con-lo-comun.md) | vista | — |
 | 7. IA | Ayuda | 🔴 | [documentacion](../rules/documentacion.md) | ayuda | — |
 | 7. IA | MCP | 🔴 | [api-http](../rules/api-http.md) [permisos](../rules/permisos.md) | — | — |
 | 7. IA | Por WhatsApp | 🟡 | [permisos](../rules/permisos.md) | — | — |
