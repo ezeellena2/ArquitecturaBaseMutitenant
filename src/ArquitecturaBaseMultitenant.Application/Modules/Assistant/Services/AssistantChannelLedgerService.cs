@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Coordina la liquidación del canal y sus recibos en la misma transacción.</summary>
 internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter channel, AssistantAgentSimulationWriter preview,
     IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantChannelLedgerService> logger) : IAssistantChannelLedgerService, IAssistantChannelWorkLedgerService
 {
@@ -59,18 +60,20 @@ internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter c
             CommitPolicy.OnSuccess, ct));
 
     public Task<Result<string?>> ReplayProposalAsync(ConversationTurn turn, AssistantFinancialBinding binding, string recoveryKey,
-        CancellationToken ct) =>
+        Guid? discardId, CancellationToken ct) =>
         OperationLog.RunAsync<string?>(logger, clock, "AssistantChannelReplayProposal", () =>
-            channel.ReplayResultAsync(AssistantChannelWorkIdentity.From(turn), binding, ct, recoveryKey));
+            channel.ReplayResultAsync(AssistantChannelWorkIdentity.From(turn), binding, ct, recoveryKey, discardId));
 
     public Task<Result> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
-        ConversationProposal? proposal, string? recoveryKey, CancellationToken ct) =>
+        ConversationProposal? proposal, string? recoveryKey, Guid? discardId, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantChannelFinish", () =>
         {
+            // El lector anterior sigue encontrando un Ignore válido bajo la clave de contexto original.
+            if (discardId is not null) proposal = AssistantChannelProposalPolicy.Ignore;
             var receipt = recoveryKey is not null && proposal is not null
                 ? JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json) : null;
             return unitOfWork.ExecuteInTransactionAsync(token => channel.FinishAsync(AssistantChannelWorkIdentity.From(turn),
-                binding, response, proposal is not null, token, receipt, recoveryKey), CommitPolicy.OnSuccess, ct);
+                binding, response, proposal is not null, token, receipt, recoveryKey, discardId), CommitPolicy.OnSuccess, ct);
         });
 
     public Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
