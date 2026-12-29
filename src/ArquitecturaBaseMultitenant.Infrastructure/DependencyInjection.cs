@@ -116,6 +116,7 @@ public static class DependencyInjection
         services.AddConversationPorts();
         // ADR 0074: las lecturas, los reportes y las fuentes de cualquier canal corren en un alcance propio y READ ONLY.
         services.AddScoped<Application.Interfaces.Integrations.Capabilities.ICapabilityReadOnlyScope, Capabilities.CapabilityReadOnlyScope>();
+        services.AddScoped<Application.Interfaces.Integrations.Capabilities.ILinkedAccountScope, Capabilities.LinkedAccountScope>();
         // El único motor de reportes: cada área registra su consulta base como IReportDatasetQuery junto a su IReportDatasetSource.
         services.AddScoped<Application.Interfaces.Integrations.Capabilities.IReportExecutor, Reports.SemanticReportExecutor>();
         services.AddReportDataset<Persistence.Readers.MemberDatasetSource>();
