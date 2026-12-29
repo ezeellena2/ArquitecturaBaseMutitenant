@@ -95,7 +95,7 @@ Requiere el módulo Asistente; la configuración de los casos, los topes y los a
 flowchart TD
   S["Un chat nuevo toma el modo de su bandeja"] --> A["Modo Asistente"]
   S --> B["«Atención manual»"]
-  A -->|"Pedido de una persona o regla expresa"| C["Queda marcado «Necesita una persona»"]
+  A -->|"Pedido o regla expresa"| C["Queda marcado «Necesita una persona»"]
   A -->|"Alguien lo toma"| B
   C --> B
   B -->|"A mano, o por retorno"| A
