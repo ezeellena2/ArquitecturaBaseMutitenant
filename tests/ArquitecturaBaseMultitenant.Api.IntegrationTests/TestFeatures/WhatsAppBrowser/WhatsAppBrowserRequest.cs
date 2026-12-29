@@ -92,8 +92,9 @@ public sealed record WhatsAppBrowserReply(string Type, string Id)
 {
     public bool IsValid() => Type switch
     {
-        "list" => BotButtons.ParseOption(Id) is not null,
-        "button" => BotButtons.IsKnown(Id) && BotButtons.ParseOption(Id) is null,
+        "list" => BotButtons.ParseOption(Id) is not null || WhatsAppDocumentChoicePayload.TryRead(Id, out _, out _),
+        "button" => BotButtons.IsKnown(Id) && BotButtons.ParseOption(Id) is null ||
+            WhatsAppAssistantButtonPayload.TryRead(Id, out _, out _),
         _ => false,
     };
 

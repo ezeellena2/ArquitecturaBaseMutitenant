@@ -192,6 +192,7 @@ public sealed partial class WhatsAppBrowserControl
     private sealed record ScenarioCursor(string Phone, DateTime SinceUtc, Guid? OwnerId, Guid[] ExistingMethods)
     {
         public HashSet<Guid> ReportedRecoveries { get; } = [];
+        public Dictionary<string, string> DeliveredChoices { get; } = new(StringComparer.Ordinal);
 
         public override string ToString() => nameof(ScenarioCursor);
     }

@@ -47,6 +47,8 @@ internal static class RecorridoHost
         {
             RecorridoWhatsAppModule.Configure(builder);
             RecorridoAssistantModule.Configure(builder);
+            if (Environment.GetEnvironmentVariable("MT_E2E_MENU_WHATSAPP") == "1")
+                builder.ConfigureTestServices(RecorridoWhatsAppModule.EnableMenu);
             // Verificación de catalogo-y-reportes: el modelo falso también pide un reporte y dice qué datasets recibió.
             builder.ConfigureTestServices(ReportScenario.Configure);
             builder.ConfigureTestServices(services =>

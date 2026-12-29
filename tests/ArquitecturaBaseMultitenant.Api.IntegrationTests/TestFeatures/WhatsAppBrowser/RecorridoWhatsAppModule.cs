@@ -22,6 +22,15 @@ public static class RecorridoWhatsAppModule
 {
     internal const string PlatformToken = "browser-fixture-token";
 
+    // Solo para el host Testing aislado del recorrido. La composición normal y la de adjuntos quedan intactas.
+    internal static readonly Predicate<WhatsAppChat> Menu = static _ => true;
+
+    public static void EnableMenu(IServiceCollection services)
+    {
+        services.RemoveAll<Predicate<WhatsAppChat>>();
+        services.AddSingleton(Menu);
+    }
+
     public static void Configure(IWebHostBuilder builder) => builder
         // Program compone la disponibilidad al registrar DI, antes de los callbacks de configuración de WAF.
         .UseSetting("WhatsApp:PhoneNumberId", WhatsAppBrowserControl.NumberId)
