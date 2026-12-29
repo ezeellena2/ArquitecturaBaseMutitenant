@@ -97,7 +97,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 | F2 | La vista de una acción, para nuestro Asistente y para afuera | `shared/action-view/ActionView.tsx` | `AssistantActionCard.tsx` | Los cinco tableros con las tres acciones |
 | F3 | El puente con el programa: idioma, tamaño y llamadas | `src/mcp-views/` con su `AGENTS.md` | — | No importa rutas, sesión ni el cliente de la API |
 | F4 | Compilar en un solo archivo y dejarlo donde lo lee el servidor | `vite.mcp-views.config.ts`, `package.json` | `vite.config.ts` | Un archivo, sin direcciones externas y con tope de peso |
-| G1 | Probar que es genérico: activar dos acciones más sin escribir nada en pantalla | — | — | VM-09 |
+| F5 | Probar que es genérico: activar dos acciones más sin escribir nada en pantalla | — | — | VM-09 |
 | A1 | Que todo desarrollo nuevo la tenga: la pieza común `vista`, contestada por todas las áreas, y su pregunta en el paso 7 de los diez | `integrarse-con-lo-comun.md`, `CommonPieces.txt`, `plantilla.md` | La pieza `icono` | Un plan nuevo sin contestarla queda en rojo |
 | D1 | Documentar y publicar | [Documentación](#cómo-se-cierra-) | — | Controles de documentación y búsqueda en Mintlify |
 | I1 | Recorrerla en Claude de verdad, intentando romperla | `.local/` | — | Los casos VM |

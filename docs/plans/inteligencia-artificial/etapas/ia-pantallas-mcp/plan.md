@@ -127,8 +127,8 @@ _Fecha de origen · 2026-12-28_
 | F2 · La vista de una acción | Pendiente | 3 y 4/1 | F1 |
 | F3 · El puente con el programa | Pendiente | 3/1 | K1 |
 | F4 · Compilarla en un archivo | Pendiente | 4/1 | F2, F3 |
-| G1 · Dos acciones más sin escribir nada en pantalla | Pendiente | 4/1 | B4, F4 |
-| D1 · Documentar y publicar | Pendiente | 5/1 | G1 |
+| F5 · Dos acciones más sin escribir nada en pantalla | Pendiente | 4/1 | B4, F4 |
+| D1 · Documentar y publicar | Pendiente | 5/1 | F5 |
 | I1 · Recorrerla en Claude, intentando romperla | Pendiente | 5/1 | todo |
 | A1 · Que todo desarrollo nuevo la tenga | Pendiente | después del 8/1 | D1 |
 
@@ -148,7 +148,7 @@ Back y front en paralelo desde K1. **El 6/1 a la noche se corta:** si I1 no pas�
 | [VM-06](spec.md#vm-06--un-programa-sin-vistas) | B4 |
 | [VM-07](spec.md#vm-07--otra-organización) | B2, B3 |
 | [VM-08](spec.md#vm-08--sin-el-archivo-de-la-vista) | B4, F4 |
-| [VM-09](spec.md#vm-09--otra-acción-sin-programar-nada) | G1 |
+| [VM-09](spec.md#vm-09--otra-acción-sin-programar-nada) | F5 |
 | [VM-10](spec.md#vm-10--un-tipo-de-campo-que-las-vistas-no-conocen) | B1, F1 |
 
 ## La demostración
