@@ -13,6 +13,7 @@ Empezá por el [plan maestro](plan-maestro.md) para ver qué se propone para cad
 | P3 · Asistentes y atención humana | [Plan](etapas/ia-p3-atencion/plan.md) | [Spec](etapas/ia-p3-atencion/spec.md) |
 | P4 · Identidad y gestiones guiadas | [Plan](etapas/ia-p4-gestiones/plan.md) | [Spec](etapas/ia-p4-gestiones/spec.md) |
 | P5 · MCP propio, externo y local | [Plan](etapas/ia-p5-mcp/plan.md) | [Spec](etapas/ia-p5-mcp/spec.md) |
+| **Nuestras pantallas adentro de Claude** · ver cómo va a quedar y confirmar con un botón. Primero, invitar a una persona | [Plan](etapas/ia-pantallas-mcp/plan.md) | [Spec](etapas/ia-pantallas-mcp/spec.md) |
 | P6 · Conectores, consultas y MCP personalizados | [Plan](etapas/ia-p6-datos/plan.md) | [Spec](etapas/ia-p6-datos/spec.md) |
 | P7 · Verificación integral y salida | [Plan](etapas/ia-p7-integracion/plan.md) | [Spec](etapas/ia-p7-integracion/spec.md) |
 | Atención conversacional, asistentes y MCP para Plataforma y organizaciones | [Plan](ia-empresas/plan.md) | [Spec](ia-empresas/spec.md) |
