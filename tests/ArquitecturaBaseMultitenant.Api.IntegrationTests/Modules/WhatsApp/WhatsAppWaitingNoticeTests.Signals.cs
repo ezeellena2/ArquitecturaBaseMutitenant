@@ -616,7 +616,9 @@ public sealed partial class WhatsAppWaitingNoticeTests
     [Fact]
     public async Task Each_organization_and_the_platform_keep_their_own_period()
     {
-        await using var world = new WaitingNoticeWorld(factory);
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var world = new WaitingNoticeWorld(isolated);
         WaitingNoticeWorld.Desk[] desks = [await world.OrganizationAsync(Ct), await world.OrganizationAsync(Ct), await world.PlatformAsync(Ct)];
         var waiting = new List<(WaitingNoticeWorld.Desk Desk, WaitingNoticeWorld.Team Team, Guid Chat)>();
         foreach (var desk in desks)
