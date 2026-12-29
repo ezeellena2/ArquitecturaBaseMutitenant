@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · dibujo y ensayo técnico antes del corte del 3/1, código después. Va a la presentación del 8/1 solo si pasa todo. [Spec](spec.md).
+**Estado:** en curso · seis tableros aprobados y [borrador K1](#k1--datos-de-la-vista-compartida) para F1, F2 y F7. K0b parcial. Confirmar sigue deshabilitado en Claude. El 6/1 se aparta la versión de presentación.
 
 
 ## 1. Qué es
@@ -112,15 +112,15 @@ _Fecha de origen · 2026-12-28_
 
 ## Tareas
 
-**V1: una sola vista para cualquier acción.** Se activan las 24 que hoy ya andan por MCP, en tres tandas. Para el 8/1, la primera completa y todas las que pasen sus pruebas de las otras dos. La que no llega sigue como hoy, sin vista.
+**V1 usa una sola vista para cualquier acción.** Las tres tandas de [24 definiciones](spec.md#qué-se-construye) conservan el alcance de #284. Proyectar el catálogo completo no activa acciones. Para el 8/1 se consideran la primera tanda completa y las que pasen sus pruebas de las otras dos. La que no llega sigue como hoy, sin vista.
 
 | Tarea | Estado | Cuándo | Depende de |
 |---|---|---|---|
-| MV · Los seis tableros, con tres acciones cada uno | Pendiente | 29 al 31/12 | — |
+| MV · Seis momentos para Invitar, Editar rol y Quitar persona. El mismo error bloquea la acción en las tres | Aprobados | 29/12 | — |
 | K0a · La detección por pedido y los datos reservados en la respuesta inicial fallaron. En simulación pasaron las dos direcciones con los mismos controles y catálogos separados (2b). El marcador llegó solo a la vista y el control detectó la mezcla deliberada (5b) | Hecha en simulación | 28/12 | — |
 | K0b · En la pestaña Code, Claude dibujó la vista y la IA no vio la herramienta reservada. Rechazó el pedido automático antes de llegar al servidor. Falta probar el toque y la respuesta privada en el chat común y con nuestro servidor. [Puntos 1, 2, 5b y 6](spec.md#qué-verificar-al-arrancar-) | Parcial · Confirmar deshabilitado | 29/12, antes del corte | K0a |
-| K1 · Contrato de una acción para dibujar | Pendiente | Borrador el 31/12, generador el 3/1 | K0a |
-| B1 · Proyectar cualquier acción | Pendiente | 3/1, con el corte aprobado | K1 |
+| K1 · [Contrato de una acción](../../../../contracts/mcp-views.json) | Borrador escrito | Generador y pruebas de paridad pendientes | K0a |
+| B1 · Proyectar cualquier acción | Pendiente | Tras acordar la proyección con H1 | K1 |
 | B2 · Revisar sin guardar | Pendiente | 3/1 | B1 |
 | B3 · Opciones de un campo | Pendiente | 3 y 4/1 | B1 |
 | B4 · Confirmar, entregar la vista y separar los catálogos por ruta | Pendiente | 4/1 | B2, B3 |
@@ -133,9 +133,49 @@ _Fecha de origen · 2026-12-28_
 | I1 · Recorrerla en Claude, intentando romperla | Pendiente | 5/1 | todo |
 | A1 · Que todo desarrollo nuevo la tenga: la pregunta en los diez pasos y la pieza común | Hecha | 29/12, sin esperar el código | — |
 
-Back y front en paralelo desde K1. **El 6/1 a la noche se corta:** si I1 no pasó, queda fuera de la presentación y sigue después.
+**Partes independientes de K1.** F1 puede preparar con dobles los controles por tipo, límites, dependencias, errores y filas de solo lectura. F2 puede preparar los seis estados con las tres acciones, el bloqueo del botón y los eventos locales. Para ensamblar la vista necesita F1. Los datos anteriores reales vienen de H1. F7 integra F2 con H1 y H2. El generador y la integración con el servidor requieren un pase aparte.
+
+**Límite de la entrega.** Las fechas de las tareas pendientes son orientativas. El 6/1 se aparta una versión fija. Sin I1 la vista queda fuera de la presentación. El corte general llega al completar lo empezado. Ni la aprobación visual ni K1 habilitan Confirmar. F3 y B4 dependen de comprobar la llamada privada de K0b antes de ofrecer escritura.
 
 **V2, después del 8/1: cualquier consulta.** Elegir, lista, ficha y reporte. **V3, con E2 y E3: lo mismo por WhatsApp.** Cada una entra con sus tableros y sus tareas, en este plan.
+
+## K1 · Datos de la vista compartida
+
+El [esquema v1](../../../../contracts/mcp-views.json) describe lo que el adaptador entrega a F2 y F7. Es un borrador para comprobar con dobles. El modelo recibe solo el texto permitido. El adaptador conserva fuera de la vista las claves, versiones del destino, comprobantes, recibos privados y navegación. Ni el estado ni un dato aportado por el cliente conceden permisos.
+
+**Correspondencia con H1.** `viewVersion` identifica el formato. En `proposal`, `id` y `version` identifican la definición exacta. H1 aporta `title`, `button`, el texto de `effect`, `confirmIn` y `expiresAtUtc`. Cada canal aplica su política. En F7, `NeedsScreen` solo puede elevar a pantalla. Si falta la decisión vigente o la propuesta venció, no se confirma. El nombre de la conexión se muestra en MCP. El destino aporta su nombre y detalle autorizados. `details` contiene líneas de texto del área, nunca HTML.
+
+- `fields` sigue a `AssistantActionField`, con nombre visible localizado y ayuda. Si `fieldsFromTarget` es verdadero, B1 resuelve primero el destino autorizado y sus campos vigentes. Una lista estática vacía no alcanza. Si falta una definición, un nombre imprescindible o un tipo conocido, se impide confirmar y se deriva a la aplicación.
+- `values` conserva una entrada por operación de `AssistantActionValueView`, incluso si se repite `field`. Se vincula por nombre técnico. `fieldName` es el nombre visible del campo y puede faltar en la operación si está en la definición. `label` identifica la opción o registro. `doubt` señala qué revisar. `before` es el texto anterior autorizado por H1. Ausente o nulo se omite, sin inferirlo de la propuesta ni mostrar identificadores. Al editar se destaca solo lo que cambia.
+- Al agregar o cambiar una fila, B1 entrega `rowLabels` junto a `label` solo si hay referencias. El mapa usa el nombre de cada columna `choice` o `record` con valor en `value.row` y su etiqueta autorizada. Si falta alguna, se bloquea la confirmación. Nunca se infiere la etiqueta ni se muestra el identificador.
+- El esquema controla la estructura que produce B1. La correspondencia de cada valor con su campo, los permisos y las reglas del área se verifican aparte en el servidor. El lector ignora metadatos aditivos. Una versión incompatible, un campo sin resolver o una operación desconocida bloquean el envío, también dentro de una fila.
+
+| F1 · Tipo | Valor y comportamiento |
+|---|---|
+| `text`, `longText`, `email`, `phone`, `taxId` | Texto con el control común del tipo, obligatoriedad y largo declarado. Conservar ceros iniciales. |
+| `integer`, `decimal`, `money`, `date` | Entero, decimal, importe con `amount` y `currency` ISO o fecha civil `YYYY-MM-DD`. Aplicar límites, precisión y formato regional, sin desplazar el día. |
+| `boolean`, `consent` | Distinguir falso de ausente. La IA nunca propone el consentimiento. Empieza sin marcar y exige intervención personal. |
+| `choice`, `record`, `choices` | Identificador y etiqueta autorizada. Para varios, una operación `{op, id}` por alta o baja (`add`, `remove`). Opciones con búsqueda, permisos antes de paginar y dependencias vigentes. |
+| `items` | `{op, key, row}` al agregar o cambiar, `{op, key}` al quitar. Respetar `maxItems`, `itemKey` e `itemFields`. Un nivel, sin listas ni consentimiento internos. En V1 se muestra la fila y se corrige en la aplicación. |
+
+**F2 y F7.** El adaptador entrega un estado por propuesta. La vista emite intenciones de corregir, volver a revisar, cancelar, abrir o confirmar. Ninguna transición ejecuta la siguiente por sí sola. El canal controla el envío y descarta respuestas de una revisión anterior. En Claude, mientras falte K0b, incluso una propuesta preparada solo permite revisar y abrir la aplicación.
+
+| Estado | Qué se ve y qué permite |
+|---|---|
+| `ready` · Preparada | Resumen autorizado. Abrir o reabrir no pide comprobante. En un canal habilitado hace falta un toque explícito, con revisión vigente y sin errores ni dudas. |
+| `review` · Revisar | Uno o más errores en `issues`, junto al campo o generales. Acción principal deshabilitada, Cancelar disponible. Un 429 muestra la espera. Corregir invalida lo anterior. Solo una nueva revisión válida vuelve a Preparada. |
+| `sending` · Enviando | Bloquear controles y segundo envío. Un permiso del cliente tras tocar no acredita que se guardó. |
+| `done` · Hecha | Solo un resultado comprobado y autorizado permite mostrar el resumen al volver. Sin reenvío. |
+| `blocked` · No puede | Retirar los datos al perder acceso. Ante rechazo previo al envío o segundo permiso, explicar el motivo y ofrecer «Abrir en la aplicación» sin reintentar ni usar la vía directa. |
+| `unconfirmed` · Sin confirmar | Si pudo haber efecto, no anunciar éxito ni reenviar. Mostrar el estado actual solo si se pudo releer con permiso. Comprobar en la aplicación. Una versión coincidente no acredita autoría. |
+
+**Misma prueba de botón para los tres ejemplos.** Con un error bloqueante se conserva lo válido y se impide actuar. Tras resolverlo y revalidar, hace falta otro toque y se mantienen los límites del canal.
+
+| Ejemplo | Revisión y corrección |
+|---|---|
+| `users.invite@1` | Correo válido. Dueño no se ofrece. Si lo piden, dejar el rol vacío con motivo. Mostrar solo permisos concedidos. Al cambiar empresa limpiar sus roles y releer las opciones. |
+| `roles.edit@1` | Nombre vacío o repetido bloquea Guardar cambios. Mostrar el cambio, con el antes solo cuando lo aporte H1. La edición efectiva espera H2. |
+| `users.remove@1` | Si cambió el acceso, «Revisar cambios» refresca las consecuencias sin quitar a nadie. Quitar exige otra acción explícita. |
 
 ## Casos y tareas
 
@@ -182,4 +222,4 @@ Guion futuro con dos organizaciones de ejemplo y sin datos reales. El paso de gu
 
 ## Texto para el chat
 
-«Trabajás en “Nuestras pantallas adentro de Claude”. Leé `AGENTS.md` y esta carpeta. Reutilizá K0a. En K0b queda comprobar la llamada al tocar y el aislamiento de la respuesta en el chat común y con el servidor del proyecto. Coordiná ese ensayo con Período membresía. No habilites Confirmar. Respetá las condiciones de arranque de la spec, el corte y los seis tableros aprobados antes de programar. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»
+«Trabajás en “Nuestras pantallas adentro de Claude”. Leé `AGENTS.md` y esta carpeta. Reutilizá K0a. En K0b queda comprobar la llamada al tocar y el aislamiento de la respuesta en el chat común y con el servidor del proyecto. Ese ensayo necesita autorización aparte. No habilites Confirmar. Respetá el alcance asignado, los requisitos de la spec y los seis tableros aprobados. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»
