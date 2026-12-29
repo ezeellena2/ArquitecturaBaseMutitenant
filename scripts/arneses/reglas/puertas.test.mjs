@@ -47,6 +47,43 @@ test('frena la puerta sin motivo, la versión faltante y el permiso o destino di
   }
 });
 
+test('el canal declarado distingue la conexión de Empresa, el operador pendiente de P5 y la persona',()=>{
+  const datos=entrada();
+  for (const access of ['platform','business','consumer']) {
+    const path='/api/'+access+'/consulta';
+    datos.api.paths[path]={get:{'x-access':access}};
+    datos.catalogo.reads.push({key:access,version:1,access,routes:['GET '+path],channels:[
+      {channel:'assistant',on:true}, access==='consumer'
+        ? {channel:'mcp',on:false,reason:'Requiere una persona.'}
+        : {channel:'mcp',on:true}]});
+  }
+  const {filas,errores}=matriz(datos);
+  assert.deepEqual(errores,[]);
+  const [operador,empresa,personal]=filas.filter(f=>f.tipo==='reads');
+  assert.equal(operador.mcp,'Sí');
+  assert.match(operador.accesoMcp,/Pendiente de P5.*operador de Plataforma/);
+  assert.equal(empresa.mcp,'Sí');
+  assert.match(empresa.accesoMcp,/Empresa.*permisos/);
+  assert.match(personal.mcp,/Requiere una persona/);
+  assert.match(personal.accesoMcp,/Excluido.*personal/);
+});
+
+test('un GET excluido de MCP señala cada ruta y archivo aunque falte la conexión de operador',()=>{
+  for (const tipo of ['reads','reports']) {
+    const datos=entrada();
+    const rutas=['GET api/platform/modules/requests/paged','GET api/platform/modules/requests/filter-counts'];
+    for (const ruta of rutas) datos.api.paths['/'+ruta.slice(4)]={get:{'x-access':'platform'}};
+    datos.fuentes['modules.tsv']=rutas.map(r=>r+'\tmcp\tLos pedidos nombran personas.').join('\n');
+    const mcp={channel:'mcp',on:false,reason:'Los pedidos nombran personas.'};
+    datos.catalogo[tipo].push({key:'pedidos',version:1,access:'platform',routes:rutas,
+      channels:[{channel:'assistant',on:true},mcp]});
+    assert.deepEqual(matriz(datos).errores,[]);
+    mcp.on=true;
+    const {errores}=matriz(datos);
+    for (const ruta of rutas) assert.ok(errores.some(e=>e.includes(ruta) && e.includes('modules.tsv')),ruta);
+  }
+});
+
 test('sin acción solo admite motivo o deuda declarada, sin convertir una lectura POST en alta',()=>{
   const datos=entrada();
   datos.acciones.actions=[];
@@ -63,7 +100,7 @@ test('sin acción solo admite motivo o deuda declarada, sin convertir una lectur
   const {filas,errores}=matriz(datos);
   assert.deepEqual(errores,[]);
   assert.equal(filas.length,2);
-  assert.ok(filas.some(f=>f.funcion==='buscar@1' && f.mcp==='Sí'));
+  assert.ok(filas.some(f=>f.funcion==='buscar@1' && f.mcp==='Sí' && f.accesoMcp.startsWith('Empresa')));
 });
 
 test('las reglas leen el índice, el commit y solo las entradas de la matriz',async t=>{

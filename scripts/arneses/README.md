@@ -22,7 +22,11 @@ Para un desarrollo nuevo, seguí los [diez pasos](../../docs/guides/nuevo-desarr
 
 ## Reglas del cambio
 
-**Matriz de puertas.** `node scripts/arneses/reglas/puertas.mjs` genera por salida estándar la tabla TSV del índice de Git. Con `--resumen` solo muestra el conteo y los errores. Cruza OpenAPI, pantallas, acciones, capacidades y las excepciones de `CapabilityCoverage/*.tsv`. La columna web distingue pantalla declarada, API y ausencia de ruta propia. Las otras muestran disponibilidad declarada, motivo o deuda. Las versiones se cotejan por separado. Un POST de búsqueda puede ser una lectura.
+**Matriz de puertas.** `node scripts/arneses/reglas/puertas.mjs` genera por salida estándar la tabla TSV del índice de Git. Con `--resumen` solo muestra el conteo y los errores. Cruza OpenAPI, pantallas, acciones, capacidades y las excepciones de `CapabilityCoverage/*.tsv`. Las versiones se cotejan por separado.
+
+La columna web distingue pantalla declarada, API y ausencia de ruta propia. **MCP declarado** indica si el contrato permite ese canal. **Acceso MCP actual** indica qué identidad admite el catálogo. Por ejemplo, una consulta de trabajos de Plataforma puede declarar «Sí» y seguir [pendiente de la conexión personal de operador de P5](../../docs/plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-operadores.md). La credencial de Empresa está sujeta a los permisos de la integración y no representa a la persona.
+
+Las exclusiones GET por canal también se comprueban en lecturas e informes, incluso cuando la conexión está pendiente. Si el contrato contradice una exclusión, revisá la ruta y el archivo TSV indicados. Una excepción de escritura no impide usar un POST de búsqueda como lectura.
 
 El hook y el CI lo comprueban cuando cambia alguna de esas fuentes. Una puerta sin motivo, un permiso diferente entre acción y catálogo o una ruta ausente frenan el cambio. El informe no ejecuta acciones ni acredita paridad de comportamiento. Probar por operación las mismas condiciones, efectos, errores y auditoría según la [guía](../../docs/guides/nuevo-desarrollo.md#usarlo-desde-claude-u-otra-ia).
 
