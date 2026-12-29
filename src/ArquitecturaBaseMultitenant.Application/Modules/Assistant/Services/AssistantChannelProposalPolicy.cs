@@ -48,8 +48,9 @@ internal static class AssistantChannelProposalPolicy
     internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config) =>
         Parse(text, turn, config, out _);
 
-    internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config, out bool mixedOffer) =>
-        Read(text, turn, config, receipt: false, out mixedOffer);
+    internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config, out bool mixedOffer,
+        string culture = "", string? time = null) =>
+        Read(text, turn, config, receipt: false, out mixedOffer, culture, time);
 
     // La copia autenticada ya pasó el límite del proveedor. El escape JSON puede ampliar su representación
     // sin cambiar la respuesta. Se revalidan igualmente las acciones y el contexto actual del canal.
@@ -60,7 +61,7 @@ internal static class AssistantChannelProposalPolicy
         Read(text, turn, config, receipt: true, out noAction);
 
     private static ConversationProposal? Read(string? text, ConversationTurn turn, ConversationAgentConfig config,
-        bool receipt, out bool noAction)
+        bool receipt, out bool noAction, string culture = "", string? time = null)
     {
         noAction = false;
         if (string.IsNullOrWhiteSpace(text) || (!receipt && text.Length > TextLimits.LegalDocument)) return null;
@@ -75,10 +76,11 @@ internal static class AssistantChannelProposalPolicy
             return null;
         }
 
-        return Validate(supplied, turn, config);
+        return Validate(supplied, turn, config, receipt, culture, time);
     }
 
-    private static ConversationProposal? Validate(ConversationProposal supplied, ConversationTurn turn, ConversationAgentConfig config)
+    private static ConversationProposal? Validate(ConversationProposal supplied, ConversationTurn turn, ConversationAgentConfig config,
+        bool receipt, string culture, string? time)
     {
         var actions = supplied.Actions;
         var message = AssistantChannelTurnBuilder.StableMessages(turn.Messages, turn.TurnId).LastOrDefault(item => item.IsIncoming);
@@ -91,24 +93,44 @@ internal static class AssistantChannelProposalPolicy
         foreach (var item in actions)
         {
             if (item is null || !available.Contains(item.Kind)) return null;
-            if (item.CaseId is { } caseId && (!cases.TryGetValue(caseId, out var currentCase) || currentCase.Action.Kind != item.Kind))
-                return null;
-            if (item.Kind is ConversationActionKind.ExactReply or ConversationActionKind.AskButtons && item.CaseId is null) return null;
-            if (item.Kind is ConversationActionKind.OfferForm)
+            if (!MatchesContract(item, cases, candidates)) return null;
+            var clean = CleanAction(item, candidates, cases);
+            if (receipt)
             {
-                if (item.DefinitionId is not { } definition || !candidates.ContainsKey(definition)) return null;
-                if (item.CaseId is { } declared && cases[declared].Action.FormId != definition) return null;
+                // Un recibo autenticado jamás se convierte en otra acción, tampoco el descarte de una oferta mixta.
+                if (item.Kind == ConversationActionKind.Handoff && item.CaseId is null &&
+                    !ConversationCasePolicy.RequestsPerson(message?.Text)) return null;
+                output.Add(clean);
+                continue;
             }
-            else if (item.DefinitionId is not null) return null;
-
-            output.Add(CleanAction(item, candidates, cases));
+            var resolved = AssistantChannelResolutionPolicy.Resolve(clean, message,
+                item.CaseId is { } id ? cases[id] : null, config.Knowledge,
+                available.Contains(ConversationActionKind.AnswerFromKnowledge), actions.Count == 1 && supplied.UnansweredTopic is not null,
+                culture, time);
+            if (resolved is null) return null;
+            output.Add(resolved);
         }
 
         return new ConversationProposal(output, CleanTopic(supplied.MissingForm, turn))
         {
-            UnansweredTopic = output.Any(action => action.Kind == ConversationActionKind.Handoff)
+            UnansweredTopic = output.Any(action => action.Kind is ConversationActionKind.Handoff or ConversationActionKind.AnswerFromKnowledge)
                 ? CleanTopic(supplied.UnansweredTopic, turn) : null,
         };
+    }
+
+    private static bool MatchesContract(ConversationProposedAction item, Dictionary<Guid, ConversationAgentCase> cases,
+        Dictionary<Guid, StructuredFormOfferCandidate> candidates)
+    {
+        if (item.CaseId is { } caseId && (!cases.TryGetValue(caseId, out var currentCase) || currentCase.Action.Kind != item.Kind))
+            return false;
+        if (item.Kind is ConversationActionKind.ExactReply or ConversationActionKind.AskButtons && item.CaseId is null) return false;
+        if (item.Kind is ConversationActionKind.OfferForm)
+        {
+            if (item.DefinitionId is not { } definition || !candidates.ContainsKey(definition)) return false;
+            if (item.CaseId is { } declared && cases[declared].Action.FormId != definition) return false;
+        }
+        else if (item.DefinitionId is not null) return false;
+        return true;
     }
 
     private static ConversationProposedAction CleanAction(ConversationProposedAction item,

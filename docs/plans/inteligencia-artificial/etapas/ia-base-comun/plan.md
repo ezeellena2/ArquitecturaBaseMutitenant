@@ -16,7 +16,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 |---|---|---|
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
-| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y selección integradas. Falta aprobar el dibujo del menú |
+| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y selección integradas. Resolver y Menú en curso desde el 29/12 |
 | E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877 integrados. Esperar Motor y el sí del 3/1 |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección integradas. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
@@ -62,11 +62,11 @@ Cada prueba enlaza el detalle técnico de su entrega, con los archivos y las dep
 
 ### Motor
 
-**Decisión 340.** Con el dibujo del menú aprobado arrancan [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas). Contestar con fuentes permitidas, reconocer faltantes y ofrecer opciones. Pase a pedido o por regla explícita. Falla y tope requieren decisiones aparte, sin frenar el arranque. P3 conserva el circuito. Consultas privadas por WhatsApp esperan E2.
+**Decisión 340.** Ezequiel aprobó el 29/12/2026 los seis momentos de T23-Aclaracion, incluidos falla y tope. Arrancan [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas). Contestar con fuentes permitidas, reconocer faltantes y ofrecer opciones. Pase a pedido o por regla explícita. Un saludo solo también ofrece menú. Falla y tope avisan sin exponer el presupuesto y ofrecen menú y atención humana sin otra inferencia. P3 conserva el circuito. Consultas privadas por WhatsApp esperan E2.
 
-**Corte del 3/1/2027.** Resolver y Menú entran en la meta del 2/1. Revisar y pasar cada parte a PR al terminar. En `main` comprobar aislamiento, 876/877, las 101 pantallas tras corregir las 47 observadas y acierto, tiempo y costo de ocho preguntas. [Traspaso 23](../../../traspasos/23/plan.md#alcance-y-dependencias) ya integró KAN-878 y terminó las ocho comprobaciones. El arreglo de KAN-885 espera autorización. E3 y E2 esperan aprobación y dependencias.
+**Corte del 3/1/2027.** Resolver y Menú entran en la meta del 2/1. Revisar y pasar cada parte a PR al terminar. En `main` comprobar aislamiento, 876/877, las 101 pantallas tras corregir las 47 observadas y acierto, tiempo y costo de ocho preguntas. [Traspaso 23](../../../traspasos/23/plan.md#alcance-y-dependencias) ya integró KAN-878 y terminó las ocho comprobaciones. El arreglo de KAN-885 se verifica por separado. E3 y E2 esperan aprobación y dependencias.
 
-Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento de intentos (`AssistantFailed`) en `WhatsAppAssistantTurnService`, además de `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Verificar que ninguna de esas causas derive por sí sola. Distinguir el menú de equipos de las opciones autorizadas de la bandeja.
+Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento de intentos (`AssistantFailed`) en `WhatsAppAssistantTurnService`, además de `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Verificar que ninguna de esas causas derive por sí sola. Distinguir el menú de equipos de las opciones autorizadas de la bandeja. Traspaso comprobó en su rama 21 ejemplos de `WhatsAppResponseMenuTests`, incluidos cambio de conocimiento, retiro de opción, toma, falla y tope. Completar con `WhatsAppAssistantTurnTests`, `ConversationActionCatalogTests` y `WhatsAppMixedOfferTests`. La emisión del menú nuevo requiere verificar antes los lectores compatibles.
 
 **Medir las respuestas.** Reusar el [registro por paso de H5](spec-parte-casos.md#medición-por-paso-y-examen-h5). Distinguir propuesta, entrega y efecto. Comparar antes y después las herramientas necesarias y ofrecidas, bytes, pasos, tiempo, costo, acierto, denegación correcta y silencio. Separar espera de ráfaga y llamadas al modelo. Conservar aparte los 76 casos de origen y la calificación H5 de E3.
 
@@ -227,8 +227,8 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Qué resuelve y para quién](../../../../rules/documentacion.md) | Sí | H5-canal · Contrastar respuestas de cliente y empleado | `WhatsAppChannelEvaluationTests.cs` | Horario coincidente con la fuente habilitada |  |
-| ★ [Qué queda afuera](../../../../rules/capas-y-flujo.md) | No | Motor excluye gestiones privadas por WhatsApp hasta E2 y ventas sin fuente |  |  |  |
+| ★ [Qué resuelve y para quién](../../../../rules/documentacion.md) | Sí | H5-canal · Contrastar respuestas de cliente y empleado | `WhatsAppChannelEvaluationTests.cs` | Horario coincidente con la fuente habilitada | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/Evaluation/WhatsAppChannelEvaluationTests.Simulated.cs · Simulated_proposals_obey_the_channel_in_both_organizations verificó 168 propuestas. AssistantResolverAppTests comprobó selección y límites en 32 consultas con dobles |
+| ★ [Qué queda afuera](../../../../rules/capas-y-flujo.md) | No | Motor excluye gestiones privadas por WhatsApp hasta E2 y ventas sin fuente |  |  | Revisado · Resolver no incorpora una fuente de ventas ni identifica empleados por teléfono |
 | ★ [Qué puede fallar](../../../../rules/result-y-errores.md) | Sí | Resolver-08 · Distinguir rechazo, silencio y falla | `WhatsAppReplyPolicy.cs` | Sin pase por duda, falla o tope |  |
 
 ## 2. Módulo
@@ -264,7 +264,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Después | Menu-01 · Aprobar el dibujo del menú para arrancar. Validar aparte cada salida pendiente antes de implementarla |  |  |  |
+| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Sí | Menu-01 · Respetar los seis momentos aprobados el 29/12 | `WhatsAppResponseMenuTests.cs` | `Response_offers_a_single_menu_and_only_the_selected_action_runs` y `Recovery_keeps_the_conversation_in_assistant_mode` | Hecho · docs/plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-casos.md · Diseño aprobado en los seis momentos. Traspaso comprobó los 21 ejemplos de WhatsAppResponseMenuTests con dobles en su rama |
 | ★ [Textos y traducciones](../../../../rules/textos-y-traducciones.md) | Sí | A2-idioma · Reutilizar recursos es y en | `ResourceParityTests.cs` | Dato faltante comprensible en ambos idiomas |  |
 | ★ [Paginado, búsqueda y filtros](../../../../rules/paginado-y-busqueda.md) | Sí | B5-pagina · Paginar lecturas y acotar opciones | `AssistantTurnRoomTests.cs` | Veinte filas, total correcto, sin cargar el universo |  |
 | ★ [Celular y accesibilidad](../../../../rules/tests.md) | Sí | Menu-05 · Revisar ícono, rótulo y foco | `spec-parte-icono.md` | Teclado, lector y textos largos a 320, 390 y 1440 |  |
@@ -304,7 +304,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 | ☆ [Cuotas](../../../../rules/cuotas.md) | Sí | W3-cuota · Contabilizar un turno una vez | `AssistantTurnStore.cs` | Sin Redis cuenta PostgreSQL, sin doble cargo |  |
 | ☆ [Archivos](../../../../rules/archivos.md) | Sí | Resolver-02 · Reutilizar archivo y vínculo del chat, sin acreditar una carga | `WhatsAppDocumentChoiceWriter.cs` | Foto y PDF sin destino ofrecen lista al habilitar emisión, sin pase |  |
 | ☆ [Formularios](../../../../rules/integrarse-con-lo-comun.md) | Sí | Menu-02 · Abrir formulario publicado apto | `AssistantProposalWriter.cs` | Saludo con oferta única, retirado o cambiado impide abrir versión vieja |  |
-| ★ [Paneles de Plataforma, si hay trabajos](../../../../rules/trabajos-de-fondo.md) | No | Motor conserva los paneles existentes sin añadir trabajos programados |  |  |  |
+| ★ [Paneles de Plataforma, si hay trabajos](../../../../rules/trabajos-de-fondo.md) | No | Motor conserva los paneles existentes sin añadir trabajos programados |  |  | Revisado · Sigue en el turno de canal sin procesos periódicos nuevos |
 | ★ [Registros](../../../../rules/logs.md) | Sí | H5-traza · Medir sin contenido ni identificadores personales | `AssistantTurnRunner.cs` | Sin prompts, claves ni teléfonos en éxito o rechazo |  |
 | ★ [Volumen y varias copias](../../../../rules/rendimiento.md) | Sí | H5-escala · Comparar contexto y costo con dos réplicas | `AssistantTurnRoomTests.cs` | Cota de 32.700 intacta, catálogo descubrible y entrega única |  |
 
@@ -313,7 +313,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Capas](../../../../rules/capas-y-flujo.md) | Sí | W3-capas · Separar puerto y transporte | `WhatsAppAssistantTurnService.cs` | Sin referencias cruzadas entre módulos |  |
-| ★ [SOLID y responsabilidades](../../../../rules/capas-y-flujo.md) | Sí | Resolver-05 · Separar conocimiento, propuesta y entrega | `AssistantChannelTurnBuilder.cs` | Dobles independientes rechazan contenido inválido antes del envío |  |
+| ★ [SOLID y responsabilidades](../../../../rules/capas-y-flujo.md) | Sí | Resolver-05 · Separar conocimiento, propuesta y entrega | `AssistantChannelTurnBuilder.cs` | Dobles independientes rechazan contenido inválido antes del envío | Hecho · src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantChannelResolutionPolicy.cs · A_missing_price_does_not_become_silence_an_invented_figure_or_a_transfer pasó las cuatro variantes. Entrega a cargo de Menú |
 | ★ [Patrones y piezas que ya existen](../../../../rules/duplicacion.md) | Sí | H2-reusar · Aplicar escritores y políticas comunes | `RoleActionSource.cs` | Misma regla de versión desde cada canal admitido |  |
 | ★ [Inyección de dependencias](../../../../rules/capas-y-flujo.md) | Sí | W3-registro · Registrar únicamente en la composición del módulo | `AssistantModule.cs` | Arranque sin WhatsApp |  |
 | ☆ [Librería antes que código propio](../../../../rules/duplicacion.md) | No | Se reutilizan protocolos y adaptadores actuales sin dependencias nuevas |  |  |  |

@@ -29,10 +29,10 @@ flowchart TD
   A["Llegan mensajes a un chat en modo Asistente"] --> B["Se juntan hasta que la persona deja de escribir"]
   B --> C["La IA propone qué contestar"]
   B -->|"Se apagó WhatsApp o el Asistente"| X["No se contesta ni se deriva"]
-  C -->|"Falla o tope de IA del mes"| D["Pasa a «Necesita una persona», con su motivo"]
+  C -->|"Falla o tope de IA del mes"| G["El canal ofrece opciones sin inferencia adicional"]
   C -->|"Propuesta lista"| E["Se comprueban la propuesta y los topes del día"]
-  E -->|"No valida o llegó al tope"| D
-  E -->|"El caso pide una persona"| D
+  E -->|"No valida o llegó al tope"| G
+  E -->|"Pedido o regla expresa"| D["Atención humana"]
   E -->|"Todo en orden"| F["Sale la respuesta por el chat"]
 ```
 
@@ -41,10 +41,13 @@ flowchart TD
 - **La historia** (`WhatsAppAssistantTurnReader`): hasta 10 mensajes de las últimas 24 horas que entraron o salieron de verdad, y hasta 10 acciones ya aplicadas.
 - **Recuperación de una respuesta ya cobrada.** Al liquidar una ráfaga se guarda la propuesta validada y cifrada en la misma transacción. La copia privada vence a las 24 horas y usa el circuito de limpieza de resultados del asistente. Si se interrumpe la escritura en el chat, al recibir de nuevo la misma ráfaga se puede recuperar sin otra llamada al modelo. La recuperación exige la misma organización, canal, conversación, entrada, fecha de la ráfaga, modalidad y contexto del asistente. Se vuelve a validar la propuesta y el chat antes de aplicarla. Un borrador manual solo se recupera como borrador. Si la llamada pudo ocurrir y falta una copia válida, el turno queda con resultado incierto sin repetir el gasto.
 - **Los candidatos:** hasta `StructuredFormOfferCandidate.MaxPerTurn` formularios, ordenados por nombre antes de cortar; los rechazados no vuelven hasta que pasa «Volver a ofrecer».
-- **Las acciones** (`AssistantChannelProposalPolicy`): de 1 a 3, en el orden en que se pidieron, y un formulario va solo. Cada una se valida contra un caso activo de la bandeja; un texto fijo sale con el texto actual del caso.
-- **Saludo y formulario.** Ante «Hola, quiero cargar gastos», el saludo de la persona no requiere una acción propia. Si hay un formulario autorizado para ese pedido, se ofrece una sola vez. Si la propuesta mezcla la oferta y otra acción, se rechaza el conjunto, también al recuperar el turno. No se deduce del texto libre que una de las dos sea un saludo. Ante esa mezcla, el turno se cierra sin enviar un mensaje, repetir la consulta al modelo ni transferir el chat. Un pedido explícito de atención humana tiene prioridad. Ver [Atención](whatsapp-atencion.md).
+- **Las acciones** (`AssistantChannelProposalPolicy`): de 1 a 3, en el orden en que se pidieron, y un formulario va solo. La bandeja debe permitir la acción. Si hay un caso, se comprueba que esté activo, corresponda a la audiencia y la entrada y coincida con la acción. Los textos fijos salen del caso vigente.
+- **Sin caso.** La bandeja puede ofrecer responder con el conocimiento confirmado. El motor separa los temas pendientes, pide aclarar las consultas ambiguas y contrasta las cifras con las fuentes del turno. Si falta el dato, descarta el silencio genérico, un pase injustificado o una cifra sin respaldo y propone una aclaración que se puede seguir por texto. No presupone que haya botones habilitados. Conserva el tema sin datos personales si recibió uno válido. La descripción del tema no es una fuente. La hora local sale del reloj del pedido.
+- **Pase.** Fuera de una regla activa de pase, se comprueba el pedido directo en el último mensaje entrante con `ConversationCasePolicy.RequestsPerson`, también al recuperar. Una cita, una negación, un pedido anterior y el motivo que escribió el modelo no dan permiso. El canal comprueba nuevamente las condiciones antes de actuar.
+- **Saludo y formulario.** Ante «Hola, quiero cargar gastos», el saludo de la persona no requiere una acción propia. Si hay un formulario autorizado para ese pedido, se ofrece una sola vez. Si la propuesta mezcla la oferta y otra acción, se rechaza el conjunto, también al recuperar el turno. No se deduce del texto libre que una de las dos sea un saludo. El descarte no envía nada ni repite la inferencia. Si la persona pide un formulario y también hablar con alguien, el canal da prioridad al pedido humano tras revalidarlo. Ninguna parte de la propuesta mixta motiva ese pase. Ver [Atención](whatsapp-atencion.md).
+- **Dos respuestas.** Si hay un horario confirmado y una segunda pregunta sin fuente, se conservan en orden el horario y la aclaración. El canal debe revalidar cada salida antes del despacho, aun sin botones, y ofrecer el menú una sola vez al final cuando esté habilitado.
 - **Los topes** se cuentan por chat y día civil de la organización (`WhatsAppAssistantCounterGuard`), con los del asistente que contesta.
-- **Derivación por falla o tope.** Lo que no se puede contestar deriva con un mensaje fijo, atención manual y «Necesita una persona» con su motivo (`WhatsAppNeedsPersonReason`): la IA falló o una acción no validó, el tope de respuestas o de ofrecimientos del día, el tope de IA del mes, un caso que deriva o un audio que no se pudo transcribir. Se exceptúa la oferta ambigua descrita en «Saludo y formulario». No deriva lo que todavía se puede reintentar ni un chat que ya tomó una persona. La excepción es apagar WhatsApp o el Asistente con un mensaje esperando: no se contesta ni se deriva.
+- **Falla y tope.** El canal distingue un rechazo de una propuesta, una falla y un límite. La entrega de Menú de Traspaso 23 agrega las opciones compatibles para estos casos, sin otra consulta al modelo ni revelar importes. Tampoco autorizan un pase un audio sin transcripción, un documento cuya oferta falló o una segunda duda al crear un formulario. El lector de Menú interpreta el indicador anterior de autoría (`Handoff` con `ClarificationActionId`) como aclaración agotada. El pedido expreso de atención humana se resuelve antes de la autoría. Si una persona tomó el chat, venció la ventana o se apagó el módulo, se detiene la respuesta automática.
 
 ## Asistentes por equipo
 

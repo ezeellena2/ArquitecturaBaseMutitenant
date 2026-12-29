@@ -18,6 +18,21 @@ public sealed class AssistantChannelProposalTests
     private static readonly DateTime Now = new(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
     private static readonly ConversationAgentInboxLimits Limits = new(400, 20, 2, null);
 
+    [Theory]
+    [InlineData("¿Me pasás con alguien?", true)]
+    [InlineData("Quiero cargar gastos y hablar con una persona", true)]
+    [InlineData("Quiero hablar con alguien del taller.", true)]
+    [InlineData("Please, can I talk to a person?", true)]
+    [InlineData("Adjunto la factura. Por favor, quiero hablar con una persona.", true)]
+    [InlineData("No quiero hablar con una persona", false)]
+    [InlineData("No quiero cargar gastos y hablar con una persona", false)]
+    [InlineData("Reenvío «Factura. ¿Me pasás con alguien?»", false)]
+    [InlineData("> Quiero hablar con una persona.", false)]
+    [InlineData("¿Precio de la visita?", false)]
+    [InlineData(null, false)]
+    public void Only_a_direct_request_allows_an_unconfigured_handoff(string? input, bool expected) =>
+        Assert.Equal(expected, ConversationCasePolicy.RequestsPerson(input));
+
     [Fact]
     public void The_provider_limit_does_not_reject_the_same_authenticated_proposal_after_unicode_escaping()
     {
@@ -189,6 +204,7 @@ public sealed class AssistantChannelProposalTests
     public void Ties_a_missing_topic_to_the_actual_turn_and_conversation()
     {
         var test = Turn(ConversationActionKind.Handoff);
+        test = test with { Messages = [test.Messages[0] with { Text = "¿Me pasás con alguien?" }] };
         var proposal = new ConversationProposal([new(null, ConversationActionKind.Handoff, null, null, null, [], [])],
             new(Guid.NewGuid(), Guid.NewGuid(), "Equipment loan", "A client asked about borrowing equipment."));
         var parsed = AssistantChannelProposalPolicy.Parse(JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json), test,
@@ -208,7 +224,7 @@ public sealed class AssistantChannelProposalTests
     [InlineData("My name is Rob. I have a question about robots.", "Robots", "Availability of equipment", true)]
     public void Shared_topics_omit_person_names_from_messages(string incoming, string title, string description, bool keepsTopic)
     {
-        var turn = Turn(ConversationActionKind.Handoff);
+        var turn = Turn(ConversationActionKind.Handoff, ConversationActionKind.AnswerFromKnowledge);
         turn = turn with { Messages = [turn.Messages[0] with { Text = incoming }] };
         var topic = new StructuredMissingForm(Guid.NewGuid(), Guid.NewGuid(), title, description);
         var proposal = new ConversationProposal([new(null, ConversationActionKind.Handoff, null, null, null, [], [])], topic)
@@ -220,6 +236,7 @@ public sealed class AssistantChannelProposalTests
             new(null, [], new(Limits, Limits), 0, null, null));
 
         Assert.NotNull(parsed);
+        Assert.Equal(ConversationActionKind.AnswerFromKnowledge, Assert.Single(parsed.Actions).Kind);
         Assert.Equal(keepsTopic, parsed.MissingForm is not null);
         Assert.Equal(keepsTopic, parsed.UnansweredTopic is not null);
     }

@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Prueba la propuesta con el acceso del operador y las fuentes del canal, sin enviar al chat.</summary>
 internal sealed class AssistantAgentSimulationRequester(IExecutionActorFactory actors, AssistantAgentSimulationBuilder preparation,
     AssistantOperatorChannelRequester requester) : IAssistantAgentSimulation
 {
@@ -24,7 +25,8 @@ internal sealed class AssistantAgentSimulationRequester(IExecutionActorFactory a
         if (prepared.IsFailure) return prepared.Error;
         var (turn, place, model, messages) = prepared.Value;
         var proposed = await requester.ExecuteAsync(turn.TurnId, actor.Value, model, place, messages,
-            text => AssistantChannelProposalPolicy.Parse(text, turn, config), ct);
+            text => AssistantChannelProposalPolicy.Parse(text, turn, config, out _, place.Culture,
+                AssistantChannelTurnBuilder.RequestTime(messages)), ct);
         return proposed.IsFailure ? proposed.Error : new ConversationAgentTestResult(
             proposed.Value.Actions.Select(action => Preview(action, config, turn.Candidates)).ToArray());
     }
