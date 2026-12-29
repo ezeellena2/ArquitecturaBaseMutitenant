@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-Parte de la [spec](spec.md). Cada caso se ve primero en rojo. Las tareas que lo verifican están en el [plan](plan.md#casos-y-tareas).
+**Estado:** pendiente · parte de la [spec](spec.md). Cada caso se ve primero en rojo. Las tareas que lo verifican están en el [plan](plan.md#casos-y-tareas).
 
 ### VM-01 · Ver y confirmar
 
