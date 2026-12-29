@@ -19,6 +19,7 @@ Empezá por el [plan maestro](plan-maestro.md) para ver qué se propone para cad
 | Atención conversacional, asistentes y MCP para Plataforma y organizaciones | [Plan](ia-empresas/plan.md) | [Spec](ia-empresas/spec.md) |
 
 - [Base común de IA · Cómo declara un área lo suyo](etapas/ia-base-comun/spec-parte-declaracion.md)
+- [Nuestras pantallas adentro de Claude · Casos de prueba](etapas/ia-pantallas-mcp/spec-parte-casos.md)
 - [Plan maestro de IA, atención y MCP](plan-maestro.md)
 - [Configuración operativa del Asistente](configuracion-operativa.md)
 - [P1 · Identidad y permisos por canal](etapas/ia-p1-capacidades/spec-parte-identidad.md)
