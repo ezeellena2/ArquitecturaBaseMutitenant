@@ -16,7 +16,7 @@ El comando genera diez pasos y muestra el conteo arriba del plan y en la termina
 
 | Decisión | En el plan | En la columna Cierre |
 |---|---|---|
-| Sí | Describí la tarea, el archivo de ejemplo y la prueba con resultado esperado. Al actualizar se asigna un identificador si falta. | `Hecho · ruta/del/archivo.cs · nombre de la prueba y resultado observado` |
+| Sí | Describí la tarea, el archivo de ejemplo y la prueba con resultado esperado. Al actualizar se asigna un identificador si falta. | `Hecho · src/Reader.cs · tests/ReaderTests.cs · AjenoTest devolvió 404` |
 | No | Explicá por qué queda afuera. | `Revisado · motivo que sigue vigente` |
 | Después | Identificá la tarea, por ejemplo `B3 · Avisar a quien invitó`. | `Derivado · B3`. Sigue pendiente y no cuenta como implementada. |
 
@@ -27,8 +27,8 @@ Si una pregunta reúne varias piezas, como la baja de cuenta y el fin de la memb
 Usá el mismo comando con la ruta del plan y una de estas opciones en lugar de `--crear "Título"`.
 
 - **`--actualizar`** agrega preguntas, numera tareas y recalcula el encabezado. Usalo al retomar y después de editar. Conserva respuestas previas. Cada responsable actualiza sus planes abiertos.
-- **`--verificar`** muestra los pendientes sin escribir. El hook lee el índice y el PR recalcula los resultados en **Compilar y probar → Summary → Reglas del cambio**. Los planes anteriores sin el formato reciben un aviso.
-- **`--cierre`** vuelve a recorrer las decisiones. Indicá rutas relativas al back o con prefijo `front/`. En local se comprueban los archivos de ambos clones. GitHub verifica la versión del back y el revisor contrasta las referencias del front con su PR. Verificar una entrega deja abierto el plan mientras queden otras. Al pasar el plan a `**Estado:** cerrado`, el control es obligatorio. Retirá el plan después de integrar el cierre.
+- **`--verificar`** muestra los pendientes sin escribir. El hook lee el índice y el PR recalcula los resultados en **Compilar y probar → Summary → Reglas del cambio**. Antes de iniciar o retomar cada entrega, verificá solo su plan. El coordinador (`programa.mjs --plan`) bloquea si falta un paso o hay respuestas obligatorias pendientes. En planes anteriores el hook y el PR frenan el paso a `en curso` o `cerrado` sin los diez pasos. Una edición de texto sin iniciar trabajo solo avisa.
+- **`--cierre`** vuelve a recorrer las decisiones. Indicá rutas relativas al back o con prefijo `front/`. En cada «Sí» indicá el archivo entregado, la ruta de la prueba automatizada o del recorrido en `docs/guides/` y el caso con su resultado. En local se comprueba que los dos archivos existan en los clones. Quien revisa contrasta el resultado con la prueba ejecutada. GitHub verifica la versión del back y el revisor contrasta las referencias del front con su PR. Verificar una entrega deja abierto el plan mientras queden otras. Al pasar el plan a `**Estado:** cerrado`, el control es obligatorio. Retirá el plan después de integrar el cierre.
 
 Autor y revisor contrastan cada resultado con el código y la prueba ejecutada. Una ruta existente por sí sola no demuestra que la prueba pasó. Si el resultado difiere, corregí la implementación o revisá la decisión antes de cerrar.
 

@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · KAN-875 a 878 integrados. Ocho comprobaciones terminadas, solo se autorizó corregir KAN-885. De los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) se aprobó la pareja T23-Aclaracion el 29/12/2026. Los otros 22 continúan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
+**Estado:** en curso · KAN-875 a 878 integrados. Ocho comprobaciones terminadas. Solo se corrigió KAN-885. De los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) se aprobó la pareja T23-Aclaracion el 29/12/2026. Los otros 22 continúan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
 
 ## Qué leer
 
@@ -31,9 +31,9 @@ Mantener una rama por error y revisar cada entrega al terminar. Para la [meta de
 3. **KAN-877**. Saludo accesorio con una única oferta válida. Ambos [arreglos del canal](spec.md) ya entraron. Traspaso conserva la entrada durante Resolver y Menú. E2 espera Motor y aprobación.
 4. **KAN-878**. Integrado en el front (#115) y en el manual (#285), independiente de 877. `src/shared/ui/OtpInput.test.tsx` comprueba que al borrar o reemplazar una cifra en `OtpInput.tsx` las demás conservan su posición, incluso al pegar. Se verificaron ingreso y registro en navegador a 1440 y 390 px. En ambas capturas de ingreso se distingue el logo sobre fondo blanco. Queda comprobar el teclado y la legibilidad del logo en un teléfono físico.
 
-**Ocho comprobaciones terminadas el 29/12.** Con datos ficticios se reprodujeron siete problemas. Se autorizó por separado KAN-885. Los otros casos conservan su alcance de comprobación.
+**Ocho comprobaciones terminadas el 29/12.** Con datos ficticios se reprodujeron siete problemas. KAN-885 fue el único arreglo autorizado y ya se integró. Los otros seis problemas siguen pendientes.
 
-- **885, prioridad por privacidad.** Al volver atrás apareció en otra cuenta de otra organización el pedido anterior al Asistente. No hubo envío automático. Se aisló la prueba y se avisó a Ezequiel. Ezequiel autorizó el arreglo el 29/12. Período membresía comprueba que la propuesta no reaparezca al cambiar de cuenta u organización.
+- **885, privacidad al cambiar de cuenta u organización.** Al volver atrás aparecía el pedido de otra cuenta, sin envío automático. Ahora «Armar con la IA» prepara el pedido una sola vez para la cuenta, el acceso y la organización de origen. El historial solo guarda una referencia. Atrás y Adelante no recuperan ni envían el texto. Se integraron el [arreglo del front](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/pull/119) y el [manual](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/293).
 - **879, 886 y 888 a 890.** Se perdió un filtro con navegación pendiente, se contó un permiso retirado con datos antiguos simulados, se activó un control táctil vecino y se perdió el foco al enviar y al paginar.
 - **892.** Se adelantaron consultas al abrir los diálogos con la caché fría.
 - **891.** En la muestra de validación no se recuperaron todas las opciones de los catálogos. Hubo espera durante una edición concurrente. La medición aislada no permite atribuir la demora al volumen ni evaluar el recorrido completo.

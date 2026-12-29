@@ -7,8 +7,10 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTur
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
@@ -29,6 +31,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
@@ -36,17 +39,128 @@ public sealed class AssistantConversationAgentTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Three_channel_conversations_keep_their_context_and_only_charge_the_organizations_month()
-    {
-        var probe = new ProviderProbe();
-        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
+    private static Task<AssistantTurnTestSession> ChannelSessionAsync(ProviderProbe probe) =>
+        AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IAssistantChannelProvider>();
                 services.AddSingleton(probe);
                 services.AddScoped<IAssistantChannelProvider, FakeChannelProvider>();
             }));
+
+    [Fact]
+    public async Task A_price_without_a_source_is_not_proposed_or_replayed_even_if_the_provider_reports_no_gap()
+    {
+        var probe = new ProviderProbe();
+        probe.Release.TrySetResult();
+        await using var session = await ChannelSessionAsync(probe);
+        var host = session.Host.Services;
+        var tenantId = session.TenantId!.Value;
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
+        await ConfigureAgentAsync(host, tenantId);
+        var original = CreateTurn(host, Guid.CreateVersion7(), "¿Precio de la visita?");
+        var input = Assert.Single(original.Messages);
+        var turn = original with { TurnId = input.Id, BurstDueAtUtc = input.AtUtc };
+        probe.Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Es gratis"}]}""";
+        var first = await ProposeAsync(host, tenantId, turn);
+        var replay = await ProposeAsync(host, tenantId, turn);
+        Assert.Single(probe.Contexts);
+        foreach (var proposal in new[] { first, replay })
+        {
+            Assert.Equal(Error.None, proposal.Error);
+            var answer = Assert.Single(proposal.Value.Actions);
+            Assert.Equal(ConversationActionKind.AnswerFromKnowledge, answer.Kind);
+            Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", answer.Reply);
+        }
+    }
+
+    [Fact]
+    public async Task Special_hours_for_today_survive_recovery_without_another_provider_call()
+    {
+        var probe = new ProviderProbe();
+        probe.Release.TrySetResult();
+        await using var session = await ChannelSessionAsync(probe);
+        var host = session.Host.Services;
+        var tenantId = session.TenantId!.Value;
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
+        var original = CreateTurn(host, Guid.CreateVersion7(), "¿Qué horario tienen hoy?");
+        var input = Assert.Single(original.Messages);
+        var turn = original with { TurnId = input.Id, BurstDueAtUtc = input.AtUtc };
+        using var scope = host.CreateScope();
+        var services = scope.ServiceProvider;
+        var settings = services.GetRequiredService<ITenantAccessInitializer>();
+        settings.SetFromAccess(tenantId, TenantKind.Business);
+        var place = await services.GetRequiredService<AssistantChannelContextResolver>().ReadAsync(Ct);
+        Assert.NotNull(place);
+        var zones = services.GetRequiredService<ITimeZoneService>();
+        var today = DateOnly.FromDateTime(zones.ConvertToLocal(input.AtUtc, place.TimeZoneId));
+        var knowledge = HoursOn(today);
+        await ConfigureAgentAsync(host, tenantId, knowledge);
+        probe.Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"14:00 – 18:00"}]}""";
+        foreach (var proposal in new[] { await ProposeAsync(host, tenantId, turn), await ProposeAsync(host, tenantId, turn) })
+        {
+            Assert.Equal(Error.None, proposal.Error);
+            Assert.Equal("14:00 – 18:00", Assert.Single(proposal.Value.Actions).Reply);
+        }
+        Assert.Single(probe.Contexts);
+    }
+
+    [Fact]
+    public async Task Simulation_uses_the_local_day_for_todays_special_hours()
+    {
+        var probe = new ProviderProbe { Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"14:00 – 18:00"}]}""" };
+        probe.Release.TrySetResult();
+        await using var session = await ChannelSessionAsync(probe);
+        var actor = await AssistantExecutionActorTests.CaptureAsync(session.Client);
+        var host = session.Host.Services;
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
+        using var scope = host.CreateScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(session.TenantId!.Value, TenantKind.Business);
+
+        // El mensaje ya cayó el miércoles en UTC, pero aún es martes para la organización de Buenos Aires.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 30, 1, 0, 0, TimeSpan.Zero));
+        var builder = ActivatorUtilities.CreateInstance<AssistantAgentSimulationBuilder>(services, clock);
+        var simulation = new AssistantAgentSimulationRequester(new CapturedOperator(actor), builder,
+            services.GetRequiredService<AssistantOperatorChannelRequester>(), services.GetRequiredService<ITimeZoneService>());
+        var result = await simulation.SimulateAsync(AgentConfig(HoursOn(new DateOnly(2026, 12, 29))),
+            new(["¿Qué horario tienen hoy?"], StructuredConversationInbox.Customers), Ct);
+
+        Assert.Equal(Error.None, result.Error);
+        Assert.Single(probe.Contexts);
+        var preview = Assert.Single(result.Value.Actions).Preview;
+        Assert.Equal(ConversationActionKind.AnswerFromKnowledge, preview.Kind);
+        Assert.Equal("14:00 – 18:00", preview.Text);
+    }
+
+    private sealed class CapturedOperator(ExecutionActor actor) : IExecutionActorFactory
+    {
+        public Task<Result<ExecutionActor>> CaptureAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success(actor));
+
+        public Task<Result<ExecutionActor>> RevalidateAsync(ExecutionActor actor, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private static ConversationAgentKnowledge HoursOn(DateOnly today)
+    {
+        var regular = new ConversationKnowledgeDay(ConversationBusinessDayState.Open, [new("09:00", "13:00", false)]);
+        var special = new ConversationKnowledgeSpecialDate(today, ConversationBusinessDayState.Open, [new("14:00", "18:00", false)]);
+        return new ConversationAgentKnowledge(new("Taller", ""), new(ConversationBusinessLocationKind.Unknown, null, null, null),
+            new(Enumerable.Repeat(regular, 7).ToArray(), [special]), null, null, []);
+    }
+
+    private static ConversationAgentConfig AgentConfig(ConversationAgentKnowledge? knowledge)
+    {
+        var defaults = new ConversationAgentInboxLimits(400, 20, 2, null);
+        return new ConversationAgentConfig(new("Agente", "Perfil", "Breve", "Pruebas", "", "", ""), [], new(defaults, defaults), 0, knowledge, null);
+    }
+
+    [Fact]
+    public async Task Three_channel_conversations_keep_their_context_and_only_charge_the_organizations_month()
+    {
+        var probe = new ProviderProbe();
+        await using var session = await ChannelSessionAsync(probe);
         var tenantId = session.TenantId!.Value;
         var providerModel = await ScheduledModelAsync(session.Host.Services);
         session.Host.Services.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = providerModel;
@@ -111,13 +225,7 @@ public sealed class AssistantConversationAgentTests
     public async Task A_greeting_preserves_the_request_and_a_mixed_offer_cannot_cause_a_handoff_or_a_second_call()
     {
         var probe = new ProviderProbe();
-        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<IAssistantChannelProvider>();
-                services.AddSingleton(probe);
-                services.AddScoped<IAssistantChannelProvider, FakeChannelProvider>();
-            }));
+        await using var session = await ChannelSessionAsync(probe);
         var host = session.Host.Services;
         var tenantId = session.TenantId!.Value;
         host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
@@ -388,14 +496,13 @@ public sealed class AssistantConversationAgentTests
         return models.Single(row => row.Id == platform.DefaultModelId).ProviderModelId;
     }
 
-    internal static async Task ConfigureAgentAsync(IServiceProvider provider, Guid tenantId)
+    internal static async Task ConfigureAgentAsync(IServiceProvider provider, Guid tenantId, ConversationAgentKnowledge? knowledge = null)
     {
         using var scope = provider.CreateScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         var settings = services.GetRequiredService<IConversationAgentSettings>();
-        var defaults = new ConversationAgentInboxLimits(400, 20, 2, null);
-        var config = new ConversationAgentConfig(new("Agente", "Perfil", "Breve", "Pruebas", "", "", ""), [], new(defaults, defaults), 0, null, null);
+        var config = AgentConfig(knowledge);
         var invalidOptions = await settings.ListOfferFormOptionsAsync(new ConversationAgentFormOptionsRequest { PageSize = 11 }, Ct);
         Assert.Equal("Validation.Failed", invalidOptions.Error.Code);
         var stored = await settings.SaveAsync(config, Ct);

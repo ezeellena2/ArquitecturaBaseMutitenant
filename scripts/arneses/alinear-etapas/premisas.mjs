@@ -1,6 +1,6 @@
 /** Crea o actualiza únicamente el plan elegido. Verificar y revisar el cierre son operaciones de lectura. */
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { dirname, posix, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { esPlan } from '../comun/planes.mjs';
@@ -104,6 +104,11 @@ async function destino(raiz,plan) {
   return ruta;
 }
 
+export function existeArchivo(raiz,archivo) {
+  const destino = archivo.replace(/^front\//,'../ArquitecturaBaseMutitenantFront/');
+  return statSync(resolve(raiz,destino),{throwIfNoEntry:false})?.isFile();
+}
+
 export async function ejecutar(raiz,[plan,modo,titulo,...opciones],escribir=console.log) {
   const crear = modo==='--crear';
   const edita = crear || modo==='--actualizar';
@@ -126,8 +131,7 @@ export async function ejecutar(raiz,[plan,modo,titulo,...opciones],escribir=cons
   }
   const faltantes = [];
   const resultado = evaluar(texto,lista,modo==='--cierre' || estado(texto)==='cerrado',(archivo,linea)=>{
-    const destino = archivo.replace(/^front\//,'../ArquitecturaBaseMutitenantFront/');
-    if (!existsSync(resolve(raiz,destino))) faltantes.push({linea,real:'no se encontró '+archivo});
+    if (!existeArchivo(raiz,archivo)) faltantes.push({linea,real:'no se encontró '+archivo});
   });
   resultado.errores.push(...faltantes);
   escribir(resumen(resultado)+' · '+ruta);

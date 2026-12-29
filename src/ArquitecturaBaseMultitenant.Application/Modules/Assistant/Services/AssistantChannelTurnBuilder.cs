@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -85,6 +86,14 @@ internal sealed class AssistantChannelTurnBuilder(AssistantRequestTimeBuilder re
     internal static ConversationTurnMessage[] StableMessages(IReadOnlyList<ConversationTurnMessage> messages, Guid turnId) =>
         messages.OrderBy(message => message.AtUtc).ThenBy(message => message.IsIncoming && message.Id == turnId)
             .ThenBy(message => message.Id).TakeLast(10).ToArray();
+
+    internal static ConversationTurnMessage? LastInput(ConversationTurn turn) =>
+        StableMessages(turn.Messages, turn.TurnId).LastOrDefault(message => message.IsIncoming);
+
+    // «Hoy» corresponde a la entrada que originó el turno, incluso si el reintento ocurre después de medianoche.
+    internal static DateOnly? LocalDate(ConversationTurn turn, AssistantRequestPlace place, ITimeZoneService zones) =>
+        LastInput(turn)?.AtUtc is { Kind: DateTimeKind.Utc } instantUtc
+            ? DateOnly.FromDateTime(zones.ConvertToLocal(instantUtc, place.TimeZoneId)) : null;
 
     private static object? ConfirmedInformation(ConversationAgentKnowledge? knowledge) => knowledge is null ? null : new
     {
