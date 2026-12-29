@@ -235,7 +235,7 @@ Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en C
 
 ## Decisiones tomadas
 
-1. **Vistas genéricas y no una por pantalla.** Así sirve para las 35 acciones de hoy y para las que vengan. Un área solo agrega un detalle propio si lo necesita.
+1. **Vistas genéricas y no una por pantalla.** Así sirve para las 34 acciones de hoy y para las que vengan. Un área solo agrega un detalle propio si lo necesita.
 2. **Hay una sola forma de guardar.** Confirmar usa el escritor y el recibo que ya existen. Lo nuevo es el comprobante.
 3. **La misma vista para nuestro Asistente y para afuera.** Se comparte el componente. Cada lugar conserva su identidad y sus reglas. Lo común con H1 y H2 lo extrae una sola vez el que entre primero.
 4. **La vista no recibe claves, cookies ni direcciones.** Todo pasa por el programa que la muestra.
