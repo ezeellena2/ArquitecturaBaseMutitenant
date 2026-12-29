@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-876 y KAN-877. Autorizados solo estos dos errores de WhatsApp dentro del [alcance de T23](plan.md#alcance-y-dependencias). Mantener la interfaz vigente.
+**Estado:** en curso · KAN-876 y KAN-877 integrados en #274 y #286. Mantener la interfaz vigente y el [alcance de T23](plan.md#alcance-y-dependencias). Sigue apagada la emisión de listas nuevas para adjuntos.
 
 ## Qué leer ✓
 
@@ -31,7 +31,7 @@ Con Formularios retirado, DisabledStructuredDocumentSink devuelve NotImplemented
 
 AssistantChannelTurnBuilder ya pide que OfferForm vaya solo. Concretar en las instrucciones y ejemplos del productor que un saludo o agradecimiento accesorio del mensaje de entrada se omite cuando acompaña a una oferta, y que no recibe acción propia. No hay un tipo «saludo» en el contrato actual. No intentar identificarlo por el texto libre de ExactReply. Exigir una sola oferta válida en la respuesta estructurada. Conservar el rechazo de dos acciones reales o ambiguas en Parse y Restore, sin ejecutar la oferta ambigua ni solicitar atención humana por ese solo motivo. Un saludo con una consulta sin formulario conserva la consulta. Si se pide a una persona, esa petición tiene prioridad. Incluir el caso en la calificación con IA simulada, sin un segundo llamado automático.
 
-**Lista vigente en KAN-876.** Usar el emisor de listas de WhatsApp y las opciones activas del número y la bandeja. Respetar idioma, límites, equipo y destino autorizado. Al seleccionar, validar que la opción ofrecida siga disponible. No reiniciar la bienvenida ni cambiar a la persona de equipo por mostrar la lista. Si no hay opciones, explicar la limitación y cómo pedir a una persona, sin botón vacío, formulario inventado ni pase. Si hay pedido de persona en el pie o una regla expresa de pase, respetar ese destino una sola vez, sin otra respuesta automática.
+**Lista vigente en KAN-876.** Conservar `WhatsAppDocumentMenuWriter` y `WhatsAppDocumentChoiceWriter`. La aprobación del menú de Motor no habilita la emisión de listas de adjuntos. Respetar los [dos despliegues compatibles](../../../features/whatsapp-atencion.md). Usar el emisor de listas de WhatsApp y las opciones activas del número y la bandeja. Respetar idioma, límites, equipo y destino autorizado. Al seleccionar, validar que la opción ofrecida siga disponible. No reiniciar la bienvenida ni cambiar a la persona de equipo por mostrar la lista. Si no hay opciones, explicar la limitación y cómo pedir a una persona, sin botón vacío, formulario inventado ni pase. Si hay pedido de persona en el pie o una regla expresa de pase, respetar ese destino una sola vez, sin otra respuesta automática.
 
 La toma humana prevalece en cualquier momento. Fuera de las 24 horas, cero mensajes y cero plantillas automáticas, sin generar un pase por vencimiento. Conservar el motivo interno y la opción manual de 321. El indicador de 880 va aparte. Una falla o un tope tampoco provocan un pase automático. El [motor posterior a E1b](../../inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) propone su salida visual y el menú nuevo. Ambos quedan fuera de 876 y 877.
 
