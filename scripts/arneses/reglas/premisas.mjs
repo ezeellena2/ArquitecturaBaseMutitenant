@@ -18,7 +18,7 @@ export async function revisarPremisas(raiz,revision,cambios) {
   for (const {archivo,antes,despues} of cambios) {
     if (esPlan(archivo)) {
       if (!despues && (!adoptado(antes) || terminado(antes))) continue;
-      if (antes && terminado(antes) && terminado(despues)) continue;
+      if (antes && terminado(antes) && estado(antes)===estado(despues)) continue;
       if (estado(despues)==='insumo' && !adoptado(antes)) continue;
       if (antes && !adoptado(antes) && !adoptado(despues)) {
         const inicio = estado(despues)==='en curso' && estado(antes)!=='en curso';

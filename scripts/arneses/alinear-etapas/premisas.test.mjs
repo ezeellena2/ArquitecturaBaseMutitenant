@@ -251,6 +251,33 @@ test('cerrar un hito no sustituye revisar las evidencias del plan antes de retir
   assert.ok((await rojos(['HEAD~2','HEAD'])).length, 'el PR debe partir de un cierre ya integrado');
 });
 
+test('de insumo a cerrado se exigen los diez pasos y ambas referencias en el índice y en el PR', async t=>{
+  const {guardar,preparar,confirmar,rojos}=await repositorio(t);
+  const viejo = 'docs/plans/viejo/plan.md', falta = 'docs/plans/falta/plan.md';
+  const insumo = completo.replace('pendiente','insumo');
+  await guardar(viejo,'**Estado:** insumo');
+  await guardar(falta,insumo);
+  await guardar(ruta,insumo);
+  await preparar();
+  await confirmar();
+  const cierre = completo.replace('pendiente','cerrado')
+    .replace(negativa+'  |',fila+' Hecho · src/Reader.cs · tests/ReaderTests.cs · AjenoTest devolvió 404 |')
+    .replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |');
+  await guardar(viejo,'**Estado:** cerrado');
+  await guardar(falta,cierre.replaceAll('Reader','Ausente'));
+  await guardar(ruta,cierre);
+  await guardar('src/Reader.cs','// referencia del ejemplo');
+  await guardar('tests/ReaderTests.cs','// caso de prueba');
+  await preparar();
+  const indice = await rojos();
+  await confirmar();
+  for (const errores of [indice,await rojos(['HEAD^','HEAD'])]) {
+    assert.deepEqual(new Set(errores.map(h=>h.archivo)),new Set([viejo,falta]));
+    for (const archivo of ['src/Ausente.cs','tests/AusenteTests.cs'])
+      assert.ok(errores.some(h=>h.archivo===falta && h.real.includes(archivo)));
+  }
+});
+
 test('cada ficha nueva exige su vínculo, aunque cambie otro plan en el índice o en el PR',async t=>{
   const {guardar,preparar,confirmar,rojos}=await repositorio(t);
   const pagos='docs/features/pagos.md', marca='docs/plans/marca/plan.md';
