@@ -56,7 +56,7 @@ test('un hito verificado del área inicia el plan, sin dar por terminadas sus ot
   assert.match(avisos[0],/N2 B/);
 });
 
-test('aviso en índice y PR al cambiar el plan o retirar una entrega solo en la hoja',async t=>{
+async function repositorio(t) {
   const raiz = await mkdtemp(join(tmpdir(),'entregas-'));
   t.after(()=>rm(raiz,{recursive:true,force:true}));
   await git(raiz,['init','-q']);
@@ -64,6 +64,11 @@ test('aviso en índice y PR al cambiar el plan o retirar una entrega solo en la 
   const guardar = (ruta,texto)=>writeFile(join(raiz,ruta),texto);
   const commit = ()=>git(raiz,['-c','user.name=Prueba','-c','user.email=prueba@example.invalid','-c','commit.gpgsign=false','commit','-qm','Documentos']);
   const avisos = async revisiones=>(await controlar(raiz,revisiones)).filter(a=>a.real.includes('Hoja de ruta'));
+  return {raiz,guardar,commit,avisos,preparar:()=>git(raiz,['add','.'])};
+}
+
+test('aviso en índice y PR al cambiar el plan o retirar una entrega solo en la hoja',async t=>{
+  const {raiz,guardar,commit,avisos} = await repositorio(t);
   await guardar(PLAN,hoja);
   await guardar(plan,tabla.replace('S2b','S2'));
   await git(raiz,['add','.']);
@@ -152,4 +157,80 @@ test('una integración parcial y dos tramos con el mismo código no se dan por c
   const ruta = '[Soporte](soporte/plan.md) · N1 · Preguntar';
   assert.equal((await revisar(texto,ruta)).length,1);
   assert.deepEqual(await revisar(texto,ruta+'\n- 🔵 Historial (N1, B3 a B10)'),[]);
+});
+
+test('revisión del resumen antes de decidir el inicio y sin cerrar otras entregas',async ()=>{
+  const sinEstado = '**Estado:** pendiente · S1 integrada\n| Entrega | Alcance |\n|---|---|\n| S1 · Ver | Uno |\n| S2 · Editar | Dos |';
+  for (const resumen of ['S1 integrada','S1 integrada y S2 en curso','S1 integrada y S2 pendiente']) {
+    const avisos = await revisar(sinEstado.replace('S1 integrada',resumen),'');
+    assert.equal(avisos.length,1);
+    assert.match(avisos[0],/S2 · Editar/);
+  }
+  assert.deepEqual(await revisar(sinEstado.replace('S1 integrada','S1 no integrada'),''),[]);
+  const numericas = sinEstado.replace('S1 integrada','entrega 1 integrada y entrega 2 integrada parcialmente')
+    .replace('S1 · Ver','1 · Ver').replace('S2 · Editar','2 · Editar');
+  assert.match((await revisar(numericas,''))[0],/Entrega 2 · Editar/);
+  const explicita = tabla.replace('en curso','en curso · S1 integrada y S2 en curso');
+  for (const texto of [explicita,explicita.replace('S2 en curso','S2 integrada')]) {
+    const avisos = await revisar(texto,'S2b y S3 a S4');
+    assert.equal(avisos.length,1);
+    assert.match(avisos[0],/S2 · Conversar/);
+  }
+});
+
+test('revisión de la guía hasta el siguiente corte de nivel dos o tres',async ()=>{
+  for (const h of ['##','###']) {
+    const vigente = listaVigente('S2b\n'+h+' Terminar lo empezado\n'+hoja+'\n'+h+' Después del corte\nS2b');
+    const avisos = await revisar(tabla,vigente);
+    assert.equal(avisos.length,1);
+    assert.match(avisos[0],/S2b/);
+  }
+});
+
+test('revisión de una hoja con varios enlaces en la misma línea, sin tomar referencias ajenas',async t=>{
+  const {guardar,preparar,commit,avisos} = await repositorio(t);
+  const soporte = '**Estado:** en curso · S1 integrada y S2 en curso\n| Entrega | Estado |\n|---|---|\n| S1 · Ver | Integrada |\n| S2 · Editar | Pendiente |\n| S2b · Avisos | Pendiente |\n## Entrega 1 · Nuevo\n## Entrega 2 · Publicar';
+  const otra = ' y [Otra](otra/plan.md) · entrega 2 y S2 y S2b';
+  const propia = '[Soporte](soporte/plan.md) · entrega 1';
+  const completa = propia+' y entrega 2 y S2 y S2b'+otra;
+  await guardar(plan,soporte);
+  await guardar(PLAN,completa);
+  await preparar();
+  await commit();
+  for (const ruta of [propia+otra,completa]) {
+    await guardar(PLAN,ruta);
+    await preparar();
+    await guardar(PLAN,ruta===completa?propia+otra:completa);
+    const preparados = await avisos();
+    await commit();
+    assert.deepEqual(await avisos(['HEAD~1','HEAD']),preparados);
+    if (ruta===completa) assert.deepEqual(preparados,[]);
+    else {
+      assert.equal(preparados.length,3);
+      for (const nombre of ['Entrega 2','S2 ·','S2b ·'])
+        assert.ok(preparados.some(a=>a.aviso && a.real.includes(nombre)));
+    }
+  }
+});
+
+test('revisión de hijos en Git sin importar el catálogo ni los cambios sin preparar',async t=>{
+  const {raiz,guardar,preparar,commit,avisos} = await repositorio(t);
+  const maestro = 'docs/plans/notificaciones/plan.md';
+  const hijo = 'docs/plans/notificaciones/etapas/n00-cimientos/plan.md';
+  await mkdir(join(raiz,'docs/plans/notificaciones/etapas/n00-cimientos'),{recursive:true});
+  const ruta = '[Notificaciones](notificaciones/plan.md)';
+  await guardar(PLAN,ruta+' · N0 y N1');
+  await guardar(maestro,'**Estado:** pendiente\n| Entrega | Espera |\n|---|---|\n| [N0 · Base](etapas/n00-cimientos/plan.md) | — |\n| N1 · Bandeja | N0 |');
+  await guardar(hijo,'**Estado:** en curso');
+  await preparar();
+  await commit();
+  await guardar(PLAN,ruta);
+  await preparar();
+  await guardar(hijo,'**Estado:** cerrado');
+  const preparados = await avisos();
+  await commit();
+  await preparar();
+  assert.deepEqual(await avisos(['HEAD~1','HEAD']),preparados);
+  assert.equal(preparados.length,2);
+  assert.ok(preparados.every(a=>a.aviso && a.archivo===maestro));
 });

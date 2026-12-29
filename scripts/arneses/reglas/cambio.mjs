@@ -14,7 +14,7 @@ import { revisarPuertas } from './puertas.mjs';
 import { revisarImagen } from './imagenes.mjs';
 import { PLAN } from '../alinear-etapas/etapas.mjs';
 import { esPlan } from '../comun/planes.mjs';
-import { faltantes, planesEnHoja } from '../alinear-etapas/entregas.mjs';
+import { estadosDeHijos, faltantes, planesEnHoja } from '../alinear-etapas/entregas.mjs';
 import { revisarPremisas } from './premisas.mjs';
 
 function esFuente(archivo) {
@@ -128,12 +128,16 @@ async function revisarEntregas(raiz,revision,cambios) {
   const planes = new Map(cambios.filter(c=>esPlan(c.archivo)).map(c=>[c.archivo,c.despues]));
   if (!hoja && !planes.size) return [];
   const texto = hoja?.despues ?? await leerRecurso(raiz,revision,PLAN);
-  const avisos = [...planes].flatMap(([archivo,plan])=>faltantes(archivo,plan,texto));
+  const leer = ruta=>leerRecurso(raiz,revision,ruta);
+  const avisos = [];
+  for (const [archivo,plan] of planes)
+    avisos.push(...faltantes(archivo,plan,texto,await estadosDeHijos(archivo,plan,leer)));
   if (hoja?.antes) for (const archivo of new Set(planesEnHoja(hoja.antes+'\n'+texto))) {
     if (planes.has(archivo)) continue;
-    const plan = await leerRecurso(raiz,revision,archivo);
-    const previos = new Set(faltantes(archivo,plan,hoja.antes).map(a=>a.real));
-    avisos.push(...faltantes(archivo,plan,texto).filter(a=>!previos.has(a.real)));
+    const plan = await leer(archivo);
+    const hijos = await estadosDeHijos(archivo,plan,leer);
+    const previos = new Set(faltantes(archivo,plan,hoja.antes,hijos).map(a=>a.real));
+    avisos.push(...faltantes(archivo,plan,texto,hijos).filter(a=>!previos.has(a.real)));
   }
   return avisos;
 }
