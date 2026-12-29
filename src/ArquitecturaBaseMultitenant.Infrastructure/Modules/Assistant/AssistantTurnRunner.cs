@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
@@ -79,6 +80,8 @@ internal sealed partial class AssistantTurnRunner(
         var prepared = await actors.RevalidateAsync(candidate.Actor, hostToken);
         if (prepared.IsFailure) { await RecoverAsync(candidate, lease, activity); return; }
         using var actor = scope.ServiceProvider.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value);
+        // Las fuentes y sus relecturas heredan el idioma de la cuenta solo en el flujo async del turno.
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(prepared.Value.Culture);
         var service = scope.ServiceProvider.GetRequiredService<IAssistantTurnService>();
         var claimed = await service.ClaimAsync(candidate.TurnId, lease, hostToken);
         if (claimed.IsFailure)
@@ -486,6 +489,8 @@ internal sealed partial class AssistantTurnRunner(
                 var actor = await scope.ServiceProvider.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(candidate.Actor, execution.Token);
                 if (actor.IsFailure) { execution.Cancel(); break; }
                 using var entered = scope.ServiceProvider.GetRequiredService<IExecutionActorScope>().Enter(actor.Value);
+                // El monitor arranca con SuppressFlow y revalida al actor por su cuenta.
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(actor.Value.Culture);
                 var service = scope.ServiceProvider.GetRequiredService<IAssistantTurnService>();
                 if (clock.GetElapsedTime(renewedAt) < options.Value.LeaseHeartbeatInterval)
                 {

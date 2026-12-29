@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTur
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -270,6 +271,9 @@ public sealed partial class AssistantTurnRevocationTests(AssistantTurnRevocation
         internal Guid UserId => userId;
         internal Guid MemberId => memberId;
         internal Guid UseRoleId => useRoleId;
+
+        internal async Task<NotificationListResponse> BellAsync() =>
+            (await client.GetFromJsonAsync<NotificationListResponse>("/api/notifications", Ct))!;
 
         internal async Task<AssistantConversationSummaryResponse> ConversationAsync()
         {
