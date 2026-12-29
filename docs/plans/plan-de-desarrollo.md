@@ -10,12 +10,12 @@ _Fecha de origen · 2026-09-27_
 
 ## Traspaso 23 · alcance del 28/12/2026
 
-[Plan y 18 tickets](traspasos/23/plan.md) · [Atención](traspasos/23/spec.md) · [Puntos 337–347](formularios/hoja-de-ruta.md#traspaso-23). Se conservan las etapas y los 23 puntos. Diseños por confirmar. Cada integración necesita su propio visto bueno.
+[Plan y 18 tickets](traspasos/23/plan.md) · [Atención](traspasos/23/spec.md) · [Puntos 337–347](formularios/hoja-de-ruta.md#traspaso-23). Se conservan las etapas y los 23 puntos. Diseños por confirmar. El chat PR integra lo ya autorizado por Ezequiel al cumplir los controles del proyecto. Las excepciones y lo que quede fuera del plan aprobado requieren su visto bueno.
 
 | Turno | Alcance |
 |---|---|
-| Meta del 2/1/2027 | KAN-875, 876 y 877 integrados. Quedan respuestas y menú. KAN-878 avanza en paralelo en los turnos libres. Revisar cada parte y pasarla a PR al terminar |
-| 29/12, solo comprobaciones | KAN-885 primero por privacidad. Después 879, 886 y 888 a 892 |
+| Meta del 2/1/2027 | KAN-875 a 878 integrados. Quedan respuestas y menú. Revisar cada parte y pasarla a PR al terminar |
+| 29/12, comprobaciones terminadas | [Ocho casos revisados](traspasos/23/plan.md#alcance-y-dependencias), siete problemas reproducidos. Sin arreglos. KAN-885 tiene prioridad por privacidad y espera autorización |
 | A elección individual | KAN-880, [881](formularios/filtros-multiples/plan.md), [882](formularios/emoji/plan.md), 883, 884 y 887. Sigue vigente la decisión 143 |
 
 **Motor del Asistente y WhatsApp · decisión 340.** La selección de herramientas ya está integrada. Al aprobarse el dibujo del menú, IA y Traspaso siguen con [Resolver y Menú](inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) entre E1b y E2. Medir acierto, tiempo, pasos y gasto, responder con fuentes habilitadas aun sin caso armado y ofrecer el menú. Pase solo a pedido o por configuración explícita de la organización. KAN-876 prevé la lista vigente para fotos o PDF sin formulario. Su emisión sigue apagada hasta el segundo despliegue compatible. La entrega del motor reutiliza ese comportamiento y P3 lo conserva. Verificar los dos arreglos del canal antes de habilitar E2. Las salidas ante falla y ante tope esperan aprobaciones separadas. El sí al menú no aprueba ninguna y ambas pueden esperar sin frenar Motor.

@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · KAN-875, 876 y 877 integrados. Se mantiene el alcance de KAN-878 y de las comprobaciones indicadas. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
+**Estado:** en curso · KAN-875 a 878 integrados. Ocho comprobaciones terminadas, sin arreglos nuevos. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
 
 ## Qué leer
 
@@ -24,19 +24,24 @@ Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los 
 
 ## Alcance y dependencias
 
-Mantener una rama por error y revisar cada entrega al terminar. KAN-878 y las ocho comprobaciones son independientes de las respuestas y el menú de WhatsApp. La [meta del 2/1 y el corte del 3/1](../../plan-de-desarrollo.md#traspaso-23--alcance-del-28122026) incluyen ambos trabajos. Cada integración se autoriza aparte.
+Mantener una rama por error y revisar cada entrega al terminar. Para la [meta del 2/1 y el corte del 3/1](../../plan-de-desarrollo.md#traspaso-23--alcance-del-28122026), las respuestas y el menú de WhatsApp esperan la aprobación del dibujo del menú. El chat PR integra lo ya autorizado por Ezequiel al cumplir los controles del proyecto. Las excepciones y lo que quede fuera del plan aprobado requieren su visto bueno.
 
 1. **KAN-875**. Excluir a quienes corrigieron del circuito de decisión. Probar cadena histórica, cola y falta de decisores antes de 820.
 2. **KAN-876**. Foto o PDF sin formulario posible. Ofrecer la lista actual una vez, sin pase automático. Coordinar con IA, lectura genérica de planillas y reenvíos de 872 y 776.
 3. **KAN-877**. Saludo accesorio con una única oferta válida. Ambos [arreglos del canal](spec.md) ya entraron. Traspaso conserva la entrada durante Resolver y Menú. E2 espera Motor y aprobación.
-4. **KAN-878**. Solo front, independiente de 877. En `src/shared/ui/OtpInput.test.tsx` comprobar que, al borrar y reemplazar un dígito intermedio en `OtpInput.tsx`, los demás conservan su posición. Probar teclado, pegado y teléfono. Verificar el contraste del logo sobre el fondo real.
+4. **KAN-878**. Integrado en el front (#115) y en el manual (#285), independiente de 877. `src/shared/ui/OtpInput.test.tsx` comprueba que al borrar o reemplazar una cifra en `OtpInput.tsx` las demás conservan su posición, incluso al pegar. Se verificaron ingreso y registro en navegador a 1440 y 390 px. En ambas capturas de ingreso se distingue el logo sobre fondo blanco. Queda comprobar el teclado y la legibilidad del logo en un teléfono físico.
 
-**Ocho comprobaciones · 29/12.** Primero 885 por privacidad. Si se confirma exposición entre cuentas, aislar y avisar de inmediato. Después 879, 886 y 888 a 892. Registrar por cada caso si se reproduce o se descarta y con qué prueba. La comprobación no autoriza un arreglo adicional.
+**Ocho comprobaciones terminadas el 29/12.** Con datos ficticios se reprodujeron siete problemas. No se hicieron arreglos. La aprobación del menú no los autoriza.
+
+- **885, prioridad por privacidad.** Al volver atrás apareció en otra cuenta de otra organización el pedido anterior al Asistente. No hubo envío automático. Se aisló la prueba y se avisó a Ezequiel. El arreglo espera su autorización.
+- **879, 886 y 888 a 890.** Se perdió un filtro con navegación pendiente, se contó un permiso retirado con datos antiguos simulados, se activó un control táctil vecino y se perdió el foco al enviar y al paginar.
+- **892.** Se adelantaron consultas al abrir los diálogos con la caché fría.
+- **891.** En la muestra de validación no se recuperaron todas las opciones de los catálogos. Hubo espera durante una edición concurrente. La medición aislada no permite atribuir la demora al volumen ni evaluar el recorrido completo.
 
 **Seis mejoras a elección individual.** Ninguna se inicia por el cierre de otro ticket. Los dos planes de Formularios organizan alternativas sin crear etapas.
 
 - 880, indicador transitorio solo mientras el Asistente conserva el turno, sin historial ni visto manual. Probar error y toma humana.
-- 881, [filtros múltiples](../../formularios/filtros-multiples/plan.md). Antes de cambiar 143, esperar elección expresa y resultado de 879. Coordinar facetas con 751 y 778 y capacidades con IA.
+- 881, [filtros múltiples](../../formularios/filtros-multiples/plan.md). Antes de cambiar 143, esperar elección expresa y considerar el resultado de 879. Coordinar facetas con 751 y 778 y capacidades con IA.
 - 882, [emoji](../../formularios/emoji/plan.md). Si se elige, primero aplicación y luego WhatsApp tras medir límites. Requiere turno de migración.
 - 883, explicación segura de errores. Ante envío incierto verificar antes de repetir.
 - 884, borradores. Incluir nota de WhatsApp y adjunto sin texto en el Asistente. Esc y seguir conservan, descartar cambia sin arrastrar datos y perder acceso purga el contenido.

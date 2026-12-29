@@ -64,7 +64,7 @@ Cada prueba enlaza el detalle técnico de su entrega, con los archivos y las dep
 
 **Decisión 340.** Con el dibujo del menú aprobado arrancan [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas). Contestar con fuentes permitidas, reconocer faltantes y ofrecer opciones. Pase a pedido o por regla explícita. Falla y tope requieren decisiones aparte, sin frenar el arranque. P3 conserva el circuito. Consultas privadas por WhatsApp esperan E2.
 
-**Corte del 3/1/2027.** Resolver y Menú entran en la meta del 2/1. Revisar y pasar cada parte a PR al terminar. En `main` comprobar aislamiento, 876/877, las 101 pantallas tras corregir las 47 observadas y acierto, tiempo y costo de ocho preguntas. [Ingreso y ocho comprobaciones](../../../traspasos/23/plan.md#alcance-y-dependencias) en paralelo. E3 y E2 esperan aprobación y dependencias.
+**Corte del 3/1/2027.** Resolver y Menú entran en la meta del 2/1. Revisar y pasar cada parte a PR al terminar. En `main` comprobar aislamiento, 876/877, las 101 pantallas tras corregir las 47 observadas y acierto, tiempo y costo de ocho preguntas. [Traspaso 23](../../../traspasos/23/plan.md#alcance-y-dependencias) ya integró KAN-878 y terminó las ocho comprobaciones. El arreglo de KAN-885 espera autorización. E3 y E2 esperan aprobación y dependencias.
 
 Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento de intentos (`AssistantFailed`) en `WhatsAppAssistantTurnService`, además de `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Verificar que ninguna de esas causas derive por sí sola. Distinguir el menú de equipos de las opciones autorizadas de la bandeja.
 
