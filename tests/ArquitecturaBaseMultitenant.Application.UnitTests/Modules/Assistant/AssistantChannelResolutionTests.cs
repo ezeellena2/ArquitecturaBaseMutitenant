@@ -60,7 +60,7 @@ public sealed class AssistantChannelResolutionTests
         var action = Resolve(Question("¿Precio de la visita?"), json);
         Assert.Equal(ConversationActionKind.AnswerFromKnowledge, action.Kind);
         Assert.Null(action.CaseId);
-        Assert.Contains("menú", action.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", action.Reply);
         Assert.DoesNotContain("1500", action.Reply, StringComparison.Ordinal);
     }
 
@@ -114,7 +114,7 @@ public sealed class AssistantChannelResolutionTests
         Assert.Equal(turn.ChannelConversationId, result.UnansweredTopic?.ChannelConversationId);
         var action = Assert.Single(result.Actions);
         Assert.Equal(ConversationActionKind.AnswerFromKnowledge, action.Kind);
-        Assert.Contains("menu", action.Reply, StringComparison.Ordinal);
+        Assert.Equal("I don't have confirmed information about that. You can give me more details or ask another question.", action.Reply);
         Assert.DoesNotContain("gratis", action.Reply, StringComparison.Ordinal);
     }
 

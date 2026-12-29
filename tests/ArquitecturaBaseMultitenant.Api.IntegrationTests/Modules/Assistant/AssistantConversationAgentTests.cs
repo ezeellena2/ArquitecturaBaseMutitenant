@@ -169,7 +169,13 @@ public sealed class AssistantConversationAgentTests
         }
 
         probe.Response = mixed;
-        foreach (var turn in new[] { Burst(mixedInput), Burst(mixedInput) with { AllowedActions = allowed[..^1] } })
+        foreach (var turn in new[]
+        {
+            Burst("Quiero cargar gastos y hablar con una persona"),
+            Burst("Hola, quiero cargar gastos"),
+            Burst(mixedInput),
+            Burst(mixedInput) with { AllowedActions = allowed[..^1] },
+        })
         {
             var previousIds = await ResultIdsAsync();
             Assert.Equal(ConversationAgentErrors.NoActionCode, (await ProposeAsync(host, tenantId, turn)).Error.Code);
