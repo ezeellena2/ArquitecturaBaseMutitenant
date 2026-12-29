@@ -48,37 +48,37 @@ public static class CapabilitySchema
 
     private static object ParameterSchema(CapabilityParameter parameter, string? description = null, bool compact = false,
         bool root = false) => parameter.Type switch
-    {
-        // Las dos cotas comunes se indican una vez por turno, solo para los campos de primer nivel sin indicaciones propias.
-        "integer" when compact && root && parameter is { Name: "page", IntegerLimit: null, Values: null }
-            && description is null => new { type = "integer" },
-        "string" when compact && root && parameter is { Name: "search", TextLimit: null, Values: null }
-            && description is null => new { type = "string" },
-        // El adaptador del proveedor traduce estos límites a texto. Expresarlos una sola vez evita repetirlos
-        // en cada lista. El validador de argumentos y el contrato completo de MCP conservan ambos límites.
-        "integer" when compact && parameter.Name == "page" && description is null => new
         {
-            type = "integer",
-            description = FormattableString.Invariant($"1..{MaxInteger(parameter)}"),
-        },
-        // El esquema viaja en cada consulta. Una enumeración cerrada ya expresa los límites y los dos únicos tamaños.
-        "integer" when compact && parameter.Name == "pageSize" => new
-        {
-            type = "integer",
-            description,
-            @enum = new[] { CapabilityLimits.SmallPageRows, CapabilityLimits.PageRows },
-        },
-        "object" => new
-        {
-            type = "object",
-            description,
-            additionalProperties = false,
-            properties = parameter.Fields!.ToDictionary(field => field.Name, field => ParameterSchema(field, compact: compact)),
-            required = Required(parameter.Fields!, compact),
-        },
-        "array" => new { type = "array", description, items = ParameterSchema(parameter.Item!, compact: compact), maxItems = parameter.MaxItems },
-        _ => ScalarSchema(parameter, description, compact),
-    };
+            // Las dos cotas comunes se indican una vez por turno, solo para los campos de primer nivel sin indicaciones propias.
+            "integer" when compact && root && parameter is { Name: "page", IntegerLimit: null, Values: null }
+                && description is null => new { type = "integer" },
+            "string" when compact && root && parameter is { Name: "search", TextLimit: null, Values: null }
+                && description is null => new { type = "string" },
+            // El adaptador del proveedor traduce estos límites a texto. Expresarlos una sola vez evita repetirlos
+            // en cada lista. El validador de argumentos y el contrato completo de MCP conservan ambos límites.
+            "integer" when compact && parameter.Name == "page" && description is null => new
+            {
+                type = "integer",
+                description = FormattableString.Invariant($"1..{MaxInteger(parameter)}"),
+            },
+            // El esquema viaja en cada consulta. Una enumeración cerrada ya expresa los límites y los dos únicos tamaños.
+            "integer" when compact && parameter.Name == "pageSize" => new
+            {
+                type = "integer",
+                description,
+                @enum = new[] { CapabilityLimits.SmallPageRows, CapabilityLimits.PageRows },
+            },
+            "object" => new
+            {
+                type = "object",
+                description,
+                additionalProperties = false,
+                properties = parameter.Fields!.ToDictionary(field => field.Name, field => ParameterSchema(field, compact: compact)),
+                required = Required(parameter.Fields!, compact),
+            },
+            "array" => new { type = "array", description, items = ParameterSchema(parameter.Item!, compact: compact), maxItems = parameter.MaxItems },
+            _ => ScalarSchema(parameter, description, compact),
+        };
 
     private static object ScalarSchema(CapabilityParameter parameter, string? description, bool compact) => new
     {
