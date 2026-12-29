@@ -221,7 +221,7 @@
   <data name="Read.platform_assistant_usage@1.Area" xml:space="preserve"><value>Plataforma</value></data>
   <data name="Read.platform_assistant_usage@1.CatalogDescription" xml:space="preserve"><value>Muestra cuánto usó el Asistente cada organización en un mes y cuánto costó.</value></data>
   <data name="Read.assistant_catalog@1.Description" xml:space="preserve"><value>Buscá qué podés pedir con tu acceso actual, por área o ejemplo.</value></data>
-  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>Qué podés pedirme.</value></data>
+  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>Qué podés pedirme. Si falta una herramienta, buscá por tema en search para habilitar las coincidencias en el siguiente paso.</value></data>
   <data name="Read.assistant_catalog@1.Subject" xml:space="preserve"><value>pedidos disponibles</value></data>
   <data name="Read.assistant_catalog@1.Example" xml:space="preserve"><value>¿Qué podés hacer?</value></data>
   <data name="Read.assistant_catalog@1.Area" xml:space="preserve"><value>Ayuda</value></data>
@@ -247,4 +247,5 @@
   <data name="Catalog.NoMatch" xml:space="preserve"><value>No encontré ese pedido en tu catálogo. Probá con el nombre de la función.</value></data>
   <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Solo la persona puede consultar sus datos. Una credencial MCP no la representa.</value></data>
   <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Las operaciones de Plataforma que identifican personas solo están disponibles en la web.</value></data>
+  <data name="Runtime.ReadLimits" xml:space="preserve"><value>Lecturas, nivel raíz salvo indicación expresa: page 1..{0}, search hasta {1} caracteres.</value></data>
 </root>

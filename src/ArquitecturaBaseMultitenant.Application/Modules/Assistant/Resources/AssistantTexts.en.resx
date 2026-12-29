@@ -221,7 +221,7 @@
   <data name="Read.platform_assistant_usage@1.Area" xml:space="preserve"><value>Platform</value></data>
   <data name="Read.platform_assistant_usage@1.CatalogDescription" xml:space="preserve"><value>Shows monthly Assistant usage and cost by organization.</value></data>
   <data name="Read.assistant_catalog@1.Description" xml:space="preserve"><value>Find what you can ask in your current access, by area or example.</value></data>
-  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>What you can ask me.</value></data>
+  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>What you can ask me. If a tool is missing, use search with a topic to make matching tools available in the next step.</value></data>
   <data name="Read.assistant_catalog@1.Subject" xml:space="preserve"><value>available requests</value></data>
   <data name="Read.assistant_catalog@1.Example" xml:space="preserve"><value>What can I ask you to do?</value></data>
   <data name="Read.assistant_catalog@1.Area" xml:space="preserve"><value>Help</value></data>
@@ -247,4 +247,5 @@
   <data name="Catalog.NoMatch" xml:space="preserve"><value>I couldn’t find that request in your catalog. Try the feature name.</value></data>
   <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Only the person can access their own data. An MCP credential cannot act on their behalf.</value></data>
   <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Platform operations that identify people are only available on the web.</value></data>
+  <data name="Runtime.ReadLimits" xml:space="preserve"><value>Top-level reads unless specified: page 1..{0}, search up to {1} characters.</value></data>
 </root>

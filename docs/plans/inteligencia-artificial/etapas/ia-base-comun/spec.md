@@ -33,7 +33,7 @@ Lo que se hace una sola vez para que cualquier desarrollo ande igual desde la pa
 - **Ver el catálogo:** una pantalla con todo lo que se le puede preguntar y pedir a la IA, por área: explicar, consultar, reportar y hacer, con un ejemplo de cada cosa y por dónde anda. Cada persona ve lo suyo. El operador ve todo, también lo apagado y por qué. Sale del catálogo real, nunca de una lista escrita a mano.
 - **Ver el MCP:** la dirección para copiar, la configuración lista para pegar, qué herramientas tiene cada integración según sus roles y una prueba de conexión.
 - Un sistema externo con credencial guarda directo por MCP, como hoy.
-- Un operador de Plataforma pregunta por WhatsApp y desde su propio Claude, solo para consultar. Lo contestó en el chat de Paneles.
+- Plataforma incorpora cambios con el usuario del operador y su segundo factor reciente. [Ampliación del 28/12 y límites](spec-parte-operadores.md).
 - Lo que el Asistente le contesta a un empleado por WhatsApp lo lee solo él. Quien atiende Internos ve que se le respondió en privado.
 - El WhatsApp de los empleados lo prende cada organización: viene apagado.
 - Probar las acciones con la IA real: USD 5 primero y, si da lo esperado, hasta USD 60 en total.
@@ -67,9 +67,9 @@ Y las consultas que faltan para que las [17 herramientas que guardan](spec-parte
 
 - **Consultas:** las seis de hoy, la ayuda y las que traiga cada panel. Mismo catálogo, con el permiso individual del operador.
 - **Reportes:** el motor ya corre sin organización. Se suman las rutas, el reporte guardado y la zona horaria del operador en vez de UTC. El primero es `organizations@1`: «¿cuántas organizaciones se dieron de alta por mes?».
-- **Cambios preparados:** la IA prepara y **siempre** abre la pantalla. El operador escribe el motivo, que llega vacío, y pone su segundo factor. El código nunca pasa por el chat. La primera es `tenants.approve@1`: «aprobá Gamma S.A.».
+- **Cambios preparados.** El operador comprueba el destino y confirma cada cambio en la vista común con su segundo factor reciente. Completa el motivo, que llega vacío. El código nunca pasa por el chat. Primera propuesta, `tenants.approve@1`.
 - **Nunca entra a una organización.** Contesta «Eso es de la organización: lo ve su gente» y ofrece la ficha.
-- **Por WhatsApp y desde su propio Claude,** el operador solo consulta, después de permitirlo con su segundo factor. Es la [última entrega](spec-parte-operadores.md).
+- **Desde su programa**, los cambios exigen la conexión por persona de P5. [Consultas y cambios](spec-parte-operadores.md). WhatsApp queda al final.
 
 ## El control automático
 
@@ -98,7 +98,7 @@ Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cinco pare
 | `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP»: dirección, configuración, lista por credencial, prueba y el aviso si conviene separarla | E1, nuevo |
 | `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2 |
 | `IA-CtxCuenta` · `M-IA-CtxCuenta` | permitirlo desde Mi cuenta, en Empresa: el enlace, el permiso, cómo quedó, cortarlo, con dos teléfonos, sin ninguno y con otro | E2, nuevo |
-| `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3, nuevo |
+| `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3 · conservar estos casos en la vista común de F7. La aprobación de estos pares no aprueba los seis estados de `MV-Accion` |
 | `IA-CtxOperador` · `M-IA-CtxOperador` | el operador: reporte y cambio con segundo factor (E4), y preguntar fuera de la web (E5) | nuevo |
 | `IA-CtxBorrador`, `IA-CtxOrigen`, `IA-CtxDatos` y sus pares | solo el aspecto. Son de P4, P5 y P6 | fuera |
 
@@ -162,9 +162,9 @@ El detalle, con archivos y pruebas, está en el [plan](plan.md).
 | Entrega | Qué queda andando | Depende de |
 |---|---|---|
 | **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | la tanda 0. K1 y Carpetas ya están en `main` |
-| **[Motor de respuestas](spec-parte-casos.md#motor-de-respuestas)** | medir, responder sin caso configurado y ofrecer menú | E1b y cierre de las entregas del 28/12 |
-| **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta, pide un resumen y pregunta cómo se hace algo | Motor y KAN-876/877 integrados |
-| **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1; la parte de WhatsApp, también E2. Para prenderlo, la calificación con el modelo real |
+| **[Motor de respuestas](spec-parte-casos.md#motor-de-respuestas)** | medir, responder sin caso configurado y ofrecer menú | E1b y selección integradas. Falta aprobar el dibujo del menú |
+| **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta, pide un resumen y pregunta cómo se hace algo | KAN-876/877 integrados. Esperar Motor y el sí del 3/1 |
+| **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1 y selección integradas. F7 espera la vista común de acciones. WhatsApp espera también E2 y usa sus botones, listas y formularios. Para prenderlo, la calificación con el modelo real |
 | **E4 · Plataforma completa** | reportes y cambios preparados con segundo factor | E1; los cambios, también E3 |
 | **E5 · Operadores fuera de la web** | un operador consulta por WhatsApp o desde su propio Claude | E2 |
 
@@ -226,7 +226,7 @@ Es el criterio de cierre. Cada fila termina en verde o con su exclusión escrita
 | WhatsApp de empleados | No contesta datos del sistema | E2, si la organización lo prende y la persona lo permite | Solo crea formularios y catálogos | E3, con botón o enlace |
 | WhatsApp de clientes | Sí, con lo que cargó la organización | igual | Sí: ofrece formularios o pasa a una persona | igual. Afuera lo demás: el número no prueba quién es (P4) |
 | MCP externo | Sí | igual; lo personal queda afuera | 7 de 17 andan solas. A 10 les falta un dato que MCP no muestra | E1: las 17 solas |
-| Operador de Plataforma | Seis consultas y la ayuda, solo en la web | E1 las consultas, E4 los reportes, E5 por WhatsApp y su Claude | No | E4, siempre en la pantalla y con segundo factor |
+| Operador de Plataforma | Seis consultas y la ayuda, solo en la web | E1 las consultas, E4 los reportes, E5 por WhatsApp y su Claude | No | E4, vista común con segundo factor reciente. Fuera, también P5 |
 
 ### Las pruebas
 

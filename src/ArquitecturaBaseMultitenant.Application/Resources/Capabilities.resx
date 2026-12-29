@@ -70,7 +70,7 @@
   <data name="Screen.platform.organizations.Ask.2" xml:space="preserve"><value>¿Cuáles fueron las últimas organizaciones creadas?</value></data>
   <data name="Screen.platform.organizations.Ask.3" xml:space="preserve"><value>¿Cómo apruebo o suspendo una organización?</value></data>
   <data name="Screen.platform.organizations.detail.Name" xml:space="preserve"><value>Organización</value></data>
-  <data name="Screen.platform.organizations.detail.Ask.1" xml:space="preserve"><value>¿Cuál es el estado y el plan de esta organización?</value></data>
+  <data name="Screen.platform.organizations.detail.Ask.1" xml:space="preserve"><value>¿En qué estado está esta organización?</value></data>
   <data name="Screen.platform.organizations.detail.Ask.2" xml:space="preserve"><value>¿Qué módulos tiene habilitados?</value></data>
   <data name="Screen.platform.organizations.detail.Ask.3" xml:space="preserve"><value>¿Cómo se audita el acceso a sus datos?</value></data>
   <data name="Screen.platform.accounts.Name" xml:space="preserve"><value>Cuentas</value></data>
@@ -78,7 +78,7 @@
   <data name="Screen.platform.accounts.Ask.2" xml:space="preserve"><value>¿Cómo busco una cuenta por correo o nombre?</value></data>
   <data name="Screen.platform.accounts.detail.Name" xml:space="preserve"><value>Cuenta</value></data>
   <data name="Screen.platform.accounts.detail.Ask.1" xml:space="preserve"><value>¿En qué estado está esta cuenta?</value></data>
-  <data name="Screen.platform.accounts.detail.Ask.2" xml:space="preserve"><value>¿Qué eventos de seguridad tuvo esta cuenta?</value></data>
+  <data name="Screen.platform.accounts.detail.Ask.2" xml:space="preserve"><value>¿A qué organizaciones pertenece esta cuenta?</value></data>
   <data name="Screen.platform.recoveries.Name" xml:space="preserve"><value>Recuperaciones</value></data>
   <data name="Screen.platform.recoveries.Ask.1" xml:space="preserve"><value>¿Qué solicitudes de recuperación están pendientes?</value></data>
   <data name="Screen.platform.recoveries.Ask.2" xml:space="preserve"><value>¿Cómo se valida una recuperación de cuenta?</value></data>
@@ -113,8 +113,8 @@
   <data name="Read.org_invitations@1.Prompt" xml:space="preserve"><value>Invitaciones y vencimientos.</value></data>
   <data name="Read.org_invitations@1.Subject" xml:space="preserve"><value>invitaciones</value></data>
   <data name="Read.org_invitations@1.Example" xml:space="preserve"><value>¿Qué invitaciones se vencieron?</value></data>
-  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Consulta los puntos pendientes de «Para resolver» de la organización que quien pregunta puede ver.</value></data>
-  <data name="Read.org_pending@1.Prompt" xml:space="preserve"><value>Para resolver.</value></data>
+  <data name="Read.org_pending@1.Prompt" xml:space="preserve"><value>Administración. Para aprobar usá my_approvals.</value></data>
+  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Pendientes administrativos. Para conocer tus aprobaciones usá my_approvals. Por MCP consultá form_submissions_v2 por estado.</value></data>
   <data name="Read.org_pending@1.Subject" xml:space="preserve"><value>pendientes</value></data>
   <data name="Read.org_pending@1.Example" xml:space="preserve"><value>¿Qué pendientes hay para resolver hoy?</value></data>
   <data name="Read.org_roles@1.Description" xml:space="preserve"><value>Lista los roles de la organización o de una empresa con sus permisos, o consulta un rol por su roleId.</value></data>
@@ -191,9 +191,11 @@
   <data name="Read.platform_job@1.Description" xml:space="preserve"><value>Ficha y 10 últimas ejecuciones por jobId.</value></data>
   <data name="Read.platform_job@1.Subject" xml:space="preserve"><value>el historial del trabajo</value></data>
   <data name="Read.platform_job@1.Example" xml:space="preserve"><value>¿Cuándo anduvo bien por última vez?</value></data>
+  <data name="Read.platform_job@1.Keywords" xml:space="preserve"><value>limpieza mantenimiento corre horario falló error ejecución</value></data>
   <data name="Read.platform_stuck_work@1.Description" xml:space="preserve"><value>Pendientes por función, impacto y próximos pasos.</value></data>
   <data name="Read.platform_stuck_work@1.Subject" xml:space="preserve"><value>los pendientes</value></data>
   <data name="Read.platform_stuck_work@1.Example" xml:space="preserve"><value>¿Están saliendo los correos?</value></data>
+  <data name="Read.platform_stuck_work@1.Keywords" xml:space="preserve"><value>trabado atascado demorado arregló resuelto correos cola</value></data>
   <data name="Read.platform_queues@1.Description" xml:space="preserve"><value>Escuchas y mensajes por cola.</value></data>
   <data name="Read.platform_queues@1.Subject" xml:space="preserve"><value>las colas</value></data>
   <data name="Read.platform_queues@1.Example" xml:space="preserve"><value>¿Hay alguna cola sin atender?</value></data>
@@ -269,14 +271,32 @@
   <data name="Read.platform_organization_modules@1.Example" xml:space="preserve"><value>¿Qué módulos tiene Grupo Delta?</value></data>
   <data name="Read.org_modules@1.Area" xml:space="preserve"><value>Módulos</value></data>
   <data name="Read.org_modules@1.Prompt" xml:space="preserve"><value>Uso, vigencia y pedidos de módulos sin cargo.</value></data>
+  <data name="Read.org_modules@1.Keywords" xml:space="preserve"><value>usar sirve disponible hasta sumar quiero contratar pedir cancelar habilitar aparece precio costo sale cobrar cargo</value></data>
   <data name="Read.org_modules@1.CatalogDescription" xml:space="preserve"><value>Consultá qué módulos podés usar, cuándo vencen y cómo va tu último pedido.</value></data>
   <data name="Read.platform_modules@1.Area" xml:space="preserve"><value>Módulos</value></data>
   <data name="Read.platform_modules@1.Prompt" xml:space="preserve"><value>Catálogo y oferta de módulos.</value></data>
   <data name="Read.platform_modules@1.CatalogDescription" xml:space="preserve"><value>Muestra qué módulos se ofrecen, cuántas organizaciones los usan y cuántos pedidos esperan respuesta.</value></data>
   <data name="Read.platform_module_requests@1.Area" xml:space="preserve"><value>Módulos</value></data>
   <data name="Read.platform_module_requests@1.Prompt" xml:space="preserve"><value>Pedidos por módulo, estado y organización.</value></data>
+  <data name="Read.platform_module_requests@1.Keywords" xml:space="preserve"><value>aprobar aprobá rechazar rechazá solicitud renovación</value></data>
   <data name="Read.platform_module_requests@1.CatalogDescription" xml:space="preserve"><value>Buscá los pedidos por estado, módulo u organización.</value></data>
   <data name="Read.platform_organization_modules@1.Area" xml:space="preserve"><value>Módulos</value></data>
   <data name="Read.platform_organization_modules@1.Prompt" xml:space="preserve"><value>Módulos de una organización.</value></data>
   <data name="Read.platform_organization_modules@1.CatalogDescription" xml:space="preserve"><value>Muestra qué módulos puede usar una organización y hasta cuándo.</value></data>
+  <data name="Notice.Unavailable" xml:space="preserve"><value>una parte</value></data>
+  <data name="Notice.Generic" xml:space="preserve"><value>Tenés un aviso</value></data>
+  <data name="Read.my_notices@1.Description" xml:space="preserve"><value>Consulta los avisos de tu campana actual sin marcarlos como leídos. Si faltan fuentes, indicá cuáles antes del resumen.</value></data>
+  <data name="Read.my_notices@1.Subject" xml:space="preserve"><value>tus avisos</value></data>
+  <data name="Read.my_notices@1.Example" xml:space="preserve"><value>¿Qué avisos tengo?</value></data>
+  <data name="Notice.Source.personalLoginMethod" xml:space="preserve"><value>los métodos de ingreso</value></data>
+  <data name="Notice.personalLoginMethod" xml:space="preserve"><value>Agregá otro método de ingreso personal para conservar el acceso si dejás la empresa</value></data>
+  <data name="Notice.Source.organizationPending" xml:space="preserve"><value>las organizaciones</value></data>
+  <data name="Notice.organizationPending" xml:space="preserve"><value>{name} espera aprobación</value></data>
+  <data name="Notice.Source.recoveryRequested" xml:space="preserve"><value>las recuperaciones</value></data>
+  <data name="Notice.recoveryRequested" xml:space="preserve"><value>Hay una solicitud de recuperación de cuenta</value></data>
+  <data name="Notice.Source.moduleRequested" xml:space="preserve"><value>los pedidos de módulos</value></data>
+  <data name="Notice.moduleRequested" xml:space="preserve"><value>{organization} pidió {module}</value></data>
+  <data name="Read.my_notices@1.Prompt" xml:space="preserve"><value>Tu campana. Informá faltantes. No marca leído.</value></data>
+  <data name="Read.my_notices@1.CatalogDescription" xml:space="preserve"><value>Consultá los avisos de tu acceso actual sin marcarlos como leídos. Si falta un área, el resumen lo indica.</value></data>
+  <data name="Read.my_notices@1.Area" xml:space="preserve"><value>Avisos</value></data>
 </root>

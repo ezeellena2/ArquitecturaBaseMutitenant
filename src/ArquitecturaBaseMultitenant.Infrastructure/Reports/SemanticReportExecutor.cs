@@ -28,7 +28,8 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
         var catalog = policy.CheckShape(query);
         if (catalog.IsFailure) return catalog.Error;
         var definition = catalog.Value;
-        var source = queries.SingleOrDefault(candidate => candidate.DatasetId == definition.Id)
+        var source = queries.SingleOrDefault(candidate => candidate.DatasetId == definition.Id
+            || candidate is IReportDatasetSource source && source.Datasets.Any(dataset => dataset.Id == definition.Id))
             ?? throw new InvalidOperationException($"The dataset {definition.Id} has no registered base query.");
         var resolved = await source.ResolveAsync(definition, query, cancellationToken);
         if (resolved.IsFailure) return resolved.Error;

@@ -139,6 +139,8 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         var (prepared, proposed) = await ExecuteWithFallbackAsync(chat, message, turn, agent.ProposeAsync, ct);
         if (proposed.IsSuccess) return await StoreAsync(message, prepared, proposed.Value, null, park, ct);
         if (IsRetryable(proposed)) return null;
+        if (proposed.Error.Code == ConversationAgentErrors.NoActionCode)
+            return await StoreAsync(message, prepared, null, null, park, ct);
         var reason = proposed.Error.Code == ConversationAgentErrors.MonthlyLimitReachedCode
             ? WhatsAppNeedsPersonReason.MonthlyLimit : WhatsAppNeedsPersonReason.AssistantFailed;
         return await StoreAsync(message, prepared, null, reason, park, ct);
@@ -225,6 +227,12 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         var chat = await chats.GetByIdForUpdateAsync(message.ChatId, token);
         if (chat is null || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) || !await policy.CanRunAsync(token))
             return (Result.Success(), chat);
+
+        if (proposal is null && reason is null)
+        {
+            chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);
+            return (Result.Success(), chat);
+        }
 
         var agentId = prepared is null ? message.AgentId : prepared.Turn.AgentId;
         if (agentId is { } selected && !await resolver.LockActiveAsync(selected, token))

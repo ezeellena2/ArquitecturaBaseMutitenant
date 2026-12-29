@@ -33,3 +33,11 @@ public sealed record FormApprovalGroupRow
     public required DateTime FirstRequestedAtUtc { get; init; }
     public required DateTime LastRequestedAtUtc { get; init; }
 }
+
+/// <summary>Conteos por formulario y primera tarea vigente del aprobador, sin datos del solicitante.</summary>
+public sealed record FormApprovalSummary(IReadOnlyList<PendingFormApprovalsResponse> Forms, int TotalForms,
+    bool HasNext, string? OldestNumber, DateTime? OldestRequestedAtUtc)
+{
+    // Una corrección puede conservar el mismo número. La identificación de la tarea queda dentro del turno.
+    internal Guid? OldestTaskId { get; init; }
+}

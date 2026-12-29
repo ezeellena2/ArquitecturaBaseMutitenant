@@ -1,6 +1,8 @@
 # N1 · Historial de avisos
 
-**Estado:** pendiente · [spec](spec.md) · [plan del área](../../plan.md)
+> Premisas · 🔴 0 · 🟡 0
+
+**Estado:** en curso · B1 y B2 integrados. Historial pendiente · [spec](spec.md) · [plan del área](../../plan.md)
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -8,7 +10,7 @@
 
 **Al terminar:** Lucía se entera de que le aprobaron la S-082, la encuentra un mes después y lo puede preguntar. También puede preguntar qué sigue esperando.
 
-Va en tres entregas chicas: **preguntar** (B1 y B2, sin tablas), **guardar** (B3 a B10) y **la pantalla** (F1 a F4). Las tres esperan [N0](../n00-cimientos/plan.md): sin él, quien vuelve encontraría lo de antes en su chat. Las dos últimas van a la par desde el contrato.
+Va en tres entregas chicas: **preguntar** (B1 y B2, sin tablas), **guardar** (B3 a B10) y **la pantalla** (F1 a F4). Con [N0](../n00-cimientos/plan.md) integrado, el historial y la pantalla esperan el turno posterior al corte y su contrato.
 
 ## Contrato
 
@@ -20,7 +22,7 @@ Contrastar la spec con `main`: N0, Carpetas y K1 integrados, y qué dejó la bas
 
 Primero el contrato: los modelos, las rutas nuevas y los campos que se suman, con su documento generado y los tipos del front. Fijar ahí el formato de `id` y los valores de `kind`: sin eso el front no puede arrancar. La ruta entra con su servicio y devuelve la lista vacía hasta B5: así no hay respuestas 501 que limpiar.
 
-Las dos rutas que guardan una novedad van ya acá a las exclusiones de MCP, con su motivo: en `McpWriteCoverage.tsv` y en la lista cerrada de `CapabilityCoverageTests`, como `FormEntryRoutes`. El archivo está en su tope de 105. Si E1b ya entró, van en `CapabilityCoverage/notifications.tsv`.
+K1 · E1b ya entró. Al incorporar cada escritura personal del historial, justificar su exclusión en `CapabilityCoverage/notifications.tsv` como la lectura de la campana. No registrar por anticipado rutas que aún no existen.
 
 | Caso | Tareas |
 |---|---|
@@ -69,3 +71,113 @@ E2E real y recorrido a 1440 y 390: aprobar desde otra sesión, ver la novedad ll
 ## Cambios al contrato
 
 Vacía.
+
+
+## 1. Qué es
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Qué resuelve y para quién](../../../../rules/documentacion.md) | Sí | T1 · B1–B2 y B10. Distinguir lo que espera a Lucía de lo que ella cargó. | `FormApprovalReadSource.cs` | AV-01F. La 82 pendiente indica desde cuándo espera. |  |
+| ★ [Qué queda afuera](../../../../rules/capas-y-flujo.md) | Sí | T2 · K1 y F2. Limitar el historial a Empresa y conservar la campana en los tres accesos. | `NotificationsPage.tsx` | Personal y Plataforma muestran solo la lista actual. |  |
+| ★ [Qué puede fallar](../../../../rules/result-y-errores.md) | Sí | T3 · B1. Aislar fallas de cada fuente por HTTP y chat. | `ReadSavepoint.cs` | AV-01E. Si falla la primera o una intermedia, siguen las demás y se informa la omisión sin revelar áreas vedadas. |  |
+
+## 2. Módulo
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Va en el núcleo o es un módulo](../../../../rules/modulos.md) | Sí | T4 · B1 y B4. Mantener la campana y el historial en el núcleo. | `INotificationSource.cs` | La compilación del núcleo prescinde de referencias a módulos. |  |
+| ★ [Se quita sin romper nada](../../../../rules/modulos.md) | Sí | T5 · B2 y B7. Registrar las decisiones desde Formularios por los puertos comunes. | `FormsModule.cs` | Apagar o quitar Formularios oculta sus consultas en Claude y Asistente. Siguen las demás fuentes. |  |
+| ★ [A quién necesita y quién lo necesita](../../../../rules/modulos.md) | Sí | T6 · K0. Verificar período N0 y capacidades de IA antes de ofrecer lecturas a otros canales. | `NoticeReadSource.cs` | AV-01B. Tras reingreso desaparecen los avisos y el chat anteriores. |  |
+| ☆ [Se prende por organización](../../../../rules/modulos-habilitados.md) | Sí | T7 · B5 y F2. Respetar la habilitación de Formularios en cada organización. | `FormApprovalsNotificationSource.cs` | Apagado, se explica la ausencia solo a quien tenía novedades. Al reactivarlo vuelven las vigentes. |  |
+| ☆ [Podría separarse como servicio](../../../../rules/capas-y-flujo.md) | No | La decisión y su novedad se confirman juntas en la transacción de origen. Separarlas rompería AV-01D. |  |  |  |
+
+## 3. Datos y seguridad
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [De quién es cada dato](../../../../rules/multitenancy.md) | Sí | T8 · B3–B5. Aislar cada fila por organización y período de la sesión con filtro y RLS. | `NotificationReadConfiguration.cs` | AV-01B. Un recurso ajeno devuelve 404 y nunca suma al total. |  |
+| ★ [Permisos](../../../../rules/permisos.md) | Sí | T9 · B2. Separar decidir, cargar y leer respuestas. Revalidar el acceso en cada consulta. | `FormApprovalReadSource.cs` | Sin el permiso correspondiente se oculta esa lectura. Un corrector anterior conserva las restricciones del servicio. |  |
+| ★ [Base y migración, con dos versiones a la vez](../../../../rules/persistencia-ef.md) | Sí | T10 · B4 y B9. Separar tabla, reparto y validación del período cuando correspondan, y columna del plazo. | `NotificationReadsMigrationTests.cs` | La versión anterior sigue leyendo la campana aunque sus decisiones carezcan de novedad. Revertir deja la tabla sin uso. |  |
+| ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../../rules/datos-personales.md) | Sí | T11 · B8. Borrar al salir o dar de baja. Excluir datos de organización de la exportación personal. | `FormsMembershipEndParticipant.cs` | PersonalDataPurgeTests cubre la baja. Al volver solo aparecen hechos del nuevo período. |  |
+| ★ [Auditoría](../../../../rules/auditoria.md) | No | La auditoría de organización expondría el historial privado de otra persona. La decisión sigue en Formularios. |  |  |  |
+
+## 4. Reglas del negocio
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Validaciones y errores](../../../../rules/validacion.md) | Sí | T12 · B5 y B9. Validar cursor y plazo. Distinguir suspensión de recurso inaccesible. | `OrganizationAuditReader.cs` | AV-01B y G. Suspensión da 403, ajeno da 404 y se rechaza el plazo inválido. |  |
+| ★ [Dos personas a la vez y no repetir](../../../../rules/concurrencia.md) | Sí | T13 · B4 y B7. Unificar por período, tipo y hecho dentro de la transacción. | `FormApprovalNoticeIssuer.cs` | AV-01D. Dos copias dejan una novedad. Un fallo antes de confirmar deja cero. |  |
+| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../../../rules/fechas-y-zonas.md) | Sí | T14 · B3 y F2. Persistir instantes UTC y mostrar fechas completas en la zona de quien consulta. | `DateText.tsx` | Al cambiar de zona se conserva el instante de vencimiento. Guardar no lo extiende. |  |
+| ☆ [Límites que se cambian en pantalla](../../../../rules/validacion.md) | Sí | T15 · B9 y F4. Configurar 30 a 365 días en Plataforma, inicialmente 90. | `PlatformSettingsPage.tsx` | AV-01G. Cambiar a 30 afecta solo altas nuevas. Dos ediciones simultáneas producen un conflicto. |  |
+
+## 5. Pantallas
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Sí | T16 · F1–F2. Seguir NT1-Avisos y M-NT1-Avisos, con estados de V3B. | `NotificationsPage.tsx` | Comparar a 1440 y 390. Solo se ofrecen operaciones disponibles en N1. |  |
+| ★ [Textos y traducciones](../../../../rules/textos-y-traducciones.md) | Sí | T17 · B1 y F1. Servir textos por área en español e inglés. | `NotificationTexts.cs` | Verificar paridad y mensajes parciales localizados sin perder los campos del cliente previo. |  |
+| ★ [Paginado, búsqueda y filtros](../../../../rules/paginado-y-busqueda.md) | Sí | T18 · B5. Paginar por fecha e identificador tras filtrar visibilidad y buscar por número o formulario. | `OrganizationAuditReader.cs` | AV-01A y B. Dos filas simultáneas aparecen una vez. 82 encuentra ambas series y S-82 solo la suya. |  |
+| ★ [Celular y accesibilidad](../../../../rules/tests.md) | Sí | T19 · F2. Mantener navegación por teclado y retorno de foco en lista y detalle. | `AuditPage.tsx` | A 390 se puede buscar, abrir y volver. Al perder acceso desaparece el contenido. |  |
+| ☆ [Marca](../../../../rules/integrarse-con-lo-comun.md) | Sí | T20 · F1–F2. Usar el marco y los tonos del sistema. | `NotificationList.tsx` | Comparar la galería de las cuatro marcas con los tableros aprobados. |  |
+| ☆ [Inicio](../../../../rules/integrarse-con-lo-comun.md) | No | En Empresa se entra por el menú y en los tres accesos por la campana. No se agrega una tarjeta a Inicio. |  |  |  |
+| ☆ [Ver cambios sin recargar](../../../../rules/concurrencia.md) | Sí | T21 · B8 y F1. Proteger el aviso en vivo por organización y período y releer al reconectar. | `AssistantLiveNoticeGuard.cs` | AV-01A y B. Las pestañas se igualan tras reconectar y Bosque nunca recibe lo de Delta. |  |
+
+## 6. Avisos
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Campana y «Para resolver»](../../../../rules/integrarse-con-lo-comun.md) | Sí | T22 · B6 y F1. Priorizar Atención dentro de los 50 y conservar Novedades en el historial. | `NotificationBell.tsx` | AV-01A. Se recupera la 51. Leer no resuelve la aprobación y una nueva vuelve a marcar al grupo. |  |
+| ☆ [Correo](../../../../rules/emails.md) | Después | N3 · Configurar preferencias y entregas por correo. |  |  |  |
+| ☆ [WhatsApp](../../../../rules/integrarse-con-lo-comun.md) | Después | N7 · Enviar avisos por WhatsApp de la organización. |  |  |  |
+| ☆ [Recordatorios y demoras](../../../../rules/trabajos-de-fondo.md) | Después | N2 · Programar recordatorios y detectar demoras. |  |  |  |
+
+## 7. IA
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Preguntar](../../../../rules/capas-y-flujo.md) | Sí | T23 · B1–B2 y B10. Distinguir campana, aprobaciones, envíos propios e historial. | `NoticeReadSource.cs` | AV-01F. Consultar mantiene el leído y «Qué podés pedirme» ofrece una lectura por clave. |  |
+| ★ [Pedir que lo haga](../../../../rules/capas-y-flujo.md) | No | Marcar leído y guardar son acciones de pantalla. Consultar nunca decide una solicitud ni cambia el aviso. |  |  |  |
+| ★ [Ícono en la pantalla](../../../../rules/capas-y-flujo.md) | Sí | T24 · B10 y F3. Declarar Avisos en los tres accesos y respetar la versión de contexto declarada. | `RoleScreenSource.cs` | Sin autorización queda solo la pantalla. Con permiso la respuesta identifica el formulario correcto. |  |
+| ★ [Ayuda](../../../../rules/documentacion.md) | Sí | T25 · B10. Registrar el artículo Avisos con pasos y palabras clave. | `HelpArticleReadSource.cs` | Preguntar cómo encontrar la 82 lleva a la guía apropiada al acceso. |  |
+| ★ [MCP](../../../../rules/api-http.md) | Sí | T26 · B2 y K1. Excluir lecturas personales y escrituras de estado. Conservar ambas versiones organizativas durante un despliegue. | `ReadCapabilityCatalogTests.cs` | AV-01F. Una credencial recibe el esquema y resultado pedidos. Las operaciones personales figuran como inexistentes. |  |
+| ☆ [Por WhatsApp](../../../../rules/permisos.md) | Sí | T27 · B1–B2 y B10 con E2. Consultar como empleado autenticado y autorizado. | `ModuleChannelQuestionsTests.cs` | AV-01F. Mismo alcance que en el Asistente. Sin permiso se ocultan los datos. |  |
+| ☆ [Reportes](../../../../rules/paginado-y-busqueda.md) | Sí | T28 · B2. Incorporar estado en form_submissions@2 con formrecords.read. | `FormSubmissionDatasetSource.cs` | El total por estado coincide con la planilla y se mantiene el contrato @1. |  |
+| ★ [Usarlo desde Claude u otra IA](../../../../rules/integrarse-con-lo-comun.md) | Sí | T26-vista · Empresa autorizada consulta respuestas sin vista de confirmación. Exclusiones personales y alcance en T26 | `ReadCapabilityCatalogTests.cs` | AV-01F. Misma lectura permitida, sin aprobar ni rechazar |  |
+
+**Alcance de T26.** B1/B2 integrados. Con Formularios y `formrecords.read`, MCP de Empresa ofrece vista genérica de consulta para contar por estado, buscar y consultar una respuesta (`form_submissions_v2`, `org_form_record_search_v2`, `org_form_record_v2`). `org_pending_v1` lista pendientes administrativos, sin aprobaciones personales. B10 incorpora ayuda visible. Consultar no aprueba ni rechaza. [Matriz](../../spec-parte-canales.md#matriz-por-operación) y [motivos](../../spec-parte-canales.md#lo-que-queda-afuera-y-por-qué).
+
+- **Identidad.** La clave de Empresa no representa al titular. Campana, mis aprobaciones (`formapprovals.decide` y rol destinatario) y envíos propios (`formrecords.create`) esperan conexión personal P5 con membresía vigente. Historial requiere además B5/B10 y período N0. Guardar o quitar espera N2, `notices.save`, conexión de escritura y confirmación. Nunca crear o borrar avisos a mano, marcar leído por chat ni decidir desde Avisos. El leído nace al abrir y la aprobación pertenece a Formularios. N1 no agrega historial personal ni de Plataforma.
+- **Plazo.** B9/F4 y tanda B, vista genérica del operador. Primero Asistente, luego P5 personal. `platform.settings.read` para consultar, `platform.settings.manage` para cambiar con versión, motivo, confirmación y segundo factor reciente.
+- **AV-01B/F/G.** Al retirar Formularios, denegar también llamadas directas y turnos pendientes, retirar ayuda y conservar la campana y las demás fuentes. Avisar del retiro solo a quien tenía novedades. Al quitar Asistente o Integraciones se pierde solo ese canal. Cotejar permiso, resultado y registro en web, Asistente y Claude.
+
+## 8. Por detrás
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ☆ [RabbitMQ](../../../../rules/rabbitmq.md) | Después | N2 · Programar entregas diferidas con outbox. En N1 la novedad queda en la transacción y el aviso en vivo sale después de confirmar. |  |  |  |
+| ☆ [Hangfire](../../../../rules/trabajos-de-fondo.md) | Sí | T29 · B8. Ampliar la limpieza existente por lotes y descubrir organizaciones con vencidas. | `NotificationReadCleanupJob.cs` | Se borran solo vencidas incluso con la organización suspendida. |  |
+| ☆ [Caché en Redis](../../../../rules/cache.md) | No | Las lecturas comprueban visibilidad vigente. Redis distribuye avisos en vivo sin guardar el historial como caché. |  |  |  |
+| ☆ [Cuotas](../../../../rules/cuotas.md) | Sí | T30 · K1. Conservar las cuotas generales de avisos. | `NotificationsController.cs` | Al agotar el cupo se informa el límite sin presentar una lista vacía. |  |
+| ☆ [Archivos](../../../../rules/archivos.md) | No | La novedad solo conserva referencias y etiquetas. Para consultar la solicitud se vuelve a validar el acceso en origen. |  |  |  |
+| ☆ [Formularios](../../../../rules/integrarse-con-lo-comun.md) | Sí | T31 · B7. Notificar a quien cargó la solicitud al decidir, sin motivo, autor ni respuestas. | `FormApprovalNoticeIssuer.cs` | AV-01D. Se excluyen decisiones propias, clientes y miembros salidos. Una decisión nueva tras volver sí aparece. |  |
+| ★ [Paneles de Plataforma, si hay trabajos](../../../../rules/trabajos-de-fondo.md) | Sí | T32 · B8. Conservar la identificación del trabajo notifications.read-cleanup en Plataforma. | `NotificationReadCleanupJob.cs` | La ejecución y sus fallos quedan en el trabajo existente sin listar avisos privados. |  |
+| ★ [Registros](../../../../rules/logs.md) | Sí | T33 · B1 y B8. Registrar operación y fallos sin textos, enlaces ni datos personales. | `OperationLog.cs` | Forzar una fuente caída permite diagnosticarla sin exponer la solicitud. |  |
+| ★ [Volumen y varias copias](../../../../rules/rendimiento.md) | Sí | T34 · B5 y B8. Usar índices, consulta por página y limpieza coordinada entre copias. | `OrganizationAuditReader.cs` | Con diez y mil filas se mantiene la cantidad de consultas. La limpieza evita trabajo duplicado. |  |
+
+## 9. Código
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Capas](../../../../rules/capas-y-flujo.md) | Sí | T35 · B1 y B5. Delegar desde controlador a servicio y desde el puerto al lector de infraestructura. | `NotificationService.cs` | Las pruebas de arquitectura impiden que Application dependa de persistencia concreta. |  |
+| ★ [SOLID y responsabilidades](../../../../rules/capas-y-flujo.md) | Sí | T36 · B1. Separar la composición de la lista de la lectura de cada origen. | `NotificationListBuilder.cs` | NotificationServiceTests conserva las fuentes sanas al fallar una. |  |
+| ★ [Patrones y piezas que ya existen](../../../../rules/duplicacion.md) | Sí | T37 · B2. Reutilizar la cola de aprobación y sus filtros de correctores. | `IFormApprovalQueueService.cs` | FormApprovalReadTests devuelve exactamente lo que puede decidir cada persona. |  |
+| ★ [Inyección de dependencias](../../../../rules/capas-y-flujo.md) | Sí | T38 · B1–B2. Registrar puertos en su capa y capacidades en su módulo. | `DependencyInjection.cs` | El catálogo se resuelve sin pares repetidos de clave y versión de lectura. |  |
+| ☆ [Librería antes que código propio](../../../../rules/duplicacion.md) | No | El proveedor actual admite puntos de retorno y el proyecto ya ofrece CursorCodec para paginar. |  |  |  |
+
+## 10. Cierre
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Pruebas que pueden fallar](../../../../rules/tests.md) | Sí | T39 · B1–B2. Cubrir fuentes parciales, denegación, contexto y espacio del catálogo en ambos idiomas. | `AssistantTurnRoomTests.cs` | Los escenarios máximos respetan el tope. Una denegación nunca habilita otra versión. |  |
+| ★ [Manual y documentación](../../../../rules/documentacion.md) | Sí | T40 · B1–B2 y F1–F4. Actualizar avisos, aprobaciones, configuración, fichas y ayuda según cada entrega. | `avisos.mdx` | Recorrer «Para probar» con y sin permisos. Manual y pantallas coinciden. |  |
+| ★ [Qué se le muestra a Ezequiel](../../../../rules/tests.md) | Sí | T41 · F2 y B10. Mostrar la aprobación de la 82 desde otra sesión y la recuperación de la 51. | `NotificationsPage.test.tsx` | Lucía recibe, guarda y consulta. Tras salir y volver no encuentra la novedad ni su conversación anterior. |  |

@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -111,6 +113,12 @@ internal sealed partial class AssistantTurnWriter
         var prompt = new List<Microsoft.Extensions.AI.ChatMessage>();
         var system = Resources.AssistantTexts.ResourceManager.GetString("Runtime.SystemPrompt", System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
             ?? throw new InvalidOperationException("The assistant system resource is missing.");
+        if (!handoff)
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(work.Culture);
+            system += "\n" + DisplayFormatter.FormatResource(Resources.AssistantTexts.GetIn("Runtime.ReadLimits", culture),
+                culture, CapabilityLimits.MaxInteger, CapabilityLimits.MaxTextLength);
+        }
         if (handoff)
         {
             var qualified = Resources.AssistantTexts.ResourceManager.GetString("Runtime.HomeQualifiedAuthoring",

@@ -104,7 +104,7 @@ public sealed class AssistantWorkerActorTests
         var conversation = await session.ConversationAsync();
         session.Provider.Release();
         using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, session.QuestionFor(toolKey)), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(request, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         Assert.Equal("start", (await stream.NextAsync(Ct)).Event);
@@ -205,7 +205,7 @@ public sealed class AssistantWorkerActorTests
         var conversation = await session.ConversationAsync();
         session.Provider.Release();
         using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Qué pendientes hay?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(request, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         Assert.Equal("start", (await stream.NextAsync(Ct)).Event);
@@ -245,7 +245,7 @@ public sealed class AssistantWorkerActorTests
         var conversation = await session.ConversationAsync();
         session.Provider.Release();
         using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Cómo uso la aplicación?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(request, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         Assert.Equal("start", (await stream.NextAsync(Ct)).Event);
@@ -282,7 +282,7 @@ public sealed class AssistantWorkerActorTests
         var conversation = await session.ConversationAsync();
         session.Provider.Release();
         using var request = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Cómo uso la aplicación?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(request, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         Assert.Equal("start", (await stream.NextAsync(Ct)).Event);

@@ -16,6 +16,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 internal sealed class PersonalLoginMethodNotificationSource(ILoginMethodReader methods,
     LoginMethodAvailabilityPolicy availability) : INotificationSource
 {
+    public string Area => "personalLoginMethod";
+
     public const string Kind = "personalLoginMethod";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context,
@@ -23,6 +25,7 @@ internal sealed class PersonalLoginMethodNotificationSource(ILoginMethodReader m
     {
         ArgumentNullException.ThrowIfNull(context);
         if (context.Access == Access.Platform) return [];
+        context.ConfirmAccess();
         var rows = await methods.ListByUserIdAsync(context.UserId, cancellationToken);
         if (await availability.HasPersonalBackupAsync(context.UserId, rows, cancellationToken)) return [];
         var latest = rows.Where(row => row.VerifiedAtUtc is not null)

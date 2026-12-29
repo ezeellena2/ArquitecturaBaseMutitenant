@@ -87,6 +87,59 @@ public sealed class AssistantCapabilitiesEndpointTests(ApiFactory factory)
             AssertDisabled(Item(english, "action", "modules.request"), "mcp"));
     }
 
+    [Theory]
+    [InlineData("es")]
+    [InlineData("en")]
+    public async Task Notices_and_forms_are_listed_once_per_operation_and_keep_their_channel_permissions(string language)
+    {
+        using var owner = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, owner, Ct);
+        var tenant = await OrganizationJourney.StageAsync(factory, account, "Preguntar por avisos", Ct);
+        await AccountJourney.AuthorizeAsync(owner, "business", Ct, tenant);
+        await AssistantTestData.EnableAsync(factory, tenant);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(owner, "/api/organization/assistant/notice");
+        owner.DefaultRequestHeaders.AcceptLanguage.Clear();
+        owner.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+
+        var mine = await ReadAsync(owner, Business, "business");
+        AssertDisabled(Item(mine, "read", "my_notices"), "mcp");
+        Assert.DoesNotContain(mine, item => Key(item) is "my_submissions" or "my_approvals");
+        var all = await ReadAsync(owner, Business + "?all=true", "business");
+        Assert.Distinct(all.Select(item => (Kind(item), Key(item), item.GetProperty("version").GetInt32())));
+        Assert.Distinct(all.Where(item => Kind(item) is "read" or "report").Select(item => (Kind(item), Key(item))));
+        foreach (var key in new[] { "my_notices", "my_approvals", "my_submissions" })
+            AssertDisabled(Item(all, "read", key), "mcp");
+        foreach (var key in new[] { "org_form_record_search", "org_form_record", "form_submissions" })
+        {
+            var entry = Assert.Single(all, item => Key(item) == key);
+            Assert.Equal(2, entry.GetProperty("version").GetInt32());
+            Assert.Equal(key == "form_submissions" ? "report" : "read", Kind(entry));
+            AssertDisabled(entry, "assistant");
+        }
+    }
+
+    [Fact]
+    public async Task Enabled_forms_publish_the_latest_reads_without_losing_personal_restrictions()
+    {
+        var (client, tenant, _) = await Forms.FormsTestData.BusinessAsync(factory, "Consultas de la planilla");
+        using var owner = client;
+        await AssistantTestData.EnableAsync(factory, tenant);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(owner, "/api/organization/assistant/notice");
+        var mine = await ReadAsync(owner, Business, "business");
+        foreach (var key in new[] { "org_form_record_search", "org_form_record", "form_submissions" })
+        {
+            var entry = Assert.Single(mine, item => Key(item) == key);
+            Assert.Equal(2, entry.GetProperty("version").GetInt32());
+            Assert.True(Channel(entry, "assistant").GetProperty("on").GetBoolean());
+        }
+        foreach (var key in new[] { "my_notices", "my_submissions", "my_approvals" })
+        {
+            var entry = Item(mine, "read", key);
+            Assert.True(Channel(entry, "assistant").GetProperty("on").GetBoolean());
+            AssertDisabled(entry, "mcp");
+        }
+    }
+
     [Fact]
     public async Task A_member_needs_use_to_discover_and_configure_to_request_the_whole_organization()
     {

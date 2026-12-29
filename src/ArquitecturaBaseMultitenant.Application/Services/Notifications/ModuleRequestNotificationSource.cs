@@ -17,12 +17,15 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 internal sealed class ModuleRequestNotificationSource(IPlatformModuleRequestReader requests, IFeatureCatalog catalog,
     ModuleTexts texts) : INotificationSource
 {
+    public string Area => "moduleRequested";
+
     public const string Kind = "moduleRequested";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (context.Access != Access.Platform || !context.Can(PlatformPermissions.Modules.Manage)) return [];
+        context.ConfirmAccess();
         var keys = catalog.All.Where(module => module.Supports(TenantKind.Business)).Select(module => module.Key).ToArray();
         if (keys.Length == 0) return [];
         var page = await requests.ListAsync(new ListModuleRequestsRequest

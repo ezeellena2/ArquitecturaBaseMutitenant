@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
@@ -32,14 +33,20 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
         source.Texts.GetString($"Read.{Key}@{capability.Version}.Prompt", culture)
         ?? CapabilityTexts.ReadDescription(source, capability, culture);
     public string Subject(CultureInfo culture) => CapabilityTexts.ReadSubject(source, capability, culture);
+    internal string? Keywords(CultureInfo culture) =>
+        source.Texts.GetString($"Read.{Key}@{capability.Version}.Keywords", culture);
+    internal string Example(CultureInfo culture) => CapabilityTexts.ReadExample(source, capability, culture);
     public JsonElement Schema(CultureInfo culture) => CapabilitySchema.ForRead(capability, source.Texts, culture, compact: true);
 
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => invoker.IsAvailableAsync(capability, cancellationToken);
 
-    public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken) =>
+    public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken,
+        AssistantToolOffer? offer = null) =>
         Translate(await invoker.InvokeAsync<AssistantToolData>(capability, arguments, async (parsed, ct) =>
         {
-            var data = await source.ExecuteAsync(capability, parsed, ct);
+            var data = source is IAssistantTurnReadSource restricted && offer is not null
+                ? await restricted.ExecuteInTurnAsync(capability, parsed, offer, ct)
+                : await source.ExecuteAsync(capability, parsed, ct);
             if (data.IsFailure) return data.Error;
             var projection = data.Value.AssistantProjection;
             var tool = data.Value as AssistantToolData ?? (projection is null ? null : AssistantToolDataBuilder.Project(projection));

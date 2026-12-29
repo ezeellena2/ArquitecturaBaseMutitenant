@@ -8,7 +8,7 @@ La regla que aplica cada área está en [¿Botón o pantalla?](spec-parte-declar
 
 ## Las acciones de hoy
 
-Son 26 en `main` ([contrato](../../../../contracts/assistant-actions.json)). El número es el motivo de la regla.
+El [contrato](../../../../contracts/assistant-actions.json) del 28/12 incluye 34 acciones y 35 definiciones porque `forms.settings.edit` conserva dos versiones. La tabla recoge la clasificación inicial de E3. Al revisar H1, incluir también Carpetas, `modules.request` y `modules.withdraw` y aplicar la regla a cada versión. La vista común se incorpora a las 24 acciones que ya admiten escritura MCP. Se habilitan cinco con clave, trece ediciones con versión y otras seis, de una en una con las pruebas de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). Hasta entonces, o si el cliente no ofrece vistas, conservar la herramienta vigente. El panel mantiene sus reglas de confirmación.
 
 | Acción | Se confirma con | Motivo o condición |
 |---|---|---|
@@ -38,7 +38,7 @@ Son 26 en `main` ([contrato](../../../../contracts/assistant-actions.json)). El 
 | `whatsappattention.edit@1` · Cambiar la atención de las bandejas | pantalla | lo mismo, para toda la organización (4) |
 | `unansweredtopics.dismiss@1` · Descartar una pregunta sin respuesta | pantalla | descarta (1) |
 
-Quedan **ocho con botón y 18 con pantalla.** Carpetas sumó siete, y son 33: crear, renombrar, mover y las tres de asignar van con botón, porque una carpeta ordena y no da permisos. Borrar una carpeta va con pantalla.
+En Carpetas, crear, renombrar, mover y las tres acciones de asignar van con botón, porque una carpeta ordena y no da permisos. Borrar una carpeta va con pantalla.
 
 **Se suman dos que hacen falta todos los días en Usuarios** y hoy no existen: `users.invitation.resend@1`, reenviar una invitación, con botón y con el aviso de que sale otro correo; y `users.status.edit@1`, dar de baja o reactivar, con pantalla. Las palabras son las de la app: «Quitar de la organización» no es «Dar de baja», que se puede revertir.
 

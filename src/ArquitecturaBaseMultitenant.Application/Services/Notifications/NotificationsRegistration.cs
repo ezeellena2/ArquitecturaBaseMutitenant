@@ -11,6 +11,8 @@ internal static class NotificationsRegistration
     internal static IServiceCollection AddNotifications(this IServiceCollection services)
     {
         services.AddScoped<IAssistantScreenSource, NotificationScreenSource>();
+        services.AddScoped<NotificationListBuilder>();
+        services.AddScoped<IReadCapabilitySource, NoticeReadSource>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ILiveNoticeService, LiveNoticeService>();
         services.AddScoped<INotificationSource, PersonalLoginMethodNotificationSource>();

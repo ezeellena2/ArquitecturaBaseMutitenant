@@ -12,10 +12,20 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
 public sealed class FormRecordReadSourceTests
 {
+    [Fact]
+    public void Search_and_detail_keep_version_one_and_also_publish_state_in_version_two()
+    {
+        var source = new FormRecordReadSource(null!, null!);
+        foreach (var key in new[] { FormRecordReadSource.Get, FormRecordReadSource.Search })
+            Assert.Equal([1, 2], source.Capabilities.Where(item => item.Key == key).Select(item => item.Version).Order());
+    }
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Attachments_are_counted_and_omitted_answers_mark_the_projection_as_partial(bool search)
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public async Task Attachments_are_counted_and_omitted_answers_mark_the_projection_as_partial(bool search, int version)
     {
         var fileId = Guid.NewGuid();
         var userId = Guid.NewGuid();
@@ -33,7 +43,7 @@ public sealed class FormRecordReadSourceTests
                 [numberField] = new FormRecordNumberValueResponse("12.5"),
             }, null, null, null);
         var source = new FormRecordReadSource(null!, new Records(row));
-        var call = source.Capabilities.Single(item => item.Key == (search ? FormRecordReadSource.Search : FormRecordReadSource.Get));
+        var call = source.Capabilities.Single(item => item.Version == version && item.Key == (search ? FormRecordReadSource.Search : FormRecordReadSource.Get));
         var arguments = new CapabilityArguments(JsonSerializer.SerializeToElement(new { formId = Guid.NewGuid(), recordId = row.Id, page = 1, pageSize = 10 }));
         var result = await source.ExecuteAsync(call, arguments, TestContext.Current.CancellationToken);
 

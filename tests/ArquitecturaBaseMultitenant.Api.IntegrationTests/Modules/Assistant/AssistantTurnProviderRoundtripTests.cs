@@ -35,7 +35,7 @@ public sealed class AssistantTurnProviderRoundtripTests
         session.Provider.Release();
         var conversation = await session.ConversationAsync();
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Cómo entro a mi cuenta?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(send, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         var terminal = await stream.TerminalAsync(Ct);
@@ -67,7 +67,7 @@ public sealed class AssistantTurnProviderRoundtripTests
         session.Provider.Release();
         var conversation = await session.ConversationAsync();
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Cómo entro a mi cuenta?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(send, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         var toolStates = new List<string>();
@@ -106,7 +106,7 @@ public sealed class AssistantTurnProviderRoundtripTests
         session.Provider.Release();
         var conversation = await session.ConversationAsync();
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Qué miembros tiene la empresa?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(send, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         var terminal = await stream.TerminalAsync(Ct);
@@ -193,7 +193,7 @@ public sealed class AssistantTurnProviderRoundtripTests
         var conversation = await session.ConversationAsync();
         session.Provider.Logs.Clear();
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Cómo entro a mi cuenta?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(send, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         var toolStates = new List<string>();

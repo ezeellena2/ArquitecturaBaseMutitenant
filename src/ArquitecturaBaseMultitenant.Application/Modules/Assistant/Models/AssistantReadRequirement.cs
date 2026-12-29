@@ -15,6 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 public sealed record AssistantReadRequirement(IReadOnlyList<string> Permissions, IReadOnlyList<string> AnyOfPermissions, string? Module,
     IReadOnlySet<Guid>? CompanyIds)
 {
+    internal CapabilityReadCheck? Recheck { get; init; }
     internal IReadOnlyList<PendingItem> PendingItems { get; init; } = [];
     internal IReadOnlyList<string> AlsoRequires { get; init; } = [];
     internal IReadOnlyList<string> Modules => Module is null ? AlsoRequires : [Module, .. AlsoRequires];
@@ -26,8 +27,10 @@ public sealed record AssistantReadRequirement(IReadOnlyList<string> Permissions,
         var anyOf = capability.AnyOfPermissions ?? [];
         var pending = projection?.PendingItems ?? [];
         return capability.Permissions.Count == 0 && anyOf.Count == 0 && capability.Modules.Count == 0 && pending.Count == 0
+            && projection?.Recheck is null
             ? null : new(capability.Permissions, anyOf, capability.Module, companyIds)
             {
+                Recheck = projection?.Recheck,
                 PendingItems = pending,
                 AlsoRequires = capability.AlsoRequires,
             };

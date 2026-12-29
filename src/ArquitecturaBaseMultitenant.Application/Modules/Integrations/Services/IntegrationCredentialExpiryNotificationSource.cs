@@ -8,11 +8,17 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Resources;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
+/// <summary>Advierte en la campana sobre las credenciales de integración próximas a vencer.</summary>
 internal sealed class IntegrationCredentialExpiryNotificationSource(IFeatureService features,
     IIntegrationCredentialExpiryRepository expiries, TimeProvider timeProvider) : INotificationSource
 {
+    public string Area => "integrationCredentialExpiring";
+    public System.Resources.ResourceManager Texts => IntegrationsTexts.ResourceManager;
+
     public const string Kind = "integrationCredentialExpiring";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken cancellationToken)
@@ -20,6 +26,7 @@ internal sealed class IntegrationCredentialExpiryNotificationSource(IFeatureServ
         ArgumentNullException.ThrowIfNull(context);
         if (context.Access != Access.Business || !context.Can(Permissions.Integrations.Manage)
             || !await features.IsEnabledAsync(IntegrationsFeature.Key, cancellationToken)) return [];
+        context.ConfirmAccess();
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var rows = await expiries.ListWindowAsync(nowUtc, nowUtc.AddDays(IntegrationCredential.ExpiryNoticeDays),
             NotificationListResponse.Limit, cancellationToken);

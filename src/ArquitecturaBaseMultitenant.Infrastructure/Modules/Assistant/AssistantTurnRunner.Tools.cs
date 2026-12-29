@@ -31,7 +31,7 @@ internal sealed partial class AssistantTurnRunner
     /// la respuesta de las que faltan.
     /// </summary>
     private static async Task<ChatMessage?> RunToolsAsync(TurnRun run, IReadOnlyList<ChatMessage> messages, IReadOnlyList<FunctionCallContent> calls,
-        int readAt, TurnOutcome outcome, CancellationToken ct)
+        int readAt, TurnOutcome outcome, HashSet<string> discovered, CancellationToken ct)
     {
         var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
         var isLastCall = readAt == AssistantTechnicalLimits.MaxCallsPerTurn;
@@ -47,7 +47,7 @@ internal sealed partial class AssistantTurnRunner
             var running = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Running, ct);
             if (running.IsFailure) { outcome.Fail(running.Error.Code); return null; }
             var arguments = JsonSerializer.SerializeToElement(function.Arguments ?? new Dictionary<string, object?>());
-            var result = await service.ExecuteToolAsync(turn.TurnId, lease, function.Name, arguments, turn.DocumentAuthoringExample, Admit, ct);
+            var result = await service.ExecuteToolAsync(turn, function.Name, arguments, Admit, ct);
             if (result.IsFailure)
             {
                 outcome.Fail(result.Error.Code);
@@ -67,6 +67,7 @@ internal sealed partial class AssistantTurnRunner
                 return null;
             }
             results[index].Result = result.Value.Data;
+            discovered.UnionWith(result.Value.DiscoveredTools);
 
             // Lo que pesa menos que el aviso va siempre, porque cambiarlo no hace lugar: un rechazo, o una propuesta que ya quedó preparada.
             AssistantToolExecution Admit(AssistantToolExecution execution)
@@ -79,6 +80,31 @@ internal sealed partial class AssistantTurnRunner
         }
 
         return answer;
+    }
+
+    /// <summary>Reemplaza únicamente las precargas propias, incluso cuando la herramienta ya estaba ofrecida.</summary>
+    private static void ReplacePreloads(AssistantTurnExecution previous, AssistantTurnExecution current, List<ChatMessage> messages)
+    {
+        foreach (var (name, pair) in previous.ToolContext)
+        {
+            var index = messages.IndexOf(pair[0]);
+            if (index < 0) continue;
+            messages.RemoveRange(index, pair.Length);
+            if (current.ToolContext.TryGetValue(name, out var live)) messages.InsertRange(index, live);
+        }
+    }
+
+    /// <summary>Una búsqueda admitida solo amplía el siguiente paso y dentro de lo autorizado al iniciar el turno.</summary>
+    private static AssistantTurnExecution Expand(AssistantTurnExecution turn, List<ChatMessage> messages, HashSet<string> discovered)
+    {
+        var found = turn.DeferredTools.Where(tool => discovered.Contains(tool.Name)).ToArray();
+        if (found.Length == 0) return turn;
+        var extra = found.Where(tool => turn.ToolContext.ContainsKey(tool.Name))
+            .SelectMany(tool => turn.ToolContext[tool.Name]).ToArray();
+        AITool[] next = [.. turn.Tools, .. found];
+        if (!AssistantTurnContextGuard.Fits([.. messages, .. extra], next, turn.Binding)) return turn;
+        messages.AddRange(extra);
+        return turn with { Tools = next, DeferredTools = turn.DeferredTools.Except(found).ToArray() };
     }
 
     /// <summary>El aviso en el idioma de quien pregunta. Si la IA lo lee en su última llamada, ya no puede volver a pedir.</summary>

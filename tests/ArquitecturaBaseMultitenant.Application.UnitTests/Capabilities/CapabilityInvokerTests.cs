@@ -296,6 +296,27 @@ public sealed class CapabilityInvokerTests
         Assert.Equal(1, calls);
     }
 
+    [Fact]
+    public async Task Unversioned_reads_select_once_before_authorization_and_do_not_fall_back()
+    {
+        var caller = new FakeCaller(Access.Business, CapabilityChannel.Assistant);
+        var invoker = new CapabilityInvoker(caller, new FakeReadOnlyScope());
+        var first = new ReadCapability("org_demo", 1, Access.Business, [], null, [])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Screen = "business.forms",
+            Routes = [],
+        };
+        var second = first with { Version = 2, Permissions = ["denied"] };
+        var selected = invoker.LatestForChannel(new[] { first, second }, item => item);
+        Assert.Equal(second, Assert.Single(selected));
+        Assert.Empty(await invoker.ListAvailableAsync(selected, item => item, Ct));
+        Assert.True(await invoker.IsAvailableAsync(first, Ct));
+        var excluded = second with { Exposure = second.Exposure.Without(CapabilityChannel.Assistant, "Prueba de canal") };
+        Assert.Equal(first, Assert.Single(invoker.LatestForChannel(new[] { excluded, first }, item => item)));
+        Assert.Throws<ArgumentException>(() => invoker.LatestForChannel(new[] { first, first }, item => item));
+    }
+
     private sealed class FakeCaller(Access access, CapabilityChannel channel) : ICapabilityCaller
     {
         public string? Disabled { get; set; }
@@ -308,6 +329,7 @@ public sealed class CapabilityInvokerTests
         public Task<bool> CanInvokeAsync(Access? requestedAccess, IReadOnlyList<string> permissions, string? module,
             Guid? companyId, CancellationToken cancellationToken)
         {
+            if (permissions.Contains("denied", StringComparer.Ordinal)) return Task.FromResult(false);
             if (requestedAccess is not null && requestedAccess != access) return Task.FromResult(false);
             if (module is not null && module == Disabled) return Task.FromResult(false);
             if (companyId is { } cid && PermittedCompanies is not null)

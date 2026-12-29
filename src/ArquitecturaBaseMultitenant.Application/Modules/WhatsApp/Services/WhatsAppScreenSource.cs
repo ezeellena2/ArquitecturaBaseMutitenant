@@ -87,6 +87,7 @@ internal sealed class WhatsAppScreenSource : IAssistantScreenSource
             Permissions = [Permissions.WhatsApp.Manage],
             Module = ModuleKey,
             AlsoRequires = ["assistant"],
+            Record = new("whatsappAssistant", WhatsAppReadSource.Assistants, 1, "assistantId"),
             HelpTopics = ["whatsapp.assistant"],
         },
         new("business.whatsapp.unanswered", Access.Business, "/org/whatsapp/preguntas")

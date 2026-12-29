@@ -51,7 +51,8 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// <summary>La lista precargada del turno; null si quien pregunta no puede usar ningún dataset.</summary>
     internal async Task<AssistantReportToolData?> ListAsync(CultureInfo culture, CancellationToken ct)
     {
-        var available = await invoker.ListAvailableAsync(policy.All, definition => definition.ToCapability(), ct);
+        var current = invoker.LatestForChannel(policy.All, definition => definition.ToCapability());
+        var available = await invoker.ListAvailableAsync(current, definition => definition.ToCapability(), ct);
         var datasets = available.Select(definition => Describe(definition, culture)).ToList();
         return datasets.Count == 0 ? null : new AssistantReportToolData { Datasets = datasets };
     }
@@ -61,11 +62,12 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// pedido mal armado, un dataset que no existe o no está disponible y una consulta que su dataset no admite vuelven como rechazo;
     /// pasar el tiempo de la consulta corta el turno.
     /// </summary>
-    internal async Task<Result<AssistantReportToolData>> RunToolAsync(JsonElement arguments, bool reported, CultureInfo culture, CancellationToken ct)
+    internal async Task<Result<AssistantReportToolData>> RunToolAsync(JsonElement arguments, bool reported, CultureInfo culture, CancellationToken ct,
+        IReadOnlySet<string>? offered = null)
     {
         if (reported) return AssistantReportToolData.Reject(AssistantErrors.ReportOnePerTurnCode);
         if (Read(arguments) is not { } query) return Invalid("query");
-        if (policy.Find(query.Dataset, query.Version) is not { } definition)
+        if (policy.Find(query.Dataset, query.Version) is not { } definition || offered?.Contains(definition.Id) == false)
             return AssistantReportToolData.Reject(ReportQueryErrors.UnknownDatasetCode);
         // Al modelo, sin nombres: los uuid quedan como ids. Las empresas que sumó quedan para volver a mirarlas mientras contesta.
         IReadOnlySet<Guid>? summed = null;
@@ -146,7 +148,8 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
         [.. definition.Dimensions.Select(dimension => new AssistantReportToolDimension(dimension.Key, ReportTexts.Column(definition, dimension.Key, culture),
             dimension.Type, dimension.FilterOperators, dimension.Groupable, dimension.Sortable))],
         [.. definition.Metrics.Select(metric => new AssistantReportToolMetric(metric.Key, ReportTexts.Column(definition, metric.Key, culture), metric.Kind))],
-        ReportTexts.DynamicFields(definition, culture));
+        ReportTexts.DynamicFields(definition, culture))
+    { Screen = definition.Screen?.ForAccess(definition.Access) };
 
     private static JsonElement BuildSchema()
     {

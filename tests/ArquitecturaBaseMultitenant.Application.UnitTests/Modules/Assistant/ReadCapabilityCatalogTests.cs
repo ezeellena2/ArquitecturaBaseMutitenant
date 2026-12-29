@@ -36,24 +36,26 @@ public sealed class ReadCapabilityCatalogTests
     {
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
-        Assert.Equal(capabilities.Length, capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(33, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(capabilities.Length, capabilities.Select(capability => (capability.Key, capability.Version)).Distinct().Count());
+        Assert.Equal(37, capabilities.Count(capability => capability.Access == Access.Business));
         Assert.Equal(15, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Single(capabilities, capability => capability.Key == "assistant_catalog" && capability.Access is null);
         Assert.Equal(
-            ["assistant_catalog", "help_article", "my_account", "my_interactions", "my_organizations", "org_assistant_usage", "org_audit", "org_companies", "org_company", "org_company_members",
+            ["assistant_catalog", "help_article", "my_account", "my_approvals", "my_interactions", "my_notices", "my_organizations", "my_submissions", "org_assistant_usage", "org_audit", "org_companies", "org_company", "org_company_members",
              "org_find_person", "org_form", "org_form_catalog", "org_form_catalogs", "org_form_documents", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
              "org_form_missing_topics", "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_form_settings", "org_forms", "org_invitations",
              "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "org_whatsapp_assistants", "org_whatsapp_attention",
              "org_whatsapp_settings", "org_whatsapp_teams", "org_whatsapp_unanswered_topics", "platform_account", "platform_accounts", "platform_assistant_usage",
              "platform_find_organization", "platform_job", "platform_jobs", "platform_module_requests", "platform_modules", "platform_organization", "platform_organization_modules", "platform_organizations", "platform_queues",
              "platform_recoveries", "platform_security", "platform_stuck_work"],
-            capabilities.Select(capability => capability.Key).Order(StringComparer.Ordinal));
+            capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.All(capabilities, capability =>
         {
-            Assert.Equal(1, capability.Version);
+            if (capability.Key is "org_form_record" or "org_form_record_search")
+                Assert.Contains(capability.Version, new[] { 1, 2 });
+            else Assert.Equal(1, capability.Version);
             Assert.Equal(capability.Parameters.Count, capability.Parameters.Select(parameter => parameter.Name).Distinct(StringComparer.Ordinal).Count());
             Assert.All(capability.Parameters, AssertParameter);
             var schema = CapabilitySchema.Of(capability.Parameters);
@@ -128,11 +130,49 @@ public sealed class ReadCapabilityCatalogTests
             var schema = CapabilitySchema.ForRead(read, source.Texts, CultureInfo.InvariantCulture, compact);
             Assert.Equal(["page", "pageSize"], schema.GetProperty("required").EnumerateArray().Select(item => item.GetString()));
             var page = schema.GetProperty("properties").GetProperty("page");
-            if (compact) Assert.Equal($"1..{CapabilityLimits.MaxInteger}", page.GetProperty("description").GetString());
-            else Assert.Equal(CapabilityLimits.MaxInteger, page.GetProperty("maximum").GetInt32());
+            Assert.Equal("integer", page.GetProperty("type").GetString());
+            if (compact) Assert.False(page.TryGetProperty("description", out _));
+            else
+            {
+                Assert.Equal(1, page.GetProperty("minimum").GetInt32());
+                Assert.Equal(CapabilityLimits.MaxInteger, page.GetProperty("maximum").GetInt32());
+            }
         }
         var invalid = System.Text.Json.JsonSerializer.SerializeToElement(new { companyId = Guid.NewGuid(), page = 0, pageSize = 10 });
         Assert.False(CapabilityArguments.IsValid(invalid, read.Parameters));
+        var excessive = System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            companyId = Guid.NewGuid(),
+            page = CapabilityLimits.MaxInteger + 1,
+            pageSize = CapabilityLimits.SmallPageRows,
+        });
+        Assert.False(CapabilityArguments.IsValid(excessive, read.Parameters));
+    }
+
+    [Fact]
+    public void Compact_limits_keep_overrides_nested_constraints_and_the_complete_MCP_schema()
+    {
+        var source = Registered().Select(descriptor => Instance(descriptor.ImplementationType!))
+            .Single(item => item.Capabilities.Any(read => read.Key == "org_company_members"));
+        var read = source.Capabilities.Single(item => item.Key == "org_company_members") with
+        {
+            Parameters = [
+                CapabilityParameter.Page with { IntegerLimit = 7 },
+                new("search", "string") { TextLimit = 27 },
+                CapabilityParameter.WithFields("filters", [new("search", "string")]),
+            ],
+        };
+        var compact = CapabilitySchema.ForRead(read, source.Texts, CultureInfo.InvariantCulture, compact: true);
+        var fields = compact.GetProperty("properties");
+        Assert.Equal("1..7", fields.GetProperty("page").GetProperty("description").GetString());
+        Assert.Equal(27, fields.GetProperty("search").GetProperty("maxLength").GetInt32());
+        var filters = fields.GetProperty("filters");
+        Assert.False(filters.TryGetProperty("required", out _));
+        Assert.Equal(CapabilityLimits.MaxTextLength, filters.GetProperty("properties").GetProperty("search").GetProperty("maxLength").GetInt32());
+        var complete = CapabilitySchema.ForRead(read, source.Texts, CultureInfo.InvariantCulture).GetProperty("properties");
+        Assert.Empty(complete.GetProperty("filters").GetProperty("required").EnumerateArray());
+        Assert.Equal(7, complete.GetProperty("page").GetProperty("maximum").GetInt32());
+        Assert.Equal(27, complete.GetProperty("search").GetProperty("maxLength").GetInt32());
     }
 
     private static void AssertParameter(CapabilityParameter parameter)

@@ -1111,4 +1111,6 @@
   <data name="Module.whatsapp.Name" xml:space="preserve"><value>WhatsApp</value></data>
   <data name="Module.whatsapp.Description" xml:space="preserve"><value>Help your customers and your team using chats, contacts and broadcasts.</value></data>
   <data name="Module.whatsapp.WhenOff" xml:space="preserve"><value>Chats stay saved. Messages sent to you while the module is off won’t come through.</value></data>
+  <data name="Notice.Source.assistantUnanswered" xml:space="preserve"><value>unanswered questions</value></data>
+  <data name="Notice.assistantUnanswered" xml:space="preserve"><value>Unanswered questions — {count}</value></data>
 </root>
