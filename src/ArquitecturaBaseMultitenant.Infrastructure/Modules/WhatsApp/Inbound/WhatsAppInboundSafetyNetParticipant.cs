@@ -39,7 +39,11 @@ internal sealed partial class WhatsAppInboundSafetyNetParticipant(
         var messages = scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRepository>();
         var drain = scope.ServiceProvider.GetRequiredService<IWhatsAppInboundDrainService>();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (await messages.FindInboundWakeupAsync(nowUtc, cancellationToken) is { } next) await WakeInAsync(next - nowUtc);
+        // PostgreSQL devuelve el instante actual con precisión de microsegundos. Una entrada ya vencida se despierta sin demora.
+        if (await messages.FindInboundWakeupAsync(nowUtc, cancellationToken) is { } next)
+        {
+            await WakeInAsync(next > nowUtc ? next - nowUtc : TimeSpan.Zero);
+        }
         if (startedAtUtc is null || !await messages.HasPostponedInboundAsync(nowUtc, cancellationToken)) return;
 
         // Una sola vuelta, cuando ya se cumplió la espera más larga.

@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using ConnectedOrganization = ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp.FlowRetirementWorld.ConnectedOrganization;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -415,6 +416,52 @@ public sealed class WhatsAppInboundPauseTests
         await world.AdvanceAsync(WaitOf(TenantAvailabilityState.Maintenance));
         await world.QuietAsync();
         Assert.Equal(["Hola"], await TextsAsync(world, organization));
+    }
+
+    [Theory]
+    [InlineData(-3)]
+    [InlineData(0)]
+    [InlineData(7)]
+    [InlineData(10)]
+    public async Task Startup_after_queue_loss_around_the_pause_deadline_preserves_the_entry_until_reopening(int ticks)
+    {
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false, Simulate);
+        var organization = await world.OrganizationAsync();
+        _availability.Set(organization.Id, TenantAvailabilityState.DataUnavailable);
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
+        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
+        var (dueUtc, _) = await AssertWaitsAsync(world, organization, entries: 1);
+        await world.LoseQueuesAsync();
+
+        // Un microsegundo en PostgreSQL son diez ticks. Al séptimo, la entrada ya venció pero la base aún devuelve el minuto exacto.
+        var nowUtc = dueUtc.AddTicks(ticks);
+        await using var next = world.NewHost(configure: builder =>
+        {
+            Simulate(builder);
+            builder.ConfigureTestServices(services =>
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(nowUtc)))));
+        });
+        await FlowRetirementWorld.RunAsync(next);
+        await FlowRetirementWorld.RecoverAsync(next);
+        await world.QuietAsync();
+
+        // Antes del vencimiento queda el resguardo general. Desde el vencimiento, una nueva vuelta de la organización.
+        var waiting = Assert.Single(await QueuedAsync(world, organization));
+        Assert.Equal((0, WhatsAppMessageStatus.Pending, null, null), (waiting.Attempts, waiting.Status, waiting.LeaseId, waiting.ProcessedAtUtc));
+        Assert.Empty(await TextsAsync(world, organization));
+        var signal = Assert.Single(await world.PendingAsync<DrainWhatsAppInbound>(Contract));
+        Assert.True(signal.DeliveryAtUtc > nowUtc);
+        Assert.Equal(ticks < 0 ? dueUtc : dueUtc.AddMinutes(1), waiting.NextAttemptAtUtc);
+        Assert.Equal(ticks < 0 ? null : organization.Id, signal.Message.ReactivatedOrganizationId);
+
+        _availability.Reopen(organization.Id);
+        await world.AdvanceAsync(TimeSpan.FromMinutes(2));
+        await world.AdvanceAsync(WaitOf(TenantAvailabilityState.Maintenance));
+        await world.QuietAsync();
+        Assert.Equal(["Hola"], await TextsAsync(world, organization));
+        var processed = Assert.Single(await QueuedAsync(world, organization));
+        Assert.Equal((1, WhatsAppMessageStatus.Processed), (processed.Attempts, processed.Status));
+        Assert.Empty(await world.PendingAsync<DrainWhatsAppInbound>(Contract));
     }
 
     private void Simulate(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
