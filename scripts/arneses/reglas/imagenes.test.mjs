@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { avisos, postgres, revisarImagen } from './imagenes.mjs';
+import { avisos, postgres, referencias, revisarImagen } from './imagenes.mjs';
 
 const leer = ruta => readFileSync(ruta,'utf8');
 const host = 'src/ArquitecturaBaseMultitenant.AppHost/';
@@ -12,9 +12,7 @@ test('el AppHost fija el parche común antes de elegir el volumen y el laborator
   assert.match(postgres,/^18\.\d+$/);
   assert.ok(Number(postgres.split('.')[1])>=7,'CVE-2026-120154');
   const codigo = leer(host+'AppHost.cs');
-  const inicio = codigo.match(/\.AddPostgres\([^;]+?\.WithImageTag\("([^"]+)"\)/);
-  assert.equal(inicio?.[1],postgres);
-  assert.ok(inicio.index+inicio[0].length <= codigo.indexOf('.WithDataVolume('));
+  assert.deepEqual(revisarImagen(host+'AppHost.cs',codigo),[]);
   assert.doesNotMatch(leer(host+'LocalResources.cs'), /postgres\.WithImageTag\(/);
 });
 
@@ -38,6 +36,29 @@ test('el índice rechaza un parche anterior, el valor implícito y una segunda e
   assert.equal(revisarImagen(host+'LocalResources.cs','postgres.WithImageTag("18.3");').length,1);
   assert.equal(revisarImagen(soporte+'Nueva.cs','new PostgreSqlBuilder("postgres:18.3");').length,1);
   assert.deepEqual(revisarImagen('docs/plans/ejemplo/plan.md','antes postgres:18.3'),[]);
+});
+
+for (const [caso,agregado] of [
+  ['en cadena','\n    .WithImageTag("18.3")'],
+  ['en otra instrucción',';\npostgres.WithImageTag("18.3")'],
+]) test('AppHost rechaza sobrescribir PostgreSQL '+caso,()=>{
+  const app = host+'AppHost.cs';
+  const codigo = leer(app).replace('.WithImageTag("'+postgres+'")','$&'+agregado);
+  assert.equal(revisarImagen(app,codigo).length,1);
+});
+
+test('AppHost contrasta la etiqueta de Redis con las pruebas y advierte si es implícita',async ()=>{
+  const consultar = async url=>url.includes('hub.docker.com') ? '{"results":[]}' :
+    url.includes('postgresql.org') ? '<td>18.7</td>' : url.includes('redis/redis') ?
+      'Redis 8.6.10 Released Tue\nUpdate urgency: SECURITY' : '[{"vulnerabilities":[{"patched_versions":"4.4.2"}]}]';
+  const comprobar = (tag,prueba='8.6.10')=>avisos(consultar,referencias(
+    'new RedisBuilder("redis:'+prueba+'"); builder.AddRabbitMQ("broker").WithImageTag("4.4.2");',
+    'var cache = builder.AddRedis("cache")'+tag+';'));
+  assert.match((await comprobar('\n.WithImageTag("8.6.9")')).join(' '),/redis:8\.6\.9.*8\.6\.10/i);
+  assert.match((await comprobar('.WithImageTag("8.6.11")')).join(' '),/AppHost.*8\.6\.11.*pruebas.*8\.6\.10/);
+  assert.deepEqual(await comprobar('.WithImageTag("8.6.10")'),[]);
+  assert.match((await comprobar('')).join(' '),/redis.*AppHost.*verificar/i);
+  assert.match((await comprobar('','8.6.9')).join(' '),/redis:8\.6\.9.*8\.6\.10/i);
 });
 
 test('los avisos comparan parches numéricos por serie, incluso ante una fuente caída',async ()=>{

@@ -10,7 +10,7 @@ El cambio en el repositorio no actualiza servidores ni contenedores existentes. 
 
 El control local comprueba la etiqueta de PostgreSQL sin usar la red. En GitHub, la corrida nocturna de **Compilar y probar → Elegir qué se prueba** compara las versiones con los avisos de [PostgreSQL](https://www.postgresql.org/support/security/18/), [Redis](https://github.com/redis/redis/blob/8.6/00-RELEASENOTES) y [RabbitMQ](https://github.com/rabbitmq/rabbitmq-server/security/advisories). Podés repetir la consulta con `node scripts/arneses/reglas/imagenes.mjs`.
 
-Para etiquetas móviles como `redis:8.6` y `rabbitmq:4.4`, el control busca el mismo contenido en Docker Hub. Si falta un parche o no se puede confirmar, aparece un aviso. Verificá la versión que corre en cada instalación por separado. Al cambiar de serie, revisá también las fuentes del control.
+Para etiquetas móviles como `redis:8.6` y `rabbitmq:4.4`, el control busca el mismo contenido en Docker Hub. Si falta un parche o no se puede confirmar, aparece un aviso. El AppHost deja que Aspire elija la versión de Redis. Por eso el aviso indica que no pudo verificarla, aunque la etiqueta de las pruebas esté al día. Verificá la versión que corre en cada instalación por separado. Al cambiar de serie, revisá también las fuentes del control.
 
 ## Quién toca la base
 

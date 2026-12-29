@@ -1,18 +1,29 @@
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 // Versiones de seguridad revisadas. La consulta remota queda fuera del hook.
 export const postgres = '18.7';
 
 const host = 'src/ArquitecturaBaseMultitenant.AppHost/';
 
+// Solo se puede acreditar una etiqueta literal única en la cadena de alta.
+function etiquetaHost(texto,motor,variable) {
+  const altas = [...texto.matchAll(new RegExp('\\.Add'+motor+'\\s*\\([^;]*','g'))];
+  if (altas.length!==1 || new RegExp('\\b'+variable+'\\s*(?=\\.)[^;]*\\.WithImageTag\\s*\\(').test(texto)) return;
+  const alta = altas[0];
+  if (alta[0].match(/\.WithImageTag\s*\(/g)?.length!==1) return;
+  const tag = alta[0].match(/\.WithImageTag\s*\(\s*"([\w.-]+)"\s*\)/);
+  if (tag) return {valor:tag[1],inicio:alta.index+tag.index};
+}
+
 // Solo se consulta el contenido del archivo preparado. No se descargan imágenes.
 export function revisarImagen(archivo,texto) {
   const problema = linea => ({archivo,linea,tipo:'multitenancy',
     real:'Usá postgres:'+postgres+' en el alta común, las pruebas y la guía. Revisá el aviso de seguridad de la serie 18.'});
   if (archivo===host+'AppHost.cs') {
-    const tag = texto.match(/\.AddPostgres\([^;]+?\.WithImageTag\("([^"]+)"\)/);
-    return tag?.[1]===postgres && tag.index+tag[0].length <= texto.indexOf('.WithDataVolume(') ? [] : [problema(1)];
+    const tag = etiquetaHost(texto,'Postgres','postgres');
+    return tag?.valor===postgres && tag.inicio < texto.indexOf('.WithDataVolume(') ? [] : [problema(1)];
   }
   if (archivo==='docs/despliegue/base-de-datos.md' && !texto.includes('postgres:'+postgres)) return [problema(1)];
   if (!archivo.endsWith('.cs') && archivo!=='docs/despliegue/base-de-datos.md') return [];
@@ -35,10 +46,12 @@ const fuentes = [
 ];
 const comparar = (a,b)=>a.localeCompare(b,'en',{numeric:true});
 
-function referencias() {
-  const codigo = execFileSync('git',['grep','-hE','(redis:|rabbitmq:|AddRabbitMQ\\()','--','src/*.cs','tests/*.cs'],{encoding:'utf8'});
+export function referencias(
+  codigo = execFileSync('git',['grep','-hE','(redis:|rabbitmq:|AddRabbitMQ\\()','--','src/*.cs','tests/*.cs'],{encoding:'utf8'}),
+  app = readFileSync(host+'AppHost.cs','utf8')) {
   const tags = servicio=>[...new Set([...codigo.matchAll(new RegExp('"'+servicio+':([a-zA-Z0-9_.-]+)"','g'))].map(m=>m[1]))];
-  return {postgres:[postgres],redis:tags('redis'),rabbitmq:[...new Set([...tags('rabbitmq'),
+  const redisHost = etiquetaHost(app,'Redis','cache')?.valor;
+  return {postgres:[postgres],redisHost,redis:tags('redis'),rabbitmq:[...new Set([...tags('rabbitmq'),
     codigo.match(/\.AddRabbitMQ\([^;]+\.WithImageTag\("([a-zA-Z0-9_.-]+)"/)?.[1]])]};
 }
 
@@ -54,13 +67,22 @@ function resolverTag(tag,serie,tags) {
 
 export async function avisos(consultar, versiones=referencias()) {
   const salida = [];
+  if ('redisHost' in versiones && !versiones.redisHost)
+    salida.push('Redis en AppHost · no se pudo verificar la versión porque falta una etiqueta explícita única en AddRedis.');
   for (const [nombre,serie,url,extraer] of fuentes) {
     try {
       const parche = extraer(await consultar(url)).sort(comparar).at(-1);
       if (!parche || !versiones[nombre]?.length) throw new Error();
       const tags = nombre==='postgres' ? [] : JSON.parse(await consultar(
         'https://hub.docker.com/v2/repositories/library/'+nombre+'/tags?page_size=100&name='+serie)).results;
-      for (const tag of versiones[nombre]) {
+      const etiquetas = new Set(versiones[nombre]);
+      if (nombre==='redis' && versiones.redisHost) {
+        const version = resolverTag(versiones.redisHost,serie,tags);
+        if (version && versiones.redis.map(t=>resolverTag(t,serie,tags)).some(v=>v && v!==version))
+          salida.push('Redis en AppHost ('+versiones.redisHost+') · revisar la diferencia con las pruebas ('+versiones.redis.join(', ')+').');
+        etiquetas.add(versiones.redisHost);
+      }
+      for (const tag of etiquetas) {
         if (!tag) throw new Error();
         const concreta = resolverTag(tag,serie,tags);
         if (!concreta?.startsWith(serie+'.') || concreta.split('.').length!==parche.split('.').length ||
