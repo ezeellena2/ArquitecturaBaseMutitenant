@@ -98,7 +98,7 @@ Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cinco pare
 | `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP»: dirección, configuración, lista por credencial, prueba y el aviso si conviene separarla | E1, nuevo |
 | `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2 |
 | `IA-CtxCuenta` · `M-IA-CtxCuenta` | permitirlo desde Mi cuenta, en Empresa: el enlace, el permiso, cómo quedó, cortarlo, con dos teléfonos, sin ninguno y con otro | E2, nuevo |
-| `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3 · conservar estos casos en la vista común de F7. La aprobación de estos pares no aprueba los cinco estados de `MV-Accion` |
+| `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3 · conservar estos casos en la vista común de F7. La aprobación de estos pares no aprueba los seis estados de `MV-Accion` |
 | `IA-CtxOperador` · `M-IA-CtxOperador` | el operador: reporte y cambio con segundo factor (E4), y preguntar fuera de la web (E5) | nuevo |
 | `IA-CtxBorrador`, `IA-CtxOrigen`, `IA-CtxDatos` y sus pares | solo el aspecto. Son de P4, P5 y P6 | fuera |
 
