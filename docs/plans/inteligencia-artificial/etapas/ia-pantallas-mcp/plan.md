@@ -40,15 +40,15 @@ _Fecha de origen · 2026-12-28_
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Validaciones y errores](../../../../rules/validacion.md) | Sí | B2-errores · Los códigos y textos de la web, en su campo | `McpToolEndpoint.cs` | Un correo inválido y alguien que ya es miembro dicen lo mismo que en la web |  |
-| ★ [Dos personas a la vez y no repetir](../../../../rules/concurrencia.md) | Sí | B4-clave · La clave de la revisión evita repetir, y la versión avisa si otro lo cambió | `McpActionInvoker.cs` | VM-03, con dos copias a la vez, y editar un rol que otro cambió |  |
-| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../../../rules/fechas-y-zonas.md) | No | Ninguna de las 35 acciones de hoy tiene esos campos. Al sumar uno, VM-10 obliga a dibujarlo con los formatos comunes |  |  |  |
+| ★ [Dos personas a la vez y no repetir](../../../../rules/concurrencia.md) | Sí | B4-clave · La clave evita repetir, y el comprobante ata lo que se vio con lo que se guarda | `McpActionInvoker.cs` | VM-03 y VM-05, con dos copias a la vez |  |
+| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../../../rules/fechas-y-zonas.md) | Sí | B1-formatos · Fecha y decimal aparecen adentro de las filas de una opción de catálogo, con los formatos comunes | `FormCatalogActionSource.cs` | VM-10 |  |
 | ☆ [Límites que se cambian en pantalla](../../../../rules/validacion.md) | No | Usa las cuotas de la credencial, que Plataforma ya cambia en pantalla |  |  |  |
 
 ## 5. Pantallas
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Sí | T1 · MV-dibujo · Cinco tableros, cada uno con crear, editar y quitar, aprobados por Ezequiel antes de programar | `diseno-multitenant/SKILL.md` | La vista contra cada tablero, lado a lado |  |
+| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Sí | T1 · MV-dibujo · Seis tableros, cada uno con crear, editar y quitar, aprobados por Ezequiel antes de programar | `diseno-multitenant/SKILL.md` | La vista contra cada tablero, lado a lado |  |
 | ★ [Textos y traducciones](../../../../rules/textos-y-traducciones.md) | Sí | B1-textos · Las etiquetas y ayudas que cada acción ya declara, en el idioma del programa | `McpTexts.resx` | `ResourceParityTests` y la vista en inglés |  |
 | ★ [Paginado, búsqueda y filtros](../../../../rules/paginado-y-busqueda.md) | Sí | B3-paginas · Las opciones de un campo, de a páginas y con búsqueda | `OrganizationUserActionSource.cs` | Con 300 empresas abre enseguida y encuentra la última |  |
 | ★ [Celular y accesibilidad](../../../../rules/tests.md) | Sí | F3-acceso · 320 px, teclado, lector y contraste en claro y oscuro | `InviteUserDialog.tsx` | axe sin fallas y un recorrido solo con teclado |  |
@@ -73,7 +73,7 @@ _Fecha de origen · 2026-12-28_
 | ★ [Pedir que lo haga](../../../../rules/capas-y-flujo.md) | Sí | B2-revisar · Cualquier acción del catálogo, con la revisión que ya arma para nuestro Asistente | `OrganizationUserActionSource.cs` | VM-01, VM-02 y VM-09 |  |
 | ★ [Ícono en la pantalla](../../../../rules/capas-y-flujo.md) | No | La vista vive en otro programa. No hay una pantalla nueva en la app |  |  |  |
 | ★ [Ayuda](../../../../rules/documentacion.md) | Sí | D1-ayuda · Un artículo, cómo hacer cambios desde Claude, en los dos idiomas | `folders.es.md` | Se encuentra al preguntarlo en español y en inglés |  |
-| ★ [MCP](../../../../rules/api-http.md) | Sí | B4-mcp · Para quien muestra vistas, una herramienta para revisar por acción y la de guardar solo para la vista. Para los demás, el catálogo de hoy | `McpCapabilityCatalog.cs` | VM-02 y VM-06 |  |
+| ★ [MCP](../../../../rules/api-http.md) | Sí | B4-mcp · Para quien muestra vistas: revisar por acción, y opciones y confirmar solo para la vista. Para los demás, el catálogo de hoy | `McpCapabilityCatalog.cs` | VM-02 y VM-06 |  |
 | ☆ [Por WhatsApp](../../../../rules/permisos.md) | Después | V3-whatsapp · La misma declaración con botones, lista y formulario, con E2 y E3 de la [base común](../ia-base-comun/plan.md) |  |  |  |
 | ☆ [Reportes](../../../../rules/paginado-y-busqueda.md) | Después | V2-reporte · Con la tarjeta de reportes que ya existe |  |  |  |
 
@@ -111,18 +111,18 @@ _Fecha de origen · 2026-12-28_
 
 ## Tareas
 
-**V1, para el 8/1: cualquier acción.** Crear, editar y quitar, con una sola vista.
+**V1, para el 8/1: una sola vista para cualquier acción.** Se activan cinco, las que se pueden comprobar: invitar, crear un rol, una carpeta o un asistente, y quitar a una persona. Editar se suma con H2 de la base común.
 
 | Tarea | Estado | Cuándo | Depende de |
 |---|---|---|---|
-| MV · Los cinco tableros, con tres acciones cada uno | Pendiente | 29 al 31/12 | — |
-| K0a · Ensayo técnico con un cliente de prueba de MCP Apps, descartable. Puntos 2b a 5 | Pendiente | 29 al 31/12 | — |
+| MV · Los seis tableros, con tres acciones cada uno | Pendiente | 29 al 31/12 | — |
+| K0a · Ensayo técnico con un cliente de prueba de MCP Apps, descartable. Puntos 2b a 5b | Pendiente | 29 al 31/12 | — |
 | K0b · El mismo ensayo en Claude de verdad. Puntos 1, 2 y 6 | Pendiente | 1 y 2/1 | K0a |
-| K1 · Contrato de una acción para dibujar | Pendiente | 31/12, sin integrar | K0a |
+| K1 · Contrato de una acción para dibujar | Pendiente | Borrador el 31/12, generador el 3/1 | K0a |
 | B1 · Proyectar cualquier acción | Pendiente | 3/1, con el corte aprobado | K1 |
 | B2 · Revisar sin guardar | Pendiente | 3/1 | B1 |
 | B3 · Opciones de un campo | Pendiente | 3 y 4/1 | B1 |
-| B4 · Entregar la vista y armar el catálogo según el programa | Pendiente | 4/1 | B2, B3 |
+| B4 · Confirmar, entregar la vista y armar el catálogo según el programa | Pendiente | 4/1 | B2, B3 |
 | F1 · Un campo por tipo | Pendiente | 3/1 | K1, MV |
 | F2 · La vista de una acción | Pendiente | 3 y 4/1 | F1 |
 | F3 · El puente con el programa | Pendiente | 3/1 | K1 |
@@ -155,7 +155,7 @@ Back y front en paralelo desde K1. **El 6/1 a la noche se corta:** si I1 no pas�
 
 En la PC, con dos organizaciones de ejemplo y sin datos reales. Unos tres minutos:
 
-1. En Claude, conectado a la organización, escribir «invitá a Martín para que cargue gastos en Norte».
+1. En Claude, conectado a la organización, escribir «invitá a martin@dondomingo.example para que cargue gastos en Norte». Los correos son inventados y la entrega es simulada.
 2. Aparece la vista. Mostrar que en Usuarios todavía no hay nada.
 3. Cambiar el rol y ver cómo cambia lo que va a poder hacer.
 4. Confirmar. En la app, Martín figura invitado, y la auditoría dice desde dónde.
@@ -172,9 +172,10 @@ En la PC, con dos organizaciones de ejemplo y sin datos reales. Unos tres minuto
 | Claude no muestra la vista con nuestra conexión | Lo dice K0 antes de gastar tiempo en código. Se prueba el puente local y una dirección pública de prueba, que pide el sí de Ezequiel |
 | La librería de .NET es experimental y puede cambiar | Queda encerrada en una clase. Versión fija, la misma del resto de MCP |
 | El cupo de Claude se agota antes de la presentación. La semana se renueva el 1/1 y el 8/1, las dos veces a las 21 | K0b, I1 y los ensayos usan pocas preguntas. Se guarda un 15 % para el día 8 |
+| Coincide con E3 en los mismos archivos | Lo común con H1, H2 y F7 lo extrae una vez el que entre primero, con las pruebas de MCP intactas |
 | Llegar justo al 6/1 | Una sola vista, la de una acción. Las filas de una acción se ven y no se editan. Nada más se suma en esta etapa |
 | La PC está ocupada con otros trabajos | K0 y los tableros casi no la usan. Desde el 3/1 tiene prioridad en la fila |
 
 ## Texto para el chat
 
-«Trabajás en «Nuestras pantallas adentro de Claude». Leé `AGENTS.md`, esta carpeta y nada más hasta entender el recorrido. Hacé MV y K0a ahora, en tu copia. No programes B ni F hasta el corte aprobado y los tableros aprobados. En K0a contestá los puntos 2b a 5 con una prueba de cada uno. K0b lo hace Claude desde el 1/1. Si algo da que no, pará y avisá. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»
+«Trabajás en «Nuestras pantallas adentro de Claude». Leé `AGENTS.md`, esta carpeta y nada más hasta entender el recorrido. Hacé MV y K0a ahora, en tu copia. No programes B ni F hasta el corte aprobado y los tableros aprobados. En K0a contestá los puntos 2b a 5b con una prueba de cada uno. K0b lo hace Claude desde el 1/1. Si algo da que no, pará y avisá. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»

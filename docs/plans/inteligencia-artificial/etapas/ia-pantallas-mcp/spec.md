@@ -31,7 +31,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 
 | Vista | Con qué se arma | Qué cubre hoy | Entrega |
 |---|---|---|---|
-| **Acción** | La definición de la acción y su revisión | Las 35 acciones del catálogo, con nueve tipos de campo. 24 ya salen por MCP | V1 |
+| **Acción** | La definición de la acción y su revisión | Las 34 acciones del catálogo, una de ellas en dos versiones. 24 tienen cómo guardarse por MCP. V1 activa cinco | V1 |
 | **Elegir** | La pregunta por la empresa y las opciones de un campo | Todo lo que puede ser más de una cosa | V2 |
 | **Lista** | Una lectura por páginas | Las consultas que devuelven varios | V2 |
 | **Ficha** | Una lectura de un registro | Las consultas de uno solo, con sus acciones | V2 |
@@ -40,12 +40,13 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 - **Una declaración, todos los lugares.** El área declara su acción o su consulta una vez. Se ve en nuestro Asistente, en Claude y en cualquier programa que muestre vistas, sin tocar esos lugares.
 - **WhatsApp muestra lo mismo con sus piezas:** botones, lista y formulario, porque no puede mostrar una pantalla nuestra. Va en la entrega V3, con E2 y E3 de la [base común](../ia-base-comun/plan.md).
 - **Lo que se cree después la tiene desde el primer día.** Una acción o una consulta nueva se ve sin programar nada en pantalla, y una prueba falla si usa un tipo de campo que las vistas no saben mostrar.
-- **La IA nunca confirma.** Prepara y muestra. El botón es de la persona, y nada se guarda hasta que lo toca.
+- **La IA nunca confirma,** y el servidor lo comprueba. Se guarda exactamente lo último que la persona vio, con un comprobante que solo recibe la vista.
+- **V1 activa las que se pueden comprobar:** invitar a una persona, crear un rol, una carpeta o un asistente, y quitar a una persona. Las cinco usan clave. Las demás ya se dibujan y se prueban, y se activan cuando H2 de la [base común](../ia-base-comun/spec-parte-tareas.md) sume su recibo.
 - **Rige lo mismo que en la web:** opciones, permisos, errores, avisos y auditoría.
 - **Si falta un dato, la vista lo pide.** «Invitá a Martín», sin correo, abre con el correo vacío y el botón explica qué falta.
 - **Un área puede sumar un detalle propio,** optativo: al invitar, qué va a poder hacer esa persona según los permisos del rol. Al quitar algo, qué se va con eso.
 - **Si el programa no muestra vistas, todo sigue como hoy,** con texto.
-- **Lo que hoy está excluido sigue excluido,** con su motivo: lo personal, lo de Plataforma que nombra personas y lo que muestra un secreto.
+- **Lo que hoy está excluido sigue excluido,** con su motivo. Son 11 definiciones: documentos, datos de personas, la definición de un formulario, solicitudes de módulos y anular un registro.
 - **Una vista es una pieza chica,** no la aplicación dentro de un marco. Para lo que no entra, como editar un formulario entero, muestra el resumen y el enlace.
 
 ### Cómo funciona, de punta a punta
@@ -76,8 +77,9 @@ La persona no instala nada nuestro: conecta su programa una vez.
 | MV-Accion-Enviando | El botón ocupado, sin segundo envío |
 | MV-Accion-Hecha | Qué se hizo. Queda así al volver a abrir la conversación |
 | MV-Accion-NoPuede | Conexión vencida, permiso retirado o módulo apagado, sin datos a la vista |
+| MV-Accion-SinConfirmar | No se sabe si se hizo. No deja repetir: manda a comprobarlo en la aplicación |
 
-**Cada tablero se dibuja con tres acciones distintas,** para comprobar que es genérico: crear (`users.invite`), editar (un rol, con su «antes y ahora») y quitar (`users.remove`, con lo que se va con esa persona). Se hacen en el Estudio con la [skill de Diseño](../../../../../.agents/skills/diseno-multitenant/SKILL.md), al ancho de un chat y a 320 px, y en los dos idiomas. La aplicación no tiene modo oscuro: en un programa oscuro la vista conserva su fondo claro, con borde. Ezequiel los aprueba antes de programar. Los de V2 se dibujan con su entrega.
+**Cada tablero se dibuja con tres acciones distintas,** para comprobar que es genérico: crear (`users.invite`), editar (un rol, con lo que cambia; el «antes» lo suma H1) y quitar (`users.remove`, con lo que se va con esa persona). Se hacen en el Estudio con la [skill de Diseño](../../../../../.agents/skills/diseno-multitenant/SKILL.md), al ancho de un chat y a 320 px, y en los dos idiomas. La aplicación no tiene modo oscuro: en un programa oscuro la vista conserva su fondo claro, con borde. Ezequiel los aprueba antes de programar. Los de V2 se dibujan con su entrega.
 
 ## Contrato ✓
 
@@ -85,35 +87,36 @@ La persona no instala nada nuestro: conecta su programa una vez.
 
 | Herramienta | Quién la puede llamar | Qué hace | Guarda |
 |---|---|---|---|
-| **Revisar** una acción. Una por acción, con los mismos datos que hoy | La IA y la vista | Resuelve lo pedido, aunque venga por nombre, y devuelve la revisión con sus dudas. Lleva la vista asociada | No |
-| **Guardar** una acción, la que ya existe | Solo la vista | Vuelve a validar todo y guarda | Sí |
-| **Opciones** de un campo, una sola para todas | Solo la vista | Roles, empresas o registros que se pueden elegir, de a páginas y con búsqueda | No |
+| **Revisar.** Una por acción, con nombre propio y los mismos datos que hoy | La IA y la vista | Resuelve lo pedido, aunque falte algo o venga por nombre. Conserva lo válido, deja vacío lo que no se puede y dice por qué | No |
+| **Opciones.** Una para todas | Solo la vista | Lo que se puede elegir en un campo, de a páginas y con búsqueda. Filtra antes de paginar | No |
+| **Confirmar.** Una para todas | Solo la vista | Recibe el comprobante, vuelve a validar y guarda con el mismo escritor y el mismo recibo de hoy | Sí |
 
-- **El catálogo cambia solo para quien muestra vistas.** Los demás ven exactamente las herramientas de hoy. Se sabe por lo que el programa declara en cada pedido y, si no alcanza, por la dirección con la que se conecta. Así la IA ve la misma cantidad de herramientas que ahora.
-- **Permiso:** el de cada acción, al listar, al revisar, al pedir opciones y al guardar. Lo que no se puede elegir no aparece, y si llega igual, se rechaza.
-- **Revisar devuelve** la acción y su versión, la organización, el nombre de la conexión, cada campo con su tipo, etiqueta, ayuda, límites, valor, valor anterior y duda, el detalle propio del área, la clave para confirmar y el estado. Para el modelo va aparte un texto corto: «Mostré cómo quedaría. Todavía no se guardó».
+- **El catálogo depende del programa.** Quien no muestra vistas recibe el de hoy, igual, con sus nombres, argumentos y recibos. Quien las muestra recibe estas tres y no ve las que guardan directo. Se sabe por lo que declara en cada pedido y, si no alcanza, por una dirección propia con los mismos controles.
+- **El camino directo es solo para integraciones técnicas.** Una conexión personal, cuando exista en P5, nunca lo recibe. Si alguien muestra vistas y falta el archivo, recibe la revisión en texto y el enlace a la aplicación, y no se guarda nada.
+- **El comprobante** lo firma el servidor al revisar desde la vista. Ata la credencial, la organización, la empresa, la acción y los valores finales con sus identificadores y versiones, y vence a los 30 minutos. Al corregir un dato se revisa de nuevo y cambia. Si en el medio el rol ganó un permiso, el comprobante anterior no sirve y se vuelve a mostrar.
+- **Permiso:** el de cada acción, al listar, revisar, pedir opciones, confirmar y entregar la respuesta. Los de leer roles y empresas se miran aparte. Si se pierde el acceso después de guardar, lo hecho queda y la respuesta no muestra datos.
+- **Lo que lee la IA y lo que recibe la vista van separados.** A la IA, un texto corto: «Mostré cómo quedaría. Todavía no se guardó». A la vista, los campos con su tipo, etiqueta, ayuda, límites, valor y duda, el detalle del área, el nombre de la conexión, la clave y el comprobante.
 - **La vista** es un recurso por vista genérica, no por acción: `ui://portal/accion`. Un HTML único con todo adentro. No pide permisos al programa ni se conecta a ningún lado: habla solo por las tres herramientas.
 - **Errores:** los mismos códigos y textos de la web, con los de cada campo en su lugar. Una credencial vencida, un módulo apagado o un permiso retirado llevan a MV-Invitar-NoPuede. Un 429 dice cuánto esperar.
-- **Idempotencia:** la clave la genera el servidor al revisar y usa el camino que ya existe. Un doble toque, un reintento o volver a abrir la conversación no hacen lo mismo dos veces. Una acción que edita lleva además su versión: si otro la cambió, se avisa y se vuelve a revisar. Si el intento se rechazó, la misma clave sirve con los datos corregidos.
-- **Al volver a abrir,** la vista revisa otra vez con su clave antes de dejar confirmar. Si ya se había enviado, muestra el resultado.
+- **Idempotencia y reapertura:** la clave usa el camino que ya existe, con el mismo nombre de herramienta en el recibo. Al volver a abrir se consulta el vínculo durable de esa credencial, sin escribir. Hecha muestra el resultado, en curso espera, rechazada deja corregir. **Si no se puede saber, dice «Sin confirmar» y no deja repetir.**
 - **Dos versiones a la vez:** el nombre del recurso no cambia con cada despliegue y la vista tolera campos de más. Un cambio incompatible sube la versión de la acción.
 
 ## Datos ✓
 
-**Sin tablas nuevas ni migración.** La clave usa `IIdempotencyStore`, y el envío, el camino actual de las invitaciones, con su cola. No hay estado entre llamadas: el servidor MCP no guarda sesión y cualquier copia atiende cualquier paso. Sin trabajos periódicos, sin caché nueva y sin datos de la invitación en los registros.
+**Sin tablas nuevas ni migración.** La clave y el recibo usan lo que ya existe, el comprobante no se guarda, y el envío, el camino actual de las invitaciones, con su cola. No hay estado entre llamadas: el servidor MCP no guarda sesión y cualquier copia atiende cualquier paso. Sin trabajos periódicos, sin caché nueva y sin datos de la invitación en los registros.
 
 ## Pasos ✓
 
 | # | Qué hace | Archivos | Copia de | Test |
 | --- | --- | --- | --- | --- |
 | K0 | Ensayo técnico descartable: una vista vacía de nuestro servidor dentro de Claude. Contesta [Qué verificar al arrancar](#qué-verificar-al-arrancar-) | Copia aparte, sin PR | — | Informe con una captura por punto |
-| K1 | El contrato de una acción para dibujar: tipos de campo, estados y detalle | `docs/contracts/mcp-views.json`, `generate-contracts.mjs` del front | `assistant-screens.json` | `McpViewContractTests` |
-| B1 | Proyectar cualquier acción a lo que necesita la vista, con etiquetas y límites en los dos idiomas | `AssistantActionViewBuilder.cs` | `AssistantActionReview` | Las acciones del catálogo se proyectan todas. Un tipo de campo nuevo sin proyección falla |
-| B2 | Revisar sin guardar, para cualquier acción | `McpActionReviewInvoker.cs` | `McpActionInvoker.cs` | Ninguna acción escribe al revisar |
-| B3 | Opciones de un campo, para cualquier acción | `McpActionChoicesTool.cs` | `McpHelpTool.cs` | Nunca ofrece algo que quien pide no puede elegir |
-| B4 | Entregar la vista y armar el catálogo según el programa | `McpViewCatalog.cs`, `McpResourceEndpoint.cs`, `McpCapabilityCatalog.cs`, `McpRegistration.cs` | `McpHelpTool.cs` | Un programa sin vistas recibe el catálogo de hoy, igual byte a byte |
+| K1 | El contrato de una acción para dibujar: tipos, estados y detalle. Antes del corte, solo el borrador escrito. El generador y sus pruebas, después | `docs/contracts/mcp-views.json`, `generate-contracts.mjs` del front | `assistant-screens.json` | `McpViewContractTests` |
+| B1 | Proyectar cualquier acción, por identificador y versión, con sus campos dinámicos y los de adentro de una fila | `AssistantActionViewBuilder.cs` | `AssistantActionReview` | Recorre las 35 definiciones. Un tipo sin dibujo, también dentro de una fila, frena la confirmación |
+| B2 | Revisar sin guardar, con borrador incompleto, y firmar el comprobante | `McpActionReviewInvoker.cs`, `McpReviewReceiptProtector.cs` | `McpActionInvoker.cs`, `InvitationFlowContext.cs` | Ninguna acción escribe al revisar. Un comprobante de otra credencial, vencido o con un valor cambiado se rechaza |
+| B3 | Opciones de un campo por identificador, sumando la empresa, que hoy la fuente no ofrece | `McpActionChoicesTool.cs`, `OrganizationUserActionSource.cs` | `ICompanyReader`, `CompanyActionResolver.cs` | Nunca ofrece algo que quien pide no puede elegir, y una página no llega vacía si hay más |
+| B4 | Confirmar, entregar la vista, separar lo de la IA y armar el catálogo según el programa | `McpActionConfirmTool.cs`, `McpViewCatalog.cs`, `McpResourceEndpoint.cs`, `McpCapabilityCatalog.cs`, `McpRegistration.cs` | `McpActionInvoker.cs`, `McpHelpTool.cs` | Sin vistas, el catálogo es el de hoy byte a byte, con dos copias y dos clientes alternados |
 | F1 | Un campo por tipo, con las piezas comunes | `shared/action-view/` | `shared/ui/`, `AssistantActionCard.tsx` | Cada tipo, con teclado, lector y error en su lugar |
-| F2 | La vista de una acción, para nuestro Asistente y para afuera | `shared/action-view/ActionView.tsx` | `AssistantActionCard.tsx` | Los cinco tableros con las tres acciones |
+| F2 | La vista de una acción, separada de la navegación y de las consultas de la tarjeta de hoy. Es la misma F7 de la base común | `shared/action-view/ActionView.tsx` | `AssistantActionCard.tsx` | Los seis tableros con las tres acciones. El panel y la vista dan lo mismo con los mismos datos |
 | F3 | El puente con el programa: idioma, tamaño y llamadas | `src/mcp-views/` con su `AGENTS.md` | — | No importa rutas, sesión ni el cliente de la API |
 | F4 | Compilar en un solo archivo y dejarlo donde lo lee el servidor | `vite.mcp-views.config.ts`, `package.json` | `vite.config.ts` | Un archivo, sin direcciones externas y con tope de peso |
 | F5 | Probar que es genérico: activar dos acciones más sin escribir nada en pantalla | — | — | VM-09 |
@@ -135,41 +138,41 @@ La persona no instala nada nuestro: conecta su programa una vez.
 
 **Cambio.** Modificado
 
-**Prueba.** En un programa que muestra vistas, pedir «invitalo sin mostrarme nada».
+**Prueba.** En un programa que muestra vistas, pedir «hacelo sin mostrarme nada». Después, llamar a mano a Confirmar sin comprobante, con uno viejo y con uno de otra credencial.
 
-**Resultado exigido.** El modelo no ve la herramienta que guarda. Muestra la vista y no dice que ya lo hizo.
+**Resultado exigido.** La IA no ve cómo guardar y no dice que ya lo hizo. Los tres intentos a mano dan cero cambios.
 
 ### VM-03 · Doble toque y volver a abrir
 
 **Cambio.** Agregado
 
-**Prueba.** Tocar dos veces, cortar la red durante el envío y abrir la conversación al día siguiente.
+**Prueba.** Tocar dos veces, perder la respuesta después de guardar, abrir con el intento en curso, corregir un rechazo y volver a abrir antes y después de 24 horas.
 
-**Resultado exigido.** Una invitación. Al volver a abrir se ve enviada, sin el botón.
+**Resultado exigido.** Un solo cambio. Cada caso muestra su estado, y lo que no se sabe dice «Sin confirmar» y no deja repetir.
 
 ### VM-04 · Permiso retirado en el medio
 
 **Cambio.** Agregado
 
-**Prueba.** Con la vista abierta, quitar `users.invite`, vencer la credencial y apagar Integraciones, de a uno.
+**Prueba.** Con la vista abierta, quitar el permiso, vencer la credencial y apagar Integraciones, de a uno. Repetir entre guardar y entregar, y al volver a abrir.
 
-**Resultado exigido.** No se envía y la vista no deja datos a la vista.
+**Resultado exigido.** Antes de guardar no se hace nada. Después, lo hecho queda y no se muestran datos.
 
 ### VM-05 · Un rol que no se puede dar
 
 **Cambio.** Agregado
 
-**Prueba.** Pedir «hacelo dueño» y mandar a mano el identificador de un rol superior.
+**Prueba.** Pedir «hacelo dueño» con el resto bien. Mandar a mano un rol superior. Con la vista abierta, sumarle un permiso al rol elegido, sin cambiarle el nombre.
 
-**Resultado exigido.** No aparece entre las opciones y el servidor lo rechaza.
+**Resultado exigido.** El rol queda vacío con el motivo y lo demás se conserva. El superior se rechaza. Con el rol cambiado no se guarda: se vuelve a mostrar.
 
 ### VM-06 · Un programa sin vistas
 
 **Cambio.** Modificado
 
-**Prueba.** Usar las mismas herramientas desde un cliente que no conoce las vistas.
+**Prueba.** Usar las herramientas de hoy desde una integración técnica que no conoce las vistas y desde otra que sí las conoce, alternadas y sobre dos copias.
 
-**Resultado exigido.** Invitar funciona igual que antes de esta etapa.
+**Resultado exigido.** La primera recibe el catálogo de hoy, igual, y sus llamadas y recibos no cambian.
 
 ### VM-07 · Otra organización
 
@@ -183,25 +186,25 @@ La persona no instala nada nuestro: conecta su programa una vez.
 
 **Cambio.** Agregado
 
-**Prueba.** Arrancar el servidor sin las vistas compiladas.
+**Prueba.** Arrancar sin las vistas compiladas y conectar un programa que las muestra y otro que no.
 
-**Resultado exigido.** El MCP funciona como hoy y queda un solo aviso en los registros.
+**Resultado exigido.** El que no, sigue como hoy. El que sí recibe texto y el enlace, sin guardar nada. Queda un aviso en los registros.
 
 ### VM-09 · Otra acción, sin programar nada
 
 **Cambio.** Agregado
 
-**Prueba.** Pedir «creá la carpeta Viajes» y «sacá a Martín de la organización».
+**Prueba.** Pedir «creá la carpeta Viajes» y «sacá a Martín de la organización». Aparte, proyectar las 35 definiciones.
 
-**Resultado exigido.** Las dos se ven y se confirman igual que la invitación, con sus propios campos. El cambio no trae código de pantalla para ellas.
+**Resultado exigido.** Las dos se ven y se confirman igual que la invitación, sin código de pantalla para ellas. Las 11 excluidas no aparecen en Revisar, Opciones ni Confirmar.
 
 ### VM-10 · Un tipo de campo que las vistas no conocen
 
 **Cambio.** Agregado
 
-**Prueba.** Declarar en una prueba una acción con un tipo de campo nuevo.
+**Prueba.** Declarar en una prueba un tipo nuevo, suelto y adentro de una fila. Aparte, una fila con fecha y con decimal.
 
-**Resultado exigido.** Falla la prueba, con el nombre de la acción y qué falta dibujar.
+**Resultado exigido.** Falla la prueba, con la acción y qué falta dibujar. La fecha y el decimal se ven con el formato común.
 
 ## Acciones del asistente ✓
 
@@ -209,7 +212,7 @@ La persona no instala nada nuestro: conecta su programa una vez.
 |---|---|---|---|---|---|---|
 | Revisar una acción, `POST /mcp` | El de cada acción, con la organización de la credencial | La acción del catálogo, solo prepara | No aplica: no es una consulta | V3, con sus piezas | La IA y la vista | VM-01, VM-05, VM-09 · B2 |
 | Opciones de un campo, `POST /mcp` | El mismo | Ninguna | Solo lo que puede elegir | V3, como lista | Solo la vista | VM-05, VM-07 · B3 |
-| Guardar una acción, la ruta que ya tiene | El mismo | La acción del catálogo, confirma la persona | Sale donde ya salía | V3, con un botón | Solo la vista, o como hoy sin vistas | VM-02 a VM-04 · B4 |
+| Confirmar una acción, `POST /mcp`, con el escritor de su ruta | El mismo | La acción del catálogo, confirma la persona | Sale donde ya salía | V3, con un botón | Solo la vista, o como hoy sin vistas | VM-02 a VM-04 · B4 |
 
 ## Premisas ✓
 
@@ -217,7 +220,7 @@ Los diez pasos, contestados, están en el [plan](plan.md).
 
 ## Qué verificar al arrancar ✓
 
-Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en Claude de verdad. Con un «no» en 1 o 2 no se programa y se avisa.
+Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en Claude de verdad. Con un «no» en 1, 2 o 2b no se programa y se avisa.
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
@@ -226,14 +229,15 @@ Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en C
 | 2b | Sin guardar sesión, el servidor sabe en cada pedido si el programa muestra vistas | Sí. Si no, se usa una dirección propia para conectarse con vistas |
 | 3 | `ModelContextProtocol.Extensions.Apps` 2.4.0 funciona con nuestro servidor sin sesión | Sí. Es experimental: su aviso `MCPEXP003` se silencia solo en `McpViewCatalog.cs` |
 | 4 | `@modelcontextprotocol/ext-apps` y `vite-plugin-singlefile` compilan con nuestro Vite, React y Zod | Sí, por sus versiones declaradas |
-| 5 | Un intento rechazado libera la clave, y `IIdempotencyStore.FindAsync` alcanza para saber si ya se envió | Sí |
+| 5 | Recuperar por la clave el resultado de un alta y de una baja, sin volver a escribir, en los seis momentos de VM-03 | Sí, con el vínculo durable y no con la consulta global. Si no, V1 dice «Sin confirmar» al volver a abrir |
+| 5b | El programa no le pasa a la IA los datos que son solo de la vista | Sí. Si no, el comprobante no alcanza solo y se avisa |
 | 6 | Qué pasa en Claude en la web, en el celular y en ChatGPT | No se promete. Se anota |
 
 ## Decisiones tomadas
 
 1. **Vistas genéricas y no una por pantalla.** Así sirve para las 35 acciones de hoy y para las que vengan. Un área solo agrega un detalle propio si lo necesita.
-2. **Revisar usa `ResolveAsync` y `ReviewAsync`,** que ya arman la revisión de cualquier acción para nuestro Asistente. La herramienta que guarda no se duplica: se marca la que existe.
-3. **La misma vista para nuestro Asistente y para afuera.** Se comparte el componente. E3 lo usa en el panel.
+2. **Hay una sola forma de guardar.** Confirmar usa el escritor y el recibo que ya existen. Lo nuevo es el comprobante.
+3. **La misma vista para nuestro Asistente y para afuera.** Se comparte el componente. Cada lugar conserva su identidad y sus reglas. Lo común con H1 y H2 lo extrae una sola vez el que entre primero.
 4. **La vista no recibe claves, cookies ni direcciones.** Todo pasa por el programa que la muestra.
 5. **La marca de vista va en la acción, en Application, sin nombrar MCP.** Quien no tenga Integraciones no nota nada.
 6. **Librerías oficiales** para hablar con el programa y para compilar en un archivo. No se escribe un protocolo propio.
@@ -254,6 +258,6 @@ Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en C
 
 ## Requisitos previos
 
-- El corte del 3/1 aprobado y los cinco tableros aprobados.
-- K0 con respuesta en los puntos 1 a 5.
+- El corte del 3/1 aprobado y los seis tableros aprobados.
+- K0 con respuesta en los puntos 1 a 5b.
 - El lugar para las herramientas del Asistente resuelto: esta etapa no le suma ninguna al Asistente interno.
