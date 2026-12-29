@@ -2,9 +2,9 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** en curso · 28/12/2026 · `ia-base-comun`. E1a integrada tras la [tanda 0](../../../plan-de-desarrollo.md#seis-desarrollos-en-tandas). E1b integrada en #276 y front #112. Sigue Motor.
+**Estado:** en curso · 29/12/2026 · `ia-base-comun`. E1a, E1b y selección integradas. Siguen Resolver y Menú.
 
-**Responsable:** equipo de IA. WhatsApp conserva la entrada del canal hasta terminar Resolver y Menú. Revisión independiente según la [condición de cierre](../../../../guides/condicion-de-cierre.md).
+**Responsables:** IA lleva Resolver. Traspaso lleva Menú y conserva la entrada de WhatsApp. [Revisión independiente](../../../../guides/condicion-de-cierre.md).
 
 **Spec:** [principal](spec.md) · [tareas y pruebas](spec-parte-tareas.md) · [cómo declara un área lo suyo](spec-parte-declaracion.md) · [canales](spec-parte-canales.md) · [ícono](spec-parte-icono.md) · [catálogo y MCP](spec-parte-catalogo.md) · [WhatsApp](spec-parte-whatsapp.md) · [hacer con un botón](spec-parte-acciones.md) · [operadores](spec-parte-operadores.md) · [casos](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
@@ -16,9 +16,9 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 |---|---|---|
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
-| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b integrada. Espacio para herramientas y dibujo del menú aprobado |
-| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | Motor y KAN-876/877 integrados |
-| E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección de Motor. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
+| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y selección integradas. Falta aprobar el dibujo del menú |
+| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877 integrados. Esperar Motor y el sí del 3/1 |
+| E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección integradas. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | consultas de operador y cambios por P5 | Consultas por WhatsApp tras E2 |
 
@@ -62,17 +62,17 @@ Cada prueba enlaza el detalle técnico de su entrega, con los archivos y las dep
 
 ### Motor
 
-**Decisión 340.** Responder con fuentes permitidas, reconocer lo desconocido y ofrecer opciones. Pase a pedido o por regla explícita. [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas) arrancan con espacio para herramientas y el dibujo del menú aprobado. Falla y tope esperan decisiones separadas. El sí al menú no las aprueba. Ninguna frena el arranque. Reutilizar 876/877. P3 comprueba continuidad. El acceso privado por WhatsApp espera E2.
+**Decisión 340.** Con el dibujo del menú aprobado arrancan [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas). Contestar con fuentes permitidas, reconocer faltantes y ofrecer opciones. Pase a pedido o por regla explícita. Falla y tope requieren decisiones aparte, sin frenar el arranque. P3 conserva el circuito. Consultas privadas por WhatsApp esperan E2.
 
 **Corte del 3/1/2027.** Resolver y Menú entran en la meta del 2/1. Revisar y pasar cada parte a PR al terminar. En `main` comprobar aislamiento, 876/877, las 101 pantallas tras corregir las 47 observadas y acierto, tiempo y costo de ocho preguntas. [Ingreso y ocho comprobaciones](../../../traspasos/23/plan.md#alcance-y-dependencias) en paralelo. E3 y E2 esperan aprobación y dependencias.
 
 Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento de intentos (`AssistantFailed`) en `WhatsAppAssistantTurnService`, además de `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Verificar que ninguna de esas causas derive por sí sola. Distinguir el menú de equipos de las opciones autorizadas de la bandeja.
 
-**Medir antes de seleccionar.** IA, después de E1b. Reusar el [registro por paso de H5](spec-parte-casos.md#medición-por-paso-y-examen-h5) sin otro ejecutor. Distinguir propuesta, entrega al chat y efecto observado. Comparar herramientas necesarias y ofrecidas, bytes, pasos, tiempo, costo, acierto, denegación correcta y silencio antes y después. Separar espera de ráfaga y llamadas al modelo. Conservar aparte el contraste con los 76 casos de origen y la calificación de acciones H5 de E3.
+**Medir las respuestas.** Reusar el [registro por paso de H5](spec-parte-casos.md#medición-por-paso-y-examen-h5). Distinguir propuesta, entrega y efecto. Comparar antes y después las herramientas necesarias y ofrecidas, bytes, pasos, tiempo, costo, acierto, denegación correcta y silencio. Separar espera de ráfaga y llamadas al modelo. Conservar aparte los 76 casos de origen y la calificación H5 de E3.
 
 [Casos, muestra y tope del examen](spec-parte-tareas.md#examen-de-motor).
 
-**Seleccionar.** IA, antes de E2, E3 y de sumar herramientas. Partir del catálogo de B1–B5. Filtrar por cuenta, acceso, organización, empresa, módulo y canal. Aplicar relevancia por pregunta, conversación y pantalla sin impedir otros temas. Reutilizar el conocimiento confirmado por puertos, sin copiar listas ni despachos por caso. Mantener el catálogo completo autorizado de F4 y el contrato MCP de F5. Medición y selección sin migración. Para el menú revisar primero el recibo existente y coordinar cualquier cambio de base.
+**Selección integrada en la app (#287 y front #118).** Reusar `AssistantToolSelectionPolicy` y `AssistantTurnToolBuilder`. Conservar los filtros por cuenta, acceso, organización, empresa, módulo y canal, el contexto vigente, el catálogo de F4 y MCP de F5. Reusar conocimiento confirmado por puertos, sin listas por caso ni migración. En WhatsApp, Traspaso reutiliza 876/877 y el recibo de la lista, sin activar su emisión. Coordinar cualquier migración.
 
 **Presentación del 8/1/2027 en PC.** Incluir solo tramos ensayados al corte del 6/1 por la noche. Crear y publicar, preguntar, abrir el formulario, adjuntar, aprobar con un tercero y consultar un resultado propio. Probar la operación por MCP autorizado y el rechazo desde otra organización. Sin depender de activar 876 ni de la carga conversacional de 317. Azure queda para después del desarrollo.
 
@@ -166,9 +166,9 @@ Todas suman sus textos en es y en, y ninguna edita el `src` con la app levantada
 
 - **E1a**. A1, A3 y A4 en orden. A2 y A5 tras A1. Avisar inicio y fin de A1. F1–F3 desde contrato generado, sin editar páginas para el ícono.
 - **E1b**. Conservar catálogo, ayuda y conexión MCP al seleccionar herramientas.
-- **Motor**. [Medir, seleccionar y coordinar la entrada](#motor) antes de E2.
+- **Motor**. [Medir, resolver y ofrecer el menú](#motor) antes de E2.
 - **E2**. Tras motor y 876/877, W1–W6 y F6. Respuesta en conversación personal, sin ocultar mensajes. Apagado global y por organización.
-- **E3**. Tras la selección, H1. H2 necesita W1. F7 y H3 según contrato. H4 espera W5 y H3. H5 sin proveedor real.
+- **E3**. Tras la aprobación del corte, H1. H2 necesita W1. F7 y H3 según contrato. H4 espera W5 y H3. H5 sin proveedor real.
 - **E4**. P1, luego P2 y F8 tras H1. Sin guardar desde el chat.
 - **E5**. O1–O3 y F9. Solo consultas sin nombres de personas.
 
@@ -285,7 +285,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Preguntar](../../../../rules/capas-y-flujo.md) | Sí | Seleccion-01 · Priorizar capacidades ya autorizadas por consulta y contexto | `AssistantToolCatalog.cs`, `AssistantTurnToolBuilder.cs` | Empleado 3 y repregunta 4 en distintas pantallas, incluso tras revocar |  |
+| ★ [Preguntar](../../../../rules/capas-y-flujo.md) | Sí | Seleccion-01 · Mantener selección autorizada por consulta y contexto | `AssistantToolSelectionPolicy.cs`, `AssistantTurnToolBuilder.cs` | Empleado 3 y repregunta 4 en distintas pantallas, incluso tras revocar |  |
 | ★ [Pedir que lo haga](../../../../rules/capas-y-flujo.md) | Sí | H1-confirmar · Conservar calificación, versión y confirmación propias del área | `AssistantActionQualifications.cs` | Empleado 15 no ofrece la acción sin calificar, botón viejo sin efecto |  |
 | ★ [Ícono en la pantalla](../../../../rules/capas-y-flujo.md) | Sí | A3-contexto · Ofrecer la pantalla como referencia | `AssistantScreenSource.cs` | Otra pregunta autorizada funciona fuera de pantalla |  |
 | ★ [Ayuda](../../../../rules/documentacion.md) | Sí | B1-ayuda · Buscar pasos según acceso e idioma | `HelpArticleReadSource.cs` | Ayuda de Atención solo para quien corresponda |  |

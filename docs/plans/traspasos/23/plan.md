@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · KAN-875 integrado. Solo se autorizan los arreglos KAN-876 a 878 y las comprobaciones indicadas. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
+**Estado:** en curso · KAN-875, 876 y 877 integrados. Se mantiene el alcance de KAN-878 y de las comprobaciones indicadas. Los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) quedan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
 
 ## Qué leer
 
@@ -24,11 +24,11 @@ Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los 
 
 ## Alcance y dependencias
 
-Mantener una rama por error y revisar cada entrega al terminar. KAN-878 y las ocho comprobaciones avanzan en paralelo a los arreglos de WhatsApp, en los turnos libres. La [meta del 2/1 y el corte del 3/1](../../plan-de-desarrollo.md#traspaso-23--alcance-del-28122026) incluyen ambos trabajos. Cada integración se autoriza aparte.
+Mantener una rama por error y revisar cada entrega al terminar. KAN-878 y las ocho comprobaciones son independientes de las respuestas y el menú de WhatsApp. La [meta del 2/1 y el corte del 3/1](../../plan-de-desarrollo.md#traspaso-23--alcance-del-28122026) incluyen ambos trabajos. Cada integración se autoriza aparte.
 
 1. **KAN-875**. Excluir a quienes corrigieron del circuito de decisión. Probar cadena histórica, cola y falta de decisores antes de 820.
 2. **KAN-876**. Foto o PDF sin formulario posible. Ofrecer la lista actual una vez, sin pase automático. Coordinar con IA, lectura genérica de planillas y reenvíos de 872 y 776.
-3. **KAN-877**. Saludo accesorio con una única oferta válida. Los dos [errores del canal](spec.md) deben entrar antes de que E2 modifique la entrada de WhatsApp.
+3. **KAN-877**. Saludo accesorio con una única oferta válida. Ambos [arreglos del canal](spec.md) ya entraron. Traspaso conserva la entrada durante Resolver y Menú. E2 espera Motor y aprobación.
 4. **KAN-878**. Solo front, independiente de 877. En `src/shared/ui/OtpInput.test.tsx` comprobar que, al borrar y reemplazar un dígito intermedio en `OtpInput.tsx`, los demás conservan su posición. Probar teclado, pegado y teléfono. Verificar el contraste del logo sobre el fondo real.
 
 **Ocho comprobaciones · 29/12.** Primero 885 por privacidad. Si se confirma exposición entre cuentas, aislar y avisar de inmediato. Después 879, 886 y 888 a 892. Registrar por cada caso si se reproduce o se descarta y con qué prueba. La comprobación no autoriza un arreglo adicional.
