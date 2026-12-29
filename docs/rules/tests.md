@@ -13,6 +13,8 @@ flowchart TD
 ```
 
 ## Cómo se hace
+**Antes de cerrar un error**, comprobá la corrección y los lugares parecidos. Dejá una prueba que falle antes del cambio y pase después. Si puede repetirse en otra área, completá la regla y el control comunes o agregalos si faltan.
+
 **Al crear o modificar una regla**, revisá qué test fallaría si se incumple. Reutilizalo o completá la cobertura que falte. En el mismo cambio, creá o actualizá el arnés y sus pruebas para que actúe solo sobre lo tocado. En «Lo verifica» indicá qué se comprueba y qué requiere revisión manual.
 
 1. **Para un cambio de lógica,** mirá el test rojo por la conducta que falta, implementá y repetí ese test en verde. Para documentación o configuración sin lógica, usá la comprobación pertinente: no escribas un test que solo repita el cambio.

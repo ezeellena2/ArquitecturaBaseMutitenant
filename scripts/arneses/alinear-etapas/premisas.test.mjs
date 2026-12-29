@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -118,9 +120,13 @@ test('el cierre exige evidencia del sí, revisar el no y conservar la referencia
   const cerrado = abierto.replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |')
     .replace(fila+'  |',fila+' Hecho · src/Reader.cs · AjenoTest devolvió 404 |')
     .replace(posterior+'  |',posterior+' Derivado · KAN-23 |');
-  assert.equal(control(cerrado,true).errores.length,0);
+  assert.equal(control(cerrado,true).errores.length,1, 'el nombre de la prueba sin su archivo no alcanza');
+  const respaldado = cerrado.replace('AjenoTest devolvió', 'tests/ReaderTests.cs · AjenoTest devolvió');
+  assert.equal(control(respaldado,true).errores.length,0);
+  for (const sinPrueba of ['src/Reader.cs','src/Otro.cs','../tests/ReaderTests.cs','pendiente'])
+    assert.equal(control(respaldado.replace('tests/ReaderTests.cs',sinPrueba),true).errores.length,1);
   for(const [bien,mal] of [['AjenoTest devolvió 404','pendiente'], ['src/Reader.cs','—'], ['Derivado · KAN-23','Derivado · otro'], ['Revisado · sigue sin escritura','OK']])
-    assert.equal(control(cerrado.replace(bien,mal),true).errores.length,1);
+    assert.equal(control(respaldado.replace(bien,mal),true).errores.length,1);
 });
 
 test('alinear-etapas separa alertas, omite cerrados y no habilita trabajos por su cuenta', async () => {
@@ -176,11 +182,15 @@ test('el comando limita la escritura al plan y el hook y el PR leen índice y co
   assert.equal(await ejecutar(raiz,[ruta,'--cierre'],()=>{}),2);
   const cerrado = completo.replace('pendiente','cerrado').replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |');
   const evidencia = cerrado.replace(negativa+' Revisado · sigue sin escritura |',fila+' Hecho · src/Reader.cs · AjenoTest devolvió 404 |');
-  await guardar(ruta,evidencia);
+  await guardar(ruta,evidencia.replace('AjenoTest devolvió', 'tests/ReaderTests.cs · AjenoTest devolvió'));
   await git(raiz,['add',ruta]);
   assert.ok((await rojos()).some(h=>h.real.includes('src/Reader.cs')));
   await guardar('src/Reader.cs','// referencia del ejemplo');
   await git(raiz,['add','src/Reader.cs']);
+  await guardar('tests/ReaderTests.cs','// caso de prueba');
+  assert.ok((await rojos()).some(h=>h.real.includes('tests/ReaderTests.cs')));
+  assert.equal(await ejecutar(raiz,[ruta,'--cierre'],()=>{}),0);
+  await git(raiz,['add','tests/ReaderTests.cs']);
   assert.deepEqual(await rojos(),[]);
   await guardar(ruta,cerrado);
   await git(raiz,['add',ruta]);
@@ -241,6 +251,33 @@ test('cerrar un hito no sustituye revisar las evidencias del plan antes de retir
   assert.ok((await rojos(['HEAD~2','HEAD'])).length, 'el PR debe partir de un cierre ya integrado');
 });
 
+test('de insumo a cerrado se exigen los diez pasos y ambas referencias en el índice y en el PR', async t=>{
+  const {guardar,preparar,confirmar,rojos}=await repositorio(t);
+  const viejo = 'docs/plans/viejo/plan.md', falta = 'docs/plans/falta/plan.md';
+  const insumo = completo.replace('pendiente','insumo');
+  await guardar(viejo,'**Estado:** insumo');
+  await guardar(falta,insumo);
+  await guardar(ruta,insumo);
+  await preparar();
+  await confirmar();
+  const cierre = completo.replace('pendiente','cerrado')
+    .replace(negativa+'  |',fila+' Hecho · src/Reader.cs · tests/ReaderTests.cs · AjenoTest devolvió 404 |')
+    .replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |');
+  await guardar(viejo,'**Estado:** cerrado');
+  await guardar(falta,cierre.replaceAll('Reader','Ausente'));
+  await guardar(ruta,cierre);
+  await guardar('src/Reader.cs','// referencia del ejemplo');
+  await guardar('tests/ReaderTests.cs','// caso de prueba');
+  await preparar();
+  const indice = await rojos();
+  await confirmar();
+  for (const errores of [indice,await rojos(['HEAD^','HEAD'])]) {
+    assert.deepEqual(new Set(errores.map(h=>h.archivo)),new Set([viejo,falta]));
+    for (const archivo of ['src/Ausente.cs','tests/AusenteTests.cs'])
+      assert.ok(errores.some(h=>h.archivo===falta && h.real.includes(archivo)));
+  }
+});
+
 test('cada ficha nueva exige su vínculo, aunque cambie otro plan en el índice o en el PR',async t=>{
   const {guardar,preparar,confirmar,rojos}=await repositorio(t);
   const pagos='docs/features/pagos.md', marca='docs/plans/marca/plan.md';
@@ -282,4 +319,74 @@ test('el arranque local indica el comando y el cierre desde el índice y las dos
     assert.match(guia,/premisas\.mjs/);
     assert.match(guia,/--cierre/);
   }
+});
+
+test('el coordinador rechaza un plan viejo al empezar y al retomar, sin modificarlo', async t=>{
+  const {raiz,guardar} = await repositorio(t);
+  const plan = 'docs/plans/notificaciones/etapas/n00-cimientos/plan.md';
+  const cli = fileURLToPath(new URL('../coordinador/programa.mjs',import.meta.url));
+  const iniciar = () => spawnSync(process.execPath,[cli,'--plan',plan],{cwd:raiz,encoding:'utf8'});
+  await guardar(plan.replace('plan.md','spec.md'),'# Contrato');
+  const spec = '\nSpec: [Contrato](spec.md)\n';
+  for (const estado of ['pendiente','en curso']) {
+    const viejo = '# Anterior\n**Estado:** '+estado+spec;
+    await guardar(plan,viejo);
+    const r = iniciar();
+    assert.notEqual(r.status,0);
+    assert.match(r.stderr,/--actualizar/);
+    assert.doesNotMatch(r.stdout,/Habilitado/);
+    assert.equal(await readFile(join(raiz,plan),'utf8'),viejo);
+  }
+  assert.equal(await ejecutar(raiz,[plan,'--actualizar'],()=>{}),2);
+  assert.notEqual(iniciar().status,0);
+  for (const estado of ['cerrado','insumo']) {
+    await guardar(plan,completo.replace('pendiente',estado)
+      .replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |')+spec);
+    assert.notEqual(iniciar().status,0,estado);
+  }
+  await guardar(plan,completo+spec);
+  const r = iniciar();
+  assert.equal(r.status,0,r.stderr);
+  assert.match(r.stdout,/Habilitado N0/);
+});
+
+test('el índice y el PR frenan el paso a en curso, sin barrer cambios editoriales', async t=>{
+  const {guardar,preparar,confirmar,rojos}=await repositorio(t);
+  await guardar(ruta,'# Viejo\n**Estado:** pendiente');
+  await preparar();
+  await confirmar();
+  await guardar(ruta,'# Editado\n**Estado:** pendiente');
+  await preparar();
+  assert.deepEqual(await rojos(),[]);
+  await guardar(ruta,'# Editado\n**Estado:** cerrado');
+  await preparar();
+  assert.ok((await rojos()).some(h=>h.archivo===ruta));
+  await guardar(ruta,'# Editado\n**Estado:** en curso');
+  await preparar();
+  assert.ok((await rojos()).some(h=>h.archivo===ruta));
+  await confirmar();
+  assert.ok((await rojos(['HEAD^','HEAD'])).some(h=>h.archivo===ruta));
+});
+
+test('el cierre local verifica el archivo y la prueba del front en el clon vecino', async t=>{
+  const carpeta = await mkdtemp(join(tmpdir(),'premisas-web-'));
+  t.after(()=>rm(carpeta,{recursive:true,force:true}));
+  const raiz = join(carpeta,'back'), web = join(carpeta,'ArquitecturaBaseMutitenantFront','src');
+  await mkdir(dirname(join(raiz,ruta)),{recursive:true});
+  await mkdir(web,{recursive:true});
+  await writeFile(join(raiz,plantilla),formato);
+  const texto = completo.replace(negativa+'  |',fila+' Hecho · front/src/Button.tsx · front/src/Button.test.tsx · Se deshabilitó al confirmar |')
+    .replaceAll(negativa+'  |',negativa+' Revisado · sigue sin escritura |');
+  await git(raiz,['init','-q']);
+  await writeFile(join(raiz,ruta),texto.replace('pendiente','cerrado'));
+  await git(raiz,['add','.']);
+  const errores = async ()=>(await controlar(raiz)).filter(h=>!h.aviso && /Premisas/.test(h.real));
+  const cierre = () => ejecutar(raiz,[ruta,'--cierre'],()=>{});
+  assert.equal(await cierre(),2);
+  await writeFile(join(web,'Button.tsx'),'');
+  assert.equal(await cierre(),2);
+  assert.ok((await errores()).some(h=>h.real.includes('front/src/Button.test.tsx')));
+  await writeFile(join(web,'Button.test.tsx'),'');
+  assert.equal(await cierre(),0);
+  assert.deepEqual(await errores(),[]);
 });

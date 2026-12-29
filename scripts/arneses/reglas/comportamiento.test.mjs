@@ -107,7 +107,7 @@ test('se agrupa por proyecto, con métodos exactos, sin repetir los de dos pieza
 
 test('el catálogo apunta a fuentes y pruebas concretas del back y deja 7 y 14 en el front', () => {
   assert.deepEqual([...new Set(catalogo.map(p=>p.caso))].sort((a,b)=>a-b),
-    [1,2,3,4,5,6,8,9,10,11,12,13,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]);
+    [1,2,3,4,5,6,8,9,10,11,12,13,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]);
   for (const {fuentes, proyecto, metodo, parte} of catalogo) {
     for (const ruta of fuentes) {
       assert.ok(readFileSync(ruta).length, ruta);
@@ -120,4 +120,44 @@ test('el catálogo apunta a fuentes y pruebas concretas del back y deja 7 y 14 e
     assert.ok(texto.includes('namespace '+proyecto+'.'+segmentos.slice(0,-1).join('.')+';'), archivo);
     assert.ok(texto.includes(' '+nombre+'('), nombre);
   }
+});
+
+test('el dato de la respuesta se coteja en propuesta y recuperación sin duplicar casos', () => {
+  const ruta = nombre => fuente('Application/Modules/Assistant/Services/'+nombre);
+  const resolucion = nombre => 'Modules.Assistant.AssistantChannelResolutionTests.'+nombre;
+  const agente = nombre => 'Modules.Assistant.AssistantConversationAgentTests.'+nombre;
+  const precios = [
+    'A_figure_needs_its_own_fact_and_the_complete_service_identity',
+    'A_different_service_amount_currency_or_condition_is_not_price_evidence',
+    'Only_current_authorized_knowledge_can_support_a_price_on_both_paths',
+    'A_confirmed_price_or_free_service_can_be_quoted_and_recovered',
+    'Duration_is_not_treated_as_a_price',
+    'An_address_remains_usable_and_a_missing_price_does_not_erase_the_other_answer',
+  ].map(resolucion);
+  const horarios = [
+    'A_range_in_a_faq_depends_on_todays_calendar_even_without_schedule_keywords',
+    'An_authorized_address_survives_the_missing_hours_in_a_double_question',
+    'Todays_hours_and_address_do_not_prove_a_different_answer',
+    'A_range_is_supported_on_the_open_day_without_a_faq',
+    'Today_cannot_borrow_a_weekly_slot_against_a_special_date',
+    'Today_uses_the_organizations_local_date_on_both_paths',
+    'An_unknown_or_different_day_cannot_supply_todays_hours',
+    'A_closure_overrides_the_weekly_faq_without_erasing_a_separate_confirmed_price',
+  ].map(resolucion);
+  const precio = agente('A_price_without_a_source_is_not_proposed_or_replayed_even_if_the_provider_reports_no_gap');
+  const recuperacion = agente('Special_hours_for_today_survive_recovery_without_another_provider_call');
+  const simulacion = agente('Simulation_uses_the_local_day_for_todays_special_hours');
+  function comprobar(archivos, esperados) {
+    assert.deepEqual(seleccionar(archivos.map(ruta)).map(p=>p.metodo).sort(),esperados.toSorted(),archivos.join(', '));
+  }
+  const reglas = ['AssistantChannelProposalPolicy','AssistantChannelResolutionPolicy','AssistantChannelPricePolicy'];
+  const todos = [...precios,...horarios,precio,recuperacion,simulacion];
+  for (const regla of reglas) comprobar([regla],todos);
+  comprobar([...reglas,'AssistantAgentSimulationRequester'],todos);
+  for (const entrada of ['AssistantChannelExecutionRequester','ConversationAgentService'])
+    comprobar([entrada],[...horarios,precio,recuperacion]);
+  comprobar(['AssistantChannelTurnBuilder'],[...horarios,recuperacion,simulacion]);
+  comprobar(['AssistantAgentSimulationRequester'],[...horarios,simulacion]);
+  comprobar(['AssistantAgentSimulationBuilder'],[simulacion]);
+  assert.equal(seleccionar([ruta('Otra/AssistantChannelProposalPolicy')]).length,0);
 });
