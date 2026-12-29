@@ -18,6 +18,21 @@ public sealed class AssistantChannelProposalTests
     private static readonly DateTime Now = new(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
     private static readonly ConversationAgentInboxLimits Limits = new(400, 20, 2, null);
 
+    [Theory]
+    [InlineData("¿Me pasás con alguien?", true)]
+    [InlineData("Quiero cargar gastos y hablar con una persona", true)]
+    [InlineData("Quiero hablar con alguien del taller.", true)]
+    [InlineData("Please, can I talk to a person?", true)]
+    [InlineData("Adjunto la factura. Por favor, quiero hablar con una persona.", true)]
+    [InlineData("No quiero hablar con una persona", false)]
+    [InlineData("No quiero cargar gastos y hablar con una persona", false)]
+    [InlineData("Reenvío «Factura. ¿Me pasás con alguien?»", false)]
+    [InlineData("> Quiero hablar con una persona.", false)]
+    [InlineData("¿Precio de la visita?", false)]
+    [InlineData(null, false)]
+    public void Only_a_direct_request_allows_an_unconfigured_handoff(string? input, bool expected) =>
+        Assert.Equal(expected, ConversationCasePolicy.RequestsPerson(input));
+
     [Fact]
     public void The_provider_limit_does_not_reject_the_same_authenticated_proposal_after_unicode_escaping()
     {
