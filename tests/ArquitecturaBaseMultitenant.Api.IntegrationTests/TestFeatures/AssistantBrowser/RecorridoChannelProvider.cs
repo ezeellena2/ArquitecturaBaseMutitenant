@@ -1,6 +1,9 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Hosting;
@@ -34,7 +37,9 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider, IAss
             ? """{"rule":{"event":"Received","conditions":[],"actions":[{"kind":"BuildPdf"}]}}"""
             : ReplyTo(messages.Single(message => message.Role == ChatRole.User).Text
                 ?? throw new InvalidOperationException("The channel fixture did not receive a turn."));
-        return Task.FromResult(new AssistantChannelProviderResponse(formatted, Usage, null));
+        return Task.FromResult(formatted is null
+            ? new AssistantChannelProviderResponse(null, null, AssistantErrors.ProviderUnavailableCode)
+            : new AssistantChannelProviderResponse(formatted, Usage, null));
     }
 
     public bool Fits(AssistantChatBinding binding, IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools) => Fits(binding, messages);
@@ -59,7 +64,7 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider, IAss
         return Task.FromResult(new AssistantChannelAuthoringProviderResponse([], reply, Usage, null));
     }
 
-    internal static string ReplyTo(string prompt)
+    internal static string? ReplyTo(string prompt)
     {
         var end = prompt.IndexOf('\n');
         using var json = JsonDocument.Parse(end >= 0 ? prompt[..end] : prompt);
@@ -69,9 +74,15 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider, IAss
             .ToArray();
         var incoming = history.Where(item => item.Incoming).Select(item => item.Text).ToArray();
         var last = incoming.Last();
+        // T23. La falla se simula en la llamada. El tope mensual se prueba antes, en la admisión del turno.
+        if (last == "T23:falla. ¿Cuánto cuesta el envío a Salta?") return null;
+        if (last.StartsWith("E23:desconocido", StringComparison.Ordinal) || last == "¿Cuánto cuesta el envío a Salta?")
+            return Answers(null);
+        if (last == "¿Abren el sábado?") return Answers(SaturdayHours(turn));
+        if (last == "¿Abren el sábado? ¿Cuánto vendimos?") return Answers(SaturdayHours(turn), includeSales: true);
         var e24 = new E24Turn(incoming, [.. history.Where(item => !item.Incoming).Select(item => item.Text)], Presentation(turn));
         if (ReplyToE24(last, e24) is { } reply)
-            return JsonSerializer.Serialize(new { actions = new[] { new { kind = "AnswerFromKnowledge", reply } } });
+            return Answers(reply);
         if (last.Contains("E23:servicio", StringComparison.Ordinal))
         {
             var target = turn.GetProperty("candidates").EnumerateArray()
@@ -79,11 +90,25 @@ internal sealed class RecorridoChannelProvider : IAssistantChannelProvider, IAss
             if (target.ValueKind == JsonValueKind.Object)
                 return JsonSerializer.Serialize(new { actions = new[] { new { kind = "OfferForm", definitionId = target.GetProperty("definitionId").GetGuid() } } });
         }
-        if (last.Contains("E23:desconocido", StringComparison.Ordinal))
-            return """{"actions":[{"kind":"Handoff","why":"No tenemos confirmado ese dato."}]}""";
         if (last.Contains("E23:rafaga", StringComparison.Ordinal))
             return """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Sí, hacemos envíos a Córdoba."},{"kind":"AnswerFromKnowledge","reply":"Podés consultar por tu pedido."},{"kind":"AnswerFromKnowledge","reply":"Gracias por escribir a Grupo Delta."}]}""";
         return """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Sí, hacemos envíos a Córdoba."}]}""";
+    }
+
+    // La respuesta nula deja que Resolver oriente en el idioma del canal. No hay una fuente de ventas en este recorrido.
+    private static string Answers(string? reply, bool includeSales = false)
+    {
+        var answer = new { kind = "AnswerFromKnowledge", reply };
+        return JsonSerializer.Serialize(new { actions = includeSales ? new[] { answer, answer with { reply = null } } : [answer] });
+    }
+
+    private static string? SaturdayHours(JsonElement turn)
+    {
+        if (!turn.TryGetProperty("confirmedBusinessInformation", out var info) || info.ValueKind != JsonValueKind.Object ||
+            !info.TryGetProperty("hours", out var hours)) return null;
+        var days = hours.Deserialize<ConversationKnowledgeHours>(AssistantChannelTurnBuilder.Json)?.Days;
+        return days is { Count: 7 } && days[5] is { State: ConversationBusinessDayState.Open, Slots: [var slot] }
+            ? $"{slot.From} – {slot.To}" : null;
     }
 
     // El perfil del asistente que contesta viaja en los datos del turno (AssistantChannelTurnBuilder), no en las instrucciones fijas.
