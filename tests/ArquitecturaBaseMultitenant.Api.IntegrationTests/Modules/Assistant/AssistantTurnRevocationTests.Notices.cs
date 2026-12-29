@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
@@ -12,6 +15,70 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 /// <summary>Interrumpe la campana y las aprobaciones con otra sesión, antes del modelo o del primer texto.</summary>
 public sealed partial class AssistantTurnRevocationTests
 {
+    [Theory]
+    [InlineData("en-US", "ENG", "How many unread notices do I have?", "Pending approval in Privado ENG — 1", "sign-in methods")]
+    [InlineData("es-AR", "ESP", "¿Cuántos avisos sin leer tengo?", "1 por aprobar en Privado ESP", "los métodos de ingreso")]
+    public async Task Notices_match_the_account_bell_during_the_turn_and_each_recheck(
+        string language, string prefix, string question, string expected, string missing)
+    {
+        using var asker = await AskerAsync(language);
+        var (role, _) = await stage.GrantAsync(asker.MemberId, Permissions.Forms.ApprovalsDecide, null);
+        await GrantAsync(asker, Permissions.Users.Read);
+        await PendingAsync(prefix, role);
+        var bell = await asker.BellAsync();
+        Assert.Equal(2, bell.Unread);
+        Assert.Equal(expected, bell.Items[0].Text);
+        Assert.Equal(missing, Assert.Single(bell.Missing));
+
+        var cultures = new ConcurrentQueue<string>();
+        stage.Notices.Observe = _ => cultures.Enqueue(CultureInfo.CurrentUICulture.Name);
+        try
+        {
+            Ask("my_notices", []);
+            Provider.ToolResults.Clear();
+            var answer = await asker.AskAsync(await asker.ConversationAsync(), question: question);
+            Assert.Equal("done", answer.Terminal.Event);
+            using var payload = JsonDocument.Parse(Assert.Single(Provider.ToolResults));
+            var data = payload.RootElement.GetProperty("data");
+            Assert.Equal(bell.Unread, data.GetProperty("unread").GetInt32());
+            Assert.Equal(bell.Items.Count, data.GetProperty("totalCount").GetInt32());
+            Assert.True(cultures.Count > 1, "La lectura debe volver a comprobarse antes de entregar.");
+            Assert.All(cultures, culture => Assert.Equal(language, culture));
+            Assert.Equal(bell.Items.Select(item => (item.Text, item.OccurredAtUtc, item.Read, item.Group)),
+                data.GetProperty("items").EnumerateArray().Select(item => (item.GetProperty("text").GetString()!,
+                    item.GetProperty("occurredAtUtc").GetDateTime(), item.GetProperty("read").GetBoolean(), item.GetProperty("group").GetString()!)));
+            Assert.Equal(bell.Missing, data.GetProperty("missing").EnumerateArray().Select(item => item.GetString()));
+        }
+        finally { stage.Notices.Observe = null; }
+    }
+
+    [Fact]
+    public async Task Concurrent_notice_turns_keep_each_owners_language_and_do_not_change_the_host_default()
+    {
+        using var first = await AskerAsync("en-US");
+        using var second = await AskerAsync("es-AR");
+        await GrantAsync(first, Permissions.Users.Read);
+        await GrantAsync(second, Permissions.Users.Read);
+        var english = await first.ConversationAsync();
+        var spanish = await second.ConversationAsync();
+        var initial = CultureInfo.DefaultThreadCurrentUICulture;
+        var reads = new ConcurrentQueue<(Guid User, string Culture)>();
+        stage.Notices.Observe = user => reads.Enqueue((user, CultureInfo.CurrentUICulture.Name));
+        try
+        {
+            Ask("my_notices", []);
+            Provider.ToolResults.Clear();
+            var answers = await Task.WhenAll(first.AskAsync(english, question: "How many unread notices do I have?"),
+                second.AskAsync(spanish, question: "¿Cuántos avisos sin leer tengo?"));
+            Assert.All(answers, answer => Assert.Equal("done", answer.Terminal.Event));
+            Assert.Contains(reads, read => read.User == first.UserId);
+            Assert.Contains(reads, read => read.User == second.UserId);
+            Assert.All(reads, read => Assert.Equal(read.User == first.UserId ? (first.UserId, "en-US") : (second.UserId, "es-AR"), read));
+            Assert.Equal(initial, CultureInfo.DefaultThreadCurrentUICulture);
+        }
+        finally { stage.Notices.Observe = null; }
+    }
+
     [Theory]
     [InlineData("PER", false)]
     [InlineData("MOD", true)]
@@ -49,18 +116,19 @@ public sealed partial class AssistantTurnRevocationTests
         await AssertRemainingNoticeAsync(asker, "PRE");
     }
 
-    [Fact]
-    public async Task Notices_recheck_the_name_of_a_missing_source_even_when_rows_are_unchanged()
+    [Theory]
+    [InlineData("es-AR", "los métodos de ingreso")]
+    [InlineData("en-US", "sign-in methods")]
+    public async Task Notices_recheck_the_name_of_a_missing_source_even_when_rows_are_unchanged(string language, string missing)
     {
-        using var asker = await AskerAsync();
+        using var asker = await AskerAsync(language);
         var revoke = await GrantAsync(asker, Permissions.Users.Read);
         Ask("my_notices", []);
         var answer = await asker.AskAsync(await asker.ConversationAsync(), Moment.BeforeText, revoke);
 
         var partial = Session.LastToolResult();
         Assert.Contains("\"partial\":true", partial, StringComparison.Ordinal);
-        Assert.True(partial.Contains("los métodos de ingreso", StringComparison.Ordinal)
-            || partial.Contains("sign-in methods", StringComparison.Ordinal), partial);
+        Assert.Contains(missing, partial, StringComparison.Ordinal);
         await AssertCutAsync(asker, answer, string.Empty);
         await AssertRemainingNoticeAsync(asker, "missing");
     }
@@ -177,9 +245,11 @@ public sealed partial class AssistantTurnRevocationTests
     internal sealed class RemainingNotice : INotificationSource
     {
         internal Func<Task>? AfterRead { get; set; }
+        internal Action<Guid>? Observe { get; set; }
 
         public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken cancellationToken)
         {
+            Observe?.Invoke(context.UserId);
             if (AfterRead is { } change)
             {
                 AfterRead = null;

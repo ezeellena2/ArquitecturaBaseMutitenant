@@ -20,6 +20,7 @@ public static class ErrorTexts
 ### Qué cultura se usa
 - **En una petición:** la de `Accept-Language`, si está habilitada en `ICultureCatalog`.
 - **En segundo plano** (correo, WhatsApp), explícita: la de la cuenta; si no hay, la de la organización; si no, la predeterminada.
+- **En el Asistente**, el turno y su monitor fijan `CurrentUICulture` en su flujo asíncrono según la cuenta revalidada. Conservá los valores globales del proceso.
 - **Caída de idioma:** `CultureProfiles` exige que la pedida y cada `FallbackCulture` estén habilitadas y termina en la predeterminada; `FormattingTexts` sigue la misma cadena, sin la caída implícita del ICU del host.
 ### Lo que no es texto de interfaz
 - **Términos y privacidad:** su texto está en `platform.LegalDocumentContents`, una fila por cultura ([datos-personales](datos-personales.md)).
@@ -51,8 +52,8 @@ public static class ErrorTexts
 ## Lo verifica
 - `ResourceParityTests` (E1) compara las claves y los argumentos de los recursos del núcleo que enumera y de los módulos instalados en Application.
 - `ErrorCodeTests` (E0): cada código de error, también de un módulo, tiene su texto en los dos idiomas.
-- `VoseoTests` (E12): ningún tuteo ni «tenant» en los resources del núcleo y de los módulos.
-- `RetiredWordsTests` (E12): ninguna palabra retirada («Deshabilitar», «Eliminar»).
+- `VoseoTests` y `RetiredWordsTests` (E12) controlan el tuteo, «tenant» y las palabras retiradas («Deshabilitar», «Eliminar») en los recursos del núcleo y los módulos.
+- `AssistantTurnRevocationTests` (E12) compara textos y fuentes faltantes con la campana en ambos idiomas y verifica el aislamiento entre cuentas. Revisá en pantalla la redacción final.
 - `CoreTextsNeutralTests` (E12): ningún resource del núcleo nombra a un módulo, salvo los permisos del catálogo.
 - `WhatsAppErrorLocalizationTests` (E8): el error de un módulo sale traducido por su puerto.
 ## Detalle
