@@ -69,7 +69,7 @@ public sealed partial class AssistantContextTests
             var before = session.Provider.ToolResults.Count;
             var conversation = await session.ConversationAsync();
             var result = await SendWithContextAsync(session.Client, session.Path, conversation, question, null);
-            Assert.True(result.Event == "done", result.Data.ToString());
+            Assert.True(result.Event == "done", $"{question} ({key}) {result.Data}");
             Assert.True(session.Provider.ToolResults.Count > before, question);
             Assert.Contains(expected, session.LastToolResult(), StringComparison.Ordinal);
             Assert.DoesNotContain("tenantId", session.LastToolResult(), StringComparison.OrdinalIgnoreCase);

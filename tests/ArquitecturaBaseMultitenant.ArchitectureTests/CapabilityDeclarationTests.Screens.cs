@@ -191,6 +191,32 @@ public sealed partial class CapabilityDeclarationTests
         Assert.Contains(violations, v => v.Contains("Screen.business.probe.Name", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Only_the_extra_permission_of_the_read_can_enable_a_record_on_a_less_privileged_screen()
+    {
+        var read = new ReadCapability("org_probe", 1, Access.Business, [Permissions.Roles.Read], null,
+            [new("id", "uuid", true)])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = [],
+            Screen = null,
+        };
+        var screen = new AssistantScreen("business.probe", Access.Business, "/org/probe/{id}")
+        {
+            Permissions = [Permissions.Users.Read],
+        };
+        var reads = new Dictionary<(string, int), ReadCapability> { [(read.Key, read.Version)] = read };
+        string[] Issues(string? permission)
+        {
+            var record = new AssistantScreenRecord("probe", read.Key, read.Version, "id") { RequiredPermission = permission };
+            return RecordViolations(screen with { Record = record }, record, reads).ToArray();
+        }
+
+        Assert.NotEmpty(Issues(null));
+        Assert.NotEmpty(Issues(Permissions.Roles.Manage));
+        Assert.Empty(Issues(Permissions.Roles.Read));
+    }
+
     private static (AssistantScreen Screen, ResourceManager Texts)[] DeclaredScreens() =>
         CreateSources<IAssistantScreenSource>(ApplicationAssembly)
             .SelectMany(source => source.Screens.Select(screen => (screen, source.Texts)))
@@ -282,8 +308,13 @@ public sealed partial class CapabilityDeclarationTests
             ? anyOf.Select(choice => EffectiveOf([.. screen.Permissions, choice])).ToArray()
             : [EffectiveOf(screen.Permissions)];
 
+        // La pantalla puede abrirse sin la lectura. Solo se admite el permiso exacto de la ficha,
+        // que el servidor vuelve a exigir al leer y que el front consulta antes de adjuntar el identificador.
+        var required = read.PermissionsFor(screen.Access);
+        var extra = screen.Record?.RequiredPermission;
+        if (extra is not null && !required.Contains(extra, StringComparer.Ordinal)) return false;
         return screenPaths.Any(granted =>
-            read.Permissions.All(granted.Contains)
+            required.All(permission => permission == extra || granted.Contains(permission))
             && (read.AnyOfPermissions is not { Count: > 0 } readAnyOf || readAnyOf.Any(granted.Contains)));
     }
 

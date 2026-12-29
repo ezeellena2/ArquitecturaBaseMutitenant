@@ -12,6 +12,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.AI;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -98,15 +99,9 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             if (asked >= 0 && result.Value.Requester is { } requester)
                 messages[asked + 1].Contents.Add(new Microsoft.Extensions.AI.TextContent(
                     await requestTime.BuildAsync(context[asked].CreatedAtUtc, requester, ct)));
-            var handoffAuthoringOnly = result.Value.StartCallSequence > 1;
-            var (offersActions, offersReports) = await PreloadTurnCapabilitiesAsync(result.Value, handoffAuthoringOnly, messages, ct);
-            return result.Value with
+            var withTools = await PrepareToolsAsync(result.Value, messages, context, asked, ct);
+            return withTools with
             {
-                Tools = await tools.BuildAsync(offersActions, offersReports, ct, result.Value.OfferedAuthoring,
-                    result.Value.OfferedHomeHandoff, result.Value.CanContinueAuthoring, handoffAuthoringOnly),
-                Messages = messages,
-                ContextMessages = null,
-                PendingScreenContext = PendingScreenContextOf(handoffAuthoringOnly, context, asked),
                 DocumentAuthoringExample = exampleOffer,
                 DocumentAuthoringPermissions = exampleOffer?.TemplateIds.Count switch
                 {
@@ -117,9 +112,33 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             };
         });
 
-    private async Task<(bool OffersActions, bool OffersReports)> PreloadTurnCapabilitiesAsync(
-        AssistantTurnExecution claimed, bool handoffAuthoringOnly, List<Microsoft.Extensions.AI.ChatMessage> messages, CancellationToken ct)
+    private async Task<AssistantTurnExecution> PrepareToolsAsync(AssistantTurnExecution turn, List<ChatMessage> messages,
+        IReadOnlyList<AssistantMessageResponse> context, int asked, CancellationToken ct)
     {
+        var handoffAuthoringOnly = turn.StartCallSequence > 1;
+        var (preload, datasets) = await PreloadTurnCapabilitiesAsync(turn, handoffAuthoringOnly, ct);
+        var offered = await tools.BuildAsync(preload.ContainsKey(AssistantActionTools.ListKey),
+            preload.ContainsKey(AssistantReportBuilder.ToolKey), ct, turn.OfferedAuthoring,
+            turn.OfferedHomeHandoff, turn.CanContinueAuthoring, handoffAuthoringOnly);
+        var selected = handoffAuthoringOnly || asked < 0 ? offered : tools.Select(offered, context[asked],
+            context.Take(asked).LastOrDefault(row => row.Role == AssistantMessageRole.User), turn.CanContinueAuthoring, datasets);
+        foreach (var tool in selected)
+            if (preload.TryGetValue(tool.Name, out var extra)) messages.AddRange(extra);
+        return turn with
+        {
+            Tools = selected,
+            DeferredTools = offered.Except(selected).ToArray(),
+            ToolContext = preload,
+            Messages = messages,
+            ContextMessages = null,
+            PendingScreenContext = PendingScreenContextOf(handoffAuthoringOnly, context, asked),
+        };
+    }
+
+    private async Task<(Dictionary<string, ChatMessage[]> Context, AssistantReportToolData? Datasets)> PreloadTurnCapabilitiesAsync(
+        AssistantTurnExecution claimed, bool handoffAuthoringOnly, CancellationToken ct)
+    {
+        var preload = new Dictionary<string, ChatMessage[]>(StringComparer.Ordinal);
         // 0068 §7: la lista precargada de lo sellado que se sigue ofreciendo, al final del pedido y como resultado de una
         // herramienta: es un dato, nunca una instrucción. Sin nada que ofrecer, el turno va sin las herramientas de acciones.
         AssistantToolExecution? preloaded = null;
@@ -128,22 +147,23 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                 inner.PreloadActionsAsync(new(offered, claimed.Binding.ProviderModelId, false), c), ct);
         if (preloaded is not null)
         {
-            messages.Add(new(Microsoft.Extensions.AI.ChatRole.Assistant,
-                [new Microsoft.Extensions.AI.FunctionCallContent(AssistantActionTools.PreloadCallId, AssistantActionTools.ListKey)]));
-            messages.Add(new(Microsoft.Extensions.AI.ChatRole.Tool,
-                [new Microsoft.Extensions.AI.FunctionResultContent(AssistantActionTools.PreloadCallId, preloaded.Data)]));
+            preload[AssistantActionTools.ListKey] = Pair(AssistantActionTools.PreloadCallId, AssistantActionTools.ListKey, preloaded.Data);
         }
         // ADR 0074, pilar 2: los datasets que quien pregunta puede usar, también como dato y al final; sin ninguno, va sin report.
         var datasets = handoffAuthoringOnly ? null
-            : await readOnly.RunAsync<AssistantTurnToolBuilder, AssistantToolExecution?>((inner, c) => inner.PreloadReportsAsync(c), ct);
+            : await readOnly.RunAsync<AssistantTurnToolBuilder, AssistantReportToolData?>((inner, c) => inner.PreloadReportsAsync(c), ct);
         if (datasets is not null)
         {
-            messages.Add(new(Microsoft.Extensions.AI.ChatRole.Assistant,
-                [new Microsoft.Extensions.AI.FunctionCallContent(AssistantReportBuilder.PreloadCallId, AssistantReportBuilder.PreloadKey)]));
-            messages.Add(new(Microsoft.Extensions.AI.ChatRole.Tool,
-                [new Microsoft.Extensions.AI.FunctionResultContent(AssistantReportBuilder.PreloadCallId, datasets.Data)]));
+            preload[AssistantReportBuilder.ToolKey] = Pair(AssistantReportBuilder.PreloadCallId, AssistantReportBuilder.PreloadKey,
+                AssistantProviderJson.Serialize(datasets));
         }
-        return (preloaded is not null, datasets is not null);
+        return (preload, datasets);
+
+        static ChatMessage[] Pair(string id, string key, string data) =>
+        [
+            new(ChatRole.Assistant, [new FunctionCallContent(id, key)]),
+            new(ChatRole.Tool, [new FunctionResultContent(id, data)]),
+        ];
     }
 
     private static AssistantMessageContextResponse? PendingScreenContextOf(

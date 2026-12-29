@@ -258,10 +258,16 @@ internal sealed partial class AssistantTurnRunner(
             if (calls.Any(call => call.Name == AssistantHomeAuthoringTool.Name))
                 return await StartHomeAuthoringAsync(run, sequence, calls, outcome, execution.Token);
             messages.AddMessages(response);
-            if (await RunToolsAsync(run, messages, calls, sequence + 1, outcome, execution.Token) is not { } results) return null;
+            var discovered = new HashSet<string>(StringComparer.Ordinal);
+            if (await RunToolsAsync(run, messages, calls, sequence + 1, outcome, discovered, execution.Token) is not { } results) return null;
             foreach (var call in calls)
                 if (turn.OfferedAuthoring?.Contains(call.Name) == true) forwardedAuthoring.Add(call.Name);
             messages.Add(results);
+            if (discovered.Count > 0)
+            {
+                turn = Expand(turn, messages, discovered);
+                run = run with { Turn = turn };
+            }
         }
         return null;
     }

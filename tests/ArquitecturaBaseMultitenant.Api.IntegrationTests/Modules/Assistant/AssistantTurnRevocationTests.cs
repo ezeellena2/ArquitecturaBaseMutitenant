@@ -272,12 +272,12 @@ public sealed partial class AssistantTurnRevocationTests(AssistantTurnRevocation
 
         /// <summary>Pregunta y lee hasta el final; en <paramref name="moment"/> el proveedor espera a que pase <paramref name="change"/>.</summary>
         internal async Task<Answer> AskAsync(AssistantConversationSummaryResponse conversation, Moment? moment = null, Func<Task>? change = null,
-            object? context = null, string question = "¿Qué hay?")
+            object? context = null, string? question = null)
         {
             session.Provider.Reached = reached => reached == moment ? OutsideAsync(change!) : Task.CompletedTask;
             var body = JsonSerializer.Serialize(new
             {
-                text = question,
+                text = question ?? session.QuestionFor(session.Provider.ToolKey),
                 attachmentIds = Array.Empty<Guid>(),
                 conversationVersion = conversation.Version,
                 context,

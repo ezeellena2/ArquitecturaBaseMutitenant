@@ -21,7 +21,7 @@ internal sealed class WhatsAppReadSource(IConversationAgentReader agents, IWhats
     IOrganizationWhatsAppTeamService teams, IWhatsAppAttentionService attention, IWhatsAppSettingsService settings, ITenantContext tenant)
     : IReadCapabilitySource
 {
-    private const string Assistants = "org_whatsapp_assistants";
+    internal const string Assistants = "org_whatsapp_assistants";
     private const string Teams = "org_whatsapp_teams";
     private const string Attention = "org_whatsapp_attention";
     private const string Settings = "org_whatsapp_settings";

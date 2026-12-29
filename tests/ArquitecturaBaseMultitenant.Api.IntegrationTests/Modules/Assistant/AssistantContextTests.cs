@@ -16,6 +16,8 @@ using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Files;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -177,6 +179,123 @@ public sealed partial class AssistantContextTests
         Assert.DoesNotContain("\"record\"", existing, StringComparison.Ordinal);
         Assert.DoesNotContain("Ya no puedo ver eso", existing, StringComparison.Ordinal);
         Assert.Equal(existing, await AskFromAsync(session, approver, Answers(Guid.NewGuid())));
+    }
+
+    [Fact]
+    public async Task Record_context_uses_only_the_selected_assistant_until_management_is_revoked()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business",
+            configure: builder => builder.UseSetting("Assistant:Context:WritesEnabled", "true"));
+        session.Provider.Release();
+        var services = session.Host.Services;
+        var tenant = session.TenantId!.Value;
+        await EnableFeatureAsync(services, tenant, "whatsapp");
+        var primary = AssistantAgent.CreatePrimary();
+        var north = AssistantAgent.CopyFrom(primary, "Taller Norte", null);
+        var south = AssistantAgent.CopyFrom(primary, "Taller Sur", null);
+        await SeedScreenRowsAsync(session, primary, north, south);
+
+        using var client = AssistantTurnTestSession.NewClient(session.Host);
+        var account = await AccountJourney.RegisterAsync(session.Host, client, Ct);
+        var member = await OrganizationJourney.AddActiveMemberAsync(session.Host, tenant, account.UserId, Ct);
+        var manage = await CreateRoleAsync(services, tenant, "Administración de WhatsApp", [Permissions.WhatsApp.Manage]);
+        await AssignRoleAsync(services, tenant, member, await CreateRoleAsync(services, tenant, "Consulta", [Permissions.Assistant.Use]));
+        await AssignRoleAsync(services, tenant, member, manage);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenant);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(client, session.Path + "/notice");
+
+        object Detail(Guid id) => new { screen = "business.whatsapp.assistants.detail", record = new { type = "whatsappAssistant", id } };
+        foreach (var current in new[] { north, south })
+        {
+            using var payload = JsonDocument.Parse(await AskFromAsync(session, client, Detail(current.Id)));
+            var record = payload.RootElement.GetProperty("record");
+            var data = record.GetProperty("data").GetProperty("data");
+            Assert.Equal(current.Id, record.GetProperty("id").GetGuid());
+            Assert.Equal(current.Id, data.GetProperty("id").GetGuid());
+            Assert.Equal(current.Name, data.GetProperty("name").GetString());
+            Assert.Equal(current.IsActive, data.GetProperty("isActive").GetBoolean());
+        }
+        var missing = await AskFromAsync(session, client, Detail(Guid.NewGuid()));
+        await RemoveRoleAssignmentAsync(services, tenant, member, manage);
+        var denied = await AskFromAsync(session, client, Detail(south.Id));
+        Assert.Equal(missing, denied);
+        Assert.DoesNotContain(south.Name, denied, StringComparison.Ordinal);
+        Assert.DoesNotContain(south.Id.ToString("D"), denied, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Record_context_reads_a_form_only_with_read_permission_and_checks_the_response_parent()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business",
+            configure: builder => builder.UseSetting("Assistant:Context:WritesEnabled", "true"));
+        session.Provider.Release();
+        var tenant = session.TenantId!.Value;
+        await EnableFeatureAsync(session.Host.Services, tenant, "forms");
+        var nowUtc = session.Host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var (id, _, records) = await FormsTestData.SeedPublishedFormAsync(session.Factory, tenant,
+            session.Account.UserId, "Remito", "REM", 1, nowUtc);
+        var (other, _, _) = await FormsTestData.SeedPublishedFormAsync(session.Factory, tenant,
+            session.Account.UserId, "Recibo", "REC", 0, nowUtc);
+        using var restricted = await MemberAsync(session, Permissions.Forms.RecordsCreate, Permissions.Forms.RulesManage,
+            Permissions.Forms.SuggestionsManage);
+        foreach (var screen in new[] { "business.forms.entry", "business.forms.pdf", "business.forms.rules", "business.forms.suggestions" })
+        {
+            object Form(Guid value) => new { screen, record = new { type = "form", id = value } };
+            using var payload = JsonDocument.Parse(await AskFromAsync(session, session.Client, Form(id)));
+            var record = payload.RootElement.GetProperty("record");
+            Assert.Equal(id, record.GetProperty("id").GetGuid());
+            Assert.Contains("Remito", record.GetProperty("data").GetRawText(), StringComparison.Ordinal);
+            var hidden = await AskFromAsync(session, restricted, Form(id));
+            Assert.Equal(hidden, await AskFromAsync(session, restricted, Form(Guid.NewGuid())));
+            Assert.Contains(screen, hidden, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"record\"", hidden, StringComparison.Ordinal);
+        }
+
+        var mismatch = await AskFromAsync(session, session.Client, new
+        {
+            screen = "business.forms.records.detail",
+            record = new { type = "formRecord", id = records[0], parentId = other },
+        });
+        Assert.Contains("\"unavailable\"", mismatch, StringComparison.Ordinal);
+        Assert.DoesNotContain(records[0].ToString("D"), mismatch, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Record_context_reads_only_metadata_of_the_selected_document()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business",
+            configure: builder => builder.UseSetting("Assistant:Context:WritesEnabled", "true"));
+        session.Provider.Release();
+        await EnableFeatureAsync(session.Host.Services, session.TenantId!.Value, "forms");
+        var nowUtc = session.Host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var file = StoredFile.Create(new StoredFileData(FormDocument.FileUse, Guid.NewGuid().ToString("N"),
+            null, "remito.pdf", "application/pdf", 16, new string('A', 64), null, null), nowUtc);
+        var document = FormDocument.Receive(file.Id, Guid.NewGuid(), Guid.NewGuid(), FormDocumentInbox.Internal,
+            session.Account.UserId, null, nowUtc);
+        await SeedScreenRowsAsync(session, file, document);
+        foreach (var screen in new[] { "business.forms.documents.detail", "business.forms.documents.build", "business.forms.documents.entry" })
+        {
+            using var payload = JsonDocument.Parse(await AskFromAsync(session, session.Client,
+                new { screen, record = new { type = "formDocument", id = document.Id } }));
+            var record = payload.RootElement.GetProperty("record");
+            Assert.Equal(document.Id, record.GetProperty("id").GetGuid());
+            var item = Assert.Single(record.GetProperty("data").GetProperty("data").GetProperty("items").EnumerateArray());
+            Assert.Equal(document.Id, item.GetProperty("id").GetGuid());
+            Assert.Equal("remito.pdf", item.GetProperty("fileName").GetString());
+            Assert.DoesNotContain(file.Id.ToString("D"), record.GetRawText(), StringComparison.Ordinal);
+        }
+    }
+
+    private static async Task SeedScreenRowsAsync(AssistantTurnTestSession session, params object[] rows)
+    {
+        using var scope = session.Host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(session.TenantId!.Value);
+        Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().AddRange(rows);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
     }
 
     /// <summary>«Sin carpeta» no es una carpeta: va la pantalla sola, con el aviso del filtro, y nunca «Ya no puedo ver eso.».</summary>

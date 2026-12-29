@@ -430,6 +430,9 @@
         "forms.manage",
         "formrecords.read"
       ],
+      "record": {
+        "type": "formDocument"
+      },
       "helpTopics": [
         "forms.documents"
       ],
@@ -458,6 +461,9 @@
       "permissions": [
         "formrecords.read"
       ],
+      "record": {
+        "type": "formDocument"
+      },
       "helpTopics": [
         "forms.documents"
       ],
@@ -486,6 +492,9 @@
       "permissions": [
         "formrecords.read"
       ],
+      "record": {
+        "type": "formDocument"
+      },
       "helpTopics": [
         "forms.documents"
       ],
@@ -514,6 +523,10 @@
       "permissions": [
         "formrecords.create"
       ],
+      "record": {
+        "type": "form",
+        "requiredPermission": "forms.read"
+      },
       "helpTopics": [
         "forms.entry"
       ],
@@ -693,6 +706,10 @@
       "permissions": [
         "formrules.manage"
       ],
+      "record": {
+        "type": "form",
+        "requiredPermission": "forms.read"
+      },
       "helpTopics": [
         "forms.pdf"
       ],
@@ -818,6 +835,10 @@
       "permissions": [
         "formrules.manage"
       ],
+      "record": {
+        "type": "form",
+        "requiredPermission": "forms.read"
+      },
       "helpTopics": [
         "forms.rules"
       ],
@@ -874,6 +895,10 @@
       "permissions": [
         "formsuggestions.manage"
       ],
+      "record": {
+        "type": "form",
+        "requiredPermission": "forms.read"
+      },
       "helpTopics": [
         "forms.suggestions"
       ],
@@ -1364,6 +1389,9 @@
       "permissions": [
         "whatsapp.manage"
       ],
+      "record": {
+        "type": "whatsappAssistant"
+      },
       "helpTopics": [
         "whatsapp.assistant"
       ],
@@ -1990,14 +2018,14 @@
           "name": "Cuenta",
           "asks": [
             "\u00BFEn qu\u00E9 estado est\u00E1 esta cuenta?",
-            "\u00BFQu\u00E9 eventos de seguridad tuvo esta cuenta?"
+            "\u00BFA qu\u00E9 organizaciones pertenece esta cuenta?"
           ]
         },
         "en": {
           "name": "Account",
           "asks": [
             "What is the current status of this account?",
-            "Which security events happened on this account?"
+            "Which organizations does this account belong to?"
           ]
         }
       }
@@ -2612,7 +2640,7 @@
         "es": {
           "name": "Organizaci\u00F3n",
           "asks": [
-            "\u00BFCu\u00E1l es el estado y el plan de esta organizaci\u00F3n?",
+            "\u00BFEn qu\u00E9 estado est\u00E1 esta organizaci\u00F3n?",
             "\u00BFQu\u00E9 m\u00F3dulos tiene habilitados?",
             "\u00BFC\u00F3mo se audita el acceso a sus datos?"
           ]
@@ -2620,7 +2648,7 @@
         "en": {
           "name": "Organization",
           "asks": [
-            "What is the status and plan of this organization?",
+            "What is the current status of this organization?",
             "Which modules are enabled for it?",
             "How is access to its data audited?"
           ]

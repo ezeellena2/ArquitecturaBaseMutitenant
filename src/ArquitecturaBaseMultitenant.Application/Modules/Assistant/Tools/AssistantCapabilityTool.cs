@@ -32,6 +32,9 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
         source.Texts.GetString($"Read.{Key}@{capability.Version}.Prompt", culture)
         ?? CapabilityTexts.ReadDescription(source, capability, culture);
     public string Subject(CultureInfo culture) => CapabilityTexts.ReadSubject(source, capability, culture);
+    internal string? Keywords(CultureInfo culture) =>
+        source.Texts.GetString($"Read.{Key}@{capability.Version}.Keywords", culture);
+    internal string Example(CultureInfo culture) => CapabilityTexts.ReadExample(source, capability, culture);
     public JsonElement Schema(CultureInfo culture) => CapabilitySchema.ForRead(capability, source.Texts, culture, compact: true);
 
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => invoker.IsAvailableAsync(capability, cancellationToken);

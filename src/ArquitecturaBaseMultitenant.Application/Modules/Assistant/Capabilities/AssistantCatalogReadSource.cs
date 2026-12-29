@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -60,7 +61,11 @@ internal sealed class AssistantCatalogReadSource(Func<IAssistantCapabilityCatalo
             Total = rows.Length,
             Partial = rows.Length > items.Length,
         }, [])
-        { AdditionalRequirements = result.Value.Requirements };
+        {
+            AdditionalRequirements = result.Value.Requirements,
+            DiscoveredTools = terms.Length == 0 ? [] : items.SelectMany(row => AssistantToolSelectionPolicy.Discovered(row.Item))
+                .Distinct(StringComparer.Ordinal).ToArray(),
+        };
 
         bool Matches(string text)
         {

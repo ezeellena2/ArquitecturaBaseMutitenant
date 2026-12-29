@@ -147,7 +147,8 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
         [.. definition.Dimensions.Select(dimension => new AssistantReportToolDimension(dimension.Key, ReportTexts.Column(definition, dimension.Key, culture),
             dimension.Type, dimension.FilterOperators, dimension.Groupable, dimension.Sortable))],
         [.. definition.Metrics.Select(metric => new AssistantReportToolMetric(metric.Key, ReportTexts.Column(definition, metric.Key, culture), metric.Kind))],
-        ReportTexts.DynamicFields(definition, culture));
+        ReportTexts.DynamicFields(definition, culture))
+    { Screen = definition.Screen?.ForAccess(definition.Access) };
 
     private static JsonElement BuildSchema()
     {

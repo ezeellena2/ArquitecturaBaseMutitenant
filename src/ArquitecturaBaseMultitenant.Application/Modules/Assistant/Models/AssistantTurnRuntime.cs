@@ -24,6 +24,11 @@ public sealed record AssistantTurnExecution(Guid TurnId, Guid LeaseId, IReadOnly
     [System.Text.Json.Serialization.JsonIgnore]
     public AssistantSelectedQuery? PendingChoice { get; init; }
     internal bool NeedsPreparation => !RecoverOnly && PendingChoice is null;
+    /// <summary>Declaraciones autorizadas al inicio, que solo se ofrecen tras descubrirlas en el catálogo vigente.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<AITool> DeferredTools { get; init; } = [];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, ChatMessage[]> ToolContext { get; init; } = new Dictionary<string, ChatMessage[]>();
     public IReadOnlySet<string>? OfferedAuthoring { get; init; }
     public IReadOnlySet<string>? OfferedHomeHandoff { get; init; }
     public StructuredAuthoringExampleOffer? DocumentAuthoringExample { get; init; }
@@ -39,6 +44,8 @@ public sealed record AssistantTurnExecution(Guid TurnId, Guid LeaseId, IReadOnly
 public sealed record AssistantRequestPlace(string Culture, string TimeZoneId);
 public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> SubjectUserIds)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<string> DiscoveredTools { get; init; } = [];
     /// <summary>Lo que devolvió una herramienta de acciones (0068 §7): el turno anota ahí si ya hubo una propuesta aceptada.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AssistantActionToolData? Action { get; init; }

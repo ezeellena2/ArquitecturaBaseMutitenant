@@ -51,7 +51,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantQuickResponseBuilder.cs | AssistantQuickResponseBuilder.BuildAsync(AssistantQuickDefinition, AssistantQuickDataResponse, string, string, CancellationToken, IReadOnlyList<AssistantSnapshotSubjectCopy>?, IReadOnlyList<AssistantSubjectLabel>?) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantReportBuilder.cs | AssistantReportBuilder.BuildSchema() | - | 73
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantSettingsWriter.cs | AssistantSettingsWriter.UpdateOrganizationAsync(UpdateOrganizationAssistantSettingsRequest, CancellationToken) | 29 | -
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnService.cs | AssistantTurnService.ClaimAsync(Guid, Guid, CancellationToken) | 41 | 89
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnService.cs | AssistantTurnService.ClaimAsync(Guid, Guid, CancellationToken) | 41 | 83
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 31 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs | FormsOptions.IsValid(FormsOptions) | 26 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 184

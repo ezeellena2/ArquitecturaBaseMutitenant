@@ -63,12 +63,16 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         }
         return tools;
     }
+
+    internal IReadOnlyList<AITool> Select(IReadOnlyList<AITool> offered, AssistantMessageResponse question,
+        AssistantMessageResponse? previous, bool continuing, AssistantReportToolData? data) =>
+        AssistantToolSelectionPolicy.Select(offered, catalog, actors.Actor!.Access, Culture(), question, previous, continuing, data?.Datasets);
     /// <summary>La lista precargada de los datasets que quien pregunta puede usar, como dato; null si no puede usar ninguno.</summary>
-    internal async Task<AssistantToolExecution?> PreloadReportsAsync(CancellationToken ct)
+    internal async Task<AssistantReportToolData?> PreloadReportsAsync(CancellationToken ct)
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return null;
-        return await reports.ListAsync(Culture(), ct) is { } list ? new AssistantToolExecution(AssistantProviderJson.Serialize(list), []) : null;
+        return await reports.ListAsync(Culture(), ct);
     }
     /// <summary>La lista precargada del turno, como dato; null si de lo sellado ya no se ofrece nada.</summary>
     internal async Task<AssistantToolExecution?> PreloadActionsAsync(AssistantActionTurn turn, CancellationToken ct)
@@ -241,6 +245,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
             Choices = data.MessageChoices,
             Requirement = data.Requirement,
             AdditionalRequirements = data.AdditionalRequirements,
+            DiscoveredTools = data.DiscoveredTools,
         }
         : AssistantErrors.QuickQueryNotAvailable;
 

@@ -90,6 +90,12 @@ Las rutas del chat se repiten igual en los tres lados: `/api/organization/assist
 
 ## Lecturas y reportes
 
+En la aplicación, la selección parte de las herramientas autorizadas al tomar el turno. Prioriza el tema de la pregunta, la ficha actual y las descripciones y ejemplos de cada fuente en español e inglés. Para una continuación sin tema identificado puede usar la pregunta previa. La oferta inicial admite hasta seis lecturas temáticas, además del catálogo y las herramientas comunes pertinentes. Las palabras adicionales de una fuente van en `Read.<clave>@<versión>.Keywords`. No cambian el esquema público. La selección es local y no consume una llamada al proveedor.
+
+Una búsqueda por tema en `assistant_catalog` puede incorporar al paso siguiente declaraciones incluidas en el catálogo vigente y autorizadas desde el inicio. Una llamada de la misma tanda no puede usar una herramienta recién descubierta. El motor conserva los controles de espacio, ejecución, lectura y entrega. La pantalla no concede acceso a los datos de un informe ni a una ficha. Al perder el módulo, se quitan la referencia y sus sugerencias. Cuando solo falta `record.requiredPermission`, se conserva la pantalla sin enviar el identificador de la ficha.
+
+El tamaño de la oferta se controla con el pedido serializado en `AssistantTurnRoomTests`. La cota de 32.700 es una reserva técnica de contexto, no una medición de tokens facturados.
+
 Ver [Lecturas y acciones](asistente-acciones.md#lecturas-y-reportes).
 
 ## Acciones: crear, editar y eliminar

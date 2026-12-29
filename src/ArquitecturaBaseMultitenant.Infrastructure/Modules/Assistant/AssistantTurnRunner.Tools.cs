@@ -31,7 +31,7 @@ internal sealed partial class AssistantTurnRunner
     /// la respuesta de las que faltan.
     /// </summary>
     private static async Task<ChatMessage?> RunToolsAsync(TurnRun run, IReadOnlyList<ChatMessage> messages, IReadOnlyList<FunctionCallContent> calls,
-        int readAt, TurnOutcome outcome, CancellationToken ct)
+        int readAt, TurnOutcome outcome, HashSet<string> discovered, CancellationToken ct)
     {
         var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
         var isLastCall = readAt == AssistantTechnicalLimits.MaxCallsPerTurn;
@@ -67,6 +67,7 @@ internal sealed partial class AssistantTurnRunner
                 return null;
             }
             results[index].Result = result.Value.Data;
+            discovered.UnionWith(result.Value.DiscoveredTools);
 
             // Lo que pesa menos que el aviso va siempre, porque cambiarlo no hace lugar: un rechazo, o una propuesta que ya quedó preparada.
             AssistantToolExecution Admit(AssistantToolExecution execution)
@@ -79,6 +80,19 @@ internal sealed partial class AssistantTurnRunner
         }
 
         return answer;
+    }
+
+    /// <summary>Una búsqueda admitida solo amplía el siguiente paso y dentro de lo autorizado al iniciar el turno.</summary>
+    private static AssistantTurnExecution Expand(AssistantTurnExecution turn, List<ChatMessage> messages, HashSet<string> discovered)
+    {
+        var found = turn.DeferredTools.Where(tool => discovered.Contains(tool.Name)).ToArray();
+        if (found.Length == 0) return turn;
+        var extra = found.Where(tool => turn.ToolContext.ContainsKey(tool.Name))
+            .SelectMany(tool => turn.ToolContext[tool.Name]).ToArray();
+        AITool[] next = [.. turn.Tools, .. found];
+        if (!AssistantTurnContextGuard.Fits([.. messages, .. extra], next, turn.Binding)) return turn;
+        messages.AddRange(extra);
+        return turn with { Tools = next, DeferredTools = turn.DeferredTools.Except(found).ToArray() };
     }
 
     /// <summary>El aviso en el idioma de quien pregunta. Si la IA lo lee en su última llamada, ya no puede volver a pedir.</summary>

@@ -20,7 +20,7 @@ internal sealed class FormManagementReadSource(ITenantContext tenant, IFormSetti
 {
     private const string Settings = "org_form_settings";
     internal const string Catalog = "org_form_catalog";
-    private const string Documents = "org_form_documents";
+    internal const string Documents = "org_form_documents";
 
     public ResourceManager Texts => FormsTexts.ResourceManager;
 
