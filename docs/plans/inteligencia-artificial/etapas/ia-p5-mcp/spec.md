@@ -8,6 +8,15 @@
 
 ## Qué se construye
 
+**Cada persona entra con su propio usuario. Decidido por Ezequiel el 28/12/2026.** Hoy un programa como Claude entra con una credencial de la organización. Antes de ofrecérselo a clientes:
+
+1. Solo se conecta quien pertenece a esa organización, con la membresía activa y el módulo prendido.
+2. Se identifica con su cuenta de nuestro sistema, en nuestra pantalla de ingreso. El programa no ve su contraseña ni sus códigos. No se compara con su cuenta de Claude, que no conocemos.
+3. Rigen sus permisos vigentes en cada pedido. La conexión puede restringirlos y nunca sumar.
+4. La organización lo autoriza con un permiso en el rol y, la primera vez, con la aprobación de quien administra integraciones.
+
+Las credenciales siguen para los sistemas que no son una persona. Las [pantallas nuestras adentro de Claude](../ia-pantallas-mcp/spec.md) usan esta conexión cuando exista.
+
 Exponer capacidades propias y conectar otras sin mezclar identidades, canales ni permisos.
 
 El servidor técnico de organización existe. Conectar servidores de terceros es otra dirección. El catálogo entrante proyecta fuentes internas. Registrar sin distinción una fuente remota podría republicarla o retener la transacción del pool de aplicación. H-02 y H-04.
