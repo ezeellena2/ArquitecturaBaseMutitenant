@@ -10,10 +10,13 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Protege el trabajo de cada conversación y conserva únicamente resultados ya liquidados.</summary>
 internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository channels, IAssistantTurnRepository turns,
     AssistantLimitGuard limits, AssistantUsageWriter usage, AssistantChannelWorkFinalizer finalizer, AssistantTurnSignalIssuer signals, IOptions<AssistantOptions> options, TimeProvider clock,
     IAssistantDocumentWorkResultRepository documentResults)
 {
+    private const string DiscardPurpose = "channel-discard-v1";
+
     internal async Task<Result<AssistantTurnWork>> AdmitAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, AssistantRequestPlace place, CancellationToken ct)
     {
@@ -70,7 +73,7 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
     }
 
     internal async Task<Result<string?>> ReplayResultAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
-        CancellationToken ct, string? proposalKey = null)
+        CancellationToken ct, string? proposalKey = null, Guid? discardId = null)
     {
         var work = await turns.GetWorkAsync(turn.TurnId, false, ct);
         if (work is null) return Result.Success<string?>(null);
@@ -78,21 +81,30 @@ internal sealed class AssistantChannelWorkWriter(IAssistantChannelWorkRepository
         var now = clock.GetUtcNow().UtcDateTime;
         if (!work.IsTerminal)
             return work.CallStarted && work.DeadlineAtUtc > now ? ConversationAgentErrors.Retryable : Result.Success<string?>(null);
-        if (work.Status != AssistantTurnStatus.Complete
-            || await documentResults.FindAsync(turn.TurnId, now, ct, proposalKey) is not { } stored) return ConversationAgentErrors.Uncertain;
-        return stored;
+        if (work.Status != AssistantTurnStatus.Complete) return ConversationAgentErrors.Uncertain;
+        var stored = await documentResults.FindAsync(turn.TurnId, now, ct, proposalKey);
+        // El contexto puede haber cambiado. Solo el recibo autenticado de esta ráfaga acredita el descarte.
+        if (discardId is { } id && (stored is null || stored == AssistantChannelProposalPolicy.IgnoreReceipt)
+            && await documentResults.FindAsync(id, now, ct, DiscardPurpose) == AssistantChannelProposalPolicy.IgnoreReceipt)
+            return ConversationAgentErrors.NoAction;
+        return stored is null ? ConversationAgentErrors.Uncertain : stored;
     }
 
     internal async Task<Result> FinishAsync(AssistantChannelWorkIdentity turn, AssistantFinancialBinding binding,
         AssistantChannelProviderResponse response, bool validProposal, CancellationToken ct, string? validatedResult = null,
-        string? proposalKey = null)
+        string? proposalKey = null, Guid? discardId = null)
     {
         await channels.LockAsync(turn.ChannelId, turn.ChannelConversationId, ct);
         var work = await turns.GetWorkAsync(turn.TurnId, true, ct);
         if (work is null || !Matches(work, binding) || work.OffersChannelAuthoring()) return AssistantErrors.TurnNotFound;
         var settled = await finalizer.FinishAsync(work, binding, response, validProposal, ct);
         if (settled.IsSuccess && validatedResult is not null)
-            documentResults.Add(turn.TurnId, validatedResult, clock.GetUtcNow().UtcDateTime, proposalKey);
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            documentResults.Add(turn.TurnId, validatedResult, now, proposalKey);
+            if (discardId is { } id)
+                documentResults.Add(id, AssistantChannelProposalPolicy.IgnoreReceipt, now, DiscardPurpose);
+        }
         return settled;
     }
 

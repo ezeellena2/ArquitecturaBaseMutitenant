@@ -32,6 +32,14 @@ Usá el mismo comando con la ruta del plan y una de estas opciones en lugar de `
 
 Autor y revisor contrastan cada resultado con el código y la prueba ejecutada. Una ruta existente por sí sola no demuestra que la prueba pasó. Si el resultado difiere, corregí la implementación o revisá la decisión antes de cerrar.
 
+### Usarlo desde Claude u otra IA
+
+**Paso 2.** Al apagar el módulo para una organización o quitarlo del sistema, comprobar que desaparezcan sus funciones de Claude y del Asistente. Probar una llamada por nombre y otra ya iniciada. No entregar datos después del retiro ni afectar a la segunda organización.
+
+**Paso 7.** Para una función suelta y para un módulo completo, responder por operación de la matriz existente. Separar consultar, crear, editar y quitar. Nombrar la identidad que decide (organización con permiso, persona titular u operador de Plataforma con permiso individual y segundo factor reciente por cambio). Por fuera de la aplicación un operador necesita P5. Anotar **Sí** con vista genérica o detalle propio, **No** con el motivo o **Después** con la tarea. Una lectura puede responderse sin mostrar una confirmación. La fila MCP conserva el nombre, contrato, versión, permisos y pruebas. Un antecedente del área no decide por la nueva operación.
+
+Al cerrar, cotejar web, Asistente y MCP con la misma identidad autorizada, el mismo resultado, errores, efecto único y registro de auditoría. Con una credencial distinta probar el rechazo que corresponda. La matriz generada coteja declaraciones. La prueba del comportamiento usa el caso del área, incluido el canal sin vista.
+
 ## 1. Reconstruí el recorrido
 
 Empezá por una acción concreta. ¿Quién la inicia, con qué acceso, qué puede ver, qué cambia al confirmar y quién recibe el resultado? Seguí también los enlaces directos, trabajos, archivos, avisos y canales que pueden ejecutar o mostrar lo mismo.

@@ -6,6 +6,7 @@ Qué módulos tiene cada organización, cómo pide uno, y después la prueba, lo
 |---|---|---|
 | Etapa MS · Módulos y suscripciones | [Plan](plan.md) | [Spec](spec.md) |
 
+- [Tareas y pruebas de las entregas 1 y 3 a 5](spec-parte-tareas.md)
 - [Casos con que se acepta la entrega 1](spec-parte-casos.md)
 - [Canales y preguntas](spec-parte-canales.md)
 - [Datos y contrato de las entregas 2 a 5](spec-parte-datos-y-contrato.md)

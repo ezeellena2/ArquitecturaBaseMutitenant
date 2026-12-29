@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Domain.Common;
 
+/// <summary>Resultados del asistente que cada canal interpreta sin depender del proveedor.</summary>
 public static class ConversationAgentErrors
 {
     public const string UnavailableCode = "Conversation.Agent.Unavailable";
@@ -14,6 +15,7 @@ public static class ConversationAgentErrors
     public const string RetryableCode = "Conversation.Agent.Retryable";
     public const string UncertainCode = "Conversation.Agent.Uncertain";
     public const string ProviderFailedCode = "Conversation.Agent.ProviderFailed";
+    public const string NoActionCode = "Conversation.Agent.NoAction";
 
     public static readonly Error Unavailable = Error.ServiceUnavailable(UnavailableCode,
         "The conversation service is unavailable.");
@@ -23,6 +25,7 @@ public static class ConversationAgentErrors
     public static readonly Error Retryable = Error.Conflict(RetryableCode, "The turn is still in progress.");
     public static readonly Error Uncertain = Error.ServiceUnavailable(UncertainCode, "The turn may have reached the provider without a usable response.");
     public static readonly Error ProviderFailed = Error.ServiceUnavailable(ProviderFailedCode, "A reply could not be prepared.");
+    public static readonly Error NoAction = Error.Conflict(NoActionCode, "The proposal was discarded without taking action.");
 
     public static readonly Error NotFound = Error.NotFound(NotFoundCode, "We couldn't find the assistant.");
     public static readonly Error NameDuplicate = Error.Validation(NameDuplicateCode, "There's already an assistant with that name.");

@@ -20,6 +20,9 @@ public abstract record AssistantToolData : Application.Models.Capabilities.Capab
 
     [JsonIgnore]
     internal IReadOnlyList<AssistantReadRequirement> AdditionalRequirements { get; init; } = [];
+
+    [JsonIgnore]
+    internal IReadOnlyList<string> DiscoveredTools { get; init; } = [];
 }
 public sealed record AssistantQuickToolData(AssistantQuickDataResponse Data) : AssistantToolData
 {
@@ -55,6 +58,10 @@ public sealed record AssistantActionToolData : AssistantToolData
     /// <summary>Las acciones: la lista precargada o las de un área.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<AssistantActionToolRow>? Actions { get; init; }
+
+    /// <summary>También cuando la lista se resume por áreas, se conservan las claves para acotar las continuaciones.</summary>
+    [JsonIgnore]
+    internal IReadOnlySet<string>? Offered { get; init; }
 
     /// <summary>Las áreas, en lugar de las acciones, cuando son más de las que entran en la lista precargada.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -161,7 +168,11 @@ public sealed record AssistantReportToolData : AssistantToolData
 /// <summary>Un dataset de la lista precargada: su clave con versión, su nombre, sus dimensiones y sus métricas.</summary>
 public sealed record AssistantReportToolDataset(string Dataset, string Name, IReadOnlyList<AssistantReportToolDimension> Dimensions,
     IReadOnlyList<AssistantReportToolMetric> Metrics,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DynamicFields = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DynamicFields = null)
+{
+    [JsonIgnore]
+    internal string? Screen { get; init; }
+}
 public sealed record AssistantReportToolDimension(string Key, string Label, Application.Models.Capabilities.ReportDimensionType Type,
     IReadOnlyList<Application.Models.Capabilities.ReportFilterOperator> Operators, bool Groupable, bool Sortable);
 public sealed record AssistantReportToolMetric(string Key, string Label, Application.Models.Capabilities.ReportMetricKind Kind);

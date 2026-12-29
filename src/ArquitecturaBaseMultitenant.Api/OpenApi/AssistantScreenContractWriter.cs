@@ -54,7 +54,7 @@ internal static class AssistantScreenContractWriter
         alsoRequires = screen.AlsoRequires.Count > 0 ? screen.AlsoRequires : null,
         screen.Permissions,
         screen.AnyOfPermissions,
-        record = screen.Record is { } record ? new { record.Type } : null,
+        record = screen.Record is { } record ? new { record.Type, record.RequiredPermission } : null,
         helpTopics = screen.HelpTopics.Count > 0 ? screen.HelpTopics : null,
         texts = new
         {

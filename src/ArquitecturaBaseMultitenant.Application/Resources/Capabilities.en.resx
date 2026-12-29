@@ -70,7 +70,7 @@
   <data name="Screen.platform.organizations.Ask.2" xml:space="preserve"><value>Which organizations were created most recently?</value></data>
   <data name="Screen.platform.organizations.Ask.3" xml:space="preserve"><value>How do I approve or suspend an organization?</value></data>
   <data name="Screen.platform.organizations.detail.Name" xml:space="preserve"><value>Organization</value></data>
-  <data name="Screen.platform.organizations.detail.Ask.1" xml:space="preserve"><value>What is the status and plan of this organization?</value></data>
+  <data name="Screen.platform.organizations.detail.Ask.1" xml:space="preserve"><value>What is the current status of this organization?</value></data>
   <data name="Screen.platform.organizations.detail.Ask.2" xml:space="preserve"><value>Which modules are enabled for it?</value></data>
   <data name="Screen.platform.organizations.detail.Ask.3" xml:space="preserve"><value>How is access to its data audited?</value></data>
   <data name="Screen.platform.accounts.Name" xml:space="preserve"><value>Accounts</value></data>
@@ -78,7 +78,7 @@
   <data name="Screen.platform.accounts.Ask.2" xml:space="preserve"><value>How do I search for an account by email or name?</value></data>
   <data name="Screen.platform.accounts.detail.Name" xml:space="preserve"><value>Account</value></data>
   <data name="Screen.platform.accounts.detail.Ask.1" xml:space="preserve"><value>What is the current status of this account?</value></data>
-  <data name="Screen.platform.accounts.detail.Ask.2" xml:space="preserve"><value>Which security events happened on this account?</value></data>
+  <data name="Screen.platform.accounts.detail.Ask.2" xml:space="preserve"><value>Which organizations does this account belong to?</value></data>
   <data name="Screen.platform.recoveries.Name" xml:space="preserve"><value>Recoveries</value></data>
   <data name="Screen.platform.recoveries.Ask.1" xml:space="preserve"><value>Which account recovery requests are pending?</value></data>
   <data name="Screen.platform.recoveries.Ask.2" xml:space="preserve"><value>How is an account recovery verified?</value></data>
@@ -191,9 +191,11 @@
   <data name="Read.platform_job@1.Description" xml:space="preserve"><value>Details and last ten runs by jobId.</value></data>
   <data name="Read.platform_job@1.Subject" xml:space="preserve"><value>job history</value></data>
   <data name="Read.platform_job@1.Example" xml:space="preserve"><value>When did it last succeed?</value></data>
+  <data name="Read.platform_job@1.Keywords" xml:space="preserve"><value>cleanup maintenance runs schedule failed error execution</value></data>
   <data name="Read.platform_stuck_work@1.Description" xml:space="preserve"><value>Backlog by function, impact and next steps.</value></data>
   <data name="Read.platform_stuck_work@1.Subject" xml:space="preserve"><value>stuck work</value></data>
   <data name="Read.platform_stuck_work@1.Example" xml:space="preserve"><value>Are emails going out?</value></data>
+  <data name="Read.platform_stuck_work@1.Keywords" xml:space="preserve"><value>stuck blocked delayed fixed resolved emails queue</value></data>
   <data name="Read.platform_queues@1.Description" xml:space="preserve"><value>Listeners and messages by queue.</value></data>
   <data name="Read.platform_queues@1.Subject" xml:space="preserve"><value>queues</value></data>
   <data name="Read.platform_queues@1.Example" xml:space="preserve"><value>Are any queues unattended?</value></data>
@@ -269,12 +271,14 @@
   <data name="Read.platform_organization_modules@1.Example" xml:space="preserve"><value>Which modules does Grupo Delta have?</value></data>
   <data name="Read.org_modules@1.Area" xml:space="preserve"><value>Modules</value></data>
   <data name="Read.org_modules@1.Prompt" xml:space="preserve"><value>Module usage, expiration and free requests.</value></data>
+  <data name="Read.org_modules@1.Keywords" xml:space="preserve"><value>use purpose available until add want subscribe request cancel enable missing price cost charge fee</value></data>
   <data name="Read.org_modules@1.CatalogDescription" xml:space="preserve"><value>Check which modules you can use, when they expire and the status of your last request.</value></data>
   <data name="Read.platform_modules@1.Area" xml:space="preserve"><value>Modules</value></data>
   <data name="Read.platform_modules@1.Prompt" xml:space="preserve"><value>Module catalog and availability.</value></data>
   <data name="Read.platform_modules@1.CatalogDescription" xml:space="preserve"><value>See which modules are offered, how many organizations use them and how many requests are pending.</value></data>
   <data name="Read.platform_module_requests@1.Area" xml:space="preserve"><value>Modules</value></data>
   <data name="Read.platform_module_requests@1.Prompt" xml:space="preserve"><value>Requests by module, status and organization.</value></data>
+  <data name="Read.platform_module_requests@1.Keywords" xml:space="preserve"><value>approve reject application renewal</value></data>
   <data name="Read.platform_module_requests@1.CatalogDescription" xml:space="preserve"><value>Find requests by status, module or organization.</value></data>
   <data name="Read.platform_organization_modules@1.Area" xml:space="preserve"><value>Modules</value></data>
   <data name="Read.platform_organization_modules@1.Prompt" xml:space="preserve"><value>Modules for an organization.</value></data>

@@ -10,6 +10,7 @@ import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 import { lectorDeCodigos } from './listados.mjs';
 import { revisarResumen } from './resumen.mjs';
 import { revisarPiezas } from './comunes.mjs';
+import { revisarPuertas } from './puertas.mjs';
 import { revisarPremisas } from './premisas.mjs';
 
 function esFuente(archivo) {
@@ -124,6 +125,7 @@ export async function controlar(raiz, revisiones = ['--cached']) {
     '--','src/*.cs','src/*.resx','tests/*.cs','docs/*.md','docs/*.mdx',':(icase,glob)**/appsettings*.json',':(exclude)**/Migrations/**']);
   const salida = altas.flatMap(revisarSalida), recursos = [], documentos = [], cambios = [];
   salida.push(...await revisarPiezas(raiz,revisiones,altas));
+  salida.push(...await revisarPuertas(raiz,revisiones));
   const indice = revisiones.includes('--cached');
   const base = indice ? 'HEAD' : revisiones[0];
   const destino = indice ? '' : revisiones.at(-1);

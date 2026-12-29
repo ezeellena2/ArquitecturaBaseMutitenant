@@ -125,7 +125,7 @@ public sealed class ModuleChannelQuestionsTests
         using var response = await session.OpenStreamAsync(request, ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, ct);
         var terminal = await stream.TerminalAsync(ct);
-        Assert.True(terminal.Event == "done", terminal.Data.ToString());
+        Assert.True(terminal.Event == "done", $"Pregunta {number}: {terminal.Data}");
         return tool is null ? string.Empty : session.LastToolResult();
     }
 

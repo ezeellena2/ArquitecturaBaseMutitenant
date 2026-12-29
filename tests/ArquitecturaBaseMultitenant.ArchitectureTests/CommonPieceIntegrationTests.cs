@@ -42,6 +42,9 @@ public sealed partial class CommonPieceIntegrationTests
     // Lo que es de la pieza misma y no de un área. En la lista puede figurar solo con «sí».
     private const string Common = "comun";
 
+    // A1 exige la decisión antes de B1. Sin componente entregado todavía no se puede acreditar un «sí».
+    private const string PlannedView = "vista";
+
     // Un motivo dice algo: «no aplica» o «más adelante» no alcanzan.
     private const int MinimumWords = 5;
 
@@ -119,6 +122,7 @@ public sealed partial class CommonPieceIntegrationTests
         // Que siga encontrando a quien ya se integró: si dejara de leer una pieza, todos los «no» pasarían callados.
         Assert.All(joined, piece => Assert.True(piece.Value.Length > 0, $"Nadie se integra con «{piece.Key}»: revisá cómo la reconoce la prueba."));
 
+        joined.Add(PlannedView, []);
         var rows = Rows(File.ReadLines(PathOf($"tests/ArquitecturaBaseMultitenant.ArchitectureTests/{ListFile}")));
         AssertNone(Issues(rows, joined, Areas(InstalledModules.Names), path => File.Exists(PathOf(path))));
     }
@@ -131,8 +135,20 @@ public sealed partial class CommonPieceIntegrationTests
     public void The_card_asks_about_every_piece()
     {
         var card = File.ReadAllText(PathOf(Card));
-        AssertNone([.. Pieces.Where(piece => !card.Contains($"`{piece.Name}`", StringComparison.Ordinal))
-            .Select(piece => $"{Card}: falta la fila de «{piece.Name}» en la tabla «Preguntate».")]);
+        var names = Pieces.Select(piece => piece.Name).Append(PlannedView);
+        AssertNone([.. names.Where(name => !card.Contains($"`{name}`", StringComparison.Ordinal))
+            .Select(name => $"{Card}: falta la fila de «{name}» en la tabla «Preguntate».")]);
+    }
+
+    [Fact]
+    public void A_planned_view_needs_a_reason_or_a_task_and_cannot_claim_a_screen_as_delivery()
+    {
+        var joined = new Dictionary<string, Found[]>(StringComparer.Ordinal) { [PlannedView] = [] };
+        var rows = Rows(["vista | usuarios | sí | RoleScreenSource"]);
+        var issues = Issues(rows, joined, ["usuarios", "empresas"], _ => false);
+
+        Assert.Contains(issues, issue => issue.StartsWith("vista | empresas: falta la respuesta", StringComparison.Ordinal));
+        Assert.Contains(issues, issue => issue.Contains("RoleScreenSource no existe o no se integra", StringComparison.Ordinal));
     }
 
     [Fact]
