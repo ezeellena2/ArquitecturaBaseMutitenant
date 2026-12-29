@@ -14,11 +14,13 @@ _Fecha de origen · 2026-09-27_
 
 | Turno | Alcance |
 |---|---|
-| 28/12, detrás de Manual, Exportar e IA E1b | Solo KAN-875, 876, 877 y 878, de a uno. Resolver 876 y 877 antes de que E2 toque la entrada de WhatsApp |
+| Meta del 2/1/2027 | KAN-875 ya entró. Cerrar 877 y 876, las respuestas y el menú. KAN-878 avanza en paralelo en los turnos libres. Revisar cada parte y pasarla a PR al terminar |
 | 29/12, solo comprobaciones | KAN-885 primero por privacidad. Después 879, 886 y 888 a 892 |
 | A elección individual | KAN-880, [881](formularios/filtros-multiples/plan.md), [882](formularios/emoji/plan.md), 883, 884 y 887. Sigue vigente la decisión 143 |
 
-**Motor del Asistente y WhatsApp · decisión 340.** Al cierre de las entregas del día, el equipo de IA continúa la [base común](inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) entre E1b y E2. Medir acierto, tiempo, pasos y gasto, responder con fuentes habilitadas aun sin caso armado y ofrecer el menú. Pase solo a pedido o por configuración explícita de la organización. KAN-876 usa la lista vigente si una foto o PDF no tiene formulario posible. La entrega del motor reutiliza ese comportamiento y P3 lo conserva. Verificar los dos arreglos del canal antes de habilitar E2. El menú nuevo, la falla y el tope requieren revisión visual.
+**Motor del Asistente y WhatsApp · decisión 340.** Con espacio para las herramientas y el dibujo aprobado, el equipo de IA continúa la [base común](inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) entre E1b y E2. Medir acierto, tiempo, pasos y gasto, responder con fuentes habilitadas aun sin caso armado y ofrecer el menú. Pase solo a pedido o por configuración explícita de la organización. KAN-876 usa la lista vigente si una foto o PDF no tiene formulario posible. La entrega del motor reutiliza ese comportamiento y P3 lo conserva. Verificar los dos arreglos del canal antes de habilitar E2. El menú nuevo, la falla y el tope requieren revisión visual.
+
+**Corte del 3/1/2027.** Revisar en el mismo `main` todo lo previsto para el 2/1, incluidas las ocho comprobaciones del traspaso, los ocho casos de IA, las 101 pantallas, Marca, Avisos B1 y B2, Soporte S1 y los planes. Si algo queda afuera, indicar qué falta. Ezequiel decide si se avanza con lo siguiente, empezando por E3 y E2.
 
 P0, P2, P3, P5, P6, K0, MCP saliente, Soporte y ARCA absorben sus casos en sus etapas. KAN-853/854 miden en E10 cuando se autorice. E10-H continúa en pausa. No se adelantan proveedores reales ni despliegue.
 

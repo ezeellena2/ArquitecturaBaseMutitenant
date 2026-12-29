@@ -16,7 +16,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 |---|---|---|
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
-| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y cierre de las entregas del 28/12 |
+| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b, espacio para las herramientas y dibujo aprobado |
 | E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | Motor y KAN-876/877 integrados |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección de Motor. Su parte de WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
@@ -62,7 +62,9 @@ Cada prueba enlaza el detalle técnico de su entrega, con los archivos y las dep
 
 ### Motor
 
-**Pendiente · decisión del 28/12/2026, 16:22.** Responder con fuentes permitidas, reconocer lo desconocido y ofrecer opciones. Pase solo a pedido o por configuración explícita. [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas) quedan a cargo de WhatsApp tras KAN-875 a 878, reutilizando 876/877. El dibujo, incluida la salida ante falla o tope, espera aprobación. P3 comprueba continuidad. El acceso privado por WhatsApp espera E2.
+**Pendiente · decisión del 28/12/2026, 16:22.** Responder con fuentes permitidas, reconocer lo desconocido y ofrecer opciones. Pase solo a pedido o por configuración explícita. [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas) arrancan en WhatsApp apenas haya espacio para las herramientas y se apruebe el dibujo. Reutilizar 876/877. El dibujo, incluida la salida ante falla o tope, espera aprobación. P3 comprueba continuidad. El acceso privado por WhatsApp espera E2.
+
+**Corte del 3/1/2027.** La meta del 2/1 incluye Resolver y Menú. Revisar cada parte al terminar y pasarla a PR. El 3/1 revisar en el mismo `main` el aislamiento por canal, los arreglos 876 y 877, las 101 pantallas tras corregir las 47 observadas y el acierto, tiempo y costo de las ocho preguntas. El [código de ingreso y las ocho comprobaciones](../../../traspasos/23/plan.md#alcance-y-dependencias) avanzan en paralelo. E3 y E2 requieren el visto bueno de Ezequiel en el corte y conservan sus dependencias técnicas.
 
 Revisar la derivación por `AssistantFailed` en `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Distinguir el menú de equipos de las opciones autorizadas de la bandeja.
 
