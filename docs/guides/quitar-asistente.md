@@ -135,4 +135,10 @@ La puerta E8b prueba dos escenarios, cada uno una vez y con su propia base vací
 
 ## Cruce con Soporte
 
+Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conservá las pruebas de los demás canales instalados.
+
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.Helpdesk.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.HelpdeskCursor.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantTurnRoomTests.Helpdesk.cs`
+
 Si Soporte está instalado, revisá el aporte de `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/AssistantActionContractTests.cs` y la prueba por canal de `HelpdeskMcpTests.cs`. Al quitar el Asistente, retirá solo los escenarios que necesiten su implementación. Conservá la prueba de alta por credencial cuando Integraciones siga instalado y las pruebas de la pantalla de pedidos.

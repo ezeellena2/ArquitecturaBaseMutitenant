@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** en curso · S1. K0, K1, B1 a B7 y F1 a F6 en la rama. Migración sobre Marca y pruebas locales con PostgreSQL, dos organizaciones y dos copias de la API. El historial admite búsqueda completa, «Ver más» y «más de 1.000» en la organización y en Plataforma. Jira se simuló. B9 documenta la instalación y el retiro. Quedan la revisión del primer par y los controles de cierre. El primer par registra las seis pantallas y sus permisos con cuatro ayudas de B8a. Las consultas de pedidos por canal van aparte. WhatsApp espera a E2 y B8b y F7 esperan a E3.
+**Estado:** en curso · S1. Primer par integrado (#301 y web #122), incluidas la migración sobre Marca, la bandeja de Plataforma, la búsqueda sobre todo el historial y las seis pantallas con sus permisos y ayudas. Jira simulado. B8a en verificación local con el Asistente y MCP. Por WhatsApp espera a E2. B8b y F7 esperan a E3. Faltan los controles de cierre de S1.
 
 **Quién:** Codex toma S1 por indicación de coordinación. La revisión independiente sigue la [condición de cierre](../../guides/condicion-de-cierre.md).
 
@@ -23,7 +23,7 @@ _Fecha de origen · 2026-12-16_
 | S3 · Video | S1 en `main`. Va después por prioridad |
 | S5 · Clasificación | S1 en `main` y permiso para gastar en probarla |
 
-Cada una es un PR del back y otro del front. S1 son dos pares: la pantalla (K1 a B7, B9 y F1 a F6) y los canales (B8a, B8b y F7). S4 y S2b van a la par; S6 y S7, también.
+Cada entrega pasa por PR en los repositorios que cambia. En S1 se separan las pantallas (K1 a B7, B9 y F1 a F6), las consultas por Asistente y MCP (B8a) y los canales que esperan E2 y E3 (WhatsApp, B8b y F7). S4 y S2b van a la par; S6 y S7, también.
 
 ## Forma de trabajo
 
@@ -279,13 +279,13 @@ Jira, Meta y Azure reales van aparte, con autorización.
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Preguntar](../../rules/capas-y-flujo.md) | Sí | B8a-leer · Ofrecer consultas por acceso y período. Medir el contexto en español e inglés | FormReadSource.cs | SP-13. Revocar impide entregar datos. AssistantTurnRoomTests con y sin Soporte respeta el tope en ambos idiomas. |  |
+| ★ [Preguntar](../../rules/capas-y-flujo.md) | Sí | B8a-leer · Ofrecer consultas por acceso y período. Medir el contexto en español e inglés | FormReadSource.cs | SP-13. Revocar impide entregar datos. AssistantTurnRoomTests con y sin Soporte respeta el tope en ambos idiomas. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantTurnRoomTests.Helpdesk.cs · El tope común se conserva en español e inglés. |
 | ★ [Pedir que lo haga](../../rules/capas-y-flujo.md) | Sí | B8b-pedir · Proponer el envío y confirmar con botón en F7 | useAssistantProposal.ts | SP-14. Un sí escrito no envía. Doble clic crea uno. Privado abre la pantalla. |  |
 | ★ [Ícono en la pantalla](../../rules/capas-y-flujo.md) | Sí | B8a-icono · Registrar las seis pantallas y releer el detalle autorizado | AssistantScreenContextTests.cs | SP-13. Cambiar de organización no arrastra el pedido abierto. |  |
-| ★ [Ayuda](../../rules/documentacion.md) | Sí | B8a-ayuda · Publicar cuatro artículos en ambos idiomas | spec-parte-matriz-y-auditoria.md | Comprobar pedidos, alta, bandeja y topes según acceso, sin enlaces ajenos. |  |
-| ★ [MCP](../../rules/api-http.md) | Sí | B1b-mcp · `helpdesk.create@1` con `helpdesk.request` y recibo. B8a declara [nombres, versiones y permisos](spec-parte-matriz-y-auditoria.md#lo-que-se-declara) para consultas y reportes | FormCatalogMcpWriter.cs | SP-10, SP-11, SP-13 y H8. Separar alta y lectura total, probar revocación y denegar lo personal. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskMcpTests.cs · Solo la credencial autorizada creó un pedido compartido. El reintento devolvió el mismo comprobante. |
+| ★ [Ayuda](../../rules/documentacion.md) | Sí | B8a-ayuda · Publicar cuatro artículos en ambos idiomas | spec-parte-matriz-y-auditoria.md | Comprobar pedidos, alta, bandeja y topes según acceso, sin enlaces ajenos. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskChannelHelpTests.cs · Ayuda de seguimiento según acceso y módulo en español e inglés. |
+| ★ [MCP](../../rules/api-http.md) | Sí | B1b-mcp · `helpdesk.create@1` con `helpdesk.request` y recibo. B8a declara [nombres, versiones y permisos](spec-parte-matriz-y-auditoria.md#lo-que-se-declara) para consultas y reportes | FormCatalogMcpWriter.cs | SP-10, SP-11, SP-13 y H8. Separar alta y lectura total, probar revocación y denegar lo personal. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskMcpTests.cs · Solo la credencial autorizada creó un pedido compartido. El reintento devolvió el mismo comprobante. Con HelpdeskMcpReadTests se verificaron por separado topes, lista, reporte, ausencia del módulo y denegación directa de consultas personales. |
 | ☆ [Por WhatsApp](../../rules/permisos.md) | Sí | B8b-canal · Esperar E2 y E3 para el canal vinculado y autorizado | OrganizationUserActionSource.cs | SP-13 y SP-14 con dobles. Sin vínculo o permiso no se entrega ni se guarda. |  |
-| ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | B8a-reporte · Contar por filtros con helpdesk.readall | FormCatalogDatasetSource.cs | SP-13. Coincide con la pantalla y sin permiso no hay totales. |  |
+| ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | B8a-reporte · Contar por filtros con helpdesk.readall | FormCatalogDatasetSource.cs | SP-13. Coincide con la pantalla y sin permiso no hay totales. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskRequestDatasetTests.cs · Aislamiento, baja, agrupación y tope después del conteo. HelpdeskMcpReadTests comparó el total con la pantalla y el permiso de lectura total. |
 | ★ [Usarlo desde Claude u otra IA](../../rules/integrarse-con-lo-comun.md) | Sí | B8a-vista · [Alcance en S1](#qué-se-podrá-pedir-desde-claude-u-otra-ia-en-s1) y [vista por operación e identidad](spec-parte-matriz-y-auditoria.md#s1) | AssistantActionCard.tsx | SP-10, SP-11 y SP-13. En web, Asistente y Claude comparar permisos, resultado, errores, efecto único y auditoría con identidad equivalente. Verificar las denegaciones incluso sin vista. |  |
 
 ## 8. Por detrás

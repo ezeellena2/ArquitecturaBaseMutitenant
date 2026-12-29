@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Reports;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
@@ -10,8 +11,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 /// <summary>Incorpora al contexto las tablas de Soporte mientras el módulo está instalado.</summary>
 public static class HelpdeskModule
 {
-    public static IServiceCollection AddHelpdeskModule(this IServiceCollection services)
+    public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, bool includeReports)
     {
+        if (includeReports)
+            services.AddReportDataset<HelpdeskRequestDatasetSource>();
         services.AddSingleton<IPersistenceModelContributor, HelpdeskModelContributor>();
         services.AddScoped<IHelpdeskSettingsReader, HelpdeskSettingsReader>();
         services.AddScoped<IHelpdeskSettingsRepository, HelpdeskSettingsRepository>();

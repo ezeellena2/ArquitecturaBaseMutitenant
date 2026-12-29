@@ -16,6 +16,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 /// <summary>Registra los servicios de Soporte y solo habilita las rutas y el catálogo si hay conexión configurada con Jira.</summary>
 public static partial class HelpdeskModule
 {
+    public static bool IsConfigured(IConfiguration configuration) =>
+        !string.IsNullOrWhiteSpace(configuration["Helpdesk:Jira:BaseUrl"]);
+
     public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, IConfiguration configuration, bool exportContract = false)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -23,10 +26,12 @@ public static partial class HelpdeskModule
         services.AddSingleton<IAuditTextSource, HelpdeskAuditTextSource>();
         services.AddScoped<IHelpdeskSettingsService, HelpdeskSettingsService>();
         services.AddRequestServices();
-        var configured = !string.IsNullOrWhiteSpace(configuration["Helpdesk:Jira:BaseUrl"]);
+        var configured = IsConfigured(configuration);
         // El contrato publicado incluye la capacidad instalable. El servidor sin Jira no la registra.
         if (configured || exportContract)
         {
+            services.AddScoped<IReadCapabilitySource, HelpdeskReadSource>();
+            services.AddScoped<IReadCapabilitySource, PlatformHelpdeskReadSource>();
             services.AddScoped<IAssistantActionSource, HelpdeskActionSource>();
             services.AddSingleton<IAssistantScreenSource, HelpdeskScreenSource>();
         }

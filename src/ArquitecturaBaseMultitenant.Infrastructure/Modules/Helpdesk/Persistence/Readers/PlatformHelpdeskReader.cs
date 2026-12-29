@@ -41,6 +41,7 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
     public async Task<PlatformHelpdeskPageResponse> ListAsync(PlatformHelpdeskQuery query, CancellationToken ct)
     {
         var tickets = Tickets();
+        if (query.RequestId is { } id) tickets = tickets.Where(x => x.Id == id);
         if (query.OrganizationId is { } org) tickets = tickets.Where(x => x.OrganizationId == org);
         if (query.DeliveryState is { } delivery) tickets = tickets.Where(x => x.DeliveryState == delivery);
         if (query.Filters.Type is { } type) tickets = tickets.Where(x => x.Type == type);
@@ -52,7 +53,10 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
             var exact = Enum.Parse<HelpdeskRequestStatus>(status);
             tickets = tickets.Where(x => x.Status == exact);
         }
-        tickets = tickets.ApplySearch(query.Filters.Search, x => x.Title, x => x.JiraKey);
+        // Un acierto en un título oculto revelaría su contenido aun si solo se entregara el contador.
+        tickets = query.HidePrivateTitles
+            ? tickets.ApplySearch(query.Filters.Search, x => x.IsPrivate ? null : x.Title, x => x.JiraKey)
+            : tickets.ApplySearch(query.Filters.Search, x => x.Title, x => x.JiraKey);
         const int cap = HelpdeskRequestPageResponse.CountLimit;
         var total = await tickets.Take(cap + 1).CountAsync(ct);
         var open = await Open(tickets).Take(cap + 1).CountAsync(ct);
@@ -79,7 +83,8 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
         var link = row.JiraKey is { Length: > 0 } key && options.Value.Jira.BaseUrl is { } site
             ? $"{site.TrimEnd('/')}/browse/{Uri.EscapeDataString(key)}" : null;
         return new(row.Id, row.OrganizationId, organizationName, row.Title, row.Type, row.Status, row.JiraKey,
-            row.CreatedAtUtc, row.IsPrivate, row.DeliveryState, link);
+            row.CreatedAtUtc, row.IsPrivate, row.DeliveryState, link)
+        { StatusChangedAtUtc = row.StatusChangedAtUtc };
     }
 
     // El cursor no expone el título. El punto de partida se busca bajo los mismos filtros, sin contar offsets.

@@ -40,7 +40,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 /// prendidos y todas las acciones ofrecidas: lo que va siempre deja lugar para las lecturas de todos los días, y una que no entra no corta la
 /// respuesta. Son turnos completos, con el motor, los permisos y la base reales.
 /// </summary>
-public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) : IClassFixture<AssistantTurnRoomTests.Stage>
+public sealed partial class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) : IClassFixture<AssistantTurnRoomTests.Stage>
 {
     /// <summary>
     /// Lo que pueden pesar las instrucciones, las herramientas y las listas que van en cada pregunta. Lo que queda, 18.500, es lo que se guarda para
@@ -577,19 +577,24 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         internal Guid NamedPersonId => Session.Account.UserId;
         internal Func<CapabilityArguments, int>? RoleBytes { get; private set; }
 
+        internal Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder>? ConfigureModule { get; init; }
+
         public async ValueTask InitializeAsync()
         {
-            Session = await AssistantTurnTestSession.CreateAsync("business", configure: builder => builder
-                .UseSetting("Assistant:Context:WritesEnabled", "true")
-                .UseSetting("Assistant:Authoring:HomeHandoffWritesEnabled", "true")
-                .UseSetting("Assistant:Authoring:ProviderModelId", "claude-sonnet-5-5")
-                .ConfigureTestServices(services =>
+            Session = await AssistantTurnTestSession.CreateAsync("business", configure: builder =>
+            {
+                ConfigureModule?.Invoke(builder);
+                builder.UseSetting("Assistant:Context:WritesEnabled", "true")
+                    .UseSetting("Assistant:Authoring:HomeHandoffWritesEnabled", "true")
+                    .UseSetting("Assistant:Authoring:ProviderModelId", "claude-sonnet-5-5");
+                builder.ConfigureTestServices(services =>
                 {
                     services.Replace(ServiceDescriptor.Singleton(QualifyEveryAction));
                     services.Remove(services.Single(row => row.ServiceType == typeof(IReadCapabilitySource) && row.ImplementationType == typeof(RoleReadSource)));
                     services.AddScoped<RoleReadSource>();
                     services.AddScoped<IReadCapabilitySource>(provider => new WeighedRoles(provider.GetRequiredService<RoleReadSource>(), this));
-                }));
+                });
+            });
             Session.Provider.Release();
             await SaveAsync((services, _, _) =>
             {

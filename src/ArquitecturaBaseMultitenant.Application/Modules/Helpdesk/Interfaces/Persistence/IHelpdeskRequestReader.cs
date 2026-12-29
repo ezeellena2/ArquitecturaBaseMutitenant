@@ -6,7 +6,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 /// <summary>Lecturas acotadas a la organización actual. El contenido de un pedido se lee bajo el alcance ya autorizado.</summary>
 public interface IHelpdeskRequestReader
 {
-    Task<HelpdeskRequestPageRow> ListAsync(HelpdeskRequestsQuery query, HelpdeskMemberAccess member, bool own, CancellationToken ct);
+    Task<HelpdeskRequestPageRow> ListAsync(HelpdeskRequestsQuery query, HelpdeskReadAccess access, bool own,
+        string? privateTitle, CancellationToken ct);
+    Task<HelpdeskRequestListItemResponse?> FindSummaryAsync(Guid id, HelpdeskRequestScope scope, CancellationToken ct);
     Task<HelpdeskRequestAccessRow?> FindScopeAsync(Guid id, CancellationToken ct);
     Task<HelpdeskRequestAccessRow?> FindCaptureScopeAsync(Guid id, Guid fileId, CancellationToken ct);
     Task<HelpdeskRequestDetailResponse?> FindDetailAsync(Guid id, HelpdeskRequestScope scope, CancellationToken ct);

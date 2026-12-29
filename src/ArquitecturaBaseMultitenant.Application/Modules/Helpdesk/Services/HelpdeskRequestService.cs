@@ -30,10 +30,12 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
     public Task<Result<HelpdeskLimitsResponse>> GetLimitsAsync(CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskLimitsResponse>(logger, clock, "HelpdeskLimitsGet", async () =>
         {
-            var actor = await access.CheckRequesterAsync(ct);
+            var actor = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
             if (actor.IsFailure) return actor.Error;
             var limits = await submission.SettingsAsync(ct);
-            if (await RecheckAsync(actor.Value, ct) is { } denied) return denied;
+            var current = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
+            if (current.IsFailure) return current.Error;
+            if (!current.Value.SameActor(actor.Value)) return HelpdeskAccessGuard.Forbidden;
             return new HelpdeskLimitsResponse(limits?.RequestsPerHour ?? HelpdeskSettingsLimits.DefaultRequestsPerHour,
                 limits?.MaxCaptures ?? HelpdeskSettingsLimits.DefaultCaptures,
                 limits?.MaxCaptureMegabytes ?? HelpdeskSettingsLimits.DefaultCaptureMegabytes,
