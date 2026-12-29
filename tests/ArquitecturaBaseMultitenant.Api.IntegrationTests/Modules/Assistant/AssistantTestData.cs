@@ -60,8 +60,12 @@ internal static class AssistantTestData
         {
             var context = services.GetRequiredService<ApplicationDbContext>();
             var settings = await context.Set<AssistantPlatformSettings>().SingleOrDefaultAsync(ct);
-            if (settings is null) context.Add(AssistantPlatformSettings.Create(enabled, new Money(0m, CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value)));
-            else context.Entry(settings).Property(value => value.PersonalEnabled).CurrentValue = enabled;
+            if (settings is null)
+            {
+                settings = AssistantPlatformSettings.CreateDefaults(CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value);
+                context.Add(settings);
+            }
+            context.Entry(settings).Property(value => value.PersonalEnabled).CurrentValue = enabled;
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForPlatformSettings(AuditActorKind.System, Guid.Empty,
                 "Assistant fixture personal availability", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
             return Result.Success();
