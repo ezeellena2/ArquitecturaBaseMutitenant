@@ -71,8 +71,7 @@ public static class FormsModule
         services.AddScoped<IAssistantActionSource, FormRecordActionSource>();
         services.AddScoped<IAssistantActionSource, FormMissingTopicActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
-        services.AddScoped<IReadCapabilitySource, FormReadSource>();
-        services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
+        AddFormReads(services);
         services.AddScoped<IFormSettingsService, FormSettingsService>();
         services.AddScoped<IFormRuleService, FormRuleService>();
         services.AddScoped<IFormRuleProposalService, FormRuleProposalService>();
@@ -219,6 +218,13 @@ public static class FormsModule
         services.AddScoped<FormPersonDataValueEditor>();
         services.AddScoped<IMembershipEndParticipant, FormsMembershipEndParticipant>();
         services.AddScoped<IMembershipRetentionParticipant, FormsMembershipRetentionParticipant>();
+    }
+
+    private static void AddFormReads(IServiceCollection services)
+    {
+        services.AddScoped<IReadCapabilitySource, FormReadSource>();
+        services.AddScoped<IReadCapabilitySource, FormRecordReadSource>();
+        services.AddScoped<IReadCapabilitySource, FormApprovalReadSource>();
     }
 
     private static void AddRecordQueries(IServiceCollection services)

@@ -7,10 +7,16 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Informa en la campana las fallas de envío de las reglas de formularios.</summary>
 internal sealed class FormRuleNoticeNotificationSource(IFormRuleNoticeReader reader, IFeatureService features) : INotificationSource
 {
+    public string Area => "ruleNoticeFailed";
+    public System.Resources.ResourceManager Texts => FormsTexts.ResourceManager;
+
     private const string Kind = "ruleNoticeFailed";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken ct)
@@ -18,6 +24,7 @@ internal sealed class FormRuleNoticeNotificationSource(IFormRuleNoticeReader rea
         if (context.Access != Access.Business || !context.Can(Permissions.Forms.RulesManage)
             || !await features.IsEnabledAsync("forms", ct))
             return [];
+        context.ConfirmAccess();
         var failures = await reader.ListFailedAsync(NotificationListResponse.Limit, ct);
         return
         [

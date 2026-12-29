@@ -247,4 +247,5 @@
   <data name="Catalog.NoMatch" xml:space="preserve"><value>I couldn’t find that request in your catalog. Try the feature name.</value></data>
   <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Only the person can access their own data. An MCP credential cannot act on their behalf.</value></data>
   <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Platform operations that identify people are only available on the web.</value></data>
+  <data name="Runtime.ReadLimits" xml:space="preserve"><value>Top-level reads unless specified: page 1..{0}, search up to {1} characters.</value></data>
 </root>

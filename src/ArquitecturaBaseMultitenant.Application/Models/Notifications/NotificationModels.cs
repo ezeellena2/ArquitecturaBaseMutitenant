@@ -13,17 +13,23 @@ public sealed record NotificationListResponse(
     [property: MaxLength(NotificationListResponse.Limit)] IReadOnlyList<NotificationItem> Items, int Unread)
 {
     public const int Limit = 50;
+
+    [MaxLength(Limit)]
+    public IReadOnlyList<string> Missing { get; init; } = [];
 }
 
 /// <summary>
 /// Un aviso. <c>Id</c> es estable y sale de la fuente: si el aviso cambia («3 por aprobar» pasa a 4), cambia de id y vuelve a
-/// contar. <c>Kind</c> es una clave abierta que suma cada área; el front arma el texto con <c>Kind</c> y <c>Params</c>, en el
+/// contar. <c>Kind</c> es una clave abierta que suma cada área; el front anterior arma el texto con <c>Kind</c> y <c>Params</c>, en el
 /// idioma de quien mira. <c>Link</c> es la ruta del front donde se resuelve. La fuente lo entrega sin leer; el servicio marca
 /// <c>Read</c>.
 /// </summary>
 public sealed record NotificationItem([property: MaxLength(NotificationItem.IdMaxLength)] string Id, string Kind,
     IReadOnlyDictionary<string, string> Params, DateTime OccurredAtUtc, string Link, bool Read)
 {
+    public string Text { get; init; } = string.Empty;
+    public string Group { get; init; } = "Attention";
+
     public const int IdMaxLength = TextLimits.NotificationId;
 }
 
@@ -36,6 +42,10 @@ public sealed record NotificationItem([property: MaxLength(NotificationItem.IdMa
 public sealed record NotificationContext(Guid UserId, Access Access, IReadOnlyCollection<string> Permissions,
     IReadOnlyDictionary<Guid, IReadOnlyList<string>>? CompanyPermissions = null)
 {
+    // Copia por fuente. Solo se identifica después de autorizar el acceso y los módulos.
+    internal bool Authorized { get; private set; }
+    internal void ConfirmAccess() => Authorized = true;
+
     public bool Can(string permission) => Permissions.Contains(permission, StringComparer.Ordinal);
 
     /// <summary>Las empresas donde tiene el permiso, siempre en el mismo orden.</summary>

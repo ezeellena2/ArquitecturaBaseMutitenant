@@ -149,18 +149,19 @@ internal sealed class AssistantCapabilityCatalogBuilder(IEnumerable<IReadCapabil
                 title, article.RequiredModules, article.Permission is null ? [] : [article.Permission], article.AnyOfPermissions,
                 article.Exposure, article.ForIntegrations);
         }
-        foreach (var source in reads)
-            foreach (var read in source.Capabilities)
-            {
-                if (read.Access is { } requested && access != requested || read.Requires?.Invoke() == false
-                    || read.Key is "assistant_catalog" or "help_article") continue;
-                var prefix = $"Read.{read.Key}@{read.Version}";
-                yield return new("read", read.Key, read.Version, Area(source.Texts, prefix),
-                    CapabilityTexts.ReadExample(source, read, culture), source.Texts.GetString(prefix + ".CatalogDescription", culture)
-                        ?? CapabilityTexts.ReadSubject(source, read, culture),
-                    read.Modules, read.PermissionsFor(access), read.AnyOfPermissions ?? [], read.Exposure, true);
-            }
-        foreach (var report in reports.All.Where(row => row.Access == access))
+        var candidates = reads.SelectMany(source => source.Capabilities.Select(read => (source, read)));
+        foreach (var (source, read) in CapabilityInvoker.LatestForChannel(candidates, pair => pair.read, CapabilityChannel.Assistant, access))
+        {
+            if (read.Access is { } requested && access != requested || read.Requires?.Invoke() == false
+                || read.Key is "assistant_catalog" or "help_article") continue;
+            var prefix = $"Read.{read.Key}@{read.Version}";
+            yield return new("read", read.Key, read.Version, Area(source.Texts, prefix),
+                CapabilityTexts.ReadExample(source, read, culture), source.Texts.GetString(prefix + ".CatalogDescription", culture)
+                    ?? CapabilityTexts.ReadSubject(source, read, culture),
+                read.Modules, read.PermissionsFor(access), read.AnyOfPermissions ?? [], read.Exposure, true);
+        }
+        foreach (var report in CapabilityInvoker.LatestForChannel(reports.All.Where(row => row.Access == access),
+            row => row.ToCapability(), CapabilityChannel.Assistant, access))
             yield return new("report", report.Key, report.Version, Area(report.Texts, "Report." + report.Id),
                 ReportTexts.Example(report, culture) ?? ReportTexts.Name(report, culture),
                 report.Texts.GetString("Report." + report.Id + ".CatalogDescription", culture) ?? ReportTexts.Name(report, culture),

@@ -33,7 +33,7 @@ public sealed partial class FormsContractExamplesTests
         var date = new DateTime(2026, 11, 27, 15, 0, 0, DateTimeKind.Utc);
         var (formId, _, records) = await FormsTestData.SeedPublishedFormAsync(factory, fixtures.TenantId, fixtures.OwnerId,
             "Visita a cliente", "APR", 2, date);
-        await SeedApprovalExamplesAsync(fixtures.TenantId, fixtures.OwnerId, memberId, formId, records, date);
+        await SeedApprovalExamplesAsync(factory, fixtures.TenantId, fixtures.OwnerId, memberId, formId, records, date);
         await AccountJourney.AuthorizeAsync(approver, "business", Ct, fixtures.TenantId);
 
         var home = await ReadAsync("Formularios por aprobar", Pending, Pending + "?search=Visita", HttpStatusCode.OK);
@@ -118,10 +118,10 @@ public sealed partial class FormsContractExamplesTests
         return body;
     }
 
-    private async Task SeedApprovalExamplesAsync(Guid tenantId, Guid ownerId, Guid memberId, Guid formId,
+    internal static async Task SeedApprovalExamplesAsync(ApiFactory host, Guid tenantId, Guid ownerId, Guid memberId, Guid formId,
         IReadOnlyCollection<Guid> recordIds, DateTime date)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>

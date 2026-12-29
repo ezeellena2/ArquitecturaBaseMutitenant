@@ -89,6 +89,17 @@ public sealed partial class FormRecordsTests
         var query = new { name = SubmissionTool, arguments = new { metrics = new[] { new { key = "count" } } } };
         var before = await CallFormMcpAsync(mcp, credential, "tools/list");
         Assert.Contains(before.GetProperty("result").GetProperty("tools").EnumerateArray(), IsSubmissionTool);
+        const string current = SubmissionDataset + "_v2";
+        var tools = before.GetProperty("result").GetProperty("tools").EnumerateArray()
+            .Select(tool => tool.GetProperty("name").GetString()).ToArray();
+        Assert.Contains(current, tools);
+        Assert.DoesNotContain("my_notices_v1", tools);
+        Assert.DoesNotContain("my_approvals_v1", tools);
+        Assert.DoesNotContain("my_submissions_v1", tools);
+        var states = new { name = current, arguments = new { query.arguments.metrics, groupBy = new[] { new { dimension = "state" } } } };
+        var grouped = await CallFormMcpAsync(mcp, credential, "tools/call", states);
+        var counts = grouped.GetProperty("result").GetProperty("structuredContent").GetProperty("rows");
+        Assert.Equal("5", Assert.Single(counts.EnumerateArray())[1].GetString());
         var report = await CallFormMcpAsync(mcp, credential, "tools/call", query);
         Assert.Equal("5", report.GetProperty("result").GetProperty("structuredContent").GetProperty("rows")[0][0].GetString());
 
@@ -104,6 +115,8 @@ public sealed partial class FormRecordsTests
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var after = await CallFormMcpAsync(mcp, credential, "tools/list");
         Assert.DoesNotContain(after.GetProperty("result").GetProperty("tools").EnumerateArray(), IsSubmissionTool);
+        var blocked = await CallFormMcpAsync(mcp, credential, "tools/call", states);
+        Assert.Equal(-32602, blocked.GetProperty("error").GetProperty("code").GetInt32());
         var denied = await CallFormMcpAsync(mcp, credential, "tools/call", query);
         Assert.Equal(-32602, denied.GetProperty("error").GetProperty("code").GetInt32());
     }

@@ -1,3 +1,5 @@
+using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -12,5 +14,9 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 /// </summary>
 public interface INotificationSource
 {
+    /// <summary>Identifica la parte que falta solo si la fuente ya confirmó el acceso.</summary>
+    string? Area => null;
+    ResourceManager Texts => CapabilityTexts.ResourceManager;
+
     Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken cancellationToken);
 }

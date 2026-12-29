@@ -77,8 +77,8 @@ internal sealed class AssistantScreenContextResolver(
 
         // IA-13: quien abre la pantalla pero no tiene permiso para la lectura del registro sigue con la pantalla sola,
         // sin consultar el registro ni revelar si existe.
-        var tool = catalog.Find(spec.Read);
-        if (tool is null || tool.Capability.Version != spec.Version || !await tool.IsAvailableAsync(ct))
+        var tool = catalog.Find(spec.Read, spec.Version);
+        if (tool is null || !await tool.IsAvailableAsync(ct))
             return ScreenOnly(entry.Screen.Key, screenName, context, helpTitles);
 
         // Lo que no tiene forma de identificador no nombra ningún registro, como «Sin carpeta» en Formularios: va la pantalla sola.

@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Aporta a Inicio los formularios que esperan la decisión del miembro actual.</summary>
 internal sealed class FormApprovalPendingItems(IFormApprovalReader reader, FormApprovalAccessGuard access, IFeatureService features)
     : IPendingGroupSource
 {
@@ -14,7 +15,7 @@ internal sealed class FormApprovalPendingItems(IFormApprovalReader reader, FormA
 
     public async Task<IReadOnlyList<PendingGroup>> ListGroupsAsync(PendingItemContext context, CancellationToken ct)
     {
-        if (!context.Can(Permissions.Forms.ApprovalsDecide) || !await features.IsEnabledAsync(Area, ct)
+        if (context.UserId == Guid.Empty || !context.Can(Permissions.Forms.ApprovalsDecide) || !await features.IsEnabledAsync(Area, ct)
             || await access.FindViewerAsync(context.UserId, canReadRecords: false, ct) is not { } viewer)
             return [];
         var page = await reader.ListHomePendingAsync(viewer, new FormApprovalPageRequest { PageSize = PendingGroup.PreviewLimit }, ct);
