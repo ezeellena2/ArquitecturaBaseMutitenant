@@ -18,13 +18,14 @@ internal sealed class WhatsAppGuidanceWriter(WhatsAppResponseMenuGuard guard, Pr
     WhatsAppReplyIssuer replies, WhatsAppConversationMessageWriter messages, IWhatsAppAssistantActionRepository actions)
 {
     internal async Task<WhatsAppResponseMenu?> CaptureAsync(WhatsAppChat chat, Guid? agentId, ConversationAgentConfig expected,
-        ConversationActionKind kind, CancellationToken ct)
+        IReadOnlyList<WhatsAppPlannedAction> plan, CancellationToken ct)
     {
         var scope = await guard.ReadAsync(chat, agentId, false, ct);
         if (scope is null || expected.Identity?.Id != agentId || expected.Version != scope.Config.Version ||
             expected.KnowledgeVersion != scope.Config.KnowledgeVersion ||
-            !ConversationCasePolicy.Allows(scope.Config, scope.Inbox, kind)) return null;
-        return scope.Menu with { Interactive = canOffer(chat), RequiresKnowledge = kind == ConversationActionKind.AnswerFromKnowledge };
+            plan.Any(step => !ConversationCasePolicy.Allows(scope.Config, scope.Inbox, step.Kind))) return null;
+        var hasDestination = plan.Any(step => step.Kind is ConversationActionKind.AskButtons or ConversationActionKind.Handoff);
+        return scope.Menu with { Interactive = !hasDestination && canOffer(chat) };
     }
 
     internal Task<Result> WriteFailureAsync(WhatsAppChat chat, Guid turnId, WhatsAppGuidanceFailure cause, DateTime nowUtc,

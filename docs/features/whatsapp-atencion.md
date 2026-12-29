@@ -116,6 +116,8 @@ flowchart TD
 
 ### Menú del Asistente
 
+Si el turno incluye varias respuestas, conservar el contexto de cada una y comprobarlo otra vez antes de cada envío. Solo la última respuesta de texto lleva botones si corresponde. Cuando el mensaje original pide atención humana y la bandeja permite el pase, esa solicitud prevalece incluso si se descarta una propuesta mixta o se agotan los reintentos. Recuperar el turno sin consultar de nuevo al modelo.
+
 Una falla al transcribir un audio, una segunda duda al crear o un error al ofrecer un formulario desde un documento conservan el modo Asistente. Pedir texto o aclarar qué falló. El indicador de pase de una aclaración de autoría agotada se interpreta como duda, sin autorizar una derivación. Un pedido humano explícito se atiende antes de iniciar la creación.
 
 **Convivencia.** Primero se instala el lector con la emisión de botones nuevos desactivada. El texto sigue disponible. Después de comprobar todas las réplicas y las imágenes de reversión, se puede habilitar por separado el emisor de Menú. Al volver al lector, una selección pendiente conserva su efecto único, incluso si llega repetida. No volver a una versión anterior al lector mientras haya opciones pendientes. La lista de adjuntos de KAN-876 tiene otro emisor y conserva su propio control.

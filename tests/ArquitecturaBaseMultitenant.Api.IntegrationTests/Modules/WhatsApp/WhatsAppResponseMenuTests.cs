@@ -41,7 +41,7 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
     {
         Greeting, Hours, Form, Missing, Request, AskPerson, MenuPerson, Revoked, Takeover, Foreign,
         Monthly, Failure, Retry, Exhausted, Abandoned, Expired, Default, Rollback, RevokedRollback,
-        Exact, KnowledgeChanged,
+        Exact, KnowledgeChanged, Multiple,
     }
 
     [Theory]
@@ -74,7 +74,27 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
     [InlineData(Example.RevokedRollback)]
     public Task The_reader_accepts_pending_choices_without_emitting_new_menus(Example example) => ExerciseAsync(example);
 
-    private async Task ExerciseAsync(Example example)
+    public enum Change { None, Knowledge, Permission, AfterFirst }
+
+    [Theory]
+    [InlineData(false, Change.None)]
+    [InlineData(true, Change.None)]
+    [InlineData(false, Change.Knowledge)]
+    [InlineData(true, Change.Knowledge)]
+    [InlineData(false, Change.Permission)]
+    [InlineData(true, Change.Permission)]
+    [InlineData(false, Change.AfterFirst)]
+    [InlineData(true, Change.AfterFirst)]
+    public Task Each_answer_is_revalidated_and_only_the_last_one_offers_the_menu(bool enabled, Change change) =>
+        ExerciseAsync(Example.Multiple, enabled, change);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_configured_reply_requires_permission_even_without_buttons(bool enabled) =>
+        ExerciseAsync(Example.Exact, enabled, Change.Permission);
+
+    private async Task ExerciseAsync(Example example, bool enabled = true, Change change = Change.None)
     {
         var model = new MenuAgent(example);
         await using var graph = WhatsAppFormSendTests.CreateHost(fixture.Factory, new FakeGraph(),
@@ -87,7 +107,7 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
         await using var host = graph.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             ConfigureAgent(services);
-            if (example != Example.Default) services.AddSingleton<Predicate<WhatsAppChat>>(static _ => true);
+            if (enabled && example != Example.Default) services.AddSingleton<Predicate<WhatsAppChat>>(static _ => true);
         }));
         using var owner = WhatsAppAttentionJourney.Client(host);
         using var visitor = WhatsAppAttentionJourney.Client(host);
@@ -116,6 +136,7 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
         {
             Example.Greeting or Example.Rollback or Example.Default => "Hola",
             Example.Request => "Quiero hablar con una persona.",
+            Example.Multiple => "¿Abren el sábado? ¿Cuánto vendimos?",
             Example.Missing or Example.Monthly or Example.Failure => "¿Cuánto cuesta el envío a Salta?",
             _ => "Tengo una consulta.",
         };
@@ -143,6 +164,29 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
         Assert.Equal(expectedCalls, model.Calls);
         var current = await chats.SingleAsync(Ct);
         Assert.Null(current.AssistantBurstMessageId);
+        if (example == Example.Multiple)
+        {
+            Assert.Equal(WhatsAppAttentionMode.Assistant, current.AttentionMode);
+            var ordered = await decisions.OrderBy(item => item.Position).ToArrayAsync(Ct);
+            Assert.Equal(2, ordered.Length);
+            var ids = ordered.Select(item => Assert.IsType<Guid>(item.OutboxMessageId)).ToArray();
+            var hours = await ReadAsync(services, db, ids[0]);
+            var sales = await ReadAsync(services, db, ids[1]);
+            Assert.Equal("Abrimos los sábados de 9 a 13.", hours.Body);
+            Assert.Equal("No tengo el dato de ventas.", sales.Body);
+            Assert.Null(hours.ReplyButtons);
+            model.ChangeKnowledge = change == Change.Knowledge;
+            model.RevokeAnswers = change == Change.Permission;
+            var firstAllowed = await BeginAsync(host.Services, tenantId, channelId, ids[0], hours);
+            if (change == Change.AfterFirst) model.ChangeKnowledge = true;
+            var lastAllowed = await BeginAsync(host.Services, tenantId, channelId, ids[1], sales);
+            Assert.Equal((change is Change.None or Change.AfterFirst, change == Change.None), (firstAllowed, lastAllowed));
+            if (enabled)
+                Assert.Collection(sales.ReplyButtons!, menu => Assert.Equal("Ver menú", menu.Title),
+                    person => Assert.Equal("Pedir una persona", person.Title));
+            else Assert.Null(sales.ReplyButtons);
+            return;
+        }
         var first = await decisions.SingleAsync(Ct);
         var outbound = db.Set<WhatsAppChatMessage>().AsNoTracking().Where(row => row.ChatId == chat.Id && row.OutboxMessageId != null);
         Assert.Equal(first.MessageId, (await outbound.SingleAsync(Ct)).Id);
@@ -163,6 +207,13 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
         var reply = await ReadAsync(services, db, firstId);
         Assert.True(reply.AssistantManaged);
         Assert.Null(reply.ListRows);
+        if (example == Example.Exact && change == Change.Permission)
+        {
+            Assert.Equal("Respuesta configurada", reply.Body);
+            model.RevokeAnswers = true;
+            Assert.False(await BeginAsync(host.Services, tenantId, channelId, firstId, reply));
+            return;
+        }
         if (example == Example.Default)
         {
             Assert.Null(reply.ReplyButtons);
@@ -436,12 +487,19 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
     {
         private readonly WhatsAppAssistantTurnTests.FakeAgent _reader = new();
         internal bool ChangeKnowledge { get; set; }
+        internal bool RevokeAnswers { get; set; }
         internal int Calls { get; private set; }
 
         public Task<Result<ConversationProposal>> ProposeAsync(ConversationTurn turn, CancellationToken ct)
         {
             Calls++;
             if (example == Example.Exact) return _reader.ProposeAsync(turn, ct);
+            if (example == Example.Multiple)
+                return Task.FromResult<Result<ConversationProposal>>(new ConversationProposal(
+                [
+                    new(null, ConversationActionKind.AnswerFromKnowledge, null, "Abrimos los sábados de 9 a 13.", null, [], []),
+                    new(null, ConversationActionKind.AnswerFromKnowledge, null, "No tengo el dato de ventas.", null, [], []),
+                ]));
             if (example == Example.Retry && Calls == 1) return Task.FromResult<Result<ConversationProposal>>(ConversationAgentErrors.Retryable);
             if (example == Example.Monthly) return Task.FromResult<Result<ConversationProposal>>(ConversationAgentErrors.MonthlyLimitReached);
             if (example == Example.Failure) return Task.FromResult<Result<ConversationProposal>>(ConversationAgentErrors.ProviderFailed);
@@ -460,7 +518,14 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
             {
                 Cases = example == Example.Exact ? config.Cases : [],
                 KnowledgeVersion = ChangeKnowledge ? 2u : 1u,
-                Limits = config.Limits with { Customers = config.Limits.Customers with { RepliesPerDay = 8 } },
+                Limits = config.Limits with
+                {
+                    Customers = config.Limits.Customers with
+                    {
+                        RepliesPerDay = 8,
+                        AllowedActions = RevokeAnswers ? [ConversationActionKind.Ignore] : config.Limits.Customers.AllowedActions,
+                    },
+                },
             };
         }
 

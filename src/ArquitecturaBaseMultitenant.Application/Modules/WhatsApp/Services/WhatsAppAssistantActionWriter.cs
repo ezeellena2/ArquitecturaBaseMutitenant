@@ -29,14 +29,19 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
         WhatsAppAssistantReplyWindow? window, IReadOnlyDictionary<WhatsAppConversationCharge, WhatsAppAssistantReservation> reservations,
         DateTime nowUtc, CancellationToken ct, IReadOnlyDictionary<Guid, Guid>? suggestedActions = null)
     {
-        var orient = plan is [{ Text: not null, AppOnlyFormId: null }]
-            && plan[0].Kind is ConversationActionKind.AnswerFromKnowledge or ConversationActionKind.ExactReply
-            && turn.Messages.LastOrDefault(item => item.Id == turn.TurnId)?.Kind != ConversationInputKind.Document;
-        var menu = orient ? await guidance.CaptureAsync(chat, turn.AgentId, config, plan[0].Kind, ct) : null;
-        if (orient && menu is null) return WhatsAppAssistantErrors.ReplyNotAllowed;
+        // Se valida el plan completo antes de encolar la primera salida. Cada entrega conserva su propia autorización.
+        var orient = plan.Any(IsAnswer) && turn.Messages.LastOrDefault(item => item.Id == turn.TurnId)?.Kind != ConversationInputKind.Document;
+        var context = orient ? await guidance.CaptureAsync(chat, turn.AgentId, config, plan, ct) : null;
+        if (orient && (context is null || window is null)) return WhatsAppAssistantErrors.ReplyNotAllowed;
+        var last = context is { Interactive: true } ? plan.Last(IsAnswer) : null;
         for (var position = 0; position < plan.Count; position++)
         {
             var step = plan[position];
+            var menu = context is not null && IsAnswer(step) ? context with
+            {
+                Interactive = ReferenceEquals(step, last),
+                RequiresKnowledge = step.Kind == ConversationActionKind.AnswerFromKnowledge,
+            } : null;
             var details = new WhatsAppAssistantActionDetails(step.Text, step.Proposal.Why, step.Proposal.Used,
                 menu is null ? step.Buttons : null, step.CaseName)
             {
@@ -59,6 +64,10 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
 
         return Result.Success();
     }
+
+    private static bool IsAnswer(WhatsAppPlannedAction step) =>
+        step is { Text: not null, AppOnlyFormId: null } &&
+        step.Kind is ConversationActionKind.AnswerFromKnowledge or ConversationActionKind.ExactReply;
 
     private async Task<Result> IssueAsync(WhatsAppChat chat, WhatsAppAssistantAction action, WhatsAppPlannedAction step,
         WhatsAppAssistantReplyWindow? window, DateTime nowUtc, IReadOnlyDictionary<Guid, Guid>? suggestedActions, CancellationToken ct)

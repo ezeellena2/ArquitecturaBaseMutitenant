@@ -53,6 +53,9 @@ internal sealed class WhatsAppResponseMenuGuard(WhatsAppAssistantTurnPolicy poli
             (await WhatsAppServiceReplyPolicy.VerifyAsync(scope.Channel, chat.WindowOpenUntilUtc, clock.GetUtcNow().UtcDateTime,
                 channels, zones, ct)).IsFailure) return false;
 
+        // El saludo y los avisos del canal también son textos exactos, pero no ejecutan un caso configurado.
+        if (action.CaseId is not null && action.Kind == nameof(ConversationActionKind.ExactReply) &&
+            !ConversationCasePolicy.Allows(scope.Config, scope.Inbox, ConversationActionKind.ExactReply)) return false;
         return await CanSendAsync(chat, action, menu, scope, message, text, ct);
     }
 
