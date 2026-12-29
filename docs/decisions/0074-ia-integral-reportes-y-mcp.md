@@ -107,6 +107,6 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 **2026-12-28. Los operadores de Plataforma también hacen cambios desde el Asistente y desde su propio programa.** Lo decidió el dueño del producto. Amplía la decisión del 26/12, que era solo para consultar. Falta programarlo.
 
 - **Con su propio usuario y sus permisos individuales,** nunca con una clave compartida. Por fuera de la aplicación necesita la conexión por persona de [P5](../plans/inteligencia-artificial/etapas/ia-p5-mcp/spec.md). En nuestro Asistente, el operador ya ingresó con sus dos factores.
-- **Cada cambio lo confirma la persona** en la [vista de la acción](../plans/inteligencia-artificial/etapas/ia-pantallas-mcp/spec.md), con la misma prueba reciente del segundo factor que pide la web, y dice a qué organización o cuenta afecta.
+- **Cada cambio lo confirma la persona** en la [vista de la acción](../plans/inteligencia-artificial/etapas/ia-pantallas-mcp/spec.md). El comprobante vincula al operador autenticado con la acción, el tipo de destino (organización o cuenta), su identificador exacto y el contenido mostrado. Si cambia cualquiera de ellos, se invalida la confirmación y hay que revisar y confirmar de nuevo. Al aplicar cada cambio se revalidan el permiso individual y la prueba reciente del segundo factor que exige la web. El ingreso inicial no alcanza.
 - **Siguen solo en la web:** dar o quitar el acceso de operador, reiniciar el segundo factor de otra cuenta, y crear o rotar un secreto.
 - **WhatsApp queda para el final.**
