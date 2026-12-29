@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversati
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -96,6 +97,11 @@ public sealed class WhatsAppAppOnlyFormReplyTests(ApiFactory factory)
         Assert.StartsWith("El formulario «Parte diario» ya existe y se completa desde la app", text, StringComparison.Ordinal);
         Assert.EndsWith(StructuredAuthoringReviewLink.ForLoading(formId, tenantId), text, StringComparison.Ordinal);
         Assert.Equal(0, missing);
+        if (handsOff)
+        {
+            Assert.Equal(nameof(ConversationActionKind.Handoff), action.Kind);
+            Assert.Equal(Assert.Single((await model.GetAsync(null, Ct)).Value.Cases).Id, action.CaseId);
+        }
         Assert.Equal(handsOff, (await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct)).NeedsPersonAtUtc is not null);
 
         // El enlace espera en la cola: lo que cambie hasta que sale también cuenta.

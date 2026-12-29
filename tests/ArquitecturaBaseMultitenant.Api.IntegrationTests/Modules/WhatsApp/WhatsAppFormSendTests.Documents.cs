@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -9,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -26,16 +28,20 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed partial class WhatsAppFormSendTests
 {
     [Theory]
-    [InlineData(1, false)]
-    [InlineData(1, true)]
-    [InlineData(2, false)]
-    public async Task A_document_proposal_sends_the_r14_prefill_once_and_seals_its_source(int count, bool manual)
+    [InlineData(1, false, false)]
+    [InlineData(1, true, false)]
+    [InlineData(2, false, false)]
+    [InlineData(1, false, true)]
+    public async Task A_document_proposal_sends_the_r14_prefill_once_and_seals_its_source(int count, bool manual, bool staleVersion)
     {
         var cloud = new CapturingCloudHandler();
         var origin = new OfferOrigin();
         await using var baseHost = CreateHost(factory, new FakeGraph(), new PublishingFakeFlowClient(), new CapturedLogs(), cloud);
         await using var host = baseHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.RemoveAll<IStructuredDocumentOriginGuard>().AddSingleton<IStructuredDocumentOriginGuard>(origin)));
+        {
+            services.RemoveAll<IStructuredDocumentOriginGuard>().AddSingleton<IStructuredDocumentOriginGuard>(origin);
+            if (staleVersion) services.AddSingleton<IConversationAgentReader>(new WhatsAppAssistantTurnTests.FakeAgent());
+        }));
         using var owner = WhatsAppAttentionJourney.Client(host);
         using var visitor = WhatsAppAttentionJourney.Client(host);
         var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
@@ -109,6 +115,12 @@ public sealed partial class WhatsAppFormSendTests
             var offer = await services.GetRequiredService<IStructuredDocumentOfferSource>()
                 .LockDocumentOfferAsync(new(message.DocumentId, message.ProposedAtUtc), message.ChannelId, chatId, token);
             Assert.NotNull(offer);
+            if (staleVersion)
+            {
+                // El documento coincidió, pero al emitir ya no se puede ofrecer esa versión.
+                var channel = services.GetRequiredService<IStructuredRecordActionChannel>();
+                Assert.True((await channel.OfferDocumentAsync(offer with { VersionId = Guid.NewGuid() }, token)).IsSuccess);
+            }
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
 
@@ -116,6 +128,19 @@ public sealed partial class WhatsAppFormSendTests
         var issued = await consumer.ConsumeAsync(stored.Value, Ct);
         Assert.True(issued.IsSuccess, issued.IsFailure ? issued.Error.Code : null);
         Assert.True((await consumer.ConsumeAsync(stored.Value, Ct)).IsSuccess);
+        if (staleVersion)
+        {
+            var current = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chatId, Ct);
+            Assert.Equal(WhatsAppAttentionMode.Assistant, current.AttentionMode);
+            Assert.Null(current.NeedsPersonAtUtc);
+            var answer = await db.Set<WhatsAppAssistantAction>().AsNoTracking()
+                .SingleAsync(row => row.ChatId == chatId && row.TurnId == expected.MessageId, Ct);
+            Assert.NotNull(answer.OutboxMessageId);
+            Assert.Contains("No pude enviarte el formulario", WhatsAppAssistantActionDetails.Read(answer.Details)?.Text);
+            Assert.False(await db.Set<WhatsAppFlowSession>().AnyAsync(row => row.SourceRef == message.DocumentId, Ct));
+            Assert.Equal(0, cloud.OfferCount);
+            return;
+        }
         if (manual)
         {
             Assert.False(await db.Set<WhatsAppFlowSession>().AnyAsync(row => row.SourceRef == stored.Value.DocumentId, Ct));

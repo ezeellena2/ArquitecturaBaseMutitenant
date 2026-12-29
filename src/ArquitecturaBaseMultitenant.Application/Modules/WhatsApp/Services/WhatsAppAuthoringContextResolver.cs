@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Identifica la cuenta vinculada, la propuesta y la aclaración que siguen vigentes para crear por WhatsApp.</summary>
 internal sealed class WhatsAppAuthoringContextResolver(WhatsAppAuthoringInputResolver inputs, IWhatsAppChatRepository chats,
     IWhatsAppAssistantActionRepository actions, WhatsAppAgentResolver resolver, WhatsAppConversationTurnBuilder turns,
     IWhatsAppAssistantTurnReader history, WhatsAppRecipientCultureResolver recipientCultures, WhatsAppAssistantTurnPolicy turnPolicy, TimeProvider clock)
@@ -61,12 +62,6 @@ internal sealed class WhatsAppAuthoringContextResolver(WhatsAppAuthoringInputRes
 
     internal Task<CultureProfile> ReadCultureAsync(WhatsAppChat chat, CancellationToken ct) =>
         recipientCultures.ResolveProfileAsync(chat.Inbox, chat.MemberUserId, chat.WaId, ct);
-
-    internal async Task<string?> ReadHandoffAsync(WhatsAppChat chat, CancellationToken ct)
-    {
-        var config = await resolver.ReadStartedAsync(await resolver.ChooseAsync(chat, ct), ct);
-        return config.IsSuccess ? config.Value.Profile?.HandoffMessage : null;
-    }
 
     private async Task<Guid?> FindClarificationAsync(WhatsAppChat chat, Guid account, ConversationTurnMessage? lastSent, CancellationToken ct)
     {

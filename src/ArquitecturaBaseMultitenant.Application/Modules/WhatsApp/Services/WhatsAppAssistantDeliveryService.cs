@@ -15,6 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionRepository actions, IWhatsAppChatRepository chats,
     IWhatsAppConversationLinkRepository links, ILinkedChannelCapabilityReadOnlyScope linkedScope,
     WhatsAppAssistantTurnPolicy policy, WhatsAppAppOnlyFormGuard appOnlyForms, WhatsAppDocumentMenuGuard menus,
+    WhatsAppResponseMenuGuard responses,
     IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantDeliveryService> logger)
     : IWhatsAppAssistantDeliveryService
 {
@@ -32,10 +33,12 @@ internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionR
                 var details = WhatsAppAssistantActionDetails.Read(action.Details);
                 if (allowed && details?.DocumentMenu is { } menu)
                     allowed = await menus.CanDeliverAsync(chat, action, menu, sendingChannelId, message, details.Text, token);
+                if (allowed && details?.ResponseMenu is { } response)
+                    allowed = await responses.CanDeliverAsync(chat, action, response, sendingChannelId, message, details.Text, token);
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 // Una propuesta siempre tiene los dos plazos sellados. La espera de los bloqueos puede agotarlos.
                 var onTime = message.ReplyExpiresAtUtc > nowUtc && message.DeliveryExpiresAtUtc > nowUtc;
-                if (details?.DocumentMenu is not null && !onTime) return false;
+                if (!onTime && IsExpiredMenu(details, action, message, nowUtc)) return false;
                 if (isProposal && (!allowed || !onTime))
                 {
                     action.TryConsolidate(nowUtc);
@@ -46,6 +49,13 @@ internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionR
                     (chat.AttentionMode == WhatsAppAttentionMode.Assistant || chat.NeedsPersonAtUtc == action.DecidedAtUtc) &&
                     action.MarkProviderAttempt(nowUtc);
             }, CommitPolicy.OnSuccess, ct));
+
+    // Los flujos usan el vencimiento de respuesta, sin el plazo adicional de una salida de texto.
+    private static bool IsExpiredMenu(WhatsAppAssistantActionDetails? details, WhatsAppAssistantAction action,
+        WhatsAppOutboundMessage message, DateTime nowUtc) =>
+        details?.DocumentMenu is not null || details?.ResponseMenu is not null &&
+        !(action.Kind == nameof(ConversationActionKind.OfferForm) && message.DeliveryExpiresAtUtc is null &&
+            message.ReplyExpiresAtUtc > nowUtc);
 
     private async Task<bool> CanSendProposalAsync(WhatsAppAssistantAction action, WhatsAppChat chat, WhatsAppOutboundMessage message,
         Guid? sendingChannelId, CancellationToken ct)

@@ -8,9 +8,11 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Actions;
 
+/// <summary>Restringe el plan al catálogo ofrecido en este turno y a las acciones que siguen habilitadas.</summary>
 internal sealed record WhatsAppConversationMenu(IReadOnlyList<ConversationAllowedAction> Actions, IReadOnlyList<Guid> CaseIds,
     ConversationInputKind? Input, string Culture);
 
+/// <summary>Limita las propuestas del motor a las acciones vigentes de la bandeja y del turno.</summary>
 internal sealed class ConversationActionCatalog
 {
     private readonly Dictionary<ConversationActionKind, IConversationAction> _strategies;
@@ -30,6 +32,8 @@ internal sealed class ConversationActionCatalog
         var cases = ConversationCasePolicy.WithOfferedForms(ConversationCasePolicy.ActiveCases(config, inbox, input), candidates)
             .Where(item => _strategies[item.Action.Kind].CanSealInCaseMenu).ToArray();
         var available = cases.Select(item => item.Action.Kind).ToHashSet();
+        if (input != ConversationInputKind.Document && ConversationCasePolicy.Allows(config, inbox, ConversationActionKind.AnswerFromKnowledge))
+            available.Add(ConversationActionKind.AnswerFromKnowledge);
         if (ConversationCasePolicy.Allows(config, inbox, ConversationActionKind.Handoff)) available.Add(ConversationActionKind.Handoff);
         if (ConversationCasePolicy.Allows(config, inbox, ConversationActionKind.Ignore)) available.Add(ConversationActionKind.Ignore);
         if (candidates.Count > 0 && ConversationCasePolicy.Allows(config, inbox, ConversationActionKind.OfferForm))
@@ -58,6 +62,9 @@ internal sealed class ConversationActionCatalog
 
             var active = action.CaseId is { } id && sealedCases.Contains(id) ? activeCases.GetValueOrDefault(id) : null;
             if (action.CaseId is not null && active?.Action.Kind != action.Kind) return WhatsAppAssistantErrors.ReplyNotAllowed;
+            if (action.Kind == ConversationActionKind.Handoff && active is null &&
+                !ConversationCasePolicy.RequestsPerson(turn.Messages.LastOrDefault(item => item.Id == turn.TurnId && item.IsIncoming)?.Text))
+                return WhatsAppAssistantErrors.ReplyNotAllowed;
 
             var result = strategy.Plan(action, new(active?.Action, profile, limits, turn.Candidates, menu.Culture));
             if (result.IsFailure) return result.Error;

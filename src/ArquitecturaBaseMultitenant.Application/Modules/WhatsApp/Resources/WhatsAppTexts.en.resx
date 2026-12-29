@@ -768,10 +768,10 @@
   <data name="Action.Channel.ExactReply" xml:space="preserve"><value>Select the identifier of a fixed reply case. The configured text is sent.</value></data>
   <data name="Action.Channel.AnswerFromKnowledge" xml:space="preserve"><value>Draft a brief reply in the conversation's language using only confirmed facts.</value></data>
   <data name="Action.Channel.AskButtons" xml:space="preserve"><value>Select the identifier of a button case. The system uses the configured choices.</value></data>
-  <data name="Action.Channel.Handoff" xml:space="preserve"><value>Hand the conversation to a person when someone needs to intervene.</value></data>
-  <data name="Action.Channel.Ignore" xml:space="preserve"><value>Leave this request unanswered when it does not require an action.</value></data>
+  <data name="Action.Channel.Handoff" xml:space="preserve"><value>Hand off only when the person explicitly asks or a current rule requires it.</value></data>
+  <data name="Action.Channel.Ignore" xml:space="preserve"><value>Skip only a message that requires no reply. Guide the person if information is missing.</value></data>
   <data name="Action.Channel.ProposeAuthoring" xml:space="preserve"><value>Show the draft form or catalog summary and its review options.</value></data>
-  <data name="Action.Channel.TranscriptionFailed" xml:space="preserve"><value>We couldn’t turn this audio into text.</value></data>
+  <data name="Action.Channel.TranscriptionFailed" xml:space="preserve"><value>We couldn’t turn this audio into text. Could you type your message?</value></data>
   <data name="WhatsApp.Assistant.ReplyNotAllowed" xml:space="preserve"><value>This reply is not allowed in the current conversation.</value></data>
   <data name="WhatsApp.Assistant.ReplyTooLong" xml:space="preserve"><value>This reply exceeds the current inbox limit.</value></data>
   <data name="WhatsApp.Assistant.Button" xml:space="preserve"><value>The configured buttons could not be sent.</value></data>
@@ -779,7 +779,7 @@
   <data name="Flow.AssistantOffer" xml:space="preserve"><value>I prepared the form “{0}” for you to complete.</value></data>
   <data name="Flow.ChatPrefillOffer" xml:space="preserve"><value>I filled in {0} using what you sent. {1}</value></data>
   <data name="Flow.DocumentSpreadsheetOffer" xml:space="preserve"><value>{0} of {1} · {2}</value></data>
-  <data name="Flow.DocumentOfferNeedsReview" xml:space="preserve"><value>I couldn't send you the form. I left the document with the team to review.</value></data>
+  <data name="Flow.DocumentOfferNeedsReview" xml:space="preserve"><value>I couldn't send you the form. Please try again or ask for help.</value></data>
   <data name="WhatsApp.Suggestion.AlreadyHandled" xml:space="preserve"><value>The suggestion was already sent or dismissed.</value></data>
   <data name="WhatsApp.Suggestion.ConversationChanged" xml:space="preserve"><value>The conversation was taken after the suggestion was prepared. Refresh the chat before sending it.</value></data>
   <data name="WhatsApp.Suggestion.VersionChanged" xml:space="preserve"><value>A new version of the form was published. Choose the current form to send it.</value></data>
@@ -1113,4 +1113,15 @@
   <data name="Module.whatsapp.WhenOff" xml:space="preserve"><value>Chats stay saved. Messages sent to you while the module is off won’t come through.</value></data>
   <data name="Notice.Source.assistantUnanswered" xml:space="preserve"><value>unanswered questions</value></data>
   <data name="Notice.assistantUnanswered" xml:space="preserve"><value>Unanswered questions — {count}</value></data>
+  <data name="Menu.Open" xml:space="preserve"><value>View menu</value></data>
+  <data name="Menu.Person" xml:space="preserve"><value>Talk to someone</value></data>
+  <data name="Menu.PersonButton" xml:space="preserve"><value>Talk to someone</value></data>
+  <data name="Menu.Title" xml:space="preserve"><value>What would you like to do?</value></data>
+  <data name="Menu.More" xml:space="preserve"><value>See more</value></data>
+  <data name="Menu.Handoff" xml:space="preserve"><value>I'll connect you with someone who can help.</value></data>
+  <data name="Menu.Changed" xml:space="preserve"><value>That option is no longer available. You can choose another or ask for help.</value></data>
+  <data name="Menu.Greeting" xml:space="preserve"><value>Hi! How can I help you?</value></data>
+  <data name="Menu.MonthlyLimit" xml:space="preserve"><value>I can't answer that question right now. You can choose another option or ask for help.</value></data>
+  <data name="Menu.Failure" xml:space="preserve"><value>I couldn't look that up. You can choose another option or ask for help.</value></data>
+  <data name="Menu.AuthoringUnclear" xml:space="preserve"><value>I couldn't tell what you want to create. Could you give me more details?</value></data>
 </root>

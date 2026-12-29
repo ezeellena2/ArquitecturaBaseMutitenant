@@ -137,7 +137,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
     [Fact]
     public async Task Turning_the_assistant_on_with_the_notice_sent_lets_its_next_handoff_notify()
     {
-        await using var world = AssistantWorld(new WhatsAppAssistantTurnTests.FakeAgent());
+        await using var world = AssistantWorld(new WhatsAppAssistantTurnTests.FakeAgent { HandsOff = true });
         var desk = await world.OrganizationAsync(Ct);
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
         await SetCustomersAttentionAsync(world, desk, WhatsAppAttentionMode.Assistant);

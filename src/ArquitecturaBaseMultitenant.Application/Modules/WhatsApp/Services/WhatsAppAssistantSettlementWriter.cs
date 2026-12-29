@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Quotas;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -8,8 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Consolida el intento fallido y devuelve el cupo cuando no llegó a salir.</summary>
 internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, IWhatsAppAssistantActionRepository actions,
-    IWhatsAppChatRepository chats, WhatsAppAssistantCounterGuard counter, IConversationAgentReader settings,
-    WhatsAppHandoffWriter handoff, WhatsAppAssistantTurnIssuer turns, TimeProvider clock)
+    IWhatsAppChatRepository chats, WhatsAppAssistantCounterGuard counter, WhatsAppAssistantTurnIssuer turns, TimeProvider clock)
 {
     internal async Task RecordAsync(Guid outboxMessageId, bool expired, CancellationToken ct)
     {
@@ -18,15 +16,9 @@ internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, I
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (!action.TryConsolidate(nowUtc)) return;
+        // El fallo de transporte no habilita otro envío ni una derivación, aun si el proveedor llegó a recibirlo.
         if (action.TryReleaseQuota(nowUtc))
             await counter.ReleaseAsync(new(new((WindowQuotaPurpose)action.QuotaPurpose!.Value, action.QuotaWindowKey!, action.QuotaSubjectHash!), 1), ct);
-
-        if (Models.WhatsAppAssistantActionDetails.Read(action.Details)?.DocumentMenu is not null) return;
-        if (await chats.GetByIdForUpdateAsync(action.ChatId, ct) is not { AttentionMode: WhatsAppAttentionMode.Assistant } chat ||
-            chat.LastInboundAtUtc > action.DecidedAtUtc) return;
-        var config = await settings.GetRuntimeAsync(action.AgentId, ct);
-        await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed,
-            config.IsSuccess ? config.Value.Profile?.HandoffMessage : null, nowUtc, ct);
     }
 
     /// <summary>

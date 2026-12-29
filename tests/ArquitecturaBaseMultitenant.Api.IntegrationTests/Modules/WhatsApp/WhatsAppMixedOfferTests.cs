@@ -29,13 +29,15 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppMixedOfferTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    public enum Scenario { Unpublish, RevokeIgnore, Offer, Human }
+    public enum Scenario { Unpublish, RevokeIgnore, Offer, Human, MixedHumanRecovery, RevokeHandoff }
 
     [Theory]
     [InlineData(Scenario.Unpublish)]
     [InlineData(Scenario.RevokeIgnore)]
     [InlineData(Scenario.Offer)]
     [InlineData(Scenario.Human)]
+    [InlineData(Scenario.MixedHumanRecovery)]
+    [InlineData(Scenario.RevokeHandoff)]
     public async Task One_call_survives_recovery_and_only_an_explicit_request_hands_off(Scenario scenario)
     {
         var probe = new ProviderProbe();
@@ -95,37 +97,48 @@ public sealed class WhatsAppMixedOfferTests
         };
         using var visitor = WhatsAppAttentionJourney.Client(host);
         var phone = WhatsAppAttentionJourney.NewPhone();
-        var input = scenario == Scenario.Human ? "Quiero cargar gastos y hablar con una persona" : "Hola, quiero cargar gastos";
+        var human = scenario is Scenario.Human or Scenario.MixedHumanRecovery;
+        var input = human || scenario == Scenario.RevokeHandoff ? "Quiero cargar gastos y hablar con una persona" : "Hola, quiero cargar gastos";
         await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, input, Ct);
         var first = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.WaId == phone, Ct);
         var queued = new RunWhatsAppAssistantTurn(tenantId, first.Id, Assert.IsType<Guid>(first.AssistantBurstMessageId),
             Assert.IsType<DateTime>(first.TurnDueAtUtc));
         var sentBefore = await OutgoingAsync();
 
-        if (scenario == Scenario.Unpublish)
+        if (scenario is Scenario.Unpublish or Scenario.MixedHumanRecovery)
         {
             checkpoint.AfterSettlement = () => throw new InterruptedException();
             await Assert.ThrowsAsync<InterruptedException>(ConsumeAsync);
+        }
+        if (scenario == Scenario.Unpublish)
+        {
             using var deactivation = await owner.PostAsync($"{FormsTestData.Forms}/{form.FormId}/deactivation", null, Ct);
             Assert.Equal(HttpStatusCode.OK, deactivation.StatusCode);
         }
-        if (scenario == Scenario.RevokeIgnore)
-            checkpoint.AfterSettlement = () => RevokeIgnoreAsync(root, tenantId);
+        if (scenario is Scenario.RevokeIgnore or Scenario.RevokeHandoff)
+            checkpoint.AfterSettlement = () => RevokeAsync(root, tenantId,
+                scenario == Scenario.RevokeIgnore ? ConversationActionKind.Ignore : ConversationActionKind.Handoff);
         await ConsumeAsync();
         await ConsumeAsync();
 
         Assert.Equal(input, Assert.Single(Assert.Single(probe.Contexts).Messages));
         Assert.Equal(form.FormId, Assert.Single(checkpoint.Turns[0].Candidates).DefinitionId);
         Assert.Contains(checkpoint.Turns[0].AllowedActions, action => action.Kind == ConversationActionKind.Ignore);
+        if (scenario == Scenario.RevokeHandoff)
+            Assert.Contains(checkpoint.Turns[0].AllowedActions, action => action.Kind == ConversationActionKind.Handoff);
         if (scenario == Scenario.Unpublish) Assert.Empty(checkpoint.Turns[1].Candidates);
         var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == first.Id, Ct);
         Assert.Null(chat.AssistantBurstMessageId);
         var actions = await db.Set<WhatsAppAssistantAction>().AsNoTracking().Where(row => row.ChatId == first.Id).ToListAsync(Ct);
-        Assert.Equal(scenario == Scenario.Human ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant, chat.AttentionMode);
-        if (scenario == Scenario.Human)
+        Assert.Equal(human ? WhatsAppAttentionMode.Person : WhatsAppAttentionMode.Assistant, chat.AttentionMode);
+        if (human)
         {
             Assert.Equal(WhatsAppNeedsPersonReason.RequestedPerson, chat.NeedsPersonReason);
-            Assert.Equal("Handoff", Assert.Single(actions).Kind);
+            var handoff = Assert.Single(actions);
+            Assert.Equal("Handoff", handoff.Kind);
+            Assert.Null(handoff.DefinitionId);
+            Assert.Null(handoff.CaseId);
+            Assert.Equal(queued.MessageId, handoff.TurnId);
         }
         else
         {
@@ -149,18 +162,19 @@ public sealed class WhatsAppMixedOfferTests
         }
     }
 
-    private static async Task RevokeIgnoreAsync(IServiceProvider root, Guid tenantId)
+    private static async Task RevokeAsync(IServiceProvider root, Guid tenantId, ConversationActionKind revoked)
     {
         await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         var reader = services.GetRequiredService<IConversationAgentReader>();
         var config = (await reader.GetAsync(Ct)).Value;
-        var limits = config.Limits.Customers with { AllowedActions = [ConversationActionKind.Handoff, ConversationActionKind.OfferForm] };
+        var keep = revoked == ConversationActionKind.Ignore ? ConversationActionKind.Handoff : ConversationActionKind.Ignore;
+        var limits = config.Limits.Customers with { AllowedActions = [keep, ConversationActionKind.OfferForm] };
         var result = await services.GetRequiredService<IConversationAgentSettings>()
             .SaveAsync(config with { Limits = config.Limits with { Customers = limits } }, Ct);
         Assert.True(result.IsSuccess, result.Error.Code);
-        Assert.DoesNotContain(ConversationActionKind.Ignore, (await reader.GetRuntimeAsync(Ct)).Value.Limits.Customers.AllowedActions!);
+        Assert.DoesNotContain(revoked, (await reader.GetRuntimeAsync(Ct)).Value.Limits.Customers.AllowedActions!);
     }
 
     private sealed class InterruptedException : Exception;

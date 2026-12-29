@@ -304,7 +304,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
     [Fact]
     public async Task A_chat_the_assistant_attends_waits_for_a_person_only_from_its_handoff()
     {
-        var agent = new WhatsAppAssistantTurnTests.FakeAgent();
+        var agent = new WhatsAppAssistantTurnTests.FakeAgent { HandsOff = true };
         await using var world = AssistantWorld(agent);
         var desk = await world.OrganizationAsync(Ct);
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
@@ -344,7 +344,7 @@ public sealed partial class WhatsAppWaitingNoticeTests
     [InlineData(true)]
     public async Task A_handed_off_chat_keeps_waiting_in_another_team_unless_it_was_answered_from_the_phone(bool answeredFromPhone)
     {
-        var agent = new WhatsAppAssistantTurnTests.FakeAgent();
+        var agent = new WhatsAppAssistantTurnTests.FakeAgent { HandsOff = true };
         await using var world = AssistantWorld(agent);
         var desk = await world.OrganizationAsync(Ct);
         await WhatsAppAssistantTurnTests.EnableAssistantAsync(world.Host.Services, desk.TenantId);
@@ -712,14 +712,17 @@ public sealed partial class WhatsAppWaitingNoticeTests
         }, Ct)).IsSuccess);
     }
 
-    /// <summary>El turno del asistente agota sus intentos y deriva el chat a una persona.</summary>
+    /// <summary>El turno aplica una regla vigente de pase a una persona y abre la espera en el equipo.</summary>
     private static async Task HandOverAsync(WaitingNoticeWorld world, WaitingNoticeWorld.Desk desk, WhatsAppChat chat)
     {
         await using var scope = world.Host.Services.CreateAsyncScope();
         using var organization = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(desk.TenantId);
-        await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>().GiveUpAsync(
+        var result = await scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>().ConsumeAsync(
             new(desk.TenantId, chat.Id, Assert.IsType<Guid>(chat.AssistantBurstMessageId), Assert.IsType<DateTime>(chat.TurnDueAtUtc), false), Ct);
-        Assert.NotNull((await ChatAsync(desk, chat.Id)).NeedsPersonAtUtc);
+        Assert.True(result.IsSuccess, result.Error.Code);
+        var handed = await ChatAsync(desk, chat.Id);
+        Assert.Equal(WhatsAppNeedsPersonReason.RequestedPerson, handed.NeedsPersonReason);
+        Assert.NotNull(handed.NeedsPersonAtUtc);
     }
 
     /// <summary>Alguien le contesta desde el celular, con el número en coexistencia: Meta manda el eco.</summary>

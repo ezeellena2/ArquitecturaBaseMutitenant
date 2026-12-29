@@ -10,17 +10,31 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Conserva el alcance que debe seguir vigente al guardar la respuesta.</summary>
 internal sealed record WhatsAppPreparedConversationTurn(ConversationTurn Turn, WhatsAppConversationMenu Menu, string TimeZoneId)
 {
+    internal uint Version { get; init; }
+    internal uint? KnowledgeVersion { get; init; }
+    internal Guid? TeamId { get; init; }
     public IReadOnlyDictionary<Guid, Guid> SuggestedActions { get; init; } = new Dictionary<Guid, Guid>();
     public override string ToString() => nameof(WhatsAppPreparedConversationTurn);
 }
 
+/// <summary>Arma el contexto de la conversación y comprueba que el destinatario y el asistente sigan vigentes.</summary>
 internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnReader reader, IStructuredFormSource forms,
     IActiveMemberPhoneReader members, ITenantSettingsReader settings, ConversationActionCatalog catalog,
     IWhatsAppUnansweredTopicRepository unanswered, IStructuredMissingFormSink missing)
 {
     private const int TopicsPerSource = 100;
+
+    internal async Task<bool> IsCurrentAsync(WhatsAppChat chat, WhatsAppPreparedConversationTurn? prepared,
+        ConversationAgentConfig config, CancellationToken ct)
+    {
+        if (prepared is not null && (prepared.Turn.ChannelId != chat.ChannelId || prepared.TeamId != chat.TeamId ||
+            prepared.Turn.AgentId != config.Identity?.Id || prepared.Version != config.Version ||
+            prepared.KnowledgeVersion != config.KnowledgeVersion)) return false;
+        return await RecipientAsync(chat, ct) is { } recipient && (prepared is null || prepared.Turn.Recipient == recipient);
+    }
 
     internal async Task<WhatsAppPreparedConversationTurn?> BuildAsync(WhatsAppChat chat, RunWhatsAppAssistantTurn message,
         ConversationAgentConfig config, DateTime nowUtc, CancellationToken ct)
@@ -59,6 +73,9 @@ internal sealed class WhatsAppConversationTurnBuilder(IWhatsAppAssistantTurnRead
         var exposed = candidates.Select(item => (item.DefinitionId, item.VersionId)).ToHashSet();
         return new(turn, menu, organization.DefaultTimeZoneId)
         {
+            Version = config.Version,
+            KnowledgeVersion = config.KnowledgeVersion,
+            TeamId = chat.TeamId,
             SuggestedActions = suggested.DistinctBy(item => item.DefinitionId).Where(item => exposed.Contains((item.DefinitionId, item.VersionId)))
                 .ToDictionary(item => item.DefinitionId, item => item.Id),
         };

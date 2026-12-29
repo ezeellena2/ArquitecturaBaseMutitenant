@@ -8,9 +8,10 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Revalida el vínculo y los permisos antes de guardar la propuesta o la respuesta de creación del turno.</summary>
 internal sealed class WhatsAppAuthoringTurnWriter(IWhatsAppChatRepository chats, IWhatsAppConversationLinkRepository links,
     IWhatsAppAssistantActionRepository actions, WhatsAppAuthoringProposalWriter writer, WhatsAppAuthoringNoticeWriter notices,
-    WhatsAppAssistantActionWriter handoff, IPermissionService permissions, IFeatureService features, TimeProvider clock)
+    WhatsAppGuidanceWriter guidance, IPermissionService permissions, IFeatureService features, TimeProvider clock)
 {
     internal Task<bool> WriteAsync(WhatsAppAuthoringRequest request, StructuredAuthoringProposal proposal,
         CultureProfile culture, Func<CancellationToken, Task<bool>> isCurrent, CancellationToken ct) =>
@@ -30,7 +31,7 @@ internal sealed class WhatsAppAuthoringTurnWriter(IWhatsAppChatRepository chats,
             await CanClarifyAsync(request.AccountId, token)
             && await notices.WriteClarificationAsync(chat, request.Turn, request.AccountId, question, token), ct);
 
-    internal Task<bool> WriteHandoffAsync(WhatsAppAuthoringRequest request, string? message,
+    internal Task<bool> WriteUnclearAsync(WhatsAppAuthoringRequest request,
         Func<CancellationToken, Task<bool>> isCurrent, CancellationToken ct) =>
         WriteCoreAsync(request, isCurrent, async (chat, token) =>
         {
@@ -38,10 +39,9 @@ internal sealed class WhatsAppAuthoringTurnWriter(IWhatsAppChatRepository chats,
                 || await actions.FindAsync(chat.Inbox, chat.Id, id, token) is not
                 { Kind: WhatsAppAuthoringNoticeWriter.ClarificationKind, State: WhatsAppAssistantActionState.Applied } clarification
                 || WhatsAppAssistantActionDetails.Read(clarification.Details)?.AuthoringQuestionFor != request.AccountId) return false;
-            await handoff.WriteHandoffAsync(chat, WhatsAppNeedsPersonReason.AssistantFailed, message,
-                clock.GetUtcNow().UtcDateTime, token, reasonCode: "AuthoringUnclear", agentId: request.Turn.AgentId,
-                documentTurnId: request.Turn.TurnId);
-            return true;
+            var response = await guidance.WriteFailureAsync(chat, request.Turn.TurnId, WhatsAppGuidanceFailure.Authoring,
+                clock.GetUtcNow().UtcDateTime, token);
+            return response.IsSuccess;
         }, ct);
 
     private async Task<bool> CanClarifyAsync(Guid owner, CancellationToken ct) =>

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Gestiona las propuestas de creación por WhatsApp y sus aclaraciones para mensajes y documentos vinculados.</summary>
 internal sealed class WhatsAppConversationAuthoringService(WhatsAppAuthoringContextResolver context, IConversationAuthoringAgent agent,
     WhatsAppAuthoringTurnWriter writer, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppConversationAuthoringService> logger)
     : IWhatsAppConversationAuthoringService
@@ -38,10 +39,10 @@ internal sealed class WhatsAppConversationAuthoringService(WhatsAppAuthoringCont
         if (outcome.IsFailure || outcome.Value is { Draft: null, Decline: null, Clarification: null, Handoff: false }) return false;
         if (outcome.Value.Handoff && request.ClarificationActionId is not null)
         {
-            var text = await context.ReadHandoffAsync(request.Chat, ct);
-            var handoff = await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async token =>
-                await writer.WriteHandoffAsync(request, text, RevalidateAsync, token), CommitPolicy.OnSuccess, ct);
-            return handoff.IsSuccess && handoff.Value;
+            // El contrato previo marcaba como pase la ambigüedad que persistía después de la primera aclaración.
+            var guided = await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async token =>
+                await writer.WriteUnclearAsync(request, RevalidateAsync, token), CommitPolicy.OnSuccess, ct);
+            return guided.IsSuccess && guided.Value;
         }
         if (outcome.Value.Clarification is { } question && request.ClarificationActionId is null)
         {

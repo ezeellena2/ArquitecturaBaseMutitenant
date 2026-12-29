@@ -250,6 +250,13 @@ public static class WhatsAppModule
     {
         services.AddScoped<WhatsAppAssistantCounterGuard>();
         services.AddScoped<WhatsAppDocumentMenuGuard>();
+        services.AddScoped<WhatsAppResponseMenuBuilder>();
+        services.AddScoped<WhatsAppResponseMenuGuard>();
+        services.AddScoped<WhatsAppResponseMenuWriter>();
+        services.AddScoped<WhatsAppResponseMenuIssuer>();
+        services.AddScoped<WhatsAppGuidanceWriter>();
+        // ADR 0060. Solo se enciende el inicio de nuevas botoneras cuando las versiones de reversión ya las leen.
+        services.AddSingleton<Predicate<WhatsAppChat>>(static _ => false);
         // ADR 0060. Solo el inicio de ofertas espera a que todas las copias sepan leerlas.
         services.AddSingleton<Predicate<Models.PrepareWhatsAppFormDocument>>(static _ => false);
         services.AddScoped<WhatsAppDocumentMenuWriter>();

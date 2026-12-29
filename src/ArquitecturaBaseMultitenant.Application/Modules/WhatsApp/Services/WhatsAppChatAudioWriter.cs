@@ -1,21 +1,19 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Escribe la transcripción de un audio y lo que sigue en el chat (el turno del bot o la derivación), y los pasos del audio como
+/// Escribe la transcripción de un audio y lo que sigue en el chat (el turno del bot o la solicitud de texto), y los pasos del audio como
 /// ítem del turno de transcripciones de su organización (ADR 0080): el reclamo, el reintento y el cierre sin transcribir.
 /// </summary>
 internal sealed class WhatsAppChatAudioWriter(IWhatsAppChatAudioReader reader, IWhatsAppChatRepository chats, ITenantContext tenant,
-    WhatsAppChatAudioPolicy policy, WhatsAppAssistantTurnIssuer turns, WhatsAppHandoffWriter handoff,
-    WhatsAppConversationMessageWriter messages, ITenantSettingsReader preferences, TimeProvider clock)
+    WhatsAppChatAudioPolicy policy, WhatsAppAssistantTurnIssuer turns, WhatsAppGuidanceWriter guidance,
+    WhatsAppConversationMessageWriter messages, TimeProvider clock)
 {
     internal async Task<Result> WriteAsync(TranscribeWhatsAppChatAudio job, string? transcript, CancellationToken ct)
     {
@@ -34,9 +32,8 @@ internal sealed class WhatsAppChatAudioWriter(IWhatsAppChatAudioReader reader, I
                 await turns.ScheduleAsync(tenant.RequiredTenantId, chat, message, nowUtc, ct);
             else if (chat.AttentionMode == WhatsAppAttentionMode.Assistant)
             {
-                var organization = await preferences.FindCurrentAsync(ct);
-                var notice = organization is null ? null : WhatsAppTexts.Get("Action.Channel.TranscriptionFailed", organization.DefaultCulture);
-                await handoff.WriteAsync(chat, WhatsAppNeedsPersonReason.AudioTranscriptionFailed, notice, nowUtc, ct);
+                var response = await guidance.WriteFailureAsync(chat, job.MessageId, WhatsAppGuidanceFailure.Audio, nowUtc, ct);
+                if (response.IsFailure) return response;
             }
         }
         await messages.NoticeAsync(chat, ct);

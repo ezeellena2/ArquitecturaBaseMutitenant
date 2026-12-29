@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -17,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// Contesta la ráfaga de un chat. Como trabajo del turno del asistente de cada organización (ADR 0080): reclama de a un chat
 /// con su ráfaga vencida, la arma con lo que dice el chat en ese momento y la contesta; si la IA pide esperar, la ráfaga anota
-/// su reintento en el chat, y al agotarse se deriva a una persona. Cada chat tiene a lo sumo una ráfaga, y su escritura final
+/// su reintento en el chat, y al agotarse ofrece ayuda sin otra inferencia. Cada chat tiene a lo sumo una ráfaga, y su escritura final
 /// relee el chat bajo su lock: un chat se contesta en orden y una ráfaga, una sola vez.
 /// </summary>
 internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats,
@@ -43,7 +44,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         OperationLog.RunQuietValueAsync(logger, clock, "RunWhatsAppAssistantTurns", async () =>
         {
             if (await CurrentBurstAsync(turn, item, dueOnly: true, ct) is not { } burst) return OrganizationTurnItemOutcome.Done;
-            // Una regla que no dejó escribir cuenta como reintento: al agotarse, el chat se deriva y la ráfaga termina. Si la
+            // Una regla que no dejó escribir cuenta como reintento. Al agotarse se cierra sin derivar. Si la
             // ráfaga sigue igual en el chat, no había nada que contestar: deja de vencer en la misma transacción que la atendió,
             // así el turno no vuelve a ella.
             return await RunBurstAsync(burst, park: true, ct) is { IsSuccess: true }
@@ -55,9 +56,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         CancellationToken ct) =>
         OperationLog.RunQuietAsync(logger, clock, "RetryWhatsAppAssistantBurst", async () =>
         {
-            // Sin más esperas, como el abandono del sobre: el chat se deriva a una persona y la ráfaga termina, en una sola
-            // transacción. La derivación no tiene reglas que la frenen (siempre devuelve éxito; un bug lanza), así que la
-            // ráfaga nunca vuelve a llamar a la IA sin fin.
+            // Agotados los intentos, el aviso local y el cierre de la ráfaga comparten la transacción.
             if (nextAttemptAtUtc is null)
             {
                 return await CurrentBurstAsync(turn, item, dueOnly: false, ct) is { } burst
@@ -119,32 +118,68 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
     /// </summary>
     private async Task<Result?> RunBurstAsync(RunWhatsAppAssistantTurn message, bool park, CancellationToken ct)
     {
-        if (await chats.FindForAssistantTurnAsync(message.ChatId, ct) is not { } chat || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) ||
-            !await policy.CanRunAsync(ct)) return await ParkAsync(message, park, ct);
-
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var config = await resolver.ReadForBurstAsync(message.AgentId, ct);
-        if (config.IsFailure || config.Value.Profile is null || !chat.IsWindowOpen(nowUtc) ||
-            await turns.BuildAsync(chat, message, config.Value, nowUtc, ct) is not { } turn)
-            return await FinishWithoutProposalAsync(message, park, ct);
+        if (await CurrentChatAsync(message, ct) is not { } chat) return await ParkAsync(message, park, ct);
+        if (await PrepareAsync(chat, message, ct) is not { } turn)
+            return message.Manual
+                ? await StoreDraftAsync(message, null, null, park, ct)
+                : await StoreAsync(message, null, null, null, park, ct);
 
         if (message.Manual)
         {
             var (preparedDraft, suggested) = await ExecuteWithFallbackAsync(chat, message, turn, agent.SuggestReplyAsync, ct);
             if (IsRetryable(suggested)) return null;
-            return await StoreDraftAsync(message, suggested.IsSuccess ? suggested.Value : null, preparedDraft.Turn.AgentId, park, ct);
+            return await StoreDraftAsync(message, suggested.IsSuccess ? suggested.Value : null, preparedDraft, park, ct);
         }
 
-        if (await authoring.TryApplyTurnAsync(message, turn, ct)) return await ParkAsync(message, park, ct);
+        return await RespondAsync(chat, message, turn, park, ct);
+    }
+
+    private async Task<WhatsAppChat?> CurrentChatAsync(RunWhatsAppAssistantTurn message, CancellationToken ct)
+    {
+        var chat = await chats.FindForAssistantTurnAsync(message.ChatId, ct);
+        return chat is not null && WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) && await policy.CanRunAsync(ct) ? chat : null;
+    }
+
+    private async Task<WhatsAppPreparedConversationTurn?> PrepareAsync(WhatsAppChat chat, RunWhatsAppAssistantTurn message, CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (!chat.IsWindowOpen(nowUtc)) return null;
+        var config = await resolver.ReadForBurstAsync(message.AgentId, ct);
+        return config.IsSuccess && config.Value.Profile is not null
+            ? await turns.BuildAsync(chat, message, config.Value, nowUtc, ct) : null;
+    }
+
+    private async Task<Result?> RespondAsync(WhatsAppChat chat, RunWhatsAppAssistantTurn message,
+        WhatsAppPreparedConversationTurn turn, bool park, CancellationToken ct)
+    {
+        // Solo cuenta el mensaje que disparó este turno. No tomar un saludo del historial ni tapar una consulta pendiente.
+        var trigger = turn.Turn.Messages.Last(item => item.Id == message.MessageId);
+        var requestsPerson = RequestsPerson(trigger);
+        if (requestsPerson && !WhatsAppGuidancePolicy.IsCompound(trigger.Text))
+            return await StoreAsync(message, turn, HumanRequest(), null, park, ct);
+        if (trigger.Kind == ConversationInputKind.Text && WhatsAppGuidancePolicy.IsGreeting(trigger.Text) &&
+            !turn.Turn.Messages.Any(item => item.IsIncoming && item.Id != trigger.Id && item.AtUtc >= chat.AssistantBurstStartedAtUtc))
+            return await StoreAsync(message, turn, null, null, park, ct);
+
+        if (!requestsPerson && await authoring.TryApplyTurnAsync(message, turn, ct)) return await ParkAsync(message, park, ct);
         var (prepared, proposed) = await ExecuteWithFallbackAsync(chat, message, turn, agent.ProposeAsync, ct);
-        if (proposed.IsSuccess) return await StoreAsync(message, prepared, proposed.Value, null, park, ct);
+        // El pedido lo hizo la persona. También prevalece si la propuesta mixta se descartó o sigue en curso.
+        if (requestsPerson)
+            return await StoreAsync(message, prepared, HumanRequest(), null, park, ct);
         if (IsRetryable(proposed)) return null;
-        if (proposed.Error.Code == ConversationAgentErrors.NoActionCode)
-            return await StoreAsync(message, prepared, null, null, park, ct);
+        if (proposed.IsFailure && proposed.Error.Code == ConversationAgentErrors.NoActionCode)
+            return await StoreAsync(message, null, null, null, park, ct);
+
+        if (proposed.IsSuccess) return await StoreAsync(message, prepared, proposed.Value, null, park, ct);
         var reason = proposed.Error.Code == ConversationAgentErrors.MonthlyLimitReachedCode
             ? WhatsAppNeedsPersonReason.MonthlyLimit : WhatsAppNeedsPersonReason.AssistantFailed;
         return await StoreAsync(message, prepared, null, reason, park, ct);
     }
+
+    private static bool RequestsPerson(ConversationTurnMessage trigger) =>
+        trigger is { IsIncoming: true, Kind: ConversationInputKind.Text } && ConversationCasePolicy.RequestsPerson(trigger.Text);
+
+    private static ConversationProposal HumanRequest() => new([new(null, ConversationActionKind.Handoff, null, null, null, [], [])]);
 
     private async Task<(WhatsAppPreparedConversationTurn Prepared, Result<T> Outcome)> ExecuteWithFallbackAsync<T>(
         WhatsAppChat chat, RunWhatsAppAssistantTurn message, WhatsAppPreparedConversationTurn prepared,
@@ -170,9 +205,16 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         await OperationLog.RunAsync(logger, clock, "GiveUpWhatsAppAssistantTurn", () =>
             FinishWithoutProposalAsync(message, park: false, ct));
 
-    private Task<Result> FinishWithoutProposalAsync(RunWhatsAppAssistantTurn message, bool park, CancellationToken ct) => message.Manual
-        ? StoreDraftAsync(message, null, null, park, ct)
-        : StoreAsync(message, null, null, WhatsAppNeedsPersonReason.AssistantFailed, park, ct);
+    private async Task<Result> FinishWithoutProposalAsync(RunWhatsAppAssistantTurn message, bool park, CancellationToken ct)
+    {
+        if (message.Manual) return await StoreDraftAsync(message, null, null, park, ct);
+
+        // Al agotar se relee el turno vigente y se conserva el mismo catálogo, sin volver a invocar al modelo.
+        if (await CurrentChatAsync(message, ct) is { } chat && await PrepareAsync(chat, message, ct) is { } turn
+            && RequestsPerson(turn.Turn.Messages.Last(item => item.Id == message.MessageId)))
+            return await StoreAsync(message, turn, HumanRequest(), null, park, ct);
+        return await StoreAsync(message, null, null, WhatsAppNeedsPersonReason.AssistantFailed, park, ct);
+    }
 
     /// <summary>Con <paramref name="park"/>, deja de vencer la ráfaga que el turno atendió sin escribir nada.</summary>
     private Task<Result> ParkAsync(RunWhatsAppAssistantTurn burst, bool park, CancellationToken ct) => park
@@ -193,21 +235,23 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         return stored.Result;
     }
 
-    private Task<Result> StoreDraftAsync(RunWhatsAppAssistantTurn message, string? draft, Guid? agentId, bool park, CancellationToken ct) =>
+    private Task<Result> StoreDraftAsync(RunWhatsAppAssistantTurn message, string? draft, WhatsAppPreparedConversationTurn? prepared,
+        bool park, CancellationToken ct) =>
         unitOfWork.ExecuteInTransactionAsync(async token =>
-            ParkUnanswered(message, park, await StoreDraftInTransactionAsync(message, draft, agentId, token)), CommitPolicy.OnSuccess, ct);
+            ParkUnanswered(message, park, await StoreDraftInTransactionAsync(message, draft, prepared, token)), CommitPolicy.OnSuccess, ct);
 
     private async Task<(Result Result, WhatsAppChat? Chat)> StoreDraftInTransactionAsync(RunWhatsAppAssistantTurn message,
-        string? draft, Guid? agentId, CancellationToken token)
+        string? draft, WhatsAppPreparedConversationTurn? prepared, CancellationToken token)
     {
         var chat = await chats.GetByIdForUpdateAsync(message.ChatId, token);
         if (chat is null || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message))
             return (Result.Success(), chat);
+        var agentId = prepared?.Turn.AgentId;
         if (draft is not null && await policy.CanRunAsync(token) && chat.IsWindowOpen(clock.GetUtcNow().UtcDateTime)
             && (agentId is not { } selected || await resolver.LockActiveAsync(selected, token)))
         {
             var config = await resolver.ReadStartedAsync(agentId, token);
-            if (config.IsSuccess && config.Value.Profile is not null)
+            if (config.IsSuccess && config.Value.Profile is not null && await turns.IsCurrentAsync(chat, prepared, config.Value, token))
                 writer.SaveDraft(chat, message.MessageId, config.Value, draft, clock.GetUtcNow().UtcDateTime);
         }
         chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc, manual: true);
@@ -225,10 +269,11 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         CancellationToken token)
     {
         var chat = await chats.GetByIdForUpdateAsync(message.ChatId, token);
-        if (chat is null || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message) || !await policy.CanRunAsync(token))
+        if (chat is null || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message))
             return (Result.Success(), chat);
 
-        if (proposal is null && reason is null)
+        // Sin turno ni motivo de fallo no hay nada que emitir (incluido un descarte de oferta mixta).
+        if ((prepared is null && reason is null) || !await policy.CanRunAsync(token))
         {
             chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);
             return (Result.Success(), chat);
@@ -237,23 +282,22 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         var agentId = prepared is null ? message.AgentId : prepared.Turn.AgentId;
         if (agentId is { } selected && !await resolver.LockActiveAsync(selected, token))
         {
-            // La baja llegó durante la llamada. Se descarta su respuesta y el mensaje siguiente vuelve a resolver su asistente.
-            if (proposal is not null)
+            // Solo el cierre sin propuesta puede usar la configuración del principal al retirarse el secundario.
+            if (prepared is not null)
             {
                 chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);
                 return (Result.Success(), chat);
             }
-            // Sin respuesta que descartar, el chat deriva igual, atribuido al principal y nunca al asistente dado de baja.
             agentId = null;
         }
         var config = await resolver.ReadStartedAsync(agentId, token);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (reason is not null || config.IsFailure || prepared is null || proposal is null || !chat.IsWindowOpen(nowUtc))
-            return (await writer.HandoffAsync(chat, reason ?? WhatsAppNeedsPersonReason.AssistantFailed,
-                config.IsSuccess ? config.Value.Profile?.HandoffMessage : null, nowUtc, token,
-                agentId: config.IsSuccess ? config.Value.Identity?.Id : null), chat);
-
-        var saved = await writer.ApplyAsync(chat, prepared, proposal, config.Value, nowUtc, token);
+        var saved = Result.Success();
+        if (config.IsSuccess && config.Value.Profile is not null && chat.IsWindowOpen(nowUtc) &&
+            await turns.IsCurrentAsync(chat, prepared, config.Value, token))
+            saved = proposal is not null && prepared is not null
+                ? await writer.ApplyAsync(chat, prepared, proposal, config.Value, nowUtc, token)
+                : await writer.GuideAsync(chat, message.MessageId, config.Value, reason, nowUtc, token);
         if (saved.IsSuccess) chat.CompleteAssistantBurst(message.MessageId, message.DueAtUtc);
         return (saved, chat);
     }

@@ -11,6 +11,30 @@ public sealed class ConversationActionCatalogTests
     private static readonly ConversationAgentInboxLimits Limits = new(200, 20, 2, null);
 
     [Fact]
+    public void A_reply_needs_no_case_but_requires_current_permission_and_a_handoff_requires_a_request()
+    {
+        var catalog = new ConversationActionCatalog(Strategies());
+        var config = Config([]);
+        var restricted = config with { Limits = new(Limits with { AllowedActions = [ConversationActionKind.Handoff] }, Limits) };
+        var menu = catalog.Seal(config, StructuredConversationInbox.Customers, ConversationInputKind.Text, [], "es-AR");
+        var turn = Turn(menu, []);
+        var input = new ConversationTurnMessage(turn.TurnId, DateTime.UnixEpoch, true, ConversationInputKind.Text, "¿A qué hora abren?");
+        turn = turn with { Messages = [input] };
+        var reply = new ConversationProposedAction(null, ConversationActionKind.AnswerFromKnowledge, null, "A las 9.", null, [], []);
+        Assert.True(catalog.Plan(turn, menu, config, new([reply]), Limits).IsSuccess);
+        Assert.True(catalog.Plan(turn, menu, restricted, new([reply]), Limits).IsFailure);
+        var closed = catalog.Seal(restricted, turn.Inbox, input.Kind, [], "es-AR");
+        Assert.DoesNotContain(closed.Actions, action => action.Kind == ConversationActionKind.AnswerFromKnowledge);
+
+        var handoff = new ConversationProposal([reply with { Kind = ConversationActionKind.Handoff, Reply = null }]);
+        Assert.True(catalog.Plan(turn, menu, config, handoff, Limits).IsFailure);
+        var asked = turn with { Messages = [input with { Text = "Quiero hablar con una persona." }] };
+        Assert.True(catalog.Plan(asked, menu, config, handoff, Limits).IsSuccess);
+        Assert.True(catalog.Plan(turn with { Messages = [input with { Text = "No quiero hablar con una persona" }] },
+            menu, config, handoff, Limits).IsFailure);
+    }
+
+    [Fact]
     public void The_catalog_requires_each_action_and_allows_its_description_in_both_languages()
     {
         var strategies = Strategies();
