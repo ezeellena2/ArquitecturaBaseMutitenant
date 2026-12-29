@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -49,10 +50,20 @@ public sealed partial class WhatsAppBrowserControl
         if (request.Kind == "orgNumber")
         {
             var numberId = await OrganizationNumberAsync(request, ct);
+            var menuEnabled = _services.GetRequiredService<Predicate<WhatsAppChat>>() == RecorridoWhatsAppModule.Menu;
+            if (menuEnabled && request.ReuseScenario is null &&
+                request.Scenario is "walkthrough-fotos-1440-0" or "walkthrough-fotos-390-0")
+            {
+                using var scope = _services.CreateScope();
+                var sender = scope.ServiceProvider.GetServices<IChannelSender>().Single(channel => channel.Key == "whatsapp");
+                if (sender is not FlowTokenRecordingSender)
+                    throw new InvalidOperationException("The attachment walkthrough requires simulated WhatsApp.");
+                _services.GetRequiredService<SimulatedAttachmentMenus>().Enable(request.TenantId!.Value);
+            }
             return new
             {
                 numberId,
-                menuEnabled = _services.GetRequiredService<Predicate<WhatsAppChat>>() == RecorridoWhatsAppModule.Menu,
+                menuEnabled,
                 photosEnabled = _services.GetRequiredService<Predicate<PrepareWhatsAppFormDocument>>()(
                     new PrepareWhatsAppFormDocument(request.TenantId, Guid.NewGuid(), Guid.NewGuid())),
             };
@@ -354,7 +365,8 @@ public sealed partial class WhatsAppBrowserControl
     private async Task<bool> BeginAssistantAsync(OrganizationNumber number, Guid outboxId, WhatsAppOutboundMessage message, CancellationToken ct)
     {
         await using var scope = _services.CreateAsyncScope();
-        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(number.TenantId);
+        // El alta del número ya comprobó el tipo de organización. La entrega de adjuntos vuelve a validarlo.
+        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(number.TenantId, TenantKind.Business);
         var result = await scope.ServiceProvider.GetRequiredService<IWhatsAppAssistantDeliveryService>()
             .BeginAsync(outboxId, message, message.ChannelId, ct);
         if (result.IsFailure) throw new InvalidOperationException("Fixture delivery validation failed.");

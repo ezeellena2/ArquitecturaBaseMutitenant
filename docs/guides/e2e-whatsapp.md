@@ -69,9 +69,19 @@ Usá copias hermanas del back y el front que incluyan el lector, el proveedor si
 2. Abrí `docs/design/capturas/recorrido/<fecha>-menu-whatsapp/index.html` de la copia del front. Revisá el saludo, la opción Horarios, la consulta doble con un dato faltante, la opción retirada y el pedido de una persona, el tope mensual y la falla simulada. La captura muestra la bandeja. El control de entrega comprueba los textos y las opciones que recibió el destinatario ficticio.
 3. Verificá los seis pasos y el cierre del entorno en el índice. La organización, la base, los mensajes y el consumo del ejercicio son de prueba. No hacen falta credenciales de Meta ni de un modelo.
 
-Solo ese guion pide `MT_E2E_MENU_WHATSAPP=1` al AppHost aislado. `RecorridoHost` usa la API en Testing con el Asistente del producto, proveedor de IA simulado y transporte ficticio. El guion comprueba el emisor de Menú y exige Fotos apagado. `orgDeliver` revalida la salida del Asistente antes de simular el envío. El escenario puede contestar los botones y filas que recibió, sin revelar el token de un formulario.
+Los guiones `menu-whatsapp` y `fotos-whatsapp` piden `MT_E2E_MENU_WHATSAPP=1` al AppHost aislado. `RecorridoHost` usa la API en Testing con el Asistente del producto, proveedor de IA simulado y transporte ficticio. El guion `menu-whatsapp` comprueba el emisor de Menú y exige Fotos apagado. `orgDeliver` revalida la salida del Asistente antes de simular el envío. El escenario puede contestar los botones y filas que recibió, sin revelar el token de un formulario.
 
 Para la vuelta atrás, el host predeterminado conserva el lector y deja de ofrecer opciones nuevas. `WhatsAppResponseMenuTests.The_reader_accepts_pending_choices_without_emitting_new_menus` verifica una selección pendiente en otra copia y la retirada de una opción. El recorrido no cambia la configuración de la aplicación en uso.
+
+## Probar Fotos sin formulario en la PC
+
+Usá las mismas copias y el turno del apartado anterior. Ejecutá `node scripts/recorrido-usuario.mjs --etapa=fotos-whatsapp --width=1440` en la copia del front y repetí con `--width=390`. Guardá el índice de cada ancho antes de iniciar el siguiente en la misma fecha.
+
+El host de Testing comprueba el transporte simulado y habilita la lista de adjuntos solo para la organización ficticia del recorrido de Fotos. El Asistente también usa un proveedor simulado. La prueba no requiere un celular ni credenciales externas.
+
+Revisá los cuatro pasos en `docs/design/capturas/recorrido/<fecha>-fotos-whatsapp/index.html`. La foto y el PDF quedan en sus chats, sin documentos de Formularios. Elegir Horarios entrega una respuesta, incluso si se repite la elección. Al retirar la última opción, el chat explica cómo pedir ayuda y conserva la atención automática.
+
+El permiso de prueba vive en memoria hasta apagar el entorno. La composición habitual sigue leyendo elecciones pendientes con la emisión apagada.
 
 ## Desde el celular
 

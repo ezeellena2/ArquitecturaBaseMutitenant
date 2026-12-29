@@ -66,6 +66,10 @@ public static class RecorridoWhatsAppModule
             foreach (var descriptor in senders) services.Remove(descriptor);
             services.AddSingleton<FlowTokenRecordingSender>();
             services.AddSingleton<IChannelSender>(provider => provider.GetRequiredService<FlowTokenRecordingSender>());
+            services.AddSingleton<SimulatedAttachmentMenus>();
+            services.RemoveAll<Predicate<PrepareWhatsAppFormDocument>>();
+            services.AddSingleton<Predicate<PrepareWhatsAppFormDocument>>(provider =>
+                provider.GetRequiredService<SimulatedAttachmentMenus>().CanOffer);
 
             services.RemoveAll<IWhatsAppFlowClient>();
             services.AddSingleton<FakeWhatsAppFlowClient>();
@@ -104,6 +108,17 @@ public static class RecorridoWhatsAppModule
             }, descriptor.Lifetime);
         }
     }
+}
+
+/// <summary>Solo las organizaciones de la prueba de adjuntos pueden emitir listas en el host con transporte simulado.</summary>
+internal sealed class SimulatedAttachmentMenus
+{
+    private readonly ConcurrentDictionary<Guid, byte> _organizations = new();
+
+    internal void Enable(Guid tenantId) => _organizations.TryAdd(tenantId, 0);
+
+    internal bool CanOffer(PrepareWhatsAppFormDocument message) =>
+        message.TenantId is { } id && _organizations.ContainsKey(id);
 }
 
 /// <summary>

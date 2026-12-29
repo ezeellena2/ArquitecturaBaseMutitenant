@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · KAN-876 y KAN-877 integrados en #274 y #286. Mantener la interfaz vigente y el [alcance de T23](plan.md#alcance-y-dependencias). Sigue apagada la emisión de listas nuevas para adjuntos.
+**Estado:** en curso · KAN-876 y KAN-877 integrados en #274 y #286. Mantener la interfaz vigente y el [alcance de T23](plan.md#alcance-y-dependencias). El 29/12 se autorizó la segunda entrega de KAN-876 solo para la organización ficticia del [recorrido de Fotos en la PC aislada](../../../guides/e2e-whatsapp.md#probar-fotos-sin-formulario-en-la-pc), con WhatsApp e IA simulados. La emisión de listas para adjuntos sigue apagada en la aplicación habitual.
 
 ## Qué leer ✓
 
