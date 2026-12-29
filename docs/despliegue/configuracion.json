@@ -91,6 +91,21 @@
       "tarea": null
     },
     {
+      "clave": "MT_E2E_MENU_WHATSAPP",
+      "grupo": "AppHost",
+      "descripcion": "El valor 1 habilita el menú en el recorrido aislado de WhatsApp con proveedores simulados. No habilita las opciones de fotos o PDF.",
+      "tipo": "string («1»)",
+      "defecto": "0",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": false,
+      "lector": "src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "MT_E2E_PICKUP_DIR",
       "grupo": "AppHost",
       "descripcion": "Variable de entorno de la corrida E2E aislada: carpeta absoluta donde quedan los correos como archivos.",

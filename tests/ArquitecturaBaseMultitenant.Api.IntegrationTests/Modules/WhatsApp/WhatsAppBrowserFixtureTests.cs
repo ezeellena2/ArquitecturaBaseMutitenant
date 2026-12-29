@@ -12,6 +12,20 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// <summary>El canal privado de control sólo acepta órdenes acotadas a escenarios y destinos sintéticos.</summary>
 public sealed class WhatsAppBrowserFixtureTests
 {
+    [Fact]
+    public void Menu_accepts_only_matching_button_and_row_formats()
+    {
+        var action = Guid.NewGuid();
+        var button = $"assistant:{action:N}:0";
+        var row = $"document:{action:N}:2";
+        Assert.True(new WhatsAppBrowserReply("button", button).IsValid());
+        Assert.True(new WhatsAppBrowserReply("list", row).IsValid());
+        Assert.False(new WhatsAppBrowserReply("button", row).IsValid());
+        Assert.False(new WhatsAppBrowserReply("list", button).IsValid());
+        Assert.False(new WhatsAppBrowserReply("button", $"assistant:{Guid.Empty:N}:0").IsValid());
+        Assert.False(new WhatsAppBrowserReply("list", row + "0").IsValid());
+    }
+
     [Theory]
     [InlineData("code", "signup-1440", "+5491134567880", true)]
     [InlineData("begin", "operator", "+5491134567899", true)]

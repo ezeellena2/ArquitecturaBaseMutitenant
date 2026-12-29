@@ -7,6 +7,14 @@ using Aspire.Hosting.JavaScript;
 /// </summary>
 internal static class LocalResources
 {
+    internal static string IsolatedSetupProject(string appHostDirectory, string pickupDirectory, string readyFile)
+    {
+        if (!Path.IsPathFullyQualified(pickupDirectory) || !Path.IsPathFullyQualified(readyFile))
+            throw new InvalidOperationException("The isolated E2E paths must be absolute.");
+        return Path.GetFullPath(Path.Combine(appHostDirectory, "..", "..", "tools",
+            "ArquitecturaBaseMultitenant.RealE2ESetup", "ArquitecturaBaseMultitenant.RealE2ESetup.csproj"));
+    }
+
     internal static IResourceBuilder<ViteAppResource> AddFront(
         this IDistributedApplicationBuilder builder, string issuer, bool isolatedE2e)
     {

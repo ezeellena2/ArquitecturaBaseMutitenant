@@ -16,6 +16,9 @@ public sealed class RecorridoWhatsAppMediaClient : IWhatsAppMediaClient
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGN4YKDwwEABAAnXAmHOtsFRAAAAAElFTkSuQmCC");
     private static readonly byte[] PhotoAlt = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAIAAAAW4yFwAAAAEElEQVR4nGNQSDjAoJBwAAAIyAKBGdbgRAAAAABJRU5ErkJggg==");
+    // PNG de 500 × 108 con «Operación FTR-7341». No se ofrece como adjunto de una respuesta de formulario.
+    private static readonly byte[] ReceiptPhoto = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAfQAAABsAQMAAACmWtJTAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAGUExURQAAAP///6XZn90AAAAJcEhZcwAADsMAAA7DAcdvqGQAAAI0SURBVFjD7dmxbtswEAbgC1iASwFm7FCYr5CxQ1C+UkYPRkhBBfpaZD3kNVh06HpbOAhk76QYoGrJruEhBkouhiF8osT77wYbylULofn39RmuWJL8Ndu/Nt98880333zzN+bRXOSTnF0LBS1/OvgC8AiiFA+abok260Uf7/7ysVQeRu81+WHZO7Bz/3PmLXunSlzzAGbu9zNv2IMs3qZFnwXqsrB6OhkzaLpIXgryuOxlOuX5odNX1Rdn46If1KD2HRUN91SJaELpyncx82hH75a9zuoHFK+wo0o4FQYw32DmI38DC6veg3EShYcCMiQ6bjr1ylNB+gz2w6JPpkjyINg/gwgIqvJ8OKEUme/t53W/3cgORR93SoT4KB3lzcF0/oYfPqnh3u7W/bBRAc1v3OkuxCK7dPBjOMjr9LCSn8l/1JEzvjUv7PvKUzgl7Z+eTviQ2VNSt6aEUPrKc3OQl3jGA1CDQOWn8wNuTkWvgHjex2O/ERmeyXfxH7x7OPK6m3wIa57zw+9PKe3x2PsMXLfgQZ31cjz/BZ/1CU/9Q/VTk9fhUL83H23hEK977l/Ozy/y8S0/ladUkFfduqf5wfn1aIWf8qvmPplM8wNPzC/unzu0cOifylP/kAdxcn5y/wqqH/X42L+VH9hTW697mhqBbiHR+k92nB+29oq9U+uephbVDDXlb2um+VX5LNlHs+7LOCAuWs3flr90Nd9888033/x7+St/P79m+1v4/+A/938AwOQ7CstdM2sAAAAASUVORK5CYII=");
     private static readonly Lazy<byte[]> Document = new(() => CreatePdf());
     private static readonly Lazy<byte[]> Receipt = new(() => CreatePdf(RecorridoDocumentReader.ReceiptTitle));
     private static readonly Lazy<byte[]> Unclassified = new(() => CreatePdf(RecorridoDocumentReader.UnknownTitle));
@@ -34,12 +37,21 @@ public sealed class RecorridoWhatsAppMediaClient : IWhatsAppMediaClient
     internal static bool IsFixture(string name) =>
         name is "photo" or "photoAlt" or "document" or "badPhotoHash" or "unavailablePhoto";
 
+    internal static async Task<bool> IsReceiptPhotoAsync(Stream content, CancellationToken ct)
+    {
+        // El byte adicional detecta contenido agregado incluso en un stream sin longitud conocida.
+        var buffer = new byte[ReceiptPhoto.Length + 1];
+        var count = await content.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
+        return buffer.AsSpan(0, count).SequenceEqual(ReceiptPhoto);
+    }
+
     internal BrowserMedia Stage(string phoneNumberId, string fixture)
     {
         var (name, mimeType, content) = fixture switch
         {
             "photo" or "badPhotoHash" or "unavailablePhoto" => ("frente.png", FileMediaTypes.Png, Photo),
             "photoAlt" => ("detalle.png", FileMediaTypes.Png, PhotoAlt),
+            "ftrReceipt" => ("comprobante-ftr.png", FileMediaTypes.Png, ReceiptPhoto),
             "document" => ("comprobante.pdf", FileMediaTypes.Pdf, Document.Value),
             "e25Receipt" => ("comprobante-e25.pdf", FileMediaTypes.Pdf, Receipt.Value),
             "e25Unknown" => ("sin-clasificar-e25.pdf", FileMediaTypes.Pdf, Unclassified.Value),

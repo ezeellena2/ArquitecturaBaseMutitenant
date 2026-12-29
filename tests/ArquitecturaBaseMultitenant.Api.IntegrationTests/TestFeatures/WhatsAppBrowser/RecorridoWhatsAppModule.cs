@@ -22,6 +22,15 @@ public static class RecorridoWhatsAppModule
 {
     internal const string PlatformToken = "browser-fixture-token";
 
+    // Solo para el host Testing aislado del recorrido. La composición normal y la de adjuntos quedan intactas.
+    internal static readonly Predicate<WhatsAppChat> Menu = static _ => true;
+
+    public static void EnableMenu(IServiceCollection services)
+    {
+        services.RemoveAll<Predicate<WhatsAppChat>>();
+        services.AddSingleton(Menu);
+    }
+
     public static void Configure(IWebHostBuilder builder) => builder
         // Program compone la disponibilidad al registrar DI, antes de los callbacks de configuración de WAF.
         .UseSetting("WhatsApp:PhoneNumberId", WhatsAppBrowserControl.NumberId)
@@ -57,6 +66,10 @@ public static class RecorridoWhatsAppModule
             foreach (var descriptor in senders) services.Remove(descriptor);
             services.AddSingleton<FlowTokenRecordingSender>();
             services.AddSingleton<IChannelSender>(provider => provider.GetRequiredService<FlowTokenRecordingSender>());
+            services.AddSingleton<SimulatedAttachmentMenus>();
+            services.RemoveAll<Predicate<PrepareWhatsAppFormDocument>>();
+            services.AddSingleton<Predicate<PrepareWhatsAppFormDocument>>(provider =>
+                provider.GetRequiredService<SimulatedAttachmentMenus>().CanOffer);
 
             services.RemoveAll<IWhatsAppFlowClient>();
             services.AddSingleton<FakeWhatsAppFlowClient>();
@@ -95,6 +108,17 @@ public static class RecorridoWhatsAppModule
             }, descriptor.Lifetime);
         }
     }
+}
+
+/// <summary>Solo las organizaciones de la prueba de adjuntos pueden emitir listas en el host con transporte simulado.</summary>
+internal sealed class SimulatedAttachmentMenus
+{
+    private readonly ConcurrentDictionary<Guid, byte> _organizations = new();
+
+    internal void Enable(Guid tenantId) => _organizations.TryAdd(tenantId, 0);
+
+    internal bool CanOffer(PrepareWhatsAppFormDocument message) =>
+        message.TenantId is { } id && _organizations.ContainsKey(id);
 }
 
 /// <summary>

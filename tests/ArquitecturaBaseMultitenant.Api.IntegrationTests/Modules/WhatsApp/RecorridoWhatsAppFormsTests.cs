@@ -13,6 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -30,6 +31,32 @@ public sealed class RecorridoWhatsAppFormsTests(ApiFactory factory)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Unmatched_photos_are_opted_in_only_for_the_isolated_walkthrough_organization()
+    {
+        await using var app = factory.WithWebHostBuilder(builder =>
+        {
+            RecorridoWhatsAppModule.Configure(builder);
+            builder.ConfigureTestServices(RecorridoWhatsAppModule.EnableMenu);
+        });
+        using var client = WhatsAppAttentionJourney.Client(app);
+        var control = new WhatsAppBrowserControl(app.Services);
+        async Task<bool> OpenAsync(string scenario, string phone)
+        {
+            using var owner = WhatsAppAttentionJourney.Client(app);
+            var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, app, owner, Ct);
+            var request = new WhatsAppBrowserRequest("begin", scenario, phone);
+            await control.ExecuteAsync(request, client, Ct);
+            var number = await control.ExecuteAsync(request with { Kind = "orgNumber", TenantId = tenantId }, client, Ct);
+            return JsonSerializer.SerializeToElement(number, JsonOptions).GetProperty("photosEnabled").GetBoolean();
+        }
+
+        Assert.False(await OpenAsync("walkthrough-menu-1440-0", "+5491134567830"));
+        Assert.True(await OpenAsync("walkthrough-fotos-1440-0", "+5491134567860"));
+        Assert.False(await OpenAsync("foto-ftr-7341", "+5491134567861"));
+        Assert.True(await OpenAsync("walkthrough-fotos-390-0", "+5491134567862"));
+    }
 
     [Fact]
     public async Task Walkthrough_module_publishes_flow_serves_preview_records_token_and_captures_simulated_reply_via_file_bridge()

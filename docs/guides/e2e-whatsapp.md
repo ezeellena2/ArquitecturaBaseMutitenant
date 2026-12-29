@@ -61,6 +61,28 @@ Con `MT_E2E_ISOLATED=1`, el AppHost corre `RealE2ESetup --recorrido-host` como e
 - **Escenarios y cuotas.** `begin`, `code`, `inbound`, `bot`, `events` y `recoveryNotice` aceptan escenarios `walkthrough-*` con el mismo formato. El correo de respaldo usa los `.eml` y no necesita `methodEmailCode`. El perfil conserva los topes de códigos de WhatsApp de la fixture, una ventana de 100 pedidos y todas las cuotas de `RateLimitProfile` con el tope máximo (`TestRateLimits`), solo en Testing. La espera entre reenvíos es la real, **60 segundos**: el recorrido pide el código por correo de Empresa, prueba un intento erróneo (400 `Auth.LoginCode.Invalid`, `attemptsLeft: 4`) y vuelve a pedirlo enseguida, que da 429 `Auth.LoginCode.ResendTooSoon` con `retryAfter` y `Retry-After`. Los reenvíos de WhatsApp de este host esperan ese plazo; la fixture independiente sigue con 0.
 - **Quitar un módulo en una copia.** `E7Preparation` y `TestFeatures/Recorrido` tienen el núcleo de la preparación, el correo y la configuración. `RecorridoWhatsAppModule`, `WhatsAppFileBridge` y su llamada en `RecorridoHost` son lo de WhatsApp que se retira. La referencia de la herramienta a la integración no se quita a ciegas: también sostiene el host del núcleo.
 
+## Probar el menú de WhatsApp en la PC
+
+Usá copias hermanas del back y el front que incluyan el lector, el proveedor simulado del recorrido y el guion `menu-whatsapp`. Instalá las dependencias del front y comprobá que los puertos del recorrido estén libres. Si están ocupados, esperá el turno sin interrumpir la aplicación en uso.
+
+1. Desde el back principal, pedí un turno con `node scripts/arneses/carril.mjs fila --dir "<copia del front>" "node scripts/recorrido-usuario.mjs --etapa=menu-whatsapp --width=1440"`. Para teléfono usá `--width=390`. Con el back ya compilado en esa misma versión podés añadir `--no-build` al recorrido.
+2. Abrí `docs/design/capturas/recorrido/<fecha>-menu-whatsapp/index.html` de la copia del front. Revisá el saludo, la opción Horarios, la consulta doble con un dato faltante, la opción retirada y el pedido de una persona, el tope mensual y la falla simulada. La captura muestra la bandeja. El control de entrega comprueba los textos y las opciones que recibió el destinatario ficticio.
+3. Verificá los seis pasos y el cierre del entorno en el índice. La organización, la base, los mensajes y el consumo del ejercicio son de prueba. No hacen falta credenciales de Meta ni de un modelo.
+
+Los guiones `menu-whatsapp` y `fotos-whatsapp` piden `MT_E2E_MENU_WHATSAPP=1` al AppHost aislado. `RecorridoHost` usa la API en Testing con el Asistente del producto, proveedor de IA simulado y transporte ficticio. El guion `menu-whatsapp` comprueba el emisor de Menú y exige Fotos apagado. `orgDeliver` revalida la salida del Asistente antes de simular el envío. El escenario puede contestar los botones y filas que recibió, sin revelar el token de un formulario.
+
+Para la vuelta atrás, el host predeterminado conserva el lector y deja de ofrecer opciones nuevas. `WhatsAppResponseMenuTests.The_reader_accepts_pending_choices_without_emitting_new_menus` verifica una selección pendiente en otra copia y la retirada de una opción. El recorrido no cambia la configuración de la aplicación en uso.
+
+## Probar Fotos sin formulario en la PC
+
+Usá las mismas copias y el turno del apartado anterior. Ejecutá `node scripts/recorrido-usuario.mjs --etapa=fotos-whatsapp --width=1440` en la copia del front y repetí con `--width=390`. Guardá el índice de cada ancho antes de iniciar el siguiente en la misma fecha.
+
+El host de Testing comprueba el transporte simulado y habilita la lista de adjuntos solo para la organización ficticia del recorrido de Fotos. El Asistente también usa un proveedor simulado. La prueba no requiere un celular ni credenciales externas.
+
+Revisá los cuatro pasos en `docs/design/capturas/recorrido/<fecha>-fotos-whatsapp/index.html`. La foto y el PDF quedan en sus chats, sin documentos de Formularios. Elegir Horarios entrega una respuesta, incluso si se repite la elección. Al retirar la última opción, el chat explica cómo pedir ayuda y conserva la atención automática.
+
+El permiso de prueba vive en memoria hasta apagar el entorno. La composición habitual sigue leyendo elecciones pendientes con la emisión apagada.
+
 ## Desde el celular
 
 Para abrir la app de desarrollo en un teléfono real (la cámara, la ubicación, los recuadros de los ítems), sin exponer nada en internet:
