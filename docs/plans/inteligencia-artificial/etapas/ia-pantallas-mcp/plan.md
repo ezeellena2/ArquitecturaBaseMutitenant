@@ -114,8 +114,9 @@ _Fecha de origen · 2026-12-28_
 | Tarea | Estado | Cuándo | Depende de |
 |---|---|---|---|
 | MV · Los cinco tableros | Pendiente | 29/12 | — |
-| K0 · Ensayo técnico en Claude, descartable | Pendiente | 29 y 30/12 | — |
-| K1 · Contrato de las vistas | Pendiente | 31/12, sin integrar | K0 |
+| K0a · Ensayo técnico con un cliente de prueba de MCP Apps, descartable. Puntos 3 a 5 | Pendiente | 29 al 31/12 | — |
+| K0b · El mismo ensayo en Claude de verdad. Puntos 1, 2 y 6 | Pendiente | 1 y 2/1 | K0a |
+| K1 · Contrato de las vistas | Pendiente | 31/12, sin integrar | K0a |
 | B1 · La acción dice si tiene vista | Pendiente | 3/1, con el corte aprobado | K1 |
 | B2 · Revisar sin guardar | Pendiente | 3 y 4/1 | B1 |
 | B3 · Opciones para la vista | Pendiente | 3 y 4/1 | B1 |
@@ -161,9 +162,10 @@ En la PC, con dos organizaciones de ejemplo y sin datos reales. Unos dos minutos
 |---|---|
 | Claude no muestra la vista con nuestra conexión | Lo dice K0 antes de gastar tiempo en código. Se prueba el puente local y una dirección pública de prueba, que pide el sí de Ezequiel |
 | La librería de .NET es experimental y puede cambiar | Queda encerrada en una clase. Versión fija, la misma del resto de MCP |
+| El cupo de Claude se agota antes de la presentación. La semana se renueva el 1/1 y el 8/1, las dos veces a las 21 | K0b, I1 y los ensayos usan pocas preguntas. Se guarda un 15 % para el día 8 |
 | Llegar justo al 6/1 | Una sola vista. Nada más se suma en esta etapa |
 | La PC está ocupada con otros trabajos | K0 y los tableros casi no la usan. Desde el 3/1 tiene prioridad en la fila |
 
 ## Texto para el chat
 
-«Trabajás en «Nuestras pantallas adentro de Claude». Leé `AGENTS.md`, esta carpeta y nada más hasta entender el recorrido. Hacé MV y K0 ahora, en tu copia. No programes B ni F hasta el corte aprobado y los tableros aprobados. En K0 contestá los seis puntos con una captura de cada uno. Si 1 o 2 dan que no, pará y avisá. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»
+«Trabajás en «Nuestras pantallas adentro de Claude». Leé `AGENTS.md`, esta carpeta y nada más hasta entender el recorrido. Hacé MV y K0a ahora, en tu copia. No programes B ni F hasta el corte aprobado y los tableros aprobados. En K0a contestá los puntos 3 a 5 con una prueba de cada uno. K0b lo hace Claude desde el 1/1. Si algo da que no, pará y avisá. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»

@@ -165,7 +165,7 @@ Los diez pasos, contestados, están en el [plan](plan.md).
 
 ## Qué verificar al arrancar ✓
 
-Lo contesta K0, antes del corte. Con un «no» en 1 o 2 no se programa y se avisa.
+Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en Claude de verdad. Con un «no» en 1 o 2 no se programa y se avisa.
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
