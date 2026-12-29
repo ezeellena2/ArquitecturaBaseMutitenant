@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using Microsoft.Extensions.Options;
@@ -13,14 +14,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>Ejecuta una sola llamada por turno o recupera su resultado autenticado, sin repetir el gasto.</summary>
 internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPolicy models, AssistantChannelTurnBuilder builder,
     IAssistantChannelLedgerService ledger, IAssistantChannelProvider provider, IAssistantSettingsService settings,
-    TimeProvider clock, IOptions<AssistantOptions> options)
+    TimeProvider clock, IOptions<AssistantOptions> options, ITimeZoneService zones)
 {
     internal async Task<Result<ConversationProposal>> ExecuteAsync(ConversationTurn turn, AssistantFinancialBinding binding,
         AssistantRequestPlace place, ConversationAgentConfig agent, bool manual, CancellationToken ct)
     {
+        var localDate = AssistantChannelTurnBuilder.LocalDate(turn, place, zones);
         var recoveryKey = AssistantChannelProposalPolicy.RecoveryKey(turn, agent, manual);
         var discardId = recoveryKey is null ? null : AssistantChannelProposalPolicy.DiscardId(turn, manual);
-        if (recoveryKey is not null && await ReplayAsync(turn, binding, agent, recoveryKey, discardId, ct) is { } replay) return replay;
+        if (recoveryKey is not null && await ReplayAsync(turn, binding, agent, recoveryKey, discardId, localDate, ct) is { } replay) return replay;
 
         var configured = await models.ResolveAsync(ct);
         if (configured.IsFailure)
@@ -41,7 +43,7 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
         var previous = admitted.Value;
         // Otra copia pudo liquidar entre la lectura anterior y el bloqueo de admisión.
         if (previous.IsTerminal && previous.Id == turn.TurnId && recoveryKey is not null)
-            return await ReplayAsync(turn, binding, agent, recoveryKey, discardId, ct) ?? ConversationAgentErrors.Uncertain;
+            return await ReplayAsync(turn, binding, agent, recoveryKey, discardId, localDate, ct) ?? ConversationAgentErrors.Uncertain;
         if (previous.IsTerminal) return previous.CallSequence > 0 ? ConversationAgentErrors.Uncertain : ConversationAgentErrors.ProviderFailed;
         if (previous.CallStarted)
             return previous.DeadlineAtUtc > clock.GetUtcNow().UtcDateTime ? ConversationAgentErrors.Retryable : ConversationAgentErrors.Uncertain;
@@ -58,7 +60,7 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
         var mixedOffer = false;
         var proposal = response.FailureCode is null
             ? AssistantChannelProposalPolicy.Parse(response.Text, turn, agent, out mixedOffer, place.Culture,
-                AssistantChannelTurnBuilder.RequestTime(messages)) : null;
+                AssistantChannelTurnBuilder.RequestTime(messages), localDate) : null;
         return await FinishAsync(turn, binding, model, mixedOffer ? discardId : null, response, proposal, recoveryKey);
     }
 
@@ -76,12 +78,12 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
     }
 
     private async Task<Result<ConversationProposal>?> ReplayAsync(ConversationTurn turn, AssistantFinancialBinding binding,
-        ConversationAgentConfig agent, string recoveryKey, Guid? discardId, CancellationToken ct)
+        ConversationAgentConfig agent, string recoveryKey, Guid? discardId, DateOnly? localDate, CancellationToken ct)
     {
         var replay = await ledger.ReplayProposalAsync(turn, binding, recoveryKey, discardId, ct);
         if (replay.IsFailure) return replay.Error;
         if (replay.Value is not { } stored) return null;
-        var recovered = AssistantChannelProposalPolicy.Restore(stored, turn, agent, out var noAction);
+        var recovered = AssistantChannelProposalPolicy.Restore(stored, turn, agent, out var noAction, localDate);
         if (recovered is not null) return recovered;
         return noAction ? ConversationAgentErrors.NoAction : ConversationAgentErrors.Uncertain;
     }

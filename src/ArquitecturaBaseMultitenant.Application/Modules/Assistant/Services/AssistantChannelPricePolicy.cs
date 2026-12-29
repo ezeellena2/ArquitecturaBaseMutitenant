@@ -8,10 +8,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>Comprueba cada cifra y afirmación comercial contra el dato consultado, tanto al proponer como al recuperar.</summary>
 internal static partial class AssistantChannelPricePolicy
 {
-    internal static bool Supports(string? input, string question, string reply, ConversationAgentKnowledge? knowledge)
+    internal static bool Supports(string? input, string question, string reply, ConversationAgentKnowledge? knowledge, DateOnly? localDate)
     {
         var answer = IdentifierNormalizer.FoldDiacritics(reply, collapseWhitespace: true);
         var subject = ClaimSubject(answer, reply);
+        // Las excepciones del calendario prevalecen sobre cualquier texto libre, incluso una FAQ exacta.
+        // En una pregunta doble, un precio separado sigue necesitando su propia fuente.
+        if (ChecksToday(question, answer, subject))
+            return knowledge is not null && localDate is { } date && ConfirmedToday(answer, knowledge.Hours, date);
         if (subject is null && !reply.Any(char.IsDigit) && !Commercial().IsMatch(question)
             && !AsksAmount().IsMatch(question) && !AmountCode().IsMatch(input ?? string.Empty)) return true;
         if (knowledge is null || question.Length == 0) return false;
@@ -57,20 +61,40 @@ internal static partial class AssistantChannelPricePolicy
             request.Match(part.Trim()) is { Success: true } match && Subject(match.Groups["subject"].Value) == subject);
     }
 
+    private static bool ChecksToday(string question, string answer, string? priceSubject) =>
+        (Today().IsMatch(question) || Today().IsMatch(answer))
+        && (Hours().IsMatch(answer) || priceSubject is null && Hours().IsMatch(question));
+
+    private static bool ConfirmedToday(string answer, ConversationKnowledgeHours hours, DateOnly date)
+    {
+        var special = hours.SpecialDates.FirstOrDefault(item => item.Date == date);
+        var weekday = ((int)date.DayOfWeek + 6) % 7;
+        var day = special is null ? hours.Days.ElementAtOrDefault(weekday)
+            : new ConversationKnowledgeDay(special.State, special.Slots);
+        return day?.State switch
+        {
+            ConversationBusinessDayState.Closed => answer.TrimEnd('.') is
+                "hoy estamos cerrados" or "hoy no abrimos" or "we are closed today" or "closed today",
+            ConversationBusinessDayState.AllDay => answer.TrimEnd('.') is
+                "hoy abrimos todo el dia" or "we are open all day today",
+            ConversationBusinessDayState.Open => MatchesSlot(day, TimeRange().Match(answer)),
+            _ => false,
+        };
+    }
+
     private static bool ConfirmedHours(string question, string answer, ConversationKnowledgeHours hours, bool quoted)
     {
         var days = Weekdays(question);
         if (quoted && Hours().IsMatch(answer)) return days.Count == 0 || days.SetEquals(Weekdays(answer));
         var range = TimeRange().Match(answer);
-        if (!range.Success) return false;
-        var from = range.Groups["from"].Value;
-        var to = range.Groups["to"].Value;
-        // Un tramo completo debe proceder del mismo día abierto. No mezclar extremos ni fechas especiales.
-        bool Matches(ConversationKnowledgeDay day) => day.State == ConversationBusinessDayState.Open
-            && day.Slots.Any(slot => slot.From == from && slot.To == to);
-        return days.Count == 0 ? hours.Days.Any(Matches)
-            : days.All(index => index < hours.Days.Count && Matches(hours.Days[index]));
+        return days.Count == 0 ? hours.Days.Any(day => MatchesSlot(day, range))
+            : days.All(index => index < hours.Days.Count && MatchesSlot(hours.Days[index], range));
     }
+
+    // Un tramo completo debe proceder del mismo día abierto. No mezclar extremos ni fechas especiales.
+    private static bool MatchesSlot(ConversationKnowledgeDay day, Match range) =>
+        range.Success && day.State == ConversationBusinessDayState.Open
+        && day.Slots.Any(slot => slot.From == range.Groups["from"].Value && slot.To == range.Groups["to"].Value);
 
     private static HashSet<int> Weekdays(string text)
     {
@@ -142,7 +166,11 @@ internal static partial class AssistantChannelPricePolicy
     [GeneratedRegex(@"[¿?¡!;\n]+| (?:y|and) ", RegexOptions.CultureInvariant)]
     private static partial Regex Questions();
 
-    [GeneratedRegex(@"\b(?:horarios?|abren|abrimos|cierran|cerramos|hora|hours?|open|close|time)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:hoy|today)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Today();
+
+    [GeneratedRegex(@"\b(?:horarios?|abren?|abrimos|cierran?|cerramos|abiert[oa]s?|cerrad[oa]s?|atienden?|atendemos|hora|" +
+        @"hours?|open(?:s|ing)?|close[ds]?|closing|time)\b", RegexOptions.CultureInvariant)]
     private static partial Regex Hours();
 
     [GeneratedRegex(@"^(?<from>\d{2}:\d{2})\s*(?:–|-|a|to)\s*(?<to>\d{2}:\d{2})\.?$", RegexOptions.CultureInvariant)]

@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTur
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -69,6 +70,40 @@ public sealed class AssistantConversationAgentTests
             Assert.Equal(ConversationActionKind.AnswerFromKnowledge, answer.Kind);
             Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", answer.Reply);
         }
+    }
+
+    [Fact]
+    public async Task Special_hours_for_today_survive_recovery_without_another_provider_call()
+    {
+        var probe = new ProviderProbe();
+        probe.Release.TrySetResult();
+        await using var session = await ChannelSessionAsync(probe);
+        var host = session.Host.Services;
+        var tenantId = session.TenantId!.Value;
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
+        var original = CreateTurn(host, Guid.CreateVersion7(), "¿Qué horario tienen hoy?");
+        var input = Assert.Single(original.Messages);
+        var turn = original with { TurnId = input.Id, BurstDueAtUtc = input.AtUtc };
+        using var scope = host.CreateScope();
+        var services = scope.ServiceProvider;
+        var settings = services.GetRequiredService<ITenantAccessInitializer>();
+        settings.SetFromAccess(tenantId, TenantKind.Business);
+        var place = await services.GetRequiredService<AssistantChannelContextResolver>().ReadAsync(Ct);
+        Assert.NotNull(place);
+        var zones = services.GetRequiredService<ITimeZoneService>();
+        var today = DateOnly.FromDateTime(zones.ConvertToLocal(input.AtUtc, place.TimeZoneId));
+        var regular = new ConversationKnowledgeDay(ConversationBusinessDayState.Open, [new("09:00", "13:00", false)]);
+        var special = new ConversationKnowledgeSpecialDate(today, ConversationBusinessDayState.Open, [new("14:00", "18:00", false)]);
+        var knowledge = new ConversationAgentKnowledge(new("Taller", ""), new(ConversationBusinessLocationKind.Unknown, null, null, null),
+            new(Enumerable.Repeat(regular, 7).ToArray(), [special]), null, null, []);
+        await ConfigureAgentAsync(host, tenantId, knowledge);
+        probe.Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"14:00 – 18:00"}]}""";
+        foreach (var proposal in new[] { await ProposeAsync(host, tenantId, turn), await ProposeAsync(host, tenantId, turn) })
+        {
+            Assert.Equal(Error.None, proposal.Error);
+            Assert.Equal("14:00 – 18:00", Assert.Single(proposal.Value.Actions).Reply);
+        }
+        Assert.Single(probe.Contexts);
     }
 
     [Fact]
@@ -411,14 +446,14 @@ public sealed class AssistantConversationAgentTests
         return models.Single(row => row.Id == platform.DefaultModelId).ProviderModelId;
     }
 
-    internal static async Task ConfigureAgentAsync(IServiceProvider provider, Guid tenantId)
+    internal static async Task ConfigureAgentAsync(IServiceProvider provider, Guid tenantId, ConversationAgentKnowledge? knowledge = null)
     {
         using var scope = provider.CreateScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         var settings = services.GetRequiredService<IConversationAgentSettings>();
         var defaults = new ConversationAgentInboxLimits(400, 20, 2, null);
-        var config = new ConversationAgentConfig(new("Agente", "Perfil", "Breve", "Pruebas", "", "", ""), [], new(defaults, defaults), 0, null, null);
+        var config = new ConversationAgentConfig(new("Agente", "Perfil", "Breve", "Pruebas", "", "", ""), [], new(defaults, defaults), 0, knowledge, null);
         var invalidOptions = await settings.ListOfferFormOptionsAsync(new ConversationAgentFormOptionsRequest { PageSize = 11 }, Ct);
         Assert.Equal("Validation.Failed", invalidOptions.Error.Code);
         var stored = await settings.SaveAsync(config, Ct);

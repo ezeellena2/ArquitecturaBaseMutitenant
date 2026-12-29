@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -12,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Prueba la propuesta con el acceso del operador y las fuentes del canal, sin enviar al chat.</summary>
 internal sealed class AssistantAgentSimulationRequester(IExecutionActorFactory actors, AssistantAgentSimulationBuilder preparation,
-    AssistantOperatorChannelRequester requester) : IAssistantAgentSimulation
+    AssistantOperatorChannelRequester requester, ITimeZoneService zones) : IAssistantAgentSimulation
 {
     public async Task<Result<ConversationAgentTestResult>> SimulateAsync(ConversationAgentConfig config, ConversationAgentTest request, CancellationToken ct)
     {
@@ -24,9 +25,10 @@ internal sealed class AssistantAgentSimulationRequester(IExecutionActorFactory a
         var prepared = await preparation.PrepareAsync(config, request, ct);
         if (prepared.IsFailure) return prepared.Error;
         var (turn, place, model, messages) = prepared.Value;
+        var localDate = AssistantChannelTurnBuilder.LocalDate(turn, place, zones);
         var proposed = await requester.ExecuteAsync(turn.TurnId, actor.Value, model, place, messages,
             text => AssistantChannelProposalPolicy.Parse(text, turn, config, out _, place.Culture,
-                AssistantChannelTurnBuilder.RequestTime(messages)), ct);
+                AssistantChannelTurnBuilder.RequestTime(messages), localDate), ct);
         return proposed.IsFailure ? proposed.Error : new ConversationAgentTestResult(
             proposed.Value.Actions.Select(action => Preview(action, config, turn.Candidates)).ToArray());
     }

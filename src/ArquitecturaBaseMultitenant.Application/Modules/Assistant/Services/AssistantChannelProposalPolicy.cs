@@ -49,19 +49,20 @@ internal static class AssistantChannelProposalPolicy
         Parse(text, turn, config, out _);
 
     internal static ConversationProposal? Parse(string? text, ConversationTurn turn, ConversationAgentConfig config, out bool mixedOffer,
-        string culture = "", string? time = null) =>
-        Read(text, turn, config, receipt: false, out mixedOffer, culture, time);
+        string culture = "", string? time = null, DateOnly? localDate = null) =>
+        Read(text, turn, config, receipt: false, out mixedOffer, culture, time, localDate);
 
     // La copia autenticada ya pasó el límite del proveedor. El escape JSON puede ampliar su representación
     // sin cambiar la respuesta. Se revalidan igualmente las acciones y el contexto actual del canal.
     internal static ConversationProposal? Restore(string text, ConversationTurn turn, ConversationAgentConfig config) =>
         Restore(text, turn, config, out _);
 
-    internal static ConversationProposal? Restore(string text, ConversationTurn turn, ConversationAgentConfig config, out bool noAction) =>
-        Read(text, turn, config, receipt: true, out noAction);
+    internal static ConversationProposal? Restore(string text, ConversationTurn turn, ConversationAgentConfig config,
+        out bool noAction, DateOnly? localDate = null) =>
+        Read(text, turn, config, receipt: true, out noAction, localDate: localDate);
 
     private static ConversationProposal? Read(string? text, ConversationTurn turn, ConversationAgentConfig config,
-        bool receipt, out bool noAction, string culture = "", string? time = null)
+        bool receipt, out bool noAction, string culture = "", string? time = null, DateOnly? localDate = null)
     {
         noAction = false;
         if (string.IsNullOrWhiteSpace(text) || (!receipt && text.Length > TextLimits.LegalDocument)) return null;
@@ -76,14 +77,14 @@ internal static class AssistantChannelProposalPolicy
             return null;
         }
 
-        return Validate(supplied, turn, config, receipt, culture, time);
+        return Validate(supplied, turn, config, receipt, culture, time, localDate);
     }
 
     private static ConversationProposal? Validate(ConversationProposal supplied, ConversationTurn turn, ConversationAgentConfig config,
-        bool receipt, string culture, string? time)
+        bool receipt, string culture, string? time, DateOnly? localDate)
     {
         var actions = supplied.Actions;
-        var message = AssistantChannelTurnBuilder.StableMessages(turn.Messages, turn.TurnId).LastOrDefault(item => item.IsIncoming);
+        var message = AssistantChannelTurnBuilder.LastInput(turn);
         var cases = ConversationCasePolicy.WithOfferedForms(
             ConversationCasePolicy.ActiveCases(config, turn.Inbox, message?.Kind), turn.Candidates).ToDictionary(item => item.Id);
         var available = turn.AllowedActions.Where(item => ConversationCasePolicy.Allows(config, turn.Inbox, item.Kind))
@@ -98,14 +99,14 @@ internal static class AssistantChannelProposalPolicy
             if (receipt)
             {
                 // Un recibo autenticado jamás se convierte en otra acción, tampoco el descarte de una oferta mixta.
-                if (!AssistantChannelResolutionPolicy.CanRestore(clean, message, config.Knowledge)) return null;
+                if (!AssistantChannelResolutionPolicy.CanRestore(clean, message, config.Knowledge, localDate)) return null;
                 output.Add(clean);
                 continue;
             }
             var resolved = AssistantChannelResolutionPolicy.Resolve(clean, message,
                 item.CaseId is { } id ? cases[id] : null, config.Knowledge,
                 available.Contains(ConversationActionKind.AnswerFromKnowledge), actions.Count == 1 && supplied.UnansweredTopic is not null,
-                culture, time);
+                culture, time, localDate);
             if (resolved is null) return null;
             output.Add(resolved);
         }
