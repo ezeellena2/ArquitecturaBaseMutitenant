@@ -62,11 +62,12 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// pedido mal armado, un dataset que no existe o no está disponible y una consulta que su dataset no admite vuelven como rechazo;
     /// pasar el tiempo de la consulta corta el turno.
     /// </summary>
-    internal async Task<Result<AssistantReportToolData>> RunToolAsync(JsonElement arguments, bool reported, CultureInfo culture, CancellationToken ct)
+    internal async Task<Result<AssistantReportToolData>> RunToolAsync(JsonElement arguments, bool reported, CultureInfo culture, CancellationToken ct,
+        IReadOnlySet<string>? offered = null)
     {
         if (reported) return AssistantReportToolData.Reject(AssistantErrors.ReportOnePerTurnCode);
         if (Read(arguments) is not { } query) return Invalid("query");
-        if (policy.Find(query.Dataset, query.Version) is not { } definition)
+        if (policy.Find(query.Dataset, query.Version) is not { } definition || offered?.Contains(definition.Id) == false)
             return AssistantReportToolData.Reject(ReportQueryErrors.UnknownDatasetCode);
         // Al modelo, sin nombres: los uuid quedan como ids. Las empresas que sumó quedan para volver a mirarlas mientras contesta.
         IReadOnlySet<Guid>? summed = null;

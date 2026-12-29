@@ -135,7 +135,7 @@ internal sealed partial class AssistantTurnRunner(
                 ? await PreloadChoiceAsync(run, choice, hostToken)
                 : await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, run.Turn.PendingScreenContext!,
                     added => LeavesRoom(run, added), hostToken);
-            if (preloaded.IsSuccess) return run.Turn with { Messages = [.. run.Turn.Messages, .. preloaded.Value], PendingScreenContext = null, PendingChoice = null };
+            if (preloaded.IsSuccess) return run.Turn.WithPreload(preloaded.Value);
             if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code)
             {
                 await RecoverAsync(run.Candidate, run.Lease, activity);
@@ -263,11 +263,11 @@ internal sealed partial class AssistantTurnRunner(
             foreach (var call in calls)
                 if (turn.OfferedAuthoring?.Contains(call.Name) == true) forwardedAuthoring.Add(call.Name);
             messages.Add(results);
-            if (discovered.Count > 0)
-            {
-                turn = Expand(turn, messages, discovered);
-                run = run with { Turn = turn };
-            }
+            var live = await service.RefreshToolsAsync(turn, execution.Token);
+            if (live.IsFailure) { outcome.Fail(live.Error.Code); return null; }
+            ReplacePreloads(turn, live.Value, messages);
+            turn = Expand(live.Value, messages, discovered);
+            run = run with { Turn = turn };
         }
         return null;
     }
@@ -326,6 +326,8 @@ internal sealed partial class AssistantTurnRunner(
                 // si se detuvo, perdió el lease o la persona ya no puede, queda el 429 de este intento, sin reenviar nada.
                 var authorized = await run.Service.CheckExecutionAsync(run.Turn.TurnId, run.Lease, execution.Token);
                 if (authorized.IsFailure || !authorized.Value) throw;
+                var current = await run.Service.RefreshToolsAsync(run.Turn, execution.Token);
+                if (current.IsFailure || !current.Value.RetainsOfferOf(run.Turn)) throw;
             }
         }
     }

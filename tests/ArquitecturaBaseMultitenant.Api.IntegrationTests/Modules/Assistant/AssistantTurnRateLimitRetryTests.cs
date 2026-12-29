@@ -242,8 +242,10 @@ public sealed class AssistantTurnRateLimitRetryTests
         Assert.Equal(1, attempt);
     }
 
-    [Fact]
-    public async Task Stream_does_not_resend_after_the_wait_when_the_turn_is_no_longer_authorized()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stream_does_not_resend_after_the_wait_when_the_turn_is_no_longer_authorized(bool onlyHelpRevoked)
     {
         var clock = new ManualClock();
         var worker = CreateWorker(clock);
@@ -253,8 +255,14 @@ public sealed class AssistantTurnRateLimitRetryTests
             attempt++;
             return attempt == 1 ? ScriptedOutcome.RateLimited(TimeSpan.FromSeconds(1)) : ScriptedOutcome.TextOnly(["Hola"]);
         });
-        // Mientras espera el Retry-After, la persona detiene el turno: el chequeo de antes de cada llamada da falso.
-        var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3), new SucceedingTurnService(authorized: false));
+        // Mientras espera el Retry-After, la persona detiene el turno o solo pierde una guía de la oferta.
+        var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3), new SucceedingTurnService(authorized: onlyHelpRevoked));
+        if (onlyHelpRevoked)
+        {
+            var empty = System.Collections.ObjectModel.ReadOnlySet<string>.Empty;
+            var offer = new AssistantToolOffer(new HashSet<string> { "help_article" }, new HashSet<string> { "business.roles" }, empty, empty);
+            run = run with { Turn = run.Turn with { Offer = offer } };
+        }
         var outcome = new AssistantTurnRunner.TurnOutcome();
         using var execution = new CancellationTokenSource();
         var emittedText = false;
@@ -371,6 +379,10 @@ public sealed class AssistantTurnRateLimitRetryTests
         public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> CompleteAsync(Guid turnId, Guid leaseId, string status, string? code, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<bool>> CheckExecutionAsync(Guid turnId, Guid leaseId, CancellationToken ct) => Task.FromResult(Result.Success(authorized));
+        public Task<Result<AssistantTurnExecution>> RefreshToolsAsync(AssistantTurnExecution turn, CancellationToken ct) =>
+            Task.FromResult(Result.Success(turn.Offer is { } offer
+                ? turn with { Offer = offer with { Topics = System.Collections.ObjectModel.ReadOnlySet<string>.Empty } }
+                : turn));
         public Task<Result<AssistantTurnRead>> ReadAsync(Guid turnId, int afterSequence, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<IdempotentReplayResponse>> ReplayAsync(IdempotentReference reference, CancellationToken ct) => throw new NotSupportedException();
     }

@@ -18,6 +18,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moment = ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns.AssistantTurnTestProvider.Moment;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
@@ -236,10 +237,20 @@ public sealed partial class AssistantTurnRevocationTests(AssistantTurnRevocation
     private void Ask(string? tool, Dictionary<string, object?> arguments, int cycles = 1, Func<int, Dictionary<string, object?>>? argumentsAt = null) =>
         (Provider.ToolKey, Provider.ToolArguments, Provider.ToolCycles, Provider.ToolArgumentsAt) = (tool, arguments, cycles, argumentsAt);
 
-    private async Task<Asker> AskerAsync()
+    private async Task<Asker> AskerAsync(string? language = null)
     {
         var client = AssistantTurnTestSession.NewClient(Session.Host);
         var account = await AccountJourney.RegisterAsync(Session.Host, client, Ct);
+        if (language is not null)
+        {
+            client.DefaultRequestHeaders.AcceptLanguage.Clear();
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+            await stage.SaveAsync(async (_, db, ct) =>
+            {
+                await db.Users.Where(row => row.Id == account.UserId)
+                    .ExecuteUpdateAsync(update => update.SetProperty(row => row.Culture, language), ct);
+            });
+        }
         var memberId = await OrganizationJourney.AddActiveMemberAsync(Session.Host, TenantId, account.UserId, Ct);
         var (roleId, _) = await stage.GrantAsync(memberId, Permissions.Assistant.Use, null);
         await AccountJourney.AuthorizeAsync(client, "business", Ct, TenantId);
@@ -324,6 +335,8 @@ public sealed partial class AssistantTurnRevocationTests(AssistantTurnRevocation
             {
                 builder.UseSetting("Assistant:Context:WritesEnabled", "true");
                 builder.ConfigureTestServices(CompanyReport.Register);
+                builder.ConfigureTestServices(services =>
+                    services.Replace(ServiceDescriptor.Singleton(AssistantTurnRoomTests.Stage.QualifyEveryAction)));
                 builder.ConfigureTestServices(RegisterNotices);
             });
             Session.Provider.Release();

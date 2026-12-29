@@ -139,12 +139,21 @@ internal sealed class AssistantScreenContextResolver(
     /// <summary>Lo que va sin ningún registro leído: no anota personas, ni enlace, ni permisos que volver a mirar.</summary>
     private static AssistantScreenContextResolution Unread(string payload) => new(payload, [], [], [], null, null);
 
+    /// <summary>La pantalla y cada guía que ya viajó con ella deben seguir visibles para poder reutilizar esa precarga.</summary>
+    internal async Task<bool> CanReuseAsync(string key, IReadOnlySet<string> previous, IReadOnlySet<string> live, CancellationToken ct)
+    {
+        if (actors.Actor is not { } actor || screens.FindByKey(actor.Access, key) is not { } entry) return false;
+        return !entry.Screen.HelpTopics.Any(topic => previous.Contains(topic) && !live.Contains(topic))
+            && await screenPolicy.CanOpenScreenAsync(entry.Screen, ct);
+    }
+
     internal async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen? screen, Access access, CapabilityChannel channel,
-        CultureInfo culture, CancellationToken ct)
+        CultureInfo culture, CancellationToken ct, ISet<string>? visible = null, IReadOnlySet<string>? limit = null)
     {
         if (screen is { HelpTopics.Count: 0 }) return [];
         var candidates = help.Catalog
             .Where(article => article.Accesses.Contains(access)
+                && (limit is null || limit.Contains(article.TopicKey))
                 && (screen is null || screen.HelpTopics.Contains(article.TopicKey, StringComparer.Ordinal)))
             .ToArray();
         if (candidates.Length == 0) return [];
@@ -162,6 +171,7 @@ internal sealed class AssistantScreenContextResolver(
         foreach (var article in candidates)
         {
             if (!article.IsVisibleTo(access, granted, modules, channel)) continue;
+            visible?.Add(article.TopicKey);
             if (article.Titles.TryGetValue(lang, out var title) || article.Titles.TryGetValue("es", out title))
             {
                 if (!string.IsNullOrWhiteSpace(title) && !titles.Contains(title, StringComparer.Ordinal))

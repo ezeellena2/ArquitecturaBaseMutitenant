@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Help;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -20,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities
 /// tiene y de los módulos prendidos, en su idioma, cada uno vuelto a autorizar antes de devolverlo.
 /// </summary>
 internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpArticleReader help, IProfileService profiles,
-    AssistantHelpAvailabilityPolicy availability, ICultureCatalog cultures, ICapabilityCaller caller) : IReadCapabilitySource
+    AssistantHelpAvailabilityPolicy availability, ICultureCatalog cultures, ICapabilityCaller caller) : IAssistantTurnReadSource
 {
     internal const string Help = "help_article";
 
@@ -36,7 +37,11 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         },
     ];
 
-    public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
+    public Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken) =>
+        ExecuteInTurnAsync(capability, arguments, null, cancellationToken);
+
+    public async Task<Result<CapabilityData>> ExecuteInTurnAsync(ReadCapability capability, CapabilityArguments arguments,
+        AssistantToolOffer? offer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(capability);
         ArgumentNullException.ThrowIfNull(arguments);
@@ -49,6 +54,7 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         foreach (var key in help.Catalog.SelectMany(article => article.RequiredModules).Distinct(StringComparer.Ordinal))
             if (await availability.IsAvailableAsync(key, cancellationToken)) modules.Add(key);
         var routes = help.Catalog.Where(article => article.IsVisibleTo(me.Access, granted, modules, caller.Channel))
+            .Where(article => offer is null || offer.Topics.Contains(article.TopicKey))
             .Select(article => article.RouteKey).Distinct(StringComparer.Ordinal).ToArray();
         var language = (await new CultureProfiles(cultures).LoadAsync(me.Culture, cancellationToken)).Entry.LanguageCode;
         var articles = await help.SearchAsync(new HelpArticleRequest(arguments.Text("topicKey"), arguments.Text("search")),
@@ -57,6 +63,7 @@ internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpA
         var requirements = new List<AssistantReadRequirement>();
         foreach (var article in articles)
         {
+            if (offer?.Topics.Contains(article.TopicKey) == false) continue;
             var metadata = help.Catalog.SingleOrDefault(row => row.TopicKey == article.TopicKey && row.RouteKey == article.RouteKey);
             if (metadata is null || !metadata.IsVisibleTo(me.Access, granted, modules, caller.Channel)
                 || !await IsStillAllowedAsync(me.Access, metadata, cancellationToken)) continue;

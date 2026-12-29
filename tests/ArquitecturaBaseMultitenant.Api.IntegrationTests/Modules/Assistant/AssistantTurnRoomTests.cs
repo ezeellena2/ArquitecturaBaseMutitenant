@@ -519,7 +519,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     }
 
     /// <summary>El pedido tal como lo arma el adaptador de verdad, sin que salga a ningún lado.</summary>
-    private static async Task<JsonDocument> SendAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools)
+    internal static async Task<JsonDocument> SendAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools)
     {
         var transport = new CapturedRequest();
         using var client = AnthropicChatClientBuilder.Build("isolated-room-key", "claude-sonnet-5-5", AssistantEffort.Medium, 2048,
@@ -709,7 +709,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         }
 
         // Todas las acciones programadas, con cada modelo del catálogo: hoy no se ofrece ninguna y, a medida que se califiquen, van a pesar.
-        private static AssistantActionQualifications QualifyEveryAction(IServiceProvider provider)
+        internal static AssistantActionQualifications QualifyEveryAction(IServiceProvider provider)
         {
             using var scope = provider.CreateScope();
             var actions = scope.ServiceProvider.GetServices<IAssistantActionSource>().SelectMany(source => source.Definitions).ToArray();

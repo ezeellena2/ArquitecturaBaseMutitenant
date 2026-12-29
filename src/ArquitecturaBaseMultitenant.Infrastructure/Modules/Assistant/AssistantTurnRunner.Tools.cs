@@ -47,7 +47,7 @@ internal sealed partial class AssistantTurnRunner
             var running = await service.RecordToolAsync(turn.TurnId, lease, function.Name, AssistantToolState.Running, ct);
             if (running.IsFailure) { outcome.Fail(running.Error.Code); return null; }
             var arguments = JsonSerializer.SerializeToElement(function.Arguments ?? new Dictionary<string, object?>());
-            var result = await service.ExecuteToolAsync(turn.TurnId, lease, function.Name, arguments, turn.DocumentAuthoringExample, Admit, ct);
+            var result = await service.ExecuteToolAsync(turn, function.Name, arguments, Admit, ct);
             if (result.IsFailure)
             {
                 outcome.Fail(result.Error.Code);
@@ -80,6 +80,18 @@ internal sealed partial class AssistantTurnRunner
         }
 
         return answer;
+    }
+
+    /// <summary>Reemplaza únicamente las precargas propias, incluso cuando la herramienta ya estaba ofrecida.</summary>
+    private static void ReplacePreloads(AssistantTurnExecution previous, AssistantTurnExecution current, List<ChatMessage> messages)
+    {
+        foreach (var (name, pair) in previous.ToolContext)
+        {
+            var index = messages.IndexOf(pair[0]);
+            if (index < 0) continue;
+            messages.RemoveRange(index, pair.Length);
+            if (current.ToolContext.TryGetValue(name, out var live)) messages.InsertRange(index, live);
+        }
     }
 
     /// <summary>Una búsqueda admitida solo amplía el siguiente paso y dentro de lo autorizado al iniciar el turno.</summary>

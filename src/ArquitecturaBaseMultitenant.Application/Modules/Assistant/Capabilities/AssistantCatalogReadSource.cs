@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Resources;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
@@ -13,7 +15,8 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities;
 
 /// <summary>Consulta acotada del catálogo personal. Resuelve el servicio al ejecutar, una vez reunidas las fuentes.</summary>
-internal sealed class AssistantCatalogReadSource(Func<IAssistantCapabilityCatalogService> service) : IReadCapabilitySource
+internal sealed class AssistantCatalogReadSource(Func<IAssistantCapabilityCatalogService> service, IExecutionActorContext actors)
+    : IAssistantTurnReadSource
 {
     internal const string Catalog = "assistant_catalog";
     public ResourceManager Texts => AssistantTexts.ResourceManager;
@@ -34,16 +37,23 @@ internal sealed class AssistantCatalogReadSource(Func<IAssistantCapabilityCatalo
         },
     ];
 
-    public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
+    public Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken) =>
+        ExecuteInTurnAsync(capability, arguments, null, cancellationToken);
+
+    public async Task<Result<CapabilityData>> ExecuteInTurnAsync(ReadCapability capability, CapabilityArguments arguments,
+        AssistantToolOffer? offer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(capability);
         ArgumentNullException.ThrowIfNull(arguments);
         if (capability.Key != Catalog) throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not the catalog capability.");
+        // El catálogo localiza ejemplos y títulos con la cultura de interfaz. El worker no hereda el idioma de la petición.
+        if (actors.Actor is { } actor) CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(actor.Culture);
         var result = await service().ListAsync(false, cancellationToken);
         if (result.IsFailure) return result.Error;
         var terms = IdentifierNormalizer.ToAsciiIdentifier(arguments.Text("search") ?? string.Empty, ' ')
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var rows = result.Value.Areas.SelectMany(area => area.Items.Select(item => new { area.Area, Item = item }))
+            .Where(row => offer is null || offer.Includes(row.Item))
             .Where(row => Matches($"{row.Area} {row.Item.Example} {row.Item.Description}")).ToArray();
         if (rows.Length == 0 && terms.Length > 0)
         {

@@ -21,10 +21,12 @@ internal static class AssistantToolSelectionPolicy
 
     internal static IReadOnlyList<AITool> Select(IReadOnlyList<AITool> offered, AssistantToolCatalog catalog,
         Access access, CultureInfo culture, AssistantMessageResponse question, AssistantMessageResponse? previous, bool continuing,
-        IReadOnlyList<AssistantReportToolDataset>? datasets = null)
+        IReadOnlyList<AssistantReportToolDataset>? datasets = null, AssistantMessageResponse? reply = null,
+        IReadOnlySet<string>? actions = null)
     {
         var tokens = IdentifierNormalizer.ToAsciiIdentifier(question.Text, ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var words = Stems(tokens);
+        var asksForReport = words.Overlaps(Reports);
         var screen = question.Context?.Screen;
         var keys = offered.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
         var reads = catalog.All.Where(tool => keys.Contains(tool.Key)
@@ -41,13 +43,21 @@ internal static class AssistantToolSelectionPolicy
         // Una lista con total ya resuelve el conteo. Sin lectura de la pantalla, solo cuentan sus datasets autorizados.
         var count = Counts.Overlaps(tokens) && screen is not null && datasets?.Any(row => row.Screen == screen) == true
             && !reads.Any(tool => tool.Capability.Screen?.ForAccess(access) == screen);
-        if (count || words.Overlaps(Reports) || previous?.Report is not null) selected.Add(AssistantReportBuilder.ToolKey);
-        if (Changes.Overlaps(tokens) || previous?.Proposal is not null) selected.UnionWith(AssistantActionTools.Keys);
+        if (count || asksForReport || ContinuesReport(reply, datasets))
+            selected.Add(AssistantReportBuilder.ToolKey);
+        if (Changes.Overlaps(tokens) || ContinuesProposal(reply, actions))
+            selected.UnionWith(AssistantActionTools.Keys);
         if (continuing || question.Attachments.Count > 0 || words.Overlaps(Authoring))
             selected.Add(AssistantHomeAuthoringTool.Name);
         // Un turno de autoría dedicado conserva su contrato de herramientas sellado.
         return offered.Where(tool => selected.Contains(tool.Name) || AssistantAuthoringTools.Handles(tool.Name)).ToArray();
     }
+
+    private static bool ContinuesReport(AssistantMessageResponse? reply, IReadOnlyList<AssistantReportToolDataset>? datasets) =>
+        reply?.Report is { } report && datasets?.Any(row => row.Dataset == $"{report.Dataset}@{report.Version}") == true;
+
+    private static bool ContinuesProposal(AssistantMessageResponse? reply, IReadOnlySet<string>? actions) =>
+        reply?.Proposal is { Action: { } key, Version: { } version } && actions?.Contains($"{key}@{version}") == true;
 
     private static string[] Rank(AssistantCapabilityTool[] reads, HashSet<string> terms, string? screen, Access access, CultureInfo culture)
     {

@@ -56,7 +56,7 @@ internal sealed class AssistantTurnTestProvider
     internal DbCommandInterceptor? DatabaseObserver { get; set; }
 
     /// <summary>Los momentos de una respuesta con texto en los que una prueba puede cambiar algo; el proveedor la espera.</summary>
-    internal enum Moment { BeforeText, BetweenTexts, Title }
+    internal enum Moment { BeforeText, BetweenTexts, Title, BeforeTools, BeforeNextTools }
     internal Func<Moment, Task>? Reached { get; set; }
     private Task ReachAsync(Moment moment) => Reached?.Invoke(moment) ?? Task.CompletedTask;
 
@@ -140,6 +140,7 @@ internal sealed class AssistantTurnTestProvider
                     .Where(result => !result.CallId.EndsWith("-preload", StringComparison.Ordinal)).ToArray();
                 if (results.Length < probe.ToolCycles * probe.ToolCallsPerRound)
                 {
+                    await probe.ReachAsync(results.Length == 0 ? Moment.BeforeTools : Moment.BeforeNextTools);
                     var calls = Enumerable.Range(0, probe.ToolCallsPerRound).Select(index =>
                     {
                         var number = results.Length + index + 1;

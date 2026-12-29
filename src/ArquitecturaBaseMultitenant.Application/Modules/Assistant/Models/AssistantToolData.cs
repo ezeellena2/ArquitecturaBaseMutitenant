@@ -59,6 +59,10 @@ public sealed record AssistantActionToolData : AssistantToolData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<AssistantActionToolRow>? Actions { get; init; }
 
+    /// <summary>También cuando la lista se resume por áreas, se conservan las claves para acotar las continuaciones.</summary>
+    [JsonIgnore]
+    internal IReadOnlySet<string>? Offered { get; init; }
+
     /// <summary>Las áreas, en lugar de las acciones, cuando son más de las que entran en la lista precargada.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Areas { get; init; }

@@ -116,28 +116,43 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
         IReadOnlyList<AssistantMessageResponse> context, int asked, CancellationToken ct)
     {
         var handoffAuthoringOnly = turn.StartCallSequence > 1;
-        var (preload, datasets) = await PreloadTurnCapabilitiesAsync(turn, handoffAuthoringOnly, ct);
-        var offered = await tools.BuildAsync(preload.ContainsKey(AssistantActionTools.ListKey),
-            preload.ContainsKey(AssistantReportBuilder.ToolKey), ct, turn.OfferedAuthoring,
-            turn.OfferedHomeHandoff, turn.CanContinueAuthoring, handoffAuthoringOnly);
-        var selected = handoffAuthoringOnly || asked < 0 ? offered : tools.Select(offered, context[asked],
-            context.Take(asked).LastOrDefault(row => row.Role == AssistantMessageRole.User), turn.CanContinueAuthoring, datasets);
+        var (prepared, datasets) = await BuildOfferAsync(turn, ct);
+        var previous = asked - 1;
+        while (previous >= 0 && context[previous].Role != AssistantMessageRole.User) previous--;
+        var reply = previous >= 0 && previous + 1 < asked && context[previous + 1] is
+        { Role: AssistantMessageRole.Assistant, Status: AssistantMessageStatus.Complete } message ? message : null;
+        var selected = handoffAuthoringOnly || asked < 0 ? prepared.Tools : tools.Select(prepared.Tools, context[asked],
+            previous < 0 ? null : context[previous], reply, turn.CanContinueAuthoring, datasets, prepared.Offer!.Actions);
         foreach (var tool in selected)
-            if (preload.TryGetValue(tool.Name, out var extra)) messages.AddRange(extra);
-        return turn with
+            if (prepared.ToolContext.TryGetValue(tool.Name, out var extra)) messages.AddRange(extra);
+        return prepared with
         {
             Tools = selected,
-            DeferredTools = offered.Except(selected).ToArray(),
-            ToolContext = preload,
+            DeferredTools = prepared.Tools.Except(selected).ToArray(),
             Messages = messages,
             ContextMessages = null,
             PendingScreenContext = PendingScreenContextOf(handoffAuthoringOnly, context, asked),
         };
     }
 
-    private async Task<(Dictionary<string, ChatMessage[]> Context, AssistantReportToolData? Datasets)> PreloadTurnCapabilitiesAsync(
-        AssistantTurnExecution claimed, bool handoffAuthoringOnly, CancellationToken ct)
+    public Task<Result<AssistantTurnExecution>> RefreshToolsAsync(AssistantTurnExecution turn, CancellationToken ct) =>
+        OperationLog.RunQuietAsync<AssistantTurnExecution>(logger, clock, "AssistantTurnRefreshTools", async () =>
+        {
+            if (turn.Offer is null) return turn;
+            var (current, _) = await BuildOfferAsync(turn, ct);
+            var active = turn.Tools.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
+            var pending = turn.DeferredTools.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
+            return current with
+            {
+                Tools = current.Tools.Where(tool => active.Contains(tool.Name)).ToArray(),
+                DeferredTools = current.Tools.Where(tool => pending.Contains(tool.Name)).ToArray(),
+            };
+        });
+
+    private async Task<(AssistantTurnExecution Turn, AssistantReportToolData? Datasets)> BuildOfferAsync(
+        AssistantTurnExecution claimed, CancellationToken ct)
     {
+        var handoffAuthoringOnly = claimed.StartCallSequence > 1;
         var preload = new Dictionary<string, ChatMessage[]>(StringComparer.Ordinal);
         // 0068 §7: la lista precargada de lo sellado que se sigue ofreciendo, al final del pedido y como resultado de una
         // herramienta: es un dato, nunca una instrucción. Sin nada que ofrecer, el turno va sin las herramientas de acciones.
@@ -151,13 +166,27 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
         }
         // ADR 0074, pilar 2: los datasets que quien pregunta puede usar, también como dato y al final; sin ninguno, va sin report.
         var datasets = handoffAuthoringOnly ? null
-            : await readOnly.RunAsync<AssistantTurnToolBuilder, AssistantReportToolData?>((inner, c) => inner.PreloadReportsAsync(c), ct);
+            : await readOnly.RunAsync<AssistantTurnToolBuilder, AssistantReportToolData?>((inner, c) => inner.PreloadReportsAsync(c, claimed.Offer), ct);
         if (datasets is not null)
         {
             preload[AssistantReportBuilder.ToolKey] = Pair(AssistantReportBuilder.PreloadCallId, AssistantReportBuilder.PreloadKey,
                 AssistantProviderJson.Serialize(datasets));
         }
-        return (preload, datasets);
+        var topics = new HashSet<string>(StringComparer.Ordinal);
+        var declarations = await readOnly.RunAsync<AssistantTurnToolBuilder, IReadOnlyList<AITool>>((inner, c) =>
+            inner.BuildAsync(preloaded is not null, datasets is not null, c, claimed.OfferedAuthoring,
+                claimed.OfferedHomeHandoff, claimed.CanContinueAuthoring, handoffAuthoringOnly, topics, claimed.Offer), ct);
+        var offer = new AssistantToolOffer(declarations.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal), topics,
+            (datasets?.Datasets ?? []).Select(row => row.Dataset).ToHashSet(StringComparer.Ordinal),
+            preloaded?.Action?.Offered ?? System.Collections.ObjectModel.ReadOnlySet<string>.Empty);
+        if (claimed.Offer is { Screen: { } key } previous && claimed.ToolContext.TryGetValue(key, out var screen)
+            && await readOnly.RunAsync<AssistantScreenContextResolver, bool>(
+                (resolver, c) => resolver.CanReuseAsync(key, previous.Topics, topics, c), ct))
+        {
+            preload[key] = screen;
+            offer = offer with { Screen = key };
+        }
+        return (claimed with { Tools = declarations, ToolContext = preload, Offer = offer, OfferedActions = [.. offer.Actions] }, datasets);
 
         static ChatMessage[] Pair(string id, string key, string data) =>
         [
@@ -206,12 +235,17 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
     public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid id, Guid lease, string key, JsonElement arguments, CancellationToken ct) =>
         ExecuteToolCoreAsync(id, lease, key, arguments, null, execution => execution, ct);
 
+    public Task<Result<AssistantToolExecution>> ExecuteToolAsync(AssistantTurnExecution turn, string key, JsonElement arguments,
+        Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct) =>
+        ExecuteToolCoreAsync(turn.TurnId, turn.LeaseId, key, arguments, turn.DocumentAuthoringExample, admit, ct, turn.Offer);
+
     public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid id, Guid lease, string key, JsonElement arguments,
         StructuredAuthoringExampleOffer? example, Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct) =>
         ExecuteToolCoreAsync(id, lease, key, arguments, example, admit, ct);
 
     private Task<Result<AssistantToolExecution>> ExecuteToolCoreAsync(Guid id, Guid lease, string key, JsonElement arguments,
-        StructuredAuthoringExampleOffer? example, Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct) =>
+        StructuredAuthoringExampleOffer? example, Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct,
+        AssistantToolOffer? offer = null) =>
         OperationLog.RunAsync<AssistantToolExecution>(logger, clock, "AssistantTurnTool", async () =>
         {
             var allowed = await builder.CheckAsync(id, lease, ct);
@@ -225,7 +259,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             var result = AssistantAuthoringTools.Handles(key)
                 ? await tools.ExecuteAuthoringAsync(key, arguments, await builder.AuthoringAsync(id, ct), ct, example)
                 : await readOnly.RunAsync<AssistantTurnToolBuilder, Result<AssistantToolExecution>>(
-                    (inner, c) => inner.ExecuteAsync(key, arguments, actions, reported, c), ct);
+                    (inner, c) => inner.ExecuteAsync(key, arguments, actions, reported, c, offer), ct);
             if (result.IsFailure) return result;
             var execution = admit(result.Value);
             allowed = await builder.CheckAsync(id, lease, ct);

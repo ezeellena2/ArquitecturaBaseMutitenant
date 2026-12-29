@@ -11,6 +11,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.S
 public interface IAssistantTurnService
 {
     Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct);
+    /// <summary>Revalida declaraciones y listas antes de volver a enviarlas al modelo.</summary>
+    Task<Result<AssistantTurnExecution>> RefreshToolsAsync(AssistantTurnExecution turn, CancellationToken ct) =>
+        Task.FromResult(Result.Success(turn));
     /// <summary>La pantalla desde la que se pregunta, releída; <paramref name="fits"/> dice si esos mensajes entran en el pedido.</summary>
     Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(Guid turnId, Guid leaseId,
         AssistantMessageContextResponse screenContext, Func<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>, bool> fits, CancellationToken ct) =>
@@ -25,6 +28,9 @@ public interface IAssistantTurnService
     Task<Result> RecoverAsync(Guid turnId, Guid leaseId, CancellationToken ct);
     Task<Result> RecordToolAsync(Guid turnId, Guid leaseId, string key, AssistantToolState state, CancellationToken ct);
     Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments, CancellationToken ct);
+    Task<Result<AssistantToolExecution>> ExecuteToolAsync(AssistantTurnExecution turn, string key, JsonElement arguments,
+        Func<AssistantToolExecution, AssistantToolExecution> admit, CancellationToken ct) =>
+        ExecuteToolAsync(turn.TurnId, turn.LeaseId, key, arguments, turn.DocumentAuthoringExample, admit, ct);
     /// <summary>
     /// Corre una herramienta y anota lo que dejó: las personas, el enlace, los permisos que hay que volver a mirar y la propuesta o el
     /// reporte. Antes pasa por <paramref name="admit"/>, que devuelve lo que de verdad le llega a la IA: lo que no llegó, no se anota.

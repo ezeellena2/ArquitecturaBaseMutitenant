@@ -308,7 +308,7 @@ public sealed class AssistantTurnDiscoveryTests
         var conversation = await session.ConversationAsync();
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
             session.Path + $"/conversations/{conversation.Id:D}/messages",
-            AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            AssistantTurnTestSession.Body(conversation, "¿Con qué métodos puedo entrar a mi cuenta?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(send, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         var terminal = await stream.TerminalAsync(Ct);
