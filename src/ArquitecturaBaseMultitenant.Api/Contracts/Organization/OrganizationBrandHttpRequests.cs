@@ -1,3 +1,6 @@
+using ArquitecturaBaseMultitenant.Api.Json;
+using ArquitecturaBaseMultitenant.Application.Models.Branding;
+
 namespace ArquitecturaBaseMultitenant.Api.Contracts.Organization;
 
 /// <summary>Entrada HTTP para actualizar los colores y la letra de la marca de la organización.</summary>
@@ -9,11 +12,21 @@ public sealed record UpdateOrganizationBrandHttpRequest(
     public override string ToString() => nameof(UpdateOrganizationBrandHttpRequest);
 }
 
-/// <summary>Los colores que elige la organización, cada uno en <c>#RRGGBB</c>. <c>null</c> es «Automático»: lo calcula la regla.</summary>
+/// <summary>Los códigos deben llegar completos en <c>#RRGGBB</c> para que solo <c>null</c> signifique «Automático».
+/// Una cadena vacía o con espacios no equivale a quitar el color.</summary>
 public sealed record BrandColorsHttpInput(
-    string? Primary,
-    string? Menu,
-    string? MenuAccent,
-    string? TopBar,
-    string? Header,
-    string? AlternateRow);
+    [property: RawText] string? Primary,
+    [property: RawText] string? Menu,
+    [property: RawText] string? MenuAccent,
+    [property: RawText] string? TopBar,
+    [property: RawText] string? Header,
+    [property: RawText] string? AlternateRow);
+
+/// <summary>Traslada las opciones originales, incluido el modo automático, sin validarlas en el contrato.</summary>
+public static class OrganizationBrandHttpMappings
+{
+    public static UpdateOrganizationBrandRequest ToModel(this UpdateOrganizationBrandHttpRequest request) =>
+        new(request.Colors is { } c
+            ? new OrganizationBrandColorsResponse(c.Primary, c.Menu, c.MenuAccent, c.TopBar, c.Header, c.AlternateRow)
+            : null, request.Font, request.Version);
+}

@@ -103,6 +103,24 @@ En [Conectar por MCP](../manual/organizacion/conectar-un-cliente-mcp.mdx), quien
 - Un error trae `code`, `detail` y `traceId`. Si el problema está en un argumento, suma `errors` con el motivo de cada uno, por ejemplo en `parentFolder`. En una lista dice la posición.
 - Cada herramienta publicada tiene una llamada y una respuesta abreviadas en su ficha. La consulta de módulos se describe en [Módulos](modulos-operacion.md#org_modules_v1). Las lecturas devuelven los datos dentro de `value`.
 
+### `org_brand_v1`
+
+Consulta la marca guardada con `settings.read`. El identificador de la organización sirve de destino y la versión permite detectar cambios de otra sesión. Los colores en automático se representan con `null`. La respuesta incluye la autoría del último cambio y hasta diez versiones para consultar.
+
+Llamada `{"name":"org_brand_v1","arguments":{}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","version":0,"colors":{"primary":null,"menu":null,"menuAccent":null,"topBar":null,"header":null,"alternateRow":null},"font":"inter","adjustments":[],"savedAtUtc":null,"savedBy":null,"revisions":[]}}`.
+
+### `org_brand_preview_v1`
+
+Con `settings.manage`, compara la marca vigente con una propuesta, sin guardar. Admite los mismos colores y la misma letra que [la edición](#brand_edit_v1). Devuelve las correcciones de contraste en `adjustments` y un enlace al editor de la organización.
+
+Llamada `{"name":"org_brand_preview_v1","arguments":{"font":"poppins"}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","version":0,"before":{"version":0,"colors":{"primary":null,"menu":null,"menuAccent":null,"topBar":null,"header":null,"alternateRow":null},"font":"inter"},"colors":{"primary":null,"menu":null,"menuAccent":null,"topBar":null,"header":null,"alternateRow":null},"font":"poppins","adjustments":[],"link":"/org/marca"}}`.
+
+### `brand_edit_v1`
+
+Con `settings.manage`, guarda para toda la organización. Usá como `target` y `version` el `id` y la `version` de [la consulta](#org_brand_v1). Indicá al menos una elección. Cada color (`primary`, `menu`, `menuAccent`, `topBar`, `header`, `alternateRow`) recibe `#RRGGBB` o `auto`. Para `font` elegí `inter`, `public-sans`, `ibm-plex-sans`, `source-sans-3`, `hanken-grotesk`, `nunito-sans` o `poppins`. Se conservan los campos omitidos. Si cambió la versión, consultá de nuevo antes de guardar.
+
+Llamada `{"name":"brand_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"font":"poppins"}}`. Respuesta `{"version":1,"adjustments":[]}`.
+
 ### `org_users_v1`
 
 Lista personas de la organización, con `users.read`. `page` y `pageSize` son obligatorios. `status` es opcional.

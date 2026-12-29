@@ -174,4 +174,21 @@
   <data name="SecurityEvent.ModuleOfferChanged" xml:space="preserve"><value>Cambió la oferta de un módulo</value></data>
   <data name="SecurityEvent.ModuleRequestApproved" xml:space="preserve"><value>Aprobó un pedido de módulo</value></data>
   <data name="SecurityEvent.ModuleRequestRejected" xml:space="preserve"><value>Rechazó un pedido de módulo</value></data>
+  <data name="AuditSummary.OrganizationBrand.Created" xml:space="preserve"><value>Configuró la marca de la organización</value></data>
+  <data name="AuditSummary.OrganizationBrand.Updated" xml:space="preserve"><value>Cambió la marca de la organización</value></data>
+  <data name="Entity.OrganizationBrand" xml:space="preserve"><value>la marca de la organización</value></data>
+  <data name="Field.Primary" xml:space="preserve"><value>Color principal</value></data>
+  <data name="Field.Menu" xml:space="preserve"><value>Menú</value></data>
+  <data name="Field.MenuAccent" xml:space="preserve"><value>Acento del menú</value></data>
+  <data name="Field.TopBar" xml:space="preserve"><value>Barra de arriba</value></data>
+  <data name="Field.Header" xml:space="preserve"><value>Encabezados</value></data>
+  <data name="Field.AlternateRow" xml:space="preserve"><value>Filas alternadas</value></data>
+  <data name="Field.Font" xml:space="preserve"><value>Letra</value></data>
+  <data name="Value.OrganizationBrand.Font.inter" xml:space="preserve"><value>Inter</value></data>
+  <data name="Value.OrganizationBrand.Font.public-sans" xml:space="preserve"><value>Public Sans</value></data>
+  <data name="Value.OrganizationBrand.Font.ibm-plex-sans" xml:space="preserve"><value>IBM Plex Sans</value></data>
+  <data name="Value.OrganizationBrand.Font.source-sans-3" xml:space="preserve"><value>Source Sans 3</value></data>
+  <data name="Value.OrganizationBrand.Font.hanken-grotesk" xml:space="preserve"><value>Hanken Grotesk</value></data>
+  <data name="Value.OrganizationBrand.Font.nunito-sans" xml:space="preserve"><value>Nunito Sans</value></data>
+  <data name="Value.OrganizationBrand.Font.poppins" xml:space="preserve"><value>Poppins</value></data>
 </root>

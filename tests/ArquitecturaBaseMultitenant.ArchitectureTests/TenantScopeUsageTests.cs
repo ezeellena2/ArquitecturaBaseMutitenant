@@ -19,6 +19,8 @@ public sealed partial class TenantScopeUsageTests
     private const string TenantContext = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.TenantContext";
     private const string TenantJobRunner = "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner";
     private const string QueuedMessageRunner = "ArquitecturaBaseMultitenant.Infrastructure.Queues.QueuedMessageRunner";
+    private const string OrganizationBrandLoader =
+        "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.OrganizationBrandLoader";
     private const string TenantSettingsLoader =
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.TenantSettingsLoader";
     private const string AccountService = "ArquitecturaBaseMultitenant.Application.Services.Auth.AccountService";
@@ -45,7 +47,7 @@ public sealed partial class TenantScopeUsageTests
     {
         var declared = new HashSet<string>(StringComparer.Ordinal)
         {
-            TenantJobRunner, TenantSettingsLoader, AccountService, ConnectService, ExternalLoginService,
+            TenantJobRunner, OrganizationBrandLoader, TenantSettingsLoader, AccountService, ConnectService, ExternalLoginService,
             AccountDeletionProcessingService, BusinessSignupService, InvitationService, LoginCodeService, PlatformActionGuard,
         };
         ContributeTenantScopeCallers(declared);

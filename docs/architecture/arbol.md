@@ -268,6 +268,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Services/  servicios internal sealed partial; helpers sin IUnitOfWork
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
+│   │   │   ├── Branding/
 │   │   │   ├── Capabilities/  el invocador único y la política de los reportes (0074)
 │   │   │   ├── Companies/
 │   │   │   ├── ConversationTopics/  temas de conversación y sus acciones
@@ -292,6 +293,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   └── Validation/  un *RequestValidator (internal sealed) por request que lo necesite
 │   │       ├── Auditing/
 │   │       ├── Auth/
+│   │       ├── Branding/
 │   │       ├── Capabilities/
 │   │       ├── Companies/
 │   │       ├── Identity/
@@ -651,6 +653,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Application/Services/Legal/` | Servicios de aplicación y sus helpers de documentos legales. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Services/Legal/AccountDeletionCancelIssuer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Services/Legal/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Services/Messaging/` | Servicios de aplicación y sus helpers de Messaging. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Services/Messaging/MessagingRegistration.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Services/Messaging/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Services/Notifications/` | Servicios de aplicación y sus helpers de la campana. | [docs/features/identidad.md](../features/identidad.md) | `src/ArquitecturaBaseMultitenant.Application/Services/Notifications/NotificationsRegistration.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Services/Notifications/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Application/Services/Branding/` | Servicios de aplicación y sus helpers de Marca. | [docs/features/marca.md](../features/marca.md) | `src/ArquitecturaBaseMultitenant.Application/Services/Branding/OrganizationBrandService.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Services/Branding/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationSettings/` | Servicios de aplicación y sus helpers de Organization Settings. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationSettings/LoginMethodDomainLinker.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Services/OrganizationSettings/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/` | Servicios de aplicación y sus helpers de Organization Users. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/CompanyInvitationPolicy.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Services/Personal/` | Servicios de aplicación y sus helpers de acceso personal. | [docs/features/personal.md](../features/personal.md) | `src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleService.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Services/Personal/AGENTS.md) |
@@ -666,6 +669,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Application/Validation/Identity/` | Validadores de entrada de identidad. | [docs/features/identidad.md](../features/identidad.md) | `src/ArquitecturaBaseMultitenant.Application/Validation/Identity/AddLoginEmailRequestValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Validation/Identity/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Validation/Invitations/` | Validadores de entrada de invitaciones. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Application/Validation/Invitations/AcceptInvitationRequestValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Validation/Invitations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Validation/Legal/` | Validadores de entrada de documentos legales. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Application/Validation/Legal/AcceptLegalRequestValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Validation/Legal/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Application/Validation/Branding/` | Validadores de entrada de Marca. | [docs/features/marca.md](../features/marca.md) | `src/ArquitecturaBaseMultitenant.Application/Validation/Branding/UpdateOrganizationBrandRequestValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Validation/Branding/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationSettings/` | Validadores de entrada de Organization Settings. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationSettings/RegisterOrganizationDomainRequestValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationSettings/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationUsers/` | Validadores de entrada de Organization Users. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationUsers/OrganizationUserValidators.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Validation/OrganizationUsers/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Validation/Platform/` | Validadores de entrada de Plataforma. | [docs/features/plataforma.md](../features/plataforma.md) | `src/ArquitecturaBaseMultitenant.Application/Validation/Platform/ListPlatformAuditRequestValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Validation/Platform/AGENTS.md) |

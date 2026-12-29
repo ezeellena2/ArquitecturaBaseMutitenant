@@ -36,7 +36,7 @@ export const manualForFeature = {
   modulos: 'plataforma/modulos',
   'auditoria-tecnica': 'pruebas/auditoria-tecnica',
   identidad: 'identidad/index', personal: 'identidad/persona-o-empresa',
-  inicio: 'identidad/inicio', notificaciones: 'identidad/avisos', organizaciones: 'organizacion/usuarios', roles: 'organizacion/roles',
+  inicio: 'identidad/inicio', notificaciones: 'identidad/avisos', organizaciones: 'organizacion/usuarios', marca: 'organizacion/marca', roles: 'organizacion/roles',
   'sitio-publico': 'organizacion/pagina-publica', plataforma: 'plataforma/index',
   formularios: 'formularios/index', whatsapp: 'whatsapp/index', asistente: 'asistente/index',
   reportes: 'asistente/reportes', mcp: 'organizacion/integraciones',

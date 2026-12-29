@@ -299,4 +299,14 @@
   <data name="Read.my_notices@1.Prompt" xml:space="preserve"><value>Tu campana. Informá faltantes. No marca leído.</value></data>
   <data name="Read.my_notices@1.CatalogDescription" xml:space="preserve"><value>Consultá los avisos de tu acceso actual sin marcarlos como leídos. Si falta un área, el resumen lo indica.</value></data>
   <data name="Read.my_notices@1.Area" xml:space="preserve"><value>Avisos</value></data>
+  <data name="Screen.business.brand.Name" xml:space="preserve"><value>Marca</value></data>
+  <data name="Screen.business.brand.Ask.1" xml:space="preserve"><value>¿Qué colores tenemos?</value></data>
+  <data name="Screen.business.brand.Ask.2" xml:space="preserve"><value>¿Por qué mis enlaces no son del color que elegí?</value></data>
+  <data name="Screen.business.brand.Ask.3" xml:space="preserve"><value>¿Cómo vuelvo a la marca de antes?</value></data>
+  <data name="Read.org_brand@1.Description" xml:space="preserve"><value>Marca guardada, ajustes de contraste y autor.</value></data>
+  <data name="Read.org_brand@1.Subject" xml:space="preserve"><value>la marca</value></data>
+  <data name="Read.org_brand@1.Example" xml:space="preserve"><value>¿Quién cambió los colores?</value></data>
+  <data name="Read.org_brand_preview@1.Description" xml:space="preserve"><value>Simula colores (#RRGGBB o auto) y letra sin guardar.</value></data>
+  <data name="Read.org_brand_preview@1.Subject" xml:space="preserve"><value>la vista previa de la marca</value></data>
+  <data name="Read.org_brand_preview@1.Example" xml:space="preserve"><value>¿Cómo quedan los botones amarillos?</value></data>
 </root>

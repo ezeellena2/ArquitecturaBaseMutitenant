@@ -64,4 +64,22 @@
   <data name="Action.modules.withdraw@1.CatalogDescription" xml:space="preserve"><value>Abrí la pantalla para cancelar un pedido pendiente.</value></data>
   <data name="Action.modules.request@1.McpExclusion" xml:space="preserve"><value>Solo una persona puede pedir un módulo para la organización.</value></data>
   <data name="Action.modules.withdraw@1.McpExclusion" xml:space="preserve"><value>Cancelar un pedido exige confirmación en la pantalla.</value></data>
+  <data name="Action.brand.edit@1.Name" xml:space="preserve"><value>Cambiar la marca</value></data>
+  <data name="Action.brand.edit@1.Description" xml:space="preserve"><value>Destino «Marca». Cambia solo los colores (#RRGGBB o auto) y la letra que indiques.</value></data>
+  <data name="Action.brand.edit@1.Target" xml:space="preserve"><value>Marca</value></data>
+  <data name="Action.brand.edit@1.Example" xml:space="preserve"><value>Cambiá el color principal a azul.</value></data>
+  <data name="Action.brand.edit@1.Field.primary" xml:space="preserve"><value>Color principal</value></data>
+  <data name="Action.brand.edit@1.Field.menu" xml:space="preserve"><value>Menú</value></data>
+  <data name="Action.brand.edit@1.Field.menuAccent" xml:space="preserve"><value>Acento del menú</value></data>
+  <data name="Action.brand.edit@1.Field.topBar" xml:space="preserve"><value>Barra de arriba</value></data>
+  <data name="Action.brand.edit@1.Field.header" xml:space="preserve"><value>Encabezados</value></data>
+  <data name="Action.brand.edit@1.Field.alternateRow" xml:space="preserve"><value>Filas alternadas</value></data>
+  <data name="Action.brand.edit@1.Field.font" xml:space="preserve"><value>Letra</value></data>
+  <data name="Action.brand.edit@1.Field.font.inter" xml:space="preserve"><value>Inter</value></data>
+  <data name="Action.brand.edit@1.Field.font.public-sans" xml:space="preserve"><value>Public Sans</value></data>
+  <data name="Action.brand.edit@1.Field.font.ibm-plex-sans" xml:space="preserve"><value>IBM Plex Sans</value></data>
+  <data name="Action.brand.edit@1.Field.font.source-sans-3" xml:space="preserve"><value>Source Sans 3</value></data>
+  <data name="Action.brand.edit@1.Field.font.hanken-grotesk" xml:space="preserve"><value>Hanken Grotesk</value></data>
+  <data name="Action.brand.edit@1.Field.font.nunito-sans" xml:space="preserve"><value>Nunito Sans</value></data>
+  <data name="Action.brand.edit@1.Field.font.poppins" xml:space="preserve"><value>Poppins</value></data>
 </root>

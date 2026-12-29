@@ -229,6 +229,9 @@ internal static class PersistenceRegistration
 
     private static void AddFeaturePersistence(this IServiceCollection services)
     {
+        services.AddScoped<IOrganizationBrandRepository, OrganizationBrandRepository>();
+        services.AddScoped<IOrganizationBrandReader, OrganizationBrandReader>();
+        services.AddScoped<OrganizationBrandLoader>();
         services.AddScoped<ITenantFeatureRepository, TenantFeatureRepository>();
         services.AddScoped<ITenantFeatureReader, TenantFeatureReader>();
         services.AddScoped<IOrganizationModuleStateReader, OrganizationModuleStateReader>();

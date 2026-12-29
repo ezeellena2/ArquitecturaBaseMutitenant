@@ -7,6 +7,7 @@
 # preguntar: consultarlo hablando con el Asistente o desde otro programa (MCP).
 preguntar | cuenta | sí | ProfileReadSource, NoticeReadSource
 preguntar | organizacion | sí | OrganizationModuleReadSource
+preguntar | marca | sí | OrganizationBrandReadSource
 preguntar | usuarios | sí | OrganizationUserReadSource, RoleReadSource
 preguntar | empresas | sí | CompanyReadSource
 preguntar | pagina-publica | pendiente | Saber si la página está publicada y qué teléfono muestra: docs/backlog.md, Cuentas, organizaciones y Plataforma
@@ -20,6 +21,7 @@ preguntar | Integrations | no | Es el canal por el que otros preguntan: una cred
 # hacer: que la IA lo prepare y la persona lo confirme.
 hacer | cuenta | no | Cambiar cómo entrás, aceptar los términos o pedir la baja lo hace la propia persona, con su sesión y su código
 hacer | organizacion | sí | ModuleActionSource
+hacer | marca | sí | OrganizationBrandActionSource
 hacer | usuarios | sí | OrganizationUserActionSource, RoleActionSource
 hacer | empresas | pendiente | Pedir «creá la empresa Delta Sur» y revisar el formulario ya completo: KAN-334
 hacer | pagina-publica | pendiente | Pedir un cambio en la descripción de la página y confirmarlo en su pantalla: KAN-334
@@ -33,6 +35,7 @@ hacer | Integrations | no | Crear, renovar o dar de baja una credencial muestra 
 # reportes: contarlo, agruparlo y bajarlo en una planilla.
 reportes | cuenta | no | Es una sola persona con pocos métodos de ingreso: no hay nada para contar ni agrupar
 reportes | organizacion | no | Es una sola ficha de configuración: sus cambios en el tiempo ya salen en el reporte de auditoría
+reportes | marca | no | Hay una sola configuración vigente y el reporte de auditoría cubre su historial
 reportes | usuarios | sí | MemberDatasetSource
 reportes | empresas | no | La empresa sirve para agrupar otros datos y ya es una columna de los reportes de personas y de respuestas
 reportes | pagina-publica | no | Hay una sola página por organización y no se guardan visitas: no hay datos para contar
@@ -46,6 +49,7 @@ reportes | Integrations | no | Son pocas credenciales y se ven enteras en su pan
 # ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/<área>/index.json.
 ayuda | cuenta | sí | identity.signin, identity.more, identity.notices, personal.account, business.account, platform.account, personal.dataExport, business.dataExport
 ayuda | organizacion | sí | business.settings, business.home, business.connections, modules.organization
+ayuda | marca | sí | business.brand
 ayuda | usuarios | sí | business.users, business.roles
 ayuda | empresas | sí | business.companies, business.members
 ayuda | pagina-publica | sí | business.publicpage
@@ -59,6 +63,7 @@ ayuda | Integrations | sí | integrations.list, integrations.new, integrations.d
 # vista: evaluar por operación. La preparación de una acción no implica que ya tenga vista.
 vista | cuenta | no | El acceso, la baja y los códigos exigen la sesión personal en la aplicación.
 vista | organizacion | pendiente | E3, abrir la revisión de pedidos de módulos sin confirmar contratos por MCP: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | marca | pendiente | B5 y F5 con E3, comparar colores y letra antes de confirmar en la conversación. Hoy se revisa en el editor: docs/plans/marca/plan.md
 vista | usuarios | pendiente | F7, revisar invitaciones, roles y bajas en la vista común: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
 vista | empresas | pendiente | Revisar los datos de la empresa cuando se declare su alta en KAN-334.
 vista | pagina-publica | pendiente | Revisar qué cambia en la publicación antes de guardarla en KAN-334.
@@ -73,6 +78,7 @@ vista | Integrations | pendiente | F7, compartir la revisión con clientes MCP c
 icono | comun | sí | NotificationScreenSource
 icono | cuenta | sí | ProfileScreenSource
 icono | organizacion | sí | OrganizationSettingsScreenSource, ModuleScreenSource
+icono | marca | sí | OrganizationBrandScreenSource
 icono | usuarios | sí | OrganizationUserScreenSource, RoleScreenSource
 icono | empresas | sí | CompanyScreenSource
 icono | pagina-publica | sí | PublicSiteScreenSource
@@ -87,6 +93,7 @@ icono | Integrations | sí | IntegrationsScreenSource
 whatsapp | comun | sí | EmailLoginCodeChannel, EmailInvitationChannel, EmailAccountNoticeChannel, DisabledConversationAgent, DisabledStructuredFormSource
 whatsapp | cuenta | sí | LoginCodeDeliveryIssuer, AccountNoticeIssuer, AccountRecoveryNotifier
 whatsapp | organizacion | pendiente | Enterarse en el teléfono de que un módulo está por terminar: docs/plans/modulos-y-suscripciones/spec-parte-canales.md
+whatsapp | marca | pendiente | Confirmar la propuesta por teléfono con el recibo del Asistente en docs/plans/marca/plan.md, B5
 whatsapp | usuarios | sí | InvitationDeliveryIssuer
 whatsapp | empresas | pendiente | Preguntar «¿quiénes están en Delta Norte?» desde el teléfono: docs/plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-canales.md, E2
 whatsapp | pagina-publica | no | Es una web que cualquiera abre, y para editarla hay que ver cómo queda. Si se bloquea, avisa Plataforma
@@ -100,6 +107,7 @@ whatsapp | Integrations | no | Conecta programas y no personas: el vencimiento d
 # resolver: que aparezca en «Para resolver» o en la campana de quien puede hacer algo.
 resolver | cuenta | sí | PersonalLoginMethodNotificationSource
 resolver | organizacion | sí | OrganizationDomainPendingItems
+resolver | marca | no | Cambiar los colores o la letra termina en el pedido y no deja tareas pendientes
 resolver | usuarios | sí | OrganizationUserPendingItems
 resolver | empresas | no | Una empresa queda lista al crearla. La invitación vencida de un miembro ya la suma usuarios, con el nombre de la empresa
 resolver | pagina-publica | sí | PublicPagePendingItems
@@ -113,6 +121,7 @@ resolver | Integrations | sí | IntegrationCredentialExpiryNotificationSource
 # inicio: su tarjeta en el Inicio, o lo de la persona con cada organización.
 inicio | cuenta | no | La cuenta es de la persona y no de la organización: si le falta algo, se lo dice la campana
 inicio | organizacion | sí | OrganizationHomeAreasBuilder
+inicio | marca | no | La pantalla se abre desde la configuración y no agrega pendientes al inicio
 inicio | usuarios | sí | OrganizationHomeAreasBuilder
 inicio | empresas | sí | OrganizationHomeAreasBuilder, MemberHomeCompaniesBuilder
 inicio | pagina-publica | sí | OrganizationHomeAreasBuilder
@@ -127,6 +136,7 @@ inicio | Integrations | no | Una credencial se crea una vez y casi no se mira: l
 en-vivo | comun | sí | NotificationService
 en-vivo | cuenta | sí | LoginMethodLinker, AccountRecoverySignalIssuer, BusinessOrganizationCreator
 en-vivo | organizacion | sí | OrganizationDomainVerifier, OrganizationModuleWriter
+en-vivo | marca | no | La sesión obtiene la marca al actualizar el perfil y al recargar la página
 en-vivo | usuarios | no | Lo cambia poca gente y rara vez a la vez: el control de versión evita pisar al otro
 en-vivo | empresas | no | Cambia muy de vez en cuando y nadie espera mirando la lista: el control de versión avisa al guardar
 en-vivo | pagina-publica | no | La edita una persona por vez, y quien la visita entra sin sesión y no recibe avisos
@@ -141,6 +151,7 @@ en-vivo | Integrations | sí | IntegrationCredentialExpiryService, IntegrationCr
 formularios | comun | sí | DisabledStructuredFormSource, DisabledStructuredRecordSink, DisabledStructuredAuthoring, DisabledStructuredDocumentSink
 formularios | cuenta | no | Pide datos fijos que el sistema verifica, a veces antes de entrar: un formulario editable no decide quién entra
 formularios | organizacion | no | Son ajustes que el sistema usa para funcionar, y tienen que andar con Formularios apagado
+formularios | marca | no | Las siete opciones son fijas y requieren una vista previa del resultado
 formularios | usuarios | no | Invitar y dar roles cambia permisos. Los datos extra de cada persona ya los pide Formularios
 formularios | empresas | no | Son pocos datos fijos, con validación propia, que otras partes usan: no pueden cambiar en cada organización
 formularios | pagina-publica | no | Quien visita la página sin cuenta no puede responder un formulario: abrirlo a cualquiera es una decisión de producto que no se tomó
@@ -154,6 +165,7 @@ formularios | Integrations | no | Conecta programas y no le pregunta nada a una 
 # archivos: subir, guardar y bajar un archivo.
 archivos | cuenta | sí | DataExportFileUseContributor
 archivos | organizacion | pendiente | Subir una vez el logo y el ícono y verlos en el menú: docs/plans/marca/plan.md, B7 y B8
+archivos | marca | pendiente | Elegir el logo y el ícono según docs/plans/marca/plan.md, B7
 archivos | usuarios | no | A cada usuario se lo reconoce por el nombre: una foto sería un dato personal más para cuidar
 archivos | empresas | no | La ficha tiene solo datos escritos, y los papeles de una empresa se cargan en Formularios
 archivos | pagina-publica | pendiente | Subir el logo una sola vez y que sirva también para el menú: docs/plans/marca/plan.md, B7
@@ -168,6 +180,7 @@ archivos | Integrations | no | Guarda credenciales y registros de uso, no adjunt
 baja-de-cuenta | comun | sí | DurableIdempotencyDeletionParticipant, NotificationReadDeletionParticipant, OutboxDeletionParticipant
 baja-de-cuenta | cuenta | sí | LegalAcceptanceDeletionParticipant, DataExportDeletionParticipant
 baja-de-cuenta | organizacion | no | La configuración y los dominios son de la organización y siguen cuando se va quien los cargó
+baja-de-cuenta | marca | no | La configuración es de la organización y el historial identifica las cuentas eliminadas sin revelar sus datos
 baja-de-cuenta | usuarios | sí | cuenta/MembershipDeletionParticipant
 baja-de-cuenta | empresas | no | La empresa es de la organización y sigue: el acceso de la persona cae con su membresía
 baja-de-cuenta | pagina-publica | no | El contacto publicado es el que la organización eligió mostrar, no un dato de la cuenta
@@ -181,6 +194,7 @@ baja-de-cuenta | Integrations | no | La credencial es de la organización: borra
 # fin-de-membresia: qué se borra cuando alguien deja la organización.
 fin-de-membresia | cuenta | no | Al borrar la cuenta, cada membresía termina por el camino de usuarios, que ya avisa a los módulos
 fin-de-membresia | organizacion | no | Lo que alguien configuró sigue valiendo para los demás aunque se vaya
+fin-de-membresia | marca | no | El diseño sigue siendo de la organización aunque se retire quien lo cambió
 fin-de-membresia | usuarios | sí | OrganizationUserAccessRemover, ExpiredInvitationRemover
 fin-de-membresia | empresas | no | Los accesos a las empresas ya los saca usuarios al quitar a la persona
 fin-de-membresia | pagina-publica | no | Hay una sola página por organización y no guarda nada de cada miembro
@@ -194,6 +208,7 @@ fin-de-membresia | Integrations | no | La credencial tiene roles propios y sigue
 # modulo: que se pueda ofrecer, prender y apagar por organización.
 modulo | cuenta | no | Sin ingreso no entra nadie, y la baja y los términos son obligaciones: no se pueden apagar
 modulo | organizacion | no | Es la base donde se prenden los módulos: la configuración no se apaga
+modulo | marca | no | Es parte de la configuración básica de cada organización
 modulo | usuarios | no | Toda organización necesita un Dueño y alguien que reparta permisos
 modulo | empresas | no | Los permisos y los datos de los módulos se apoyan en las empresas: apagarlas los rompería
 modulo | pagina-publica | no | Es parte de la base y ya tiene su interruptor: cada organización publica o despublica su página
@@ -208,6 +223,7 @@ modulo | Integrations | sí | IntegrationsFeatureDefinitionContributor, Integrat
 trabajos | comun | sí | StoredFileQueuedMessageContributor, MessagingQueuedMessageContributor, OutboxSafetyNetParticipant, StoredFileSafetyNetParticipant
 trabajos | cuenta | sí | AuthQueuedMessageContributor, LegalQueuedMessageContributor, AccountRecoverySafetyNetParticipant, AccountDeletionSafetyNetParticipant, DataExportSafetyNetParticipant
 trabajos | organizacion | no | Todo se resuelve en el momento: un dominio se verifica al tocar «Verificar» y el resultado se ve ahí
+trabajos | marca | no | La actualización es inmediata y no se programa ninguna tarea
 trabajos | usuarios | sí | InvitationQueuedMessageContributor, InvitationExpirySafetyNetParticipant
 trabajos | empresas | no | Crear o editar una empresa termina al guardar, y la invitación ya va por la cola de usuarios
 trabajos | pagina-publica | no | Publicar vale en el momento y no hay publicación con fecha que haya que esperar
@@ -221,6 +237,7 @@ trabajos | Integrations | sí | IntegrationQueuedMessageContributor, Integration
 # auditoria: saber quién cambió qué y cuándo.
 auditoria | cuenta | sí | PlatformFactorEventWriter, LoginMethodNotifier, AccountDeletionNotifier
 auditoria | organizacion | sí | TenantSettings, OrganizationDomainRegistrar, OrganizationDomainVerifier, OrganizationDomainRemover, OrganizationModuleWriter
+auditoria | marca | sí | OrganizationBrand
 auditoria | usuarios | sí | Member, Role, RoleAssignment, Invitation, InvitationExpiryWriter
 auditoria | empresas | sí | Company, CompanyMembership
 auditoria | pagina-publica | sí | PublicPageEditor
@@ -234,6 +251,7 @@ auditoria | Integrations | sí | IntegrationCredential, IntegrationCredentialAud
 # no-repetir: que un doble toque o un reintento no lo cree ni lo mande dos veces.
 no-repetir | cuenta | sí | SignupController, LoginCodeController, AccountRecoveryController, AccountDeletionController, DataExportsController
 no-repetir | organizacion | sí | OrganizationDomainsController, OrganizationModulesController
+no-repetir | marca | no | El guardado compara la versión vigente y omite cambios idénticos
 no-repetir | usuarios | sí | OrganizationUsersController, RolesController, cuenta/InvitationsController
 no-repetir | empresas | sí | CompaniesController, CompanyMembersController, CompanyInvitationsController
 no-repetir | pagina-publica | no | Hay una sola página, y guardar o publicar pide la versión que se está viendo: un segundo toque no pisa nada
@@ -248,6 +266,7 @@ no-repetir | Integrations | sí | IntegrationCredentialReplayContributor, Integr
 paneles | comun | sí | MessagingQueuedMessageContributor, StoredFileQueuedMessageContributor, StoredFileSafetyNetJob, OutboxRetentionJob, RateLimitCounterCleanupJob, NotificationReadCleanupJob, IdempotencyCleanupJob, StoredFileBacklogReader, DeliveryBacklogReader
 paneles | cuenta | sí | IdentityRetentionJob, AuthQueuedMessageContributor, LegalQueuedMessageContributor
 paneles | organizacion | no | Las altas y la verificación de dominios terminan en el mismo pedido
+paneles | marca | no | No se ejecutan procesos en segundo plano para aplicar los colores y la letra
 paneles | usuarios | sí | InvitationRetentionJob, InvitationQueuedMessageContributor
 paneles | empresas | no | Las invitaciones de empresa ya se ven entre las invitaciones de usuarios
 paneles | pagina-publica | no | La página se publica al guardar y no espera un trabajo posterior

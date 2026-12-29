@@ -28,7 +28,6 @@ Business	GET api/organization/assistant/reports/{reportid}
 Business	GET api/organization/assistant/settings
 Business	GET api/organization/audit/actors
 Business	GET api/organization/audit/actors/paged
-Business	GET api/organization/brand
 Business	GET api/organization/forms/{id}/approvals/{taskid}
 Business	GET api/organization/forms/{id}/approvals/{taskid}/continuation
 Business	GET api/organization/forms/{id}/copy-proposal
@@ -266,7 +265,6 @@ Business	PUT api/me/login-methods/{methodid}/primary
 Business	PUT api/organization/assistant/conversations/{id}
 Business	PUT api/organization/assistant/conversations/{id}/messages/{messageid}/feedback
 Business	PUT api/organization/assistant/settings
-Business	PUT api/organization/brand
 Business	PUT api/organization/forms/{id}/dashboard-settings
 Business	PUT api/organization/forms/{id}/draft
 Business	PUT api/organization/forms/{id}/pdf-design

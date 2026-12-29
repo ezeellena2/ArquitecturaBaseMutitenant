@@ -90,7 +90,7 @@ Lo pide «Integrarse con lo común», una de las [fichas de reglas](../../rules/
 **En la revisión:**
 
 - La última pasada contra esta lista marcó seis filas. Se corrigió en los documentos y no se volvió a mirar. Esa pasada no abrió los tableros ni el contrato de la Base común de IA, y no leyó enteras las fichas de permisos, validación, guardado, pruebas, formatos, estructura y duplicación: con el código hecho, se revisa todo.
-- **Que nadie vea la marca de otra** está revisado solo sobre el plan. En el código lo prueban B2, B3, B8 y F2: caché, sesión, imágenes ajenas, dos pestañas y programas conectados.
+- **Que nadie vea la marca de otra** se comprueba en B2, B3 y F2 con caché, sesión, programas conectados y dos pestañas. B8 agrega las imágenes ajenas.
 - **Tres errores que el primer diseño tenía** y hay que probar: quitar el logo hacía reaparecer el viejo, el bloqueo de Plataforma dejaba de frenarlo y una invitación con marca contradecía la 282 y servía para engañar.
 - **Un límite que no se corrige:** con una marca roja, «Guardar» se parece a «Borrar».
 - En las láminas, los nombres del listado de la vista previa van con el color de la marca y en la app con el de los textos. Manda la app.

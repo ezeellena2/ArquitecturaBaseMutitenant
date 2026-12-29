@@ -299,4 +299,14 @@
   <data name="Read.my_notices@1.Prompt" xml:space="preserve"><value>Your bell. Report missing sources. Read status unchanged.</value></data>
   <data name="Read.my_notices@1.CatalogDescription" xml:space="preserve"><value>Check notices for your current access without marking them as read. The summary flags missing sources.</value></data>
   <data name="Read.my_notices@1.Area" xml:space="preserve"><value>Notices</value></data>
+  <data name="Screen.business.brand.Name" xml:space="preserve"><value>Brand</value></data>
+  <data name="Screen.business.brand.Ask.1" xml:space="preserve"><value>Which colors do we use?</value></data>
+  <data name="Screen.business.brand.Ask.2" xml:space="preserve"><value>Why do my links differ from the color I chose?</value></data>
+  <data name="Screen.business.brand.Ask.3" xml:space="preserve"><value>How can I restore the previous brand?</value></data>
+  <data name="Read.org_brand@1.Description" xml:space="preserve"><value>Saved brand, contrast adjustments and author.</value></data>
+  <data name="Read.org_brand@1.Subject" xml:space="preserve"><value>the brand</value></data>
+  <data name="Read.org_brand@1.Example" xml:space="preserve"><value>Who changed the colors?</value></data>
+  <data name="Read.org_brand_preview@1.Description" xml:space="preserve"><value>Previews colors (#RRGGBB or auto) and font without saving.</value></data>
+  <data name="Read.org_brand_preview@1.Subject" xml:space="preserve"><value>the brand preview</value></data>
+  <data name="Read.org_brand_preview@1.Example" xml:space="preserve"><value>What would yellow buttons look like?</value></data>
 </root>

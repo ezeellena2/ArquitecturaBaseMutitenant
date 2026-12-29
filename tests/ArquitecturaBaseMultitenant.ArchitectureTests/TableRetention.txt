@@ -139,6 +139,7 @@ tenant.FormWorkLeases | pendiente
 tenant.IntegrationCredentialRoles | pendiente
 tenant.IntegrationCredentials | pendiente
 tenant.IntegrationFeedback | pendiente
+tenant.OrganizationBrands | se conserva | Una sola configuración vigente por organización.
 tenant.RoleAssignments | pendiente
 tenant.Roles | pendiente
 tenant.StoredFileLinks | pendiente

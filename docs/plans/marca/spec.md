@@ -1,6 +1,6 @@
 # Marca de cada organización · Especificación
 
-**Estado:** pendiente · diseño del 26/12/2026, sin programar. [Plan](plan.md) · clave `marca` · KAN-806.
+**Estado:** en curso · diseño aprobado el 26/12/2026. [Alcance actual de colores y letra](../../features/marca.md). [Plan](plan.md) · clave `marca` · KAN-806.
 
 Sigue en [Colores](spec-parte-colores.md) (la regla de contraste y qué pinta cada uno), en [Imágenes](spec-parte-imagenes.md) (logo, ícono y lo que sale hacia afuera) y en [Canales](spec-parte-canales.md) (la matriz y las diez preguntas).
 

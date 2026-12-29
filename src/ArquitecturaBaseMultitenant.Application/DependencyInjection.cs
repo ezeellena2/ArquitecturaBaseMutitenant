@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Auditing;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
+using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Application.Services.Companies;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
@@ -24,8 +25,8 @@ using ArquitecturaBaseMultitenant.Application.Services.PublicSite;
 using ArquitecturaBaseMultitenant.Application.Services.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application;
 
@@ -48,6 +49,7 @@ public static class DependencyInjection
             .AddNotifications()
             .AddOrganizationUsers()
             .AddOrganizationSettings()
+            .AddBranding()
             .AddPublicSite()
             .AddCompanies()
             .AddAuditing()

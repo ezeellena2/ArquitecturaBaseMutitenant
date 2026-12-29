@@ -1,8 +1,10 @@
 # Marca · Canales
 
-**Estado:** pendiente · parte de la [spec](spec.md). Sigue el [contrato de Base de IA](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md). El MCP interno es el mismo catálogo.
+**Estado:** en curso · parte de la [spec](spec.md). Antes de E3 se confirma en la pantalla. La confirmación directa con recibo y la restauración desde los canales quedan en B5. Sigue el [contrato de Base de IA](../inteligencia-artificial/etapas/ia-base-comun/spec-parte-declaracion.md). El MCP interno es el mismo catálogo. Las referencias a los botones y a `brand.restore@1` describen el contrato previsto para B5.
 
 ## Las tres preguntas del pedido
+
+La tabla describe el objetivo de la primera entrega. Hasta que estén B5 y F5, el Asistente abre el editor y el guardado se confirma allí. WhatsApp del empleado depende de E2 para consultas y también de E3 para escrituras.
 
 | | En la pantalla | Asistente e ícono | WhatsApp del empleado | MCP externo |
 |---|---|---|---|---|
@@ -14,14 +16,20 @@
 
 ## Matriz por operación
 
-El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
+El número indica la entrega prevista. Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué). La columna MCP externo vale para Claude u otra IA compatible. En Empresa decide la integración autorizada para esa organización. Cada consulta y cada cambio vuelven a comprobar sus permisos. La cuenta personal, el cliente y Plataforma quedan fuera de la configuración interna.
+
+- **Consultar, consultar autor y pedir ayuda.** Sí, vista genérica de datos con los permisos de cada fila. El detalle del evento exige Auditoría. La ayuda depende del módulo que aporta los artículos.
+- **Simular.** Sí, vista genérica con colores, letra y ajustes de contraste. La muestra visual propia se abre en Marca. Simular conserva la versión.
+- **Primer guardado y edición.** Sí, vista genérica de datos con organización, versión y campos seleccionados. Se usa la versión leída, incluso el cero inicial. La integración puede escribir directamente. El Asistente abre el editor para confirmar. La vista común incrustada queda para E3 y F7 de la base de IA. No hay una segunda alta ni un borrado del historial.
+- **Restaurar.** Después, B5 y F5 con E3. El detalle propio compara la revisión con lo vigente. Hasta entonces se restaura en la pantalla. Un cambio simultáneo exige releer y revisar.
+- **Entregas posteriores.** Las imágenes requieren la pantalla por los motivos del cuadro de exclusiones. La consulta de la apariencia pública espera B10 y la edición por pieza, B13. Se prevén datos genéricos y el detalle visual en la aplicación.
 
 | Operación | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|---|---|---|
 | Ver qué marca hay (`GET /brand`) | `settings.read` | 1 | `org_brand@1`, 1 | 1 | no (a) | no (b) | `org_brand_v1`, 1 | `OrganizationBrandReadSourceTests` · B4 |
 | Ver cómo quedaría, sin guardar | `settings.manage` | 1 | `org_brand_preview@1`, 1 | 1, por escrito | no (a) | no (b) | `org_brand_preview_v1`, 1 | `OrganizationBrandReadSourceTests` · B4 |
-| Cambiar colores o letra (`PUT /brand`) | `settings.manage` | 1 | `brand.edit@1`: con botón, 1; abre la pantalla, 3 | con botón, 1; el enlace, 3 | no (a) | no (b) | `brand_edit_v1`, guarda directo con versión, 1 | `BrandActionSourceTests` · B3 y B5 |
-| Volver a una anterior o a la de fábrica (`PUT /brand`) | `settings.manage` | 1 | `brand.restore@1`: igual | igual | no (a) | no (b) | `brand_restore_v1`, 1 | `BrandActionSourceTests` · B5 |
+| Cambiar colores o letra (`PUT /brand`) | `settings.manage` | 1 | E1b abre Marca. Botón de confirmación después de B5 y F5 con E3 | Después de E2 y E3, según B5 | no (a) | no (b) | `brand_edit_v1`, guarda directo con versión, 1 | `BrandActionSourceTests` · B3 y B5 |
+| Volver a una anterior o a la de fábrica (`PUT /brand`) | `settings.manage` | 1 | Después de B5 y F5 con E3, `brand.restore@1` | Después de E2 y E3 con B5 | no (a) | no (b) | Después de B5 y E3, `brand_restore_v1` con versión | `BrandActionSourceTests` · B5 |
 | Saber cómo se hace o por qué cambió un color | cualquier miembro | la (i) y el aviso, 1 | ayuda `business.brand`, 1 | 1 | no (a) | no (b) | `org_help_v1`, 1 | `HelpArticleCatalogTests` · B4 |
 | Saber quién la cambió | `settings.read`; el detalle, `audit.read` | «Volver atrás», 1; Auditoría | `org_brand@1` y `org_audit@1`, 1 | 1 | no (a) | no (b) | 1 | `OrganizationBrandAuditTests` · B3 |
 | Ver la marca puesta (`GET /api/me`) | cualquier miembro | 1 | no es una consulta: es lo que pinta la pantalla | no hay pantalla que pintar | no (a) | no (b) | no: es la sesión de una persona | `MeTests` · B3 |
@@ -36,6 +44,12 @@ El número es la entrega de Marca. Las letras llevan a [lo que queda afuera](#lo
 | Pasar los logos viejos, una vez (automático) | el sistema | — | no: nadie lo pide. Auditoría dice que fue el sistema | no | no | no | no | `BrandLogoMigrationTests` · B9 |
 
 **Reportes:** ninguno. La marca no se cuenta ni se agrupa: se consulta con `org_brand@1`.
+
+### Retiro de canales
+
+Marca pertenece al núcleo. Al apagar Integraciones para una organización o retirar el módulo, sus herramientas MCP dejan de estar disponibles para esa organización. Al apagar o quitar Asistente desaparecen el panel, la propuesta y la ayuda que aporta. El editor web y los demás canales autorizados conservan su propia disponibilidad. Apagar WhatsApp retira solo ese canal.
+
+Al comprobar cada puerta, comparar datos, versión, efectos, errores y auditoría según el actor real. Retirar antes de descubrir, invocar por nombre y retirar durante la operación antes de entregar. No devolver datos con acceso vencido. Si ya se guardó, conservar el efecto auditado sin repetirlo. Contrastar con otra organización intacta.
 
 ## Cómo se declara
 
@@ -79,7 +93,7 @@ Grupo Delta tiene principal azul, menú blanco y barra azul, guardados por Lucí
 | 4 | ¿Por qué mis enlaces no son amarillos? | que amarillo sobre blanco no se lee, qué tono se usa y que los botones sí quedaron | `org_brand_v1` y `org_help_v1` | `settings.read`: explica la regla, sin decir los códigos |
 | 5 | ¿Podemos usar Poppins? | «Sí, está en la lista. ¿La pongo?» y, si dice que sí, la tarjeta | `brand_edit_v1` | `settings.manage`: dice que está en la lista y quién puede cambiarla |
 | 6 | ¿Cómo cambio el logo? | con la entrega 1: Administración › Página pública, «Subir imagen». Con la 2: Administración › Marca, «Subir logo», que se guarda en el momento, y qué archivo sirve | `org_help_v1` | `settings.manage`: explica igual y avisa «a vos te falta ese permiso» |
-| 7 | Volvé a los colores de antes | la tarjeta con la versión anterior, su fecha y su vista previa | `brand_restore_v1` | `settings.manage` |
+| 7 | Volvé a los colores de antes | hoy, abrir el historial de Marca. Con B5 y F5, la tarjeta con la versión anterior, su fecha y su vista previa | después de B5, `brand_restore_v1` | `settings.manage` |
 | 8 | ¿Quién cambió los colores? | «Lucía Fernández, el 14/12/2026 a las 10:42.» Si fue un programa, «La integración Diseño» | `org_brand_v1` | `settings.read` |
 | 9 | Te paso el logo nuevo, ¿lo ponés? (con una imagen) | «Eso se hace en la app, en Administración › Marca. Acá la foto pierde calidad y el fondo transparente», con el enlace. No guarda la imagen como logo | la herramienta no existe | — |
 | 10 | ¿Los clientes ya ven los colores nuevos? | con la entrega 1: «No. Por ahora se ven en la aplicación.» Con la 3: «Sí, en grupo-delta.ejemplo.com», o que la página no está publicada. Con Formularios prendido suma, de la ayuda de ese módulo: «También en los correos de tus reglas y en los PDF que usan el color de la marca. Los que ya mandaste siguen igual» | `org_brand_v1` | `settings.read` |

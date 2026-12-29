@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Branding;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.PublicSite;
@@ -45,6 +46,8 @@ internal static class CacheTags
 
     internal static string Features(Guid tenantId) => CacheKeys.Tenant(tenantId, "features");
 
+    internal static string Brand(Guid tenantId) => CacheKeys.Brand(tenantId);
+
     internal static string Settings(Guid tenantId) => CacheKeys.Tenant(tenantId, "settings");
 
     internal static string Account(Guid userId) => CacheKeys.User(userId, "account");
@@ -72,6 +75,7 @@ internal static class CacheTags
             Company company => [Companies(company.TenantId)],
             CompanyMembership membership => [Companies(membership.TenantId)],
             TenantFeature feature => [Features(feature.TenantId)],
+            OrganizationBrand brand => [Brand(brand.TenantId), PublicSites],
             TenantSettings settings => [Settings(settings.TenantId)],
             PlatformSettings => [PlatformConfiguration],
             LegalDocument => [LegalDocuments],

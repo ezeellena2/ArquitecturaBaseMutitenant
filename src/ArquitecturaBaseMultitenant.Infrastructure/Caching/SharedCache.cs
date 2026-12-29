@@ -292,6 +292,7 @@ internal sealed class SharedCache(
             tags.Add(CacheTags.Assignments(tenantId));
             tags.Add(CacheTags.Companies(tenantId));
             tags.Add(CacheTags.Features(tenantId));
+            tags.Add(CacheTags.Brand(tenantId));
         }
 
         return [.. tags];

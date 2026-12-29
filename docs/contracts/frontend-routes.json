@@ -284,6 +284,12 @@
     ]
   },
   {
+    "path": "/org/marca",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
     "path": "/org/modulos",
     "accesses": [
       "business"

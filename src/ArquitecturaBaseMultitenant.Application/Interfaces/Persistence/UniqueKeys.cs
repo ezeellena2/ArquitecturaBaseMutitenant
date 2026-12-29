@@ -34,6 +34,10 @@ public static class UniqueKeys
     /// <summary>La identificación fiscal de una empresa es única dentro de su organización.</summary>
     public const string CompanyTaxId = "IX_Companies_TenantId_TaxCountry_TaxType_TaxNumber";
 
+    /// <summary>Una sola marca activa y un solo registro de cada revisión por organización.</summary>
+    public const string OrganizationBrand = "IX_OrganizationBrands_TenantId";
+    public const string OrganizationBrandRevision = "IX_OrganizationBrandRevisions_TenantId_Number";
+
     /// <summary>Una organización tiene una sola página pública.</summary>
     public const string PublicPage = "IX_PublicPages_BusinessTenantId";
 

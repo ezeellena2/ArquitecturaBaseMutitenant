@@ -86,6 +86,7 @@ public sealed partial class IdentityAccessTests
             || relative.StartsWith("Persistence/Configurations/Identity/", StringComparison.Ordinal)
             || relative == "Persistence/Configurations/Tenant/MemberConfiguration.cs"
             || relative == "Persistence/Configurations/Tenant/InvitationConfiguration.cs"
+            || relative == "Persistence/Configurations/Tenant/OrganizationBrandRevisionConfiguration.cs"
             || relative == "Persistence/Configurations/Platform/DataExportConfiguration.cs"
             || relative == "Persistence/Configurations/Platform/PlatformPermissionAssignmentConfiguration.cs"
             || relative == "Persistence/Repositories/UserRepository.cs"

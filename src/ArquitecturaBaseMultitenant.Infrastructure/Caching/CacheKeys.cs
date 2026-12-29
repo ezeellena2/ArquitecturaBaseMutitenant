@@ -7,6 +7,8 @@ internal static class CacheKeys
 {
     public static string Tenant(Guid tenantId, string resource) => Scoped("t", tenantId, resource);
 
+    public static string Brand(Guid tenantId) => Tenant(tenantId, "brand");
+
     public static string PublicSite(Guid businessTenantId, string resource) => Scoped("s", businessTenantId, resource);
 
     public static string PublicSiteSlug(string normalizedSlug)

@@ -141,7 +141,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpFeedbackTool.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpRegistration.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpSchemas.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpTexts.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/McpActionWritersRegistration.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/OrganizationUserMcpWriter.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/Writers/RoleMcpWriter.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/Contracts/PersonalWhatsAppChatsHttpQuery.cs
@@ -997,7 +996,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Validation/VerifyPe
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Validation/WhatsAppBroadcastEstimateRequestValidator.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Validation/WhatsAppPagedRequestValidators.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Validation/WhatsAppPhoneImportRequestValidator.cs
-src/ArquitecturaBaseMultitenant.Application/Resources/AuditTexts.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Auditing/OrganizationAuditService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/GoogleAccountGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/TenantSlugAvailabilityService.cs
@@ -1180,7 +1178,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStore.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/PdfInspectionProtocol.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Http/ExternalHttpFailureClassifier.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/LiveNoticeTokenReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Identity/UserDisplayNameReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailTemplateRenderer.Invitation.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/Email/EmailTemplateRenderer.Notice.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AnthropicAssistantChannelProvider.cs

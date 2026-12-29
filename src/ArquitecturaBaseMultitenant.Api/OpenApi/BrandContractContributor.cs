@@ -20,7 +20,6 @@ internal sealed class BrandContractContributor : IHttpContractContributor
                 E(403, "Http.Forbidden"),
                 E(404, TenantErrors.NotFoundCode),
                 E(500, "General.Unexpected"),
-                E(501, ContractErrors.NotImplementedCode),
             ], authenticated: true);
 
         HttpContractDocumentation.Describe(document, Path, HttpMethod.Put,
@@ -34,7 +33,6 @@ internal sealed class BrandContractContributor : IHttpContractContributor
                 E(404, TenantErrors.NotFoundCode),
                 E(409, "General.ConcurrencyConflict"),
                 E(500, "General.Unexpected"),
-                E(501, ContractErrors.NotImplementedCode),
             ], authenticated: true);
 
         if (document.Components?.Schemas is not { } schemas) return;

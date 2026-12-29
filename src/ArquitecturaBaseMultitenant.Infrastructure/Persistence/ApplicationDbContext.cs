@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Branding;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -103,6 +104,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
+    public DbSet<OrganizationBrand> OrganizationBrands => Set<OrganizationBrand>();
+    public DbSet<OrganizationBrandRevision> OrganizationBrandRevisions => Set<OrganizationBrandRevision>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<ModuleRequest> ModuleRequests => Set<ModuleRequest>();
     public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();

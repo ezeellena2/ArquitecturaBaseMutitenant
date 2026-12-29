@@ -1,0 +1,38 @@
+[
+  {
+    "topicKey": "business.brand",
+    "routeKey": "business.brand",
+    "accesses": [
+      "Business"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Marca, colores, letra, logo e ícono",
+      "en": "Brand, colors, font, logo and icon"
+    },
+    "files": {
+      "es": "brand/brand.es.md",
+      "en": "brand/brand.en.md"
+    },
+    "keywords": {
+      "es": [
+        "marca",
+        "colores",
+        "letra",
+        "tipografía",
+        "logo",
+        "ícono"
+      ],
+      "en": [
+        "brand",
+        "colors",
+        "font",
+        "typeface",
+        "logo",
+        "icon"
+      ]
+    },
+    "forIntegrations": true
+  }
+]

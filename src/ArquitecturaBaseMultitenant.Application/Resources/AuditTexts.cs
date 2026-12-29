@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 
 namespace ArquitecturaBaseMultitenant.Application.Resources;
 
+/// <summary>Traduce las entradas y sus cambios con los textos del núcleo y de los módulos instalados.</summary>
 public static class AuditTexts
 {
     internal static ResourceManager ResourceManager { get; } =
@@ -89,6 +90,8 @@ public static class AuditTexts
     private static string? Find(string key, IEnumerable<IAuditTextSource> modules) =>
         ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
         ?? modules.Select(module => module.Find(key, CultureInfo.CurrentUICulture)).FirstOrDefault(text => text is not null);
+
+    internal static string BrandFont(string key) => Get("Value.OrganizationBrand.Font." + key);
 
     private static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ??
         ResourceManager.GetString("Fallback", CultureInfo.CurrentUICulture) ?? "Registro";
