@@ -103,3 +103,10 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 - **Lo permite cada operador desde la app,** con su segundo factor recién puesto, por 30 días. Ni el teléfono ni una credencial piden ese factor: por eso se pide al permitirlo y vence. Lo cortan él mismo o quien administra operadores, y se corta solo cuando se le cierran las sesiones.
 - **Solo consultas, con sus permisos de ese momento.** Lo de Plataforma nace cerrado fuera de la web, y se abre consulta por consulta si no nombra a nadie. Un cambio se sigue confirmando en la app con el segundo factor ([0068](0068-acciones-del-asistente.md)).
 - **Por WhatsApp,** únicamente en el número de Plataforma. **Por MCP,** con una credencial propia del operador, distinta de las de integración de una organización.
+
+**2026-12-28. Los operadores de Plataforma también hacen cambios desde el Asistente y desde su propio programa.** Lo decidió el dueño del producto. Amplía la decisión del 26/12, que era solo para consultar. Falta programarlo.
+
+- **Con su propio usuario y sus permisos individuales,** nunca con una clave compartida. Por fuera de la aplicación necesita la conexión por persona de [P5](../plans/inteligencia-artificial/etapas/ia-p5-mcp/spec.md). En nuestro Asistente, el operador ya ingresó con sus dos factores.
+- **Cada cambio lo confirma la persona** en la [vista de la acción](../plans/inteligencia-artificial/etapas/ia-pantallas-mcp/spec.md), con la misma prueba reciente del segundo factor que pide la web, y dice a qué organización o cuenta afecta.
+- **Siguen solo en la web:** dar o quitar el acceso de operador, reiniciar el segundo factor de otra cuenta, y crear o rotar un secreto.
+- **WhatsApp queda para el final.**
