@@ -15,7 +15,7 @@ _Fecha de origen · 2026-09-27_
 | Turno | Alcance |
 |---|---|
 | Meta del 2/1/2027 | KAN-875 a 878 integrados. Quedan respuestas y menú. Revisar cada parte y pasarla a PR al terminar |
-| 29/12, comprobaciones terminadas | [Ocho casos revisados](traspasos/23/plan.md#alcance-y-dependencias), siete problemas reproducidos. Sin arreglos. KAN-885 autorizado el 29/12 por prioridad de privacidad |
+| 29/12, comprobaciones terminadas | [Ocho casos revisados](traspasos/23/plan.md#alcance-y-dependencias), siete problemas reproducidos. Solo se corrigió KAN-885. Los otros seis problemas siguen pendientes |
 | A elección individual | KAN-880, [881](formularios/filtros-multiples/plan.md), [882](formularios/emoji/plan.md), 883, 884 y 887. Sigue vigente la decisión 143 |
 
 **Motor del Asistente y WhatsApp · decisión 340.** La selección de herramientas ya está integrada. Ezequiel aprobó el 29/12 los seis momentos de T23-Aclaracion. IA y Traspaso trabajan en [Resolver y Menú](inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) entre E1b y E2. Medir acierto, tiempo, pasos y gasto, responder con fuentes habilitadas aun sin caso armado y ofrecer el menú. Pase solo a pedido o por configuración explícita de la organización. KAN-876 prevé la lista vigente para fotos o PDF sin formulario. Su emisión sigue apagada hasta el segundo despliegue compatible. La entrega del motor reutiliza ese comportamiento y P3 lo conserva. Verificar los dos arreglos del canal antes de habilitar E2. Falla y tope muestran un aviso con menú y acceso a una persona. El saludo solo también ofrece menú.
