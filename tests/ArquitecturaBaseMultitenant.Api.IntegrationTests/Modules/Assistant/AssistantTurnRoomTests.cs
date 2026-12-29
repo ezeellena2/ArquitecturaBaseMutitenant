@@ -85,15 +85,66 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         await AnsweredAsync(await Session.ConversationAsync(), from: Screen("business.audit"));
         var (messages, tools) = Provider.Requests.Last();
 
-        // Todas las lecturas de Empresa están ofrecidas: un módulo nuevo entra solo en esta cuenta.
-        using (var scope = Session.Host.Services.CreateScope())
-            Assert.Empty(scope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().All
-                .Where(tool => tool.Access is null or Access.Business).Select(tool => tool.Key).Except(tools.Select(tool => tool.Name)));
+        Assert.Contains(tools, tool => tool.Name == "org_audit");
+        Assert.Contains(tools, tool => tool.Name == "assistant_catalog");
+        Assert.DoesNotContain(tools, tool => tool.Name is "org_forms" or "org_invitations" or "org_brand" or "report");
         var weight = Weigh(messages, tools);
         TestContext.Current.TestOutputHelper?.WriteLine($"Peso fijo de la consulta: {weight}. Margen hasta {FixedCeiling}: {FixedCeiling - weight}.");
         var heaviest = tools.Select(tool => (tool.Name, Tokens: Weigh([], [tool]) - Weigh([], []))).OrderByDescending(tool => tool.Tokens);
         Assert.True(weight <= FixedCeiling, $"Lo que va en cada pregunta pesa {weight} y su tope es {FixedCeiling}. Las herramientas, de mayor a menor: "
             + string.Join(", ", heaviest.Select(tool => $"{tool.Name} {tool.Tokens}")));
+    }
+
+    [Theory]
+    [InlineData("¿Cuántos usuarios activos hay?", "business.users", "org_users")]
+    [InlineData("¿Qué permite Supervisor?", null, "org_roles")]
+    [InlineData("¿Quién cambió datos ayer?", "business.audit", "org_audit")]
+    [InlineData("¿Cuánto vendimos ayer?", null, "assistant_catalog")]
+    [InlineData("Which invitations expired?", "business.audit", "org_invitations")]
+    public async Task Only_relevant_reads_reach_the_provider(string question, string? screen, string expected)
+    {
+        var answer = await stage.AskAsync(await Session.ConversationAsync(), null, null, screen is null ? null : Screen(screen), question);
+        Assert.Equal("done", answer.Event);
+        var names = Provider.Requests.First().Tools.Select(tool => tool.Name).ToArray();
+        Assert.Contains(expected, names);
+        Assert.Contains("assistant_catalog", names);
+        Assert.DoesNotContain("org_form_record_columns", names);
+        Assert.DoesNotContain("report", names);
+    }
+
+    [Fact]
+    public async Task Catalog_search_offers_the_discovered_read_only_on_the_next_step()
+    {
+        var answer = await stage.AskAsync(await Session.ConversationAsync(), "assistant_catalog",
+            new() { ["search"] = "invitaciones", ["page"] = 1, ["pageSize"] = 10 },
+            Screen("business.audit"));
+        Assert.Equal("done", answer.Event);
+        Assert.Contains("org_invitations", Session.LastToolResult(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Provider.Requests.First().Tools, item => item.Name == "org_invitations");
+        Assert.Contains(Provider.Requests.Last().Tools, item => item.Name == "org_invitations");
+        Assert.DoesNotContain(Provider.Requests.Last().Tools, item => item.Name == "org_form_record_columns");
+    }
+
+    [Theory]
+    [InlineData("¿Cuántos chats hay esperando respuesta?")]
+    [InlineData("How many chats are waiting for a reply?")]
+    public async Task Counts_without_a_direct_read_offer_the_authorized_dataset_for_this_screen(string question)
+    {
+        var chat = await Session.ConversationAsync();
+        await AnsweredAsync(chat, from: Screen("business.whatsapp.chats"), question: question);
+        var (messages, tools) = Provider.Requests.First();
+        Assert.Contains(tools, item => item.Name == "report");
+        Assert.Contains(messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>(),
+            result => result.Result is string text && text.Contains("whatsapp_chats@1", StringComparison.Ordinal));
+
+        // El modelo puede tener report para otras áreas sin poder consultar los chats.
+        var current = (await Session.HistoryAsync(chat.Id, Ct))!;
+        var prompt = Assert.Single(current.Messages.Items, message => message.Role == AssistantMessageRole.User);
+        using var scope = Session.Host.Services.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<AssistantToolCatalog>();
+        var restricted = AssistantToolSelectionPolicy.Select(tools, catalog, Access.Business, CultureInfo.GetCultureInfo("es"),
+            prompt, null, false, []);
+        Assert.DoesNotContain(restricted, tool => tool.Name == "report");
     }
 
     [Theory]
@@ -118,6 +169,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         await AnsweredAsync(await Session.ConversationAsync(), "org_users", new() { ["page"] = 1, ["pageSize"] = 10 },
             Screen("business.forms.detail", "form", stage.FormId));
 
+        Assert.Contains(Provider.Requests.First().Tools, item => item.Name == "org_users");
         using var screen = JsonDocument.Parse(Provider.PreloadedScreenContexts.Last());
         Assert.Equal(40, screen.RootElement.GetProperty("record").GetProperty("data").GetProperty("data").GetProperty("questions").GetArrayLength());
         using var read = JsonDocument.Parse(Assert.Single(Provider.ToolResults));
@@ -175,7 +227,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     [Fact]
     public async Task A_read_that_does_not_fit_reaches_the_model_as_a_notice_and_is_noted_only_when_it_fits()
     {
-        using var weight = stage.WeighRoles(arguments => arguments.PageSize * 900);
+        using var weight = stage.WeighRoles(arguments => arguments.PageSize * (AssistantTechnicalLimits.MaxInputTokens / 20));
         var chat = await Session.ConversationAsync();
 
         await AnsweredAsync(chat, "org_roles", new() { ["page"] = 1, ["pageSize"] = 20 });
@@ -282,11 +334,12 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     [Fact]
     public async Task What_fits_leaves_room_to_go_on_and_an_accepted_proposal_arrives_whole()
     {
+        const string request = "¿Qué roles hay? Creá un rol.";
         const int small = 40;
         int left;
         using (stage.WeighRoles(_ => small))
         {
-            await AnsweredAsync(await Session.ConversationAsync(), "org_roles", new() { ["page"] = 1, ["pageSize"] = 10 });
+            await AnsweredAsync(await Session.ConversationAsync(), "org_roles", new() { ["page"] = 1, ["pageSize"] = 10 }, question: request);
             left = RoomLeft();
         }
         using var weight = stage.WeighRoles(_ => small + left - 20);
@@ -304,7 +357,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         };
         var chat = await Session.ConversationAsync();
 
-        var terminal = await AnsweredAsync(chat, "org_roles");
+        var terminal = await AnsweredAsync(chat, "org_roles", question: request);
 
         var results = Provider.ToolResults.ToArray();
         Assert.Contains("Rol pesado", results[0], StringComparison.Ordinal);
@@ -350,7 +403,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
                     metrics = new[] { new { key = "count" }, new { key = "actors" } },
                 },
             };
-            return await AnsweredAsync(await Session.ConversationAsync(), "org_roles");
+            return await AnsweredAsync(await Session.ConversationAsync(), "org_roles", question: "¿Qué roles hay? Hacé un reporte.");
         }
     }
 
@@ -395,9 +448,11 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     }
 
     [Theory]
-    [InlineData("es-AR")]
-    [InlineData("en-US")]
-    public async Task Both_languages_keep_the_common_bounds_in_the_serialized_request(string language)
+    [InlineData("es-AR", "¿Qué cambió esta semana?", false)]
+    [InlineData("en-US", "What changed this week?", false)]
+    [InlineData("es-AR", "¿Qué avisos tengo?", true)]
+    [InlineData("en-US", "What notices do I have?", true)]
+    public async Task Both_languages_keep_the_common_bounds_in_the_serialized_request(string language, string question, bool notices)
     {
         var headers = Session.Client.DefaultRequestHeaders.AcceptLanguage;
         headers.Clear();
@@ -405,7 +460,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         try
         {
             await stage.ChangeLanguageAsync(language);
-            await AnsweredAsync(await Session.ConversationAsync(), from: Screen("business.audit"));
+            await AnsweredAsync(await Session.ConversationAsync(), from: Screen("business.audit"), question: question);
             var (messages, tools) = Provider.Requests.Last();
             var weight = Weigh(messages, tools);
             using var sent = await SendAsync(messages, tools);
@@ -419,7 +474,10 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
             Assert.Distinct(tools.Select(tool => tool.Name));
             Assert.Equal(tools.Count, sentTools.GetArrayLength());
             Assert.InRange(Travels(actual), 1, weight - ProviderEnvelope);
-            Assert.Contains(language == "en-US" ? "Your bell" : "Tu campana", sentTools.GetRawText(), StringComparison.Ordinal);
+            Assert.Equal(notices, tools.Any(tool => tool.Name == "my_notices"));
+            var bell = language == "en-US" ? "Your bell" : "Tu campana";
+            if (notices) Assert.Contains(bell, sentTools.GetRawText(), StringComparison.Ordinal);
+            else Assert.DoesNotContain(bell, sentTools.GetRawText(), StringComparison.Ordinal);
             Assert.InRange(weight, 1, FixedCeiling);
         }
         finally
@@ -433,9 +491,10 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     private static object Screen(string screen, string type, Guid id) => new { screen, record = new { type, id = id.ToString("D") } };
 
     private async Task<AssistantSseTestReader.Frame> AnsweredAsync(AssistantConversationSummaryResponse chat, string? tool = null,
-        Dictionary<string, object?>? arguments = null, object? from = null)
+        Dictionary<string, object?>? arguments = null, object? from = null, string? question = null)
     {
-        var terminal = await stage.AskAsync(chat, tool, arguments, from);
+        question ??= tool is null ? "¿Qué cambió esta semana?" : Session.QuestionFor(tool);
+        var terminal = await stage.AskAsync(chat, tool, arguments, from, question);
         Assert.True(terminal.Event == "done", $"{tool}: {terminal.Data}");
         return terminal;
     }
@@ -460,7 +519,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     }
 
     /// <summary>El pedido tal como lo arma el adaptador de verdad, sin que salga a ningún lado.</summary>
-    private static async Task<JsonDocument> SendAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools)
+    internal static async Task<JsonDocument> SendAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<AITool> tools)
     {
         var transport = new CapturedRequest();
         using var client = AnthropicChatClientBuilder.Build("isolated-room-key", "claude-sonnet-5-5", AssistantEffort.Medium, 2048,
@@ -594,7 +653,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         }
 
         internal async Task<AssistantSseTestReader.Frame> AskAsync(AssistantConversationSummaryResponse chat, string? tool,
-            Dictionary<string, object?>? arguments, object? from)
+            Dictionary<string, object?>? arguments, object? from, string text = "¿Qué cambió esta semana?")
         {
             var provider = Session.Provider;
             (provider.ToolKey, provider.ToolArguments) = (tool, arguments ?? []);
@@ -602,7 +661,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
             provider.Sent.Clear();
             provider.ToolResults.Clear();
             var current = (await Session.HistoryAsync(chat.Id, AssistantTurnTestSession.Ct))!.Conversation;
-            var body = JsonSerializer.Serialize(new { text = "¿Qué cambió esta semana?", attachmentIds = Array.Empty<Guid>(), conversationVersion = current.Version, context = from });
+            var body = JsonSerializer.Serialize(new { text, attachmentIds = Array.Empty<Guid>(), conversationVersion = current.Version, context = from });
             using var request = AssistantTurnTestSession.Request(HttpMethod.Post, Session.Path + $"/conversations/{chat.Id:D}/messages", body, Guid.NewGuid());
             using var response = await Session.OpenStreamAsync(request, AssistantTurnTestSession.Ct);
             using var stream = await AssistantSseTestReader.OpenAsync(response, AssistantTurnTestSession.Ct);
@@ -650,7 +709,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         }
 
         // Todas las acciones programadas, con cada modelo del catálogo: hoy no se ofrece ninguna y, a medida que se califiquen, van a pesar.
-        private static AssistantActionQualifications QualifyEveryAction(IServiceProvider provider)
+        internal static AssistantActionQualifications QualifyEveryAction(IServiceProvider provider)
         {
             using var scope = provider.CreateScope();
             var actions = scope.ServiceProvider.GetServices<IAssistantActionSource>().SelectMany(source => source.Definitions).ToArray();

@@ -272,6 +272,22 @@ public sealed class AssistantPersistenceTests(ApiFactory factory)
         }
     }
     [Fact]
+    public async Task Preparing_personal_access_preserves_the_default_budget_for_organizations()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        foreach (var enabled in new[] { true, false })
+        {
+            await AssistantTestData.PersonalAsync(isolated, enabled);
+            using var scope = isolated.Services.CreateScope();
+            var settings = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Set<AssistantPlatformSettings>().AsNoTracking().SingleAsync(AssistantTestData.Ct);
+            Assert.Equal(enabled, settings.PersonalEnabled);
+            Assert.Equal(AssistantFeature.DefaultMonthlyOrganizationBudget, settings.MonthlyOrganizationBudget.Amount);
+        }
+    }
+
+    [Fact]
     public async Task Global_settings_require_security_evidence_without_an_active_tenant()
     {
         using var scope = factory.Services.CreateScope();

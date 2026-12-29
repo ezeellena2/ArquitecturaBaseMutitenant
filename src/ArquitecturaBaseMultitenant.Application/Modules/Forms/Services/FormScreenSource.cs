@@ -11,6 +11,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormScreenSource : IAssistantScreenSource
 {
     private const string ModuleKey = "forms";
+    private static readonly AssistantScreenRecord FormWithReadPermission = new("form", FormReadSource.Get, 1, "formId")
+    {
+        RequiredPermission = Permissions.Forms.Read,
+    };
+    private static readonly AssistantScreenRecord Document = new("formDocument", FormManagementReadSource.Documents, 1, "documentId");
 
     public ResourceManager Texts => FormsTexts.ResourceManager;
 
@@ -64,6 +69,7 @@ internal sealed class FormScreenSource : IAssistantScreenSource
         {
             Permissions = [Permissions.Forms.RecordsCreate],
             Module = ModuleKey,
+            Record = FormWithReadPermission,
             HelpTopics = ["forms.entry"],
         },
         new("business.forms.records.detail", Access.Business, "/org/formularios/{parentId}/respuestas/{id}/completa")
@@ -84,18 +90,21 @@ internal sealed class FormScreenSource : IAssistantScreenSource
         {
             Permissions = [Permissions.Forms.RulesManage],
             Module = ModuleKey,
+            Record = FormWithReadPermission,
             HelpTopics = ["forms.rules"],
         },
         new("business.forms.suggestions", Access.Business, "/org/formularios/{id}/sugerencias")
         {
             Permissions = [Permissions.Forms.SuggestionsManage],
             Module = ModuleKey,
+            Record = FormWithReadPermission,
             HelpTopics = ["forms.suggestions"],
         },
         new("business.forms.pdf", Access.Business, "/org/formularios/{id}/pdf")
         {
             Permissions = [Permissions.Forms.RulesManage],
             Module = ModuleKey,
+            Record = FormWithReadPermission,
             HelpTopics = ["forms.pdf"],
         },
         new("business.forms.catalogs", Access.Business, "/org/formularios/catalogos")
@@ -139,6 +148,7 @@ internal sealed class FormScreenSource : IAssistantScreenSource
         {
             Permissions = [Permissions.Forms.RecordsRead],
             Module = ModuleKey,
+            Record = Document,
             HelpTopics = ["forms.documents"],
         },
         new("business.forms.documents.build", Access.Business, "/org/formularios/documentos/{id}/armar")
@@ -146,12 +156,14 @@ internal sealed class FormScreenSource : IAssistantScreenSource
             Permissions = [Permissions.Forms.Manage, Permissions.Forms.RecordsRead],
             Module = ModuleKey,
             AlsoRequires = ["assistant"],
+            Record = Document,
             HelpTopics = ["forms.documents"],
         },
         new("business.forms.documents.entry", Access.Business, "/org/formularios/documentos/{id}/cargar")
         {
             Permissions = [Permissions.Forms.RecordsRead],
             Module = ModuleKey,
+            Record = Document,
             HelpTopics = ["forms.documents"],
         },
         new("business.forms.missing", Access.Business, "/org/formularios/faltan")

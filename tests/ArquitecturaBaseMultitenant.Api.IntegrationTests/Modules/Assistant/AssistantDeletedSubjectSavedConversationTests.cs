@@ -196,7 +196,7 @@ public sealed class AssistantDeletedSubjectSavedConversationTests(ApiFactory fac
         var conversation = await session.ConversationAsync();
         session.Provider.Release();
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
-            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation, "¿Qué usuarios hay?"), Guid.NewGuid());
         using var response = await session.OpenStreamAsync(send, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         Assert.Equal("start", (await stream.NextAsync(Ct)).Event);

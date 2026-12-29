@@ -6,7 +6,11 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 /// Qué registro se relee cuando la persona pregunta desde una pantalla de detalle: tipo enviado por el front, lectura del
 /// catálogo que lo trae y parámetros que reciben el identificador del registro y, si hace falta, el del padre.
 /// </summary>
-public sealed record AssistantScreenRecord(string Type, string Read, int Version, string Parameter, string? ParentParameter = null);
+public sealed record AssistantScreenRecord(string Type, string Read, int Version, string Parameter, string? ParentParameter = null)
+{
+    /// <summary>Permiso adicional de la lectura cuando la pantalla se abre sin poder consultar la ficha.</summary>
+    public string? RequiredPermission { get; init; }
+}
 
 /// <summary>
 /// Una pantalla privada donde aparece el ícono del Asistente: su clave, su acceso, la dirección del front que la identifica,

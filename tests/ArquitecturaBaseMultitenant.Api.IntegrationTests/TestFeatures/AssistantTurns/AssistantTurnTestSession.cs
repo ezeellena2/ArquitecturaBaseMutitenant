@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -258,7 +259,7 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
     {
         (Provider.ToolKey, Provider.ToolArguments, Provider.ReplyText) = (tool, arguments ?? [], reply);
         var current = (await HistoryAsync(conversationId, Ct))!.Conversation;
-        using var request = Request(HttpMethod.Post, Path + $"/conversations/{conversationId:D}/messages", Body(current), Guid.NewGuid());
+        using var request = Request(HttpMethod.Post, Path + $"/conversations/{conversationId:D}/messages", Body(current, QuestionFor(tool)), Guid.NewGuid());
         using var response = await OpenStreamAsync(request, Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         return await stream.TerminalAsync(Ct);
@@ -266,6 +267,17 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
 
     /// <summary>Lo último que recibió el modelo de una herramienta, con sus acentos y sus puntos a la vista.</summary>
     internal string LastToolResult() => System.Text.RegularExpressions.Regex.Unescape(Provider.ToolResults.Last());
+
+    /// <summary>El proveedor simulado pide una lectura concreta. La consulta debe motivarla, como en una conversación real.</summary>
+    internal string QuestionFor(string? tool)
+    {
+        if (tool is null) return "¿Qué hay?";
+        if (tool == AssistantReportBuilder.ToolKey) return "Armá un reporte de empresas";
+        using var scope = Host.Services.CreateScope();
+        var read = scope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().Find(tool)
+            ?? throw new ArgumentOutOfRangeException(nameof(tool));
+        return $"Consultá {read.Subject(System.Globalization.CultureInfo.GetCultureInfo("es"))}.";
+    }
 
     internal static string Body(AssistantConversationSummaryResponse conversation, string text = "Consulta privada de prueba") =>
         JsonSerializer.Serialize(new { text, attachmentIds = Array.Empty<Guid>(), conversationVersion = conversation.Version });

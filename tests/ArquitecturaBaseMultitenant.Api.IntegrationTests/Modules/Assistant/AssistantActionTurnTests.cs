@@ -199,7 +199,7 @@ public sealed class AssistantActionTurnTests
                 AssistantTurnTestSession.Json, Ct))!.Conversation.Version;
         }
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post, session.Path + $"/conversations/{conversation.Id:D}/messages",
-            JsonSerializer.Serialize(new { text = "Cinco imágenes de prueba.", attachmentIds = attachments, conversationVersion = version }), Guid.NewGuid());
+            JsonSerializer.Serialize(new { text = "Creá un rol con los permisos de estas cinco imágenes.", attachmentIds = attachments, conversationVersion = version }), Guid.NewGuid());
         using var response = await client.SendAsync(send, HttpCompletionOption.ResponseHeadersRead, Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
         using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
         AssistantSseTestReader.Frame frame;

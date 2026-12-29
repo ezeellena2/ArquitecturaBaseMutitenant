@@ -221,7 +221,7 @@
   <data name="Read.platform_assistant_usage@1.Area" xml:space="preserve"><value>Plataforma</value></data>
   <data name="Read.platform_assistant_usage@1.CatalogDescription" xml:space="preserve"><value>Muestra cuánto usó el Asistente cada organización en un mes y cuánto costó.</value></data>
   <data name="Read.assistant_catalog@1.Description" xml:space="preserve"><value>Buscá qué podés pedir con tu acceso actual, por área o ejemplo.</value></data>
-  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>Qué podés pedirme.</value></data>
+  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>Qué podés pedirme. Si falta una herramienta, buscá por tema en search para habilitar las coincidencias en el siguiente paso.</value></data>
   <data name="Read.assistant_catalog@1.Subject" xml:space="preserve"><value>pedidos disponibles</value></data>
   <data name="Read.assistant_catalog@1.Example" xml:space="preserve"><value>¿Qué podés hacer?</value></data>
   <data name="Read.assistant_catalog@1.Area" xml:space="preserve"><value>Ayuda</value></data>

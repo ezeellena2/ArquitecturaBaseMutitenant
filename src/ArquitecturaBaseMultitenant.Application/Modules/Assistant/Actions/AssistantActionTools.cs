@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -83,13 +84,22 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
     };
 
     /// <summary>La lista precargada: el id y el nombre corto de lo sellado que se sigue ofreciendo, o las áreas si son muchas.</summary>
-    internal async Task<AssistantActionToolData> ListAsync(AssistantActionTurn turn, CultureInfo culture, CancellationToken ct)
+    internal async Task<AssistantActionToolData> ListAsync(AssistantActionTurn turn, CultureInfo culture, CancellationToken ct,
+        bool preload = false)
     {
         var offered = await catalog.ListSealedAsync(turn.Offered, turn.ProviderModelId, ct);
-        return offered.Count > PreloadedLimit
-            ? new() { Areas = offered.Select(action => AreaOf(action.Key)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() }
-            : new() { Actions = Rows(offered, culture) };
+        var keys = offered.Select(action => action.Key).ToHashSet(StringComparer.Ordinal);
+        AssistantActionToolData list = offered.Count > PreloadedLimit
+            ? new() { Offered = keys, Areas = offered.Select(action => AreaOf(action.Key)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() }
+            : new() { Offered = keys, Actions = Rows(offered, culture) };
+        // Una precarga se reemplaza antes de cada envío. La respuesta a una llamada explícita ya forma parte del diálogo.
+        return preload ? list : list with { AdditionalRequirements = offered.Select(Requirement).ToArray() };
     }
+
+    private static AssistantReadRequirement Requirement(AssistantActionDefinition action) =>
+        new([], new[] { action.Requirement.Permission, action.Requirement.OrganizationPermission }.OfType<string>().ToArray(),
+            action.Module, ReadOnlySet<Guid>.Empty)
+        { AlsoRequires = action.AlsoRequires };
 
     /// <summary><c>read_action</c>: las acciones de un área, los campos de una acción o los nombres de las opciones de un campo.</summary>
     internal async Task<AssistantActionToolData> ReadAsync(JsonElement arguments, AssistantActionTurn turn, CultureInfo culture,
@@ -99,7 +109,8 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
         if (read.Area is { } area)
         {
             var offered = await catalog.ListSealedAsync(turn.Offered, turn.ProviderModelId, ct);
-            return new() { Actions = Rows(offered.Where(action => AreaOf(action.Key) == area).ToArray(), culture) };
+            var page = offered.Where(action => AreaOf(action.Key) == area).ToArray();
+            return new() { Actions = Rows(page, culture), AdditionalRequirements = page.Select(Requirement).ToArray() };
         }
         var entry = await catalog.FindAsync(read.Action!, turn.Offered, turn.ProviderModelId, ct);
         if (entry is null) return AssistantActionToolData.Reject(AssistantErrors.ActionNotAvailableCode);
@@ -113,10 +124,16 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
             if (page.IsFailure) return AssistantActionToolData.Reject(AssistantErrors.ActionNotAvailableCode);
             // 0068 §12: 20 opciones por página, aunque la fuente traiga más.
             var choices = page.Value.Items.Take(AssistantActionLimits.ChoicesPerPage).Select(row => row.Name).ToArray();
-            return new() { Choices = choices, HasMore = page.Value.HasNext || page.Value.Items.Count > choices.Length };
+            return new()
+            {
+                Requirement = Requirement(entry.Action),
+                Choices = choices,
+                HasMore = page.Value.HasNext || page.Value.Items.Count > choices.Length,
+            };
         }
         return new()
         {
+            Requirement = Requirement(entry.Action),
             Action = new(entry.Action.Key, Text(entry.Action, ActionTexts.NameKey(entry.Action), culture),
                 Text(entry.Action, ActionTexts.DescriptionKey(entry.Action), culture),
                 entry.Action.Kind.ToString(), entry.Action.Target is not null || entry.Action.FieldsFromTarget,
