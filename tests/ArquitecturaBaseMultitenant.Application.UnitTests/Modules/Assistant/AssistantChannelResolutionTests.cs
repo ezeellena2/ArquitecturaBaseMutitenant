@@ -413,6 +413,96 @@ public sealed class AssistantChannelResolutionTests
                 quote => Assert.Equal(price, quote.Reply));
     }
 
+    [Theory]
+    [InlineData("¿Trabajan hoy?", "09:00 – 13:00", true, false)]
+    [InlineData("¿Trabajan hoy?", "09:00 – 13:00", true, true)]
+    [InlineData("¿Trabajan hoy?", "09:00 – 13:00", false, false)]
+    [InlineData("¿Trabajan hoy?", "09:00 – 13:00", false, true)]
+    [InlineData("¿Y hoy?", "09:00-13:00", true, false)]
+    [InlineData("¿Y hoy?", "09:00-13:00", false, true)]
+    [InlineData("Do you work today?", "09:00 to 13:00", true, false)]
+    [InlineData("Do you work today?", "09:00 to 13:00", false, true)]
+    [InlineData("¿Trabajan hoy?", "De 09:00 a 13:00", true, true)]
+    [InlineData("¿Trabajan hoy?", "De 9 a 13", true, false)]
+    [InlineData("Are you working today?", "9 AM to 1 PM", true, true)]
+    [InlineData("¿Trabajan hoy?", "Sí", true, false)]
+    [InlineData("¿Trabajan hoy?", "Hoy trabajamos.", true, true)]
+    [InlineData("Are you working today?", "Yes", true, false)]
+    public void A_range_in_a_faq_depends_on_todays_calendar_even_without_schedule_keywords(
+        string question, string interval, bool closed, bool replay)
+    {
+        var turn = Question(question);
+        var date = new DateOnly(2026, 12, 29);
+        var schedule = Schedule(closed ? [new(date, ConversationBusinessDayState.Closed, [])] : []);
+        var config = schedule with { Knowledge = schedule.Knowledge! with { Faq = [new(Guid.NewGuid(), question, interval)] } };
+        var raw = ModelReply(interval);
+        DateOnly? localDate = closed ? date : null;
+        if (replay)
+        {
+            Assert.Null(AssistantChannelProposalPolicy.Restore(raw, turn, config, out _, localDate));
+            return;
+        }
+        var result = AssistantChannelProposalPolicy.Parse(raw, turn, config, out _, "es-AR", localDate: localDate);
+        Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", Assert.Single(result!.Actions).Reply);
+    }
+
+    [Theory]
+    [InlineData("¿Trabajan hoy?", "09:00 – 13:00")]
+    [InlineData("Do you work today?", "09:00 to 13:00")]
+    public void A_range_is_supported_on_the_open_day_without_a_faq(string question, string interval)
+    {
+        var turn = Question(question);
+        var date = new DateOnly(2026, 12, 29);
+        var config = Schedule([]);
+        var raw = ModelReply(interval);
+        var result = AssistantChannelProposalPolicy.Parse(raw, turn, config, out _, localDate: date);
+        Assert.Equal(interval, Assert.Single(result!.Actions).Reply);
+        Assert.Equal(interval, Assert.Single(AssistantChannelProposalPolicy.Restore(raw, turn, config, out _, date)!.Actions).Reply);
+    }
+
+    [Theory]
+    [InlineData("¿Abren hoy y dónde queda?", false)]
+    [InlineData("¿Abren hoy y dónde queda?", true)]
+    [InlineData("Are you open today and where are you?", false)]
+    [InlineData("Are you open today and where are you?", true)]
+    public void An_authorized_address_survives_the_missing_hours_in_a_double_question(string question, bool replay)
+    {
+        const string address = "Av. Norte 1500";
+        const string missing = "No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.";
+        var turn = Question(question);
+        var config = Config with { Knowledge = Knowledge with { Location = new(ConversationBusinessLocationKind.Physical, address, null, null) } };
+        var raw = JsonSerializer.Serialize(new
+        {
+            actions = new[]
+        {
+            new { kind = "AnswerFromKnowledge", reply = replay ? missing : "09:00 – 13:00" },
+            new { kind = "AnswerFromKnowledge", reply = address },
+        }
+        });
+        var result = replay ? AssistantChannelProposalPolicy.Restore(raw, turn, config)
+            : AssistantChannelProposalPolicy.Parse(raw, turn, config, out _, "es-AR");
+        Assert.NotNull(result);
+        Assert.Collection(result.Actions, first => Assert.Equal(missing, first.Reply), second => Assert.Equal(address, second.Reply));
+    }
+
+    [Theory]
+    [InlineData("¿Cuánto cuesta la visita hoy?", "09:00 – 13:00")]
+    [InlineData("¿Abren hoy?", "Av. Norte 1500")]
+    [InlineData("¿Abren hoy y dónde queda?", "1500")]
+    [InlineData("¿Abren hoy y dónde queda?", "Av. Norte 1500. Es gratis.")]
+    [InlineData("¿Abren hoy y dónde queda?", "Av. Norte 1500 de 09:00 a 13:00")]
+    public void Todays_hours_and_address_do_not_prove_a_different_answer(string question, string reply)
+    {
+        var turn = Question(question);
+        var agent = Schedule([]);
+        var config = agent with { Knowledge = agent.Knowledge! with { Location = new(ConversationBusinessLocationKind.Physical, "Av. Norte 1500", null, null) } };
+        var date = new DateOnly(2026, 12, 29);
+        var raw = ModelReply(reply);
+        var proposed = AssistantChannelProposalPolicy.Parse(raw, turn, config, out _, "es-AR", localDate: date);
+        Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", Assert.Single(proposed!.Actions).Reply);
+        Assert.Null(AssistantChannelProposalPolicy.Restore(raw, turn, config, out _, date));
+    }
+
     private static ConversationAgentConfig Schedule(ConversationKnowledgeSpecialDate[] special)
     {
         var days = Enumerable.Repeat(new ConversationKnowledgeDay(ConversationBusinessDayState.Unknown, []), 7).ToArray();

@@ -116,6 +116,8 @@ Si ofrecés varias opciones, identificá cada una con su nombre completo. Por ej
 
 Si preguntan «¿Qué horario tienen hoy?», cuenta el día en que llegó la consulta según la zona horaria de la organización. En **Conocimiento › Horarios**, una **Fecha especial** tiene prioridad sobre la semana habitual. Si ese día cerrás, el Asistente no debe ofrecer el horario de apertura de otro día.
 
+Esa prioridad también vale si una pregunta frecuente menciona el horario habitual. Si preguntan a la vez por la apertura de hoy y la dirección, el Asistente puede dar la dirección confirmada aunque falte el horario.
+
 ## Lo que conviene saber
 
 <AccordionGroup>
@@ -147,6 +149,7 @@ Si preguntan «¿Qué horario tienen hoy?», cuenta el día en que llegó la con
 11. En el simulador, cargá la dirección «Av. Norte 1500» y preguntá «¿Precio de la visita?». Comprobá que no use 1500 como precio ni diga que es gratis. Agregá esa pregunta con la respuesta «La visita es gratis solo para socios» y verificá que conserve la condición. Quitá la respuesta y volvé a preguntar. El Asistente debe aclarar que le falta el dato.
 12. Cargá solo «El plan cuesta 1500 pesos» y preguntá por el **Plan A**. Debe aclarar que le falta ese precio. Cambiá el dato a «El Plan A cuesta 1500 pesos» y comprobá que pueda informar el precio de esa opción.
 13. En el simulador, preguntá por el horario de hoy con el horario habitual cargado. Agregá una fecha especial para hoy y repetí la consulta, primero con otro horario y después con el negocio cerrado. Verificá que no ofrezca el horario habitual. Si no hay datos para hoy, debe aclararlo.
+14. Probá «¿Trabajan hoy?» con una pregunta frecuente que indique el horario habitual y una fecha especial de cierre. El horario habitual no debe aparecer. Después dejá el horario sin definir, cargá la dirección y preguntá «¿Abren hoy y dónde queda?». Comprobá que conserve la dirección y aclare que le falta el horario.
 
 ## Seguí con
 

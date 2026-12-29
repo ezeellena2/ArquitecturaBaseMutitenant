@@ -12,14 +12,30 @@ internal static partial class AssistantChannelPricePolicy
     {
         var answer = IdentifierNormalizer.FoldDiacritics(reply, collapseWhitespace: true);
         var subject = ClaimSubject(answer, reply);
+        var schedule = Hours().IsMatch(answer) || ClockOrRange().IsMatch(answer);
+        if (subject is null && !schedule && ConfirmedAddress(question, reply, knowledge)) return true;
+
         // Las excepciones del calendario prevalecen sobre cualquier texto libre, incluso una FAQ exacta.
         // En una pregunta doble, un precio separado sigue necesitando su propia fuente.
-        if (ChecksToday(question, answer, subject))
-            return knowledge is not null && localDate is { } date && ConfirmedToday(answer, knowledge.Hours, date);
-        if (subject is null && !reply.Any(char.IsDigit) && !Commercial().IsMatch(question)
-            && !AsksAmount().IsMatch(question) && !AmountCode().IsMatch(input ?? string.Empty)) return true;
+        var price = Commercial().IsMatch(question) || AsksAmount().IsMatch(question) || AmountCode().IsMatch(input ?? string.Empty);
+        if (Today().IsMatch(question) || Today().IsMatch(answer))
+        {
+            var asksHours = Hours().IsMatch(question) || WorkingToday().IsMatch(question);
+            if (schedule || asksHours && !(price && subject is not null))
+                return (!price || asksHours) && knowledge is not null && localDate is { } date && ConfirmedToday(answer, knowledge.Hours, date);
+        }
+        if (subject is null && !reply.Any(char.IsDigit) && !price) return true;
         if (knowledge is null || question.Length == 0) return false;
+        return ConfirmedFact(input, question, answer, reply, knowledge, subject);
+    }
 
+    private static bool ConfirmedAddress(string question, string reply, ConversationAgentKnowledge? knowledge) =>
+        knowledge is not null && knowledge.Location.Kind != ConversationBusinessLocationKind.Unknown
+        && Location().IsMatch(question) && reply.Any(char.IsLetter) && SameText(knowledge.Location.Address, reply);
+
+    private static bool ConfirmedFact(string? input, string question, string answer, string reply,
+        ConversationAgentKnowledge knowledge, string? subject)
+    {
         // Una FAQ identifica también el asunto de una respuesta breve como «es gratis».
         var faq = knowledge.Faq.Any(item => SameText(item.Question, input) && SameText(item.Answer, reply));
         var quoted = SameText(knowledge.Products, reply) || SameText(knowledge.Policies, reply);
@@ -47,8 +63,6 @@ internal static partial class AssistantChannelPricePolicy
 
     private static bool OtherFact(string question, string answer, string reply, ConversationAgentKnowledge knowledge, bool quoted)
     {
-        if (Location().IsMatch(question) && knowledge.Location.Kind != ConversationBusinessLocationKind.Unknown
-            && SameText(knowledge.Location.Address, reply)) return true;
         if (Hours().IsMatch(question) && ConfirmedHours(question, answer, knowledge.Hours, quoted)) return true;
         if (!quoted) return false;
 
@@ -60,10 +74,6 @@ internal static partial class AssistantChannelPricePolicy
         return subject.Length > 0 && Questions().Split(question).Any(part =>
             request.Match(part.Trim()) is { Success: true } match && Subject(match.Groups["subject"].Value) == subject);
     }
-
-    private static bool ChecksToday(string question, string answer, string? priceSubject) =>
-        (Today().IsMatch(question) || Today().IsMatch(answer))
-        && (Hours().IsMatch(answer) || priceSubject is null && Hours().IsMatch(question));
 
     private static bool ConfirmedToday(string answer, ConversationKnowledgeHours hours, DateOnly date)
     {
@@ -168,6 +178,17 @@ internal static partial class AssistantChannelPricePolicy
 
     [GeneratedRegex(@"\b(?:hoy|today)\b", RegexOptions.CultureInvariant)]
     private static partial Regex Today();
+
+    [GeneratedRegex(@"\b(?:trabajan?|(?:do|are) you work(?:ing)?)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex WorkingToday();
+
+    // Para exigir el calendario alcanza una hora o franja dentro de una frase. Para acreditarla,
+    // ConfirmedToday exige la respuesta completa y los dos extremos del mismo tramo.
+    private const string Hour = @"\d{1,2}(?:[:.h]?\d{2})?(?:\s*(?:[ap]\.?m\.?|hs?))?";
+
+    [GeneratedRegex(@"\b(?:\d{1,2}[:h]\d{2}|\d{1,2}\s*(?:[ap]\.?m|hs?)|" + Hour +
+        @"\s*(?:\p{Pd}|a|hasta|to|until|through|y|and)\s*" + Hour + @")\b", RegexOptions.CultureInvariant)]
+    private static partial Regex ClockOrRange();
 
     [GeneratedRegex(@"\b(?:horarios?|abren?|abrimos|cierran?|cerramos|abiert[oa]s?|cerrad[oa]s?|atienden?|atendemos|hora|" +
         @"hours?|open(?:s|ing)?|close[ds]?|closing|time)\b", RegexOptions.CultureInvariant)]
