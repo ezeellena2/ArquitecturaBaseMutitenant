@@ -37,7 +37,7 @@ src/ArquitecturaBaseMultitenant.Api/OpenApi/ValidationContractContributor.cs | V
 src/ArquitecturaBaseMultitenant.Api/Program.cs | <top-level> | - | 98
 src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitMiddleware.cs | RateLimitMiddleware.InvokeAsync(HttpContext, IRateLimitService, ITenantContext) | - | 64
 src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | TenantResolutionMiddleware.InvokeAsync(HttpContext, IAccessStatusCache, ITenantAccessInitializer, ITenantReader) | 39 | 103
-src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 92
+src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 90
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionTools.cs | AssistantActionTools.TryPropose(JsonElement, ProposeArguments) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 127
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantAgentPolicy.cs | AssistantAgentPolicy.Validate(ConversationAgentConfig, ConversationAgentInboxLimits) | 28 | -
@@ -141,4 +141,4 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobCatalogSyn
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/InvitationCommand.cs | InvitationCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 97
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/PlatformCommand.cs | PlatformCommand.TryExecuteAsync(IServiceProvider, string, Guid, Guid, CancellationToken) | - | 86
 tools/ArquitecturaBaseMultitenant.RealE2ESetup/Program.cs | <top-level> | - | 96
-tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs | RecorridoHost.RunAsync(Email, string, CancellationToken) | - | 75
+tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs | RecorridoHost.RunAsync(Email, string, CancellationToken) | - | 74

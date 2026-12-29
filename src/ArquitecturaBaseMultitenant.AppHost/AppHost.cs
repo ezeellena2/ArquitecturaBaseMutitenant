@@ -71,10 +71,7 @@ if (isolatedE2e)
         ?? throw new InvalidOperationException("MT_E2E_PICKUP_DIR is required for the isolated E2E run.");
     var readyFile = Environment.GetEnvironmentVariable("MT_E2E_READY_FILE")
         ?? throw new InvalidOperationException("MT_E2E_READY_FILE is required for the isolated E2E run.");
-    if (!Path.IsPathFullyQualified(pickupDirectory) || !Path.IsPathFullyQualified(readyFile))
-        throw new InvalidOperationException("The isolated E2E paths must be absolute.");
-    var setupProject = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "tools",
-        "ArquitecturaBaseMultitenant.RealE2ESetup", "ArquitecturaBaseMultitenant.RealE2ESetup.csproj"));
+    var setupProject = LocalResources.IsolatedSetupProject(builder.AppHostDirectory, pickupDirectory, readyFile);
     // La misma herramienta hospeda la API real Testing y prepara E7 en ese mismo IServiceProvider/base.
     var api = builder.AddExecutable("api", "dotnet", builder.AppHostDirectory,
             "run", "--project", setupProject, "--no-build", "--no-launch-profile", "--", "--recorrido-host")
@@ -82,6 +79,7 @@ if (isolatedE2e)
         .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Testing")
         .WithEnvironment("DOTNET_ENVIRONMENT", "Testing")
         .WithEnvironment("MT_E2E_ISOLATED", "1")
+        .WithEnvironment("MT_E2E_MENU_WHATSAPP", Environment.GetEnvironmentVariable("MT_E2E_MENU_WHATSAPP") == "1" ? "1" : "0")
         .WithEnvironment("MT_E2E_BUSINESS_EMAIL", businessEmail)
         .WithEnvironment("MT_E2E_PICKUP_DIR", pickupDirectory)
         .WithEnvironment("MT_E2E_READY_FILE", readyFile)

@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -107,7 +108,7 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
         await using var host = graph.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             ConfigureAgent(services);
-            if (enabled && example != Example.Default) services.AddSingleton<Predicate<WhatsAppChat>>(static _ => true);
+            if (enabled && example != Example.Default) RecorridoWhatsAppModule.EnableMenu(services);
         }));
         using var owner = WhatsAppAttentionJourney.Client(host);
         using var visitor = WhatsAppAttentionJourney.Client(host);
@@ -273,6 +274,12 @@ public sealed class WhatsAppResponseMenuTests(ManualJobsFixture fixture)
         await using var reader = example is Example.Rollback or Example.RevokedRollback
             ? graph.WithWebHostBuilder(builder => builder.ConfigureTestServices(ConfigureAgent)) : null;
         using var readerClient = reader is null ? null : WhatsAppAttentionJourney.Client(reader);
+        if (reader is not null)
+        {
+            var attachment = new PrepareWhatsAppFormDocument(tenantId, Guid.NewGuid(), Guid.NewGuid());
+            Assert.False(host.Services.GetRequiredService<Predicate<PrepareWhatsAppFormDocument>>()(attachment));
+            Assert.False(reader.Services.GetRequiredService<Predicate<PrepareWhatsAppFormDocument>>()(attachment));
+        }
         if (example == Example.RevokedRollback)
         {
             receiver = reader!.Services;

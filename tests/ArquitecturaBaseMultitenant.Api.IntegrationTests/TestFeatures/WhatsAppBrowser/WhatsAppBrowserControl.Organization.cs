@@ -4,8 +4,10 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -44,7 +46,17 @@ public sealed partial class WhatsAppBrowserControl
     private async Task<object> OrganizationAsync(WhatsAppBrowserRequest request, ScenarioCursor scenario, HttpClient client,
         DateTime nowUtc, CancellationToken ct)
     {
-        if (request.Kind == "orgNumber") return new { numberId = await OrganizationNumberAsync(request, ct) };
+        if (request.Kind == "orgNumber")
+        {
+            var numberId = await OrganizationNumberAsync(request, ct);
+            return new
+            {
+                numberId,
+                menuEnabled = _services.GetRequiredService<Predicate<WhatsAppChat>>() == RecorridoWhatsAppModule.Menu,
+                photosEnabled = _services.GetRequiredService<Predicate<PrepareWhatsAppFormDocument>>()(
+                    new PrepareWhatsAppFormDocument(request.TenantId, Guid.NewGuid(), Guid.NewGuid())),
+            };
+        }
         if (!_organizationNumbers.TryGetValue(request.Scenario, out var number))
             throw new InvalidOperationException("Fixture scenario has no organization number.");
         return request.Kind switch
@@ -136,7 +148,11 @@ public sealed partial class WhatsAppBrowserControl
         {
             var reply = request.Reply!;
             // Lo que eligió llega con el texto que vio, como en WhatsApp.
-            var title = (await BotTurnsAsync(number, scenario, ct)).SelectMany(Choices).LastOrDefault(choice => choice.Id == reply.Id)?.Title ?? reply.Id;
+            var menu = WhatsAppAssistantButtonPayload.TryRead(reply.Id, out _, out _) ||
+                WhatsAppDocumentChoicePayload.TryRead(reply.Id, out _, out _);
+            var title = menu
+                ? scenario.DeliveredChoices.GetValueOrDefault(reply.Id) ?? throw new InvalidOperationException("Choice was not delivered to this scenario.")
+                : (await BotTurnsAsync(number, scenario, ct)).SelectMany(Choices).LastOrDefault(choice => choice.Id == reply.Id)?.Title ?? reply.Id;
             if (reply.Id == BotButtons.Unsubscribe) { message["type"] = "button"; message["button"] = new { payload = reply.Id, text = title }; }
             else
             {
@@ -177,7 +193,8 @@ public sealed partial class WhatsAppBrowserControl
     /// </summary>
     private async Task<object> OrganizationDeliverAsync(OrganizationNumber number, ScenarioCursor scenario, CancellationToken ct)
     {
-        var (delivered, flows) = await DeliverScenarioOutboxAsync(number, scenario, ct);
+        var messages = new List<object>();
+        var (delivered, flows) = await DeliverScenarioOutboxAsync(number, scenario, ct, messages);
         object? lastFlow = null;
         if (flows.Count > 0)
         {
@@ -202,7 +219,7 @@ public sealed partial class WhatsAppBrowserControl
             };
         }
 
-        return new { delivered, flowsCount = flows.Count, lastFlow };
+        return new { delivered, flowsCount = flows.Count, lastFlow, messages };
     }
 
     /// <summary>
@@ -255,7 +272,8 @@ public sealed partial class WhatsAppBrowserControl
     private async Task<(int Delivered, IReadOnlyList<FlowTokenRecordingSender.RecordedFlow> Flows)> DeliverScenarioOutboxAsync(
         OrganizationNumber number,
         ScenarioCursor scenario,
-        CancellationToken ct)
+        CancellationToken ct,
+        List<object>? messages = null)
     {
         var sender = _services.GetService<FlowTokenRecordingSender>()
             ?? throw new InvalidOperationException("Fixture flow sender is not registered.");
@@ -270,9 +288,11 @@ public sealed partial class WhatsAppBrowserControl
                 from message in Messages(db, number, scenario)
                 where message.OutboxMessageId != null
                 join outbox in db.OutboxMessages.AsNoTracking() on message.OutboxMessageId equals outbox.Id
+                from action in db.Set<WhatsAppAssistantAction>().AsNoTracking()
+                    .Where(item => item.OutboxMessageId == outbox.Id).DefaultIfEmpty()
                 where outbox.Status == OutboxStatus.Pending
-                orderby message.CreatedAtUtc, message.Id
-                select outbox.Id).Distinct().ToArrayAsync(ct);
+                orderby message.CreatedAtUtc, action.Position, message.Id
+                select outbox.Id).ToArrayAsync(ct);
         }
 
         var delivered = 0;
@@ -298,7 +318,16 @@ public sealed partial class WhatsAppBrowserControl
                 if (claimed.IsFailure || !claimed.Value || string.IsNullOrEmpty(encryptedPayload)) continue;
             }
 
-            var receipt = await sender.SendWithReceiptAsync(protector.Unprotect(encryptedPayload), ct);
+            var payload = protector.Unprotect(encryptedPayload);
+            var outbound = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload);
+            if (outbound is null || outbound.PhoneNumberId != number.PhoneNumberId || outbound.To != scenario.Phone ||
+                outbound.OrganizationId is { } organization && organization != number.TenantId ||
+                outbound.ChannelId is { } channel && channel != number.ChannelId)
+                throw new InvalidOperationException("Fixture outbox destination does not belong to the scenario.");
+            var allowed = !outbound.AssistantManaged || await BeginAssistantAsync(number, outboxId, outbound, ct);
+            var receipt = allowed
+                ? await sender.SendWithReceiptAsync(payload, ct)
+                : OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.ReadOnly, retryable: false);
             await using (var completeScope = _services.CreateAsyncScope())
             {
                 var completed = await completeScope.ServiceProvider.GetRequiredService<IOutboxDispatchService>()
@@ -307,10 +336,29 @@ public sealed partial class WhatsAppBrowserControl
                     throw new InvalidOperationException("Fixture outbox completion failed.");
             }
 
+            if (!receipt.IsAccepted) continue;
             delivered++;
+            if (outbound is { AssistantManaged: true, Flow: null, FileId: null, IsAuthentication: false })
+            {
+                var buttons = outbound.ReplyButtons ?? [];
+                var list = outbound.ListRows ?? [];
+                foreach (var choice in buttons.Concat(list)) scenario.DeliveredChoices[choice.Id] = choice.Title;
+                messages?.Add(new { text = outbound.Body, buttons, list });
+            }
         }
 
         return (delivered, sender.ListFlows(number.PhoneNumberId, scenario.Phone, scenario.SinceUtc));
+    }
+
+    // El doble sustituye el transporte. La aplicación decide si el envío sigue autorizado y registra el intento.
+    private async Task<bool> BeginAssistantAsync(OrganizationNumber number, Guid outboxId, WhatsAppOutboundMessage message, CancellationToken ct)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(number.TenantId);
+        var result = await scope.ServiceProvider.GetRequiredService<IWhatsAppAssistantDeliveryService>()
+            .BeginAsync(outboxId, message, message.ChannelId, ct);
+        if (result.IsFailure) throw new InvalidOperationException("Fixture delivery validation failed.");
+        return result.Value;
     }
 
     /// <summary>
