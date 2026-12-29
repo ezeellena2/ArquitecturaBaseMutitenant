@@ -30,7 +30,9 @@ const respuestas = ['AssistantChannelProposalPolicy','AssistantChannelResolution
 
 const ejecucion = [...respuestas,'Application/Modules/Assistant/Services/AssistantChannelExecutionRequester',
   'Application/Modules/Assistant/Services/ConversationAgentService'];
-const horario = [...ejecucion,'Application/Modules/Assistant/Services/AssistantChannelTurnBuilder'];
+const turno = 'Application/Modules/Assistant/Services/AssistantChannelTurnBuilder';
+const simulador = 'Application/Modules/Assistant/Services/AssistantAgentSimulationRequester';
+const horario = [...ejecucion,turno];
 
 export const catalogo = [
   prueba(1, [...archivos,'Api/Modules/Forms/Controllers/BusinessFormRecordsController',
@@ -157,8 +159,10 @@ export const catalogo = [
     'Today_uses_the_organizations_local_date_on_both_paths',
     'An_unknown_or_different_day_cannot_supply_todays_hours',
     'A_closure_overrides_the_weekly_faq_without_erasing_a_separate_confirmed_price',
-  ].map(nombre=>prueba(30,[...horario,'Application/Modules/Assistant/Services/AssistantAgentSimulationRequester'],
+  ].map(nombre=>prueba(30,[...horario,simulador],
     'Modules.Assistant.AssistantChannelResolutionTests.'+nombre,'Application.UnitTests')),
+  prueba(30,[...respuestas,turno,simulador,'Application/Modules/Assistant/Services/AssistantAgentSimulationBuilder'],
+    'Modules.Assistant.AssistantConversationAgentTests.Simulation_uses_the_local_day_for_todays_special_hours'),
   prueba(30,horario,
     'Modules.Assistant.AssistantConversationAgentTests.Special_hours_for_today_survive_recovery_without_another_provider_call'),
   prueba(30,ejecucion,

@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
@@ -30,6 +31,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
@@ -92,10 +94,7 @@ public sealed class AssistantConversationAgentTests
         Assert.NotNull(place);
         var zones = services.GetRequiredService<ITimeZoneService>();
         var today = DateOnly.FromDateTime(zones.ConvertToLocal(input.AtUtc, place.TimeZoneId));
-        var regular = new ConversationKnowledgeDay(ConversationBusinessDayState.Open, [new("09:00", "13:00", false)]);
-        var special = new ConversationKnowledgeSpecialDate(today, ConversationBusinessDayState.Open, [new("14:00", "18:00", false)]);
-        var knowledge = new ConversationAgentKnowledge(new("Taller", ""), new(ConversationBusinessLocationKind.Unknown, null, null, null),
-            new(Enumerable.Repeat(regular, 7).ToArray(), [special]), null, null, []);
+        var knowledge = HoursOn(today);
         await ConfigureAgentAsync(host, tenantId, knowledge);
         probe.Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"14:00 – 18:00"}]}""";
         foreach (var proposal in new[] { await ProposeAsync(host, tenantId, turn), await ProposeAsync(host, tenantId, turn) })
@@ -104,6 +103,57 @@ public sealed class AssistantConversationAgentTests
             Assert.Equal("14:00 – 18:00", Assert.Single(proposal.Value.Actions).Reply);
         }
         Assert.Single(probe.Contexts);
+    }
+
+    [Fact]
+    public async Task Simulation_uses_the_local_day_for_todays_special_hours()
+    {
+        var probe = new ProviderProbe { Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"14:00 – 18:00"}]}""" };
+        probe.Release.TrySetResult();
+        await using var session = await ChannelSessionAsync(probe);
+        var actor = await AssistantExecutionActorTests.CaptureAsync(session.Client);
+        var host = session.Host.Services;
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
+        using var scope = host.CreateScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(session.TenantId!.Value, TenantKind.Business);
+
+        // El mensaje ya cayó el miércoles en UTC, pero aún es martes para la organización de Buenos Aires.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 30, 1, 0, 0, TimeSpan.Zero));
+        var builder = ActivatorUtilities.CreateInstance<AssistantAgentSimulationBuilder>(services, clock);
+        var simulation = new AssistantAgentSimulationRequester(new CapturedOperator(actor), builder,
+            services.GetRequiredService<AssistantOperatorChannelRequester>(), services.GetRequiredService<ITimeZoneService>());
+        var result = await simulation.SimulateAsync(AgentConfig(HoursOn(new DateOnly(2026, 12, 29))),
+            new(["¿Qué horario tienen hoy?"], StructuredConversationInbox.Customers), Ct);
+
+        Assert.Equal(Error.None, result.Error);
+        Assert.Single(probe.Contexts);
+        var preview = Assert.Single(result.Value.Actions).Preview;
+        Assert.Equal(ConversationActionKind.AnswerFromKnowledge, preview.Kind);
+        Assert.Equal("14:00 – 18:00", preview.Text);
+    }
+
+    private sealed class CapturedOperator(ExecutionActor actor) : IExecutionActorFactory
+    {
+        public Task<Result<ExecutionActor>> CaptureAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success(actor));
+
+        public Task<Result<ExecutionActor>> RevalidateAsync(ExecutionActor actor, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private static ConversationAgentKnowledge HoursOn(DateOnly today)
+    {
+        var regular = new ConversationKnowledgeDay(ConversationBusinessDayState.Open, [new("09:00", "13:00", false)]);
+        var special = new ConversationKnowledgeSpecialDate(today, ConversationBusinessDayState.Open, [new("14:00", "18:00", false)]);
+        return new ConversationAgentKnowledge(new("Taller", ""), new(ConversationBusinessLocationKind.Unknown, null, null, null),
+            new(Enumerable.Repeat(regular, 7).ToArray(), [special]), null, null, []);
+    }
+
+    private static ConversationAgentConfig AgentConfig(ConversationAgentKnowledge? knowledge)
+    {
+        var defaults = new ConversationAgentInboxLimits(400, 20, 2, null);
+        return new ConversationAgentConfig(new("Agente", "Perfil", "Breve", "Pruebas", "", "", ""), [], new(defaults, defaults), 0, knowledge, null);
     }
 
     [Fact]
@@ -452,8 +502,7 @@ public sealed class AssistantConversationAgentTests
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         var settings = services.GetRequiredService<IConversationAgentSettings>();
-        var defaults = new ConversationAgentInboxLimits(400, 20, 2, null);
-        var config = new ConversationAgentConfig(new("Agente", "Perfil", "Breve", "Pruebas", "", "", ""), [], new(defaults, defaults), 0, knowledge, null);
+        var config = AgentConfig(knowledge);
         var invalidOptions = await settings.ListOfferFormOptionsAsync(new ConversationAgentFormOptionsRequest { PageSize = 11 }, Ct);
         Assert.Equal("Validation.Failed", invalidOptions.Error.Code);
         var stored = await settings.SaveAsync(config, Ct);
