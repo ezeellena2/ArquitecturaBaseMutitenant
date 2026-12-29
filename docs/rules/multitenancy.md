@@ -66,7 +66,7 @@ flowchart TD
 - `DataClassificationTests` (E2) controla clase, esquema y filtro de cada entidad. `QueryFilterBypassTests` (E0) limita las excepciones al aislamiento.
 - `TenantScopeUsageTests` (E2) limita quién entra a un alcance, fija su clase o abre la conexión del contexto. `AccessDeclarationTests` (E0) controla el acceso declarado y la lista cerrada de acciones anónimas.
 - `TenantContextTests` (E0) y `TenantConnectionTests` (E0): entrar con la conexión o la transacción abiertas se rechaza, y la conexión siguiente lleva la organización del alcance.
-- `RouteIsolationMatrixTests` (E9): en toda ruta, lo ajeno da 404 igual que un identificador inventado, sin devolver ni cambiar nada. `TenantAvailabilityTests` (E10) y `TenantRevisionTests` (E10): el mantenimiento no se nota desde afuera, no gasta claves y una sesión de antes no guarda.
+- Antes de cambiar la imagen de PostgreSQL, verificá el [parche de aislamiento](../despliegue/base-de-datos.md). `imagenes.test.mjs` exige la misma versión en desarrollo, pruebas y guía. `RouteIsolationMatrixTests` (E9): en toda ruta, lo ajeno da 404 igual que un identificador inventado, sin devolver ni cambiar nada. `TenantAvailabilityTests` (E10) y `TenantRevisionTests` (E10): el mantenimiento no se nota desde afuera, no gasta claves y una sesión de antes no guarda.
 
 ## Detalle
 [architecture/multitenancy.md](../architecture/multitenancy.md) · [permisos](permisos.md) · [api-http](api-http.md)

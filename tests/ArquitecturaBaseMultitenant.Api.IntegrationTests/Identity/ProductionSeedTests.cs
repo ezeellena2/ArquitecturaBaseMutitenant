@@ -65,7 +65,7 @@ public sealed partial class ProductionSeedTests
     [InlineData(true)]
     public async Task Empty_migrated_database_in_production_seeds_web_settings_and_legal_texts_once(bool separateNames)
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:18.3")
+        await using var postgres = new PostgreSqlBuilder("postgres:18.7")
             .WithDatabase("postgres")
             .Build();
         await postgres.StartAsync(TestContext.Current.CancellationToken);

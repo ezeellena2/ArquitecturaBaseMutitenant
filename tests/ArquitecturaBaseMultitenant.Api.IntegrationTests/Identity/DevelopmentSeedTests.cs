@@ -26,7 +26,7 @@ public sealed class DevelopmentSeedTests
     [Fact]
     public async Task Development_seed_creates_business_and_two_personal_spaces_once()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:18.3")
+        await using var postgres = new PostgreSqlBuilder("postgres:18.7")
             .WithDatabase("postgres")
             .Build();
         await postgres.StartAsync(TestContext.Current.CancellationToken);

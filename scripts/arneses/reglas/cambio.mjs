@@ -11,6 +11,7 @@ import { lectorDeCodigos } from './listados.mjs';
 import { revisarResumen } from './resumen.mjs';
 import { revisarPiezas } from './comunes.mjs';
 import { revisarPuertas } from './puertas.mjs';
+import { revisarImagen } from './imagenes.mjs';
 import { revisarPremisas } from './premisas.mjs';
 
 function esFuente(archivo) {
@@ -139,6 +140,9 @@ export async function controlar(raiz, revisiones = ['--cached']) {
     const version = signo => filas.filter(l => l.startsWith(signo) || l.startsWith(' ')).map(l => l.slice(1)).join('\n');
     if (anterior?.endsWith('/plan.md') && anterior!==ruta)
       cambios.push({archivo:anterior,antes:await leerRecurso(raiz,base,anterior),despues:''});
+    if (ruta && filas.length && (ruta==='docs/despliegue/base-de-datos.md' ||
+        (ruta.endsWith('.cs') && (ruta.endsWith('/AppHost.cs') || parche.includes('postgres')))))
+      salida.push(...revisarImagen(ruta,version('+')));
     if (esDocumento(ruta)) {
       const despues = filas.length ? version('+')+'\n' : await leerRecurso(raiz,destino,ruta);
       const antes = anterior === ruta ? version('-')+'\n' : null;
