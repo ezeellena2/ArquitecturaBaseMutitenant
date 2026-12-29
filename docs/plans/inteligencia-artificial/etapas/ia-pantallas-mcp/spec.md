@@ -143,17 +143,17 @@ Los diez pasos, contestados, están en el [plan](plan.md).
 
 ## Qué verificar al arrancar ✓
 
-Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en Claude de verdad. Con un «no» en 1, 2 o 2b no se programa y se avisa.
+Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2, 5b y 6 en Claude de verdad. Con un «no» en 1, 2 o 2b no se programa y se avisa.
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
-| 1 | Claude Desktop muestra una vista de nuestro servidor con la conexión actual, por el puente local o por una dirección pública de prueba | Sí, por alguno de los dos |
-| 2 | La IA no ve la herramienta marcada solo para la vista, y la vista sí la puede llamar | Sí: la documentación de .NET lo describe así |
+| 1 | Claude Desktop muestra una vista de nuestro servidor con la conexión actual, por el puente local o por una dirección pública de prueba | **En parte, el 28/12.** Con un servidor de mentira en la PC, la aplicación de Claude avisa que muestra vistas y pide la nuestra. Falta verla dibujada y repetirlo con nuestro servidor |
+| 2 | La IA no ve la herramienta marcada solo para la vista, y la vista sí la puede llamar | **La primera parte, contestada el 28/12: no la ve.** De tres herramientas, Claude le ofreció a la IA solo la visible. Falta que la vista llame a la suya |
 | 2b | Sin sesión, el servidor sabe en cada pedido si el programa muestra vistas | **Contestado el 28/12: no siempre.** Depende de la versión del protocolo. Se usa la dirección propia. Falta comprobarla con los mismos controles |
 | 3 | `ModelContextProtocol.Extensions.Apps` 2.4.0 funciona con nuestro servidor sin sesión | Sí. Es experimental: su aviso `MCPEXP003` se silencia solo en `McpViewCatalog.cs` |
 | 4 | `@modelcontextprotocol/ext-apps` y `vite-plugin-singlefile` compilan con nuestro Vite, React y Zod | Sí, por sus versiones declaradas |
 | 5 | Recuperar por la clave el resultado de un alta y de una baja, sin volver a escribir, en los seis momentos de VM-03 | Sí, con el vínculo durable y no con la consulta global. Si no, V1 dice «Sin confirmar» al volver a abrir |
-| 5b | El programa no le pasa a la IA los datos reservados a la vista | **Contestado el 28/12: puede pasárselos.** Por eso el comprobante lo pide la vista. Falta comprobar en Claude que esa respuesta no le llegue a la IA |
+| 5b | El programa no le pasa a la IA los datos reservados a la vista | **Contestado el 28/12: puede pasárselos.** Por eso el comprobante lo pide la vista. En Claude, a la IA le llegó solo el texto, sin los datos de la vista ni los reservados. Falta comprobar que tampoco le llegue la respuesta que pide la vista |
 | 6 | Qué pasa en Claude en la web, en el celular y en ChatGPT | No se promete. Se anota |
 
 ## Decisiones tomadas

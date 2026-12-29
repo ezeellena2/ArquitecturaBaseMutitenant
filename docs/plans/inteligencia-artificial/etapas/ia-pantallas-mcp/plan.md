@@ -76,6 +76,7 @@ _Fecha de origen · 2026-12-28_
 | ★ [MCP](../../../../rules/api-http.md) | Sí | B4-mcp · Para quien muestra vistas: revisar por acción, y opciones y confirmar solo para la vista. Para los demás, el catálogo de hoy | `McpCapabilityCatalog.cs` | VM-02 y VM-06 |  |
 | ☆ [Por WhatsApp](../../../../rules/permisos.md) | Después | V3-whatsapp · La misma declaración con botones, lista y formulario, con E2 y E3 de la [base común](../ia-base-comun/plan.md) |  |  |  |
 | ☆ [Reportes](../../../../rules/paginado-y-busqueda.md) | Después | V2-reporte · Con la tarjeta de reportes que ya existe |  |  |  |
+| ★ [Usarlo desde Claude u otra IA](../../../../rules/integrarse-con-lo-comun.md) | Sí | B2-vista · Crear, editar y quitar: las 24 acciones que ya andan por MCP, con la vista genérica y el permiso de cada una. Consultar sigue como hoy, sin vista hasta V2. Decide la credencial de la organización, y la persona cuando entre P5. Plataforma, después, con segundo factor en cada cambio | `McpCapabilityCatalog.cs` | VM-01 a VM-04, VM-06 y VM-07 |  |
 
 ## 8. Por detrás
 
@@ -117,7 +118,7 @@ _Fecha de origen · 2026-12-28_
 |---|---|---|---|
 | MV · Los seis tableros, con tres acciones cada uno | Pendiente | 29 al 31/12 | — |
 | K0a · Ensayo técnico con un cliente de prueba. Contestó 2b y 5b con un no, y la spec cambió por eso. Falta la dirección propia y que el comprobante vuelva solo a la vista | En curso | hasta el 31/12 | — |
-| K0b · El mismo ensayo en Claude de verdad. Puntos 1, 2 y 6 | Pendiente | 1 y 2/1 | K0a |
+| K0b · El mismo ensayo en Claude de verdad. Puntos 1, 2, 5b y 6. El 28/12, con un servidor de mentira, la IA no vio las herramientas reservadas ni los datos de la vista. Falta verla dibujada y que pida el comprobante | En curso | antes del corte | K0a |
 | K1 · Contrato de una acción para dibujar | Pendiente | Borrador el 31/12, generador el 3/1 | K0a |
 | B1 · Proyectar cualquier acción | Pendiente | 3/1, con el corte aprobado | K1 |
 | B2 · Revisar sin guardar | Pendiente | 3/1 | B1 |
@@ -130,7 +131,7 @@ _Fecha de origen · 2026-12-28_
 | F5 · Activar de a una las tandas 2 y 3. D1 e I1 cubren las que estén activas el 5/1 | Pendiente | 4 y 5/1, y sigue después del 8/1 | B4, F4 |
 | D1 · Documentar y publicar | Pendiente | 5/1 | F5 |
 | I1 · Recorrerla en Claude, intentando romperla | Pendiente | 5/1 | todo |
-| A1 · Que todo desarrollo nuevo la tenga: la pregunta en los diez pasos y la pieza común | Pendiente | 29/12, sin esperar el código | — |
+| A1 · Que todo desarrollo nuevo la tenga: la pregunta en los diez pasos y la pieza común | Hecha | 29/12, sin esperar el código | — |
 
 Back y front en paralelo desde K1. **El 6/1 a la noche se corta:** si I1 no pasó, queda fuera de la presentación y sigue después.
 
@@ -170,7 +171,7 @@ En la PC, con dos organizaciones de ejemplo y sin datos reales. Unos tres minuto
 | Riesgo | Qué se hace |
 |---|---|
 | Claude no muestra la vista con nuestra conexión | Lo dice K0 antes de gastar tiempo en código. Se prueba el puente local y una dirección pública de prueba, que pide el sí de Ezequiel |
-| Claude le pasa a la IA lo que es solo para la vista | Lo dice K0b, el 1 o el 2/1. Si pasa, no se habilita Confirmar: la vista muestra cómo queda y un enlace para guardarlo en la aplicación |
+| Claude le pasa a la IA lo que es solo para la vista | K0b ya mostró que no recibe los datos de la vista. Falta la respuesta que pide la propia vista. Si la recibe, no se habilita Confirmar: la vista muestra cómo queda y un enlace para guardarlo en la aplicación |
 | La librería de .NET es experimental y puede cambiar | Queda encerrada en una clase. Versión fija, la misma del resto de MCP |
 | El cupo de Claude se agota antes de la presentación. La semana se renueva el 1/1 y el 8/1, las dos veces a las 21 | K0b, I1 y los ensayos usan pocas preguntas. Se guarda un 15 % para el día 8 |
 | Coincide con E3 en los mismos archivos | Lo común con H1, H2 y F7 lo extrae una vez el que entre primero, con las pruebas de MCP intactas |
@@ -179,4 +180,4 @@ En la PC, con dos organizaciones de ejemplo y sin datos reales. Unos tres minuto
 
 ## Texto para el chat
 
-«Trabajás en «Nuestras pantallas adentro de Claude». Leé `AGENTS.md`, esta carpeta y nada más hasta entender el recorrido. Hacé MV y K0a ahora, en tu copia. No programes B ni F hasta el corte aprobado y los tableros aprobados. En K0a contestá los puntos 2b a 5b con una prueba de cada uno. K0b lo hace Claude desde el 1/1. Si algo da que no, pará y avisá. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»
+«Trabajás en «Nuestras pantallas adentro de Claude». Leé `AGENTS.md`, esta carpeta y nada más hasta entender el recorrido. Hacé MV y K0a ahora, en tu copia. No programes B ni F hasta el corte aprobado y los tableros aprobados. En K0a contestá los puntos 2b a 5b con una prueba de cada uno. K0b lo hace Claude y ya empezó. Si algo da que no, pará y avisá. No uses datos reales, no publiques direcciones y no cambies la conducta de invitar en la web.»
