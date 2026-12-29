@@ -4,6 +4,8 @@
 
 ## Qué leer ✓
 
+Consultar el [plan vigente](plan.md) y la [comparación de origen](spec-parte-contraste.md) antes de retomar una operación.
+
 1. [Comparación y ejemplos de origen](plan.md). Validar las rutas previstas contra el contrato multitenant de cada entrega.
 2. [Canal de WhatsApp](../../../features/whatsapp-flows.md), [entrega](../../../features/whatsapp-entrega.md), [Asistente del canal](../../../features/asistente-whatsapp.md), [configuración de IA](../../../features/asistente-configuracion.md), [catálogos](../../../features/formularios-catalogos.md) y [respuestas](../../../features/formularios-respuestas.md). Los archivos y pruebas de referencia están en Pasos.
 3. [Permisos](../../../rules/permisos.md), [aislamiento](../../../rules/multitenancy.md) y [módulos](../../../rules/modulos-habilitados.md) determinan quién actúa y ve el resultado. Aplicar [guardado](../../../rules/guardado.md), [idempotencia](../../../rules/idempotencia.md), [archivos](../../../rules/archivos.md), [concurrencia](../../../rules/concurrencia.md), [caché](../../../rules/cache.md) y [trabajos](../../../rules/trabajos-de-fondo.md) a la ejecución y la recuperación.
