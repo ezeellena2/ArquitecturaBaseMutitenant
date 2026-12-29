@@ -90,23 +90,30 @@ export function comprobarPlan(ruta) {
   return fase.id;
 }
 
+async function iniciar(ruta) {
+  const clave = comprobarPlan(ruta);
+  const plan = resolve(carpeta(porPlan(ruta).plan), 'plan.md');
+  if (resolve(ruta)!==plan || !existsSync(plan)) throw new Error('Falta el plan registrado en docs/plans');
+  const texto = readFileSync(plan,'utf8');
+  const { terminado } = await import('../alinear-etapas/preguntas.mjs');
+  if (terminado(texto)) throw new Error('No se inicia una entrega sobre un plan cerrado o un insumo');
+  const {spec} = porPlan(plan);
+  if (spec) {
+    const {propias,nombres} = declaraciones(texto,spec,plan);
+    if (!propias || nombres.some(s=>!existsSync(resolve(carpeta(spec),'spec'+s.slice(spec.length)+'.md'))))
+      throw new Error('Comprobar la spec de '+clave+' y sus partes');
+  }
+  const { ejecutar } = await import('../alinear-etapas/premisas.mjs');
+  if (await ejecutar(process.cwd(),[ruta,'--verificar'],console.error))
+    throw new Error('Completá los diez pasos antes de iniciar o retomar. Usá premisas.mjs '+ruta+' --actualizar');
+  console.log('Habilitado '+clave);
+}
+
 if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const [accion,ruta] = process.argv.slice(2);
   if (accion==='--json') console.log(JSON.stringify(etapas));
   else if (accion==='--plan' && ruta) {
-    try {
-      const clave = comprobarPlan(ruta);
-      const plan = resolve(carpeta(porPlan(ruta).plan), 'plan.md');
-      if (resolve(ruta)!==plan || !existsSync(plan)) throw new Error('Falta el plan registrado en docs/plans');
-      const {spec} = porPlan(plan);
-      if (spec) {
-        const {propias,nombres} = declaraciones(readFileSync(plan,'utf8'),spec,plan);
-        if (!propias || nombres.some(s=>!existsSync(resolve(carpeta(spec),'spec'+s.slice(spec.length)+'.md'))))
-          throw new Error('Comprobar la spec de '+clave+' y sus partes');
-      }
-      console.log('Habilitado '+clave);
-    }
-    catch (error) { console.error(error.message); process.exitCode=1; }
+    iniciar(ruta).catch(error=>{ console.error(error.message); process.exitCode=1; });
   } else if (accion) {
     console.error('Uso: programa.mjs [--json | --plan <ruta>]');
     process.exitCode=1;

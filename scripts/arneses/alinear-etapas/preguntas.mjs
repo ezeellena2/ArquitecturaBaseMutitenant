@@ -72,6 +72,10 @@ const falta = s=>!s || !/[\p{L}\d]/u.test(s) || /^(?:pendiente|falta|sí|no|desp
 const tarea = /^([\w-]*\d[\w-]*) · (.+)$/;
 export function idTarea(s) { return tarea.exec(s)?.[1]; }
 
+const esRuta = ruta => /^(?:[\w.-]+\/)*[\w.-]+\.\w+$/.test(ruta) &&
+  !ruta.split('/').some(parte=>parte==='..' || parte==='.');
+const esPrueba = ruta => /^(?:tests\/.*\.cs|.+\.(?:test|spec)\.[cm]?[jt]sx?|docs\/guides\/.+\.md)$/.test(ruta.replace(/^front\//,''));
+
 function validar([,decision,motivo,ejemplo,prueba,evidencia], ids, cerrar) {
   const valor = decision.toLowerCase();
   if (valor==='no') {
@@ -91,9 +95,9 @@ function validar([,decision,motivo,ejemplo,prueba,evidencia], ids, cerrar) {
   if (ejemplo.startsWith('Área · ') || !/\.[a-z0-9]+\b/i.test(ejemplo)) return 'falta un archivo de ejemplo';
   if (falta(prueba)) return 'falta la prueba y su resultado esperado';
   if (cerrar) {
-    const [marca,archivo,resultado] = evidencia.split(' · ');
-    if (marca!=='Hecho' || !/^(?:[\w.-]+\/)*[\w.-]+\.\w+$/.test(archivo) || archivo.split('/').includes('..') || falta(resultado))
-      return 'indicá Hecho · archivo · prueba y resultado observado';
+    const [marca,archivo,caso,...resultado] = evidencia.split(' · ');
+    if (marca!=='Hecho' || !esRuta(archivo) || !esRuta(caso) || !esPrueba(caso) || archivo===caso || falta(resultado.join(' · ')))
+      return 'indicá Hecho · archivo · archivo de prueba · caso y resultado observado';
   }
 }
 
@@ -124,7 +128,7 @@ export function evaluar(texto,lista,cerrar=false, destino=()=>{}) {
         const problema = validar(fila.celdas,ids,cerrar);
         if (problema) informar(errores,problema);
         else if (cerrar && fila.celdas[1].toLowerCase()==='sí')
-          destino(fila.celdas[5].split(' · ')[1],fila.linea);
+          for (const archivo of fila.celdas[5].split(' · ').slice(1,3)) destino(archivo,fila.linea);
       }
     }
   }

@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 import { esPlan } from '../comun/planes.mjs';
 import { enlaces, secciones } from '../comun/markdown.mjs';
 import { adoptado, catalogo, estado, evaluar, plantilla, resumen, terminado } from '../alinear-etapas/preguntas.mjs';
+import { existeArchivo } from '../alinear-etapas/premisas.mjs';
 import { git } from '../comun/git.mjs';
 import { leerRecurso } from './recursos.mjs';
 
@@ -20,7 +21,8 @@ export async function revisarPremisas(raiz,revision,cambios) {
       if (antes && terminado(antes) && terminado(despues)) continue;
       if (estado(despues)==='insumo' && !adoptado(antes)) continue;
       if (antes && !adoptado(antes) && !adoptado(despues)) {
-        if (!terminado(despues)) aviso(archivo,'plan anterior al formato, completalo antes de programar lo que falta',true);
+        const inicio = estado(despues)==='en curso' && estado(antes)!=='en curso';
+        aviso(archivo,'plan anterior al formato, completá los diez pasos con premisas.mjs --actualizar',!inicio && !terminado(despues));
         continue;
       }
       planes.set(archivo,despues);
@@ -48,8 +50,9 @@ export async function revisarPremisas(raiz,revision,cambios) {
     }
     const destinos = new Map();
     const resultado = evaluar(texto,lista,estado(texto)==='cerrado',(ruta,linea)=>{
-      if (ruta.startsWith('front/')) aviso(archivo,'contrastá '+ruta+' con el PR del front',true,linea);
-      else destinos.set(ruta,linea);
+      if (!ruta.startsWith('front/')) destinos.set(ruta,linea);
+      else if (!revision && !existeArchivo(raiz,ruta)) aviso(archivo,'no se encontró '+ruta,false,linea);
+      else aviso(archivo,'contrastá '+ruta+' con el PR del front',true,linea);
     });
     if (destinos.size) {
       const args = revision ? ['ls-tree','-z','--name-only',revision] : ['ls-files','-z'];
