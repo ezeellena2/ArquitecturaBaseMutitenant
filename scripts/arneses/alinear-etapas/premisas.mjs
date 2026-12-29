@@ -18,6 +18,11 @@ function respuestasDe(area, texto) {
     const [pieza,quien,decision,...resto] = linea.split('|').map(s=>s.trim());
     if (quien!==area) continue;
     const detalle = resto.join('\\|');
+    // Una misma área puede tener pantallas con y sin confirmación. El antecedente solo orienta.
+    if (pieza==='vista') {
+      respuestas.set(pieza,['','','Área · '+decision+' · '+detalle]);
+      continue;
+    }
     const kan = detalle.match(/\bKAN-\d+\b/)?.[0];
     if (decision==='sí') respuestas.set(pieza,['Sí','',detalle]);
     if (decision==='no') respuestas.set(pieza,['No',detalle,'']);

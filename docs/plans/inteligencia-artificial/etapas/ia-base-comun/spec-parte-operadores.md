@@ -2,7 +2,9 @@
 
 **Estado:** pendiente · parte de la [spec](spec.md). Es la última entrega, E5: usa lo que dejan E2 (WhatsApp) y E1 (el catálogo).
 
-**Decidido por Ezequiel el 26/12,** al contestar las preguntas de Paneles: un operador pregunta por WhatsApp y desde su propio Claude, **solo para consultar**. Ejemplo: a la mañana escribe «¿falló algo anoche?» y recibe «Una limpieza falló en una organización. No hay que hacer nada», con el enlace a Trabajos.
+**Decisión del 28/12, pendiente de implementación.** La [enmienda al ADR 0074](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284) amplía las consultas del 26/12. Primero en el Asistente de Plataforma y después con la conexión personal de P5. En cada cambio, revalidar operador, permiso individual, confirmación en la vista común, destino y segundo factor reciente como en la web. El operador completa el motivo. Nunca pedir códigos al modelo. Dar o quitar acceso de operador, reiniciar el factor de otra cuenta y crear o rotar secretos siguen solo en la web. WhatsApp se revisa al final.
+
+**Las reglas de consulta siguientes no autorizan cambios.** La credencial de consulta o una clave compartida nunca sustituyen la identidad personal de P5.
 
 **Hoy** el número de Plataforma lo reconoce y le contesta «Para entrar, usá la web.», y `/mcp` solo acepta credenciales de una organización.
 
@@ -28,7 +30,7 @@ Permitirlo, renovarlo y cortarlo queda en Auditoría. A quien no lo permitió se
 - **Solo lo que su área declaró que no nombra a nadie** (`CapabilityExposure.PlatformWithoutPeople`), con sus permisos de ese momento, y la ayuda. Se vuelven a mirar en cada pregunta y antes de mandar.
 - **Lo demás de Plataforma sigue cerrado.** Contesta «Eso se ve en la web», con el enlace. Son `platform_accounts`, `platform_recoveries` y `platform_security`, y también `platform_organizations` y `platform_find_organization`: traen el nombre y el correo del Dueño, y la búsqueda los mira.
 - **Una consulta nueva para estos canales,** `platform_organization_status@1`: el nombre de la organización, su estado, desde cuándo espera y sus módulos. Busca solo por el nombre de la organización.
-- **Ninguna acción.** «Aprobá Gamma S.A.» recibe el enlace a la pantalla, donde pone el motivo y el segundo factor.
+- **Consulta sin autorización de cambio.** Ante «Aprobá Gamma S.A.» orientar a pantalla. Para confirmar en la vista hay que cumplir todos los requisitos de cambio del operador.
 - **Nada de una organización,** como en la web.
 
 **Lo frenan dos cosas, por si un área se equivoca:** `CapabilityInvoker` no entrega por estos canales una respuesta con personas anotadas, y una prueba corre cada consulta abierta con datos y falla si aparece el nombre o el correo de alguien.

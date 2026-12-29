@@ -36,6 +36,32 @@ test('la plantilla reparte cada ficha, pieza vigente y regla de cierre una sola 
   assert.ok(JSON.parse(await leer('scripts/arneses/alinear-etapas/arnes.json')).detectores.includes('premisas'));
 });
 
+test('vista es obligatoria en el paso 7 y el área no decide por una pantalla nueva', async () => {
+  const vista = lista[6].preguntas.filter(p=>p.piezas.includes('vista'));
+  assert.equal(vista.length,1);
+  const titulo = vista[0].titulo;
+  assert.equal(titulo,'Usarlo desde Claude u otra IA');
+  assert.ok(lista[6].preguntas.some(p=>p.titulo==='MCP'));
+  for (const path of [plantilla,'docs/guides/nuevo-desarrollo.md','.agents/skills/nuevo-desarrollo/SKILL.md','.agents/skills/plan-etapa/SKILL.md']) {
+    const texto = await leer(path);
+    assert.ok(texto.includes(titulo),path);
+    assert.match(texto,/Paso 2[^\n]+Claude[^\n]+Asistente/i,path);
+  }
+  const sinVista = completo.split('\n').filter(l=>!l.includes(titulo)).join('\n');
+  assert.deepEqual(control(sinVista).errores.map(e=>e.real),[titulo+' · sin respuesta']);
+  const registro = await leer('tests/ArquitecturaBaseMultitenant.ArchitectureTests/CommonPieces.txt');
+  for (const area of ['usuarios','cuenta']) {
+    const actualizado = crear(sinVista,{area,registro});
+    assert.equal(control(actualizado).errores.length,1);
+    assert.ok(control(actualizado).errores[0].real.startsWith(titulo));
+    assert.match(actualizado,/Usarlo desde Claude.*Área · (no|pendiente) ·/);
+    const afirmativo = actualizado.replace(/(Usarlo desde Claude.*?\|)  \|  \| (Área .*?) \|  \|/, '$1 Sí | V1 · Revisar | $2 | Probar |');
+    assert.match(control(afirmativo).errores[0].real,/archivo de ejemplo/);
+    assert.deepEqual(control(crear(completo,{area,registro})),{errores:[],avisos:[]});
+  }
+  assert.ok(control(completo,true).errores.some(e=>e.real.startsWith(titulo)));
+});
+
 test('diez pasos, resumen visible, rojo obligatorio, amarillo optativo y completo verde', () => {
   const borrador = crear();
   assert.equal(filas.length, lista.flatMap(p=>p.preguntas).length);

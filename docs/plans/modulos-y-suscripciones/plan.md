@@ -197,7 +197,7 @@ Las premisas siguientes corresponden a B9–B12 y F8–F11. Las tareas de las de
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Va en el núcleo o es un módulo](../../rules/modulos.md) | Sí | B10-nucleo · Reusar derechos centrales | `TenantFeatureWriter.cs` | La prueba no sustituye otra vía |  |
-| ★ [Se quita sin romper nada](../../rules/modulos.md) | Sí | B11-retiro · Usar aportes instalados | `IModuleLimitContributor.cs` | Quitar módulo elimina sus claves |  |
+| ★ [Se quita sin romper nada](../../rules/modulos.md) | Sí | B11-retiro · Usar aportes instalados | `IModuleLimitContributor.cs` | Apagar o quitar elimina sus claves y sus acciones en Claude y el Asistente |  |
 | ★ [A quién necesita y quién lo necesita](../../rules/modulos.md) | Sí | B9-cruce · Coordinar PlatformSettings | `PlatformSettingsService.cs` | Migración sobre la última integrada |  |
 | ☆ [Se prende por organización](../../rules/modulos-habilitados.md) | Sí | B10-acceso · Verificar oferta y organización | `OrganizationModuleStatePolicy.cs` | Retirar oferta impide probar |  |
 | ☆ [Podría separarse como servicio](../../rules/capas-y-flujo.md) | No | La escritura del derecho exige transacción local |  |  |  |
@@ -253,6 +253,7 @@ Las premisas siguientes corresponden a B9–B12 y F8–F11. Las tareas de las de
 | ★ [MCP](../../rules/api-http.md) | Sí | B12-mcp · Revalidar lecturas del catálogo | `ModuleChannelQuestionsTests.cs` | Permiso revocado deniega. O05 excluida |  |
 | ☆ [Por WhatsApp](../../rules/permisos.md) | Sí | B12-canal · Respetar habilitación de E2 | `spec-parte-canales.md` | Empleado vinculado y autorizado. Cliente excluido |  |
 | ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | B12-reporte · Comprobar vencimientos de Plataforma | `PlatformModuleReadSource.cs` | Sin importes cobrados ni acceso de organización |  |
+| ★ [Usarlo desde Claude u otra IA](../../rules/integrarse-con-lo-comun.md) | Sí | B12-vista · Empresa autorizada consulta oferta, precio y topes como lectura común. No iniciar O05 ni cambiar condiciones por MCP de Empresa, requieren confirmación personal en pantalla. Cambios de Plataforma después, con P2 y P5 | `ModuleChannelQuestionsTests.cs` | Comparar moneda y tope con la web. O05 no se ofrece ni se ejecuta |  |
 
 ## 8. Por detrás
 

@@ -2,7 +2,7 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** pendiente · [spec](spec.md) · [plan del área](../../plan.md)
+**Estado:** en curso · B1 y B2 integrados. Historial pendiente · [spec](spec.md) · [plan del área](../../plan.md)
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -10,7 +10,7 @@
 
 **Al terminar:** Lucía se entera de que le aprobaron la S-082, la encuentra un mes después y lo puede preguntar. También puede preguntar qué sigue esperando.
 
-Va en tres entregas chicas: **preguntar** (B1 y B2, sin tablas), **guardar** (B3 a B10) y **la pantalla** (F1 a F4). Las tres esperan [N0](../n00-cimientos/plan.md): sin él, quien vuelve encontraría lo de antes en su chat. Las dos últimas van a la par desde el contrato.
+Va en tres entregas chicas: **preguntar** (B1 y B2, sin tablas), **guardar** (B3 a B10) y **la pantalla** (F1 a F4). Con [N0](../n00-cimientos/plan.md) integrado, el historial y la pantalla esperan el turno posterior al corte y su contrato.
 
 ## Contrato
 
@@ -22,7 +22,7 @@ Contrastar la spec con `main`: N0, Carpetas y K1 integrados, y qué dejó la bas
 
 Primero el contrato: los modelos, las rutas nuevas y los campos que se suman, con su documento generado y los tipos del front. Fijar ahí el formato de `id` y los valores de `kind`: sin eso el front no puede arrancar. La ruta entra con su servicio y devuelve la lista vacía hasta B5: así no hay respuestas 501 que limpiar.
 
-Las dos rutas que guardan una novedad van ya acá a las exclusiones de MCP, con su motivo: en `McpWriteCoverage.tsv` y en la lista cerrada de `CapabilityCoverageTests`, como `FormEntryRoutes`. El archivo está en su tope de 105. Si E1b ya entró, van en `CapabilityCoverage/notifications.tsv`.
+K1 · E1b ya entró. Al incorporar cada escritura personal del historial, justificar su exclusión en `CapabilityCoverage/notifications.tsv` como la lectura de la campana. No registrar por anticipado rutas que aún no existen.
 
 | Caso | Tareas |
 |---|---|
@@ -86,7 +86,7 @@ Vacía.
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Va en el núcleo o es un módulo](../../../../rules/modulos.md) | Sí | T4 · B1 y B4. Mantener la campana y el historial en el núcleo. | `INotificationSource.cs` | La compilación del núcleo prescinde de referencias a módulos. |  |
-| ★ [Se quita sin romper nada](../../../../rules/modulos.md) | Sí | T5 · B2 y B7. Registrar las decisiones desde Formularios por los puertos comunes. | `FormsModule.cs` | Al quitar Formularios siguen las demás fuentes y desaparecen sus consultas. |  |
+| ★ [Se quita sin romper nada](../../../../rules/modulos.md) | Sí | T5 · B2 y B7. Registrar las decisiones desde Formularios por los puertos comunes. | `FormsModule.cs` | Apagar o quitar Formularios oculta sus consultas en Claude y Asistente. Siguen las demás fuentes. |  |
 | ★ [A quién necesita y quién lo necesita](../../../../rules/modulos.md) | Sí | T6 · K0. Verificar período N0 y capacidades de IA antes de ofrecer lecturas a otros canales. | `NoticeReadSource.cs` | AV-01B. Tras reingreso desaparecen los avisos y el chat anteriores. |  |
 | ☆ [Se prende por organización](../../../../rules/modulos-habilitados.md) | Sí | T7 · B5 y F2. Respetar la habilitación de Formularios en cada organización. | `FormApprovalsNotificationSource.cs` | Apagado, se explica la ausencia solo a quien tenía novedades. Al reactivarlo vuelven las vigentes. |  |
 | ☆ [Podría separarse como servicio](../../../../rules/capas-y-flujo.md) | No | La decisión y su novedad se confirman juntas en la transacción de origen. Separarlas rompería AV-01D. |  |  |  |
@@ -142,6 +142,13 @@ Vacía.
 | ★ [MCP](../../../../rules/api-http.md) | Sí | T26 · B2 y K1. Excluir lecturas personales y escrituras de estado. Conservar ambas versiones organizativas durante un despliegue. | `ReadCapabilityCatalogTests.cs` | AV-01F. Una credencial recibe el esquema y resultado pedidos. Las operaciones personales figuran como inexistentes. |  |
 | ☆ [Por WhatsApp](../../../../rules/permisos.md) | Sí | T27 · B1–B2 y B10 con E2. Consultar como empleado autenticado y autorizado. | `ModuleChannelQuestionsTests.cs` | AV-01F. Mismo alcance que en el Asistente. Sin permiso se ocultan los datos. |  |
 | ☆ [Reportes](../../../../rules/paginado-y-busqueda.md) | Sí | T28 · B2. Incorporar estado en form_submissions@2 con formrecords.read. | `FormSubmissionDatasetSource.cs` | El total por estado coincide con la planilla y se mantiene el contrato @1. |  |
+| ★ [Usarlo desde Claude u otra IA](../../../../rules/integrarse-con-lo-comun.md) | Sí | T26-vista · Empresa autorizada consulta respuestas sin vista de confirmación. Exclusiones personales y alcance en T26 | `ReadCapabilityCatalogTests.cs` | AV-01F. Misma lectura permitida, sin aprobar ni rechazar |  |
+
+**Alcance de T26.** B1/B2 integrados. Con Formularios y `formrecords.read`, MCP de Empresa ofrece vista genérica de consulta para contar por estado, buscar y consultar una respuesta (`form_submissions_v2`, `org_form_record_search_v2`, `org_form_record_v2`). `org_pending_v1` lista pendientes administrativos, sin aprobaciones personales. B10 incorpora ayuda visible. Consultar no aprueba ni rechaza. [Matriz](../../spec-parte-canales.md#matriz-por-operación) y [motivos](../../spec-parte-canales.md#lo-que-queda-afuera-y-por-qué).
+
+- **Identidad.** La clave de Empresa no representa al titular. Campana, mis aprobaciones (`formapprovals.decide` y rol destinatario) y envíos propios (`formrecords.create`) esperan conexión personal P5 con membresía vigente. Historial requiere además B5/B10 y período N0. Guardar o quitar espera N2, `notices.save`, conexión de escritura y confirmación. Nunca crear o borrar avisos a mano, marcar leído por chat ni decidir desde Avisos. El leído nace al abrir y la aprobación pertenece a Formularios. N1 no agrega historial personal ni de Plataforma.
+- **Plazo.** B9/F4 y tanda B, vista genérica del operador. Primero Asistente, luego P5 personal. `platform.settings.read` para consultar, `platform.settings.manage` para cambiar con versión, motivo, confirmación y segundo factor reciente.
+- **AV-01B/F/G.** Al retirar Formularios, denegar también llamadas directas y turnos pendientes, retirar ayuda y conservar la campana y las demás fuentes. Avisar del retiro solo a quien tenía novedades. Al quitar Asistente o Integraciones se pierde solo ese canal. Cotejar permiso, resultado y registro en web, Asistente y Claude.
 
 ## 8. Por detrás
 

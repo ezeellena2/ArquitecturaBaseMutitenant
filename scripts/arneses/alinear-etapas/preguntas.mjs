@@ -88,7 +88,7 @@ function validar([,decision,motivo,ejemplo,prueba,evidencia], ids, cerrar) {
   }
   if (ids.has(id)) return 'tarea repetida '+id;
   ids.add(id);
-  if (!/\.[a-z0-9]+\b/i.test(ejemplo)) return 'falta un archivo de ejemplo';
+  if (ejemplo.startsWith('Área · ') || !/\.[a-z0-9]+\b/i.test(ejemplo)) return 'falta un archivo de ejemplo';
   if (falta(prueba)) return 'falta la prueba y su resultado esperado';
   if (cerrar) {
     const [marca,archivo,resultado] = evidencia.split(' · ');

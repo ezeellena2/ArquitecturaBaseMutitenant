@@ -56,6 +56,19 @@ ayuda | Assistant | sí | assistant.business, assistant.platform
 ayuda | Forms | sí | forms.library, forms.folders, forms.documents
 ayuda | Integrations | sí | integrations.list, integrations.new, integrations.detail
 
+# vista: evaluar por operación. La preparación de una acción no implica que ya tenga vista.
+vista | cuenta | no | El acceso, la baja y los códigos exigen la sesión personal en la aplicación.
+vista | organizacion | pendiente | E3, abrir la revisión de pedidos de módulos sin confirmar contratos por MCP: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | usuarios | pendiente | F7, revisar invitaciones, roles y bajas en la vista común: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | empresas | pendiente | Revisar los datos de la empresa cuando se declare su alta en KAN-334.
+vista | pagina-publica | pendiente | Revisar qué cambia en la publicación antes de guardarla en KAN-334.
+vista | personal | no | Vincular un teléfono requiere el código y la sesión de la persona.
+vista | plataforma | pendiente | E4, revisar cambios de operadores bajo su propia identidad: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | WhatsApp | pendiente | F7, revisar asistentes y equipos antes de confirmar cambios: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | Assistant | pendiente | F7, reutilizar la vista común en el panel sin otra tarjeta: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | Forms | pendiente | F7, visualizar cambios en carpetas y formularios antes de enviarlos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | Integrations | pendiente | F7, compartir la revisión con clientes MCP compatibles sin mostrar secretos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+
 # icono: preguntarle a la IA desde la pantalla que está abierta, sin explicarle cuál es.
 icono | comun | sí | NotificationScreenSource
 icono | cuenta | sí | ProfileScreenSource
