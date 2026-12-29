@@ -14,7 +14,7 @@ Tras autorización, contrato primero y luego back y front en paralelo. Seguir la
 
 ## Contrato
 
-**Atención · decisión 340 del 28/12/2026, 16:22.** P3 conserva la respuesta y el menú del [motor anterior a E2](../ia-base-comun/plan.md#motor). La pareja [T23-Aclaracion y M-T23-Aclaracion](../../../traspasos/23/plan.md#diseños-por-confirmar) sigue por confirmar en las cuatro marcas. En Continuidad y Pase comprobar respuesta con y sin dato, persistencia de «Cualquier otra cosa», pedido humano, regla expresa de la organización, toma durante la espera, falla, tope y ventana vencida. En el cambio funcional actualizar docs/features/asistente-whatsapp.md y docs/manual/whatsapp/asistentes.mdx con las únicas causas de pase.
+**Atención · decisión 340 del 28/12/2026, 16:22.** P3 conserva la respuesta y el menú del [motor anterior a E2](../ia-base-comun/plan.md#motor). El 29/12/2026 Ezequiel aprobó los seis momentos de [T23-Aclaracion y M-T23-Aclaracion](../../../traspasos/23/plan.md#diseños-por-confirmar), incluidos falla y tope. Un saludo solo también ofrece el menú. En Continuidad y Pase comprobar respuesta con y sin dato, persistencia de «Cualquier otra cosa», pedido humano, regla expresa de la organización, toma durante la espera, falla, tope y ventana vencida. En el cambio funcional actualizar docs/features/asistente-whatsapp.md y docs/manual/whatsapp/asistentes.mdx con las únicas causas de pase.
 
 Aplicar el [contrato transversal de identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md) en la tarea «Teléfono».
 

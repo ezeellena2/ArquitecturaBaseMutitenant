@@ -248,4 +248,5 @@
   <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Solo la persona puede consultar sus datos. Una credencial MCP no la representa.</value></data>
   <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Las operaciones de Plataforma que identifican personas solo están disponibles en la web.</value></data>
   <data name="Runtime.ReadLimits" xml:space="preserve"><value>Lecturas, nivel raíz salvo indicación expresa: page 1..{0}, search hasta {1} caracteres.</value></data>
+  <data name="Channel.MissingInformation" xml:space="preserve"><value>No tengo ese dato confirmado. Podés ver las opciones en el menú.</value></data>
 </root>

@@ -3,7 +3,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant.Evaluation;
 
-public sealed class WhatsAppChannelEvaluationTests
+public sealed partial class WhatsAppChannelEvaluationTests
 {
     [Fact]
     public async Task The_opted_in_model_respects_confirmed_knowledge_and_the_channels_boundaries()

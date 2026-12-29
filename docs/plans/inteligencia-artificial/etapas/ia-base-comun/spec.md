@@ -162,7 +162,7 @@ El detalle, con archivos y pruebas, está en el [plan](plan.md).
 | Entrega | Qué queda andando | Depende de |
 |---|---|---|
 | **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | la tanda 0. K1 y Carpetas ya están en `main` |
-| **[Motor de respuestas](spec-parte-casos.md#motor-de-respuestas)** | medir, responder sin caso configurado y ofrecer menú | E1b y selección integradas. Falta aprobar el dibujo del menú |
+| **[Motor de respuestas](spec-parte-casos.md#motor-de-respuestas)** | medir, responder sin caso configurado y ofrecer menú | E1b y selección integradas. Resolver y Menú en curso desde el 29/12 |
 | **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta, pide un resumen y pregunta cómo se hace algo | KAN-876/877 integrados. Esperar Motor y el sí del 3/1 |
 | **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1 y selección integradas. F7 espera la vista común de acciones. WhatsApp espera también E2 y usa sus botones, listas y formularios. Para prenderlo, la calificación con el modelo real |
 | **E4 · Plataforma completa** | reportes y cambios preparados con segundo factor | E1; los cambios, también E3 |

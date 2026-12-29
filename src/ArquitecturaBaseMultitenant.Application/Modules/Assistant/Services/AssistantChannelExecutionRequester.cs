@@ -55,18 +55,17 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
         AssistantChannelProviderResponse response;
         try { response = await provider.InvokeAsync(client, messages, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { response = new(null, null, AssistantErrors.ProviderUncertainCode); }
-        return await FinishAsync(turn, binding, model, agent, discardId, response, recoveryKey);
+        var mixedOffer = false;
+        var proposal = response.FailureCode is null
+            ? AssistantChannelProposalPolicy.Parse(response.Text, turn, agent, out mixedOffer, place.Culture,
+                AssistantChannelTurnBuilder.RequestTime(messages)) : null;
+        return await FinishAsync(turn, binding, model, mixedOffer ? discardId : null, response, proposal, recoveryKey);
     }
 
     private async Task<Result<ConversationProposal>> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding,
-        AssistantChannelModel model, ConversationAgentConfig agent, Guid? discardId, AssistantChannelProviderResponse response, string? recoveryKey)
+        AssistantChannelModel model, Guid? discarded, AssistantChannelProviderResponse response, ConversationProposal? proposal, string? recoveryKey)
     {
         using var finish = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
-        var mixedOffer = false;
-        var proposal = response.FailureCode is null
-            ? AssistantChannelProposalPolicy.Parse(response.Text, turn, agent, out mixedOffer) : null;
-        // Nunca mandar al canal un Ignore sintético como si fuera una propuesta del modelo.
-        var discarded = mixedOffer ? discardId : null;
         var finished = await ledger.FinishAsync(turn, binding, response, proposal, recoveryKey, discarded, finish.Token);
         if (finished.IsFailure) return ConversationAgentErrors.Uncertain;
         await settings.RecordProviderOutcomeAsync(model.Binding.Mode, response.FailureCode, model.Version, finish.Token);
