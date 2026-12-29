@@ -24,6 +24,17 @@ Aplicar [un motor de preguntas, varios canales](../../plan-maestro.md#un-motor-d
 
 Aplicar el [contrato de la spec](spec.md#contrato-) y el [contrato común](../../plan-maestro.md#contrato-común). En K1 cotejar rutas, cuerpos, errores, cuotas, permisos, versiones y estados del front con OpenAPI. Mantener el comportamiento anterior hasta habilitar la capacidad.
 
+## Primer acceso de un empleado
+
+**Decisión del 28/12, previa a K1.** Después de la presentación y antes de ofrecer la conexión personal a clientes, verificar este recorrido de Empresa con un cliente simulado.
+
+1. El empleado ingresa en nuestra pantalla con su cuenta y sus métodos habituales. Claude no recibe contraseñas ni códigos. No se compara la cuenta de Claude con la del sistema.
+2. Comprobar membresía activa en la organización, Integraciones habilitado y permiso de conexión en el rol. El empleado consiente el acceso solicitado. La primera vez, quien administra Integraciones en esa organización (`integrations.manage`) debe aprobarlo. El pedido aparece en «Para resolver» y se avisa por la campana. Abrir el aviso no aprueba el pedido.
+3. Sin aprobación, mientras esté pendiente o si se rechaza, no listar ni invocar herramientas en nombre del empleado. Una vez aprobado, en cada pedido revalidar también el módulo, la empresa y los permisos vigentes de la operación antes de descubrir, ejecutar y entregar. La conexión solo puede restringirlos. Nunca sustituir al titular por una clave de organización.
+4. Probar pérdida de permiso o membresía y apagado del módulo entre listado, llamada y entrega. No devolver resultados tardíos. La aprobación de Empresa no rige para operadores de Plataforma, que usan su cuenta, recurso y permisos individuales. Las integraciones técnicas conservan su circuito.
+
+La opción de desactivar la aprobación inicial queda pendiente de decisión al revisar el diseño. Esta planificación no habilita la conexión.
+
 ## Usarlo desde Claude u otra IA
 
 Partir de la [guía vigente](../../../../manual/organizacion/conectar-un-cliente-mcp.mdx) y de la [matriz por operación](spec.md#acciones-del-asistente-). Hoy una organización puede conectar su integración técnica. Configurar una URL para Claude no da acceso en nombre del usuario.
@@ -31,7 +42,7 @@ Partir de la [guía vigente](../../../../manual/organizacion/conectar-un-cliente
 | Operación | Quién y estado | Qué se comprueba |
 |---|---|---|
 | Listar, consultar, informar y ejecutar acciones técnicas propias | Sí, credencial de organización con Integraciones, permiso y empresa autorizados. Conservar la salida de cada herramienta. | `IntegrationCapabilityCaller`, `McpCapabilityCatalog` y `McpActionInvoker` ya aplican el alcance de Empresa. Conservar confirmación y recibos donde corresponda. |
-| Vincular, revisar o retirar el consentimiento de un cliente | Después, Delegación B9/F9. El titular elige el acceso y el destinatario en el portal. | P0 y K0-OAuth-MCP por cliente. Probar que un token web, una clave de organización y un número de teléfono no sustituyen esa autorización. |
+| Vincular, revisar o retirar el consentimiento de un cliente | Después, Delegación B9/F9. El titular elige el acceso y el destinatario en el portal. Para empleados aplicar [la aprobación inicial](#primer-acceso-de-un-empleado). | P0 y K0-OAuth-MCP por cliente. Probar que un token web, una clave de organización y un número de teléfono no sustituyen esa autorización. |
 | Consultar y proponer cambios en nombre de la persona | Después, Delegación por cliente. Vista de datos permitidos y propuesta sujeta a confirmación. | Sin soporte de confirmación, orientar a la pantalla. No repetir una escritura con resultado desconocido. La [vista de acciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284) sigue en revisión. |
 | Operar en Plataforma | Después, recurso separado y operador propio. Las cinco lecturas declaradas para MCP siguen pendientes de identidad en P5. | Empezar por lectura. Para cambios, respetar la decisión pendiente de integración en #284, con permiso individual, factor adicional por operación y confirmación humana. Sin credencial de Empresa. |
 | Administrar servidores, vincular secretos y emparejar un puente | No por la puerta publicada. Son decisiones de administración o del titular que requieren una superficie de confianza. | Probar revocación local aun sin acceso al origen. Nunca devolver secretos. |
@@ -46,13 +57,13 @@ Retirar Integraciones corta la entrada técnica. Retirar el cliente saliente cor
 | K0 | Contrato | Verificar alcance de KAN-341 y KAN-476, autenticación de Integraciones, McpToolEndpoint, McpCapabilityCatalog, ExternalHttpClientExtensions y K0 por cliente. Contrastar 0079 con los cambios propuestos antes de ampliar exposición. | Pendiente |
 | K1 | Contrato y diseño | Separar entrada técnica, delegación personal, salida remota y puente. Revisar cada límite de ADR 0079. Partir de McpCapabilityCatalogTests y McpActionInvokerTests para comparar listar, invocar y revocar sin republicar. Fijar el contrato, la matriz y las diferencias de diseño antes de dividir tareas. | Pendiente |
 | Entrada | Back y front B9/F9 | En Api/Modules/Integrations/Mcp y área de integraciones probar clientes técnicos existentes, catálogo por rol, operador aislado, módulo ausente y herramienta nueva sin editar el asistente. | Pendiente |
-| Delegación | Identidad y front B9/F9 | Tras P0 y K0-OAuth-MCP por cliente extender autorización separada y consentimiento. Probar token de portal, audiencia ajena, revocación y error de callback. Mostrar URL, alcance y desconexión por cliente. | Pendiente |
+| Delegación | Identidad y front B9/F9 | Tras P0 y K0-OAuth-MCP por cliente verificar el consentimiento y la autorización separada del [primer acceso](#primer-acceso-de-un-empleado). Probar token de portal, audiencia ajena, revocación y error de callback. Mostrar URL, alcance y desconexión por cliente. | Pendiente |
 | Salida | Back B10 | Consumir KAN-476 en el módulo quitable Modules/McpClient según ADR 0079, por puerto remoto sin transacción local. Probar DNS cambiado, redirección, esquema modificado, cuota, tiempo y 12 llamadas lentas sin bloquear B. | Pendiente |
 | Método | Back y front B10/F10 | En administración de conexiones y asignaciones probar cada método del anexo, rotación, pérdida de vínculo y ausencia de sustitución de titular. Separar compatibilidad inicial de ampliaciones. | Pendiente |
 | Local | Back y front B11/F11 | Preparar ADR y contrato de instalación antes del puente. Probar firma, instalación ajena, desconexión y baja inmediata local aunque el equipo no responda. Mostrar estado recuperable. | Pendiente |
 | Canales | Back y front A5 | Tras enmienda verificar asignación por asistente en WhatsApp, Inicio y Plataforma. Simular homónimos, instrucción engañosa en descripción y revocación en vuelo sin reintentar un efecto incierto. | Pendiente |
 | Resolución | Integraciones y front | En McpCapabilityCatalog, selector de herramientas y Centro MCP probar dos operaciones homónimas, un tercero no disponible y una publicación con menos campos. Verificar el listado y la invocación directa. Un adaptador nuevo no agrega casos al agente. | Pendiente |
-| Delegación por cliente | Identidad e Integraciones | En la superficie /mcp, el centro de conexiones y el portal aprobar por cliente y destinatario. Simular cliente personal y técnico, salida con identidad individual y puente. Probar token web, recurso incorrecto, vínculo ausente y baja local con proveedor inaccesible. | Pendiente |
+| Delegación por cliente | Identidad e Integraciones | En /mcp, el centro de conexiones y el portal separar el consentimiento del titular de la primera aprobación de Empresa. Simular cliente personal y técnico, salida con identidad individual y puente. Probar token web, recurso incorrecto, vínculo ausente y baja local con proveedor inaccesible. | Pendiente |
 | Cierre | Responsables de área | Actualizar mcp, asistente, guía de clientes, autenticación y soporte de instalación. Comprobar enlaces, caso «Para probar», manual por acceso y publicación en Mintlify cuando se entregue la funcionalidad. | Pendiente |
 
 ## Texto para los chats
@@ -109,8 +120,8 @@ Recomiendo HTTPS primero y conservar el puente local como entrega separada para 
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [De quién es cada dato](../../../../rules/multitenancy.md) | Sí | F9-titular · Vincular concesión al cliente, titular, recurso y ámbito | `IntegrationCredentialService.cs` | Otro cliente no reutiliza el consentimiento ni cambia de empresa. |  |
-| ★ [Permisos](../../../../rules/permisos.md) | Sí | B9-permisos · Intersectar concesión con permisos actuales y módulo | `McpCapabilityCatalogTests.cs` | Negar una llamada directa tras perder el permiso aunque el cliente conserve la lista. |  |
+| ★ [De quién es cada dato](../../../../rules/multitenancy.md) | Sí | F9-titular · Vincular concesión al cliente, titular, recurso y ámbito | `IntegrationCredentialService.cs` | Otro cliente no reutiliza el consentimiento ni cambia de empresa. Una decisión de otra organización no habilita al empleado. |  |
+| ★ [Permisos](../../../../rules/permisos.md) | Sí | B9-permisos · Comprobar [primer acceso](#primer-acceso-de-un-empleado), membresía, permiso de conexión del rol y módulos | `McpCapabilityCatalogTests.cs` | Sin aprobación inicial o tras quitar el permiso, denegar listado y llamada directa aunque el cliente conserve la lista anterior. |  |
 | ★ [Base y migración, con dos versiones a la vez](../../../../rules/persistencia-ef.md) | Sí | K1-versiones · Definir lectores de vínculos antes de escribirlos | `IntegrationCredentialManagementTests.cs` | Mantener credenciales técnicas previas y fallar cerrado ante un método desconocido. |  |
 | ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../../rules/datos-personales.md) | Sí | F9-baja · Revisar exportación, baja y pérdida de membresía | `IntegrationCapabilityCaller.cs` | Al volver a ingresar no recuperar permisos ni vínculos vencidos. |  |
 | ★ [Auditoría](../../../../rules/auditoria.md) | Sí | B9-autoria · Diferenciar operador, persona e integración en los eventos | `McpActionInvoker.cs` | Conservar autor efectivo, motivo cuando corresponda y un solo efecto auditado. |  |
@@ -140,7 +151,7 @@ Recomiendo HTTPS primero y conservar el puente local como entrega separada para 
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Campana y «Para resolver»](../../../../rules/integrarse-con-lo-comun.md) | Sí | B9-avisos · Mantener avisos de vencimiento de credenciales existentes | `IntegrationCredentialExpiryNoticeTests.cs` | La conexión personal no hereda avisos de otra integración. |  |
+| ★ [Campana y «Para resolver»](../../../../rules/integrarse-con-lo-comun.md) | Sí | B9-avisos · Mostrar a quien administra Integraciones el pedido inicial del empleado en «Para resolver» y avisar por campana | `OrganizationUserPendingItems.cs` | Usar `IPendingGroupSource` e `INotificationSource` para el mismo pedido. Probar pendiente, rechazo y aprobación, sin decidir al abrir. No generar pedidos para operadores. Conservar `IntegrationCredentialExpiryNoticeTests`. |  |
 | ☆ [Correo](../../../../rules/emails.md) | No | La autorización y la revocación ocurren en el ámbito del titular. No se agrega correo de vinculación. |  |  |  |
 | ☆ [WhatsApp](../../../../rules/integrarse-con-lo-comun.md) | Después | A5-WhatsApp · Solo tras enmendar 0079 para el alcance adicional. Revalidar persona, asistente y finalidad. |  |  |  |
 | ☆ [Recordatorios y demoras](../../../../rules/trabajos-de-fondo.md) | No | Sin recordatorio nuevo. No trasladar a una concesión personal las reglas de caducidad de una clave técnica. |  |  |  |

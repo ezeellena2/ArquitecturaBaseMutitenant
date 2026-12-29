@@ -86,7 +86,7 @@ Antes de confiar en `alinear-etapas` y `conformidad`, ampliar sus pruebas con pl
 
 ### Usarlo desde Claude u otra IA
 
-Conservar las vistas genéricas existentes de la organización según su acceso. La [matriz de la spec](spec.md#acciones-del-asistente-) identifica a quién corresponde cada operación.
+Conservar las herramientas y respuestas que ya ofrece el MCP de la organización según sus permisos. La [vista común para confirmar acciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284) sigue en revisión. La [matriz de la spec](spec.md#acciones-del-asistente-) identifica a quién corresponde cada operación.
 
 - **317.** Los reportes autorizados con `formrecords.read` siguen mostrando respuestas finales. La clave de organización no representa al participante ni al operador. No confirma, lee ni descarta borradores privados. La publicación de la modalidad exige la revisión del editor.
 - **321.** La previsualización y la confirmación de un gasto corresponden al operador del número y la bandeja. No habilitar envíos por MCP en esta entrega. Conservar la tarea separada de plantillas de KAN-334.
@@ -137,7 +137,7 @@ Al perder el módulo requerido, retirar su aporte del Asistente y Claude y deneg
 | ★ [Validaciones y errores](../../../rules/validacion.md) | Sí | 318-errores · Diferenciar capacidad ausente de error temporal | `AssistantProviderIssueTests.cs` | Bloqueo explicado, sin sustitución automática ni datos del proveedor. |  |
 | ★ [Dos personas a la vez y no repetir](../../../rules/concurrencia.md) | Sí | 321-duplicados · Conservar identidad de envío y recuperar recibo | `WhatsAppFormSendServiceTests.ReplyLoss.cs` | Dos operadores y respuesta perdida no generan otro cargo. |  |
 | ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../../rules/fechas-y-zonas.md) | Sí | 321-ventana · Revisar hora de cierre, destinatario y tarifa antes del despacho | `WhatsAppFormSendPolicy.cs` | Si se cierra la ventana conservar datos y exigir nueva confirmación. |  |
-| ☆ [Límites que se cambian en pantalla](../../../rules/validacion.md) | Sí | T4 · 317-límite · Separar límite por carga del presupuesto y el tope del chat | `AssistantSettingsEditor.tsx` | Al llegar al techo vigente derivar sin perder lo ingresado. |  |
+| ☆ [Límites que se cambian en pantalla](../../../rules/validacion.md) | Sí | T4 · 317-límite · Separar límite por carga del presupuesto y el tope del chat | `AssistantSettingsEditor.tsx` | Conservar el borrador al llegar al tope. Probar con y sin regla de pase al equipo según [317 y la decisión 340](spec.md#conversación-y-ventana). |  |
 
 ## 5. Pantallas
 
@@ -167,7 +167,7 @@ Al perder el módulo requerido, retirar su aporte del Asistente y Claude y deneg
 | ★ [Preguntar](../../../rules/capas-y-flujo.md) | Sí | 318-consulta · Calificar herramientas con resultado controlado por finalidad | `AssistantProviderAdapterTests.cs` | Mismos permisos y resultados para la misma operación en cada modelo admitido. |  |
 | ★ [Pedir que lo haga](../../../rules/capas-y-flujo.md) | Sí | 317-propuesta · Separar propuesta del modelo de confirmación del participante | `IStructuredFormSource.cs` | Corregir una respuesta invalida el resumen previo. No registrar hasta confirmar. |  |
 | ★ [Ícono en la pantalla](../../../rules/capas-y-flujo.md) | No | No se agrega icono al chat. El editor y el envío usan las entradas aprobadas. |  |  |  |
-| ★ [Usarlo desde Claude u otra IA](../../../rules/integrarse-con-lo-comun.md) | Sí | 317-puertas · Según la matriz, conservar vistas genéricas autorizadas existentes. Excluir publicación del canal, borradores privados, suplantación, envío pago y gestión de secretos | `CapabilityInvoker.cs` | Una integración no confirma por la persona ni ejecuta acciones excluidas. |  |
+| ★ [Usarlo desde Claude u otra IA](../../../rules/integrarse-con-lo-comun.md) | Sí | 317-puertas · Según la matriz, mantener las herramientas autorizadas sin depender de una vista incrustada. Excluir publicación del canal, borradores privados, suplantación, envío pago y gestión de secretos | `CapabilityInvoker.cs` | Una integración no confirma por la persona ni ejecuta acciones excluidas. |  |
 | ★ [Ayuda](../../../rules/documentacion.md) | Sí | 318-ayuda · Explicar disponibilidad, costo y finalidad en la configuración | `AssistantSettingsEditor.tsx` | La ayuda nunca revela secretos ni enumera accesos ajenos. |  |
 | ★ [MCP](../../../rules/api-http.md) | Sí | 318-contrato · Conservar el catálogo compartido y contrastar permisos, errores y efectos por operación | `assistant-capabilities.json` | Un nuevo modelo no abre una herramienta ni modifica la identidad del canal. |  |
 | ☆ [Por WhatsApp](../../../rules/permisos.md) | Sí | 317-chat · Ofrecer la modalidad de la versión vigente a un participante autorizado | `WhatsAppAssistantTurnService.cs` | Probar texto en ventana con Anthropic sin depender de Gemini. El teléfono solo no autoriza. |  |
