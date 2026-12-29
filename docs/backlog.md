@@ -263,7 +263,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 
 <a id="verificación-de-kan-475"></a>
 
-- **Después de un código equivocado, escribir encima de una casilla puede no hacer nada** (O5). Confirmarlo con el teclado.
 - **Un correo con acentos o ñ en el dominio puede salir cambiado o rechazado.** `type="email"` lo altera y no normaliza a NFC. `EmailField`.
 - **Un número internacional de 7 dígitos no se puede cargar,** aunque es válido. `PhoneNumber`.
 - **En la auditoría de la organización, la baja de un formulario puede salir sin categoría y sin nombre.** El núcleo no lee formularios. `OrganizationAuditCategories.cs`, `OrganizationAuditReader.cs`.

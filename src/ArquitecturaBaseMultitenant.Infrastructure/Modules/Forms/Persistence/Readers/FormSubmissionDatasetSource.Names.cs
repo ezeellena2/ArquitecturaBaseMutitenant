@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
+/// <summary>Resuelve los nombres del informe a partir de las respuestas ya filtradas.</summary>
 internal sealed partial class FormSubmissionDatasetSource
 {
     private IQueryable<FormRecord>? _namedRecords;
@@ -56,9 +57,12 @@ internal sealed partial class FormSubmissionDatasetSource
         ? FormsTexts.ResourceManager.GetString("RecordExport.Respondent.Unknown", CultureInfo.CurrentUICulture)
         : null;
 
-    protected override string? TextLabel(string dimension, string value) => dimension == ChannelKey
-        ? FormsTexts.ResourceManager.GetString("RecordExport.Channel." + value, CultureInfo.CurrentUICulture)
-        : null;
+    protected override string? TextLabel(string dimension, string value) => dimension switch
+    {
+        ChannelKey => FormsTexts.ResourceManager.GetString("RecordExport.Channel." + value, CultureInfo.CurrentUICulture),
+        "state" => FormsTexts.ResourceManager.GetString("RecordExport.State." + value, CultureInfo.CurrentUICulture),
+        _ => null,
+    };
 
     protected override async Task<IReadOnlyList<Guid>> SubjectsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken) =>
         await TenantRecords().Where(record => record.RespondentUserId.HasValue && ids.Contains(record.RespondentUserId.Value))

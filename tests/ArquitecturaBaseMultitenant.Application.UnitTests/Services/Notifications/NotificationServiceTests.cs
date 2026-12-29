@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Notifications;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
@@ -83,6 +84,8 @@ public sealed class NotificationServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(["ok:1"], result.Value.Items.Select(item => item.Id));
+        Assert.NotEmpty(Assert.Single(result.Value.Missing));
+        Assert.NotEmpty(Assert.Single(result.Value.Items).Text);
         var failure = Assert.Single(fixture.Logger.Collector.GetSnapshot(), log => log.Level == LogLevel.Error);
         Assert.Contains(nameof(InvalidOperationException), failure.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", failure.Message, StringComparison.Ordinal);
@@ -233,7 +236,7 @@ public sealed class NotificationServiceTests
     {
         using var fixture = new ServiceFixture<NotificationService>();
         var source = new ProbeSource();
-        var service = new NotificationService([source], new FakeReads(), new FakeReads(), new FakePermissions(),
+        var service = new NotificationService(new NotificationListBuilder([source], new DirectRead()), new FakeReads(), new FakeReads(), new FakePermissions(),
             new FakePlatformPermissions(), new CurrentUser(null, null), new FakeLiveNoticeOutbox(), new FakeUnitOfWork(), fixture.TimeProvider,
             fixture.Logger);
 
@@ -251,7 +254,7 @@ public sealed class NotificationServiceTests
         using var fixture = new ServiceFixture<NotificationService>();
         var reads = new FakeReads();
         var unitOfWork = new FakeUnitOfWork();
-        var service = new NotificationService([], reads, reads, new FakePermissions(), new FakePlatformPermissions(),
+        var service = new NotificationService(new NotificationListBuilder([], new DirectRead()), reads, reads, new FakePermissions(), new FakePlatformPermissions(),
             new CurrentUser(null, null), new FakeLiveNoticeOutbox(), unitOfWork, fixture.TimeProvider, fixture.Logger);
 
         var result = await service.CleanupExpiredReadsAsync(Ct);
@@ -285,7 +288,7 @@ public sealed class NotificationServiceTests
         IPermissionService? permissions = null)
     {
         reads ??= new FakeReads();
-        return new NotificationService(sources, reads, reads, permissions ?? new FakePermissions(), new FakePlatformPermissions(),
+        return new NotificationService(new NotificationListBuilder(sources, new DirectRead()), reads, reads, permissions ?? new FakePermissions(), new FakePlatformPermissions(),
             new CurrentUser(UserId, access), new FakeLiveNoticeOutbox(), unitOfWork ?? new FakeUnitOfWork(), fixture.TimeProvider, fixture.Logger);
     }
 
@@ -300,6 +303,34 @@ public sealed class NotificationServiceTests
         {
             Contexts.Add(context);
             return Task.FromResult(items ?? []);
+        }
+    }
+
+    private sealed class DirectRead : IReadSavepoint
+    {
+        public Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken) =>
+            read(cancellationToken);
+    }
+
+    [Fact]
+    public async Task Only_a_source_that_confirmed_access_may_disclose_its_name()
+    {
+        using var fixture = new ServiceFixture<NotificationService>();
+        var result = await Service(fixture, [new NamedFailure(true), new NamedFailure(false)], Access.Consumer).ListAsync(Ct);
+
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        Assert.Equal([CapabilityTexts.Get("Notice.Source.personalLoginMethod", culture), CapabilityTexts.Get("Notice.Unavailable", culture)],
+            result.Value.Missing);
+    }
+
+    private sealed class NamedFailure(bool authorized) : INotificationSource
+    {
+        public string Area => "personalLoginMethod";
+
+        public Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken cancellationToken)
+        {
+            if (authorized) context.ConfirmAccess();
+            throw new InvalidOperationException("secret");
         }
     }
 

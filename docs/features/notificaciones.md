@@ -17,20 +17,26 @@ flowchart TD
 
 **Por ejemplo:** una organización nueva espera aprobación. Quien tiene `platform.tenants.read` la ve en la campana y llega a su ficha con un toque. Cuando otro operador la aprueba, el aviso desaparece: la lista se calcula cada vez que se lee y no se guarda.
 
-**Lo que hoy no hace.** No guarda lo que ya pasó: cuando algo se resuelve, desaparece. No recuerda, no junta avisos en un correo y no tiene reglas. Ningún canal contesta «¿qué avisos tengo?». Si una fuente falla, el resto se muestra y nadie se entera de que faltó algo.
+**Lo que hoy no hace.** No guarda lo que ya pasó: cuando algo se resuelve, desaparece. No recuerda, no junta avisos en un correo y no tiene reglas. La campana actual sigue mostrando los resultados disponibles si una fuente falla. El Asistente recibe también la indicación de cobertura parcial.
 
-**Lo que viene** está en el [plan de Notificaciones](../plans/notificaciones/README.md): el período de membresía, el historial, los recordatorios, el correo y las reglas. Nada de eso está programado. Tres páginas cuentan ese diseño y no sirven para usar la app: [comunicaciones y pantallas](notificaciones-comunicaciones.md), [orígenes e integraciones](notificaciones-integracion.md) y [entrega y operación](notificaciones-entrega.md).
+**Lo que viene** está en el [plan de Notificaciones](../plans/notificaciones/README.md): el historial por período de membresía, los recordatorios, el correo y las reglas. Nada de eso está programado. Tres páginas cuentan ese diseño y no sirven para usar la app: [comunicaciones y pantallas](notificaciones-comunicaciones.md), [orígenes e integraciones](notificaciones-integracion.md) y [entrega y operación](notificaciones-entrega.md).
 
 ## La campana
 
 - `GET /api/notifications` y `POST /api/notifications/{id}/read` (`NotificationsController`), con `[Access(Consumer, Business, Platform)]`, sin permiso propio ni idempotencia. Lo arma `NotificationService`.
 - **Los avisos no se guardan:** se calculan al leer, juntando lo que devuelve cada `INotificationSource` (`Application/Interfaces/Services/`). Solo se guarda qué abrió cada cuenta, en `identity.NotificationReads` (cuenta e `id` como clave única, `ReadAtUtc`).
 - **El contexto** (`NotificationContext`) se calcula una vez por pedido: en Business, los permisos de la organización y de cada empresa en una sola lectura (`IPermissionService.GetBusinessPermissionsAsync`); en Platform, los del operador; en Consumer, ninguno. Cada fuente decide con él y devuelve solo lo que quien mira puede ver.
-- **La lista:** hasta `NotificationListResponse.Limit` avisos, del más nuevo al más viejo, cada uno con `id`, `kind`, `params`, `occurredAtUtc`, `link` y `read`, más `unread`. El front arma el texto con `kind` y `params`, en el idioma de quien mira.
+- **La lista:** hasta `NotificationListResponse.Limit` avisos, del más nuevo al más viejo, cada uno con `id`, `kind`, `params`, `occurredAtUtc`, `link` y `read`, más `unread`. El servidor agrega `text` en el idioma actual y `group` (`Attention`). El front sigue usando `kind` y `params`.
 - **Una fuente rota no tumba a las demás:** las fuentes se leen de a una; si una falla o entrega un aviso fuera del contrato (un `id` vacío, de más de `TextLimits.NotificationId`, con barras; un instante no UTC; un `link` que no empieza con `/`), queda afuera y se registra en el log.
 - **Marcar leído** no lleva cuerpo y responde 204. Vuelve a armar la lista: un `id` que no está entre los visibles se ignora sin distinguirlo. Dos «leído» a la vez dejan una sola fila: el choque con el índice único (`UniqueKeys.NotificationRead`) se toma como éxito. Marcar leído manda además un aviso en vivo a la misma cuenta, para que sus otras pestañas se actualicen.
 - **Limpieza:** `NotificationReadCleanupJob` (`notifications.read-cleanup`, todos los días a las 03:25 UTC) borra en tandas lo abierto hace más de `NotificationRead.RetentionDays` (90 días), hasta que no queda nada o se termina el presupuesto de `CleanupDrain`. La baja de la cuenta lo borra con `NotificationReadDeletionParticipant`.
 - **Un aviso puede volver a figurar sin leer:** pasados 90 días desde que se abrió, si su hecho sigue visible y no cambió, conserva el mismo `id` y ya no tiene marca. Le pasa a todas las fuentes menos `integrationCredentialExpiring`, que solo se muestra los 7 días previos al vencimiento. A `documentsToReview` y `documentsSuggestion` solo les pasa si la organización configuró plazos de más de 90 días para los documentos.
+
+### Preguntas sobre la campana
+
+`NoticeReadSource` expone `my_notices@1` al Asistente en Personal, Empresa y Plataforma. El acceso por WhatsApp requiere el canal de empleado habilitado. Una credencial MCP no representa a la persona. La consulta no marca leído, no confirma recepción y no resuelve el pendiente. La proyección para el modelo excluye enlaces, identificadores y parámetros de navegación.
+
+`NotificationListBuilder` consulta las fuentes en serie. `IReadSavepoint` aísla cada lectura dentro de una transacción y ejecuta directamente por HTTP cuando no hay transacción. La lista `missing` identifica solo áreas que confirmaron acceso y módulo. Ante un fallo anterior a la autorización, el nombre se reemplaza por una indicación genérica.
 
 ### Fuentes
 
@@ -80,6 +86,7 @@ Los módulos suman las suyas en su registro, sin que el núcleo los conozca: For
 ## Lo verifica
 
 - Domain: `NotificationReadTests`, la marca de leído.
+- `NoticeReadTests` comprueba una falla SQL al principio y en el medio por HTTP y en el alcance del Asistente.
 - Application: `NotificationServiceTests` (contexto por acceso, fuentes que fallan o salen del contrato, leído repetido) y `NotificationSourceTests` (quién recibe cada aviso del núcleo).
 - API (Docker/Testcontainers): `NotificationsTests` (los tres accesos, aislamiento entre cuentas, dos «leído» a la vez, la baja y la limpieza), `NotificationReadsMigrationTests` y `LiveNoticesMultiCopyTests` (un aviso llega a quien escucha en otra copia de la Api).
 - Front: `NotificationBell.test.tsx` y `NotificationsPage.test.tsx` (campana, lista, leído y textos), y `shared/api/liveNotices.test.ts` (reconexión y temas).

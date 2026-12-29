@@ -1,6 +1,6 @@
 # Documentos y sugerencias
 
-**Revisado:** 2026-12-13
+**Revisado:** 2026-12-28
 
 Los documentos que llegan por WhatsApp y su lectura con IA, las sugerencias de otro formulario después de una respuesta y los formularios que faltan. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
 
@@ -20,6 +20,7 @@ flowchart TD
 ```
 
 - Un documento (foto, PDF, Word o Excel) llega por WhatsApp por `IStructuredDocumentSink`; la bandeja `documents` lo lista con filtros en el cuerpo y abre el original privado (`forms:document`).
+- Si no hay candidatos para quien envía una foto o un PDF, `FormDocumentReceiveService` devuelve un recibo vacío. El original queda como adjunto del chat, sin registro en Documentos ni confirmación de carga. Con la [emisión de listas habilitada en el segundo despliegue](whatsapp-atencion.md#bot), WhatsApp ofrece las opciones del número si le corresponde responder. También lo hace si Formularios está apagado o retirado. Un archivo que ya no está disponible con el módulo activo conserva su error. Lo verifica `WhatsAppDocumentMenuTests`. Ver [Formularios por WhatsApp](../manual/formularios/por-whatsapp.mdx).
 - Estados: `Received`, `Proposed`, `Unclassified`, `Confirmed`, `AutoLoaded` y `Discarded`. Cuando la lectura no sale, la fila dice el motivo (`FormDocumentUnreadReason`).
 - La lectura se configura en el borrador del formulario y publicar la sella; la hacen los mensajes `ReadFormDocument` y `ExtractFormDocument` en la cola `forms` ([ADR 0056](../decisions/0056-lectura-de-documentos-con-ia.md)).
 - Revisar, pasar al formulario, descartar y volver a abrir comprueban el permiso de la bandeja de origen (`Forms.Document.InboxForbidden`) y la versión (`AlreadyResolved`).

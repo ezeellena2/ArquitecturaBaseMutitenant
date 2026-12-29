@@ -75,6 +75,7 @@ Cada área declara una vez, en Application, lo que un canal puede usar ([ADR 007
 | `audit_entries@1` | Auditoría (núcleo) | `audit.read` | `action`, `entity_type`, `actor`, `actor_kind`, `occurred_at`, `count`, `actors` |
 | `whatsapp_chats@1` | WhatsApp | `whatsapp.customers` y `whatsapp.internal` | `inbox`, `team`, `assignee`, `awaiting_reply`, `started_at`, `last_message_at`, `count` |
 | `form_catalogs@1` | Formularios | `formcatalogs.read` | `status`, `source`, `created_at`, `count`, `options` |
+| `form_submissions@2` | Respuestas vigentes por estado | Mismos permisos de la versión 1 | Agrega la dimensión `state` para filtrar y agrupar sin contar revisiones sustituidas |
 | `form_submissions@1` | Respuestas de Formularios | `formrecords.read` y `formrecords.export` para descargar | `form`, `received`, `company`, `respondent`, `isCustomer`, `count`, `respondents`, `items` y campos sellados del formulario seleccionado |
 
 `form_submissions@1` lee los campos sellados de cada respuesta con el lector compartido de la planilla de [Formularios](formularios.md) (`FormRecordQueryFilters`).

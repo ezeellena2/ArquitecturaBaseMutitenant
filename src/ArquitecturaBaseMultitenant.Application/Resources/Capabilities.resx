@@ -113,8 +113,8 @@
   <data name="Read.org_invitations@1.Prompt" xml:space="preserve"><value>Invitaciones y vencimientos.</value></data>
   <data name="Read.org_invitations@1.Subject" xml:space="preserve"><value>invitaciones</value></data>
   <data name="Read.org_invitations@1.Example" xml:space="preserve"><value>¿Qué invitaciones se vencieron?</value></data>
-  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Consulta los puntos pendientes de «Para resolver» de la organización que quien pregunta puede ver.</value></data>
-  <data name="Read.org_pending@1.Prompt" xml:space="preserve"><value>Para resolver.</value></data>
+  <data name="Read.org_pending@1.Prompt" xml:space="preserve"><value>Administración. Para aprobar usá my_approvals.</value></data>
+  <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Pendientes administrativos. Para conocer tus aprobaciones usá my_approvals. Por MCP consultá form_submissions_v2 por estado.</value></data>
   <data name="Read.org_pending@1.Subject" xml:space="preserve"><value>pendientes</value></data>
   <data name="Read.org_pending@1.Example" xml:space="preserve"><value>¿Qué pendientes hay para resolver hoy?</value></data>
   <data name="Read.org_roles@1.Description" xml:space="preserve"><value>Lista los roles de la organización o de una empresa con sus permisos, o consulta un rol por su roleId.</value></data>
@@ -279,6 +279,22 @@
   <data name="Read.platform_organization_modules@1.Area" xml:space="preserve"><value>Módulos</value></data>
   <data name="Read.platform_organization_modules@1.Prompt" xml:space="preserve"><value>Módulos de una organización.</value></data>
   <data name="Read.platform_organization_modules@1.CatalogDescription" xml:space="preserve"><value>Muestra qué módulos puede usar una organización y hasta cuándo.</value></data>
+  <data name="Notice.Unavailable" xml:space="preserve"><value>una parte</value></data>
+  <data name="Notice.Generic" xml:space="preserve"><value>Tenés un aviso</value></data>
+  <data name="Read.my_notices@1.Description" xml:space="preserve"><value>Consulta los avisos de tu campana actual sin marcarlos como leídos. Si faltan fuentes, indicá cuáles antes del resumen.</value></data>
+  <data name="Read.my_notices@1.Subject" xml:space="preserve"><value>tus avisos</value></data>
+  <data name="Read.my_notices@1.Example" xml:space="preserve"><value>¿Qué avisos tengo?</value></data>
+  <data name="Notice.Source.personalLoginMethod" xml:space="preserve"><value>los métodos de ingreso</value></data>
+  <data name="Notice.personalLoginMethod" xml:space="preserve"><value>Agregá otro método de ingreso personal para conservar el acceso si dejás la empresa</value></data>
+  <data name="Notice.Source.organizationPending" xml:space="preserve"><value>las organizaciones</value></data>
+  <data name="Notice.organizationPending" xml:space="preserve"><value>{name} espera aprobación</value></data>
+  <data name="Notice.Source.recoveryRequested" xml:space="preserve"><value>las recuperaciones</value></data>
+  <data name="Notice.recoveryRequested" xml:space="preserve"><value>Hay una solicitud de recuperación de cuenta</value></data>
+  <data name="Notice.Source.moduleRequested" xml:space="preserve"><value>los pedidos de módulos</value></data>
+  <data name="Notice.moduleRequested" xml:space="preserve"><value>{organization} pidió {module}</value></data>
+  <data name="Read.my_notices@1.Prompt" xml:space="preserve"><value>Tu campana. Informá faltantes. No marca leído.</value></data>
+  <data name="Read.my_notices@1.CatalogDescription" xml:space="preserve"><value>Consultá los avisos de tu acceso actual sin marcarlos como leídos. Si falta un área, el resumen lo indica.</value></data>
+  <data name="Read.my_notices@1.Area" xml:space="preserve"><value>Avisos</value></data>
   <data name="Screen.business.brand.Name" xml:space="preserve"><value>Marca</value></data>
   <data name="Screen.business.brand.Ask.1" xml:space="preserve"><value>¿Qué colores tenemos?</value></data>
   <data name="Screen.business.brand.Ask.2" xml:space="preserve"><value>¿Por qué mis enlaces no son del color que elegí?</value></data>

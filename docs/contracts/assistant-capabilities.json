@@ -88,11 +88,71 @@
       ]
     },
     {
+      "key": "my_approvals",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formapprovals.decide"
+      ],
+      "routes": [
+        "GET api/organization/forms/pending",
+        "GET api/organization/forms/{id}/approvals"
+      ],
+      "screen": "business.forms",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
       "key": "my_interactions",
       "version": 1,
       "access": "consumer",
       "permissions": [],
       "routes": [],
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El WhatsApp de una organizaci\u00F3n no accede a la cuenta personal."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
+      "key": "my_notices",
+      "version": 1,
+      "permissions": [],
+      "routes": [
+        "GET api/notifications"
+      ],
+      "screen": {
+        "business": "business.notices",
+        "consumer": "personal.notices",
+        "platform": "platform.notices"
+      },
       "exposure": "person",
       "channels": [
         {
@@ -130,6 +190,35 @@
           "channel": "whatsapp",
           "on": false,
           "reason": "El WhatsApp de una organizaci\u00F3n no accede a la cuenta personal."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
+      "key": "my_submissions",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.create"
+      ],
+      "routes": [
+        "POST api/organization/forms/{id}/own-records/search"
+      ],
+      "screen": "business.forms",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
         },
         {
           "channel": "mcp",
@@ -654,6 +743,34 @@
       ]
     },
     {
+      "key": "org_form_record",
+      "version": 2,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/{id}/records/{recordId}"
+      ],
+      "screen": "business.forms.records.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_form_record_columns",
       "version": 1,
       "access": "business",
@@ -684,6 +801,34 @@
     {
       "key": "org_form_record_search",
       "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "routes": [
+        "POST api/organization/forms/{id}/records/search"
+      ],
+      "screen": "business.forms.records",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_record_search",
+      "version": 2,
       "access": "business",
       "module": "forms",
       "permissions": [
@@ -1620,6 +1765,36 @@
     {
       "key": "form_submissions",
       "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "exportPermission": "formrecords.export",
+      "companyDimension": "company",
+      "routes": [
+        "GET api/organization/forms/{id}/records/columns"
+      ],
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "form_submissions",
+      "version": 2,
       "access": "business",
       "module": "forms",
       "permissions": [

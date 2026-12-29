@@ -6,6 +6,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
@@ -13,6 +15,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormPublicationNotificationSource(IFormReader reader, IFeatureService features) : INotificationSource
 {
+    public string Area => "formPublicationFailed";
+    public System.Resources.ResourceManager Texts => FormsTexts.ResourceManager;
+
     public const string Kind = "formPublicationFailed";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context, CancellationToken cancellationToken)
@@ -21,6 +26,7 @@ internal sealed class FormPublicationNotificationSource(IFormReader reader, IFea
         if (context.Access != Access.Business || !context.Can(Permissions.Forms.Publish)) return [];
         if (!await features.IsEnabledAsync("forms", cancellationToken)) return [];
 
+        context.ConfirmAccess();
         var failed = await reader.ListFailedPublicationsAsync(NotificationListResponse.Limit, cancellationToken);
         return
         [

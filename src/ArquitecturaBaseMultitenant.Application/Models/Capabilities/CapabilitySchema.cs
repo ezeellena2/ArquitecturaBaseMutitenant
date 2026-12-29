@@ -34,40 +34,51 @@ public static class CapabilitySchema
             properties = parameters.ToDictionary(parameter => parameter.Name,
                 parameter => ParameterSchema(parameter,
                     texts is not null && capability is not null
-                        ? CapabilityTexts.ReadParameterDescription(texts, capability, parameter.Name, culture) : null, compact)),
+                        ? CapabilityTexts.ReadParameterDescription(texts, capability, parameter.Name, culture) : null, compact, root: true)),
             // La selección de una empresa se resuelve al invocar. La validación interna sigue exigiendo el identificador.
-            required = parameters.Where(parameter => parameter.Required
-                && !(capability?.Access == Domain.Users.Access.Business && parameter is { Name: "companyId", Type: "uuid" }))
-                .Select(parameter => parameter.Name).ToArray(),
+            required = Required(parameters, compact, capability?.Access == Domain.Users.Access.Business),
         };
 
-    private static object ParameterSchema(CapabilityParameter parameter, string? description = null, bool compact = false) => parameter.Type switch
+    private static string[]? Required(IReadOnlyList<CapabilityParameter> fields, bool compact, bool resolveCompany = false)
     {
-        // El adaptador del proveedor traduce estos límites a texto. Expresarlos una sola vez evita repetirlos
-        // en cada lista. El validador de argumentos y el contrato completo de MCP conservan ambos límites.
-        "integer" when compact && parameter.Name == "page" && description is null => new
+        var names = fields.Where(field => field.Required && !(resolveCompany && field is { Name: "companyId", Type: "uuid" }))
+            .Select(field => field.Name).ToArray();
+        return compact && names.Length == 0 ? null : names;
+    }
+
+    private static object ParameterSchema(CapabilityParameter parameter, string? description = null, bool compact = false,
+        bool root = false) => parameter.Type switch
         {
-            type = "integer",
-            description = FormattableString.Invariant($"1..{MaxInteger(parameter)}"),
-        },
-        // El esquema viaja en cada consulta. Una enumeración cerrada ya expresa los límites y los dos únicos tamaños.
-        "integer" when compact && parameter.Name == "pageSize" => new
-        {
-            type = "integer",
-            description,
-            @enum = new[] { CapabilityLimits.SmallPageRows, CapabilityLimits.PageRows },
-        },
-        "object" => new
-        {
-            type = "object",
-            description,
-            additionalProperties = false,
-            properties = parameter.Fields!.ToDictionary(field => field.Name, field => ParameterSchema(field, compact: compact)),
-            required = parameter.Fields!.Where(field => field.Required).Select(field => field.Name).ToArray(),
-        },
-        "array" => new { type = "array", description, items = ParameterSchema(parameter.Item!, compact: compact), maxItems = parameter.MaxItems },
-        _ => ScalarSchema(parameter, description, compact),
-    };
+            // Las dos cotas comunes se indican una vez por turno, solo para los campos de primer nivel sin indicaciones propias.
+            "integer" when compact && root && parameter is { Name: "page", IntegerLimit: null, Values: null }
+                && description is null => new { type = "integer" },
+            "string" when compact && root && parameter is { Name: "search", TextLimit: null, Values: null }
+                && description is null => new { type = "string" },
+            // El adaptador del proveedor traduce estos límites a texto. Expresarlos una sola vez evita repetirlos
+            // en cada lista. El validador de argumentos y el contrato completo de MCP conservan ambos límites.
+            "integer" when compact && parameter.Name == "page" && description is null => new
+            {
+                type = "integer",
+                description = FormattableString.Invariant($"1..{MaxInteger(parameter)}"),
+            },
+            // El esquema viaja en cada consulta. Una enumeración cerrada ya expresa los límites y los dos únicos tamaños.
+            "integer" when compact && parameter.Name == "pageSize" => new
+            {
+                type = "integer",
+                description,
+                @enum = new[] { CapabilityLimits.SmallPageRows, CapabilityLimits.PageRows },
+            },
+            "object" => new
+            {
+                type = "object",
+                description,
+                additionalProperties = false,
+                properties = parameter.Fields!.ToDictionary(field => field.Name, field => ParameterSchema(field, compact: compact)),
+                required = Required(parameter.Fields!, compact),
+            },
+            "array" => new { type = "array", description, items = ParameterSchema(parameter.Item!, compact: compact), maxItems = parameter.MaxItems },
+            _ => ScalarSchema(parameter, description, compact),
+        };
 
     private static object ScalarSchema(CapabilityParameter parameter, string? description, bool compact) => new
     {

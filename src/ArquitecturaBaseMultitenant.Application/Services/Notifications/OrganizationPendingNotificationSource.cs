@@ -16,6 +16,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 /// </summary>
 internal sealed class OrganizationPendingNotificationSource(IPlatformReader platform) : INotificationSource
 {
+    public string Area => "organizationPending";
+
     public const string Kind = "organizationPending";
 
     public async Task<IReadOnlyList<NotificationItem>> ListAsync(NotificationContext context,
@@ -23,6 +25,7 @@ internal sealed class OrganizationPendingNotificationSource(IPlatformReader plat
     {
         ArgumentNullException.ThrowIfNull(context);
         if (context.Access != Access.Platform || !context.Can(PlatformPermissions.Tenants.Read)) return [];
+        context.ConfirmAccess();
         var page = await platform.ListTenantsAsync(new ListPlatformTenantsRequest
         {
             Status = TenantStatus.PendingApproval,

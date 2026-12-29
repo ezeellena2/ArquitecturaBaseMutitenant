@@ -16,7 +16,6 @@ Business	GET api/companies/filter-counts
 Business	GET api/live-notices
 Business	GET api/me
 Business	GET api/me/login-methods
-Business	GET api/notifications
 Business	GET api/organization/assistant
 Business	GET api/organization/assistant/audio/{requestid}
 Business	GET api/organization/assistant/audio/{requestid}/file
@@ -29,7 +28,6 @@ Business	GET api/organization/assistant/reports/{reportid}
 Business	GET api/organization/assistant/settings
 Business	GET api/organization/audit/actors
 Business	GET api/organization/audit/actors/paged
-Business	GET api/organization/forms/{id}/approvals
 Business	GET api/organization/forms/{id}/approvals/{taskid}
 Business	GET api/organization/forms/{id}/approvals/{taskid}/continuation
 Business	GET api/organization/forms/{id}/copy-proposal
@@ -87,7 +85,6 @@ Business	GET api/organization/forms/entry
 Business	GET api/organization/forms/filter-counts
 Business	GET api/organization/forms/folders/{id}/forms
 Business	GET api/organization/forms/missing/filter-counts
-Business	GET api/organization/forms/pending
 Business	GET api/organization/forms/person-data
 Business	GET api/organization/forms/person-data/{id}/options
 Business	GET api/organization/forms/person-data/catalogs
@@ -177,7 +174,6 @@ Business	POST api/organization/forms/{id}/own-records/{recordid}/navigation
 Business	POST api/organization/forms/{id}/own-records/{recordid}/void
 Business	POST api/organization/forms/{id}/own-records/facet-options
 Business	POST api/organization/forms/{id}/own-records/facets
-Business	POST api/organization/forms/{id}/own-records/search
 Business	POST api/organization/forms/{id}/pdf-design/preview
 Business	POST api/organization/forms/{id}/publication-checks
 Business	POST api/organization/forms/{id}/publications
@@ -295,7 +291,6 @@ Platform	DELETE api/platform/whatsapp/teams/{id}
 Platform	DELETE api/platform/whatsapp/templates/{id}
 Platform	GET api/me
 Platform	GET api/me/login-methods
-Platform	GET api/notifications
 Platform	GET api/platform/accounts/filter-counts
 Platform	GET api/platform/assistant
 Platform	GET api/platform/assistant/conversations
