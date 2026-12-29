@@ -18,7 +18,7 @@ La [tabla de pasos](spec.md#pasos-) conserva archivos, pruebas y responsables po
 
 ## Canales y permisos
 
-La [matriz por operación](spec.md#acciones-del-asistente-) separa los documentos privados de la configuración. Con Formularios e Integraciones activos, conservar desde Claude u otra IA la vista genérica de las operaciones autorizadas de la organización.
+La [matriz por operación](spec.md#acciones-del-asistente-) separa los documentos privados de la configuración. Con Formularios e Integraciones activos, conservar desde Claude u otra IA las herramientas y los resultados autorizados de la organización. La [vista común para confirmar acciones](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284) sigue en revisión.
 
 - Con `formrecords.read`, [buscar documentos y consultar el estado](../../../features/mcp.md#org_form_documents_v1) mediante `org_form_documents_v1`. Mantener los metadatos previstos. Nunca incluir el archivo, enlaces, celdas, valores extraídos ni citas. El operador revisa, corrige, descarta, reabre y registra en la bandeja con su propia identidad.
 - Con `forms.read`, [consultar ajustes](../../../features/mcp.md#org_form_settings_v1) mediante `org_form_settings_v1`. Con `forms.manage`, cambiar los ajustes ya autorizados mediante `forms.settings.edit` en versiones 1 y 2.
@@ -88,9 +88,9 @@ En B1 y B7, extender `McpFormManagementTests` y `FormManagementReadSourceTests`.
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Preguntar](../../../rules/capas-y-flujo.md) | Sí | B7-contexto · Conservar la ayuda permitida en la pantalla | `AssistantScreenContextResolver.cs` | El contexto no incluye contenido de terceros sin permiso. |  |
-| ★ [Pedir que lo haga](../../../rules/capas-y-flujo.md) | Sí | B1-propuesta · Preparar límites con forms.manage y confirmación | `FormSettingsActionSource.cs` | Simular no modifica nada. Una revisión vieja impide guardar. |  |
+| ★ [Pedir que lo haga](../../../rules/capas-y-flujo.md) | Sí | B1-propuesta · Preparar límites de la organización con `forms.manage` y confirmación | `FormSettingsActionSource.cs` | Simular no modifica nada. Una revisión vieja impide guardar. |  |
 | ★ [Ícono en la pantalla](../../../rules/capas-y-flujo.md) | Sí | F1-icono · Mantener acceso contextual cuando esté habilitado | `DocumentsPage.tsx` | Sin Asistente la revisión manual sigue disponible. |  |
-| ★ [Usarlo desde Claude u otra IA](../../../rules/integrarse-con-lo-comun.md) | Sí | B1-vista · Conservar la vista genérica de estado y ajustes previos de la organización. Excluir campos nuevos y revisión privada según la matriz | `FormSettingsMcpWriter.cs` | Comparar los campos permitidos con web y Asistente. Rechazar los excluidos aun por nombre. |  |
+| ★ [Usarlo desde Claude u otra IA](../../../rules/integrarse-con-lo-comun.md) | Sí | B1-vista · Conservar las consultas de estado y la edición de ajustes previos de la organización sin presuponer una vista incrustada. Excluir campos nuevos y revisión privada según la matriz | `FormSettingsMcpWriter.cs` | Comparar los campos permitidos con web y Asistente. Rechazar los excluidos aun por nombre. |  |
 | ★ [Ayuda](../../../rules/documentacion.md) | Sí | F1-ayuda · Explicar cita, omisión y cambio de formulario | `documentos.mdx` | La ayuda distingue una omisión de un rechazo por límite. |  |
 | ★ [MCP](../../../rules/api-http.md) | Sí | B7-mcp · Comparar ambas versiones de forms.settings.edit y restricciones de formdocuments | `assistant-capabilities.json` | La integración no obtiene lectura privada, descarte, reapertura ni registro de terceros. |  |
 | ☆ [Por WhatsApp](../../../rules/permisos.md) | No | No habilitar consultas de celdas por chat. El mensaje de entrada inicia el procesamiento. |  |  |  |
