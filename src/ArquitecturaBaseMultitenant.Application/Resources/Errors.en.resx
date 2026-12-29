@@ -243,6 +243,7 @@
   <data name="Conversation.Agent.Retryable" xml:space="preserve"><value>The reply is still being prepared.</value></data>
   <data name="Conversation.Agent.Uncertain" xml:space="preserve"><value>The reply could not be confirmed.</value></data>
   <data name="Conversation.Agent.ProviderFailed" xml:space="preserve"><value>A reply could not be prepared.</value></data>
+  <data name="Conversation.Agent.NoAction" xml:space="preserve"><value>The proposal was discarded without taking action.</value></data>
   <data name="Branding.Brand.ColorInvalid" xml:space="preserve"><value>Enter a valid color code, such as #1D5FBF.</value></data>
   <data name="Branding.Brand.FontUnknown" xml:space="preserve"><value>Choose a font from the available list.</value></data>
   <data name="Features.Request.NotFound" xml:space="preserve"><value>The module request was not found.</value></data>
