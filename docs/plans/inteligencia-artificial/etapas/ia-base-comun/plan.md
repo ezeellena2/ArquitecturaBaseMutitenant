@@ -18,7 +18,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
 | [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b integrada. Espacio para herramientas y dibujo del menú aprobado |
 | E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | Motor y KAN-876/877 integrados |
-| E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección de Motor. Su parte de WhatsApp espera E2 |
+| E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección de Motor. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | un operador consulta por WhatsApp o desde su propio Claude | E2 |
 
@@ -132,7 +132,7 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 | F4 · «Qué podés pedirme» (E1b) | Hecha | [Catálogo restringido](spec-parte-tareas.md#front) |
 | F5 · «Conectar por MCP» (E1b) | Hecha | [Secreto protegido](spec-parte-tareas.md#front) |
 | F6 · Permitir WhatsApp (E2) | Pendiente | [Cortar el acceso](spec-parte-tareas.md#front) |
-| F7 · La tarjeta (E3) | Pendiente | [Dos pestañas](spec-parte-tareas.md#front) |
+| F7 · Confirmar con la vista común (E3) | Pendiente | [Dos pestañas](spec-parte-tareas.md#front) |
 | F8 · El operador (E4) | Pendiente | [Segundo factor vencido](spec-parte-tareas.md#front) |
 | F9 · Fuera de la web (E5) | Pendiente | [Secreto único](spec-parte-tareas.md#front) |
 

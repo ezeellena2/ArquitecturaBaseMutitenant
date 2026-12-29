@@ -98,7 +98,7 @@ Los tableros `IA-Ctx` ya tienen el aspecto del rediseño y se sumaron cinco pare
 | `IA-CtxConectar` · `M-IA-CtxConectar` | «Conectar por MCP»: dirección, configuración, lista por credencial, prueba y el aviso si conviene separarla | E1, nuevo |
 | `IA-CtxCanal` · `M-IA-CtxCanal` | el empleado en WhatsApp y lo que ve quien atiende Internos; permitirlo desde la app, prenderlo en la organización y cortárselo a alguien | E2 |
 | `IA-CtxCuenta` · `M-IA-CtxCuenta` | permitirlo desde Mi cuenta, en Empresa: el enlace, el permiso, cómo quedó, cortarlo, con dos teléfonos, sin ninguno y con otro | E2, nuevo |
-| `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3, nuevo |
+| `IA-CtxBoton` · `M-IA-CtxBoton` | la tarjeta con botón, dos a la vez, lo guardado, deshacer, lo vencido y lo que abre la pantalla | E3 · conservar estos casos en la vista común de F7. La aprobación de estos pares no aprueba los cinco estados de `MV-Accion` |
 | `IA-CtxOperador` · `M-IA-CtxOperador` | el operador: reporte y cambio con segundo factor (E4), y preguntar fuera de la web (E5) | nuevo |
 | `IA-CtxBorrador`, `IA-CtxOrigen`, `IA-CtxDatos` y sus pares | solo el aspecto. Son de P4, P5 y P6 | fuera |
 
@@ -164,7 +164,7 @@ El detalle, con archivos y pruebas, está en el [plan](plan.md).
 | **E1 · Preguntar desde cualquier pantalla** | primero (E1a) el ícono en los tres accesos y el catálogo sin archivos compartidos; después (E1b) la ayuda con pasos, «Qué podés pedirme», «Conectar por MCP» y el control automático | la tanda 0. K1 y Carpetas ya están en `main` |
 | **[Motor de respuestas](spec-parte-casos.md#motor-de-respuestas)** | medir, responder sin caso configurado y ofrecer menú | E1b integrada. Espacio para herramientas y dibujo del menú aprobado |
 | **E2 · Preguntar por WhatsApp** | un empleado que lo permitió consulta, pide un resumen y pregunta cómo se hace algo | Motor y KAN-876/877 integrados |
-| **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1; la parte de WhatsApp, también E2. Para prenderlo, la calificación con el modelo real |
+| **E3 · Hacer con un botón** | «invitá a Ana» en la app y por WhatsApp | E1 y selección de Motor. F7 espera la vista común de acciones. WhatsApp espera también E2 y usa sus botones, listas y formularios. Para prenderlo, la calificación con el modelo real |
 | **E4 · Plataforma completa** | reportes y cambios preparados con segundo factor | E1; los cambios, también E3 |
 | **E5 · Operadores fuera de la web** | un operador consulta por WhatsApp o desde su propio Claude | E2 |
 
