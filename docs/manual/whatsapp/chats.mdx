@@ -129,7 +129,8 @@ Si mandaste un formulario desde el chat y el envío sigue pendiente, se vuelve a
 | «Pasaron 24 horas» | Mandá una plantilla con **Elegir plantilla**. |
 | «Número desconectado» | Pedile a quien administra WhatsApp que lo conecte de nuevo. |
 | «Número para reconectar» | Pedile a quien administra WhatsApp que reconecte el número. |
-| «La persona dejó de aceptar promociones antes de que saliera.» | Se dio de baja mientras tu plantilla de Marketing esperaba para salir. No le llegó y no hay que mandarla de nuevo. |
+| «La persona dejó de aceptar promociones antes de que saliera.» | La persona se dio de baja mientras el mensaje esperaba para salir. La promoción queda bloqueada aunque se haya eliminado la plantilla. No vuelvas a mandarla. |
+| «No encontramos esa plantilla.» | Si se eliminó la plantilla, ya no se puede comprobar si era de Utilidad. Sin autorización para promociones, el mensaje queda bloqueado. Revisá las plantillas disponibles. |
 | «Sin medio de pago» | Ya se usaron los mensajes gratis del mes: falta el medio de pago en Meta. |
 | «No hay a quién pasarlo» | Nadie del equipo está activo con permiso para esa bandeja. |
 | «Hay un envío pendiente en esta conversación.» | Esperá que se confirme el formulario anterior. |
@@ -165,7 +166,11 @@ Dos personas abren el mismo chat sin tomar. La primera toca **Tomar**; la segund
 
 Con la lectura habilitada en un chat de prueba, recibí un PDF de una página y simulá dos entregas del mismo mensaje. Verificá que el archivo siga disponible en el chat y que figure una sola vez en **Documentos recibidos**.
 
-En un entorno de prueba, pausá los envíos y mandá desde un chat una plantilla de Marketing a un contacto que acepta promociones. Que esa persona toque **No recibir más** en un mensaje anterior. Al reanudar, la plantilla tiene que quedar en **No se pudo enviar** con el motivo «La persona dejó de aceptar promociones antes de que saliera.» y no tiene que llegarle. Repetí con una de Utilidad: esa sí sale.
+Con WhatsApp simulado, pausá los envíos y mandá desde un chat una plantilla de Marketing a un contacto de prueba que acepta promociones. Hacé que toque **No recibir más** en un mensaje anterior. Al reanudar, comprobá que el simulador no reciba la promoción y que el chat muestre **No se pudo enviar** con el motivo «La persona dejó de aceptar promociones antes de que saliera».
+
+Repetí la prueba eliminando la plantilla después de la baja y antes de reanudar. El resultado debe ser el mismo. Comprobá también que una plantilla de Utilidad vigente salga una sola vez y que una promoción a un contacto que la acepta salga una sola vez.
+
+Con otro contacto que figure **Sin respuesta** en promociones, dejá pendiente una plantilla de Utilidad y eliminala antes de reanudar. El simulador no debe recibir el mensaje y el chat debe mostrar «No encontramos esa plantilla».
 
 En un entorno de prueba, dejá pendiente el envío manual de un formulario. Quitá el permiso para atender la bandeja y reanudá el envío. Comprobá que no llegue al destino. Repetí con el permiso vigente y Formularios desactivado. Volver a habilitarlo no debe enviar el pedido anterior.
 
