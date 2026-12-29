@@ -1,0 +1,228 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Settings;
+using Microsoft.OpenApi;
+using Contract = ArquitecturaBaseMultitenant.Api.OpenApi.HttpContractDocumentation;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk;
+
+/// <summary>Publica el acceso, los límites y los ejemplos de Soporte sin acoplar el exportador al módulo.</summary>
+internal sealed class HelpdeskContractContributor : IHttpContractContributor
+{
+    private const string Organization = "/api/organization/helpdesk";
+    private const string Platform = "/api/platform/helpdesk";
+    private const string Requests = "/requests";
+    private const string Detail = Requests + "/{id}";
+    private const string Capture = Detail + "/captures/{fileId}";
+    private const string Settings = Platform + "/settings";
+    private const int MaxCaptures = ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettingsLimits.MaxCaptures;
+
+    public void Describe(OpenApiDocument document)
+    {
+        LimitCollection(document, nameof(HelpdeskLimitsResponse), "captureTypes", 2);
+        LimitCollection(document, nameof(PlatformHelpdeskRequestsResponse), "items", CursorRequest.MaxLimit);
+        LimitCollection(document, nameof(HelpdeskRequestPageResponse), "items", CursorRequest.MaxLimit);
+        LimitCollection(document, nameof(HelpdeskRequestDetailResponse), "captures", MaxCaptures);
+        LimitCollection(document, nameof(PlatformHelpdeskRequestDetailResponse), "captures", MaxCaptures);
+
+        Api(document, Organization + "/limits", HttpMethod.Get, [Permissions.Helpdesk.Request],
+            "Informa los topes vigentes y si se pueden adjuntar capturas.", HelpdeskContractExamples.Limits);
+        Api(document, Organization + "/own-requests", HttpMethod.Get, [Permissions.Helpdesk.Request],
+            "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso.",
+            HelpdeskContractExamples.OwnPage);
+        Api(document, Organization + Requests, HttpMethod.Get, [Permissions.Helpdesk.ReadAll],
+            "Incluye pedidos privados y cerrados de la organización. Se puede filtrar por solicitante.",
+            HelpdeskContractExamples.AllPage);
+        Api(document, Organization + Requests, HttpMethod.Post, [Permissions.Helpdesk.Request],
+            "Registra el pedido aunque Jira no esté disponible. Repetir la clave solo devuelve el pedido si sigue siendo accesible.",
+            HelpdeskContractExamples.Created);
+        Api(document, Organization + Detail, HttpMethod.Get, [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll],
+            "Alcanza uno de los permisos. Sin lectura general se ven los propios del período actual y los compartidos abiertos.",
+            HelpdeskContractExamples.Detail);
+        Api(document, Organization + Capture, HttpMethod.Get, [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll],
+            "Alcanza uno de los permisos. Revalida el acceso al pedido y devuelve una sola captura.", null);
+
+        Api(document, Platform + Requests, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Busca en toda la bandeja. Continúa con after y limit. Cada total indica si supera los mil resultados.",
+            HelpdeskContractExamples.Inbox);
+        Api(document, Platform + Detail, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Registra la consulta antes de entrar a la organización a leer el pedido.", HelpdeskContractExamples.PlatformDetail);
+        Api(document, Platform + Capture, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Registra cada consulta de una captura antes de acceder a la organización.", null);
+        Api(document, Settings, HttpMethod.Get, [PlatformPermissions.Settings.Manage],
+            "Devuelve los topes y la versión que se debe enviar al modificarlos.", HelpdeskContractExamples.Settings);
+        Api(document, Settings, HttpMethod.Put, [PlatformPermissions.Settings.Manage],
+            "Actualiza los topes con motivo y versión. La conservación sin cambios debe cubrir al menos el plazo tras el cierre.",
+            HelpdeskContractExamples.UpdatedSettings);
+        DescribeWebhook(document);
+    }
+
+    private static void Api(OpenApiDocument document, string path, HttpMethod method, string[] permissions,
+        string description, object? example)
+    {
+        if (Contract.Find(document, path, method) is not { } operation) return;
+        var platform = path.StartsWith(Platform, StringComparison.Ordinal);
+        var create = method == HttpMethod.Post;
+        Contract.Describe(document, path, method, description, Errors(path, method), idempotent: create, authenticated: true,
+            examples: method == HttpMethod.Put ? HelpdeskContractExamples.Update : null);
+        Contract.CamelCaseQueryParameters(operation);
+
+        var extensions = operation.Extensions!;
+        extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(platform ? "platform" : "business")!);
+        extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(platform ? "installed-management" : "feature:" + HelpdeskFeature.Key)!);
+        extensions["x-permissions"] = new JsonNodeExtension(new JsonArray([.. permissions.Select(value => JsonValue.Create(value))]));
+        if (create)
+        {
+            extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(nameof(IdempotencyMode.DurableReference))!);
+            DescribeUpload(operation);
+        }
+
+        if (example is null)
+        {
+            DescribeCapture(operation);
+            return;
+        }
+        var status = create ? "202" : "200";
+        Contract.AddJsonResponseExample(operation, status, "s1", HelpdeskContractExamples.Json(example));
+        if (operation.Responses?.TryGetValue(status, out var value) == true && value is OpenApiResponse response)
+        {
+            response.Headers ??= new Dictionary<string, IOpenApiHeader>();
+            response.Headers["Cache-Control"] = new OpenApiHeader
+            {
+                Description = "No almacenar información privada de Soporte.",
+                Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [JsonValue.Create("no-store")!] },
+            };
+        }
+    }
+
+    private static List<HttpContractError> Errors(string path, HttpMethod method)
+    {
+        List<HttpContractError> errors =
+        [
+            Contract.CoreError(401, ApiErrorCodes.Unauthorized),
+            Contract.CoreError(403, ApiErrorCodes.Forbidden),
+            Contract.CoreError(404, ApiErrorCodes.NotFound),
+            Contract.CoreError(500, ApiErrorCodes.Unexpected),
+        ];
+        if (path.StartsWith(Organization, StringComparison.Ordinal))
+            errors.Add(Contract.CoreError(403, "Legal.AcceptanceRequired"));
+        if (path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal) || method == HttpMethod.Post)
+            errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
+        if (path != Organization + "/limits" && (path != Settings || method == HttpMethod.Put))
+        {
+            errors.Add(Contract.CoreError(400, ApiErrorCodes.InvalidRequest));
+            errors.Add(Contract.CoreError(400, ValidationError.ErrorCode));
+        }
+        if (method == HttpMethod.Put)
+            errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict, "version"));
+        if (method == HttpMethod.Post)
+            errors.AddRange([
+                Contract.CoreError(400, ApiErrorCodes.IdempotencyKeyRequired),
+                Contract.CoreError(409, ApiErrorCodes.InProgress),
+                Contract.CoreError(422, ApiErrorCodes.IdempotencyKeyReused),
+                ModuleError(400, HelpdeskRequestErrors.TooManyFilesCode, "files[]"),
+                ModuleError(400, HelpdeskRequestErrors.DuplicateFileCode, "files[]"),
+                ModuleError(400, HelpdeskRequestErrors.FileTypeNotAllowedCode, "files[]"),
+                ModuleError(409, HelpdeskRequestErrors.FilesUnavailableCode),
+                ModuleError(413, HelpdeskRequestErrors.FileTooLargeCode),
+                ModuleError(429, HelpdeskRequestErrors.HourlyLimitReachedCode),
+                ModuleError(429, HelpdeskRequestErrors.UploadBusyCode),
+                ModuleError(429, HelpdeskRequestErrors.UploadQueueFullCode),
+            ]);
+        return errors;
+    }
+
+    private static void DescribeCapture(OpenApiOperation operation)
+    {
+        HttpFileContractDocumentation.Describe(operation, thumbnail: true);
+        if (operation.Responses?.TryGetValue("200", out var response) == true && response is OpenApiResponse { Content: { } images })
+            images["image/png"] = new OpenApiMediaType { Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" } };
+    }
+
+    private static void DescribeUpload(OpenApiOperation operation)
+    {
+        var body = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Required = new HashSet<string>(StringComparer.Ordinal) { "type", "title", "description", "visibility" },
+            Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)
+            {
+                ["type"] = EnumSchema<HelpdeskRequestType>(),
+                ["title"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = HelpdeskRequest.TitleMaxLength },
+                ["description"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = TextLimits.LongText },
+                ["visibility"] = EnumSchema<HelpdeskVisibility>(),
+                ["screen"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                ["screenPath"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                ["lastTraceId"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                ["files[]"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    MaxItems = MaxCaptures,
+                    Description = "Una parte files[] por PNG o JPEG. Consultar los límites vigentes antes de adjuntar.",
+                    Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
+                },
+            },
+        };
+        operation.RequestBody = new OpenApiRequestBody
+        {
+            Required = true,
+            Content = new Dictionary<string, OpenApiMediaType>
+            {
+                ["multipart/form-data"] = new() { Schema = body, Examples = HelpdeskContractExamples.Create },
+            },
+        };
+    }
+
+    private static void DescribeWebhook(OpenApiDocument document)
+    {
+        const string path = "/webhooks/helpdesk/jira";
+        if (Contract.Find(document, path, HttpMethod.Post) is not { } operation) return;
+        operation.RequestBody = new OpenApiRequestBody
+        {
+            Required = true,
+            Content = new Dictionary<string, OpenApiMediaType>
+            {
+                ["application/json"] = new() { Schema = new OpenApiSchema { Type = JsonSchemaType.Object } },
+            },
+        };
+        Contract.Describe(document, path, HttpMethod.Post,
+            "Valida X-Hub-Signature (sha256=hex) sobre los bytes originales (máximo 5 MiB). Comprueba sitio, proyecto, vínculo y etiquetas de instalación, organización y pedido. Devuelve 204 al guardar la señal o descartar una ajena o repetida. Sin secreto configurado devuelve 404.",
+            [
+                ModuleError(401, HelpdeskRequestErrors.InvalidSignatureCode),
+                Contract.CoreError(404, ApiErrorCodes.NotFound),
+                ModuleError(413, HelpdeskRequestErrors.WebhookPayloadTooLargeCode),
+                Contract.CoreError(429, RateLimitErrors.ExceededCode),
+                Contract.CoreError(500, ApiErrorCodes.Unexpected),
+                Contract.CoreError(503, ApiErrorCodes.ServiceUnavailable),
+            ], examples: HelpdeskContractExamples.Jira);
+        if (operation.Parameters?.OfType<OpenApiParameter>().FirstOrDefault(parameter =>
+            parameter.In == ParameterLocation.Header && parameter.Name == "X-Hub-Signature") is { } signature)
+            signature.Required = true;
+    }
+
+    private static OpenApiSchema EnumSchema<T>() where T : struct, Enum => new()
+    {
+        Type = JsonSchemaType.String,
+        Enum = [.. Enum.GetNames<T>().Select(name => (JsonNode)JsonValue.Create(name)!)],
+    };
+
+    private static void LimitCollection(OpenApiDocument document, string schema, string property, int maximum)
+    {
+        if (document.Components?.Schemas?.TryGetValue(schema, out var value) == true && value is OpenApiSchema response
+            && response.Properties?.TryGetValue(property, out var member) == true && member is OpenApiSchema collection)
+            collection.MaxItems = maximum;
+    }
+
+    private static HttpContractError ModuleError(int status, string code, string? field = null) => new(status, code, field,
+        HelpdeskTexts.Get(code, CultureInfo.GetCultureInfo("es")), HelpdeskTexts.Get(code, CultureInfo.GetCultureInfo("en")));
+}

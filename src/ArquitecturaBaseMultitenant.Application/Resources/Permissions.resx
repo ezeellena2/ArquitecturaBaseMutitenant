@@ -141,4 +141,12 @@
   <data name="PermissionDescription.platform.modules.read" xml:space="preserve"><value>Consultar el catálogo y los pedidos de las organizaciones.</value></data>
   <data name="Permission.platform.modules.manage" xml:space="preserve"><value>Administrar módulos</value></data>
   <data name="PermissionDescription.platform.modules.manage" xml:space="preserve"><value>Cambiar la oferta de módulos y aprobar o rechazar pedidos.</value></data>
+  <data name="Area.helpdesk" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Permission.helpdesk.request" xml:space="preserve"><value>Pedir ayuda a Soporte</value></data>
+  <data name="PermissionDescription.helpdesk.request" xml:space="preserve"><value>Toda persona activa puede pedir ayuda. Con este permiso, una integración también puede crear pedidos compartidos.</value></data>
+  <data name="Permission.helpdesk.readall" xml:space="preserve"><value>Ver todos los pedidos de soporte</value></data>
+  <data name="PermissionDescription.helpdesk.readall" xml:space="preserve"><value>Ver los pedidos de toda la organización, incluidos los privados y cerrados.</value></data>
+  <data name="Area.platformHelpdesk" xml:space="preserve"><value>Soporte de Plataforma</value></data>
+  <data name="Permission.platform.helpdesk.read" xml:space="preserve"><value>Ver la bandeja de Soporte</value></data>
+  <data name="PermissionDescription.platform.helpdesk.read" xml:space="preserve"><value>Ver los pedidos de las organizaciones y sus capturas, incluidos los pedidos privados.</value></data>
 </root>

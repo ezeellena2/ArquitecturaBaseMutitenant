@@ -16,6 +16,8 @@ identity.WhatsAppMessages | pendiente
 identity.WhatsAppTemplateRefreshes | se conserva | una fila por cuenta de Meta, que se pisa en cada pedido: no crece con el uso
 identity.WhatsAppTemplateStates | pendiente
 platform.AccountRecoveryNotices | pendiente
+platform.HelpdeskSettings | se conserva | Configuración única vigente de Soporte para toda la instalación.
+platform.HelpdeskTickets | purga: HelpdeskDailyJob | Retira la proyección antes de borrar el pedido vencido.
 platform.ScheduledJobRuns | purga: ScheduledJobRunRepository | En cada final borra hasta 500 corridas terminadas hace más de 90 días.
 platform.AiKeyRingControls | pendiente
 platform.AssistantBudgetAlerts | pendiente
@@ -136,6 +138,9 @@ tenant.FormSuggestionSets | pendiente
 tenant.FormSuggestionTargets | pendiente
 tenant.FormVersions | pendiente
 tenant.FormWorkLeases | pendiente
+tenant.HelpdeskParticipants | purga: HelpdeskDailyJob | Retira los vínculos del pedido vencido junto con el pedido.
+tenant.HelpdeskRequestFiles | purga: HelpdeskDailyJob | Retira los vínculos y entrega los identificadores a la limpieza de archivos.
+tenant.HelpdeskRequests | purga: HelpdeskDailyJob | Vencimiento por cierre o inactividad según los plazos de la instalación.
 tenant.IntegrationCredentialRoles | pendiente
 tenant.IntegrationCredentials | pendiente
 tenant.IntegrationFeedback | pendiente

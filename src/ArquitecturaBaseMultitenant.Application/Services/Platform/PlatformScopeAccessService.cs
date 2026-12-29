@@ -19,7 +19,7 @@ internal sealed class PlatformScopeAccessService(ICurrentUser currentUser, IPlat
     IRequestInfo requestInfo, ILogger<PlatformScopeAccessService> logger) : IPlatformScopeAccessService
 {
     public Task<Result<Guid>> AuthorizeAsync(Guid tenantId, string reason, CancellationToken cancellationToken,
-        string permission = PlatformPermissions.Tenants.Manage) =>
+        string permission = PlatformPermissions.Tenants.Manage, SecurityEventChanges? evidence = null) =>
         OperationLog.RunAsync<Guid>(logger, clock, "AuthorizePlatformTenantScope", async () =>
         {
             if (currentUser.Access != Access.Platform || currentUser.UserId is not { } actorId
@@ -31,7 +31,7 @@ internal sealed class PlatformScopeAccessService(ICurrentUser currentUser, IPlat
             return await unitOfWork.ExecuteInTransactionAsync(_ =>
             {
                 events.Add(SecurityEvent.ForPlatformTenantAccess(actorId, tenantId, reason,
-                    clock.GetUtcNow().UtcDateTime).WithEvidence(new SecurityEventChanges(), requestInfo.IpAddress));
+                    clock.GetUtcNow().UtcDateTime).WithEvidence(evidence ?? new SecurityEventChanges(), requestInfo.IpAddress));
                 return Task.FromResult<Result<Guid>>(actorId);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });

@@ -1,0 +1,63 @@
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.Extensions.Logging;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+
+/// <summary>Entra solo en organizaciones con vencimientos. La limpieza no depende de la habilitación del módulo.</summary>
+internal sealed class HelpdeskRetentionService(IHelpdeskSettingsReader settings, IHelpdeskRetentionRepository requests,
+    IHelpdeskRetentionBatchService batches, IHelpdeskInboxService inbox, ITenantScope scope, ITenantAvailability availability, TimeProvider clock,
+    ILogger<HelpdeskRetentionService> logger) : IHelpdeskRetentionService
+{
+    private const int PageSize = 50;
+
+    public Task<Result> RunAsync(bool reconciled, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "HelpdeskRetention", async () =>
+        {
+            var window = HelpdeskRetentionWindow.From(await settings.FindAsync(ct), clock.GetUtcNow().UtcDateTime, reconciled);
+            var after = Guid.Empty;
+            while (true)
+            {
+                var tenants = await requests.OrganizationsAsync(window, after, PageSize, ct);
+                foreach (var tenantId in tenants)
+                {
+                    if ((await availability.GetAsync(tenantId, ct)).Rejection is not null) continue;
+                    using var organization = scope.Enter(tenantId);
+                    var cleaned = await ProcessAsync(window, ct);
+                    if (cleaned.IsFailure) return cleaned;
+                }
+                if (tenants.Length < PageSize) return Result.Success();
+                after = tenants[^1];
+            }
+        });
+
+    private async Task<Result> ProcessAsync(HelpdeskRetentionWindow window, CancellationToken ct)
+    {
+        var after = Guid.Empty;
+        while (true)
+        {
+            var due = await requests.DueAsync(window, after, PageSize, ct);
+            if (due.Length == 0) return Result.Success();
+            var withdrawn = await batches.WithdrawAsync(due, window.Reconciled, ct);
+            if (withdrawn.IsFailure) return withdrawn.Error;
+            if (withdrawn.Value.Length != 0)
+            {
+                var deleted = await batches.DeleteAsync(withdrawn.Value, window.Reconciled, ct);
+                if (deleted.IsFailure) return deleted.Error;
+                // Si cambió el plazo o se reabrió entre ambos pasos, vuelve a la bandeja con su versión actual.
+                foreach (var id in withdrawn.Value.Except(deleted.Value))
+                {
+                    var published = await inbox.PublishAsync(id, ct);
+                    if (published.IsFailure) return published;
+                }
+            }
+            if (due.Length < PageSize) return Result.Success();
+            after = due[^1];
+        }
+    }
+}

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module.helpdesk.Name" xml:space="preserve"><value>Support</value></data>
+  <data name="Module.helpdesk.Description" xml:space="preserve"><value>Send requests with screenshots to the support team and check their status.</value></data>
+  <data name="Module.helpdesk.WhenOff" xml:space="preserve"><value>While this module is off, no one in the organization can submit or view support requests.</value></data>
+  <data name="Helpdesk.Request.NotFound" xml:space="preserve"><value>We couldn’t find the support request.</value></data>
+  <data name="Helpdesk.Request.HourlyLimitReached" xml:space="preserve"><value>You’ve reached the hourly request limit. Try again later.</value></data>
+  <data name="Helpdesk.Request.UploadBusy" xml:space="preserve"><value>An upload is already in progress. Wait a moment and try again.</value></data>
+  <data name="Helpdesk.Request.UploadQueueFull" xml:space="preserve"><value>Too many uploads are waiting. Try again later.</value></data>
+  <data name="Helpdesk.Request.TooManyFiles" xml:space="preserve"><value>You attached too many screenshots. Remove some and try again.</value></data>
+  <data name="Helpdesk.Request.FileTypeNotAllowed" xml:space="preserve"><value>This file type isn’t supported. Choose another file.</value></data>
+  <data name="Helpdesk.Request.DuplicateFile" xml:space="preserve"><value>You already attached that screenshot. Remove the duplicate.</value></data>
+  <data name="Helpdesk.Request.FileTooLarge" xml:space="preserve"><value>The screenshot exceeds the size limit. Choose a smaller one.</value></data>
+  <data name="Helpdesk.Request.FilesUnavailable" xml:space="preserve"><value>We can’t save screenshots right now. Try again later.</value></data>
+  <data name="Helpdesk.Webhook.InvalidSignature" xml:space="preserve"><value>The support notification signature is invalid.</value></data>
+  <data name="Helpdesk.Webhook.PayloadTooLarge" xml:space="preserve"><value>The support notification exceeds the size limit.</value></data>
+  <data name="Helpdesk.Validation.RetentionOrder" xml:space="preserve"><value>The inactivity period must be at least as long as the retention period after closure.</value></data>
+  <data name="Platform.HelpdeskRequestReadReason" xml:space="preserve"><value>Viewing a support request</value></data>
+  <data name="Platform.HelpdeskCaptureReadReason" xml:space="preserve"><value>Viewing a screenshot from a support request</value></data>
+  <data name="Entity.HelpdeskRequest" xml:space="preserve"><value>a support request</value></data>
+  <data name="Screen.business.helpdesk.new.Name" xml:space="preserve"><value>New support request</value></data>
+  <data name="Screen.business.helpdesk.new.Ask.1" xml:space="preserve"><value>Who can see my request?</value></data>
+  <data name="Action.helpdesk.create@1.Name" xml:space="preserve"><value>Send a support request</value></data>
+  <data name="Action.helpdesk.create@1.Description" xml:space="preserve"><value>Sends a shared request on behalf of the integration, without screenshots. Private requests are unavailable. Reuse the same key when retrying.</value></data>
+  <data name="Action.helpdesk.create@1.Example" xml:space="preserve"><value>Tell Support that the exported spreadsheet is blank.</value></data>
+  <data name="Action.helpdesk.create@1.Field.type" xml:space="preserve"><value>Request type. Use Problem for an issue or Improvement for a suggestion.</value></data>
+  <data name="Action.helpdesk.create@1.Field.title" xml:space="preserve"><value>Request title</value></data>
+  <data name="Action.helpdesk.create@1.Field.description" xml:space="preserve"><value>Request details</value></data>
+  <data name="Helpdesk.Integration.Receipt" xml:space="preserve"><value>Support received the request. The link requires sign-in. Anyone with permission to view all organization requests can track it in Support.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Name" xml:space="preserve"><value>Support requests</value></data>
+  <data name="WorkFunction.helpdesk.requests.Includes" xml:space="preserve"><value>Platform inbox updates</value></data>
+  <data name="WorkFunction.helpdesk.requests.Meanwhile" xml:space="preserve"><value>New requests may take longer to appear in the Platform inbox.</value></data>
+  <data name="WorkFunction.helpdesk.requests.NextStep" xml:space="preserve"><value>Check whether the request is already in the inbox before repeating the sync.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Unit" xml:space="preserve"><value>turns</value></data>
+  <data name="WorkFunction.helpdesk.requests.UnitOne" xml:space="preserve"><value>turn</value></data>
+  <data name="WorkFunction.helpdesk.requests.Measurement" xml:space="preserve"><value>We count queued turns. Each turn can cover several requests.</value></data>
+  <data name="Job.helpdesk.daily.Name" xml:space="preserve"><value>Support review and cleanup</value></data>
+  <data name="Job.helpdesk.daily.Purpose" xml:space="preserve"><value>Checks for status changes, queues updates for changed requests and removes expired requests.</value></data>
+  <data name="Job.helpdesk.daily.Meanwhile" xml:space="preserve"><value>Recent changes may take longer to appear and requests may be kept longer.</value></data>
+  <data name="Job.helpdesk.daily.NotEditableReason" xml:space="preserve"><value>You can't change this schedule here yet.</value></data>
+  <data name="Job.helpdesk.daily.Unit" xml:space="preserve"><value>requests</value></data>
+  <data name="Job.helpdesk.daily.UnitOne" xml:space="preserve"><value>request</value></data>
+  <data name="Job.helpdesk.daily.Result" xml:space="preserve"><value>Queued updates for {0} {1}.</value></data>
+  <data name="Job.helpdesk.daily.Zero" xml:space="preserve"><value>No requests needed updates.</value></data>
+  <data name="Job.helpdesk.daily.FailedOne" xml:space="preserve"><value>1 step failed.</value></data>
+  <data name="Job.helpdesk.daily.Failed" xml:space="preserve"><value>{0} steps failed.</value></data>
+  <data name="Notice.Source.helpdeskDeliveryDelayed" xml:space="preserve"><value>support request delays</value></data>
+  <data name="Notice.helpdeskDeliveryDelayed" xml:space="preserve"><value>A support request has been waiting for delivery to Jira for over an hour.</value></data>
+  <data name="Screen.business.helpdesk.Name" xml:space="preserve"><value>Support requests</value></data>
+  <data name="Screen.business.helpdesk.Ask.1" xml:space="preserve"><value>How do I find an older request?</value></data>
+  <data name="Screen.business.helpdesk.detail.Name" xml:space="preserve"><value>Support request details</value></data>
+  <data name="Screen.business.helpdesk.detail.Ask.1" xml:space="preserve"><value>Where can I see the status of my request?</value></data>
+  <data name="Screen.platform.helpdesk.Name" xml:space="preserve"><value>Support inbox</value></data>
+  <data name="Screen.platform.helpdesk.Ask.1" xml:space="preserve"><value>How do I filter requests by status?</value></data>
+  <data name="Screen.platform.helpdesk.detail.Name" xml:space="preserve"><value>Organization support request</value></data>
+  <data name="Screen.platform.helpdesk.detail.Ask.1" xml:space="preserve"><value>What does an unconfirmed delivery mean?</value></data>
+  <data name="Screen.platform.helpdesk.settings.Name" xml:space="preserve"><value>Support settings</value></data>
+  <data name="Screen.platform.helpdesk.settings.Ask.1" xml:space="preserve"><value>Who do these limits apply to?</value></data>
+</root>

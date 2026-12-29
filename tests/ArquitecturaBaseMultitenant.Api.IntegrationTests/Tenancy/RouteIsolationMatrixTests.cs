@@ -17,6 +17,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -132,6 +133,7 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         AddWhatsAppCases(cases);
         AddFormsCases(cases);
         AddIntegrationCases(cases);
+        AddHelpdeskCases(cases);
         return cases;
     }
 
@@ -139,10 +141,13 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
     static partial void AddWhatsAppCases(Dictionary<string, RouteCase> cases);
     static partial void AddFormsCases(Dictionary<string, RouteCase> cases);
     static partial void AddIntegrationCases(Dictionary<string, RouteCase> cases);
+    static partial void InstallHelpdeskForAccessChecks(IWebHostBuilder builder);
+    static partial void AddHelpdeskCases(Dictionary<string, RouteCase> cases);
     static partial void AddAssistantSeed(List<Func<World, Task>> seeds);
     static partial void AddWhatsAppSeed(List<Func<World, Task>> seeds);
     static partial void AddFormsSeed(List<Func<World, Task>> seeds);
     static partial void AddIntegrationSeed(List<Func<World, Task>> seeds);
+    static partial void AddHelpdeskSeed(List<Func<World, Task>> seeds);
 
     [Fact]
     public void Every_route_with_identifiers_has_an_isolation_case()
@@ -179,12 +184,14 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
     [Fact]
     public async Task A_route_rejects_every_access_it_does_not_declare()
     {
-        using var anonymous = Client("https://localhost");
-        var consumer = await PersonAsync();
-        var business = await BusinessAsync(await PersonAsync(), "Matriz accesos");
-        var platform = await OperatorAsync();
+        // Las rutas de gestión sin instalar devuelven 404 antes de autenticar. Aquí exigimos los 401 y 403 reales.
+        await using var installed = factory.WithWebHostBuilder(builder => InstallHelpdeskForAccessChecks(builder));
+        using var anonymous = Client("https://localhost", installed);
+        var consumer = await PersonAsync(installed);
+        var business = await BusinessAsync(await PersonAsync(installed), "Matriz accesos", installed);
+        var platform = await OperatorAsync(host: installed);
         var failures = new List<string>();
-        foreach (var route in Endpoints())
+        foreach (var route in Endpoints(installed))
         {
             if (route.Endpoint.Metadata.GetMetadata<AccessAttribute>() is not { } access) continue;
             await ExpectAsync(anonymous, "anónimo", HttpStatusCode.Unauthorized);
@@ -261,6 +268,7 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         AddWhatsAppSeed(seeds);
         AddFormsSeed(seeds);
         AddIntegrationSeed(seeds);
+        AddHelpdeskSeed(seeds);
         foreach (var seed in seeds) await seed(world);
         // Las puertas están abiertas: con datos propios cada lado responde, así un 404 de la matriz es por el dato ajeno.
         world.OpenDoors.AddRange([
@@ -444,25 +452,26 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         return rows;
     }
 
-    private async Task<Person> PersonAsync()
+    private async Task<Person> PersonAsync(WebApplicationFactory<Program>? host = null)
     {
-        var client = Client("https://localhost");
-        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var client = Client("https://localhost", host);
+        var account = await AccountJourney.RegisterAsync(host ?? factory, client, Ct);
         using var me = await client.GetFromJsonAsync<JsonDocument>("/api/me", Ct);
         return new Person(account, client, me!.RootElement.GetProperty("activeTenantId").GetGuid());
     }
 
-    private async Task<Person> BusinessAsync(Person owner, string name)
+    private async Task<Person> BusinessAsync(Person owner, string name, WebApplicationFactory<Program>? host = null)
     {
-        var tenantId = await OrganizationJourney.StageAsync(factory, owner.Account, name + " " + Guid.NewGuid().ToString("N")[..8], Ct);
-        return owner with { Client = await TokenAsync(owner, "business", tenantId) };
+        var tenantId = await OrganizationJourney.StageAsync(host ?? factory, owner.Account, name + " " + Guid.NewGuid().ToString("N")[..8], Ct);
+        return owner with { Client = await TokenAsync(owner, "business", tenantId, host) };
     }
 
-    private async Task<Person> OperatorAsync(IReadOnlyCollection<string>? permissions = null)
+    private async Task<Person> OperatorAsync(IReadOnlyCollection<string>? permissions = null,
+        WebApplicationFactory<Program>? host = null)
     {
-        var client = Client("https://localhost");
-        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
-        await PlatformOperators.GrantAsync(factory.Services, account.UserId, permissions ?? PlatformOperators.All, Ct);
+        var client = Client("https://localhost", host);
+        var account = await AccountJourney.RegisterAsync(host ?? factory, client, Ct);
+        await PlatformOperators.GrantAsync((host ?? factory).Services, account.UserId, permissions ?? PlatformOperators.All, Ct);
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
         return new Person(account, client, Guid.Empty);
     }
@@ -520,11 +529,12 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
     }
 
     /// <summary>Un cliente aparte con la sesión de otro acceso de la misma cuenta: la Api sólo mira el bearer.</summary>
-    private async Task<HttpClient> TokenAsync(Person person, string access, Guid tenantId)
+    private async Task<HttpClient> TokenAsync(Person person, string access, Guid tenantId,
+        WebApplicationFactory<Program>? host = null)
     {
         var consumer = person.Client.DefaultRequestHeaders.Authorization;
         await AccountJourney.AuthorizeAsync(person.Client, access, Ct, tenantId);
-        var client = Client("https://localhost");
+        var client = Client("https://localhost", host);
         client.DefaultRequestHeaders.Authorization = person.Client.DefaultRequestHeaders.Authorization;
         person.Client.DefaultRequestHeaders.Authorization = consumer;
         return client;
@@ -625,13 +635,13 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             _ => "matriz",
         });
 
-    private HttpClient Client(string baseAddress) =>
-        factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(baseAddress), AllowAutoRedirect = false });
+    private HttpClient Client(string baseAddress, WebApplicationFactory<Program>? host = null) =>
+        (host ?? factory).CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(baseAddress), AllowAutoRedirect = false });
 
     private static string Mark(string kind) => $"mt-matriz-{kind}-{Guid.NewGuid():N}"[..32];
 
-    private IEnumerable<RouteInfo> Endpoints() =>
-        factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+    private IEnumerable<RouteInfo> Endpoints(WebApplicationFactory<Program>? host = null) =>
+        (host ?? factory).Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<ControllerActionDescriptor>() is { } action
                 && action.ControllerTypeInfo.Assembly == typeof(Program).Assembly)
             .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["<ANY>"])

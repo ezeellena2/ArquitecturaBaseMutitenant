@@ -44,6 +44,9 @@ test('cada módulo y cada área va a sus pruebas en las cuatro capas', () => {
   for (const ruta of ['Domain/Forms/FormDefinition.cs', 'Application/Modules/Forms/Services/X.cs', 'Infrastructure/Modules/Forms/Persistence/X.cs', 'Api/Modules/Forms/X.cs']) {
     assert.deepEqual(destinoDe(src + ruta).areas, ['Modules.Forms'], ruta);
   }
+  for (const ruta of ['Domain/Helpdesk/HelpdeskAccessPolicy.cs', 'Api/Modules/Helpdesk/HelpdeskApiModule.cs']) {
+    assert.deepEqual(destinoDe(src + ruta).areas, ['Modules.Helpdesk']);
+  }
   for (const ruta of ['Domain/Legal/LegalDocument.cs', 'Application/Services/Legal/LegalService.cs', 'Application/Models/Legal/X.cs', 'Infrastructure/Persistence/Repositories/LegalRepository.cs']) {
     assert.deepEqual(destinoDe(src + ruta).areas, ['Legal'], ruta);
   }

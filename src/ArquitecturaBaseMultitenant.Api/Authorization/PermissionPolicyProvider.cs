@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -8,10 +9,11 @@ internal sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> op
     : DefaultAuthorizationPolicyProvider(options)
 {
     public const string OrganizationPrefix = "permission:";
+    public const string AnyOrganizationPrefix = "any-organization-permission:";
     public const string CompanyPrefix = "company-permission:";
     public const string PlatformPrefix = "platform-permission:";
 
-    /// <summary>Separa el permiso de empresa del permiso de la organización que también alcanza.</summary>
+    /// <summary>Separa el permiso principal de la alternativa de organización.</summary>
     public const char OrganizationAlternativeSeparator = '|';
 
     internal static string CompanyPolicy(string permission, string? organizationPermission) =>
@@ -21,6 +23,16 @@ internal sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> op
 
     public override async Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
     {
+        if (policyName.StartsWith(AnyOrganizationPrefix, StringComparison.Ordinal))
+        {
+            if (policyName[AnyOrganizationPrefix.Length..].Split(OrganizationAlternativeSeparator) is not [var first, var second]
+                || !Permissions.OrganizationScoped.Contains(first, StringComparer.Ordinal)
+                || !Permissions.OrganizationScoped.Contains(second, StringComparer.Ordinal))
+                return null;
+
+            return BuildPolicy(new(PermissionKind.Organization, first, second));
+        }
+
         var (prefix, kind) = policyName.StartsWith(OrganizationPrefix, StringComparison.Ordinal)
             ? (OrganizationPrefix, PermissionKind.Organization)
             : policyName.StartsWith(CompanyPrefix, StringComparison.Ordinal)
@@ -40,9 +52,12 @@ internal sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> op
             permission = permission[..separator];
         }
 
-        return new AuthorizationPolicyBuilder()
-            .RequireAuthenticatedUser()
-            .AddRequirements(new PermissionRequirement(kind.Value, permission, organizationPermission))
-            .Build();
+        return BuildPolicy(new(kind.Value, permission, organizationPermission));
     }
+
+    private static AuthorizationPolicy BuildPolicy(PermissionRequirement requirement) =>
+        new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .AddRequirements(requirement)
+            .Build();
 }

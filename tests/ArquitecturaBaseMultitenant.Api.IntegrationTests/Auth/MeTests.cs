@@ -55,9 +55,7 @@ public sealed class MeTests(ApiFactory factory)
 
         var initial = await ReadMeAsync(memberClient);
         Assert.Equal("AR", initial.GetProperty("organizationCountryCode").GetString());
-        Assert.Empty(initial.GetProperty("permissions").EnumerateArray());
-        using (var forbidden = await memberClient.GetAsync("/api/organization/settings", Ct))
-            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        await AssertMemberAccessAsync(initial);
 
         await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct, tenantId);
         using var settingsRead = await ownerClient.GetAsync("/api/organization/settings", Ct);
@@ -78,9 +76,24 @@ public sealed class MeTests(ApiFactory factory)
         Assert.Equal("US", updated.GetProperty("organizationCountryCode").GetString());
         Assert.Equal("es-AR", updated.GetProperty("culture").GetString());
         Assert.Equal(tenantId, updated.GetProperty("activeTenantId").GetGuid());
-        Assert.Empty(updated.GetProperty("permissions").EnumerateArray());
+        await AssertMemberAccessAsync(updated);
         await AccountJourney.AuthorizeAsync(memberClient, "consumer", Ct);
         Assert.Equal(JsonValueKind.Null, (await ReadMeAsync(memberClient)).GetProperty("organizationCountryCode").ValueKind);
+
+        async Task AssertMemberAccessAsync(JsonElement profile)
+        {
+            // Solo el retiro de Soporte del catálogo quita este permiso de membresía.
+            const string requestHelp = "helpdesk.request";
+            string[] expected = Permissions.OrganizationScoped.Contains(requestHelp) ? [requestHelp] : [];
+            var permissions = profile.GetProperty("permissions").EnumerateArray().Select(item => item.GetString()).ToArray();
+            Assert.Equal(expected, permissions);
+            Assert.Equal(expected, profile.GetProperty("effectivePermissions").GetProperty("organization")
+                .EnumerateArray().Select(item => item.GetString()));
+            Assert.DoesNotContain(Permissions.Settings.Read, permissions);
+            Assert.DoesNotContain(Permissions.Settings.Manage, permissions);
+            using var forbidden = await memberClient.GetAsync("/api/organization/settings", Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
     }
 
     [Theory]

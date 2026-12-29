@@ -1,4 +1,4 @@
-const permisos = 'Usá HasPermission, HasCompanyPermission o HasPlatformPermission según el alcance.';
+const permisos = 'Usá HasPermission, HasAnyPermission, HasCompanyPermission o HasPlatformPermission según el alcance.';
 const validar = 'Validá el pedido en Application con IRequestValidator antes de abrir la transacción.';
 const respuesta = 'Devolvé el Result con ToActionResult, ToCreatedResult o ToAcceptedResult para conservar code y traceId.';
 
@@ -57,7 +57,7 @@ export function revisarHttp(archivo, codigo, buscar, marcar, texto) {
       if (/^\s*AuthenticationSchemes\s*=/.test(m[1]) && !/\b(?:Roles|Policy)\s*=/.test(m[1])) continue;
       if (m[1].trim()) marcar(m.index, m[0].length, 'permisos', permisos);
     }
-    if (controlador) buscar(/\bHas(?:Company|Platform)?Permission(?:Attribute)?\s*\(\s*"/g,
+    if (controlador) buscar(/\bHas(?:Any|Company|Platform)?Permission(?:Attribute)?\s*\(\s*"|\bHasAnyPermission(?:Attribute)?\s*\(\s*[\w.]+\s*,\s*"/g,
       'permisos', 'Usá la constante del catálogo y comprobá que el permiso exista en ese alcance.', true);
   }
 

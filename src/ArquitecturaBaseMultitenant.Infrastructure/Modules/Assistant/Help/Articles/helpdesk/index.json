@@ -1,0 +1,128 @@
+[
+  {
+    "topicKey": "helpdesk.new",
+    "routeKey": "business.helpdesk.new",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "helpdesk.request",
+    "module": "helpdesk",
+    "titles": {
+      "es": "Enviar un pedido a Soporte",
+      "en": "Send a support request"
+    },
+    "files": {
+      "es": "helpdesk/new.es.md",
+      "en": "helpdesk/new.en.md"
+    },
+    "keywords": {
+      "es": [
+        "nuevo pedido",
+        "avisar a soporte",
+        "problema",
+        "mejora",
+        "pedido privado",
+        "quién puede ver mi pedido"
+      ],
+      "en": [
+        "new request",
+        "contact support",
+        "problem",
+        "improvement",
+        "private request",
+        "who can see my request"
+      ]
+    },
+    "forIntegrations": true
+  },
+  {
+    "topicKey": "helpdesk.requests",
+    "routeKey": "business.helpdesk",
+    "accesses": [
+      "Business"
+    ],
+    "module": "helpdesk",
+    "anyOfPermissions": [
+      "helpdesk.request",
+      "helpdesk.readall"
+    ],
+    "titles": {
+      "es": "Ver los pedidos de soporte",
+      "en": "View support requests"
+    },
+    "files": {
+      "es": "helpdesk/requests.es.md",
+      "en": "helpdesk/requests.en.md"
+    },
+    "keywords": {
+      "es": [
+        "mis pedidos",
+        "ver más",
+        "buscar pedidos"
+      ],
+      "en": [
+        "my requests",
+        "show more",
+        "search requests"
+      ]
+    }
+  },
+  {
+    "topicKey": "helpdesk.inbox",
+    "routeKey": "platform.helpdesk",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.helpdesk.read",
+    "module": null,
+    "titles": {
+      "es": "Consultar la bandeja de Soporte",
+      "en": "Check the support inbox"
+    },
+    "files": {
+      "es": "helpdesk/inbox.es.md",
+      "en": "helpdesk/inbox.en.md"
+    },
+    "keywords": {
+      "es": [
+        "bandeja de soporte",
+        "sin confirmar",
+        "entrega a Jira"
+      ],
+      "en": [
+        "support inbox",
+        "unconfirmed",
+        "Jira delivery"
+      ]
+    }
+  },
+  {
+    "topicKey": "helpdesk.settings",
+    "routeKey": "platform.helpdesk.settings",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.settings.manage",
+    "module": null,
+    "titles": {
+      "es": "Configurar los topes de Soporte",
+      "en": "Configure support limits"
+    },
+    "files": {
+      "es": "helpdesk/settings.es.md",
+      "en": "helpdesk/settings.en.md"
+    },
+    "keywords": {
+      "es": [
+        "topes de soporte",
+        "conservación de pedidos",
+        "revisar cambios"
+      ],
+      "en": [
+        "support limits",
+        "request retention",
+        "review changes"
+      ]
+    }
+  }
+]

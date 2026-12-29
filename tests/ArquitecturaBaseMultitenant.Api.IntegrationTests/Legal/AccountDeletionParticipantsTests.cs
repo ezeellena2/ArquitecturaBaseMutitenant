@@ -144,7 +144,7 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
             "OutboxDeletionParticipant", "DataExportDeletionParticipant", "RecoveryDeletionParticipant", "NotificationReadDeletionParticipant",
             "EngagementDeletionParticipant", "DurableIdempotencyDeletionParticipant"];
         var expected = new List<string>(core);
-        foreach (var module in new[] { "WhatsApp", "Assistant", "Forms" })
+        foreach (var module in new[] { "WhatsApp", "Assistant", "Forms", "Helpdesk" })
             if (InstalledModules.IsInstalled(module))
                 expected.Add(module + "AccountDeletionParticipant");
         if (InstalledModules.IsInstalled("Forms")) expected.Add("FormDocumentAccountDeletionParticipant");

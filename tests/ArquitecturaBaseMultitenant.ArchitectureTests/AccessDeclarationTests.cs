@@ -42,9 +42,11 @@ public sealed partial class AccessDeclarationTests
         typeof(DirectoryController),
     ];
         AddWhatsAppAnonymousController(controllers);
+        AddHelpdeskAnonymousController(controllers);
         return controllers;
     }
 
+    static partial void AddHelpdeskAnonymousController(HashSet<Type> controllers);
     static partial void AddWhatsAppAnonymousController(HashSet<Type> controllers);
 
     [Fact]

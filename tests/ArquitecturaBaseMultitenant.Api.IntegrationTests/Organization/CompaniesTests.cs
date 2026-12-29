@@ -354,12 +354,12 @@ public sealed class CompaniesTests(ApiFactory factory)
         Assert.True(added.StatusCode == HttpStatusCode.NoContent, await added.Content.ReadAsStringAsync(Ct));
         await AccountJourney.AuthorizeAsync(adminClient, "business", Ct);
 
-        // /api/me: solo las proyecciones aprobadas a organización y los permisos de su única empresa.
+        // /api/me: permiso de miembro y proyecciones aprobadas en la organización. Su única empresa conserva los suyos.
         using var me = await adminClient.GetAsync("/api/me", Ct);
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         using var meJson = JsonDocument.Parse(await me.Content.ReadAsStringAsync(Ct));
         var effective = meJson.RootElement.GetProperty("effectivePermissions");
-        Assert.Equal(Permissions.OrganizationProjectedFromCompany.Order(StringComparer.Ordinal),
+        Assert.Equal(Permissions.OrganizationProjectedFromCompany.Append(Permissions.Helpdesk.Request).Order(StringComparer.Ordinal),
             effective.GetProperty("organization").EnumerateArray().Select(permission => permission.GetString()).Order(StringComparer.Ordinal));
         var company = Assert.Single(effective.GetProperty("companies").EnumerateObject());
         Assert.Equal(companyId, Guid.Parse(company.Name));

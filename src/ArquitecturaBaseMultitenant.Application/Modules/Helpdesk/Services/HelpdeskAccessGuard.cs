@@ -1,0 +1,55 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+
+/// <summary>Comprueba el módulo, la cuenta y la membresía en la organización activa, sin conservar decisiones entre lecturas.</summary>
+internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser currentUser, IMemberReader members,
+    IPermissionService permissions, ITenantContext tenantContext)
+{
+    internal static readonly Error Forbidden = Error.Forbidden("Http.Forbidden", "You do not have permission to access support requests.");
+
+    public async Task<Result<Guid>> CheckIntegrationAsync(CancellationToken ct)
+    {
+        if (currentUser is not { Access: Access.Business, UserId: null, IntegrationCredentialId: { } id }
+            || id == Guid.Empty || tenantContext.TenantKind != TenantKind.Business
+            || tenantContext.TenantId is not { } tenantId || tenantId == Guid.Empty) return Forbidden;
+        if (!await features.IsEnabledAsync(HelpdeskFeature.Key, ct)) return HelpdeskRequestErrors.NotFound;
+        var grants = await permissions.GetIntegrationPermissionsAsync(id, ct);
+        return grants.TenantId == tenantId && grants.Assigned.Contains(Permissions.Helpdesk.Request, StringComparer.Ordinal)
+            ? id : Forbidden;
+    }
+
+    public async Task<Result<HelpdeskMemberAccess>> CheckRequesterAsync(CancellationToken ct)
+    {
+        var member = await CheckMemberAsync(ct);
+        if (member.IsFailure) return member.Error;
+        return member.Value.CanRequest ? member.Value : Forbidden;
+    }
+
+    public async Task<Result<HelpdeskMemberAccess>> CheckMemberAsync(CancellationToken ct)
+    {
+        if (currentUser.Access != Access.Business || currentUser.UserId is not { } userId || userId == Guid.Empty
+            || currentUser.IntegrationCredentialId is not null || tenantContext.TenantId is not { } tenantId
+            || tenantId == Guid.Empty || tenantContext.TenantKind != TenantKind.Business) return Forbidden;
+        if (!await features.IsEnabledAsync(HelpdeskFeature.Key, ct)) return HelpdeskRequestErrors.NotFound;
+
+        var member = await members.FindByUserIdAsync(userId, ct);
+        if (member is not { Status: MemberStatus.Active, UserStatus: UserStatus.Active, PeriodId: { } periodId }
+            || periodId == Guid.Empty || member.TenantId != tenantId || member.UserId != userId) return Forbidden;
+
+        var granted = await permissions.GetOrganizationPermissionsAsync(userId, ct);
+        var canRequest = granted.Contains(Permissions.Helpdesk.Request);
+        var canReadAll = granted.Contains(Permissions.Helpdesk.ReadAll);
+        return canRequest || canReadAll
+            ? new HelpdeskMemberAccess(tenantId, userId, periodId, canRequest, canReadAll)
+            : Forbidden;
+    }
+}

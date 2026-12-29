@@ -1,0 +1,32 @@
+# Soporte y Jira
+
+La [bandeja de Plataforma](../manual/plataforma/soporte.mdx) permite consultar el pedido aunque todavía no tenga número en Jira. La conexión se configura por instalación. Los [topes de pedidos y capturas](../manual/plataforma/soporte-topes.mdx) se administran en la aplicación.
+
+## Antes de habilitar Soporte
+
+1. Usá un proyecto `SOP` de acceso restringido y una cuenta de servicio que pueda buscar, leer y crear incidencias. Confirmá los identificadores de los tipos de problema y mejora. Mantené separados los datos de prueba de los reales.
+2. En el [inventario de configuración](referencia.md) buscá `Helpdesk`. Cargá las credenciales en el almacén de secretos del entorno. Evitá copiarlas en el repositorio, registros o capturas.
+3. Aplicá la migración `HelpdeskRequests` después de `OrganizationBrands` y comprobá la ruta de cola `helpdesk` con la [guía de base y mensajería](base-de-datos.md). Esperá a que todas las copias reconozcan esa ruta antes de activar el módulo.
+4. Habilitá Soporte solo en las organizaciones que lo necesiten. Probá con datos ficticios. Para las pruebas automatizadas usá el cliente simulado y deshabilitá el consumidor que saldría al proveedor.
+
+| Clave | Valor esperado |
+| --- | --- |
+| `Helpdesk:Jira:BaseUrl` | Origen HTTPS del sitio, sin ruta adicional, credenciales, consulta ni fragmento. Sin esta clave el servidor omite la entrada de Soporte. |
+| `Helpdesk:Jira:ProjectKey` | `SOP`. |
+| `Helpdesk:Jira:ProblemIssueTypeId` y `Helpdesk:Jira:ImprovementIssueTypeId` | Identificadores de los dos tipos del proyecto. |
+| `Helpdesk:Jira:AccountEmail` y `Helpdesk:Jira:ApiToken` | Correo y token de la cuenta técnica. |
+| `Helpdesk:CustomerLabel` | Etiqueta única de la instalación. Después de `cliente-` usá de 2 a 12 letras minúsculas sin acentos o dígitos. Empezá con una letra. |
+| `Helpdesk:Jira:WebhookSecret` | Secreto de firma de los avisos entrantes, independiente del token. Sin él no se habilita la recepción. |
+| `Helpdesk:SyncWorkerEnabled` | Controla el consumo de turnos de esta copia. Apagarlo mantiene el guardado de pedidos y la tarea diaria. |
+
+## Qué sale del sistema
+
+El alta envía título, descripción, tipo, nombre de la organización y un enlace al detalle autorizado de Plataforma. Agrega etiquetas de instalación, organización y pedido. Cuando corresponda incluye pantalla, ruta, versión y referencia técnica del error. Los archivos quedan en la aplicación. Quien abre el enlace necesita su propio acceso a la bandeja.
+
+El texto que escriba la persona puede contener datos personales. La marca **Privado** restringe la lectura en la organización. El equipo con acceso a Jira puede leer la copia enviada. Borrar el pedido por vencimiento en la aplicación no elimina por sí solo la copia externa.
+
+## Cómo se actualiza
+
+El receptor `POST /webhooks/helpdesk/jira` espera una sola cabecera `X-Hub-Signature` con `sha256=` y la firma del cuerpo original. El receptor valida el origen y la identidad del pedido. Acepta los eventos de alta, cambio y eliminación. Salvo la eliminación confirmada, el estado se vuelve a consultar. Las categorías `new`, `indeterminate` y `done` corresponden a Recibido, En curso y Resuelto.
+
+Si una entrega figura **Sin confirmar**, conservá sus etiquetas. El proceso busca el pedido existente antes de considerar otra alta. Ante una demora, revisá el consumidor, los permisos y la conexión. Evitá crear otro ticket manualmente. La tarea `helpdesk.daily` contrasta cambios y después aplica los plazos de conservación. Una organización en mantenimiento conserva sus pedidos para el próximo recorrido.

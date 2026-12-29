@@ -37,9 +37,11 @@ BEGIN
           AND NOT EXISTS (SELECT FROM dispatch.dispatch_events other
               WHERE other.origin=e.origin AND other.effect_key=e.effect_key AND other.revision<>e.revision)
           AND (e.queue IN ('forms','formpublications','whatsapp','whatsappassistant','whatsapptranscription',
-                          'work','assistant','outbox','whatsappinbound')
+                          'work','assistant','outbox','whatsappinbound','helpdesk')
                OR (e.queue='files' AND e.contract IN ('assistant.delete-released-files','identity.prepare-data-export')))
           AND e.contract <> 'files.delete-stored-files'
+          AND ((e.contract='helpdesk.sync-requests' AND e.queue='helpdesk' AND e.tenant_id IS NOT NULL)
+               OR (e.contract<>'helpdesk.sync-requests' AND e.queue<>'helpdesk'))
           AND (e.contract <> 'whatsapp.trigger-broadcast' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
           AND (e.contract NOT IN ('whatsapp.sync-templates','whatsapp.check-flow-deprecation') OR e.queue='whatsapp')
           AND (e.contract <> 'whatsapp.check-broadcasts' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
@@ -52,7 +54,7 @@ BEGIN
           AND (f.status IS NULL OR (f.tenant_id IS NOT DISTINCT FROM e.tenant_id AND (
               f.status='ready' OR (f.status='sending' AND f.lease_expires_at<=statement_timestamp()
                 AND e.contract IN ('identity.notify-account-recovery','messaging.drain-outbox','whatsapp.drain-inbound','forms.execute-action',
-                    'whatsapp.download-chat-media','whatsapp.copy-form-action-notices','whatsapp.trigger-broadcast',
+                    'helpdesk.sync-requests','whatsapp.download-chat-media','whatsapp.copy-form-action-notices','whatsapp.trigger-broadcast',
                     'whatsapp.run-assistant-turns','whatsapp.transcribe-chat-audios',
                     -- Contratos Retry y RetryThenClose de DispatchReceiver.CanRepeat.
                     'forms.resume-activation','forms.prepare-published-document-rereads','forms.auto-load-document',

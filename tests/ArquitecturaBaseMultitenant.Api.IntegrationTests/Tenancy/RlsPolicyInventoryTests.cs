@@ -348,6 +348,17 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Equal(LoginInvitationMemberAcceptCheck, withCheck);
                 break;
 
+            case ("tenant.HelpdeskRequests", "helpdesk_retention_discovery"):
+            case ("tenant.HelpdeskRequests", "helpdesk_wakeup_discovery"):
+                Assert.Equal("PERMISSIVE", policy.Permissive);
+                Assert.Equal("SELECT", policy.Command);
+                Assert.Equal(["mt_owner"], policy.Roles);
+                Assert.Equal(policy.Name == "helpdesk_retention_discovery"
+                    ? "\"closedatutc\" is not null or \"lastchangedatutc\" <= current_timestamp"
+                    : "\"nextattemptatutc\" is not null", qual);
+                Assert.Null(withCheck);
+                break;
+
             case ("tenant.StoredFiles", "stored_file_cleanup_discovery"):
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("SELECT", policy.Command);

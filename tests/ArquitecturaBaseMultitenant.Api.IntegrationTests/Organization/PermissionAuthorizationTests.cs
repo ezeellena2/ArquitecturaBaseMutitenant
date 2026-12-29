@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -20,7 +21,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 
 /// <summary>
-/// Comprueba que los tres atributos exijan su clase de acceso y que la empresa venga de la ruta. Una empresa que no es de
+/// Comprueba el acceso y el alcance de cada permiso y que la empresa venga de la ruta. Una empresa que no es de
 /// la organización activa falla como la que no existe (E9, CC2).
 /// </summary>
 public sealed class PermissionAuthorizationTests
@@ -35,6 +36,121 @@ public sealed class PermissionAuthorizationTests
             Access.Consumer, tenant, TenantKind.Personal, organizationGrant: true));
         Assert.False(await AuthorizeAsync(PermissionPolicyProvider.OrganizationPrefix + "unknown.read",
             Access.Business, tenant, TenantKind.Business));
+    }
+
+    [Theory]
+    [InlineData(MemberStatus.Active, false, true)]
+    [InlineData(MemberStatus.Active, true, true)]
+    [InlineData(MemberStatus.Inactive, false, false)]
+    [InlineData(null, false, false)]
+    public async Task Only_active_members_can_request_help_without_an_organization_role(
+        MemberStatus? status, bool companyRole, bool allowed)
+    {
+        var tenant = Guid.CreateVersion7();
+        var roles = new Dictionary<Guid, IReadOnlyList<string>>();
+        if (companyRole) roles.Add(Guid.CreateVersion7(), [Permissions.Company.Members.Read]);
+        var cache = new CountingCache([], roles);
+        var permissions = new PermissionService(cache, new TestTenantContext(tenant, TenantKind.Business), new ActiveCompanies(),
+            TimeProvider.System, NullLogger<PermissionService>.Instance, accessStatus: new MemberAccess(tenant, status));
+        var userId = Guid.CreateVersion7();
+        var ct = TestContext.Current.CancellationToken;
+        var grants = await permissions.GetBusinessPermissionsAsync(userId, ct);
+
+        Assert.Empty(grants.Assigned);
+        Assert.Empty(await permissions.GetAssignedOrganizationPermissionsAsync(userId, ct));
+        Assert.Equal(allowed ? [Permissions.Helpdesk.Request] : Array.Empty<string>(), grants.Organization);
+        Assert.Equal(roles.Count, grants.ByCompany.Count);
+        Assert.False(await permissions.HasPermissionAsync(userId, Permissions.Helpdesk.ReadAll, ct));
+        foreach (var policy in new[] { PermissionPolicyProvider.OrganizationPrefix + Permissions.Helpdesk.Request,
+            new HasAnyPermissionAttribute(Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll).Policy! })
+        {
+            var result = await HandleAsync(policy, Access.Business, tenant, TenantKind.Business, permissions: permissions);
+            Assert.Equal(allowed, result.HasSucceeded);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, UserStatus.Active)]
+    [InlineData(false, UserStatus.Suspended)]
+    public async Task Neither_another_organization_nor_a_suspended_account_gets_support_from_membership(
+        bool anotherOrganization, UserStatus account)
+    {
+        var tenant = Guid.CreateVersion7();
+        var access = new MemberAccess(anotherOrganization ? Guid.CreateVersion7() : tenant, MemberStatus.Active, account);
+        var permissions = new PermissionService(new CountingCache([], new Dictionary<Guid, IReadOnlyList<string>>()),
+            new TestTenantContext(tenant, TenantKind.Business), new ActiveCompanies(), TimeProvider.System,
+            NullLogger<PermissionService>.Instance, accessStatus: access);
+
+        Assert.False(await permissions.HasPermissionAsync(Guid.CreateVersion7(), Permissions.Helpdesk.Request,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_helpdesk_integration_can_only_use_its_own_explicit_grants()
+    {
+        var tenant = Guid.CreateVersion7();
+        var credential = Guid.CreateVersion7();
+        var ct = TestContext.Current.CancellationToken;
+        foreach (var grants in new IReadOnlyList<string>[] { [], [Permissions.Helpdesk.ReadAll], [Permissions.Helpdesk.Request] })
+        {
+            var permissions = new PermissionService(new CountingCache([], new Dictionary<Guid, IReadOnlyList<string>>()),
+                new TestTenantContext(tenant, TenantKind.Business), new ActiveCompanies(), TimeProvider.System,
+                NullLogger<PermissionService>.Instance, new IntegrationGrants(grants),
+                accessStatus: new MemberAccess(tenant, MemberStatus.Active));
+
+            Assert.Equal(grants, (await permissions.GetIntegrationPermissionsAsync(credential, ct)).Organization);
+        }
+    }
+
+    private sealed class MemberAccess(Guid organization, MemberStatus? status, UserStatus account = UserStatus.Active) : IAccessStatusCache
+    {
+        public Task<UserStatus?> GetUserStatusAsync(Guid userId, CancellationToken ct) =>
+            Task.FromResult<UserStatus?>(account);
+
+        public Task<MemberStatus?> GetMemberStatusAsync(Guid userId, Guid tenantId, TenantKind kind, CancellationToken ct) =>
+            Task.FromResult(tenantId == organization && kind == TenantKind.Business ? status : null);
+    }
+
+    private sealed class IntegrationGrants(IReadOnlyList<string> grants) : IIntegrationPermissionReader
+    {
+        public Task<IntegrationPermissionGrantsRow?> FindActiveGrantsAsync(Guid credentialId, CancellationToken ct) =>
+            Task.FromResult<IntegrationPermissionGrantsRow?>(new(grants, new Dictionary<Guid, IReadOnlyList<string>>()));
+    }
+
+    [Theory]
+    [InlineData(Permissions.Users.Read, true)]
+    [InlineData(Permissions.Roles.Read, true)]
+    [InlineData(Permissions.Companies.Read, false)]
+    public async Task Either_organization_permission_is_enough_with_one_read_per_projection(string grant, bool allowed)
+    {
+        var tenant = Guid.CreateVersion7();
+        var cache = new CountingCache([grant], new Dictionary<Guid, IReadOnlyList<string>>());
+        var permissions = new PermissionService(cache, new TestTenantContext(tenant, TenantKind.Business), new ActiveCompanies(),
+            TimeProvider.System, NullLogger<PermissionService>.Instance);
+        var policy = new HasAnyPermissionAttribute(Permissions.Users.Read, Permissions.Roles.Read).Policy!;
+
+        var result = await HandleAsync(policy, Access.Business, tenant, TenantKind.Business, permissions: permissions);
+
+        Assert.Equal(allowed, result.HasSucceeded);
+        Assert.Equal(1, cache.OrganizationReads);
+        Assert.InRange(cache.CompanyReads, 0, 1);
+        Assert.False((await HandleAsync(policy, Access.Consumer, tenant, TenantKind.Personal, permissions: permissions)).HasSucceeded);
+        Assert.False((await HandleAsync(policy, Access.Platform, null, null, permissions: permissions)).HasSucceeded);
+        Assert.False((await HandleAsync(policy, Access.Business, null, TenantKind.Business, permissions: permissions)).HasSucceeded);
+        Assert.Equal(1, cache.OrganizationReads);
+    }
+
+    [Theory]
+    [InlineData("users.read|company.members.read")]
+    [InlineData("platform.tenants.read|users.read")]
+    [InlineData("unknown.read|users.read")]
+    [InlineData("users.read|roles.read|companies.read")]
+    [InlineData("users.read|")]
+    [InlineData("users.read")]
+    public async Task The_alternative_requires_exactly_two_catalogued_organization_permissions(string suffix)
+    {
+        var provider = new PermissionPolicyProvider(Options.Create(new AuthorizationOptions()));
+        Assert.Null(await provider.GetPolicyAsync(PermissionPolicyProvider.AnyOrganizationPrefix + suffix));
     }
 
     [Fact]

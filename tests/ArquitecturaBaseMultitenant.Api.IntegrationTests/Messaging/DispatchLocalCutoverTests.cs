@@ -123,7 +123,9 @@ public sealed partial class DispatchCutoverTests
             """, db);
         await activate.ExecuteNonQueryAsync(ct);
         await plan.InspectAsync(db, ct);
-        Assert.Equal(10, plan.ActiveFamilies.Count);
+        var families = 10; // Incluye la cola de archivos.
+        AddHelpdeskFamily(ref families);
+        Assert.Equal(families, plan.ActiveFamilies.Count);
         await empty.RollbackAsync(ct);
     }
 

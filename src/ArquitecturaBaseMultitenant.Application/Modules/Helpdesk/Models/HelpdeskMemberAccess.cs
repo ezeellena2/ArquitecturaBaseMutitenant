@@ -1,0 +1,27 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+
+/// <summary>Identidad de la membresía activa y permisos vigentes en el momento de la comprobación.</summary>
+public sealed record HelpdeskMemberAccess(Guid TenantId, Guid UserId, Guid PeriodId, bool CanRequest, bool CanReadAll)
+{
+    public HelpdeskAccessPolicy Policy => HelpdeskAccessPolicy.ForMember(TenantId, UserId, PeriodId,
+        MemberStatus.Active, UserStatus.Active, CanRequest, CanReadAll);
+
+    public bool SamePeriod(HelpdeskMemberAccess? other) =>
+        other is not null && other.TenantId == TenantId && other.UserId == UserId && other.PeriodId == PeriodId;
+}
+
+/// <summary>Primera consulta de un enlace. No trae datos del pedido antes de autorizarlo.</summary>
+public sealed record HelpdeskRequestAccessRow(HelpdeskRequestScope Scope);
+
+/// <summary>Datos de la página y alcance para aplicar D1 antes de nombrar al autor y entregar la fila.</summary>
+public sealed record HelpdeskRequestPageRow(CursorResult<HelpdeskRequestRow> Page, int BoundedCount);
+
+public sealed record HelpdeskRequestRow(HelpdeskRequestListItemResponse Item, HelpdeskRequestScope Scope)
+{
+    public override string ToString() => nameof(HelpdeskRequestRow);
+}

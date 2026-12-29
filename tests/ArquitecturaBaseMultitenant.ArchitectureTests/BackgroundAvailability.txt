@@ -16,6 +16,7 @@ whatsapp.check-waiting-notices | aparente | sin organización avisa solo por los
 whatsapp.drain-inbound | espera | aplaza lo que recibe la que está en pausa, sin gastar intentos
 
 # Trabajos por reloj.
+helpdesk.daily | espera | consulta la disponibilidad antes de entrar para conciliar una señal o retirar pedidos vencidos. El próximo recorrido retoma lo pendiente
 assistant.snapshot-retention | H07 | busca en una sola tabla las copias vencidas de todas
 files.safety-net | aparente | por afuera del ejecutor atiende solo los archivos de Plataforma
 idempotency.cleanup | H07 | borra juntas las claves vencidas de todas

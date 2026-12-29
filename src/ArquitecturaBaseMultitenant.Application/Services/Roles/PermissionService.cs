@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Roles;
@@ -20,7 +21,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Roles;
 /// </summary>
 internal sealed class PermissionService(IRolePermissionCache cache, ITenantContext tenantContext,
     ICompanyReader companies, TimeProvider timeProvider, ILogger<PermissionService> logger,
-    IIntegrationPermissionReader? integrationPermissions = null, IRequestCacheGenerations? generations = null) : IPermissionService
+    IIntegrationPermissionReader? integrationPermissions = null, IRequestCacheGenerations? generations = null,
+    IAccessStatusCache? accessStatus = null) : IPermissionService
 {
     public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId,
         CancellationToken cancellationToken) =>
@@ -32,7 +34,8 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
         OperationLog.RunValueAsync(logger, timeProvider, "GetOrganizationPermissions", async () =>
         {
             using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
-            return Permissions.OrganizationEffective(await OrganizationAsync(userId, cancellationToken),
+            var assigned = await OrganizationAsync(userId, cancellationToken);
+            return Permissions.OrganizationEffective(await WithMembershipAsync(userId, assigned, cancellationToken),
                 (await ByCompanyAsync(userId, cancellationToken)).Values);
         });
 
@@ -58,7 +61,8 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
             using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
             var organization = await OrganizationAsync(userId, cancellationToken);
             var byCompany = await ByCompanyAsync(userId, cancellationToken);
-            return new BusinessPermissions(Permissions.OrganizationEffective(organization, byCompany.Values),
+            var effective = await WithMembershipAsync(userId, organization, cancellationToken);
+            return new BusinessPermissions(Permissions.OrganizationEffective(effective, byCompany.Values),
                 PerCompany(organization, byCompany),
                 organization)
             { TenantId = ActiveBusinessTenant() };
@@ -82,7 +86,8 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
         OperationLog.RunQuietValueAsync(logger, timeProvider, "HasPermission", async () =>
         {
             using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
-            return (await OrganizationAsync(userId, cancellationToken)).Contains(permission, StringComparer.Ordinal)
+            var assigned = await OrganizationAsync(userId, cancellationToken);
+            return (await ForRequirementAsync(userId, assigned, permission, cancellationToken)).Contains(permission, StringComparer.Ordinal)
             // Sólo un permiso que se proyecta desde una empresa consulta las empresas.
             || Permissions.OrganizationProjectedFromCompany.Contains(permission, StringComparer.Ordinal)
                 && (await ByCompanyAsync(userId, cancellationToken)).Values
@@ -120,7 +125,9 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
             if (companyId == Guid.Empty) throw new ArgumentException("The company id cannot be empty.", nameof(companyId));
             using var decision = generations?.BeginAuthorization(userId, ActiveBusinessTenant());
             var organization = await OrganizationAsync(userId, cancellationToken);
-            if (organizationPermission is not null && organization.Contains(organizationPermission, StringComparer.Ordinal))
+            if (organizationPermission is not null
+                && (await ForRequirementAsync(userId, organization, organizationPermission, cancellationToken))
+                    .Contains(organizationPermission, StringComparer.Ordinal))
                 return true;
             var byCompany = await ByCompanyAsync(userId, cancellationToken);
             if (organizationPermission is not null
@@ -130,6 +137,23 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
             return (await CompanyFromAsync(companyId, organization, byCompany, cancellationToken))
                 .Contains(permission, StringComparer.Ordinal);
         });
+
+    // La membresía aporta permisos solo en la organización. Inicio y cada empresa conservan las asignaciones.
+    private Task<IEnumerable<string>> ForRequirementAsync(Guid userId, IReadOnlyList<string> assigned,
+        string permission, CancellationToken ct) =>
+        Permissions.GrantedByMembership.Contains(permission, StringComparer.Ordinal)
+            ? WithMembershipAsync(userId, assigned, ct)
+            : Task.FromResult<IEnumerable<string>>(assigned);
+
+    private async Task<IEnumerable<string>> WithMembershipAsync(Guid userId, IReadOnlyList<string> assigned,
+        CancellationToken ct)
+    {
+        if (ActiveBusinessTenant() is not { } tenantId || accessStatus is null) return assigned;
+        if (await accessStatus.GetUserStatusAsync(userId, ct) != UserStatus.Active
+            || await accessStatus.GetMemberStatusAsync(userId, tenantId, TenantKind.Business, ct) != MemberStatus.Active)
+            return [];
+        return Permissions.EveryActiveMember(assigned);
+    }
 
     private async Task<IReadOnlyList<string>> OrganizationAsync(Guid userId, CancellationToken cancellationToken)
     {

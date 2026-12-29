@@ -10,6 +10,15 @@ const validador = 'src/App.Application/Modules/Forms/Validation/AltaRequestValid
 const revisar = (texto, archivo = controlador, diff = '') =>
   revisarArchivo(archivo, texto, diff).map(h => [h.tipo,h.aviso,h.linea]);
 
+test('dos permisos de organización exigen constantes y advierten si se retira el atributo', () => {
+  for (const texto of ['[HasAnyPermission("users.read", Permissions.Roles.Read)]',
+    '[HasAnyPermissionAttribute(Permissions.Users.Read, "roles.read")]'])
+    assert.deepEqual(revisar(texto), [['permisos',true,1]], texto);
+  const declaracion = '[HasAnyPermission(Permissions.Users.Read, Permissions.Roles.Read)]';
+  assert.deepEqual(revisar(declaracion), []);
+  assert.deepEqual(revisar('[HttpGet]', controlador, '@@ -1 +0,0 @@\n-' + declaracion), [['permisos',true,1]]);
+});
+
 test('permisos detecta roles y políticas manuales, incluso si cambia solo el argumento', () => {
   for (const texto of ['[Authorize(Roles = "Admin")]', '[HttpGet, Authorize(Policy = MiPolitica)]',
     '[Authorize(AuthenticationSchemes = "Cookie", Roles = "Admin")]',

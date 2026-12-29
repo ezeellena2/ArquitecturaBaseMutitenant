@@ -24,8 +24,8 @@ test('los trece pares del Centro conservan sus claves, desde N0 hasta N12', () =
   }
 });
 
-test('un plan ajeno o una spec de otra carpeta no habilitan N1', () => {
-  assert.throws(() => comprobarPlan(plan), /N1 espera N0$/);
+test('N1 habilitada sigue exigiendo su propio plan y su propia spec', () => {
+  assert.equal(comprobarPlan(plan), 'N1');
   assert.equal(porPlan(plan.replace('notificaciones','soporte')), undefined);
   assert.equal(porSpec(carpeta+'/spec-parte-datos.md')?.id, 'N1');
   assert.equal(declaraciones('**Spec:** [Otra](../n00-cimientos/spec.md)', 'n1-bandeja', plan).propias, false);

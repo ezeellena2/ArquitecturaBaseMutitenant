@@ -1,0 +1,153 @@
+using System.Globalization;
+using System.Reflection;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.Extensions.Logging;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+
+/// <summary>Recibe pedidos bajo el bloqueo del actor para que dos copias no consuman el mismo lugar.</summary>
+internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, HelpdeskSubmissionGuard submission,
+    IHelpdeskRequestRepository requests, HelpdeskCaptureWriter uploads, IHelpdeskTurnWriter sync, IDurableIdempotencyWriter idempotency,
+    IEnumerable<IAssistantScreenSource> screens, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    ILogger<HelpdeskRequestService> logger, IAuditLog audit) : IHelpdeskRequestService
+{
+    private static readonly string? ApiVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
+
+    public Task<Result<HelpdeskLimitsResponse>> GetLimitsAsync(CancellationToken ct) =>
+        OperationLog.RunAsync<HelpdeskLimitsResponse>(logger, clock, "HelpdeskLimitsGet", async () =>
+        {
+            var actor = await access.CheckRequesterAsync(ct);
+            if (actor.IsFailure) return actor.Error;
+            var limits = await submission.SettingsAsync(ct);
+            if (await RecheckAsync(actor.Value, ct) is { } denied) return denied;
+            return new HelpdeskLimitsResponse(limits?.RequestsPerHour ?? HelpdeskSettingsLimits.DefaultRequestsPerHour,
+                limits?.MaxCaptures ?? HelpdeskSettingsLimits.DefaultCaptures,
+                limits?.MaxCaptureMegabytes ?? HelpdeskSettingsLimits.DefaultCaptureMegabytes,
+                HelpdeskCapture.Types, uploads.Available);
+        });
+
+    public Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(CreateHelpdeskRequest request,
+        string? screen, string? screenPath, IReadOnlyList<HelpdeskCapture> captures, CancellationToken ct) =>
+        OperationLog.RunAsync<IdempotentReplayResponse<HelpdeskCreatedResponse>>(logger, clock, "HelpdeskRequestCreate", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            var actor = await access.CheckRequesterAsync(ct);
+            if (actor.IsFailure) return actor.Error;
+            var member = actor.Value;
+            var received = new List<VerifiedFile>();
+            bool? committed = false;
+            try
+            {
+                if (captures.Count != 0)
+                {
+                    var (_, settings, full) = await submission.CheckLimitAsync(member.UserId, credential: false, ct);
+                    if (await RecheckAsync(member, ct) is { } lost) return lost;
+                    if (full is not null) return full;
+                    if (await uploads.PrepareAsync(captures, settings, received, ct) is { } rejected) return rejected;
+                }
+
+                var saved = await unitOfWork.ExecuteInTransactionAsync<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>>(async token =>
+                {
+                    if (await submission.LockAccountAsync(member.UserId, token) is { } inactive) return inactive;
+                    var (nowUtc, limits, exceeded) = await submission.CheckLimitAsync(member.UserId, credential: false, token);
+                    if (await RecheckAsync(member, token) is { } denied) return denied;
+                    if (exceeded is not null) return exceeded;
+                    if (uploads.Check(captures, limits) is { } changed) return changed;
+
+                    var context = RegisteredScreen(screen, screenPath);
+                    var created = HelpdeskRequest.Create(member.UserId, member.PeriodId, HelpdeskRequestOrigin.Web,
+                        request.Type!.Value, request.Title!, request.Description!, request.Visibility!.Value, nowUtc,
+                        context.Name, context.Path, request.LastTraceId, ApiVersion);
+                    if (created.IsFailure) return created.Error;
+
+                    var row = created.Value;
+                    requests.Add(row, HelpdeskParticipant.ForAuthor(row));
+                    uploads.Link(row.Id, received);
+                    await sync.SendAsync(token);
+                    idempotency.Bind(HelpdeskRequestIdempotencyContributor.ReferenceKind, row.Id);
+                    committed = null;
+                    return HelpdeskRequestIdempotencyContributor.Response(row.Id, row.Title);
+                }, CommitPolicy.OnSuccess, ct);
+                committed = saved.IsSuccess;
+                if (saved.IsSuccess && await RecheckAsync(member, ct) is { } revoked) return revoked;
+                return saved;
+            }
+            finally
+            {
+                // Ante un commit incierto decide el diario del núcleo al reconciliarse con PostgreSQL.
+                if (committed.HasValue) await uploads.FinishAsync(received, committed.Value);
+            }
+        });
+
+    public Task<Result<IdempotentReplayResponse>> CreateForIntegrationAsync(CreateHelpdeskRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<IdempotentReplayResponse>(logger, clock, "HelpdeskIntegrationCreate", async () =>
+        {
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (request.Visibility != HelpdeskVisibility.Shared || request.LastTraceId is not null) return RequestErrors.InvalidRequest;
+            var actor = await access.CheckIntegrationAsync(ct);
+            if (actor.IsFailure) return actor.Error;
+            var credential = actor.Value;
+            var saved = await unitOfWork.ExecuteInTransactionAsync<Result<IdempotentReplayResponse>>(async token =>
+            {
+                await requests.LockCredentialAsync(credential, token);
+                var (nowUtc, _, exceeded) = await submission.CheckLimitAsync(credential, credential: true, token);
+                var current = await access.CheckIntegrationAsync(token);
+                if (current.IsFailure) return current.Error;
+                if (current.Value != credential) return HelpdeskAccessGuard.Forbidden;
+                if (exceeded is not null) return exceeded;
+
+                var created = HelpdeskRequest.CreateForIntegration(credential, request.Type!.Value, request.Title!,
+                    request.Description!, nowUtc, ApiVersion);
+                if (created.IsFailure) return created.Error;
+                var row = created.Value;
+                requests.Add(row, null);
+                await sync.SendAsync(token);
+                audit.Record(AuditAction.Created, nameof(HelpdeskRequest), row.Id, new Dictionary<string, object?>());
+                idempotency.Bind(HelpdeskIntegrationIdempotencyContributor.ReferenceKind, row.Id);
+                return HelpdeskIntegrationIdempotencyContributor.Receipt(row.Id);
+            }, CommitPolicy.OnSuccess, ct);
+            if (saved.IsFailure) return saved.Error;
+            var recipient = await access.CheckIntegrationAsync(ct);
+            if (recipient.IsFailure) return recipient.Error;
+            return recipient.Value == credential ? saved : HelpdeskAccessGuard.Forbidden;
+        });
+
+    private async Task<Error?> RecheckAsync(HelpdeskMemberAccess original, CancellationToken ct)
+    {
+        var current = await access.CheckRequesterAsync(ct);
+        if (current.IsFailure) return current.Error;
+        return original.SamePeriod(current.Value) ? null : HelpdeskAccessGuard.Forbidden;
+    }
+
+    private (string? Name, string? Path) RegisteredScreen(string? name, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(path)) return default;
+        // El front manda solo la plantilla. Nunca persistimos una URL concreta, su consulta ni una leyenda libre.
+        foreach (var source in screens)
+        {
+            foreach (var screen in source.Screens)
+            {
+                if (screen.Access != Access.Business || screen.Route.Split('?')[0] != path) continue;
+                var key = $"Screen.{screen.Key}.Name";
+                if (source.Texts.GetString(key, CultureInfo.InvariantCulture) == name
+                    || source.Texts.GetString(key, CultureInfo.GetCultureInfo("en")) == name)
+                    return (name, path);
+            }
+        }
+        return default;
+    }
+}

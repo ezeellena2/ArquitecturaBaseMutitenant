@@ -95,12 +95,44 @@ test('cada tarea reconocible requiere su propia explicación, caso y captura, in
   const imagen='back/docs/manual/organizacion/img/usuarios.jpg';
   const texto=nueva.replace('formularios/img/respuestas','organizacion/img/usuarios');
   verificar([usuarios,web,articulo,imagen],texto);
+  const listaSoporte='front/src/modules/helpdesk/pages/HelpdeskPage.tsx';
+  assert.throws(()=>verificar([listaSoporte,web,articulo,imagen],texto),/soporte\.mdx/);
+  assert.throws(()=>verificar(['back/src/App.Api/Modules/Helpdesk/Controllers/BusinessHelpdeskController.cs',net,articulo],texto),/soporte\.mdx/);
+  verificar([listaSoporte,web,articulo.replace('usuarios','soporte'),imagen.replace('usuarios','soporte-ver-mas')],texto.replace('usuarios','soporte-ver-mas'));
   assert.throws(()=>verificar([usuarios,web,articulo.replace('usuarios','roles'),imagen],texto),/usuarios\.mdx/);
   assert.throws(()=>verificar([usuarios,roles,web,articulo,imagen],texto),/roles\.mdx/);
   assert.throws(()=>comprobar([web,articulo,imagen],()=>[base,texto],'',[roles]),/roles\.mdx/);
   assert.throws(()=>verificar(['back/src/App.Api/Controllers/Organization/RolesController.cs',net,articulo],texto),/roles\.mdx/);
   assert.throws(()=>verificar([usuarios,web,articulo,imagen.replace('usuarios','otra')],texto),/captura/);
   verificar([usuarios,web,articulo,imagen],texto,'Solo se ordenan los imports existentes sin modificar ninguna pantalla.');
+});
+
+test('Soporte separa el alta de la organización, la bandeja y los topes de Plataforma', () => {
+  const modulo='src/modules/helpdesk/';
+  const api='src/App.Api/Modules/Helpdesk/Controllers/';
+  const pedidos='organizacion/soporte', bandeja='plataforma/soporte', topes='plataforma/soporte-topes';
+  const manual=tarea=>'back/docs/manual/'+tarea+'.mdx';
+  const imagen=tarea=>manual(tarea).replace('/soporte','/img/soporte').replace('.mdx','.jpg');
+  for (const [tarea,controller,pantallas] of [
+    [pedidos,'BusinessHelpdesk',['pages/HelpdeskPage','pages/NewRequestPage','components/RequestForm','components/RequestCaptures','components/ReportProblem']],
+    [bandeja,'PlatformHelpdesk',['pages/PlatformHelpdeskPage']],
+    [topes,'PlatformHelpdeskSettings',['pages/PlatformHelpdeskSettingsPage']],
+  ]) {
+    const pagina=manual(tarea).slice(5);
+    assert.ok(consultar('back',[api+controller+'Controller.cs']).split('\n').includes(pagina),controller);
+    for(const pantalla of pantallas) assert.ok(consultar('front',[modulo+pantalla+'.tsx']).split('\n').includes(pagina),pantalla);
+  }
+  assert.match(consultar('front',[modulo+'lib/captures.ts',modulo+'locales/es/newRequest.json']),/organizacion\/soporte\.mdx/);
+  assert.match(consultar('back',['src/App/Modules/Helpdesk/Services/PlatformHelpdeskDetailService.cs']),/plataforma\/soporte\.mdx/);
+  assert.match(consultar('back',['src/App/Modules/Helpdesk/Services/HelpdeskSettingsService.cs']),/plataforma\/soporte-topes\.mdx/);
+  const ambas=['front/'+modulo+'pages/PlatformHelpdeskPage.tsx','front/'+modulo+'pages/PlatformHelpdeskSettingsPage.tsx',
+    'front/'+modulo+'pages/PlatformHelpdeskPage.test.tsx'];
+  const validar=(...archivos)=>comprobar([...ambas,...archivos],ruta=>[base,nueva.replace(
+    '/manual/formularios/img/respuestas.jpg',imagen(ruta===manual(bandeja) ? bandeja : topes).slice('back/docs'.length))]);
+  assert.throws(()=>validar(manual(bandeja),imagen(bandeja)),/soporte-topes\.mdx/);
+  assert.throws(()=>validar(manual(topes),imagen(topes)),/soporte\.mdx/);
+  assert.throws(()=>validar(manual(bandeja),imagen(bandeja),manual(topes)),/captura.*soporte-topes/);
+  validar(manual(bandeja),imagen(bandeja),manual(topes),imagen(topes));
 });
 
 test('consulta y validación usan los mismos destinos reales y conservan las áreas compartidas', () => {

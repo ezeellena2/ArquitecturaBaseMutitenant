@@ -10,10 +10,14 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// El período separa dos ingresos a la misma organización. Queda dentro del servidor y cada tabla que lo copia
 /// declara quién limpia sus datos al salir, incluso si pertenece a un módulo.
 /// </summary>
-public sealed class MembershipPeriodContractTests
+public sealed partial class MembershipPeriodContractTests
 {
     // Tabla (esquema.nombre) → nombre completo del participante interno registrado. Members es el emisor.
     private static readonly Dictionary<string, string> Consumers = new(StringComparer.Ordinal);
+
+    static MembershipPeriodContractTests() => AddHelpdeskConsumers(Consumers);
+
+    static partial void AddHelpdeskConsumers(Dictionary<string, string> consumers);
 
     [Fact]
     public void The_period_is_not_part_of_the_http_contract_or_the_profile()

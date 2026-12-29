@@ -9,7 +9,7 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
     private static readonly string[] Candidates =
     [
         "files", "work", "outbox", "whatsapp", "assistant", "forms", "formpublications",
-        "whatsappassistant", "whatsappinbound", "whatsapptranscription"
+        "whatsappassistant", "whatsappinbound", "whatsapptranscription", "helpdesk"
     ];
 
     internal IReadOnlySet<string> ActiveFamilies { get; private set; } = new HashSet<string>();
@@ -50,7 +50,8 @@ internal sealed class LocalQueueCutover(QueuedMessageCatalog catalog)
                 WHERE schemaname='messaging' AND starts_with(tablename,'wolverine_'))
             """, db);
         var historical = await inventory.ExecuteScalarAsync(ct) is true;
-        var empty = string.Join(" UNION ALL ", installed.Select(name => historical ? $"""
+        // Soporte nació con el transporte actual. Nunca tuvo una tabla histórica de Wolverine.
+        var empty = string.Join(" UNION ALL ", installed.Select(name => historical && name != "helpdesk" ? $"""
             SELECT '{name}' AS family
             WHERE NOT EXISTS (SELECT FROM messaging.wolverine_queue_{name})
               AND NOT EXISTS (SELECT FROM messaging.wolverine_queue_{name}_scheduled)

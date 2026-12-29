@@ -1,0 +1,75 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using Microsoft.OpenApi;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk;
+
+/// <summary>Ejemplifica el mismo pedido en los distintos accesos, con datos ficticios y los modelos publicados.</summary>
+internal static class HelpdeskContractExamples
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private static readonly DateTime CreatedAtUtc = new(2026, 12, 28, 13, 15, 0, DateTimeKind.Utc);
+    private static readonly HelpdeskRequestListItemResponse Own = new(
+        Guid.Parse("11000000-0000-4000-8000-000000000001"), null, HelpdeskRequestType.Problem,
+        "No puedo guardar el formulario", HelpdeskRequestStatus.Received, CreatedAtUtc, CreatedAtUtc, true, null);
+    private static readonly HelpdeskRequestListItemResponse WithAuthor = Own with { RequestedBy = "Ana Ejemplo" };
+
+    public static HelpdeskLimitsResponse Limits => new(10, 5, 5, ["image/png", "image/jpeg"], true);
+    public static HelpdeskCreatedResponse Created => new(Own.Id, Own.Title, Own.Status);
+    public static HelpdeskRequestPageResponse OwnPage => new([Own], null, false, 1, false);
+    public static HelpdeskRequestPageResponse AllPage => new([WithAuthor], null, false, 1, false);
+    public static HelpdeskRequestDetailResponse Detail => new(Own,
+        "Al guardar vuelvo a la lista sin ver mi respuesta.", HelpdeskRequestOrigin.Web, "Formularios",
+        [new HelpdeskCaptureResponse(Guid.Parse("11000000-0000-4000-8000-000000000002"), 0)],
+        new HelpdeskRequestCapabilities(true));
+    public static PlatformHelpdeskRequestDetailResponse PlatformDetail => new(WithAuthor, Detail.Description,
+        Detail.Origin, Detail.Screen, Detail.Captures, Detail.Can, "Organización de ejemplo", HelpdeskDeliveryState.Pending, null);
+    public static PlatformHelpdeskPageResponse Inbox => new(new([new PlatformHelpdeskRequestResponse(
+        Own.Id, Guid.Parse("11000000-0000-4000-8000-000000000003"), "Organización de ejemplo", Own.Title,
+        Own.Type, Own.Status, Own.Number, CreatedAtUtc, Own.IsPrivate, HelpdeskDeliveryState.Pending, null)], null, false, 1, false), 1, 1, false, false);
+
+    public static HelpdeskSettingsResponse Settings => new(10, 5, 5, 90, 365, 7);
+    public static HelpdeskSettingsResponse UpdatedSettings => Settings with { MaxCaptures = 4, Version = 8 };
+
+    public static IReadOnlyDictionary<string, JsonNode> Update => new Dictionary<string, JsonNode>
+    {
+        ["s1"] = JsonSerializer.SerializeToNode(new UpdateHelpdeskSettingsHttpRequest(UpdatedSettings.RequestsPerHour,
+            UpdatedSettings.MaxCaptures, UpdatedSettings.MaxCaptureMegabytes, UpdatedSettings.ClosedRetentionDays,
+            UpdatedSettings.InactiveRetentionDays, Settings.Version, "Reducir la cantidad de capturas por pedido."), Options)!,
+    };
+
+    public static IDictionary<string, IOpenApiExample> Create => new Dictionary<string, IOpenApiExample>
+    {
+        ["sinCapturas"] = new OpenApiExample
+        {
+            Value = new JsonObject
+            {
+                ["type"] = nameof(HelpdeskRequestType.Problem),
+                ["title"] = Own.Title,
+                ["description"] = Detail.Description,
+                ["visibility"] = nameof(HelpdeskVisibility.Private),
+                ["screen"] = Detail.Screen,
+            },
+        },
+    };
+
+    public static IReadOnlyDictionary<string, JsonNode> Jira => new Dictionary<string, JsonNode>
+    {
+        ["cambio"] = JsonNode.Parse("""
+            {"webhookEvent":"jira:issue_updated","timestamp":1798545600000,
+             "issue":{"id":"10001","key":"SOP-284","self":"https://soporte.example.test/rest/api/2/issue/10001",
+             "fields":{"project":{"key":"SOP"},"labels":["cliente-prueba",
+             "org-11111111111111111111111111111111","pedido-22222222222222222222222222222222"]}}}
+            """)!,
+    };
+
+    public static string Json(object example) => JsonSerializer.Serialize(example, Options);
+}

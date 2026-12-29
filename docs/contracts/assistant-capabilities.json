@@ -2620,6 +2620,38 @@
       ]
     },
     {
+      "id": "helpdesk.create",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "module": "helpdesk",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "saveRoute": "POST api/organization/helpdesk/requests",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.helpdesk.new",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": false,
+          "reason": "El pedido desde el chat requiere la confirmaci\u00F3n de la persona."
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El pedido desde WhatsApp requiere la confirmaci\u00F3n de la persona vinculada."
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "id": "missingforms.dismiss",
       "version": 1,
       "kind": "other",

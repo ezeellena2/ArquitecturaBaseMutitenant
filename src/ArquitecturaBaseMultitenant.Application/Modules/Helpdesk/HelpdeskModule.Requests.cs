@@ -1,0 +1,35 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
+
+/// <summary>Servicios de los pedidos y de la recuperación del recibo sin repetir el alta.</summary>
+public static partial class HelpdeskModule
+{
+    private static void AddRequestServices(this IServiceCollection services)
+    {
+        services.AddScoped<HelpdeskAccessGuard>();
+        services.AddScoped<HelpdeskSubmissionGuard>();
+        services.AddScoped<IFileUseContributor, HelpdeskFileUseContributor>();
+        services.AddScoped<HelpdeskCaptureWriter>();
+        services.AddScoped<PlatformHelpdeskAccessGuard>();
+        services.AddScoped<IPlatformHelpdeskDetailService, PlatformHelpdeskDetailService>();
+        services.AddScoped<IPlatformHelpdeskService, PlatformHelpdeskService>();
+        services.AddScoped<IHelpdeskInboxService, HelpdeskInboxService>();
+        services.AddScoped<INotificationSource, HelpdeskDeliveryNotificationSource>();
+        services.AddScoped<HelpdeskLiveNoticeIssuer>();
+        services.AddScoped<ILiveNoticeTopicGuard, HelpdeskLiveNoticeGuard>();
+        services.AddScoped<IHelpdeskDeliveryService, HelpdeskDeliveryService>();
+        services.AddScoped<IHelpdeskSyncStep, HelpdeskDeliveryStep>();
+        services.AddHelpdeskPrivacy();
+        services.AddHelpdeskSync();
+        services.AddScoped<IHelpdeskRequestService, HelpdeskRequestService>();
+        services.AddScoped<IHelpdeskRequestQueryService, HelpdeskRequestQueryService>();
+        services.AddScoped<IDurableIdempotencyContributor, HelpdeskRequestIdempotencyContributor>();
+    }
+}

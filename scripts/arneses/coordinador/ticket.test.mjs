@@ -122,13 +122,13 @@ test('pausa general: permite consultar y terminar reservas previas, impide inici
   assert.match(await consultar('liberar',key),/liberada/);
 });
 
-test('el programa frena un inicio de Soporte sin tocar la reserva ni depender de enlaces Jira',async t=>{
+test('el programa frena un inicio de la segunda entrega de Soporte sin tocar la reserva ni depender de enlaces Jira',async t=>{
   const {ejecutar,corte,roots}=await entorno(t);
-  await corte(preparar([incidencia(811)],[]));
-  assert.match(await ejecutar(['preparar','KAN-811']),/No iniciar .*N0/);
-  assert.match(await ejecutar(['paralelos','KAN-811']),/Espera etapas N0/);
-  await assert.rejects(ejecutar(['iniciar','KAN-811',service,prueba]),/Espera etapas N0/);
-  await assert.rejects(access(join(roots.back,'.local/arneses/coordinador/KAN-811.activo.json')), {code:'ENOENT'});
+  await corte(preparar([incidencia(812)],[]));
+  assert.match(await ejecutar(['preparar','KAN-812']),/No iniciar .*S1/);
+  assert.match(await ejecutar(['paralelos','KAN-812']),/Espera etapas S1/);
+  await assert.rejects(ejecutar(['iniciar','KAN-812',service,prueba]),/Espera etapas S1/);
+  await assert.rejects(access(join(roots.back,'.local/arneses/coordinador/KAN-812.activo.json')), {code:'ENOENT'});
 });
 
 test('retomar exige la mención revisada y su motivo, sin saltear PR ni nuevas menciones', async t => {

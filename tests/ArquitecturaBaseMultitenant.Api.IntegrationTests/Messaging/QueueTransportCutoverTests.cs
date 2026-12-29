@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Security.Cryptography;
@@ -20,6 +21,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 public sealed partial class DispatchCutoverTests
 {
+    static partial void AddHelpdeskFamily(ref int families);
+    static partial void EnableHelpdeskListener(IWebHostBuilder builder);
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -32,7 +36,9 @@ public sealed partial class DispatchCutoverTests
         await using var admin = NpgsqlDataSource.Create(app.AdminConnectionString);
         await InstallOriginAsync(admin, ct);
         await using var routes = admin.CreateCommand("SELECT count(*) FROM dispatch.routes WHERE NOT rabbit AND family<>'files'");
-        Assert.Equal(9L, await routes.ExecuteScalarAsync(ct));
+        var families = 9;
+        AddHelpdeskFamily(ref families);
+        Assert.Equal((long)families, await routes.ExecuteScalarAsync(ct));
         var (publisher, receiver) = await CreateRolesAsync(app, ct);
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         await using var broker = BuildBroker(password);
@@ -48,6 +54,7 @@ public sealed partial class DispatchCutoverTests
         var observed = new ConcurrentQueue<Type>();
         await using var consumer = app.WithWebHostBuilder(builder =>
         {
+            EnableHelpdeskListener(builder);
             builder.UseSetting("FileDispatch:Enabled", "true");
             builder.UseSetting("FileDispatch:Origin", "local");
             builder.UseSetting("FileDispatch:AdditionalQueues", string.Join(',', queues));
@@ -131,7 +138,7 @@ public sealed partial class DispatchCutoverTests
         Assert.Equal(recoverable.Length, await abandon.ExecuteNonQueryAsync(ct));
         if (replaceBroker)
         {
-            Assert.Equal(9, queues.Length);
+            Assert.Equal(families, queues.Length);
             await LoseAndRestoreAsync(admin, queues, definitions.Length, publisher, password,
                 new DispatchMetrics(services.GetRequiredService<IMeterFactory>()), ct);
             await AssertRecoveredTemplateAsync(admin, catalog, tenant.Id, operationId, ct);

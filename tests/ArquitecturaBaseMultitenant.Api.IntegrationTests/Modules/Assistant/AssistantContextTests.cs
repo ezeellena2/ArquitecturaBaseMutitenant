@@ -635,7 +635,7 @@ public sealed partial class AssistantContextTests
     [Fact]
     public async Task Migration_goes_down_cleanly_without_data_and_refuses_to_lose_context_or_member_subjects()
     {
-        await using var isolated = new ApiFactory();
+        await using var isolated = ApiFactory.ForSchemaMigration();
         await isolated.InitializeAsync();
         await using var db = Admin(isolated);
         var migrator = db.GetService<IMigrator>();
@@ -671,6 +671,7 @@ public sealed partial class AssistantContextTests
 
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(PreviousMigration, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Equal("Saved message context or member subjects cannot be represented by the previous schema.", refused.MessageText);
         Assert.Equal(4L, await ColumnsAsync(isolated));
         Assert.True(await RlsForcedAsync(isolated));
     }

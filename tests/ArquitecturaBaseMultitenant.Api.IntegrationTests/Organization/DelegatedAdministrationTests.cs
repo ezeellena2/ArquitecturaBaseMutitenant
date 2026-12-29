@@ -43,10 +43,16 @@ public sealed class DelegatedAdministrationTests(ApiFactory factory)
         Assert.Equal([Permissions.Settings.Manage, Permissions.Settings.Read],
             Strings((await JsonAsync(owner, $"/api/roles/{settingsRole:D}")).GetProperty("permissions")));
 
+        // Puede delegar el pedido que tiene por ser miembro, pero no la lectura de todos.
+        using var request = await CreateRoleResponseAsync(manager, "Pedir ayuda", [Permissions.Helpdesk.Request]);
+        Assert.True(request.StatusCode == HttpStatusCode.Created, await request.Content.ReadAsStringAsync(Ct));
+        using var readAll = await CreateRoleResponseAsync(manager, "Ver todos los pedidos", [Permissions.Helpdesk.ReadAll]);
+        await AssertProblemAsync(readAll, HttpStatusCode.Forbidden, RoleErrors.PermissionsNotHeldCode);
+
         // grantable del catálogo: lo que tiene, con lo incluido.
         var catalog = (await JsonAsync(manager, "/api/permissions")).EnumerateArray()
             .SelectMany(group => group.GetProperty("permissions").EnumerateArray()).ToArray();
-        Assert.Equal([Permissions.Roles.Read, Permissions.Roles.Manage], catalog
+        Assert.Equal([Permissions.Roles.Read, Permissions.Roles.Manage, Permissions.Helpdesk.Request], catalog
             .Where(item => item.GetProperty("grantable").GetBoolean()).Select(item => item.GetProperty("code").GetString()));
         Assert.All((await JsonAsync(owner, "/api/permissions")).EnumerateArray()
             .SelectMany(group => group.GetProperty("permissions").EnumerateArray()),

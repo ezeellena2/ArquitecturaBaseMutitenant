@@ -17,7 +17,7 @@ public sealed class FormFoldersMigrationTests
     public async Task It_comes_and_goes_while_there_are_no_folders_and_refuses_to_leave_with_one()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForSchemaMigration();
         await factory.InitializeAsync();
         var (client, _, _) = await FormsTestData.BusinessAsync(factory, "Migración de carpetas");
         using var owner = client;

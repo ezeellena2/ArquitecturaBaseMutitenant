@@ -1,10 +1,12 @@
 # Soporte · Plan por entregas
 
+> Premisas · 🔴 0 · 🟡 0
+
 _Fecha de origen · 2026-12-16_
 
-**Estado:** pendiente · rehecho el 26/12/2026. S1 se programa apenas esté en `main` el período de membresía (N0 de Notificaciones). Sus canales entran detrás, con la Base común de IA. Ninguna tarea empezó.
+**Estado:** en curso · S1. K0, K1, B1 a B7 y F1 a F6 en la rama. Migración sobre Marca y pruebas locales con PostgreSQL, dos organizaciones y dos copias de la API. El historial admite búsqueda completa, «Ver más» y «más de 1.000» en la organización y en Plataforma. Jira se simuló. B9 documenta la instalación y el retiro. Quedan la revisión del primer par y los controles de cierre. El primer par registra las seis pantallas y sus permisos con cuatro ayudas de B8a. Las consultas de pedidos por canal van aparte. WhatsApp espera a E2 y B8b y F7 esperan a E3.
 
-**Quién:** lo programa Antigravity, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+**Quién:** Codex toma S1 por indicación de coordinación. La revisión independiente sigue la [condición de cierre](../../guides/condicion-de-cierre.md).
 
 **Spec:** [Soporte](spec.md) · [Casos de S1](spec-parte-casos.md) · [Canales y preguntas](spec-parte-matriz-y-auditoria.md) · [H1–H9 y X1–X5](spec-parte-contratos-y-pruebas.md) · [Cómo se cierra](spec-parte-cierre.md) · [Diseño](diseno-v3f.md).
 
@@ -33,11 +35,25 @@ Primero el contrato (K), con OpenAPI y los tipos del front. Después back y fron
 
 **T23 · KAN-811.** AB-406 era el borrador de Soporte. Probar que el error sugerido, adjunto y contexto no se hereden al cambiar de cuenta, acceso, organización o empresa en el mismo navegador, incluso con Atrás o una respuesta tardía.
 
+### Qué se podrá pedir desde Claude u otra IA en S1
+
+Con una conexión MCP de la organización, Claude actúa en nombre de la integración. El rol que le da el Dueño determina qué puede hacer. No hereda los permisos de quien conversa. Este es el alcance previsto en la [matriz de S1](spec-parte-matriz-y-auditoria.md#s1). Cada función se habilita al verificar [su canal](spec-parte-matriz-y-auditoria.md#cuándo-anda-cada-canal).
+
+- **«¿Quién va a leer mi pedido?»** B8a ofrece la ayuda de Soporte. Con `helpdesk.request` también se pueden consultar los topes.
+- **«Avisá a Soporte que falla la exportación».** Con `helpdesk.request` se puede crear directamente un pedido compartido a nombre de la integración, sin capturas, y recibir el comprobante y el enlace. B1b prepara el alta y su recibo. Probar el envío por el canal con E3. El enlace exige iniciar sesión y tener acceso al pedido.
+- **«¿Qué sigue abierto?» o «¿Cuántos pedidos hubo este mes?»** B8a requiere `helpdesk.readall` para listar, filtrar y agrupar los de la organización. El reporte devuelve hasta 50 filas. Los títulos privados se muestran como «Pedido privado». Este permiso por sí solo no permite crear.
+
+**Límites.** Una integración carece de identidad personal. Por eso no hay «Míos», novedades personales ni alta privada. Sin lectura total tampoco ve el estado de lo que creó. En S1 no abre una ficha individual por MCP. El detalle y las capturas se consultan en la pantalla autorizada para evitar que datos de terceros queden en una conversación. Una credencial de organización no da acceso a Plataforma. Allí el operador usa su propio Asistente. B8c con E4 permite preparar un cambio de topes y confirmarlo en pantalla con segundo factor. Desde Claude queda para P5 con identidad propia y confirmación del operador con segundo factor reciente en cada cambio. Las señales de Jira y la limpieza son automáticas.
+
+En el **Asistente de la app**, la persona puede preguntar por sus pedidos del período vigente y confirmar un alta simple con el botón de F7. Para un pedido privado, largo o con capturas se abre la pantalla. WhatsApp interno requiere vínculo y autorización, E2 para consultar y E3 para enviar. El canal de clientes queda afuera porque Soporte es interno.
+
+**Prueba con dobles (B1b y B8a, SP-10, SP-11, SP-13 y H8).** Probar sin permisos, con cada permiso por separado y con ambos. Verificar oferta y llamada directa, un solo pedido y el mismo comprobante al reintentar y revocación entre consulta y entrega. Con el módulo apagado no se ofrece ni se ejecuta ninguna operación de Soporte. Comprobar también [las exclusiones](spec-parte-matriz-y-auditoria.md#lo-que-queda-afuera-y-por-qué) por nombre.
+
 ### Contrato
 
 | Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
 |---|---|---|---|---|
-| K0 · Lo que entró antes | Confirma en `main` cada fila de «Qué verificar al arrancar», si ya está el historial de avisos y la última migración. Lo que difiera va a «Cambios al contrato» | — | Que `alinear-etapas` nombre a Soporte (H9) | — |
+| K0 · Hecha · Lo que entró antes | Confirma en `main` cada fila de «Qué verificar al arrancar», si ya está el historial de avisos y la última migración. Lo que difiera va a «Cambios al contrato» | — | Que `alinear-etapas` nombre a Soporte (H9) | — |
 | K1 · R · Contrato, permisos y módulo | `HelpdeskFeature.cs` y su contribuidor, apagado de entrada, que sin Jira configurado no declara el módulo. `Permissions.Helpdesk` (`Request`, `ReadAll`), sin que uno incluya al otro, y `PlatformPermissions.Helpdesk.Read`, con sus textos. `Permissions.EveryActiveMember`: una sola función lo suma a lo efectivo de un miembro activo, nunca a lo asignado ni a una integración. La usan `PermissionService` y `DelegationPermissionsResolver`: sin el segundo, quien administra no podría darlo. Queda en `docs/rules/permisos.md`, junto con `HasAnyPermissionAttribute.cs`: un pedido se abre con cualquiera de los dos, y decide D1. `HelpdeskRequestErrors.cs`, contratos HTTP y rutas con 501. Migración: los dos permisos al Dueño y el de Plataforma al operador inicial. Las carpetas nacen con su `AGENTS.md`, su `CLAUDE.md`, su fila en `arbol.md` y su destino en `scripts/tocado/destinos.mjs` | `AssistantFeatureDefinitionContributor.cs`, `BusinessFormEntryController.cs`, `20261212141500_SystemRoleFormRulesPermissions.cs` y `20261209200112_PlatformOperatorIntegrationPermissions.cs` | `AccessDeclarationTests`, `ModuleControllersTests`, `ModuleIsolationTests`, `HarnessTests`, `destinos.test.mjs`, `PermissionInclusionsTests`, `DelegatedAdministrationTests`, `ClosedStageNo501ContractTests` y `RouteIsolationMatrixTests`. En `PermissionAuthorizationTests`: pasan quien no tiene roles y quien tiene uno de una sola empresa; no pasan un suspendido, alguien de otra organización ni una integración sin el permiso. El Inicio de cada uno no cambia | K0 |
 
 ### Back
@@ -46,7 +62,7 @@ Primero el contrato (K), con OpenAPI y los tipos del front. Después back y fron
 |---|---|---|---|---|
 | B1 · R · El pedido y quién lo ve | `Domain/Helpdesk/` con `HelpdeskRequest` y sus transiciones, `HelpdeskParticipant` y `HelpdeskRequestFile`, ninguna `IAuditable`. `HelpdeskAccessPolicy.cs`, D1 en una función pura. `HelpdeskRequestService.cs` limpia el título y el detalle con `TextNormalizer`, que en un formulario con archivos no corre solo, valida afuera y crea bajo la guarda de la cuenta y el bloqueo de la persona. Ahí cuenta la última hora y descarta una pantalla, una ruta o un código que no son de la app. Ningún pedido muestra esos textos en `ToString()`. `HelpdeskRequestQueryService.cs`, su reader y `HelpdeskRequestIdempotencyContributor.cs`. Si N1 no lo hizo, el reparto completo de N0 y su restricción, en dos migraciones. Su cruce, en `StorageCrossings.txt` | `FormEntrySubmitService.cs`, `FormEntryIdempotencyContributor.cs` y `FormEntryAccessGuard.cs` | SP-01 a SP-04 y SP-10 con dos copias, y la auditoría sin rastro de un privado. `DataClassificationTests`, `StorageLocationTests`, `SortIndexTests`, `SearchIndexTests`, `ConstantQueryRouteInventoryTests`, `GrowingCollectionContractTests` y un caso en `SensitiveToStringLoggingTests`. La lista hace las mismas consultas con 10 filas y con 100 | K1 y N0 |
 | B1b · R · Abrir por MCP | `HelpdeskActionSource.cs` con `helpdesk.create@1`, su escenario en `TestFeatures/AssistantActions/` y `HelpdeskMcpWriter.cs`, como los escribe hoy cualquier módulo: deja el recibo en la transacción del alta y una entrada de auditoría sin título ni texto. El chat todavía no la ofrece | `FormCatalogMcpWriter.cs` y `OrganizationUserActionSource.cs` | SP-10 por MCP. `CapabilityCoverageTests`, `AssistantActionDeclarationTests` y `McpDocumentationTests` | B1 |
-| B2 · R · Capturas | `HelpdeskFileUseContributor.cs`, la ruta de la captura y `HelpdeskUploadSlotAttribute.cs`: toma lugar antes de leer el cuerpo, con `[RequestSizeLimit]` según los máximos, mira el tope por hora antes de abrir las capturas y las limpia de a una. En el núcleo, `FileUseDefinition` suma «limpiar la imagen» y `FileIntake.cs` la endereza, la vuelve a codificar sin los datos de la cámara y recalcula hash, peso y medidas, solo para quien lo pide. Queda en `docs/rules/archivos.md`. Es la misma pieza que después usa el [logo de Marca](../plan-de-desarrollo.md#seis-desarrollos-en-tandas): si ya está en `main`, se reusa | `FormsFileUseContributor.cs` y `FormsEntryUploadSlotAttribute.cs` | SP-09, con la tanda de imágenes enormes. `RequestBodyLimitTests`. En `FileIntakeTests`, una foto girada y con ubicación entra derecha y sin ella, y un uso que no lo pide queda igual | B1 |
+| B2 · R · Capturas | `HelpdeskFileUseContributor.cs`, la ruta de la captura y `HelpdeskUploadSlotAttribute.cs`: toma lugar antes de leer el cuerpo, con `[RequestSizeLimit]` según los máximos, mira el tope por hora antes de abrir las capturas y las limpia de a una. Activar la limpieza compartida de `FileIntake.cs` con `ImageSanitization`, como para el [logo de Marca](../plan-de-desarrollo.md#seis-desarrollos-en-tandas). Aceptar solo PNG y JPEG en Soporte. Acotar la espera del turno. En usos del núcleo que convierten WebP a PNG deben coincidir nombre, tipo y contenido | `FormsFileUseContributor.cs` y `FormsEntryUploadSlotAttribute.cs` | SP-09, con la tanda de imágenes enormes. `RequestBodyLimitTests`. En `FileIntakeTests`, una foto girada y con ubicación entra derecha y sin ella, y un uso que no lo pide queda igual | B1 |
 | B3 · Topes de Plataforma | `HelpdeskSettings.cs`, su servicio y `PlatformHelpdeskSettingsController.cs`, con mínimo, máximo, motivo y versión. Rechaza un plazo sin cambios menor que el de cerrado | `PlatformFormSettingsController.cs` y su servicio | `HelpdeskSettingsTests`: 403 sin segundo factor, 409 con versión vieja y el valor nuevo rige en otra copia | K1 |
 | B4 · R · La cola y la bandeja | Alta de la cola `helpdesk`: `dispatch.routes`, `route_message` y `hold_turn` en una migración, `LocalQueueCutover.cs`, `recuperar-colas.sql`, `docs/despliegue/base-de-datos.md` y `configuracion.json`. `HelpdeskSyncService.cs` es el turno `helpdesk.sync-requests` y solo reparte: cada paso es un servicio con su contrato, que guarda una vez por método. El primero, `HelpdeskInboxService.cs`, guarda la fila de `platform.HelpdeskTickets`, por revisión. `PlatformHelpdeskService.cs` y su controller: la lista sale de la central; abrir un pedido o una captura entra con `PlatformActionGuard`. Él y `PlatformScopeAccessService.cs`, que hoy guardan el evento sin detalle, suman qué pedido fue y si era privado. `HelpdeskDeliveryNotificationSource.cs` avisa a quien tiene el permiso, sin el título, si algo lleva más de una hora sin pasar | `WhatsAppChatFileService.cs`, `FormsQueuedMessageContributor.cs`, `FormActionTurnWriter.cs`, `AssistantBudgetRecheckRoute`, `AccountRecoveryReader.cs` e `IntegrationCredentialScopeGuard.cs` | SP-08. `TransactionBoundaryTests`, `MessagingSchemaDriftTests`, `BackgroundCatalogTests`, `ExternalWaitQueueTests`, `QueuedMessageFairnessArchitectureTests`, `TenantScopeUsageTests`, y que `aspire run` arranque. El turno repetido o desordenado no vuelve atrás | B1 |
 | B5 · R · La salida a Jira | `HelpdeskDeliveryService.cs`, segundo paso: un método anota antes de llamar a Jira y otro, lo que contestó. Entre los dos, `HelpdeskTicketIssuer.cs` busca y crea, sin guardar nada. El ticket lleva el enlace a la bandeja, sin las capturas ni quién pidió. `IHelpdeskTicketClient.cs` y `JiraTicketClient.cs`, sin reintentos propios ni cuerpos en los logs. `HelpdeskOptions` valida al arrancar. **Un corte no gasta intentos.** Lo de una cuenta dada de baja no sale. El doble, `scripts/jira-simulado/servidor.mjs`, lo levantan `AppHost.cs` en desarrollo, el E2E y el recorrido; las pruebas del back usan su propio manejador | `WhatsAppMetaGraphClient.cs` y `FormActionModuleGuard.cs` | SP-05, SP-06, X5 y `NoExternalCallInsideTransactionTests`. Con 200 pendientes de una organización, el de otra sale en el turno siguiente | B4 |
@@ -59,6 +75,8 @@ Primero el contrato (K), con OpenAPI y los tipos del front. Después back y fron
 
 **Si llega mil veces.** Un pedido es una fila con tope por hora y sin correo. A Jira va de a uno por organización. Nada consulta por reloj, salvo la lectura diaria de Jira y la limpieza.
 
+**Listas de pedidos · decisión del 29/12.** En «Míos» y «De todos» se ven primero los más nuevos. «Ver más» continúa por fecha e identificador sin repetir filas. Se cuenta hasta 1.001 coincidencias para mostrar el total hasta 1.000 y «más de 1.000» después. La búsqueda se hace en el servidor sobre todo el historial autorizado. La bandeja de Plataforma aplica la misma continuidad con su permiso individual y mantiene los cinco órdenes seleccionables. Los contadores de abiertos y pendientes respetan los filtros. No se usa el tope del contador como límite de lectura.
+
 ### Front
 
 En `src/modules/helpdesk/`.
@@ -66,7 +84,7 @@ En `src/modules/helpdesk/`.
 | Tarea | Qué hace y en qué archivos | Copia de | Prueba | Espera |
 |---|---|---|---|---|
 | F1 · Módulo y contrato | La carpeta con sus punteros y su fila en `arbol.md`, `registration.ts` en `moduleComposition.ts`, `paths.ts` (`/org/soporte` y `/plataforma/soporte`), los clientes y los textos. Un lugar nuevo al pie del menú, sobre Administración: `placement` en `shared/modules/types.ts` y `Sidebar.tsx`; en el teléfono, en «Más» | `modules/integrations/` | `harness.test.ts`, `npm run tamano` y Zod estricto contra los ejemplos. El menú con y sin módulo y con un panel abierto, en las cuatro marcas | K1. El menú, Carpetas |
-| F2 · R · La lista y un pedido | `HelpdeskPage.tsx` con «Míos / De todos», filtros en la dirección y aviso en vivo (`liveNotices.ts`), y `RequestPanel.tsx`. «Estado» suma «Abiertos», y «De todos», la fecha y la persona | La lista de Usuarios, el panel de Documentos recibidos y `SegmentedControl.tsx` | SP-02 a SP-04 y SP-07 desde la pantalla: vacío inicial y tras volver, enlace directo, 403, 404, cambio de organización, teclado y 320 px | F1 |
+| F2 · R · La lista y un pedido | `HelpdeskPage.tsx` con «Míos / De todos», «Ver más», filtros en la dirección y aviso en vivo (`liveNotices.ts`), y `RequestPanel.tsx`. «Estado» suma «Abiertos», y «De todos», la fecha y la persona | La lista de Usuarios, el panel de Documentos recibidos y `SegmentedControl.tsx` | SP-02 a SP-04 y SP-07 desde la pantalla: vacío inicial y tras volver, enlace directo, 403, 404, cambio de organización, teclado y 320 px | F1 |
 | F3 · R · Nuevo pedido | `NewRequestPage.tsx` y su formulario, que F4 vuelve a usar: privacidad y lo que recibe soporte antes de enviar, capturas con su aviso de datos ajenos, revisión en el teléfono y borrador en memoria. Se completa desde una propuesta | `useFormEntryUpload.ts`, `useFileUpload.ts` y `useIdempotentMutation.ts` | SP-01, SP-09 y SP-10. Corregir y reintentar conserva lo escrito. Cerrar sesión lo borra | F1 |
 | F4 · R · Reportar una falla | El aviso de error admite una acción que aporta un módulo (`queryClient.ts`, `sonner.tsx` y `shared/modules/types.ts`) y el marco monta lo que abre (`PrivateLayoutFrame.tsx`). «Reportar el problema» muestra el formulario de F3 en `SidePanel` o, en el teléfono, en `Sheet`, sin navegar | `toastErrorWithCode` y `EntryPanel.tsx`, que ya carga una respuesta en un panel | SP-12, con `Esc` y el foco de vuelta donde estaba. Sin el módulo, con un diálogo abierto o en una validación queda «Copiar código», como hoy | F3 |
 | F5 · La bandeja | `PlatformHelpdeskPage.tsx` en Gestión, con su panel, las capturas de a una y el enlace a Jira | `areas/platform/recoveries/` | SP-05 y SP-08 desde la pantalla: falta pasarlo a Jira, frenado, sin permiso y organización cerrada | F1 y B4 |
@@ -87,7 +105,7 @@ En `src/modules/helpdesk/`.
 | [SP-08](spec-parte-casos.md#aceptación-de-contrato) | B4, F5 |
 | [SP-09](spec-parte-casos.md#aceptación-de-contrato) | B2, B5, F3 |
 | [SP-10](spec-parte-casos.md#aceptación-de-contrato) | B1, B1b, B2, F3 |
-| [SP-11](spec-parte-casos.md#aceptación-de-contrato) | B7, B8a, F1 |
+| [SP-11](spec-parte-casos.md#aceptación-de-contrato) | B1b, B7, B8a, B9, F1 |
 | [SP-12](spec-parte-casos.md#aceptación-de-contrato) | F4 |
 | [SP-13](spec-parte-casos.md#aceptación-de-contrato) | B8a |
 | [SP-14](spec-parte-casos.md#aceptación-de-contrato) | B8b, F7 |
@@ -97,7 +115,6 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 
 ### Si algo se demora
 
-- **Sin N0** se adelanta lo que no guarda autoría: K1, B3, el doble de Jira con su cliente y la limpieza de imágenes.
 - **Sin la Base de IA** va todo menos B8a, B8b, B8c y F7, y la pantalla se puede usar. S1 no se da por terminada sin B8a, B8b y F7.
 
 ### Cómo arrancar cada parte
@@ -176,7 +193,16 @@ No frena la programación. Lo hace o lo autoriza Ezequiel.
 
 La revisión de cada entrega recorre [cómo se cierra](spec-parte-cierre.md) fila por fila y busca, además de lo de siempre: que nada delate un privado (un total, un error, un aviso en vivo, la auditoría, una conversación); que nada del período anterior reviva; que a Jira no vayan capturas, quién pidió ni un dato que la pantalla no mostró, y que los logs no tengan títulos, textos ni enlaces.
 
-**Cambios al contrato.** Vacío al empezar.
+### Cambios al contrato
+
+- **K0 · 28/12.** N0 ya aporta el período por `IMemberReader.FindByUserIdAsync`. Suspender lo conserva, salir lo cierra y al volver se genera otro. La API no lo expone. El reparto inicial y el índice están en la base. `AssistantMembershipEndParticipant` limpia las conversaciones. N1 aún no aportó la restricción. Antes de B1 comprobar si ya la agregó y evitar duplicarla. La última migración observada es `20261228190749_PersonalDataExports`. Marca entra primero.
+- **F5 · Enlace directo.** El detalle autorizado de Plataforma devuelve la organización, el estado de entrega y el enlace a Jira aunque el pedido no esté en la página visible. La ficha de Organización no recibe esos datos internos.
+- **K1 · Conexión con el servidor.** Las doce operaciones de S1 deben tener implementación, sin excepciones temporales de 501. Las pruebas comprueban cada permiso con el módulo instalado y las rutas ocultas con el módulo apagado.
+- **K1 y F1.** Se conservan los tres 503 de [almacenamiento](../almacenamiento/10-almacenamiento-hibrido/plan.md) y la forma de los avisos en vivo. Carpetas ya aporta el marco y el menú. Módulos ya ofrece el catálogo. Declarar `helpdesk` con sus propios recursos de nombre y descripción.
+- **F3 y F4.** El punto de entrada del front es `useHelpdesk().openRequest()`. Sin error abre el mismo formulario encima de la pantalla, sin código ni envío automático. El marco aporta la pantalla registrada, nunca los valores de lo que se estaba cargando. Solo se ofrece con el módulo activo, permiso vigente y sin otro diálogo. Al cancelar o enviar se conservan el trabajo y el foco de origen. SP-12 cubre ambos caminos.
+- **B4 y B6.** Declarar en los paneles el turno por organización `helpdesk.sync-requests` y el trabajo programado `helpdesk.daily`. S1 no agrega recordatorios personales ni otra programación de demoras. Se mantiene el aviso operativo de B4 tras una hora sin pasar a la bandeja.
+- **Canales.** Ya existen `Exposure`, `Routes`, `Screen`, recursos del módulo y `ConfirmIn`. MCP aún usa `IMcpActionWriter`. Esperar al escritor común y al enrutamiento de WhatsApp para las pruebas de E2 y E3. La [0068](../../decisions/0068-acciones-del-asistente.md) ya admite preparar el cambio de Plataforma y confirmar en pantalla. Verificarlo con E4. Medir en español e inglés con `AssistantTurnRoomTests` al incorporar herramientas, sin ampliar el tope.
+- **Jira.** Usar el simulador. Verificar tipos Error y Tarea, firma y filtro por etiqueta en SOP solo cuando se autorice el acceso real.
 
 ## Verificación de la etapa soporte
 
@@ -189,3 +215,107 @@ Sobre una copia del corte, con el Jira simulado, tres personas, dos organizacion
 - **Carga:** una organización con 10.000 pedidos y otra que manda mil, entre cien.
 
 Jira, Meta y Azure reales van aparte, con autorización.
+
+
+## 1. Qué es
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Qué resuelve y para quién](../../rules/documentacion.md) | Sí | F3-alta · Pedir ayuda como miembro y seguir el estado desde F2 | FormEntrySubmitService.cs | SP-01 y SP-07. Un pedido y su último estado. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskRequestPersistenceTests.cs · Alta privada, apertura autorizada y reintento sin segundo pedido en PostgreSQL. |
+| ★ [Qué queda afuera](../../rules/capas-y-flujo.md) | No | S1 no incluye atención al público, conversación de S2 ni video de S3. |  |  | Revisado · El alta de S1 es de organización y no incorpora conversación ni video. |
+| ★ [Qué puede fallar](../../rules/result-y-errores.md) | Sí | B5-corte · Conservar el pedido ante un corte de Jira | WhatsAppMetaGraphClient.cs | SP-05 y SP-06. Recuperar el vínculo sin duplicar el ticket. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskDeliveryTests.cs · Perder la respuesta recuperó el número sin repetir el alta. Segunda copia sin segundo envío. |
+
+## 2. Módulo
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Va en el núcleo o es un módulo](../../rules/modulos.md) | Sí | K1-modulo · Registrar helpdesk como módulo opcional de organización | FormsFeatureDefinitionContributor.cs | ModuleControllersTests. Sin configurar Jira no se ofrece. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskAvailabilityTests.cs · Sin configurar Jira, el catálogo omite Soporte y las rutas quedan ocultas. |
+| ★ [Se quita sin romper nada](../../rules/modulos.md) | Sí | B9-retiro · Desconectar el módulo y sus entradas de menú | ModuleIsolationTests.cs | Retirar Soporte y compilar ambos repositorios. En Claude y el Asistente desaparecen sus consultas y acciones. Rechazar la llamada por nombre y bloquear la entrega ya iniciada. Los demás módulos siguen disponibles. |  |
+| ★ [A quién necesita y quién lo necesita](../../rules/modulos.md) | Sí | K1-puertos · Consumir membresía, archivos y cola por el núcleo | IModuleActivationObserver.cs | ModuleIsolationTests. El núcleo sigue sin referencias al módulo. | Hecho · src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/HelpdeskModule.cs · Con Soporte fuera del código compiló la solución y se mantuvieron las 482 rutas restantes. |
+| ☆ [Se prende por organización](../../rules/modulos-habilitados.md) | Sí | B7-activar · Reanudar por organización al activar | FormsModuleActivationObserver.cs | SP-11. Apagar solo en A. En Claude y el Asistente comprobar que Soporte desaparece, falla la llamada directa y se corta la entrega en curso. B sigue operando. Al reactivar A no hay duplicados. |  |
+| ☆ [Podría separarse como servicio](../../rules/capas-y-flujo.md) | No | S1 se instala con la aplicación. La cola propia separa la espera del proveedor. |  |  | Revisado · Se compila con la aplicación. La cola separa el tiempo de entrega al proveedor. |
+
+## 3. Datos y seguridad
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [De quién es cada dato](../../rules/multitenancy.md) | Sí | B1-datos · Guardar el pedido en la organización y solo la proyección de B4 en Plataforma | FormEntryAccessGuard.cs | SP-03 y SP-08. Otra organización recibe 404. La central no guarda el detalle. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · La bandeja central conserva la referencia. Abrir el detalle consulta la organización y el acceso ajeno recibe 404. |
+| ★ [Permisos](../../rules/permisos.md) | Sí | K1-permisos · Separar pedir, leer todos y consultar desde Plataforma | PermissionService.cs | PermissionAuthorizationTests. Miembro activo sin rol puede pedir. Suspensión o integración sin permiso impiden hacerlo. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · Se rechazó al operador sin permiso individual. HelpdeskMcpTests rechazó la credencial sin permiso. |
+| ★ [Base y migración, con dos versiones a la vez](../../rules/persistencia-ef.md) | Sí | B1-base · Revisar el reparto y restricción de N0 tras Marca y N1. Leer el tipo de aviso antes de emitirlo | 20261227200525_MembershipPeriodBackfill.cs | Comparar modelo y snapshot, probar ida y vuelta sin pérdida y convivencia con módulo apagado. | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261229123402_HelpdeskRequests.cs · Modelo sin cambios pendientes sobre Marca. Alta y retiro en base vacía, con protección de datos y turnos. |
+| ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../rules/datos-personales.md) | Sí | B7-baja · Excluir pedidos y capturas de la exportación personal. Quitar autor en baja y separar períodos al volver | PersonalDataExportSource.cs | SP-04 y SP-15. Sin privados anteriores y con borrado al vencer. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskRetentionTests.cs · La pausa conservó capturas, la reanudación respetó plazos y la baja conservó los archivos de la organización. |
+| ★ [Auditoría](../../rules/auditoria.md) | Sí | B4-auditoria · Registrar cada apertura del operador sin texto privado | PlatformActionGuard.cs | SP-08. Un pedido y dos capturas dejan tres eventos sin título. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · Detalle privado y dos capturas dejaron tres registros sin el título. |
+
+## 4. Reglas del negocio
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Validaciones y errores](../../rules/validacion.md) | Sí | B1-validar · Normalizar el texto y validar el origen en servidor | FormEntrySubmitService.cs | Descartar ruta o código inventados. Un título inválido da error de campo y conserva el borrador. | Hecho · src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/Services/HelpdeskRequestService.cs · Las validaciones de pedidos y de capturas rechazaron contenido inválido antes del alta. |
+| ★ [Dos personas a la vez y no repetir](../../rules/concurrencia.md) | Sí | B1-repeticion · Guardar una vez con clave y bloqueo de persona | FormEntryIdempotencyContributor.cs | SP-01 y SP-10 con dos copias. Sin duplicados ni exceso de cupo. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskRequestPersistenceTests.cs · Dos copias, con y sin reserva de carga compartida, consumieron una sola vez el último lugar. |
+| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../rules/fechas-y-zonas.md) | Sí | F2-fechas · Mostrar fechas completas en la zona de la persona. No se piden montos, teléfono ni datos fiscales | DisplayFormatter.cs | Cambiar zona e idioma. F2 y F5 muestran el mismo instante. |  |
+| ☆ [Límites que se cambian en pantalla](../../rules/validacion.md) | Sí | B3-topes · Editar los cinco topes con versión, motivo y segundo factor en F6 | PlatformFormSettingsPage.tsx | HelpdeskSettingsTests. 403 sin segundo factor, 409 con versión vieja. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskSettingsPersistenceTests.cs · Una versión vieja dio conflicto y el valor actualizado llegó a la otra copia. Sin segundo factor reciente se rechazó el cambio. |
+
+## 5. Pantallas
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Diseño aprobado](../../rules/documentacion.md) | Sí | F1-diseno · Seguir los tableros aprobados de S1 y sus variantes móviles | diseno-v3f.md | Comparar lista, alta, detalle y bandeja con sus pares y estados. |  |
+| ★ [Textos y traducciones](../../rules/textos-y-traducciones.md) | Sí | F1-textos · Usar recursos del módulo en español e inglés | FormsFeatureDefinitionContributor.cs | ResourceParityTests y recorrido en ambos idiomas sin claves a la vista. |  |
+| ★ [Paginado, búsqueda y filtros](../../rules/paginado-y-busqueda.md) | Sí | F2-filtros · Usar cursor en servidor y conservar filtros en la dirección | useCursorList.ts y LoadMore.tsx | SP-02 y SP-04. Probar 1.000 y 1.001, empates de fecha, alta durante el recorrido y búsqueda de un pedido anterior. Ningún total revela pedidos ajenos. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · 1.000 exactos y total acotado con 1.001. Se encontró y abrió el más antiguo. Seis órdenes completos con empates, sin repeticiones. |
+| ★ [Celular y accesibilidad](../../rules/tests.md) | Sí | F4-foco · Abrir el formulario sin navegar ni perder lo escrito | EntryPanel.tsx | SP-12 a 320 y con teclado. Escape devuelve el foco y conserva el trabajo. |  |
+| ☆ [Marca](../../rules/integrarse-con-lo-comun.md) | Sí | F1-marca · Respetar las cuatro marcas del diseño | SegmentedControl.tsx | Comparar listas y paneles con las cuatro marcas sin recortes. | Hecho · front/src/modules/helpdesk/pages/PlatformHelpdeskPage.tsx · Prueba local de panel y móvil con las cuatro marcas en Chromium. |
+| ☆ [Inicio](../../rules/integrarse-con-lo-comun.md) | No | La entrada va al pie del menú y en Más. El permiso efectivo no cambia el Inicio elegido por los roles asignados. |  |  | Revisado · El acceso está en el menú. No se cambió la selección de la pantalla inicial. |
+| ☆ [Ver cambios sin recargar](../../rules/concurrencia.md) | Sí | B6-vivo · Releer por revisión con permisos vigentes | AssistantLiveNoticeGuard.cs | SP-07. Señales repetidas o tardías no atrasan la vista. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskLiveNoticeTests.cs · Solo el autor vigente y quienes leen todos recibieron la señal del privado. Las señales repetidas se agruparon. |
+
+## 6. Avisos
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Campana y «Para resolver»](../../rules/integrarse-con-lo-comun.md) | Sí | B4-aviso · Avisar a Plataforma tras una hora sin pasar a Jira. Sin título ni otra entrada en Para resolver | AccountRecoveryReader.cs | SP-05 y SP-08. Solo el operador autorizado ve la demora. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskDeliveryNotificationTests.cs · La consulta acotada solo devuelve identificadores y fechas de pedidos demorados sin vincular. |
+| ☆ [Correo](../../rules/emails.md) | No | La especificación excluye el correo para avisos de Soporte. |  |  | Revisado · Esta entrega conserva los avisos dentro de la aplicación. |
+| ☆ [WhatsApp](../../rules/integrarse-con-lo-comun.md) | Después | B18 · Avisos salientes de S2b con preferencias de B19 y sin repetir el episodio. |  |  | Derivado · B18 |
+| ☆ [Recordatorios y demoras](../../rules/trabajos-de-fondo.md) | No | S1 solo señala la demora operativa de B4. No crea recordatorios ni otro calendario. |  |  | Revisado · Se avisa al operador de una entrega pendiente. No hay un calendario personal. |
+
+## 7. IA
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Preguntar](../../rules/capas-y-flujo.md) | Sí | B8a-leer · Ofrecer consultas por acceso y período. Medir el contexto en español e inglés | FormReadSource.cs | SP-13. Revocar impide entregar datos. AssistantTurnRoomTests con y sin Soporte respeta el tope en ambos idiomas. |  |
+| ★ [Pedir que lo haga](../../rules/capas-y-flujo.md) | Sí | B8b-pedir · Proponer el envío y confirmar con botón en F7 | useAssistantProposal.ts | SP-14. Un sí escrito no envía. Doble clic crea uno. Privado abre la pantalla. |  |
+| ★ [Ícono en la pantalla](../../rules/capas-y-flujo.md) | Sí | B8a-icono · Registrar las seis pantallas y releer el detalle autorizado | AssistantScreenContextTests.cs | SP-13. Cambiar de organización no arrastra el pedido abierto. |  |
+| ★ [Ayuda](../../rules/documentacion.md) | Sí | B8a-ayuda · Publicar cuatro artículos en ambos idiomas | spec-parte-matriz-y-auditoria.md | Comprobar pedidos, alta, bandeja y topes según acceso, sin enlaces ajenos. |  |
+| ★ [MCP](../../rules/api-http.md) | Sí | B1b-mcp · `helpdesk.create@1` con `helpdesk.request` y recibo. B8a declara [nombres, versiones y permisos](spec-parte-matriz-y-auditoria.md#lo-que-se-declara) para consultas y reportes | FormCatalogMcpWriter.cs | SP-10, SP-11, SP-13 y H8. Separar alta y lectura total, probar revocación y denegar lo personal. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskMcpTests.cs · Solo la credencial autorizada creó un pedido compartido. El reintento devolvió el mismo comprobante. |
+| ☆ [Por WhatsApp](../../rules/permisos.md) | Sí | B8b-canal · Esperar E2 y E3 para el canal vinculado y autorizado | OrganizationUserActionSource.cs | SP-13 y SP-14 con dobles. Sin vínculo o permiso no se entrega ni se guarda. |  |
+| ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | B8a-reporte · Contar por filtros con helpdesk.readall | FormCatalogDatasetSource.cs | SP-13. Coincide con la pantalla y sin permiso no hay totales. |  |
+| ★ [Usarlo desde Claude u otra IA](../../rules/integrarse-con-lo-comun.md) | Sí | B8a-vista · [Alcance en S1](#qué-se-podrá-pedir-desde-claude-u-otra-ia-en-s1) y [vista por operación e identidad](spec-parte-matriz-y-auditoria.md#s1) | AssistantActionCard.tsx | SP-10, SP-11 y SP-13. En web, Asistente y Claude comparar permisos, resultado, errores, efecto único y auditoría con identidad equivalente. Verificar las denegaciones incluso sin vista. |  |
+
+## 8. Por detrás
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ☆ [RabbitMQ](../../rules/rabbitmq.md) | Sí | B4-cola · Registrar helpdesk.sync-requests y un turno por organización | FormActionTurnWriter.cs | SP-05 y SP-06. La espera no frena otra organización ni duplica efectos. | Hecho · tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Helpdesk/HelpdeskSyncServiceTests.cs · Desactivar durante el último paso conservó el turno. La reactivación recuperó el pedido. |
+| ☆ [Hangfire](../../rules/trabajos-de-fondo.md) | Sí | B6-diario · Programar helpdesk.daily para releer antes de limpiar con B7 | NotificationReadCleanupJob.cs | SP-07 y SP-15. Una señal perdida se recupera y un pendiente de relectura se conserva según plazo. | Hecho · tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Helpdesk/HelpdeskReconcileTests.cs · La relectura incompleta conserva cierres vinculados. La limpieza esperó a que terminara el mantenimiento. |
+| ☆ [Caché en Redis](../../rules/cache.md) | No | Los pedidos privados se releen con permiso vigente y no-store. No se agrega caché propia. |  |  | Revisado · El detalle se relee con permiso vigente. El lugar de carga compartido no almacena el contenido. |
+| ☆ [Cuotas](../../rules/cuotas.md) | Sí | B2-cuota · Limitar antes de abrir capturas y aplicar el perfil de IP a la señal de Jira | WhatsAppWebhookController.cs | SP-09 y SP-10. Saturación sin abrir archivos y 429 al exceder la cuota de la señal. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskRequestPersistenceTests.cs · Treinta subidas con el lugar ocupado recibieron 429. Se conservó lugar para otra organización. |
+| ☆ [Archivos](../../rules/archivos.md) | Sí | B2-imagen · Usar StoredFiles, limitar la espera y hacer coincidir extensión y formato tras limpiar | FormsFileUseContributor.cs | SP-09 rechaza WebP en Soporte. FileIntakeTests verifica el nombre PNG al convertir en el núcleo. Espera acotada sin perder el texto. |  |
+| ☆ [Formularios](../../rules/integrarse-con-lo-comun.md) | No | El pedido tiene su propio contrato. Reutiliza el control de carga sin depender del módulo Formularios. |  |  | Revisado · El pedido usa su propio contrato y la carga común de archivos. |
+| ★ [Paneles de Plataforma, si hay trabajos](../../rules/trabajos-de-fondo.md) | Sí | B4-paneles · Declarar el turno, los pendientes y el trabajo diario de B6 en los paneles | StoredFileBacklogReader.cs | BackgroundCatalogTests. Figuran ambos trabajos y se distingue una entrega trabada. |  |
+| ★ [Registros](../../rules/logs.md) | Sí | B5-logs · Correlacionar sin títulos, textos, respuestas externas ni secretos | FormActionModuleGuard.cs | SensitiveToStringLoggingTests y SP-06. El corte no expone contenido en registros. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/JiraTicketClientTests.cs · Una respuesta perdida no expuso el texto de la excepción ni provocó otro envío. |
+| ★ [Volumen y varias copias](../../rules/rendimiento.md) | Sí | B1-volumen · Filtrar antes de contar y repartir el trabajo de B4 entre organizaciones | FormEntryAccessGuard.cs | Comparar consultas con 10 y 100 filas. Probar 10.000 pedidos y otra organización con mil sin bloqueo. |  |
+
+## 9. Código
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Capas](../../rules/capas-y-flujo.md) | Sí | K1-capas · Separar contrato HTTP, servicio, persistencia y cliente externo | BusinessFormEntryController.cs | Pruebas de arquitectura sin acceso a infraestructura desde el dominio. | Hecho · src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/HelpdeskModule.cs · Compilar y ejecutar el catálogo sin el módulo conservó el resto de las rutas y las dependencias. |
+| ★ [SOLID y responsabilidades](../../rules/capas-y-flujo.md) | Sí | B4-servicios · Separar bandeja, entrega y relectura detrás del turno | FormActionTurnWriter.cs | TransactionBoundaryTests. Cada paso guarda una vez y Jira espera fuera de la transacción. | Hecho · src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/Services/HelpdeskDeliveryService.cs · TransactionBoundaryTests y la pérdida de acuse pasaron con la llamada externa entre las transacciones. |
+| ★ [Patrones y piezas que ya existen](../../rules/duplicacion.md) | Sí | B1-reglas · Aplicar D1 en lista, detalle, archivos y canales | FormEntryAccessGuard.cs | HelpdeskAccessPolicyTests y SP-02 a SP-04. SP-13 respeta los mismos accesos. |  |
+| ★ [Inyección de dependencias](../../rules/capas-y-flujo.md) | Sí | K1-registro · Registrar servicios y recursos por el módulo | AssistantFeatureDefinitionContributor.cs | Arrancar con y sin módulo. Sin Soporte siguen resolviéndose los servicios comunes. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskAvailabilityTests.cs · La API arrancó con y sin Soporte. Se validaron el catálogo y los trabajos tras retirar el módulo. |
+| ☆ [Librería antes que código propio](../../rules/duplicacion.md) | Sí | B2-reuso · Usar la limpieza de imágenes del núcleo y su biblioteca actual | FileIntake.cs | SP-09. Foto orientada sin metadatos y rechazo de ejecutable renombrado. |  |
+
+## 10. Cierre
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Pruebas que pueden fallar](../../rules/tests.md) | Sí | F4-aislamiento · Probar el cambio de cuenta, acceso, organización o empresa en el mismo navegador | spec-parte-casos.md | T23 y SP-12. Atrás y respuestas tardías no recuperan error, adjunto ni borrador de otro contexto. | Hecho · front/src/modules/helpdesk/ReportProblem.test.tsx · La revocación descartó el informe. La bandeja retira captura, enlace y totales al perder el permiso. |
+| ★ [Manual y documentación](../../rules/documentacion.md) | Sí | B9-manual · Publicar ficha, privacidad, retiro y guías con capturas y Para probar | docs/features/mcp.md | Revisar impacto, enlaces y denegaciones. El manual distingue lo enviado a Jira de lo guardado acá. | Hecho · docs/features/soporte.md · Sitio generado y validado sin enlaces rotos. Cuatro capturas de la aplicación con datos simulados y pruebas de denegación en las guías. |
+| ★ [Qué se le muestra a Ezequiel](../../rules/tests.md) | Sí | F5-demo · Mostrar desde la PC alta, privacidad y recuperación de entrega con Jira simulado | spec-parte-cierre.md | SP-02, SP-05 y SP-08. La persona sigue el pedido y el operador ve la demora sin filtrar el título. |  |

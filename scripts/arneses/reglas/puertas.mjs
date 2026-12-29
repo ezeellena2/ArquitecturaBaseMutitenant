@@ -38,6 +38,9 @@ function contexto(ruta,operacion) {
     return 'Conversación y vinculación del teléfono del titular';
   if (ruta.endsWith(' webhooks/whatsapp')) return 'Recepción técnica del canal';
   if (operacion['x-access']) return;
+  if (ruta==='post webhooks/helpdesk/jira' && operacion.parameters?.some(p=>
+    p.in==='header' && p.name==='X-Hub-Signature' && p.required===true))
+    return 'Recepción técnica de Jira con firma. No representa a una persona.';
   if (/^\w+ api\/(auth|account-recovery|invitations)(\/|$)/.test(ruta)) return 'Ingreso y aceptación personal';
   if (/^get api\/(public-site|reference-data|directory|legal|contact)(\/|$)/.test(ruta))
     return 'Recurso de referencia o sitio público';

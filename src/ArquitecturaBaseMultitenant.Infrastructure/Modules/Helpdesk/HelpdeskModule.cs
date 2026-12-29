@@ -1,0 +1,28 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Repositories;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
+
+/// <summary>Incorpora al contexto las tablas de Soporte mientras el módulo está instalado.</summary>
+public static class HelpdeskModule
+{
+    public static IServiceCollection AddHelpdeskModule(this IServiceCollection services)
+    {
+        services.AddSingleton<IPersistenceModelContributor, HelpdeskModelContributor>();
+        services.AddScoped<IHelpdeskSettingsReader, HelpdeskSettingsReader>();
+        services.AddScoped<IHelpdeskSettingsRepository, HelpdeskSettingsRepository>();
+        services.AddScoped<IHelpdeskRequestReader, HelpdeskRequestReader>();
+        services.AddScoped<IHelpdeskRequestRepository, HelpdeskRequestRepository>();
+        services.AddScoped<IPlatformHelpdeskReader, PlatformHelpdeskReader>();
+        services.AddScoped<IHelpdeskInboxRepository, HelpdeskInboxRepository>();
+        services.AddScoped<IHelpdeskAccountDeletionCleanupRepository, HelpdeskAccountDeletionCleanupRepository>();
+        services.AddScoped<IHelpdeskRetentionRepository, HelpdeskRetentionRepository>();
+        services.AddHelpdeskJira();
+        services.AddHelpdeskSyncInfrastructure();
+        return services;
+    }
+}

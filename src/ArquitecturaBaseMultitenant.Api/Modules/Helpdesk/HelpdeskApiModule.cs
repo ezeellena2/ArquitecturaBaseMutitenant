@@ -1,0 +1,35 @@
+using ArquitecturaBaseMultitenant.Api.Features;
+using ArquitecturaBaseMultitenant.Api.Mcp;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk;
+
+/// <summary>Separa el acceso del operador de la recepción de señales firmadas del proveedor.</summary>
+public static class HelpdeskApiModule
+{
+    internal const string ManagementRoute = "Helpdesk.Management";
+    internal const string WebhookRoute = "Helpdesk.Webhook";
+
+    public static IServiceCollection AddHelpdeskApiModule(this IServiceCollection services)
+    {
+        services.AddSingleton<HelpdeskUploadQueue>();
+        services.AddSingleton<IHttpContractContributor, HelpdeskContractContributor>();
+        services.AddScoped<IMcpActionWriter, HelpdeskMcpWriter>();
+        services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
+        services.AddSingleton<IInstalledModuleRouteAvailability, WebhookAvailability>();
+        return services;
+    }
+
+    private sealed class ManagementAvailability(HelpdeskAvailability availability) : IInstalledModuleRouteAvailability
+    {
+        public string Key => ManagementRoute;
+        public bool IsAvailable => availability.IsEnabled;
+    }
+
+    private sealed class WebhookAvailability(HelpdeskAvailability availability) : IInstalledModuleRouteAvailability
+    {
+        public string Key => WebhookRoute;
+        public bool IsAvailable => availability.IsWebhookEnabled;
+    }
+}

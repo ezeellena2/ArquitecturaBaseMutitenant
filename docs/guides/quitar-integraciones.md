@@ -38,3 +38,7 @@ En `Domain/Authorization/Permissions.cs`, sacá `Integrations`, su entrada en `O
 | `ArchitectureTests/CommonPieces.txt` | Borrás las filas del módulo y las clases suyas que nombran otras áreas; `CommonPieceIntegrationTests` dice cuáles. En `docs/rules/integrarse-con-lo-comun.md`, cambiás los ejemplos que eran del módulo. |
 
 En el front retirá `src/modules/integrations` y `integrationsRegistration` de `src/app/moduleComposition.ts`, las referencias de configuración de Plataforma al plazo de comentarios, la presentación de avisos de vencimiento y las entradas exclusivas de la galería y los recorridos. Regenerá OpenAPI con el build y los tipos del front con `npm run contracts`. Aplicá toda la historia con `DropIntegrations` en la base vacía, verificá que el modelo coincida con el snapshot, que las rutas del módulo dejen de responder y que los builds, las suites del núcleo y el ingreso queden en verde.
+
+## Cruce con Soporte
+
+Si Soporte está instalado, retirá `Api.IntegrationTests/Modules/Helpdesk/HelpdeskMcpTests.cs` junto con los preparadores de credenciales técnicas de Integraciones. Conservá las pruebas de acceso de los miembros y de la bandeja de Plataforma.

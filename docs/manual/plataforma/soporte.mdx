@@ -1,0 +1,63 @@
+---
+title: "Consultar los pedidos de soporte de las organizaciones"
+sidebarTitle: "Soporte"
+description: "Buscá un pedido, consultá sus capturas y distinguí el estado del pedido de su entrega a Jira."
+orden: 15
+icon: "headset"
+keywords: ["soporte", "bandeja", "pedidos", "privado", "capturas", "Jira"]
+---
+
+## Dónde está
+
+En Plataforma, entrá en **Gestión** y elegí **Soporte**. En el celular, buscá **Soporte** en **Más**.
+
+## Antes de empezar
+
+Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte esté disponible. Este permiso incluye los pedidos privados y sus capturas. Confirmá el nombre de la organización antes de abrir un pedido. Si es privado, evitá comentarlo con otras personas de esa organización.
+
+## Paso a paso
+
+1. Buscá por título o número, aunque el pedido sea anterior a los que ves. Podés filtrar por **Tipo**, **Estado**, **Jira** y fecha. El filtro **Organización** requiere además **Ver organizaciones**.
+2. Los pedidos más recientes aparecen primero. Podés ordenar por pedido, tipo, estado, llegada o número de Jira. Tocá **Ver más** para sumar la tanda siguiente.
+3. Elegí el título. En **Detalle del pedido**, revisá la organización, la descripción, el estado, el origen y la visibilidad. Si necesitás ver una imagen, elegí **Ver captura 1** o el número correspondiente.
+4. Si el pedido ya llegó a Jira y tiene un enlace disponible, el botón **Abrir** con el número del pedido lo abre en otra pestaña.
+
+<Frame caption="El estado del pedido y su entrega a Jira se consultan por separado.">
+  <img src="/manual/plataforma/img/soporte-bandeja.jpg" alt="Bandeja de Soporte con los totales, la columna Jira y el botón Ver más al pie de los pedidos." />
+</Frame>
+
+## Qué cambia
+
+Abrir el detalle deja registro de la consulta. Cada captura que abrís deja su propio registro. La lista no abre las imágenes y consultar el pedido no cambia su estado.
+
+## Comportamientos no obvios
+
+Para otorgar acceso, buscá **Soporte de Plataforma** entre los permisos del operador. **Ver la bandeja de Soporte** también permite consultar los pedidos privados y sus capturas.
+
+El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos** incluye **Recibido** y **En curso**. El total que falta pasar a Jira incluye los pendientes y los que siguen sin confirmación. Si cualquiera de los tres totales supera 1.000, aparece **más de 1.000** para ese total. Podés seguir buscando y usando **Ver más** hasta el último pedido.
+
+| En la columna Jira | Qué significa |
+|---|---|
+| **Falta pasarlo a Jira** | El pedido ya se recibió. La aplicación vuelve a intentar la entrega. |
+| **Sin confirmar** | Todavía se desconoce si Jira lo recibió. Evitá crear otro pedido por el mismo motivo. |
+| **Frenado** | Se detuvo el envío a Jira. El pedido sigue en la bandeja. |
+| **En Jira** o un número | La entrega está confirmada. Revisá el enlace en el detalle. |
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «No hay pedidos con esos filtros» | Revisá las fechas y quitá los filtros de estado y entrega. |
+| «No encontramos el pedido de soporte.» | Volvé a la bandeja y buscá el pedido otra vez. Si abriste un enlace anterior, comprobá si el pedido sigue disponible. |
+
+## Para probar
+
+- En los permisos de un operador, buscá **Soporte de Plataforma**. Comprobá que **Ver la bandeja de Soporte** indique que incluye los pedidos privados y las capturas. En una instalación sin Soporte, verificá que el panel de trabajos siga abriendo con su propio permiso.
+- Con un operador que solo puede administrar la configuración, abrí el enlace a un pedido. Comprobá que no se muestren ni la descripción ni las capturas. Con **Ver la bandeja de Soporte** y sin **Ver organizaciones**, verificá que puedas consultar pedidos pero no usar el filtro de organizaciones.
+- Con 1.000 resultados, verificá el total exacto. Con 1.001, buscá un pedido anterior al primer millar y abrilo. Quitá la búsqueda, tocá **Ver más** y comprobá que no se repita la última fila. Cambiá el orden y verificá que vuelva a la primera tanda.
+- En una bandeja de prueba, compará **Falta pasarlo a Jira**, **Sin confirmar** y **Frenado**. Los dos primeros deben sumar al total que falta pasar. Ninguno debe ofrecer un enlace a Jira.
+- Abrí una captura de un pedido privado y retirale al operador el permiso de lectura desde otra sesión. Al actualizarse el acceso, deben desaparecer la imagen, el detalle y la lista. Probalo también mientras se carga la tanda siguiente.
+
+## Seguí con
+
+Revisá los permisos en [Operadores](/manual/plataforma/operadores) o consultá los [topes de Soporte](/manual/plataforma/soporte-topes).

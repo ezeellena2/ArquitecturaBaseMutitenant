@@ -61,6 +61,8 @@ flowchart TD
 | Falta una funcionalidad | [Módulos](/manual/plataforma/modulos) | Si el módulo está prendido para esa organización y si la persona tiene el permiso. |
 | Quiero habilitar pedidos de un módulo | [Catálogo de módulos](/manual/plataforma/catalogo-de-modulos) | Si se ofrece, cuántas organizaciones lo usan y qué pedidos esperan. |
 | Una persona perdió el acceso | [Recuperaciones](/manual/plataforma/recuperaciones) | Si hay un pedido pendiente y con qué método entraba. |
+| Una organización informó un problema | [Soporte](/manual/plataforma/soporte) | El estado del pedido, su privacidad y si llegó a Jira. |
+| Hay que ajustar la cantidad de capturas por pedido | [Configuración de Soporte](/manual/plataforma/soporte-topes) | Los topes se aplican a todas las organizaciones. |
 | Una cuenta no puede entrar | [Cuentas](/manual/plataforma/cuentas) | El estado de la cuenta es distinto del de sus organizaciones. |
 | Una página dejó de verse | [Página pública y dominios](/manual/plataforma/moderacion-y-dominios) | Si Plataforma la despublicó, **Permitir publicar** le devuelve la opción. |
 | Hay que saber quién hizo un cambio | [Auditoría](/manual/plataforma/auditoria) | Filtrá por período y tipo; mirá el detalle. |
@@ -68,6 +70,8 @@ flowchart TD
 ## Todas las tareas
 
 <Columns cols={3}>
+  <Card title="Soporte" icon="headset" color="#D97706" href="/manual/plataforma/soporte">Buscá un pedido, revisá sus capturas y comprobá si llegó a Jira.</Card>
+  <Card title="Configuración de Soporte" icon="sliders" color="#D97706" href="/manual/plataforma/soporte-topes">Ajustá los topes de pedidos y capturas y los plazos de conservación.</Card>
   <Card title="Organizaciones" icon="building" color="#D97706" href="/manual/plataforma/organizaciones">Revisá una organización y aprobala, rechazala, suspendela, reactivala o cerrala; o creala desde Plataforma.</Card>
   <Card title="Recuperaciones" icon="life-buoy" color="#D97706" href="/manual/plataforma/recuperaciones">Comprobá el método anterior y el nuevo antes de aprobar o rechazar un pedido de «Recuperar mi cuenta».</Card>
   <Card title="Entrar" icon="log-in" color="#D97706" href="/manual/plataforma/entrar">El primer ingreso de un operador, la verificación en dos pasos de cada día y la confirmación antes de un cambio.</Card>

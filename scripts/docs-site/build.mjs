@@ -39,6 +39,7 @@ export const manualForFeature = {
   inicio: 'identidad/inicio', notificaciones: 'identidad/avisos', organizaciones: 'organizacion/usuarios', marca: 'organizacion/marca', roles: 'organizacion/roles',
   'sitio-publico': 'organizacion/pagina-publica', plataforma: 'plataforma/index',
   formularios: 'formularios/index', whatsapp: 'whatsapp/index', asistente: 'asistente/index',
+  soporte: 'organizacion/soporte',
   reportes: 'asistente/reportes', mcp: 'organizacion/integraciones',
   // Las subpáginas que tienen una tarea propia en el manual; las demás heredan el de su ficha.
   'plataforma-trabajos': 'plataforma/trabajos',

@@ -15,8 +15,8 @@ Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edit
 | `org_helpdesk_requests@1` | los de toda la organización y quién los pidió. Filtra por persona, fecha y «abiertos» | `helpdesk.readall` | todos |
 | `org_helpdesk_limits@1` | los topes vigentes | `helpdesk.request` | todos |
 | `platform_helpdesk_requests@1` | lo que le mandaron a la plataforma, por organización y fecha | `platform.helpdesk.read` | el Asistente de Plataforma |
-| `platform_helpdesk_summary@1` | cuántos llegaron, siguen abiertos y falta pasar a Jira, por organización y fecha. Sin títulos ni personas | `platform.helpdesk.read` | el Asistente de Plataforma y, con E5, el operador por WhatsApp o desde su propio programa |
-| `platform_helpdesk_settings@1` | los topes con su versión, para prepararle un cambio al operador | `platform.settings.manage` | igual |
+| `platform_helpdesk_summary@1` | cuántos llegaron, siguen abiertos y falta pasar a Jira, por organización y fecha. Sin títulos ni personas | `platform.helpdesk.read` | el Asistente de Plataforma. Con E5, el operador por WhatsApp. Desde su propio programa necesita además P5 |
+| `platform_helpdesk_settings@1` | los topes con su versión, para prepararle un cambio al operador | `platform.settings.manage` | Asistente de Plataforma con E4. Fuera de la app, después de P5 y B8c |
 | reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen, quién los pidió y fecha de alta | `helpdesk.readall` | todos |
 | `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp; MCP guarda directo, si el rol de la integración trae el permiso |
 
@@ -37,7 +37,7 @@ La pantalla no espera nada de esto. Cada canal entra con su parte de la Base de 
 | Consultar por WhatsApp | E2, sin tocar Soporte. Viene apagado: lo prende la organización y lo permite cada persona desde la app | contesta quien contesta hoy |
 | Mandar el pedido con un botón, en la app y por WhatsApp, y por MCP | E3 y, en el chat, la acción probada con la IA de verdad (unos USD 3, con permiso) | «Todavía no puedo mandarlo por vos. Copiá esto en “Nuevo pedido”», con sus palabras y el enlace |
 | Cambiar los topes desde el chat del operador | E4 | en su pantalla |
-| Que un operador pregunte fuera de la web | E5, solo cantidades | se mira en la web |
+| Consultar cantidades fuera de la web como operador | E5. Desde Claude requiere además la conexión personal de P5 | se mira en la web |
 
 ## Matriz por operación
 
@@ -45,22 +45,25 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 
 ### S1
 
-| Operación y ruta | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | MCP externo | Prueba |
+La columna de Claude indica el alcance previsto con una credencial de organización. Las filas de Plataforma requieren la cuenta del operador y la conexión personal de P5. Una vista genérica muestra el resultado o el recibo. Si el cliente no muestra vistas, rigen los mismos permisos y límites.
+
+| Operación y ruta | Quién y permiso | Pantalla | Asistente: Inicio e ícono | WhatsApp del empleado | WhatsApp del cliente | Plataforma | Claude u otra IA por MCP | Prueba |
 |---|---|---|---|---|---|---|---|---|
-| Ver mis pedidos · `GET own-requests` | toda persona de la organización; propios de su período | «Míos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | no (a) | SP-03, SP-04 y SP-13 |
-| Ver los de todos · `GET requests` | `helpdesk.readall` | «De todos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | consulta | SP-02 y SP-13 |
-| Ver uno · `GET requests/{id}` | la regla D1 | el panel | estado y enlace (e) | estado y enlace (e) | no (b) | no (c) | no (a). El de todos, en S2 | SP-02 |
-| Ver una captura · `GET …/captures/{fileId}` | igual que el pedido | el visor | enlace (e) | enlace (e) | no (b) | no (c) | no (e) | SP-02 y SP-09 |
-| Contar y agrupar · reporte `helpdesk_requests@1` | `helpdesk.readall` | «De todos», con fecha, estado y persona | tarjeta y planilla | resumen y enlace | no (b) | no (c) | hasta 50 filas | SP-13 |
-| Enviar un pedido · `POST requests` | toda persona de la organización; una integración, con `helpdesk.request` en su rol | «Nuevo pedido» | botón. Privado o muy largo, pantalla | botón, sin capturas (g) | no (b) | no (c) | guarda directo, sin capturas y nunca privado | SP-01, SP-10 y SP-14 |
-| Reportar una falla · la misma ruta | igual | el aviso de error | explica cómo; el pedido lo prepara la fila de arriba | igual | no (b) | no (c) | igual que arriba | SP-12 |
-| Saber los topes · `GET limits` | igual | en «Nuevo pedido» | consulta | consulta | no (b) | no (c) | consulta | SP-13 |
-| Saber cómo se pide y quién lo lee · ayuda | quien ve la pantalla | manual | ayuda | ayuda | no (b) | su propia ayuda | `org_help_v1` | SP-13 |
-| Ver lo que llegó · `GET platform requests` | `platform.helpdesk.read` | «Soporte» de Plataforma | — | no (d) | no (b) | consulta. Fuera de la web, solo cantidades (d) | no (d) | SP-08 |
-| Abrir uno y sus capturas · `GET platform requests/{id}` | `platform.helpdesk.read` | el panel | — | no (d) | no (b) | enlace (f) | no (d) | SP-08 |
-| Ver y cambiar los topes · `GET` y `PUT settings` | `platform.settings.manage`; el cambio, segundo factor | «Configuración de Soporte» | — | no (d) | no (b) | la IA prepara y abre la pantalla | no (d) | `HelpdeskSettingsTests` |
-| Señal de Jira · `POST /webhooks/helpdesk/jira` | la firma del proveedor | — | no (h) | no (h) | no (h) | no (h) | no (h) | SP-07 |
-| Salida a Jira, relectura y limpieza | el propio sistema | — | no (h) | no (h) | no (h) | se ven en el panel de trabajos | no (h) | SP-05, SP-06 y SP-15 |
+| Ver mis pedidos · `GET own-requests` | toda persona de la organización; propios de su período | «Míos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | No. La integración no es la persona (a) | SP-03, SP-04 y SP-13 |
+| Ver los de todos · `GET requests` | `helpdesk.readall` | «De todos» | consulta | consulta, hasta 5 y el enlace | no (b) | no (c) | Sí, vista genérica de lista | SP-02 y SP-13 |
+| Ver uno · `GET requests/{id}` | la regla D1 | el panel | estado y enlace (e) | estado y enlace (e) | no (b) | no (c) | No para «Míos» (a). Después, S2 B10 con lectura total para el estado de uno | SP-02 |
+| Ver una captura · `GET …/captures/{fileId}` | igual que el pedido | el visor | enlace (e) | enlace (e) | no (b) | no (c) | No. Solo en pantalla por privacidad (e) | SP-02 y SP-09 |
+| Contar y agrupar · reporte `helpdesk_requests@1` | `helpdesk.readall` | «De todos», con fecha, estado y persona | tarjeta y planilla | resumen y enlace | no (b) | no (c) | Sí, vista genérica de reporte de hasta 50 filas | SP-13 |
+| Enviar un pedido · `POST requests` | toda persona de la organización; una integración, con `helpdesk.request` en su rol | «Nuevo pedido» | botón. Privado o muy largo, pantalla | botón, sin capturas (g) | no (b) | no (c) | Sí, vista genérica de alta compartida y recibo. Guarda directo sin capturas ni privados | SP-01, SP-10 y SP-14 |
+| Reportar una falla · la misma ruta | igual | el aviso de error | explica cómo; el pedido lo prepara la fila de arriba | igual | no (b) | no (c) | Sí, la misma vista genérica de alta. Sin acceso al diagnóstico interno | SP-12 |
+| Saber los topes · `GET limits` | igual | en «Nuevo pedido» | consulta | consulta | no (b) | no (c) | Sí, vista genérica de consulta | SP-13 |
+| Saber cómo se pide y quién lo lee · ayuda | quien ve la pantalla | manual | ayuda | ayuda | no (b) | su propia ayuda | Sí, vista genérica de ayuda con `org_help_v1` | SP-13 |
+| Ver lo que llegó · `GET platform requests` | `platform.helpdesk.read` | «Soporte» de Plataforma | — | no (d) | no (b) | consulta. Fuera de la web, solo cantidades (d) | No a la bandeja (d). Después, E5 y P5 para cantidades con identidad del operador | SP-08 |
+| Abrir uno y sus capturas · `GET platform requests/{id}` | `platform.helpdesk.read` | el panel | — | no (d) | no (b) | enlace (f) | No. Exige apertura registrada en la app (f) | SP-08 |
+| Consultar configuración · `GET settings` | Operador con `platform.settings.manage` | «Configuración de Soporte» | — | no (d) | no (b) | consulta para preparar un cambio | Después, B8c y P5 con identidad del operador y vista genérica | `HelpdeskSettingsTests` |
+| Cambiar los topes · `PUT settings` | Operador con `platform.settings.manage` y segundo factor reciente en cada cambio | «Configuración de Soporte» | — | no (d) | no (b) | prepara y confirma en pantalla con E4 | Después, B8c y P5 con cuenta propia, vista específica y confirmación del operador | `HelpdeskSettingsTests` |
+| Señal de Jira · `POST /webhooks/helpdesk/jira` | la firma del proveedor | — | no (h) | no (h) | no (h) | no (h) | No. Solo la señal firmada (h) | SP-07 |
+| Salida a Jira, relectura y limpieza | el propio sistema | — | no (h) | no (h) | no (h) | se ven en el panel de trabajos | No. Procesos automáticos (h) | SP-05, SP-06 y SP-15 |
 
 ### S2 a S7
 
@@ -86,7 +89,7 @@ Las letras llevan a [lo que queda afuera](#lo-que-queda-afuera-y-por-qué).
 | a | Lo de una persona, por MCP | una credencial es un sistema: no tiene «mis pedidos» ni novedades. Al abrir uno recibe el enlace y «Con esta credencial no se puede consultar en qué quedó: lo ve en Soporte quien puede ver los de todos» | `CapabilityDeclarationTests`; se prueba listar y llamar por el nombre |
 | b | Un cliente de la organización | esto es entre la organización y quien mantiene la app. Su número tampoco prueba quién es | el asistente de Clientes no recibe estas herramientas |
 | c | Lo de adentro de una organización, para un operador | ve lo que le mandaron, no lo que la organización ve | `Access.Platform` no alcanza ninguna lectura de Empresa |
-| d | Lo de Plataforma fuera de la web, salvo las cantidades | un título lo escribe una persona y puede nombrar a otra. Con E5, el operador que lo permitió pregunta cantidades por el número de la plataforma o desde su propio programa. El WhatsApp y las credenciales de una organización, nunca | `CapabilityExposure.Platform` y `PlatformWithoutPeople` |
+| d | Bandeja de Plataforma fuera de la web, salvo las cantidades | un título lo escribe una persona y puede nombrar a otra. Con E5, el operador que lo permitió pregunta cantidades por el número de la plataforma o desde su propio programa con P5. El WhatsApp y las credenciales de una organización, nunca | `CapabilityExposure.Platform` y `PlatformWithoutPeople` |
 | e | El detalle, las capturas y los videos | el texto puede nombrar a otra persona y quedaría en una conversación que no se borra con el pedido. La IA da el enlace | la proyección de `HelpdeskReadSource` y `CapabilityCoverage/helpdesk.tsv` |
 | f | Abrir el detalle desde el chat de Plataforma | entra a la organización y deja registro: se hace en la pantalla | `CapabilityCoverage/helpdesk.tsv` |
 | g | Capturas en un pedido hecho por chat | las elige la persona en la pantalla. La tarjeta ofrece abrirla | la tarjeta no tiene el campo |
@@ -153,7 +156,7 @@ Con datos ficticios. Lucía pide. Valeria suma `helpdesk.readall`. Martín es op
 | 7 | ¿Qué pidió Bruno? ¿Quién pide más? | Valeria, Inicio | «Bruno pidió 2: …», y la tarjeta con cada persona y cuántos pidió | igual, hasta 5 y el enlace | `org_helpdesk_requests_v1` por persona y `helpdesk_requests_v1` por quién | P, haya o no |
 | 8 | ¿Cuántas capturas puedo mandar? | Lucía, «Nuevo pedido» | «Hasta 5, de 5 MB cada una, en PNG o JPEG» | «Por acá, ninguna. En la app, hasta 5…» y el enlace | `org_helpdesk_limits_v1` | M |
 | 9 | ¿Qué pasó con lo que pedí antes de irme? | Lucía, que volvió a Delta | «Acá ves lo que pediste desde que volviste a entrar, y todavía no pediste nada. Lo de antes lo puede ver quien administra la organización» | igual | no existe (a) | M |
-| 10 | ¿Qué llegó hoy y de quién? | Martín, Inicio de Plataforma | «El 26/12/2026 llegaron cuatro: tres de Grupo Delta y uno de Bosque. Uno falta pasarlo a Jira» y «Ver pedidos» | con E5, igual, por el número de la plataforma | con E5, igual, desde su propio programa | P |
+| 10 | ¿Qué llegó hoy y de quién? | Martín, Inicio de Plataforma | «El 26/12/2026 llegaron cuatro: tres de Grupo Delta y uno de Bosque. Uno falta pasarlo a Jira» y «Ver pedidos» | con E5, igual, por el número de la plataforma | con E5 y P5, igual, desde su propio programa | P |
 | 11 | ¿Por qué mi pedido no tiene número? | Lucía, el pedido | «Ya lo tenemos. El número se agrega solo. No hace falta mandarlo de nuevo» | igual | `org_help_v1` | M |
 | 12 | ¿Qué me contestaron? | Lucía, el pedido | S1: «Está en curso desde el 26/12/2026, 16:20. Lo que escribe soporte todavía no se puede leer acá.» S2: la última respuesta, con su fecha, o «Todavía no te contestaron» | igual | S2: `org_helpdesk_request_v1`, con lectura total | M |
 | 13 | ¿Cuánto tarda? ¿Lo leyó alguien? | Lucía, Inicio | lo de [arriba](#primero-ayuda-después-ofrece): desde cuándo está y que no hay un plazo | igual | con lectura total, estado y fecha | M |

@@ -18,6 +18,8 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
 
     static partial void ContributeFormsQueues(List<string> queues);
 
+    static partial void ContributeHelpdeskQueues(List<string> queues);
+
     static partial void ContributeWhatsAppQueues(List<string> queues);
 
     [Fact]
@@ -27,6 +29,7 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
         var names = new List<string> { CoreQueueNames.Outbox, CoreQueueNames.Files };
         ContributeAssistantQueues(names);
         ContributeFormsQueues(names);
+        ContributeHelpdeskQueues(names);
         ContributeWhatsAppQueues(names);
 
         var catalog = factory.Services.GetRequiredService<QueuedMessageCatalog>();

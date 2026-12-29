@@ -1,7 +1,6 @@
 # Archivos de src/ y tools/ que no decían arriba para qué existen cuando nació FileSummaryTests. Una ruta por línea.
 # Solo baja (docs/rules/capas-y-flujo.md): al tocar o mover uno, escribí su resumen y borrá su línea.
 src/ArquitecturaBaseMultitenant.Api/Authentication/PlatformLiveNoticeSessionMiddleware.cs
-src/ArquitecturaBaseMultitenant.Api/Authorization/PermissionRequirement.cs
 src/ArquitecturaBaseMultitenant.Api/Authorization/PermissionResourceNotFoundAttribute.cs
 src/ArquitecturaBaseMultitenant.Api/Contracts/Conversations/ChangeConversationTopicHttpRequest.cs
 src/ArquitecturaBaseMultitenant.Api/Contracts/Conversations/ConversationTopicListHttpQuery.cs

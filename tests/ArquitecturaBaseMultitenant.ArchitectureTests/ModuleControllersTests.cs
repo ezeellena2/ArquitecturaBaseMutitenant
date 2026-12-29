@@ -34,6 +34,7 @@ public sealed partial class ModuleControllersTests
 
     static partial void AddWhatsAppControllers(Microsoft.Extensions.DependencyInjection.IServiceCollection registrations);
     static partial void AddAssistantControllers(Microsoft.Extensions.DependencyInjection.IServiceCollection registrations);
+    static partial void AddHelpdeskControllers(Microsoft.Extensions.DependencyInjection.IServiceCollection registrations);
     static partial void AddFormsControllers(Microsoft.Extensions.DependencyInjection.IServiceCollection registrations);
 
     [Fact]
@@ -45,6 +46,7 @@ public sealed partial class ModuleControllersTests
         AddWhatsAppControllers(registrations);
         AddAssistantControllers(registrations);
         AddFormsControllers(registrations);
+        AddHelpdeskControllers(registrations);
         registrations.AddIntegrations().AddIntegrationsApiModule();
         using var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(registrations);
         var contributors = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetServices<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IFeatureDefinitionContributor>(provider);

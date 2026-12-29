@@ -17,6 +17,7 @@ preguntar | WhatsApp | sí | WhatsAppReadSource, WhatsAppUnansweredTopicReadSour
 preguntar | Assistant | sí | HelpArticleReadSource, AssistantUsageReadSource
 preguntar | Forms | sí | FormApprovalReadSource, FormReadSource, FormRecordReadSource, FormFolderReadSource, FormManagementReadSource, FormMissingTopicReadSource
 preguntar | Integrations | no | Es el canal por el que otros preguntan: una credencial no debe ver a las demás
+preguntar | Helpdesk | pendiente | B8a permite consultar pedidos con sus permisos: docs/plans/soporte/plan.md
 
 # hacer: que la IA lo prepare y la persona lo confirme.
 hacer | cuenta | no | Cambiar cómo entrás, aceptar los términos o pedir la baja lo hace la propia persona, con su sesión y su código
@@ -31,6 +32,7 @@ hacer | WhatsApp | sí | WhatsAppAgentActionSource, WhatsAppAttentionActionSourc
 hacer | Assistant | no | Ejecuta lo que declaran las demás: que la IA cambie sus propios límites no corresponde
 hacer | Forms | sí | FormDefinitionActionSource, FormFolderActionSource, FormCatalogActionSource, FormRecordActionSource
 hacer | Integrations | no | Crear, renovar o dar de baja una credencial muestra o corta un secreto: lo decide una persona en la pantalla
+hacer | Helpdesk | sí | HelpdeskActionSource
 
 # reportes: contarlo, agruparlo y bajarlo en una planilla.
 reportes | cuenta | no | Es una sola persona con pocos métodos de ingreso: no hay nada para contar ni agrupar
@@ -45,6 +47,7 @@ reportes | WhatsApp | sí | WhatsAppChatDatasetSource
 reportes | Assistant | no | Su consumo ya viene sumado por mes en su pantalla de uso: otro reporte repetiría lo mismo
 reportes | Forms | sí | FormSubmissionDatasetSource, FormCatalogDatasetSource
 reportes | Integrations | no | Son pocas credenciales y se ven enteras en su pantalla: lo que cambian se busca en la auditoría
+reportes | Helpdesk | pendiente | B8a cuenta pedidos por tipo y estado sin compartir el texto: docs/plans/soporte/plan.md
 
 # ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/<área>/index.json.
 ayuda | cuenta | sí | identity.signin, identity.more, identity.notices, personal.account, business.account, platform.account, personal.dataExport, business.dataExport
@@ -59,6 +62,7 @@ ayuda | WhatsApp | sí | whatsapp.chats, whatsapp.contacts, whatsapp.broadcasts,
 ayuda | Assistant | sí | assistant.business, assistant.platform
 ayuda | Forms | sí | forms.library, forms.folders, forms.documents
 ayuda | Integrations | sí | integrations.list, integrations.new, integrations.detail
+ayuda | Helpdesk | sí | helpdesk.new
 
 # vista: evaluar por operación. La preparación de una acción no implica que ya tenga vista.
 vista | cuenta | no | El acceso, la baja y los códigos exigen la sesión personal en la aplicación.
@@ -73,6 +77,7 @@ vista | WhatsApp | pendiente | F7, revisar asistentes y equipos antes de confirm
 vista | Assistant | pendiente | F7, reutilizar la vista común en el panel sin otra tarjeta: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
 vista | Forms | pendiente | F7, visualizar cambios en carpetas y formularios antes de enviarlos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
 vista | Integrations | pendiente | F7, compartir la revisión con clientes MCP compatibles sin mostrar secretos: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md
+vista | Helpdesk | pendiente | F7 permite revisar el pedido preparado con la vista común antes de confirmar: docs/plans/soporte/plan.md
 
 # icono: preguntarle a la IA desde la pantalla que está abierta, sin explicarle cuál es.
 icono | comun | sí | NotificationScreenSource
@@ -88,6 +93,7 @@ icono | WhatsApp | sí | WhatsAppScreenSource
 icono | Assistant | sí | AssistantScreenSource
 icono | Forms | sí | FormScreenSource
 icono | Integrations | sí | IntegrationsScreenSource
+icono | Helpdesk | sí | HelpdeskScreenSource
 
 # whatsapp: que llegue o se conteste en el teléfono.
 whatsapp | comun | sí | EmailLoginCodeChannel, EmailInvitationChannel, EmailAccountNoticeChannel, DisabledConversationAgent, DisabledStructuredFormSource
@@ -103,6 +109,7 @@ whatsapp | WhatsApp | sí | WhatsAppLoginCodeChannel, WhatsAppInvitationChannel,
 whatsapp | Assistant | sí | ConversationAgentService
 whatsapp | Forms | sí | FormStructuredSource
 whatsapp | Integrations | no | Conecta programas y no personas: el vencimiento de una credencial se avisa con semanas de margen en la campana
+whatsapp | Helpdesk | pendiente | B8b permite enviar un pedido desde el número vinculado tras E2 y E3: docs/plans/soporte/plan.md
 
 # resolver: que aparezca en «Para resolver» o en la campana de quien puede hacer algo.
 resolver | cuenta | sí | PersonalLoginMethodNotificationSource
@@ -117,6 +124,7 @@ resolver | WhatsApp | sí | WhatsAppNumberPendingItems, WhatsAppBroadcastPending
 resolver | Assistant | pendiente | Ver en la campana que el gasto del mes llegó al 80 %, antes de que se corte: docs/backlog.md, Asistente
 resolver | Forms | sí | FormApprovalPendingItems, FormApprovalsNotificationSource, FormPublicationNotificationSource, FormRuleNoticeNotificationSource, FormDocumentNotificationSource
 resolver | Integrations | sí | IntegrationCredentialExpiryNotificationSource
+resolver | Helpdesk | sí | HelpdeskDeliveryNotificationSource
 
 # inicio: su tarjeta en el Inicio, o lo de la persona con cada organización.
 inicio | cuenta | no | La cuenta es de la persona y no de la organización: si le falta algo, se lo dice la campana
@@ -131,6 +139,7 @@ inicio | WhatsApp | sí | WhatsAppModuleHomeCardSource, WhatsAppConsumerInteract
 inicio | Assistant | no | Ya es el Inicio en la computadora y muestra adentro las tarjetas de las demás
 inicio | Forms | no | Lo que hay que aprobar ya sale en «Para resolver»: una tarjeta con la cantidad no diría qué hacer
 inicio | Integrations | no | Una credencial se crea una vez y casi no se mira: lo único que importa es que venza, y llega a la campana
+inicio | Helpdesk | no | La entrada al pie del menú no cambia la portada que eligen las asignaciones
 
 # en-vivo: que la pantalla se actualice sola cuando otro cambia algo.
 en-vivo | comun | sí | NotificationService
@@ -146,6 +155,7 @@ en-vivo | WhatsApp | sí | WhatsAppLiveNoticeIssuer, WhatsAppLiveNoticeGuard
 en-vivo | Assistant | sí | AssistantTurnSignalIssuer, AssistantLiveNoticeGuard
 en-vivo | Forms | sí | FormVersionCreator, FormFolderService, FormApprovalNoticeIssuer, FormDocumentNoticeIssuer, FormsLiveNoticeGuard
 en-vivo | Integrations | sí | IntegrationCredentialExpiryService, IntegrationCredentialExpiryLiveNoticeGuard
+en-vivo | Helpdesk | sí | HelpdeskLiveNoticeIssuer, HelpdeskLiveNoticeGuard
 
 # formularios: pedir datos con un formulario que arma la organización.
 formularios | comun | sí | DisabledStructuredFormSource, DisabledStructuredRecordSink, DisabledStructuredAuthoring, DisabledStructuredDocumentSink
@@ -161,6 +171,7 @@ formularios | WhatsApp | sí | WhatsAppFormSendService, WhatsAppFormDocumentServ
 formularios | Assistant | sí | AssistantProposalWriter
 formularios | Forms | sí | FormStructuredSource, FormRecordSink, FormStructuredAuthoring, FormStructuredDocumentSink
 formularios | Integrations | no | Conecta programas y no le pregunta nada a una persona: lo de formularios lo declara Formularios
+formularios | Helpdesk | no | El contrato de un pedido es fijo y su visibilidad depende del período de membresía
 
 # archivos: subir, guardar y bajar un archivo.
 archivos | cuenta | sí | DataExportFileUseContributor
@@ -175,6 +186,7 @@ archivos | WhatsApp | sí | WhatsAppChatFileUseContributor
 archivos | Assistant | sí | AssistantAudioUseContributor
 archivos | Forms | sí | FormsFileUseContributor, FormDocumentFileUseContributor, FormPdfFileUseContributor
 archivos | Integrations | no | Guarda credenciales y registros de uso, no adjuntos: el archivo es del área que lo tiene
+archivos | Helpdesk | sí | HelpdeskFileUseContributor
 
 # baja-de-cuenta: qué se borra cuando una persona cierra su cuenta.
 baja-de-cuenta | comun | sí | DurableIdempotencyDeletionParticipant, NotificationReadDeletionParticipant, OutboxDeletionParticipant
@@ -190,6 +202,7 @@ baja-de-cuenta | WhatsApp | sí | WhatsAppAccountDeletionParticipant
 baja-de-cuenta | Assistant | sí | AssistantAccountDeletionParticipant
 baja-de-cuenta | Forms | sí | FormsAccountDeletionParticipant, FormDocumentAccountDeletionParticipant
 baja-de-cuenta | Integrations | no | La credencial es de la organización: borrarla con la cuenta de quien la creó cortaría el sistema conectado
+baja-de-cuenta | Helpdesk | sí | HelpdeskAccountDeletionParticipant
 
 # fin-de-membresia: qué se borra cuando alguien deja la organización.
 fin-de-membresia | cuenta | no | Al borrar la cuenta, cada membresía termina por el camino de usuarios, que ya avisa a los módulos
@@ -204,6 +217,7 @@ fin-de-membresia | WhatsApp | no | Los chats de quien pierde el acceso los suelt
 fin-de-membresia | Assistant | sí | AssistantMembershipEndParticipant
 fin-de-membresia | Forms | sí | FormsMembershipEndParticipant, FormsMembershipRetentionParticipant
 fin-de-membresia | Integrations | no | La credencial tiene roles propios y sigue andando aunque se vaya quien la creó: se da de baja a mano
+fin-de-membresia | Helpdesk | sí | HelpdeskMembershipEndParticipant
 
 # modulo: que se pueda ofrecer, prender y apagar por organización.
 modulo | cuenta | no | Sin ingreso no entra nadie, y la baja y los términos son obligaciones: no se pueden apagar
@@ -218,6 +232,7 @@ modulo | WhatsApp | sí | WhatsAppFeatureDefinitionContributor, WhatsAppModuleLi
 modulo | Assistant | sí | AssistantFeatureDefinitionContributor, AssistantModuleLimitContributor, AssistantBudgetRecipientObserver
 modulo | Forms | sí | FormsFeatureDefinitionContributor, FormsModuleLimitContributor, FormsModuleActivationObserver
 modulo | Integrations | sí | IntegrationsFeatureDefinitionContributor, IntegrationsModuleActivationObserver
+modulo | Helpdesk | sí | HelpdeskFeatureDefinitionContributor
 
 # trabajos: lo que se hace después, sin que nadie espere mirando la pantalla.
 trabajos | comun | sí | StoredFileQueuedMessageContributor, MessagingQueuedMessageContributor, OutboxSafetyNetParticipant, StoredFileSafetyNetParticipant
@@ -233,6 +248,7 @@ trabajos | WhatsApp | sí | WhatsAppQueuedMessageContributor, WhatsAppInboundSaf
 trabajos | Assistant | sí | AssistantQueuedMessageContributor, AssistantTurnSafetyNetParticipant, AssistantBudgetSafetyNetParticipant
 trabajos | Forms | sí | FormsQueuedMessageContributor, FormPublicationSafetyNetParticipant, FormActionSafetyNetParticipant
 trabajos | Integrations | sí | IntegrationQueuedMessageContributor, IntegrationCredentialExpirySafetyNetParticipant
+trabajos | Helpdesk | sí | HelpdeskQueuedMessageContributor, HelpdeskSafetyNetParticipant
 
 # auditoria: saber quién cambió qué y cuándo.
 auditoria | cuenta | sí | PlatformFactorEventWriter, LoginMethodNotifier, AccountDeletionNotifier
@@ -247,6 +263,7 @@ auditoria | WhatsApp | sí | WhatsAppAuditTextSource, WhatsAppChannelAuditWriter
 auditoria | Assistant | sí | AssistantAgent, AssistantSettingsAuditWriter
 auditoria | Forms | sí | FormsAuditTextSource, FormDefinition, FormCatalog, FormFolder, FormTemplateAuditWriter
 auditoria | Integrations | sí | IntegrationCredential, IntegrationCredentialAuditWriter
+auditoria | Helpdesk | sí | HelpdeskSettings
 
 # no-repetir: que un doble toque o un reintento no lo cree ni lo mande dos veces.
 no-repetir | cuenta | sí | SignupController, LoginCodeController, AccountRecoveryController, AccountDeletionController, DataExportsController
@@ -261,6 +278,7 @@ no-repetir | WhatsApp | sí | WhatsAppChatFileDurableContributor, WhatsAppAgentC
 no-repetir | Assistant | sí | AssistantAudioDurableContributor
 no-repetir | Forms | sí | FormEntryIdempotencyContributor, FormDocumentRecordIdempotencyContributor
 no-repetir | Integrations | sí | IntegrationCredentialReplayContributor, IntegrationRoleReplayContributor
+no-repetir | Helpdesk | sí | BusinessHelpdeskController
 
 # paneles: cada horario y cada tipo de mensaje se puede ubicar por la función a la que pertenece.
 paneles | comun | sí | MessagingQueuedMessageContributor, StoredFileQueuedMessageContributor, StoredFileSafetyNetJob, OutboxRetentionJob, RateLimitCounterCleanupJob, NotificationReadCleanupJob, IdempotencyCleanupJob, StoredFileBacklogReader, DeliveryBacklogReader
@@ -276,3 +294,4 @@ paneles | WhatsApp | sí | WhatsAppQueuedMessageContributor, WhatsAppTemplateSyn
 paneles | Assistant | sí | AssistantQueuedMessageContributor, AssistantRetentionJob, AssistantSnapshotRetentionJob, AssistantBudgetBacklogReader
 paneles | Forms | sí | FormsQueuedMessageContributor, FormDocumentRetentionJob
 paneles | Integrations | sí | IntegrationQueuedMessageContributor, IntegrationFeedbackRetentionJob
+paneles | Helpdesk | sí | HelpdeskQueuedMessageContributor, HelpdeskDailyJob
