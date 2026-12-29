@@ -21,6 +21,8 @@ flowchart TD
 
 ## Ingreso
 
+- **Corrección del código.** En el ingreso y el registro, tocá una casilla y escribí otra cifra para reemplazarla. Borrar deja esa casilla vacía y pegar el código completo reemplaza todas. `OtpInput` conserva las posiciones en la pantalla y entrega al formulario solo las cifras. `AuthCodeStep` exige el código completo antes de verificarlo. [Cómo entrar](../manual/identidad/entrar.mdx).
+
 - **Formas de entrar:** código de un solo uso al correo, código por un canal de teléfono disponible (lo aporta el módulo WhatsApp por `ILoginCodeChannel`) o Google. `GET /api/auth/methods` dice qué canales hay; un canal apagado no se ofrece ni sirve para entrar.
 - **El código** (`POST /api/auth/login-code` y `/verify`): largo, vigencia, intentos, espera para reenviar y pedidos por destino salen de `LoginCodeOptions`; además hay un límite por IP. Cada propósito (`LoginCodePurpose`: ingreso, alta personal, alta de empresa, verificar un método) tiene sus códigos, que no se intercambian. Un código de un teléfono queda ligado a la cuenta que lo pidió (`RequestedByUserId`): si el número cambia de dueño, no prueba la otra cuenta.
 - **Las pantallas dicen si hay cuenta** ([ADR 0043](../decisions/0043-las-pantallas-dicen-si-hay-cuenta.md)): un correo o teléfono sin cuenta responde 400 `Auth.LoginCode.AccountNotFound` / `PhoneAccountNotFound` en su campo, sin emitir código ni avisar a nadie. Un operador recibe el mismo trato que cualquiera hasta probar su identidad.
@@ -282,6 +284,8 @@ La [referencia visual aprobada de ingreso, registro y recuperación](https://git
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Legal` | términos y baja |
 
 ## Lo verifica
+
+- `OtpInput.test.tsx` comprueba la corrección por teclado y en teléfono, el foco, el borrado, el pegado y el autocompletado. `AuthCodeStep.test.tsx` comprueba que un código incompleto no se envíe, que al completarlo se verifique una sola vez y que el reenvío limpie todas las casillas.
 
 - `IdentityRetentionTests` comprueba que conservar el último ingreso de cada cuenta no frena el lote de ingresos que se pueden borrar. `CleanupDrainTests` cubre el reparto del tiempo entre tareas y la continuidad si falla una de ellas. `ScheduledJobRetentionDiscoveryTests` verifica qué organizaciones reciben trabajo.
 
