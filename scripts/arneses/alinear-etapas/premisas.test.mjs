@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -323,8 +322,19 @@ test('el arranque local indica el comando y el cierre desde el índice y las dos
 
 test('el coordinador rechaza un plan viejo al empezar y al retomar, sin modificarlo', async t=>{
   const {raiz,guardar} = await repositorio(t);
-  const plan = 'docs/plans/notificaciones/etapas/n00-cimientos/plan.md';
-  const cli = fileURLToPath(new URL('../coordinador/programa.mjs',import.meta.url));
+  // El CLI y sus controles son los reales. Solo el catálogo del repositorio temporal es de prueba.
+  const plan = 'docs/plans/notificaciones/etapas/n99-premisas/plan.md';
+  const cli = 'scripts/arneses/coordinador/programa.mjs';
+  for (const archivo of [cli, 'scripts/arneses/comun/planes.mjs', 'scripts/arneses/comun/markdown.mjs',
+    'scripts/arneses/estado-docs/clases.mjs', 'scripts/arneses/alinear-etapas/preguntas.mjs',
+    'scripts/arneses/alinear-etapas/premisas.mjs']) {
+    await guardar(archivo,await leer(archivo));
+  }
+  const etapas = [
+    {id:'ASIGNAR',requiere:[],estado:'verificada',tickets:[]},
+    {id:'PRUEBA',requiere:['ASIGNAR'],estado:'pendiente',tickets:[],plan:'n99-premisas',spec:'n99-premisas'}
+  ];
+  await guardar('scripts/arneses/coordinador/etapas.mjs','export const programa = '+JSON.stringify(etapas)+';\n');
   const iniciar = () => spawnSync(process.execPath,[cli,'--plan',plan],{cwd:raiz,encoding:'utf8'});
   await guardar(plan.replace('plan.md','spec.md'),'# Contrato');
   const spec = '\nSpec: [Contrato](spec.md)\n';
@@ -347,7 +357,8 @@ test('el coordinador rechaza un plan viejo al empezar y al retomar, sin modifica
   await guardar(plan,completo+spec);
   const r = iniciar();
   assert.equal(r.status,0,r.stderr);
-  assert.match(r.stdout,/Habilitado N0/);
+  assert.match(r.stdout,/Habilitado PRUEBA/);
+  assert.equal(await readFile(join(raiz,plan),'utf8'),completo+spec);
 });
 
 test('el índice y el PR frenan el paso a en curso, sin barrer cambios editoriales', async t=>{
