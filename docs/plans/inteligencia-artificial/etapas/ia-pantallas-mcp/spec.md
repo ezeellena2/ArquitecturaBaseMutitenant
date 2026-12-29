@@ -31,7 +31,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 
 | Vista | Con qué se arma | Qué cubre hoy | Entrega |
 |---|---|---|---|
-| **Acción** | La definición de la acción y su revisión | Las 34 acciones del catálogo, una de ellas en dos versiones. 24 tienen cómo guardarse por MCP. V1 activa cinco | V1 |
+| **Acción** | La definición de la acción y su revisión | Las 34 acciones del catálogo, una de ellas en dos versiones. 24 ya andan por MCP y se activan en tandas | V1 |
 | **Elegir** | La pregunta por la empresa y las opciones de un campo | Todo lo que puede ser más de una cosa | V2 |
 | **Lista** | Una lectura por páginas | Las consultas que devuelven varios | V2 |
 | **Ficha** | Una lectura de un registro | Las consultas de uno solo, con sus acciones | V2 |
@@ -41,7 +41,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 - **WhatsApp muestra lo mismo con sus piezas:** botones, lista y formulario, porque no puede mostrar una pantalla nuestra. Va en la entrega V3, con E2 y E3 de la [base común](../ia-base-comun/plan.md).
 - **Lo que se cree después la tiene desde el primer día.** Una acción o una consulta nueva se ve sin programar nada en pantalla, y una prueba falla si usa un tipo de campo que las vistas no saben mostrar.
 - **La IA nunca confirma,** y el servidor lo comprueba. Se guarda exactamente lo último que la persona vio, con un comprobante que solo recibe la vista.
-- **V1 activa las que se pueden comprobar:** invitar a una persona, crear un rol, una carpeta o un asistente, y quitar a una persona. Las cinco usan clave. Las demás ya se dibujan y se prueban, y se activan cuando H2 de la [base común](../ia-base-comun/spec-parte-tareas.md) sume su recibo.
+- **Se activan todas las que hoy ya andan por MCP, en tandas.** Primero, las cinco con clave: invitar, crear un rol, una carpeta o un asistente, y quitar a una persona. Después, las 13 que editan, que llevan versión. Al final, las seis restantes. **La que no se activó sigue como hoy, sin vista:** nada de lo que anda se pierde.
 - **Rige lo mismo que en la web:** opciones, permisos, errores, avisos y auditoría.
 - **Si falta un dato, la vista lo pide.** «Invitá a Martín», sin correo, abre con el correo vacío y el botón explica qué falta.
 - **Un área puede sumar un detalle propio,** optativo: al invitar, qué va a poder hacer esa persona según los permisos del rol. Al quitar algo, qué se va con eso.
@@ -91,14 +91,14 @@ La persona no instala nada nuestro: conecta su programa una vez.
 | **Opciones.** Una para todas | Solo la vista | Lo que se puede elegir en un campo, de a páginas y con búsqueda. Filtra antes de paginar | No |
 | **Confirmar.** Una para todas | Solo la vista | Recibe el comprobante, vuelve a validar y guarda con el mismo escritor y el mismo recibo de hoy | Sí |
 
-- **El catálogo depende del programa.** Quien no muestra vistas recibe el de hoy, igual, con sus nombres, argumentos y recibos. Quien las muestra recibe estas tres y no ve las que guardan directo. Se sabe por lo que declara en cada pedido y, si no alcanza, por una dirección propia con los mismos controles.
+- **El catálogo depende del programa.** Quien no muestra vistas recibe el de hoy, igual, con sus nombres, argumentos y recibos. Quien las muestra recibe estas tres para las acciones activadas, sin la que guarda directo, y las demás como hoy. Se sabe por lo que declara en cada pedido y, si no alcanza, por una dirección propia con los mismos controles.
 - **El camino directo es solo para integraciones técnicas.** Una conexión personal, cuando exista en P5, nunca lo recibe. Si alguien muestra vistas y falta el archivo, recibe la revisión en texto y el enlace a la aplicación, y no se guarda nada.
 - **El comprobante** lo firma el servidor al revisar desde la vista. Ata la credencial, la organización, la empresa, la acción y los valores finales con sus identificadores y versiones, y vence a los 30 minutos. Al corregir un dato se revisa de nuevo y cambia. Si en el medio el rol ganó un permiso, el comprobante anterior no sirve y se vuelve a mostrar.
 - **Permiso:** el de cada acción, al listar, revisar, pedir opciones, confirmar y entregar la respuesta. Los de leer roles y empresas se miran aparte. Si se pierde el acceso después de guardar, lo hecho queda y la respuesta no muestra datos.
 - **Lo que lee la IA y lo que recibe la vista van separados.** A la IA, un texto corto: «Mostré cómo quedaría. Todavía no se guardó». A la vista, los campos con su tipo, etiqueta, ayuda, límites, valor y duda, el detalle del área, el nombre de la conexión, la clave y el comprobante.
 - **La vista** es un recurso por vista genérica, no por acción: `ui://portal/accion`. Un HTML único con todo adentro. No pide permisos al programa ni se conecta a ningún lado: habla solo por las tres herramientas.
 - **Errores:** los mismos códigos y textos de la web, con los de cada campo en su lugar. Una credencial vencida, un módulo apagado o un permiso retirado llevan a MV-Invitar-NoPuede. Un 429 dice cuánto esperar.
-- **Idempotencia y reapertura:** la clave usa el camino que ya existe, con el mismo nombre de herramienta en el recibo. Al volver a abrir se consulta el vínculo durable de esa credencial, sin escribir. Hecha muestra el resultado, en curso espera, rechazada deja corregir. **Si no se puede saber, dice «Sin confirmar» y no deja repetir.**
+- **Idempotencia y reapertura:** la clave usa el camino que ya existe, con el mismo nombre de herramienta en el recibo. Al volver a abrir se consulta el vínculo durable de esa credencial, sin escribir. Hecha muestra el resultado, en curso espera, rechazada deja corregir. **Si no se puede saber, dice «Sin confirmar», no deja repetir y vuelve a revisar para mostrar cómo está ahora.** Una edición nunca se aplica dos veces, porque lleva versión.
 - **Dos versiones a la vez:** el nombre del recurso no cambia con cada despliegue y la vista tolera campos de más. Un cambio incompatible sube la versión de la acción.
 
 ## Datos ✓
@@ -119,8 +119,8 @@ La persona no instala nada nuestro: conecta su programa una vez.
 | F2 | La vista de una acción, separada de la navegación y de las consultas de la tarjeta de hoy. Es la misma F7 de la base común | `shared/action-view/ActionView.tsx` | `AssistantActionCard.tsx` | Los seis tableros con las tres acciones. El panel y la vista dan lo mismo con los mismos datos |
 | F3 | El puente con el programa: idioma, tamaño y llamadas | `src/mcp-views/` con su `AGENTS.md` | — | No importa rutas, sesión ni el cliente de la API |
 | F4 | Compilar en un solo archivo y dejarlo donde lo lee el servidor | `vite.mcp-views.config.ts`, `package.json` | `vite.config.ts` | Un archivo, sin direcciones externas y con tope de peso |
-| F5 | Probar que es genérico: activar dos acciones más sin escribir nada en pantalla | — | — | VM-09 |
-| A1 | Que todo desarrollo nuevo la tenga: la pieza común `vista`, contestada por todas las áreas, y su pregunta en el paso 7 de los diez | `integrarse-con-lo-comun.md`, `CommonPieces.txt`, `plantilla.md` | La pieza `icono` | Un plan nuevo sin contestarla queda en rojo |
+| F5 | Activar las tandas 2 y 3, de a una, sin escribir nada en pantalla | La marca en cada `ActionSource` | `OrganizationUserActionSource.cs` | VM-09, y por acción: hacerla, repetirla y cortarla en el medio |
+| A1 | Que todo lo nuevo la tenga: la pieza común `vista` y su pregunta en el paso 7. `CapabilityCoverageTests` ya exige que cada ruta nueva que cambia algo tenga acción y MCP, o su motivo | `integrarse-con-lo-comun.md`, `CommonPieces.txt`, `plantilla.md` | La pieza `icono` | Un plan nuevo sin contestarla queda en rojo |
 | D1 | Documentar y publicar | [Documentación](#cómo-se-cierra-) | — | Controles de documentación y búsqueda en Mintlify |
 | I1 | Recorrerla en Claude de verdad, intentando romperla | `.local/` | — | Los casos VM |
 
@@ -247,6 +247,7 @@ Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en C
 - **Entrar con el usuario de cada persona.** Es de [P5](../ia-p5-mcp/spec.md) y hace falta antes de ofrecerlo a clientes. En la presentación se usa una credencial de una organización de ejemplo.
 - **V2, después del 8/1:** elegir, lista, ficha y reporte. Con eso, preguntar «¿qué falta aprobar?» muestra la lista y deja aprobar desde ahí.
 - **V3, con E2 y E3:** lo mismo por WhatsApp, con botones, lista y formulario.
+- **Que la IA pueda hacer más cosas.** De 289 rutas que cambian algo, 34 tienen acción. Es otra etapa: cada una que se declare después se ve sola acá.
 - **Las filas de una acción,** como las opciones de un catálogo: en V1 se ven y se confirman, y para corregirlas se abre la aplicación.
 
 ## Cómo se cierra ✓

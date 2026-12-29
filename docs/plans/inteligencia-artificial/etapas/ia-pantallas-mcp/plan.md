@@ -111,7 +111,7 @@ _Fecha de origen · 2026-12-28_
 
 ## Tareas
 
-**V1, para el 8/1: una sola vista para cualquier acción.** Se activan cinco, las que se pueden comprobar: invitar, crear un rol, una carpeta o un asistente, y quitar a una persona. Editar se suma con H2 de la base común.
+**V1: una sola vista para cualquier acción.** Se activan las 24 que hoy ya andan por MCP, en tres tandas. Para el 8/1, la primera completa y todas las que pasen sus pruebas de las otras dos. La que no llega sigue como hoy, sin vista.
 
 | Tarea | Estado | Cuándo | Depende de |
 |---|---|---|---|
@@ -127,10 +127,10 @@ _Fecha de origen · 2026-12-28_
 | F2 · La vista de una acción | Pendiente | 3 y 4/1 | F1 |
 | F3 · El puente con el programa | Pendiente | 3/1 | K1 |
 | F4 · Compilarla en un archivo | Pendiente | 4/1 | F2, F3 |
-| F5 · Dos acciones más sin escribir nada en pantalla | Pendiente | 4/1 | B4, F4 |
+| F5 · Activar las tandas 2 y 3, de a una | Pendiente | 4 y 5/1, y sigue después del 8/1 | B4, F4 |
 | D1 · Documentar y publicar | Pendiente | 5/1 | F5 |
 | I1 · Recorrerla en Claude, intentando romperla | Pendiente | 5/1 | todo |
-| A1 · Que todo desarrollo nuevo la tenga | Pendiente | después del 8/1 | D1 |
+| A1 · Que todo desarrollo nuevo la tenga: la pregunta en los diez pasos y la pieza común | Pendiente | 29/12, sin esperar el código | — |
 
 Back y front en paralelo desde K1. **El 6/1 a la noche se corta:** si I1 no pasó, queda fuera de la presentación y sigue después.
 
