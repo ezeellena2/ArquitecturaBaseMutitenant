@@ -118,6 +118,157 @@ public sealed class AssistantChannelResolutionTests
         Assert.DoesNotContain("gratis", action.Reply, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("¿Precio de la visita?", "Es gratis", false)]
+    [InlineData("¿Precio de la visita?", "Cuesta 1500 pesos", true)]
+    [InlineData("¿Precio de la visita?", "1500", true)]
+    [InlineData("¿Precio de la visita?", "No tiene costo", false)]
+    [InlineData("¿Dónde queda?", "Av. Norte 1500. La visita es gratis.", true)]
+    [InlineData("¿Dónde queda?", "Av. Norte 1500. La visita es sin costo.", true)]
+    [InlineData("¿Abren los sábados y cuánto cuesta la visita?", "Abrimos los sábados. Son 1500", true)]
+    [InlineData("¿La visita cuesta 1500 pesos?", "Sí", true)]
+    [InlineData("¿Cuánto?", "1500", true)]
+    [InlineData("¿Qué valor tiene la visita?", "Son 1500", true)]
+    [InlineData("¿Qué me podés contar de la visita?", "Son 1500", true)]
+    [InlineData("Tell me about the visit.", "It's 1500", true)]
+    [InlineData("¿Dónde queda?", "La visita sale 1500", true)]
+    [InlineData("How much is a visit?", "It's free", false)]
+    [InlineData("How much is a visit?", "It costs 1500 pesos", true)]
+    [InlineData("Where are you?", "The visit is USD 1500.", true)]
+    public void A_price_needs_more_than_a_number_or_an_unreported_gap(string question, string reply, bool address)
+    {
+        var turn = Question(question);
+        var knowledge = address ? Knowledge with { Location = new(ConversationBusinessLocationKind.Physical, "Av. Norte 1500", null, null) } : Knowledge;
+        var agent = Config with { Knowledge = knowledge };
+        var raw = ModelReply(reply);
+        var proposal = AssistantChannelProposalPolicy.Parse(raw, turn, agent, out _, "es-AR");
+        var action = Assert.Single(proposal!.Actions);
+        Assert.Equal(ConversationActionKind.AnswerFromKnowledge, action.Kind);
+        Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", action.Reply);
+        var safe = JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json);
+        Assert.Equal(action.Reply, Assert.Single(AssistantChannelProposalPolicy.Restore(safe, turn, agent)!.Actions).Reply);
+    }
+
+    [Theory]
+    [InlineData("Es gratis")]
+    [InlineData("Cuesta 1500 pesos")]
+    public void An_old_receipt_is_not_proof_of_a_price(string reply)
+    {
+        var turn = Question("¿Precio de la visita?");
+        var knowledge = Knowledge with { Location = new(ConversationBusinessLocationKind.Physical, "Av. Norte 1500", null, null) };
+        Assert.Null(AssistantChannelProposalPolicy.Restore(ModelReply(reply), turn, Config with { Knowledge = knowledge }));
+    }
+
+    [Theory]
+    [InlineData("¿Precio de la visita?", "Es gratis")]
+    [InlineData("¿Precio de la visita?", "Cuesta 1500 pesos")]
+    [InlineData("¿Precio de la visita?", "La visita cuesta $1500.")]
+    [InlineData("¿Precio de la visita?", "La visita es gratis solo para socios.")]
+    [InlineData("What does a visit cost?", "It's free")]
+    public void Only_current_authorized_knowledge_can_support_a_price_on_both_paths(string question, string reply)
+    {
+        var turn = Question(question);
+        var raw = ModelReply(reply);
+        var knowledge = Knowledge with { Faq = [new(Guid.NewGuid(), question, reply)] };
+        var agent = Config with { Knowledge = knowledge };
+        var valid = AssistantChannelProposalPolicy.Parse(raw, turn, agent);
+        Assert.Equal(reply, Assert.Single(valid!.Actions).Reply);
+        var receipt = JsonSerializer.Serialize(valid, AssistantChannelTurnBuilder.Json);
+        Assert.Equal(reply, Assert.Single(AssistantChannelProposalPolicy.Restore(receipt, turn, agent)!.Actions).Reply);
+        var revoked = turn with { AllowedActions = [] };
+        Assert.Null(AssistantChannelProposalPolicy.Parse(raw, revoked, agent));
+        Assert.Null(AssistantChannelProposalPolicy.Restore(receipt, revoked, agent));
+        var unrelated = Knowledge with { Faq = [new(Guid.NewGuid(), "¿Precio del envío?", reply)] };
+        foreach (var changed in new[] { Knowledge, unrelated, knowledge with { Faq = [new(Guid.NewGuid(), question, "Cuesta 2500 pesos")] } })
+        {
+            var current = Config with { Knowledge = changed, KnowledgeVersion = 2 };
+            Assert.Null(AssistantChannelProposalPolicy.Restore(receipt, turn, current));
+            Assert.NotEqual(reply, Assert.Single(AssistantChannelProposalPolicy.Parse(raw, turn, current)!.Actions).Reply);
+        }
+    }
+
+    [Theory]
+    [InlineData("¿Precio de la visita?", "La visita cuesta 1500 pesos.", true)]
+    [InlineData("¿Cuánto sale la visita?", "La visita cuesta 1500 pesos.", true)]
+    [InlineData("¿Precio de la visita?", "La visita es gratuita.", false)]
+    [InlineData("How much is a visit?", "A visit costs 1500 pesos.", true)]
+    [InlineData("How much is a visit?", "A visit is free.", false)]
+    public void A_confirmed_price_or_free_service_can_be_quoted_and_recovered(string question, string fact, bool product)
+    {
+        var knowledge = product ? Knowledge with { Products = fact } : Knowledge with { Policies = fact };
+        var agent = Config with { Knowledge = knowledge };
+        var turn = Question(question);
+        var proposal = AssistantChannelProposalPolicy.Parse(ModelReply(fact), turn, agent);
+        Assert.Equal(fact, Assert.Single(proposal!.Actions).Reply);
+        var receipt = JsonSerializer.Serialize(proposal, AssistantChannelTurnBuilder.Json);
+        Assert.Equal(fact, Assert.Single(AssistantChannelProposalPolicy.Restore(receipt, turn, agent)!.Actions).Reply);
+        Assert.Null(AssistantChannelProposalPolicy.Restore(receipt, turn, Config));
+    }
+
+    [Theory]
+    [InlineData("La visita no es gratis.", "La visita es gratis.")]
+    [InlineData("La visita es gratis solo para socios.", "La visita es gratis.")]
+    [InlineData("La visita cuesta 1500 pesos.", "La visita cuesta 1500 dólares.")]
+    [InlineData("La visita cuesta 1500 pesos.", "La visita cuesta 15000 pesos.")]
+    [InlineData("El envío cuesta 1500 pesos.", "La visita cuesta 1500 pesos.")]
+    [InlineData("El envío cuesta 1500 pesos.", "El envío cuesta 1500 pesos.")]
+    public void A_different_service_amount_currency_or_condition_is_not_price_evidence(string source, string reply)
+    {
+        var agent = Config with { Knowledge = Knowledge with { Products = source } };
+        var turn = Question("¿Precio de la visita?");
+        var raw = ModelReply(reply);
+        var result = AssistantChannelProposalPolicy.Parse(raw, turn, agent, out _, "en-US");
+        var safe = Assert.Single(result!.Actions);
+        Assert.Equal("I don't have confirmed information about that. You can give me more details or ask another question.", safe.Reply);
+        Assert.Null(AssistantChannelProposalPolicy.Restore(raw, turn, agent));
+        Assert.Equal(safe.Reply, Assert.Single(AssistantChannelProposalPolicy.Restore(
+            JsonSerializer.Serialize(result, AssistantChannelTurnBuilder.Json), turn, agent)!.Actions).Reply);
+    }
+
+    [Fact]
+    public void Duration_is_not_treated_as_a_price()
+    {
+        const string duration = "La visita dura 20 minutos.";
+        var agent = Config with { Knowledge = Knowledge with { Policies = duration } };
+        var result = AssistantChannelProposalPolicy.Parse(ModelReply(duration), Question("¿Cuánto dura la visita?"), agent);
+        Assert.Equal(duration, Assert.Single(result!.Actions).Reply);
+    }
+
+    [Fact]
+    public void A_price_in_a_question_or_review_topic_is_not_a_confirmed_answer()
+    {
+        const string question = "¿La visita cuesta 1500 pesos?";
+        var turn = Question(question) with { ReviewedTopics = ["La visita cuesta 1500 pesos."] };
+        var knowledge = Knowledge with { Faq = [new(Guid.NewGuid(), question, "Consultá en recepción.")] };
+        var agent = Config with { Knowledge = knowledge };
+        var raw = ModelReply("La visita cuesta 1500 pesos.");
+        var result = AssistantChannelProposalPolicy.Parse(raw, turn, agent);
+        Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", Assert.Single(result!.Actions).Reply);
+        Assert.Null(AssistantChannelProposalPolicy.Restore(raw, turn, agent));
+    }
+
+    [Fact]
+    public void An_address_remains_usable_and_a_missing_price_does_not_erase_the_other_answer()
+    {
+        var agent = Config with { Knowledge = Knowledge with { Location = new(ConversationBusinessLocationKind.Physical, "Av. Norte 1500", null, null) } };
+        var address = AssistantChannelProposalPolicy.Parse(ModelReply("Av. Norte 1500"), Question("¿Dónde queda?"), agent);
+        Assert.Equal("Av. Norte 1500", Assert.Single(address!.Actions).Reply);
+        var turn = Question("¿Abren los sábados y cuánto cuesta la visita?");
+        var result = AssistantChannelProposalPolicy.Parse("""
+            {"actions":[{"kind":"AnswerFromKnowledge","reply":"Abrimos los sábados de 09:00 a 13:00."},
+            {"kind":"AnswerFromKnowledge","reply":"Cuesta 1500 pesos"}]}
+            """, turn, agent);
+        var receipt = JsonSerializer.Serialize(result, AssistantChannelTurnBuilder.Json);
+        foreach (var proposal in new[] { result, AssistantChannelProposalPolicy.Restore(receipt, turn, agent) })
+            Assert.Collection(proposal!.Actions, hours => Assert.Equal(Knowledge.Policies, hours.Reply),
+                missing => Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", missing.Reply));
+    }
+
+    private static string ModelReply(string reply) => JsonSerializer.Serialize(new
+    {
+        actions = new[] { new { kind = "AnswerFromKnowledge", reply } },
+    });
+
     private static ConversationAgentConfig Config => new(null, ConversationCasePolicy.KeepFallback([]), new(Limits, Limits), 1, Knowledge, 1);
 
     private static ConversationProposedAction Resolve(ConversationTurn turn, string item)

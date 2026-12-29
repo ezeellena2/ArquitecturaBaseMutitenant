@@ -36,17 +36,46 @@ public sealed class AssistantConversationAgentTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Three_channel_conversations_keep_their_context_and_only_charge_the_organizations_month()
-    {
-        var probe = new ProviderProbe();
-        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
+    private static Task<AssistantTurnTestSession> ChannelSessionAsync(ProviderProbe probe) =>
+        AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IAssistantChannelProvider>();
                 services.AddSingleton(probe);
                 services.AddScoped<IAssistantChannelProvider, FakeChannelProvider>();
             }));
+
+    [Fact]
+    public async Task A_price_without_a_source_is_not_proposed_or_replayed_even_if_the_provider_reports_no_gap()
+    {
+        var probe = new ProviderProbe();
+        probe.Release.TrySetResult();
+        await using var session = await ChannelSessionAsync(probe);
+        var host = session.Host.Services;
+        var tenantId = session.TenantId!.Value;
+        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);
+        await ConfigureAgentAsync(host, tenantId);
+        var original = CreateTurn(host, Guid.CreateVersion7(), "¿Precio de la visita?");
+        var input = Assert.Single(original.Messages);
+        var turn = original with { TurnId = input.Id, BurstDueAtUtc = input.AtUtc };
+        probe.Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Es gratis"}]}""";
+        var first = await ProposeAsync(host, tenantId, turn);
+        var replay = await ProposeAsync(host, tenantId, turn);
+        Assert.Single(probe.Contexts);
+        foreach (var proposal in new[] { first, replay })
+        {
+            Assert.Equal(Error.None, proposal.Error);
+            var answer = Assert.Single(proposal.Value.Actions);
+            Assert.Equal(ConversationActionKind.AnswerFromKnowledge, answer.Kind);
+            Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", answer.Reply);
+        }
+    }
+
+    [Fact]
+    public async Task Three_channel_conversations_keep_their_context_and_only_charge_the_organizations_month()
+    {
+        var probe = new ProviderProbe();
+        await using var session = await ChannelSessionAsync(probe);
         var tenantId = session.TenantId!.Value;
         var providerModel = await ScheduledModelAsync(session.Host.Services);
         session.Host.Services.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = providerModel;
@@ -111,13 +140,7 @@ public sealed class AssistantConversationAgentTests
     public async Task A_greeting_preserves_the_request_and_a_mixed_offer_cannot_cause_a_handoff_or_a_second_call()
     {
         var probe = new ProviderProbe();
-        await using var session = await AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<IAssistantChannelProvider>();
-                services.AddSingleton(probe);
-                services.AddScoped<IAssistantChannelProvider, FakeChannelProvider>();
-            }));
+        await using var session = await ChannelSessionAsync(probe);
         var host = session.Host.Services;
         var tenantId = session.TenantId!.Value;
         host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(host);

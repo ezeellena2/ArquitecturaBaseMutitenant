@@ -28,15 +28,29 @@ internal static partial class AssistantChannelResolutionPolicy
         else if (item.Kind == ConversationActionKind.AnswerFromKnowledge)
         {
             var reply = TextNormalizer.Clean(item.Reply);
-            if (!gap && reply is not null && SupportedFigures(reply, knowledge, time))
+            if (!gap && reply is not null && AssistantChannelPricePolicy.Supports(input?.Text, reply, knowledge)
+                && SupportedFigures(reply, knowledge, time))
                 return item with { Reply = reply };
         }
         else return item;
 
         if (!canAnswer) return null;
-        var safe = AssistantTexts.GetIn("Channel.MissingInformation", CultureInfo.GetCultureInfo(culture));
-        return new(null, ConversationActionKind.AnswerFromKnowledge, null, safe, null, [], []);
+        return new(null, ConversationActionKind.AnswerFromKnowledge, null, MissingInformation(culture), null, [], []);
     }
+
+    // El recibo no incluye la cultura del pedido. La aclaración del servidor nunca afirma un precio.
+    internal static bool CanRestore(ConversationProposedAction item, ConversationTurnMessage? input,
+        ConversationAgentKnowledge? knowledge) => item.Kind switch
+        {
+            ConversationActionKind.Handoff => item.CaseId is not null || ConversationCasePolicy.RequestsPerson(input?.Text),
+            ConversationActionKind.AnswerFromKnowledge => item.Reply is { } reply &&
+                (reply == MissingInformation("es") || reply == MissingInformation("en") ||
+                    AssistantChannelPricePolicy.Supports(input?.Text, reply, knowledge)),
+            _ => true,
+        };
+
+    private static string MissingInformation(string culture) =>
+        AssistantTexts.GetIn("Channel.MissingInformation", CultureInfo.GetCultureInfo(culture));
 
     private static bool DeclinesReply(string? text) => text is not null &&
         IdentifierNormalizer.ToAsciiIdentifier(text, ' ') is "no hace falta responder" or "no respondas" or "no reply needed" or "do not reply";
@@ -68,14 +82,17 @@ internal static partial class AssistantChannelResolutionPolicy
             yield return knowledge.Location.Area;
             yield return knowledge.Location.Reference;
         }
-        foreach (var slot in knowledge.Hours.Days.Where(day => day.State == ConversationBusinessDayState.Open)
-            .SelectMany(day => day.Slots).Concat(knowledge.Hours.SpecialDates.Where(day => day.State == ConversationBusinessDayState.Open)
-                .SelectMany(day => day.Slots)))
+        foreach (var slot in OpenSlots(knowledge.Hours))
         {
             yield return slot.From;
             yield return slot.To;
         }
     }
+
+    internal static IEnumerable<ConversationKnowledgeSlot> OpenSlots(ConversationKnowledgeHours hours) =>
+        hours.Days.Where(day => day.State == ConversationBusinessDayState.Open)
+            .SelectMany(day => day.Slots).Concat(hours.SpecialDates.Where(day => day.State == ConversationBusinessDayState.Open)
+                .SelectMany(day => day.Slots));
 
     [GeneratedRegex(@"\p{Sc}?\d+(?:[.:,]\d+)*%?", RegexOptions.CultureInvariant)]
     private static partial Regex Figure();

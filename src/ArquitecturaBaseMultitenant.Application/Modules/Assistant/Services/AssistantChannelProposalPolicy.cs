@@ -98,8 +98,7 @@ internal static class AssistantChannelProposalPolicy
             if (receipt)
             {
                 // Un recibo autenticado jamás se convierte en otra acción, tampoco el descarte de una oferta mixta.
-                if (item.Kind == ConversationActionKind.Handoff && item.CaseId is null &&
-                    !ConversationCasePolicy.RequestsPerson(message?.Text)) return null;
+                if (!AssistantChannelResolutionPolicy.CanRestore(clean, message, config.Knowledge)) return null;
                 output.Add(clean);
                 continue;
             }
