@@ -6,6 +6,7 @@ _Fecha de origen · 2026-12-28_
 
 **Estado:** en curso · seis tableros aprobados y [borrador K1](#k1--datos-de-la-vista-compartida) para F1, F2 y F7. K0b parcial. Confirmar sigue deshabilitado en Claude. El 6/1 se aparta la versión de presentación.
 
+**Spec:** [Principal](spec.md) · [Casos](spec-parte-casos.md)
 
 ## 1. Qué es
 
