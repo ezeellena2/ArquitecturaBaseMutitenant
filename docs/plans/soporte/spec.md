@@ -1,6 +1,6 @@
 # Soporte de la app · Especificación
 
-**Estado:** pendiente · puesta al día el 26/12/2026, sin programar. [Plan](plan.md) · clave `soporte`.
+**Estado:** en curso · S1. [Plan](plan.md) · clave `soporte`.
 
 Alguien de una organización cuenta que algo no anda o pide una mejora, y después sabe en qué quedó. Lo recibe el equipo que mantiene la aplicación. No es la atención de los clientes de cada organización: eso es WhatsApp.
 
@@ -25,7 +25,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 Lo decidió Ezequiel. No se vuelve a preguntar.
 
 - **Antes del 26/12:** 304 (un solo Jira del proveedor, SOP), 305 (los avisos salen del número de la plataforma) y D1 a D5, sin cambios.
-- **Cuándo y por dónde.** Soporte no espera la etapa 10 ni a todo Notificaciones. Anda por pantalla, Asistente, WhatsApp y MCP. Lo simple se confirma con un botón en el chat. Todavía no se programa.
+- **Cuándo y por dónde.** Soporte no espera la etapa 10 ni a todo Notificaciones. Anda por pantalla, Asistente, WhatsApp y MCP. Lo simple se confirma con un botón en el chat. Primero va la pantalla de S1.
 - **Quién pide.** Toda persona de la organización, sin que nadie le dé un permiso ni haya que tocar un rol. No se le puede sacar a una en particular.
 - **Un sistema externo** conectado por MCP, solo si el Dueño le da el permiso. Solo abre, con su nombre, nunca privado y a la vista de la organización. Lo sigue una persona que puede ver los de todos.
 - **Desde qué WhatsApp.** También desde el de la organización, que es el mismo Asistente de la app. El número de la plataforma (D3) queda para quien no puede entrar o no tiene WhatsApp en su organización.
@@ -94,7 +94,7 @@ Jira cambia el estado ─► señal firmada ─► el mismo turno relee ─► p
 - La señal no trae el dato: solo dice qué ticket mirar. Una que no es nuestra se descarta. **Si una se pierde, se recupera:** una vez por día se compara lo que cambió en Jira en los últimos 35 días con lo que hay acá, y se relee solo lo distinto.
 - A Jira van el título, el detalle, el tipo, la organización, la pantalla y su ruta sin identificadores, la versión de la Api, el código de la falla y el enlace a la bandeja. **Quién pidió y las capturas se ven solo en la bandeja:** un archivo privado sale solo por la Api, con su permiso. Antes de enviar, la pantalla muestra todo lo que recibe soporte.
 - **La pantalla, la ruta y el código los revisa el servidor.** La ruta tiene que ser de la app, va sin consulta y con los identificadores reemplazados; el código, con su forma. Lo que no cumple se descarta.
-- **Las capturas se limpian al entrar:** se enderezan y se guardan sin los datos de la cámara ni la ubicación. Hoy el núcleo no lo hace. Como pueden mostrar a otra persona, la pantalla lo avisa antes de subirlas.
+- **Las capturas se limpian al entrar:** se enderezan y se guardan sin los datos de la cámara ni la ubicación. Se usa la limpieza optativa del núcleo. Como pueden mostrar a otra persona, la pantalla lo avisa antes de subirlas.
 - **Si quien pidió borra su cuenta antes de que salga, no va a Jira.** La bandeja dice por qué.
 
 ### Reportar una falla
@@ -142,17 +142,19 @@ Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-
 | Método y ruta | Permiso | Entra | Sale |
 |---|---|---|---|
 | `GET limits` | `helpdesk.request` | — | 200 · topes, tipos de captura y si hay dónde guardarlas |
-| `GET own-requests` | `helpdesk.request` | `search` (título o número), `type`, `status` (también `Open`), `createdFromUtc`, `createdToUtc`, `sort`, `page`, `pageSize` | 200 · página con id, número, tipo, título, estado y su fecha, alta y si es privado |
+| `GET own-requests` | `helpdesk.request` | `search` (título o número), `type`, `status` (también `Open`), `createdFromUtc`, `createdToUtc`, `after` y `limit` (10 de entrada, máximo 100) | 200 · tanda con id, número, tipo, título, estado y su fecha, alta y si es privado |
 | `GET requests` | `helpdesk.readall` | lo mismo y `requestedByUserId` | 200 · igual, con quién lo pidió |
 | `GET requests/{id}` | `helpdesk.request` o `helpdesk.readall`, y la regla D1 | — | 200 · lo anterior más detalle, origen, pantalla, capturas y `can` |
 | `POST requests` | `helpdesk.request` | multipart: `type`, `title` (120), `description` (4.000), `visibility`, `screen?`, `screenPath?`, `lastTraceId?`, `files[]`, con `Idempotency-Key` | 202 · id, título y estado |
 | `GET requests/{id}/captures/{fileId}` | igual que el pedido | `variant` | 200 · la imagen |
 
+**Organización · 29/12.** Las dos listas ordenan por fecha de alta e identificador descendentes. `items` es la tanda actual. Si `hasMore` está activo, «Ver más» envía `nextCursor` como `after`. Se muestra `totalCount` hasta 1.000 inclusive. Si `totalCapped` es verdadero se indica «más de 1.000». El cursor continúa hasta el último pedido, aunque se supere esa cantidad. Los filtros y la búsqueda se aplican en el servidor a todos los pedidos visibles antes de contar o recorrer. Al cambiar de filtro o de acceso se descarta el cursor.
+
 **De Plataforma:** `/api/platform/helpdesk`, con `[Access(Access.Platform)]` e `[InstalledModuleRoute]`.
 
 | Método y ruta | Permiso | Sale |
 |---|---|---|
-| `GET requests` | `platform.helpdesk.read` | 200 · página con organización, título, tipo, estado, número, llegada, si es privado, su salida a Jira y el enlace, más los totales de abiertos y de los que falta pasar. Acepta `search` (título o número), `sort`, organización, tipo, estado, salida y fecha |
+| `GET requests` | `platform.helpdesk.read` | 200 · tanda con organización, título, tipo, estado, número, llegada, si es privado, su salida a Jira y el enlace, más los totales de abiertos y de los que falta pasar. Acepta `search` (título o número), `sort`, organización, tipo, estado, salida, fecha, `after` y `limit`. El orden inicial es por alta descendente. «Ver más» conserva el orden elegido y la búsqueda recorre la bandeja completa. Los tres contadores indican si superan 1.000 con `requests.totalCapped`, `openCapped` y `pendingDeliveryCapped` |
 | `GET requests/{id}`, `GET requests/{id}/captures/{fileId}` | `platform.helpdesk.read` | 200 · entra a la organización con `PlatformActionGuard`, que antes deja un `SecurityEvent` con el identificador del pedido y si era privado, nunca el título. Las capturas se abren de a una y cada una deja el suyo |
 | `GET settings`, `PUT settings` | `platform.settings.manage`; el `PUT`, con segundo factor reciente, `version` y `reason` | 200 · los cinco topes y su versión |
 
@@ -166,7 +168,7 @@ Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-
 
 | Tabla | Base (H01) | Qué guarda |
 |---|---|---|
-| `tenant.HelpdeskRequests` | operativa | El pedido: autor, período y credencial como identificadores sueltos, origen, tipo, título, detalle, visibilidad, contexto, estado con su fecha, último cambio, número e id de Jira, revisión, y la salida (`DeliveryState`, `Attempts`, `NextAttemptAtUtc`, `RefreshPendingSinceUtc`) |
+| `tenant.HelpdeskRequests` | operativa | El pedido: autor, período y credencial como identificadores sueltos, origen, tipo, título, detalle, visibilidad, contexto, estado con su fecha, último cambio, número e id de Jira, revisión, y la salida (`DeliveryState`, `Attempts`, `NextAttemptAtUtc`, `FirstMissingAtUtc` para separar las dos búsquedas y `RefreshPendingSinceUtc`) |
 | `tenant.HelpdeskRequestFiles` | operativa | El vínculo con `StoredFiles` y su posición |
 | `tenant.HelpdeskParticipants` | operativa | Quién participa y en qué período. En S1, solo el autor. «Míos» sale de acá y S4 suma a quienes siguen |
 | `platform.HelpdeskTickets` | central | Lo que ve Plataforma y con qué se ubica una señal: pedido, organización, título, tipo, origen, si es privado, estado, alta, cambio de estado, cierre, revisión, salida, y número, id y último cambio en Jira. **Sin el detalle, las capturas ni quién lo pidió** |

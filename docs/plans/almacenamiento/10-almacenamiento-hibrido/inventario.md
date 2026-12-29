@@ -6,14 +6,14 @@ _Fecha de origen · 2026-12-24_
 
 Inventario del [plan de E10-H](plan.md) según la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md): en qué base va a vivir cada tabla, qué operaciones tocan las dos y cómo se recuperan si se cortan a la mitad. Hoy todo sigue en una sola base y nada de esto cambia lo que hace el sistema.
 
-El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario incluye ahora 201 tablas, entre ellas las dos de Marca.
+El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario con los pedidos y la configuración de Soporte reúne 206 tablas.
 
 ## Cómo leerlo
 
 | Ubicación | Qué quiere decir | Tablas |
 |---|---|---|
-| `central` | Una sola para toda la instalación | 99 |
-| `operativa` | Vive en la base asignada a la organización y se muda con ella | 76 |
+| `central` | Una sola para toda la instalación | 101 |
+| `operativa` | Vive en la base asignada a la organización y se muda con ella | 79 |
 | `quien confirma` | La tabla existe en las dos. Cada fila queda en la base que guarda el cambio que la origina | 14 |
 | `referencia` | Manda la central y cada operativa tiene su copia de solo lectura | 12 |
 
@@ -98,6 +98,15 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 |---|---|---|---|
 | `tenant.IntegrationCredentials`, `tenant.IntegrationCredentialRoles`, `identity.IntegrationCredentialSecrets` | central | Una credencial técnica es un acceso: revocarla cambia el acceso y su clave juntos, y la clave se busca antes de saber la organización | `técnico` · huella de la clave y quién la creó |
 | `tenant.IntegrationFeedback` | central | Comentario de una credencial: se guarda con ella bloqueada y se borra con ella | `empresa` · texto libre del cliente técnico |
+
+### Soporte
+
+| Tabla | Ubicación | Motivo | Datos personales |
+|---|---|---|---|
+| `platform.HelpdeskTickets` | central | Bandeja por revisión, sin detalle, capturas ni autor | `autoría` · título del pedido |
+| `platform.HelpdeskSettings` | central | Límites de la instalación compartidos por las organizaciones | — |
+| `tenant.HelpdeskRequests` | operativa | El pedido y su estado se mudan con la organización. La central no guarda el detalle | `autoría` · título, descripción y contexto que comunicó la persona |
+| `tenant.HelpdeskParticipants`, `tenant.HelpdeskRequestFiles` | operativa | Vinculan al pedido el período de la membresía y las capturas de la misma organización | `técnico` · referencias a las personas y a sus archivos |
 
 ### Formularios
 
@@ -185,7 +194,7 @@ O la escritura terminó antes y la corrección la encuentra, o ya ve el cambio y
 | **fin-de-membresia** | Quitar a una persona, o revocar o purgar su última invitación. `OrganizationUserService`: `RemoveAsync`, `RevokeInvitationAsync`, `RevokeCompanyInvitationAsync`. `InvitationRetentionService.PurgeExpiredAsync` | La central. En la misma transacción se quita el acceso, se borran los valores que la organización cargó de la persona (`FormPersonDataValues`) y sus conversaciones del Asistente en la organización, y se sueltan sus chats de WhatsApp. El Asistente conserva el consumo y el cupo | La central confirma la salida y deja la obligación con organización, miembro, cuenta, período que terminó y quién lo hizo. La operativa limpia los datos, frena el turno, libera los archivos y suelta los chats | Al reintentar hay que distinguir el período que terminó del nuevo ingreso. Hoy las conversaciones se borran por cuenta y organización en la misma transacción. **Falta** distinguir las conversaciones por período antes de separar las bases para que una limpieza demorada no borre las nuevas. La auditoría necesita saber quién quitó al miembro. La purga de invitaciones consulta si quedan datos cargados con el bloqueo de la persona tomado y debe seguir haciéndolo con el bloqueo local antes de confirmar la salida | medio |
 | **cambio-de-acceso** | Cambiar roles o empresas, suspender a un miembro o editar un rol. `OrganizationUserService`: `UpdateAsync`, `ChangeStatusAsync`. `RoleService.UpdateAsync` | La central. El permiso nuevo y soltar los chats que esa persona ya no puede atender salen en un solo guardado | La central confirma y deja la obligación por persona. La operativa aplica la regla común y suelta lo que ya no corresponde | Aplica el permiso vigente, no el que viajó. La suspensión desde Plataforma hoy suelta los chats después de guardar y, si falla, nada lo reintenta: pasa a usar esta obligación | medio |
 | **atender-chat** | Tomar, contestar, transferir o asignar un chat. `WhatsAppConversationService`, `WhatsAppAttentionService`, `WhatsAppChatUploadService`, `WhatsAppFormSendService`, `WhatsAppSuggestionService`, `WhatsAppTeamService.SaveAsync` | La central manda sobre el permiso y la operativa sobre quién tiene el chat. El bloqueo por persona (`LockAssigneesAsync`) ordena hoy las dos cosas | Regla común: el bloqueo queda en la operativa y el permiso se lee en la central después de tomarlo | Si el permiso cambió en el medio, lo corrige `cambio-de-acceso`. Un envío ya encolado sale igual, como hoy | medio |
-| **guarda-de-cuenta** | Guardar algo atribuido a una cuenta que puede estar dándose de baja: turnos y adjuntos del Asistente, respuestas, PDF y envíos con ubicación, ubicaciones y contactos de WhatsApp. `UserStatusReader.LockDeletionStatesAsync` | La central. El bloqueo compartido de la cuenta hace esperar a la baja, y por eso su limpieza encuentra todo lo que se llegó a escribir | Regla común dentro de ese método: bloqueo local compartido por cada cuenta dueña o citada. La limpieza de la baja lo toma en exclusiva | Es un solo guardado: si se corta, no quedó nada | medio |
+| **guarda-de-cuenta** | Guardar algo atribuido a una cuenta que puede estar dándose de baja: turnos y adjuntos del Asistente, pedidos web de Soporte, respuestas, PDF y envíos con ubicación, ubicaciones y contactos de WhatsApp. `UserStatusReader.LockDeletionStatesAsync` | La central. El bloqueo compartido de la cuenta hace esperar a la baja, y por eso su limpieza encuentra todo lo que se llegó a escribir | Regla común dentro de ese método: bloqueo local compartido por cada cuenta dueña o citada. La limpieza de la baja lo toma en exclusiva | Es un solo guardado: si se corta, no quedó nada | medio |
 | **aprobar** | Decidir una aprobación. `FormApprovalService.DecideAsync` | La operativa guarda la decisión y la central dice quién puede decidir. El bloqueo de la cuenta y del miembro hace esperar a quien le saca el rol | Cuenta, membresía y rol se leen en la central después de bloquear la respuesta, sin sostener bloqueos en las dos bases | La versión de la tarea impide decidir dos veces. Una decisión simultánea con la quita del rol vale como tomada un instante antes. Hay que cambiar la prueba `A_decision_waits_for_a_membership_change_in_flight…`, que hoy exige esperar | chico |
 | **pedir-baja** | Pedir la baja de una cuenta. `AccountDeletionScheduler`, desde Mi cuenta o desde Plataforma | La central. El mismo guardado fija la fecha, cierra las sesiones, frena los turnos del Asistente y cancela los envíos pendientes de esa cuenta en todas las organizaciones | La central confirma lo suyo y deja una obligación por base para frenar los turnos y cancelar los envíos | Repetirla no cambia nada. Un envío que ya estaba saliendo sale igual, como si se hubiera pedido un instante después | chico |
 | **baja-de-cuenta** | Ejecutar la baja de una cuenta. `AccountDeletionProcessingService`: `ProcessTenantAsync`, `CompleteAsync` | La central: el plazo, la reserva y el cierre. Por cada organización se van juntos la membresía y lo que guardan Formularios, WhatsApp y el Asistente | Un paso por organización, con los ids de miembro en el pedido. La operativa limpia y deja su recibo. La central cierra la cuenta solo con todos los recibos. El cupo de la clave de Plataforma y los envíos pendientes pasan del cierre global al paso de cada organización | Vence la reserva de 15 minutos, que cada paso renueva, y se repite sin efecto. Una base caída o en traslado deja la baja pendiente, nunca completa. La baja entra solo a las organizaciones con algo de la persona. Lo que dejó sin ser miembro se pregunta con las funciones de `descubrimiento` en cada base, así que una caída frena las bajas hasta que responda. **Falta** el recibo por organización | medio |
@@ -230,7 +239,7 @@ Lo que cruza sin ser una operación, de menor a mayor esfuerzo. Las operaciones 
 | **evidencia-de-catalogos** | El historial que permite borrar un catálogo queda atado a la base donde nació (`tenant.catalog_capture_revision`) | Trasladar las claves sin su firma: quedan con «historial incompleto». Si no, una organización que va y vuelve recupera una acreditación que ya no vale | medio | H08 |
 | **estado-de-difusion** | `WhatsAppBroadcastReader` cuenta y filtra los destinatarios con `identity.WhatsAppMessages` | Anotar también «Enviado» y su hora en el destinatario, y completar lo viejo antes de separar | grande | H05 |
 | **reportes** | `CapabilityReadOnlyScope` corre las herramientas y los reportes en una sola transacción de lectura, sea cual sea el dato | Cada fuente declara de qué lado lee. Un reporte que combine los dos hace dos consultas y une por id | grande | H05, H09 |
-| **aparente** | Cruces que marca la lectura estática y no existen: la misma clase atiende a Plataforma y a la organización y escribe un solo lado, o lo que se une nace en la central, como el envío de una invitación | Nada. Una línea nueva con este motivo pide mirar el código antes | — | — |
+| **aparente** | Cruces que marca la lectura estática y no existen: la misma clase atiende a Plataforma y a la organización y escribe un solo lado, o lo que se une nace en la central, como el envío de una invitación. El pedido de copia personal y su archivo de Plataforma se quedan juntos en la central. Si se separan las bases, cada organización aporta su parte por el acceso autorizado antes de preparar la copia y el panel consulta el estado central sin copiar el contenido | Nada. Una línea nueva con este motivo pide mirar el código antes | — | — |
 
 ## Datos personales
 

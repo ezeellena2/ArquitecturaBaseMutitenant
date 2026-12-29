@@ -5,6 +5,7 @@ using System.Resources;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Api.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
@@ -255,6 +256,7 @@ public sealed partial class AssistantActionDeclarationTests
         Assert.NotNull(NotDeclarableReason(probes["api/probes/anonymous"], notDeclarable));
         Assert.NotNull(NotDeclarableReason(probes["api/probes/key"], notDeclarable));
         Assert.Null(NotDeclarableReason(probes["api/probes"], notDeclarable));
+        Assert.Null(RequirementOf(probes["api/probes/alternative"]));
         foreach (var listed in new[] { "api/legal/accept", "api/me/deletion", "api/me/login-methods", "api/me/data-export" })
         {
             var writes = ApiRoutes.Value.Where(route => route.Verb != "GET" && Under(route.Template, listed)).ToArray();
@@ -452,6 +454,8 @@ public sealed partial class AssistantActionDeclarationTests
     {
         var access = (route.Method.GetCustomAttribute<AccessAttribute>(inherit: true)
             ?? route.Controller.GetCustomAttribute<AccessAttribute>(inherit: true))?.Allowed ?? [];
+        // El contrato de escritura aún no expresa alternativas de organización. Nunca tratarlas como Self.
+        if (Declared<HasAnyPermissionAttribute>(route).Length > 0) return null;
         return (access, Declared<HasPermissionAttribute>(route), Declared<HasCompanyPermissionAttribute>(route), Declared<HasPlatformPermissionAttribute>(route)) switch
         {
             ([Access.Consumer], [], [], []) => AssistantActionRequirement.Consumer(),
@@ -764,6 +768,10 @@ public sealed partial class AssistantActionDeclarationTests
     {
         [HttpPost]
         public static OkObjectResult Create([FromBody] ProbeRequest request) => new(request);
+
+        [HttpPost("alternative")]
+        [HasAnyPermission(Permissions.Users.Read, Permissions.Roles.Read)]
+        public static OkResult Alternative() => new();
 
         [HttpPost("anonymous")]
         [AllowAnonymous]

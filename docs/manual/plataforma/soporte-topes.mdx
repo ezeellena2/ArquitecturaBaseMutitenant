@@ -1,0 +1,64 @@
+---
+title: "Configurar los topes de Soporte"
+sidebarTitle: "Configuración de Soporte"
+description: "Definí cuántos pedidos y capturas se admiten y cuánto tiempo se conservan en todas las organizaciones."
+orden: 16
+icon: "sliders"
+keywords: ["soporte", "topes", "pedidos por hora", "capturas", "conservación"]
+---
+
+## Dónde está
+
+En Plataforma, abrí **Administración** y elegí **Configuración de Soporte**. En el celular, buscá esa opción en **Más**.
+
+## Antes de empezar
+
+Necesitás **Administrar configuración de plataforma** y que Soporte esté disponible para configurar. El permiso para leer la bandeja es independiente. **Los cambios valen para todas las organizaciones**.
+
+## Paso a paso
+
+1. Elegí los valores que querés cambiar. Usá números enteros dentro de los márgenes de cada campo.
+2. Tocá **Revisar cambios**. En **¿Guardar estos topes?**, compará los valores anteriores con los nuevos. Si acortaste un plazo, leé la advertencia antes de continuar.
+3. Escribí el **Motivo** del cambio, de hasta 500 caracteres. Tocá **Guardar cambios** y, si aparece **Confirmá que sos vos**, completá la verificación.
+4. Comprobá que aparezca el aviso «Se guardaron los topes de Soporte.»
+
+Si todavía no guardaste y preferís volver a los valores originales, usá **Descartar cambios**.
+
+<Frame caption="Cada campo muestra su unidad y los valores que admite.">
+  <img src="/manual/plataforma/img/soporte-topes.jpg" alt="Configuración de Soporte con los cinco campos de pedidos, capturas y conservación." />
+</Frame>
+
+## Qué cambia
+
+| Campo | Valores permitidos | Alcance |
+|---|---|---|
+| **Pedidos por hora** | De 1 a 100 | Cada persona o integración tiene su propio tope. Los distintos canales comparten ese tope. |
+| **Capturas por pedido** | De 0 a 10 | Con 0 se puede enviar el texto, pero no adjuntar imágenes nuevas. |
+| **Tamaño de cada una** | De 1 a 10 MB | El límite corresponde a cada captura PNG o JPEG por separado. |
+| **Después de cerrado** | De 30 a 365 días | Plazo de conservación de un pedido cerrado y sus capturas. |
+| **Sin cambios** | De 180 a 730 días | También alcanza a los pedidos que siguen abiertos. Tiene que ser igual o mayor que **Después de cerrado**. |
+
+## Comportamientos no obvios
+
+**Revisar cambios** se habilita cuando modificás algún valor. Si volvés a los valores guardados, se deshabilita otra vez.
+
+Antes de acortar un plazo, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer.
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| Tiene que ser igual o mayor que «Después de cerrado». | Revisá ambos plazos. Por ejemplo, con 365 días después del cierre, elegí 365 o más en **Sin cambios**. |
+| «Otra persona cambió la configuración de Soporte mientras la editabas. Tus cambios siguen acá.» | Revisá tu borrador antes de elegir **Volver a leer**. Esa acción carga los valores vigentes. Volvé a aplicar solo los cambios necesarios. |
+
+## Para probar
+
+- Sin modificar valores, comprobá que **Revisar cambios** esté deshabilitado. Cambiá un tope, tocá **Descartar cambios** y verificá que vuelva al valor guardado.
+- En un entorno de prueba, guardá **Capturas por pedido** en 0, con motivo. Desde una organización, abrí **Nuevo pedido**. Debe permitir enviar texto y explicar que los archivos no están disponibles.
+- Probá 0 pedidos por hora y 11 capturas. Confirmá que se indiquen los límites y no se pueda guardar. Con **Después de cerrado** en 365 y **Sin cambios** en 180, comprobá que se marque el segundo plazo.
+- Acortá un plazo y elegí **Revisar cambios**. Leé la advertencia de borrado. Sin motivo, **Guardar cambios** debe seguir deshabilitado. Cancelá y verificá que los valores guardados se mantengan.
+- Abrí la configuración en dos sesiones con permiso. Guardá en una y tratá de guardar en la otra. La segunda debe conservar el borrador y avisar del cambio. **Volver a leer** debe mostrar los valores de la primera sesión.
+
+## Seguí con
+
+Consultá [Entrar a Plataforma](/manual/plataforma/entrar) para revisar la verificación de identidad y [Soporte](/manual/plataforma/soporte) para aprender a buscar pedidos.

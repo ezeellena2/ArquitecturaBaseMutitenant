@@ -13,6 +13,8 @@ test('el menú muestra el tema y el artículo conserva el identificador de la de
 });
 
 test('del área técnica se llega a la tarea y al recorrido de QA', () => {
+  const ayuda = convert('# Soporte y seguimiento de pedidos\n', 'features/soporte.md');
+  assert.ok(ayuda.includes('(/manual/organizacion/soporte)'));
   const trabajos = convert('# Trabajos de Plataforma\n', 'features/plataforma-trabajos.md');
   assert.ok(trabajos.includes('(/manual/plataforma/trabajos)'));
   const page = convert('# Identidad e ingreso\n', 'features/identidad.md');

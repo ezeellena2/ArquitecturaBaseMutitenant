@@ -17,3 +17,7 @@ En B5, registrar para cada instalación el canal atendido, el responsable, el re
 ## Comprobar la atención
 
 Con dos cuentas de prueba y un operador sin autorización, comprobá que solo el titular verificado recibe sus datos. Probá un teléfono reasignado, una baja durante la preparación y una fuente temporalmente caída. Verificá la trazabilidad sin exponer contenido. Al habilitar [Soporte](../plans/soporte/plan.md) o migrar una instalación, conciliá pedidos abiertos por referencia y conservá responsable y plazo sin duplicarlos.
+
+## Si el pedido de datos llega por Soporte
+
+Registrá el número del pedido, quién lo atiende y el plazo del caso. Derivá a la persona al circuito de verificación de identidad de esta guía. Evitá pedir documentos, claves o códigos en el pedido. No adjuntes la exportación ni copies datos en Jira. Si pide borrar información, incluí en el seguimiento tanto las capturas de la aplicación como el texto enviado al proyecto de soporte. Comprobá la resolución en cada sistema antes de confirmar el cierre.

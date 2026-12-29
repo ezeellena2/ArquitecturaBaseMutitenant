@@ -28,7 +28,7 @@ internal sealed class PermissionAuthorizationHandler(ICurrentUser currentUser, I
             PermissionKind.Organization => currentUser.Access == Access.Business
                 && tenantContext.TenantKind == TenantKind.Business
                 && tenantContext.TenantId is not null
-                && await permissions.HasPermissionAsync(userId, requirement.Permission, cancellationToken),
+                && await HasOrganizationPermissionAsync(userId, requirement, cancellationToken),
             PermissionKind.Company => currentUser.Access == Access.Business
                 && tenantContext.TenantKind == TenantKind.Business
                 && tenantContext.TenantId is not null
@@ -52,6 +52,17 @@ internal sealed class PermissionAuthorizationHandler(ICurrentUser currentUser, I
             && context.Resource is HttpContext request && TryCompanyId(request, out var company)
             && await companies.GetAsync(company, cancellationToken) is { IsFailure: true, Error.Code: CompanyErrors.NotFoundCode })
             context.Fail(new CompanyNotFoundReason(this));
+    }
+
+    private async Task<bool> HasOrganizationPermissionAsync(Guid userId, PermissionRequirement requirement,
+        CancellationToken cancellationToken)
+    {
+        if (requirement.OrganizationPermission is not { } alternative)
+            return await permissions.HasPermissionAsync(userId, requirement.Permission, cancellationToken);
+
+        var granted = await permissions.GetOrganizationPermissionsAsync(userId, cancellationToken);
+        return granted.Contains(requirement.Permission, StringComparer.Ordinal)
+            || granted.Contains(alternative, StringComparer.Ordinal);
     }
 
     private bool DeniesWithinDeclaredAccess(PermissionKind kind) => kind switch

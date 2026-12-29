@@ -1,0 +1,50 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
+
+/// <summary>Registra los servicios de Soporte y solo habilita las rutas y el catálogo si hay conexión configurada con Jira.</summary>
+public static partial class HelpdeskModule
+{
+    public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, IConfiguration configuration, bool exportContract = false)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        services.AddSingleton<IErrorTextSource, HelpdeskErrorTextSource>();
+        services.AddSingleton<IAuditTextSource, HelpdeskAuditTextSource>();
+        services.AddScoped<IHelpdeskSettingsService, HelpdeskSettingsService>();
+        services.AddRequestServices();
+        var configured = !string.IsNullOrWhiteSpace(configuration["Helpdesk:Jira:BaseUrl"]);
+        // El contrato publicado incluye la capacidad instalable. El servidor sin Jira no la registra.
+        if (configured || exportContract)
+        {
+            services.AddScoped<IAssistantActionSource, HelpdeskActionSource>();
+            services.AddSingleton<IAssistantScreenSource, HelpdeskScreenSource>();
+        }
+        if (!configured)
+            return services.AddSingleton(new HelpdeskAvailability(false, false));
+
+        services.AddSingleton<IValidateOptions<HelpdeskOptions>, HelpdeskOptionsValidator>();
+        services.AddOptions<HelpdeskOptions>().Bind(configuration.GetSection(HelpdeskOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton(provider =>
+        {
+            var jira = provider.GetRequiredService<IOptions<HelpdeskOptions>>().Value.Jira;
+            return new HelpdeskAvailability(true, !string.IsNullOrWhiteSpace(jira.WebhookSecret));
+        });
+        services.AddScoped<IModuleCapabilityContributor, HelpdeskCapabilityContributor>();
+        services.AddScoped<IDurableIdempotencyContributor, HelpdeskIntegrationIdempotencyContributor>();
+        return services.AddSingleton<IFeatureDefinitionContributor, HelpdeskFeatureDefinitionContributor>();
+    }
+}
+
+/// <summary>Informa a la API qué rutas están disponibles sin entregarle credenciales.</summary>
+public sealed record HelpdeskAvailability(bool IsEnabled, bool IsWebhookEnabled);

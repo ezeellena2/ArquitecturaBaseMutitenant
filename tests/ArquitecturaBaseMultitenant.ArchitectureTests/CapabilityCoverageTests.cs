@@ -48,7 +48,39 @@ public sealed class CapabilityCoverageTests
     [InlineData("GET api/platform/example\tmcp")]
     [InlineData("POST api/organization/example\tmcp\tKAN-334: pendiente")]
     public void An_invalid_exception_cannot_cover_a_route(string line) =>
-        Assert.Throws<InvalidDataException>(() => ParseException(line));
+        Assert.Throws<InvalidDataException>(() => ParseException(line, []));
+
+    [Fact]
+    public void Temporary_exclusions_require_a_real_placeholder_and_expire_when_connected()
+    {
+        const string route = "POST api/organization/example/{id}";
+        const string line = route + "\ttodos\tK1 (501): No ofrece el alta hasta que guarde el pedido.";
+        var placeholder = ParseException(line, [route]);
+        Assert.Single(Violations([route], [], [], []));
+        Assert.Empty(Violations([route], [], [placeholder], []));
+        Assert.Empty(CountedMcpExemptions([placeholder]));
+        Assert.Throws<InvalidDataException>(() => ParseException(line, []));
+        Assert.Throws<InvalidDataException>(() => ParseException(line, ["GET api/organization/example/{id}"]));
+    }
+
+    [Theory]
+    [InlineData("GET api/platform/example\ttodos\tK1 (501):")]
+    [InlineData("GET api/platform/example\ttodos\tK1 (501): Pendiente")]
+    [InlineData("GET api/platform/example\tmcp\tK1 (501): Requiere una persona.")]
+    [InlineData("GET api/platform/example\twhatsapp\tK1 (501): Requiere una persona.")]
+    public void A_placeholder_requires_an_all_channel_explanation(string line) =>
+        Assert.Throws<InvalidDataException>(() => ParseException(line, ["GET api/platform/example"]));
+
+    [Fact]
+    public void A_temporary_row_does_not_discount_other_MCP_exemptions_for_the_same_write()
+    {
+        const string route = "POST api/organization/example";
+        var temporary = ParseException(route + "\ttodos\tK1 (501): Requiere el alta habilitada.", [route]);
+        var mcp = ParseException(route + "\tmcp\tLa firma requiere a la persona en pantalla.", [route]);
+        var permanent = ParseException(route + "\ttodos\tLa firma requiere a la persona en pantalla.", [route]);
+        Assert.Equal(route, Assert.Single(CountedMcpExemptions([temporary, mcp])));
+        Assert.Equal(route, Assert.Single(CountedMcpExemptions([permanent])));
+    }
 
     [Fact]
     public void Exclusions_apply_to_existing_routes_and_cannot_hide_declarations()
@@ -70,9 +102,10 @@ public sealed class CapabilityCoverageTests
         var entries = Exceptions();
         Assert.True(entries.Count(row => row.Channel == "pendiente-mcp") <= 59,
             "Los adaptadores MCP pendientes solo pueden disminuir.");
-        var exemptions = entries.Where(row => row.Channel != "whatsapp" && !row.Route.Contains(" api/platform/", StringComparison.OrdinalIgnoreCase)
+        var mcpRows = entries.Where(row => row.Channel != "whatsapp" && !row.Route.Contains(" api/platform/", StringComparison.OrdinalIgnoreCase)
                 && (row.Channel != "todos" || business.Contains(row.Route)))
-            .Select(row => row.Route).ToHashSet(Routes);
+            .ToArray();
+        var exemptions = mcpRows.Select(row => row.Route).ToHashSet(Routes);
 
         Assert.NotEmpty(covered);
         var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes())
@@ -83,7 +116,7 @@ public sealed class CapabilityCoverageTests
             .Append("DELETE api/organization/forms/catalogs/{id}/deletion")
             .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions));
-        Assert.True(exemptions.Except(httpOnlyRoutes, Routes).Count() <= 105,
+        Assert.True(CountedMcpExemptions(mcpRows).Except(httpOnlyRoutes, Routes).Count() <= 105,
             "The historical MCP exception list may only shrink.");
         Assert.All(covered, route =>
         {
@@ -97,6 +130,10 @@ public sealed class CapabilityCoverageTests
             .Order(Routes).ToArray();
         Assert.True(gaps.Length == 0, string.Join(Environment.NewLine, gaps));
     }
+
+    // Se descuenta la fila temporal antes de agrupar por ruta. Una excepción MCP propia sigue contando.
+    private static IEnumerable<string> CountedMcpExemptions(IEnumerable<ExceptionRow> rows) =>
+        rows.Where(row => !row.Temporary).Select(row => row.Route).Distinct(Routes);
 
     internal static HashSet<string> McpWriters()
     {
@@ -202,22 +239,32 @@ public sealed class CapabilityCoverageTests
         File.ReadLines(path).Where(line => !string.IsNullOrWhiteSpace(line) && !line.StartsWith('#'));
 
     // jobs.tsv cruza las lecturas de trabajos con sus canales en CapabilityDeclarationTests.Jobs.
-    private static ExceptionRow[] Exceptions() => Directory.EnumerateFiles(DirectoryPath, "*.tsv")
-        .Where(path => Path.GetFileName(path) is not ("jobs.tsv" or "pendientes.tsv"))
-        .SelectMany(Rows).Select(ParseException).ToArray();
-
-    private static ExceptionRow ParseException(string line)
+    private static ExceptionRow[] Exceptions()
     {
-        var fields = line.Split('\t', StringSplitOptions.TrimEntries);
-        if (fields.Length != 3 || fields[0].Length == 0 || fields[1] is not ("mcp" or "whatsapp" or "todos" or "pendiente-mcp")
-            || fields[2].ToLowerInvariant() is "" or "-" or "pendiente" or "falta programarlo" or "todo")
-            throw new InvalidDataException($"Se requieren ruta, canal y motivo en {line}");
-        var historical = fields[2].StartsWith("KAN-334:", StringComparison.Ordinal)
-            || fields[2].StartsWith("ADR 0074:", StringComparison.Ordinal);
-        if (historical != (fields[1] == "pendiente-mcp"))
-            throw new InvalidDataException($"No se puede confundir una deuda con una exclusión en {line}");
-        return new(fields[0], fields[1]);
+        var placeholders = ClosedStageNo501ContractTests.TemporaryPlaceholdersWithoutLeadingSlash().ToHashSet(Routes);
+        return Directory.EnumerateFiles(DirectoryPath, "*.tsv")
+            .Where(path => Path.GetFileName(path) is not ("jobs.tsv" or "pendientes.tsv"))
+            .SelectMany(Rows).Select(line => ParseException(line, placeholders)).ToArray();
     }
 
-    private sealed record ExceptionRow(string Route, string Channel);
+    private static ExceptionRow ParseException(string line, IEnumerable<string> placeholders)
+    {
+        const string marker = "K1 (501):";
+        var fields = line.Split('\t', StringSplitOptions.TrimEntries);
+        if (fields.Length != 3 || fields[0].Length == 0 || fields[1] is not ("mcp" or "whatsapp" or "todos" or "pendiente-mcp"))
+            throw new InvalidDataException($"Se requieren ruta, canal y motivo en {line}");
+        var temporary = fields[2].StartsWith(marker, StringComparison.Ordinal);
+        if (temporary && (fields[1] != "todos" || !placeholders.Contains(fields[0], Routes)))
+            throw new InvalidDataException($"La exclusión temporal exige una ruta K1 con 501 vigente y canal todos: {line}");
+        var reason = temporary ? fields[2][marker.Length..].Trim() : fields[2];
+        if (reason.ToLowerInvariant() is "" or "-" or "pendiente" or "falta programarlo" or "todo")
+            throw new InvalidDataException($"Se requieren ruta, canal y motivo en {line}");
+        var historical = reason.StartsWith("KAN-334:", StringComparison.Ordinal)
+            || reason.StartsWith("ADR 0074:", StringComparison.Ordinal);
+        if (historical != (fields[1] == "pendiente-mcp"))
+            throw new InvalidDataException($"No se puede confundir una deuda con una exclusión en {line}");
+        return new(fields[0], fields[1], temporary);
+    }
+
+    private sealed record ExceptionRow(string Route, string Channel, bool Temporary = false);
 }

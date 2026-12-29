@@ -540,6 +540,7 @@ public sealed class FileIntakeTests : IDisposable
             var accepted = await intake.IntakeAsync(ResizedWebpUse, incoming, new DeclaredFile("logo.webp", FileMediaTypes.Webp), webp.Length, Ct);
             var file = Assert.IsType<VerifiedFile>(accepted.File);
             Assert.Equal(FileMediaTypes.Png, file.MediaType);
+            Assert.Equal("logo.png", file.FileName);
             Assert.Equal(200, file.Width);
             Assert.Equal(160, file.Height);
 

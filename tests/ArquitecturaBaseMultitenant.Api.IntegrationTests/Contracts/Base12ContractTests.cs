@@ -28,7 +28,8 @@ public sealed class Base12ContractTests(ApiFactory factory)
         var actions = typeof(NotificationsController).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
         Assert.Equal(2, actions.Length);
         Assert.All(actions.Append<MemberInfo>(typeof(NotificationsController)), member => Assert.DoesNotContain(member.GetCustomAttributes(),
-            attribute => attribute is HasPermissionAttribute or HasCompanyPermissionAttribute or HasPlatformPermissionAttribute));
+            attribute => attribute is HasPermissionAttribute or HasAnyPermissionAttribute
+                or HasCompanyPermissionAttribute or HasPlatformPermissionAttribute));
     }
 
     [Fact]

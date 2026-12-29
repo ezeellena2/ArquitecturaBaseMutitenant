@@ -149,6 +149,7 @@ internal sealed class LiveNoticeStreamResult(ILiveNoticeService notices) : IActi
         LiveNoticeKind.Assistant => "assistant",
         LiveNoticeKind.Forms => "forms",
         LiveNoticeKind.FormDocumentChanged => "form-documents",
+        LiveNoticeKind.Helpdesk => "helpdesk",
         _ => "notifications",
     };
 

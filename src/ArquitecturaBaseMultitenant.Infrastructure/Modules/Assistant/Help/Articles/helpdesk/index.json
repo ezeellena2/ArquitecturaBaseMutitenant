@@ -1,0 +1,22 @@
+[
+  {
+    "topicKey": "helpdesk.new",
+    "routeKey": "business.helpdesk.new",
+    "accesses": ["Business"],
+    "permission": "helpdesk.request",
+    "module": "helpdesk",
+    "titles": {
+      "es": "Enviar un pedido a Soporte",
+      "en": "Send a support request"
+    },
+    "files": {
+      "es": "helpdesk/new.es.md",
+      "en": "helpdesk/new.en.md"
+    },
+    "keywords": {
+      "es": ["nuevo pedido", "avisar a soporte", "problema", "mejora", "pedido privado", "quién puede ver mi pedido"],
+      "en": ["new request", "contact support", "problem", "improvement", "private request", "who can see my request"]
+    },
+    "forIntegrations": true
+  }
+]

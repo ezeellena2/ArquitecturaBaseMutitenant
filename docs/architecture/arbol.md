@@ -117,6 +117,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Forms/
 │   │   │   │   ├── Contracts/
 │   │   │   │   └── Controllers/
+│   │   │   ├── Helpdesk/  Rutas y contratos de Soporte
 │   │   │   ├── Integrations/  composición y rutas de Integraciones MCP
 │   │   │   │   ├── Contracts/  peticiones y respuestas de administración
 │   │   │   │   ├── Controllers/  configuración de organización y Plataforma
@@ -244,6 +245,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── Resources/
 │   │   │   │   ├── Services/
 │   │   │   │   └── Validation/
+│   │   │   ├── Helpdesk/  Registro y modelos de Soporte
 │   │   │   ├── Integrations/  servicios del módulo Integraciones
 │   │   │   │   ├── Interfaces/
 │   │   │   │   │   ├── Observability/
@@ -319,6 +321,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Features/
 │   │   ├── Files/  registros privados de Organización y Plataforma
 │   │   ├── Forms/
+│   │   ├── Helpdesk/  acceso a pedidos de Soporte
 │   │   ├── Idempotency/  referencias durables de operaciones idempotentes
 │   │   ├── Integrations/  credenciales, roles asignados y comentarios de integraciones
 │   │   ├── Invitations/
@@ -377,6 +380,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   │   └── Repositories/
 │   │   │   │   ├── ReferenceData/  catálogos de referencia del módulo, como las entidades del BCRA
 │   │   │   │   └── Retention/  retención de los documentos de los formularios
+│   │   │   ├── Helpdesk/  Persistencia de los pedidos y los topes de Soporte
 │   │   │   ├── Integrations/  persistencia y composición del módulo Integraciones
 │   │   │   │   ├── BackgroundJobs/  retención de comentarios
 │   │   │   │   └── Persistence/
@@ -442,6 +446,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Assistant/  tests de integración del módulo
 │   │   │   │   └── Evaluation/  evaluaciones con IA de documentos y del canal de WhatsApp
 │   │   │   ├── Forms/
+│   │   │   ├── Helpdesk/  Disponibilidad y accesos de Soporte
 │   │   │   ├── Integrations/  permisos, HTTP y aislamiento del módulo Integraciones
 │   │   │   ├── TechnicalContribution/
 │   │   │   │   └── Persistence/
@@ -487,6 +492,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Modules/
 │   │   │   ├── Assistant/
 │   │   │   ├── Forms/
+│   │   │   ├── Helpdesk/  validación de pedidos de Soporte
 │   │   │   └── WhatsApp/
 │   │   ├── Persistence/
 │   │   ├── ReferenceData/
@@ -515,6 +521,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Modules/
 │   │   │   ├── Assistant/
 │   │   │   ├── Forms/
+│   │   │   ├── Helpdesk/  Controles de arquitectura de Soporte
 │   │   │   ├── Integrations/  guardas del transporte y registro MCP
 │   │   │   └── WhatsApp/
 │   │   └── Support/
@@ -527,6 +534,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │       ├── Common/
 │       ├── Features/
 │       ├── Forms/
+│       ├── Helpdesk/  permisos y períodos en Soporte
 │       ├── Idempotency/  reglas de referencias idempotentes
 │       ├── Integrations/  vigencia y rotación de credenciales
 │       ├── Invitations/
@@ -579,6 +587,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Api/Legal/` | Adaptadores HTTP de documentos legales. | [docs/rules/datos-personales.md](../rules/datos-personales.md) | `src/ArquitecturaBaseMultitenant.Api/Legal/LegalAcceptanceMiddleware.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Legal/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/` | Rutas del Asistente. | [Asistente](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/BusinessAssistantController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/Forms/` | Rutas de Formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Controllers/BusinessFormCatalogsController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Api/Modules/Helpdesk/` | Rutas y contratos de Soporte. | [Soporte](../plans/soporte/spec.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Helpdesk/Controllers/BusinessHelpdeskController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Helpdesk/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/` | Administración HTTP y servidor MCP. | [Integraciones MCP](../features/mcp.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Controllers/BusinessIntegrationsController.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/` | Composición del módulo de WhatsApp en la capa. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/Contracts/WhatsAppWebhookHttpRequest.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/RateLimiting/` | Adaptadores HTTP de las cuotas compartidas: perfil por ruta, rechazo propio y middleware. | [docs/rules/cuotas.md](../rules/cuotas.md) | `src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitAttribute.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/RateLimiting/AGENTS.md) |
@@ -636,6 +645,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/` | Casos de uso del Asistente. | [Asistente](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantConversationService.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/` | El registro de las acciones, sus tres herramientas y la calificación. | [ADR 0068](../decisions/0068-acciones-del-asistente.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AssistantActionCatalog.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Actions/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Forms/` | Casos de uso de Formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/AssistantModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/` | Registro y modelos de Soporte. | [Soporte](../plans/soporte/spec.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/HelpdeskModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/` | Credenciales, autorización, avisos y comentarios. | [Integraciones MCP](../features/mcp.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Services/IntegrationCredentialService.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/` | Composición del módulo de WhatsApp en la capa. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Interfaces/Integrations/IWhatsAppAvailability.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Actions/` | Registro y validación de las acciones del menú de cada turno. | [Motor de WhatsApp](../decisions/0070-motor-que-contesta-whatsapp.md) | `src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Actions/ConversationActionCatalog.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Actions/AGENTS.md) |
@@ -688,6 +698,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Domain/Features/` | Entidades, valores y errores de Features. | [docs/rules/modulos-habilitados.md](../rules/modulos-habilitados.md) | `src/ArquitecturaBaseMultitenant.Domain/Features/Features.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Features/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Files/` | Archivos privados de organización y de Plataforma. | [docs/rules/archivos.md](../rules/archivos.md) | `src/ArquitecturaBaseMultitenant.Domain/Files/StoredFile.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Files/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Forms/` | Entidades, valores y errores de los catálogos de Formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Domain/Forms/FormCatalogErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Domain/Helpdesk/` | Reglas de acceso a los pedidos de Soporte. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Helpdesk/HelpdeskAccessPolicy.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Helpdesk/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Invitations/` | Entidades, valores y errores de invitaciones. | [docs/features/organizaciones.md](../features/organizaciones.md) | `src/ArquitecturaBaseMultitenant.Domain/Invitations/Invitation.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Invitations/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Legal/` | Entidades, valores y errores de documentos legales. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Legal/AccountDeletionCancelTicket.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Legal/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/Messaging/` | Entidades, valores y errores de Messaging. | [docs/rules/modulos.md](../rules/modulos.md) | `src/ArquitecturaBaseMultitenant.Domain/Messaging/OutboxChannel.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/Messaging/AGENTS.md) |
@@ -719,6 +730,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/Articles/jobs/` | Ayuda bilingüe sobre horarios y pendientes, solo para operadores con permiso. | [docs/features/plataforma-trabajos.md](../features/plataforma-trabajos.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/Articles/jobs/jobs.es.md` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/Articles/jobs/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/` | Lector y artículos bilingües de ayuda del asistente. | [docs/features/asistente.md](../features/asistente.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/RepositoryHelpArticleReader.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Help/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/` | Adaptadores técnicos de módulos / formularios. | [Formularios](../features/formularios.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Helpdesk/` | Persistencia de Soporte. | [Soporte](../plans/soporte/spec.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Helpdesk/HelpdeskModule.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Helpdesk/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/` | Adaptadores técnicos de módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Disabled/DisabledWhatsAppAvailability.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/` | Generación de PDF A4 con fuente incrustada. | [docs/rules/archivos.md](../rules/archivos.md), [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/PdfRenderer.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Pdf/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/` | Adaptadores técnicos de persistencia. | [docs/rules/persistencia-ef.md](../rules/persistencia-ef.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/TenantContext.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/AGENTS.md) |
@@ -756,6 +768,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/` | Pruebas de integración: módulos. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantAuthorizationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/` | Pruebas de integración: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantTestData.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/` | Pruebas de integración: módulos / formularios. | [Formularios](../features/formularios.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/ExplicitRouteInventoryTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/` | Disponibilidad y accesos de Soporte. | [Soporte](../plans/soporte/spec.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskAvailabilityTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/` | Pruebas de integración: módulos / Technical Contribution. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/Persistence/TechnicalContribution.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/TechnicalContribution/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/` | Pruebas de integración: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/TestControllerApplicationPart.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/` | Pruebas de integración: organización. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/CompaniesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/AGENTS.md) |
@@ -786,6 +799,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/` | Pruebas de unidad: módulos. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AssistantContractValidationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/` | Pruebas de unidad: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AssistantContractValidationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/` | Pruebas de unidad: módulos / formularios. | [Formularios](../features/formularios.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/UpdateFormCatalogRequestValidatorTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Forms/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Helpdesk/` | Validación de pedidos de Soporte. | [Soporte](../plans/soporte/spec.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Helpdesk/CreateHelpdeskRequestValidatorTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Helpdesk/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Integrations/` | Pruebas unitarias de Integraciones. | [Integraciones MCP](../features/mcp.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Integrations/ScheduledJobOutcomeTests.Integrations.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Integrations/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/` | Pruebas de unidad: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/DependencyInjectionTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Persistence/` | Pruebas de unidad: persistencia. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Persistence/FakeUnitOfWorkTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Persistence/AGENTS.md) |
@@ -799,6 +813,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverage/` | Rutas y exclusiones de canal que comprueba CapabilityDeclarationTests. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverage/jobs.tsv` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverage/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/` | Pruebas de arquitectura: módulos / asistente. | [docs/features/asistente.md](../features/asistente.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/ApplicationServicesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/` | Pruebas de arquitectura: módulos / formularios. | [Formularios](../features/formularios.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/ModuleControllersTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Forms/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Helpdesk/` | Controles de arquitectura de Soporte. | [Soporte](../plans/soporte/spec.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Helpdesk/HelpdeskModuleTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Helpdesk/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/` | Pruebas de arquitectura: módulos / WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/AccessDeclarationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/WhatsApp/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Support/` | Pruebas de arquitectura: Support. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Support/CallSites.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/Support/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/` | Proyecto de pruebas de unidad. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authorization/RoleAssignmentTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/AGENTS.md) |
@@ -809,6 +824,7 @@ Cada raíz de capa, área, módulo, proyecto y shared/ lleva AGENTS.md (hasta tr
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Common/` | Pruebas de unidad: uso común. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Common/EntityAndValueObjectTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Common/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Features/` | Pruebas de unidad: Features. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Features/TenantFeatureTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Features/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Forms/` | Pruebas de unidad: catálogos de Formularios. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Forms/FormCatalogItemTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Forms/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Helpdesk/` | Pruebas de acceso a pedidos de Soporte. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Helpdesk/HelpdeskAccessPolicyTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Helpdesk/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Invitations/` | Pruebas de unidad: invitaciones. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Invitations/InvitationTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Invitations/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Legal/` | Pruebas de unidad: documentos legales. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Legal/AccountDeletionCancelTicketTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Legal/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Messaging/` | Pruebas de unidad: Messaging. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Messaging/OutboxMessageTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Messaging/AGENTS.md) |

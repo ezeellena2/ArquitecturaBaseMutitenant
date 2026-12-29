@@ -13,7 +13,7 @@ Los errores generales del contrato HTTP, que no son de ningún área. Lo usan qu
 | `General.ConcurrencyConflict` | 409: una escritura sobre una versión vieja ([concurrencia](../rules/concurrencia.md)) |
 | `General.QueryTimeout` | 503: una sentencia del pedido pasó su tiempo máximo (KAN-725, [rendimiento](../rules/rendimiento.md)) |
 
-- Hoy el 501 lo declaran los contribuidores del contrato de los módulos (Asistente, Formularios y WhatsApp) solo para las rutas que todavía no responden. Al programar una ruta se retira su 501 y su descripción temporal del exportado.
+- Las rutas de K1 sin servicio declaran 501. En la cobertura de IA, una exclusión temporal lleva el canal `todos` y el prefijo `K1 (501):` con su motivo. Solo vale si el control de contrato comprueba que ese método y ruta todavía devuelven 501. No consume el cupo de excepciones permanentes. Al conectar la ruta se retiran el 501, su descripción temporal y esa exclusión. La operación vuelve a exigir cobertura o un motivo específico.
 - Las fuentes de acciones del asistente devuelven `ContractErrors.NotImplemented` como `Result` cuando una acción no arma sus campos desde su destino; no llega a HTTP.
 - Su traducción y el mapper a ProblemDetails son del núcleo. Toda respuesta de error lleva `code` y `traceId` y nunca incluye códigos de ingreso, tokens ni secretos.
 

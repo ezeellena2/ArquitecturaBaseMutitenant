@@ -69,6 +69,8 @@ public sealed class ResourceParityTests
                 .Select(name => "ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources." + name + ".resources"));
         if (assembly.GetType("ArquitecturaBaseMultitenant.Application.Modules.Forms.FormsModule") is not null)
             expected.Add("ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources.FormsTexts.resources");
+        if (assembly.GetType("ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule") is not null)
+            expected.Add("ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources.HelpdeskTexts.resources");
         if (assembly.GetType("ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services.IntegrationsRegistration") is not null)
             expected.Add("ArquitecturaBaseMultitenant.Application.Modules.Integrations.Resources.IntegrationsTexts.resources");
         Assert.Equal(expected.Order(StringComparer.Ordinal), modules.Order(StringComparer.Ordinal));

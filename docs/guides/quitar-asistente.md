@@ -130,3 +130,7 @@ El puente `src/shared/assistant-actions`, `src/app/assistantActionComposition.ts
 Regenerá el schema desde el contrato de la copia. Retirá scripts, imports de runners, fixtures y galería exclusivos Assistant dentro del módulo, además de sus filas en el árbol documental y las expectativas específicas de Harness/composer; conservá las guardas neutrales y `src/layouts/components/AdminPanel.test.tsx`. El núcleo conserva ingreso por Email/Google y todas sus pruebas; Phone, enlaces y recuperación siguen neutrales. Al retirar Assistant sólo, WhatsApp permanece completo y sus pruebas siguen en verde.
 
 La puerta E8b prueba dos escenarios, cada uno una vez y con su propia base vacía: retirar Assistant conservando WhatsApp, y retirar ambos según ambas recetas. WhatsApp solo ya se verificó en E8 y no se repite. Las salidas quedan en `.local/` y el plan lleva sólo la tabla final.
+
+## Cruce con Soporte
+
+Si Soporte está instalado, revisá el aporte de `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/AssistantActionContractTests.cs` y la prueba por canal de `HelpdeskMcpTests.cs`. Al quitar el Asistente, retirá solo los escenarios que necesiten su implementación. Conservá la prueba de alta por credencial cuando Integraciones siga instalado y las pruebas de la pantalla de pedidos.

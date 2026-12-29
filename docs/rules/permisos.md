@@ -14,7 +14,7 @@ flowchart TD
 ```
 
 ## Cómo se hace
-1. **Organización:** `[Access(Business)] [HasPermission(Permissions.Users.Manage)]`.
+1. **Organización:** `[Access(Business)] [HasPermission(Permissions.Users.Manage)]`. Si alcanza uno de dos permisos de organización, usá `[HasAnyPermission(primero, segundo)]` con dos constantes del catálogo. La operación controla además la visibilidad del recurso. Dos atributos separados exigen ambos permisos.
 2. **Empresa** (con `{companyId}` en la ruta): `[HasCompanyPermission(Permissions.Company.Members.Manage)]`. Si un permiso de la organización también alcanza, va de segundo: `[HasCompanyPermission(Permissions.Company.Members.Read, organizationPermission: Permissions.Companies.Read)]`.
 3. Una empresa ajena o inexistente da 404 `Tenancy.Company.NotFound`; el 403 queda para una propia sin el permiso.
 4. **Plataforma:** `[HasPlatformPermission(PlatformPermissions.Tenants.Manage)]`.
@@ -33,8 +33,7 @@ flowchart TD
 ### Un permiso incluye a otro
 - El que no sirve sin el «Ver» de su área lo incluye. Lo declara `Permissions.Includes` o `PlatformPermissions.Includes`, y `PermissionInclusions.Compose` exige que lo incluido exista y sea del mismo catálogo y de la misma área (el prefijo hasta el último punto).
 - **Lo efectivo** es una sola función, `PermissionInclusions.Effective`: el catálogo más lo incluido, en cadena. Un código que no es del catálogo no permite nada.
-- **Guardar** un rol o los permisos de un operador guarda lo pedido más lo incluido (`WithIncluded`). `RolePermissionCache` no descarta un código que esta versión no conoce, porque la versión con la que convive comparte la entrada ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
-- Si un permiso que ya existe pasa a incluir otro, una migración de datos completa los roles y operadores guardados, como `CompleteIncludedPermissions`.
+- **Guardar** un rol o los permisos de un operador guarda lo pedido más lo incluido (`WithIncluded`). `RolePermissionCache` no descarta un código que esta versión no conoce, porque la versión con la que convive comparte la entrada ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)). Si un permiso que ya existe pasa a incluir otro, una migración de datos completa los roles y operadores guardados, como `CompleteIncludedPermissions`.
 
 ### Nadie da lo que no tiene ([ADR 0061](../decisions/0061-nadie-da-lo-que-no-tiene.md))
 - Quien administra roles, personas u operadores solo da o quita lo que tiene en ese alcance, y solo actúa sobre alguien cuyos permisos tiene todos. Sobre uno mismo siempre pasa; dar el Dueño pide tenerlo todo.
@@ -43,6 +42,7 @@ flowchart TD
 
 ### Cuándo cambia algo
 - **Asignados o efectivos:** `GetAssignedOrganizationPermissionsAsync` da los de los roles asignados (decide qué Inicio se ve); la autorización y el perfil usan `GetOrganizationPermissionsAsync`, que suma la lista cerrada `Permissions.OrganizationProjectedFromCompany` de una asignación de empresa activa.
+- **Pedir ayuda a Soporte (S1).** `Permissions.EveryActiveMember` agrega `helpdesk.request` a lo efectivo de cada miembro activo con cuenta activa, incluso sin roles o con roles solo de empresa. `PermissionService` comprueba la cuenta y el vínculo de la organización actual. `DelegationPermissionsResolver` los relee en la base al delegar. No modifica los roles asignados, el Inicio ni los permisos de cada empresa. Una integración solo recibe lo que le dan sus roles. `helpdesk.readall` y `helpdesk.request` son independientes. Para consultar el detalle o una captura alcanza cualquiera de los dos con `[HasAnyPermission]`. La operación aplica además la [visibilidad del pedido](../plans/soporte/spec.md). Crear exige `helpdesk.request`. Con el módulo apagado para la organización, sus rutas de Soporte devuelven 404.
 - **Una lectura por requisito:** `PermissionAuthorizationHandler` lee cada proyección cacheada una vez. Quien necesita varias vistas en un pedido las pide juntas con `GetBusinessPermissionsAsync` y compara con `HasCompanyPermissionAsync(granted, …)`.
 - **Acciones del asistente** ([ADR 0068](../decisions/0068-acciones-del-asistente.md)): la IA no tiene permisos propios; el requisito de una acción (`AssistantActionRequirement`) es el atributo de la ruta que guarda.
 
@@ -61,10 +61,11 @@ flowchart TD
 - `Api/Controllers/Organization/RolesController.cs` · la guía [`permiso-nuevo.md`](../guides/permiso-nuevo.md).
 
 ## Lo verifica
-- `PermissionAuthorizationTests` (E9): los tres atributos, la empresa de la ruta y una lectura por requisito.
+- `PermissionAuthorizationTests` (E9): los atributos, la alternativa entre permisos de organización, la empresa de la ruta y una lectura por proyección. En S1 prueba la membresía sin roles y con una sola empresa, la suspensión, el aislamiento entre organizaciones y la integración sin permisos implícitos.
+- Los controles del Asistente comprueban que cada variante de lectura cubra al menos uno de los permisos alternativos de la ruta y que una escritura con alternativas no se declare personal. En la revisión manual, comprobá qué datos puede ver cada persona después de entrar.
 - `RouteIsolationMatrixTests` (E9): toda ruta con el acceso que no declara y con una empresa de otra organización.
 - `PermissionInclusionsTests` (E12): los pares, la cadena y el rechazo de otra área, otro catálogo o un código que no existe.
-- `DelegatedAdministrationTests` (E12): cada permiso en los tres alcances, sobre uno mismo, el Dueño y `grantable` igual a la guarda.
+- `DelegatedAdministrationTests` (E12): cada permiso en los tres alcances, sobre uno mismo, el Dueño y `grantable` igual a la guarda. En S1 compara la delegación de pedir ayuda con la de leer todos los pedidos.
 - `PermissionTextsTests` (E4): cada permiso tiene nombre y descripción en español e inglés.
 
 ## Detalle

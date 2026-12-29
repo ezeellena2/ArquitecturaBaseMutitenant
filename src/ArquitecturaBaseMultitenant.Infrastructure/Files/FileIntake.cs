@@ -115,11 +115,12 @@ internal sealed class FileIntake(
         if (definition.CreateImageThumbnail && inspected.Width is not null && thumbnail is null)
             return FileIntakeResult.Rejected(FileIntakeRejection.Damaged);
 
+        var fileName = sanitized is null ? declared.Name : FileNamePolicy.ForDownload(declared.Name, inspected.MediaType, "image");
         var original = await SaveAsync(payload, inspected.MediaType, organizationId, ct);
         try
         {
             var preview = thumbnail is null ? null : await SaveAsync(thumbnail, FileMediaTypes.Jpeg, organizationId, ct);
-            return FileIntakeResult.Accepted(new VerifiedFile(use, original.StorageKey, preview?.StorageKey, declared.Name,
+            return FileIntakeResult.Accepted(new VerifiedFile(use, original.StorageKey, preview?.StorageKey, fileName,
                 inspected.MediaType, payload.Length, Convert.ToHexStringLower(hash), inspected.Width, inspected.Height, organizationId));
         }
         catch

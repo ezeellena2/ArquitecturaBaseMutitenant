@@ -5690,6 +5690,335 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("FormWorkLeases", "tenant");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskParticipant", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "RequestId", "UserId", "PeriodId");
+
+                    b.HasIndex("TenantId", "UserId", "PeriodId", "RequestId");
+
+                    b.ToTable("HelpdeskParticipants", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskRequest", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApiVersion")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AuthorPeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CredentialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeliveryState")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("FirstMissingAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("JiraId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JiraKey")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("JiraUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LastChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastTraceId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("RefreshPendingSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Screen")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ScreenPath")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime>("StatusChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "JiraId")
+                        .IsUnique()
+                        .HasFilter("\"JiraId\" IS NOT NULL");
+
+                    b.HasIndex("ClosedAtUtc", "TenantId", "Id")
+                        .HasFilter("\"ClosedAtUtc\" IS NOT NULL AND \"RefreshPendingSinceUtc\" IS NULL");
+
+                    b.HasIndex("LastChangedAtUtc", "TenantId", "Id");
+
+                    b.HasIndex("TenantId", "CreatedAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "JiraKey", "Id");
+
+                    b.HasIndex("TenantId", "NextAttemptAtUtc", "Id")
+                        .HasFilter("\"NextAttemptAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Status", "Id");
+
+                    b.HasIndex("TenantId", "Title", "Id");
+
+                    b.HasIndex("TenantId", "Type", "Id");
+
+                    b.HasIndex("TenantId", "AuthorId", "CreatedAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "CredentialId", "CreatedAtUtc", "Id");
+
+                    b.ToTable("HelpdeskRequests", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_HelpdeskRequests_Author", "(\"AuthorId\" IS NULL) = (\"AuthorPeriodId\" IS NULL) AND (\"CredentialId\" IS NULL OR \"AuthorId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_HelpdeskRequests_Private", "\"Visibility\" <> 'Private' OR \"Origin\" = 'Web'");
+                        });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskRequestFile", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "RequestId", "Position");
+
+                    b.HasIndex("TenantId", "FileId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("HelpdeskRequestFiles", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_HelpdeskRequestFiles_Position", "\"Position\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ClosedRetentionDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("InactiveRetentionDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxCaptureMegabytes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxCaptures")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RequestsPerHour")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("HelpdeskSettings", "platform", t =>
+                        {
+                            t.HasCheckConstraint("CK_HelpdeskSettings_ClosedRetentionDays", "\"ClosedRetentionDays\" BETWEEN 30 AND 365");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_InactiveRetentionDays", "\"InactiveRetentionDays\" BETWEEN 180 AND 730");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_MaxCaptureMegabytes", "\"MaxCaptureMegabytes\" BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_MaxCaptures", "\"MaxCaptures\" BETWEEN 0 AND 10");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_RequestsPerHour", "\"RequestsPerHour\" BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_RetentionOrder", "\"InactiveRetentionDays\" >= \"ClosedRetentionDays\"");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_Singleton", "\"Id\" = '00000000-0000-0000-0000-000000000020'");
+                        });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeliveryState")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("IsPrivate")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("JiraId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JiraKey")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("JiraUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime>("StatusChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JiraId")
+                        .IsUnique()
+                        .HasFilter("\"JiraId\" IS NOT NULL");
+
+                    b.HasIndex("CreatedAtUtc", "Id");
+
+                    b.HasIndex("JiraKey", "Id");
+
+                    b.HasIndex("Status", "Id");
+
+                    b.HasIndex("Title", "Id");
+
+                    b.HasIndex("Type", "Id");
+
+                    b.HasIndex("DeliveryState", "CreatedAtUtc", "Id");
+
+                    b.HasIndex("OrganizationId", "CreatedAtUtc", "Id");
+
+                    b.ToTable("HelpdeskTickets", "platform");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Idempotency.DurableIdempotencyBinding", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -14108,6 +14437,39 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskParticipant", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskRequest", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskRequest", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskRequestFile", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskRequest", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

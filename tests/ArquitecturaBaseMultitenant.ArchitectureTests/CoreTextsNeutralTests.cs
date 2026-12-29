@@ -16,7 +16,7 @@ public sealed partial class CoreTextsNeutralTests
 {
     // `formcatalog` y `formrecord` son los prefijos de los tipos y los permisos de Formularios. Cada módulo instalado tiene que tener la suya.
     private static readonly string[] ModuleWords =
-        ["whatsapp", "asistente", "assistant", "formularios", "formcatalog", "formrecord", "integration", "integración", "integraciones"];
+        ["helpdesk", "whatsapp", "asistente", "assistant", "formularios", "formcatalog", "formrecord", "integration", "integración", "integraciones"];
 
     // La auditoría persistida conserva sus textos al retirar Integraciones.
     private static readonly HashSet<string> PersistedAuditKeys =

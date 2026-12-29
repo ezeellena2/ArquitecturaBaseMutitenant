@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Module.helpdesk.Name" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Module.helpdesk.Description" xml:space="preserve"><value>Enviá pedidos con capturas al equipo de soporte y consultá su estado.</value></data>
+  <data name="Module.helpdesk.WhenOff" xml:space="preserve"><value>Mientras esté apagado, nadie en la organización puede enviar ni consultar pedidos de soporte.</value></data>
+  <data name="Helpdesk.Request.NotFound" xml:space="preserve"><value>No encontramos el pedido de soporte.</value></data>
+  <data name="Helpdesk.Request.HourlyLimitReached" xml:space="preserve"><value>Alcanzaste el límite de pedidos por hora. Volvé a intentarlo más tarde.</value></data>
+  <data name="Helpdesk.Request.UploadBusy" xml:space="preserve"><value>Ya hay una carga en curso. Esperá un momento y volvé a intentarlo.</value></data>
+  <data name="Helpdesk.Request.UploadQueueFull" xml:space="preserve"><value>Hay muchas cargas en espera. Volvé a intentarlo más tarde.</value></data>
+  <data name="Helpdesk.Request.TooManyFiles" xml:space="preserve"><value>Adjuntaste demasiadas capturas. Quitá algunas y volvé a intentarlo.</value></data>
+  <data name="Helpdesk.Request.FileTypeNotAllowed" xml:space="preserve"><value>No se admite ese tipo de archivo. Elegí otro.</value></data>
+  <data name="Helpdesk.Request.DuplicateFile" xml:space="preserve"><value>Ya adjuntaste esa captura. Quitá la repetida.</value></data>
+  <data name="Helpdesk.Request.FileTooLarge" xml:space="preserve"><value>La captura supera el tamaño permitido. Elegí una más chica.</value></data>
+  <data name="Helpdesk.Request.FilesUnavailable" xml:space="preserve"><value>No podemos guardar las capturas en este momento. Volvé a intentarlo más tarde.</value></data>
+  <data name="Helpdesk.Webhook.InvalidSignature" xml:space="preserve"><value>La firma de la señal de soporte no es válida.</value></data>
+  <data name="Helpdesk.Webhook.PayloadTooLarge" xml:space="preserve"><value>La señal de soporte supera el tamaño permitido.</value></data>
+  <data name="Helpdesk.Validation.RetentionOrder" xml:space="preserve"><value>El plazo sin cambios debe ser igual o mayor que el plazo después del cierre.</value></data>
+  <data name="Platform.HelpdeskRequestReadReason" xml:space="preserve"><value>Consulta de un pedido de soporte</value></data>
+  <data name="Platform.HelpdeskCaptureReadReason" xml:space="preserve"><value>Consulta de una captura de un pedido de soporte</value></data>
+  <data name="Entity.HelpdeskRequest" xml:space="preserve"><value>un pedido de soporte</value></data>
+  <data name="Screen.business.helpdesk.new.Name" xml:space="preserve"><value>Nuevo pedido de soporte</value></data>
+  <data name="Screen.business.helpdesk.new.Ask.1" xml:space="preserve"><value>¿Quién puede ver mi pedido?</value></data>
+  <data name="Action.helpdesk.create@1.Name" xml:space="preserve"><value>Enviar un pedido a Soporte</value></data>
+  <data name="Action.helpdesk.create@1.Description" xml:space="preserve"><value>Envía un pedido compartido a nombre de la integración, sin capturas. No admite pedidos privados. Reutilizá la clave al reintentar.</value></data>
+  <data name="Action.helpdesk.create@1.Example" xml:space="preserve"><value>Avisá a Soporte que la planilla exportada sale en blanco.</value></data>
+  <data name="Action.helpdesk.create@1.Field.type" xml:space="preserve"><value>Tipo de pedido. Usá Problem para una falla o Improvement para una mejora.</value></data>
+  <data name="Action.helpdesk.create@1.Field.title" xml:space="preserve"><value>Título del pedido</value></data>
+  <data name="Action.helpdesk.create@1.Field.description" xml:space="preserve"><value>Detalle del pedido</value></data>
+  <data name="Helpdesk.Integration.Receipt" xml:space="preserve"><value>Soporte recibió el pedido. El enlace requiere iniciar sesión. En Soporte lo puede consultar quien tenga permiso para ver los pedidos de toda la organización.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Name" xml:space="preserve"><value>Pedidos de Soporte</value></data>
+  <data name="WorkFunction.helpdesk.requests.Includes" xml:space="preserve"><value>Actualización de la bandeja de Plataforma</value></data>
+  <data name="WorkFunction.helpdesk.requests.Meanwhile" xml:space="preserve"><value>Los pedidos recibidos pueden tardar en aparecer en la bandeja de Plataforma.</value></data>
+  <data name="WorkFunction.helpdesk.requests.NextStep" xml:space="preserve"><value>Revisá si el pedido ya figura en la bandeja antes de repetir la sincronización.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Unit" xml:space="preserve"><value>turnos</value></data>
+  <data name="WorkFunction.helpdesk.requests.UnitOne" xml:space="preserve"><value>turno</value></data>
+  <data name="WorkFunction.helpdesk.requests.Measurement" xml:space="preserve"><value>Contamos los turnos en espera. Cada turno puede abarcar varios pedidos.</value></data>
+  <data name="Job.helpdesk.daily.Name" xml:space="preserve"><value>Revisión y limpieza de Soporte</value></data>
+  <data name="Job.helpdesk.daily.Purpose" xml:space="preserve"><value>Revisa cambios de estado, pide actualizar los pedidos que cambiaron y borra los vencidos.</value></data>
+  <data name="Job.helpdesk.daily.Meanwhile" xml:space="preserve"><value>Los últimos cambios pueden tardar en verse y los pedidos pueden quedar guardados más tiempo.</value></data>
+  <data name="Job.helpdesk.daily.NotEditableReason" xml:space="preserve"><value>Todavía no se puede cambiar desde acá.</value></data>
+  <data name="Job.helpdesk.daily.Unit" xml:space="preserve"><value>pedidos</value></data>
+  <data name="Job.helpdesk.daily.UnitOne" xml:space="preserve"><value>pedido</value></data>
+  <data name="Job.helpdesk.daily.Result" xml:space="preserve"><value>Pidió actualizar {0} {1}.</value></data>
+  <data name="Job.helpdesk.daily.Zero" xml:space="preserve"><value>No hizo falta actualizar pedidos.</value></data>
+  <data name="Job.helpdesk.daily.FailedOne" xml:space="preserve"><value>Falló 1 paso.</value></data>
+  <data name="Job.helpdesk.daily.Failed" xml:space="preserve"><value>Fallaron {0} pasos.</value></data>
+  <data name="Notice.Source.helpdeskDeliveryDelayed" xml:space="preserve"><value>las demoras de Soporte</value></data>
+  <data name="Notice.helpdeskDeliveryDelayed" xml:space="preserve"><value>Un pedido de Soporte lleva más de una hora sin llegar a Jira.</value></data>
+</root>

@@ -20,6 +20,21 @@ public sealed class PermissionInclusionsTests
     }
 
     [Fact]
+    public void Helpdesk_permissions_are_independent_and_only_assigned_to_the_owner_by_default()
+    {
+        foreach (var permission in new[] { "helpdesk.request", "helpdesk.readall" })
+        {
+            Assert.Contains(permission, Permissions.OrganizationScoped);
+            Assert.Contains(permission, SystemRoles.CreateTenantAdmin().Permissions);
+            Assert.DoesNotContain(permission, SystemRoles.CreateCompanyAdmin().Permissions);
+            Assert.Equal([permission], Permissions.IntegrationEffective([permission]));
+        }
+        Assert.Empty(Permissions.IntegrationEffective([]));
+        Assert.Equal(["platform.helpdesk.read"], PlatformPermissions.Inclusions.Effective(["platform.helpdesk.read"]));
+        Assert.DoesNotContain("platform.helpdesk.read", PlatformPermissions.RequiringRecentProof);
+    }
+
+    [Fact]
     public void Viewing_jobs_is_independent_from_auditing_and_managing_operators()
     {
         const string read = "platform.jobs.read";

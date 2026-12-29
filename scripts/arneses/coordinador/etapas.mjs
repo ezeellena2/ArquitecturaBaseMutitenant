@@ -152,11 +152,11 @@ const fases = [
 ];
 fases.forEach(([tema,nombre,antes],i)=>{
   const clave = 'n'+i+'-'+tema;
-  avisos('N'+i,nombre,antes,pendiente,[],clave,clave);
+  avisos('N'+i,nombre,antes,i === 0 ? verificada : pendiente,[],clave,clave);
 });
 
 const soporte = pasos('Soporte');
-soporte('S1','Pedir y ver','N0',pendiente,[811],'soporte','soporte');
+soporte('S1','Pedir y ver','N0',curso,[811],'soporte','soporte');
 soporte('S2','Conversar, confirmar y borrar','S1',pendiente,[812]);
 soporte('S2B','Avisos por WhatsApp','S2');
 soporte('S4','Parecidos y sumarse','S2',pendiente,[814]);

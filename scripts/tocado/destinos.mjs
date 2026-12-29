@@ -11,7 +11,7 @@
 // Una carpeta sin destino corre todo y hace fallar destinos.test.mjs: hay que decidir acá a dónde va.
 
 export const PRUEBAS = 'tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/';
-export const MODULOS = ['Assistant', 'Forms', 'Integrations', 'WhatsApp'];
+export const MODULOS = ['Assistant', 'Forms', 'Helpdesk', 'Integrations', 'WhatsApp'];
 
 /**
  * Corren con cualquier cambio de producto: aislamiento, permisos, rutas, arranque, modelo y el catálogo de mensajes y horarios,

@@ -84,6 +84,8 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         List<ExpectedScheduledJob> jobs,
         List<ExpectedQueuedMessage> messages);
 
+    static partial void ContributeHelpdeskCatalog(List<ExpectedScheduledJob> jobs, List<ExpectedQueuedMessage> messages);
+
     [Fact]
     public async Task Scheduled_jobs_and_queued_messages_match_closed_catalog_in_both_directions()
     {
@@ -95,6 +97,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
 
         ContributeAssistantCatalog(expectedJobs, expectedMessages, host.Services);
         ContributeFormsCatalog(expectedJobs, expectedMessages);
+        ContributeHelpdeskCatalog(expectedJobs, expectedMessages);
         ContributeWhatsAppCatalog(expectedJobs, expectedMessages);
 
         var actualJobs = host.Services.GetRequiredService<ScheduledJobCatalog>()

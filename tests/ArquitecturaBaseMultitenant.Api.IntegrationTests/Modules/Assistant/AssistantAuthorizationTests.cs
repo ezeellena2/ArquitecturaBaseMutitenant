@@ -67,7 +67,7 @@ public sealed class AssistantAuthorizationTests(ApiFactory factory)
             var services = scope.ServiceProvider;
             services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
             var permission = services.GetRequiredService<IPermissionService>();
-            Assert.Equal(new[] { Permissions.Assistant.Use }, await permission.GetOrganizationPermissionsAsync(admin.UserId, AssistantTestData.Ct));
+            Assert.Equal(new[] { Permissions.Assistant.Use, Permissions.Helpdesk.Request }, await permission.GetOrganizationPermissionsAsync(admin.UserId, AssistantTestData.Ct));
             Assert.Contains(Permissions.Company.Members.Read, await permission.GetCompanyPermissionsAsync(admin.UserId, companyId, AssistantTestData.Ct));
             var db = services.GetRequiredService<ApplicationDbContext>();
             await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
@@ -85,7 +85,9 @@ public sealed class AssistantAuthorizationTests(ApiFactory factory)
         using (var check = factory.Services.CreateScope())
         {
             check.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
-            Assert.Empty(await check.ServiceProvider.GetRequiredService<IPermissionService>().GetOrganizationPermissionsAsync(admin.UserId, AssistantTestData.Ct));
+            Assert.Equal(revocation == "member" ? Array.Empty<string>() : [Permissions.Helpdesk.Request],
+                await check.ServiceProvider.GetRequiredService<IPermissionService>()
+                    .GetOrganizationPermissionsAsync(admin.UserId, AssistantTestData.Ct));
         }
         using var denied = await adminClient.GetAsync("/api/organization/assistant/conversations", AssistantTestData.Ct);
         Assert.Contains(denied.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized });

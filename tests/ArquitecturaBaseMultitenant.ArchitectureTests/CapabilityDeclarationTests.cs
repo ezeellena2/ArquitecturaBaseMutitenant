@@ -331,6 +331,29 @@ public sealed partial class CapabilityDeclarationTests
         }
     }
 
+    [Fact]
+    public void Read_capabilities_must_cover_at_least_one_organization_alternative_on_every_path()
+    {
+        var routes = RoutesOf(typeof(AlternativeProbe)).ToArray();
+        IEnumerable<string> Violations(string[] required, string[]? choices = null) =>
+            RouteCoverageViolations("probe", Access.Business, required, choices, null, ["GET api/probe"], routes);
+
+        Assert.Empty(Violations([Permissions.Users.Read]));
+        Assert.Empty(Violations([Permissions.Roles.Read]));
+        Assert.Empty(Violations([], [Permissions.Users.Read, Permissions.Roles.Read]));
+        Assert.Single(Violations([], [Permissions.Users.Read, Permissions.Companies.Read]));
+        Assert.Single(Violations([]));
+    }
+
+    [Route("api/probe")]
+    [Access(Access.Business)]
+    private sealed class AlternativeProbe : ControllerBase
+    {
+        [HttpGet]
+        [HasAnyPermission(Permissions.Users.Read, Permissions.Roles.Read)]
+        public static OkResult Read() => new();
+    }
+
     private static IEnumerable<string> RouteCoverageViolations(string key, Access? access, IReadOnlyList<string> permissions,
         IReadOnlyList<string>? anyOfPermissions, string? module, IReadOnlyList<string> declaredRoutes, IReadOnlyList<RouteAction> apiRoutes,
         ReadCapability? read = null)
@@ -362,6 +385,10 @@ public sealed partial class CapabilityDeclarationTests
             foreach (var attr in Declared<HasPermissionAttribute>(route))
                 if (!Covers(effectivePermissions, effectiveAnyOf, attr.Permission))
                     yield return $"{key}: la ruta {declared} exige el permiso {attr.Permission}";
+
+            foreach (var attr in Declared<HasAnyPermissionAttribute>(route))
+                if (!CoversAny(effectivePermissions, effectiveAnyOf, attr.Permission, attr.Alternative))
+                    yield return $"{key}: la ruta {declared} exige {attr.Permission} o {attr.Alternative}";
 
             foreach (var attr in Declared<HasCompanyPermissionAttribute>(route))
             {

@@ -27,6 +27,7 @@ public sealed class ModuleRemovalGuideTests
     {
         ["Assistant"] = "quitar-asistente.md",
         ["Forms"] = "quitar-formularios.md",
+        ["Helpdesk"] = "quitar-soporte.md",
         ["Integrations"] = "quitar-integraciones.md",
         ["WhatsApp"] = "quitar-whatsapp.md",
     };

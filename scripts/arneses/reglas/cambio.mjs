@@ -21,7 +21,7 @@ const protecciones = [
   [/\bOperationLog\s*\.\s*Run(?:Quiet)?(?:Value)?Async\b/, 'logs', 'Al retirar OperationLog, verificá que el método siga cubierto, incluso si delega en uno privado.'],
   [/^[+-]\s*\[(?:[^\n]*[,\[])?\s*RateLimit(?:Attribute)?\s*\(/, 'cuotas', 'Verificá qué perfil de cuota protege la ruta tras retirar RateLimit.'],
   [/\buint\s*\??\s+Version\b|\[\s*ResponseVersion(?:Attribute)?\s*\(/, 'concurrencia', 'Verificá la versión de entrada y de salida con VersionedContractTests.'],
-  [/\[\s*Has(?:Company|Platform)?Permission(?:Attribute)?\s*\(/, 'permisos', 'Confirmá qué permiso protege ahora la ruta y probá el rechazo sin permiso.'],
+  [/\[\s*Has(?:Any|Company|Platform)?Permission(?:Attribute)?\s*\(/, 'permisos', 'Confirmá qué permiso protege ahora la ruta y probá el rechazo sin permiso.'],
   [/\[\s*NotAudited\s*\]/, 'auditoria', 'Al quitar NotAudited, comprobá que el historial no exponga datos sensibles.'],
   [/\.\s*RequireTransaction\s*\(/, 'guardado', 'Comprobá que la operación siga exigiendo una transacción.'],
 ];

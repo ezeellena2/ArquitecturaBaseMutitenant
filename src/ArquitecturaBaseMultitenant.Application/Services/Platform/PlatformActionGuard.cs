@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -13,17 +14,17 @@ internal sealed class PlatformActionGuard(IPlatformScopeAccessService access, IT
     /// Entra a una organización de empresa: un id que no existe, o un espacio personal, responde 404 sin registrar el evento.
     /// </summary>
     internal async Task<Result<Lease>> EnterBusinessAsync(Guid tenantId, string reason, CancellationToken cancellationToken,
-        string permission = PlatformPermissions.Tenants.Manage)
+        string permission = PlatformPermissions.Tenants.Manage, SecurityEventChanges? evidence = null)
     {
         var tenant = await tenants.FindByIdAsync(tenantId, cancellationToken);
         if (tenant is not { Kind: TenantKind.Business }) return TenantErrors.NotFound;
-        return await EnterAsync(tenantId, reason, cancellationToken, permission);
+        return await EnterAsync(tenantId, reason, cancellationToken, permission, evidence);
     }
 
     internal async Task<Result<Lease>> EnterAsync(Guid tenantId, string reason, CancellationToken cancellationToken,
-        string permission = PlatformPermissions.Tenants.Manage)
+        string permission = PlatformPermissions.Tenants.Manage, SecurityEventChanges? evidence = null)
     {
-        var authorized = await access.AuthorizeAsync(tenantId, reason, cancellationToken, permission);
+        var authorized = await access.AuthorizeAsync(tenantId, reason, cancellationToken, permission, evidence);
         if (authorized.IsFailure) return authorized.Error;
         return new Lease(authorized.Value, tenantScope.Enter(tenantId));
     }

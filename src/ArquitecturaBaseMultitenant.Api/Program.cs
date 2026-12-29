@@ -56,10 +56,10 @@ ArquitecturaBaseMultitenant.Api.Modules.Forms.FormsApiModule.AddFormsModule(
     ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormsModule.AddFormsModule(
         ArquitecturaBaseMultitenant.Application.Modules.Forms.FormsModule.AddFormsModule(builder.Services)));
 
-var app = BuildValidatedApi(builder);
-
 // El exportador OpenAPI de MSBuild construye el host sin Aspire ni conexiones.
 var isOpenApiExporter = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider";
+var app = BuildValidatedApi(builder, isOpenApiExporter);
+
 // Junto con el OpenAPI, el build publica acciones, pantallas y matriz de capacidades; CopyVersionedOpenApi los copia a docs/contracts.
 if (isOpenApiExporter)
     AssistantActionContractWriter.WriteAll(builder.Services, Path.GetDirectoryName(typeof(Program).Assembly.Location)!);
@@ -152,8 +152,12 @@ await app.RunAsync();
 /// <summary>Compone la API y valida los aportes instalados antes de abrir conexiones o recibir pedidos.</summary>
 public partial class Program
 {
-    private static WebApplication BuildValidatedApi(WebApplicationBuilder builder)
+    private static WebApplication BuildValidatedApi(WebApplicationBuilder builder, bool isOpenApiExporter)
     {
+        ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.HelpdeskApiModule.AddHelpdeskApiModule(
+            ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskModule.AddHelpdeskModule(
+                ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.AddHelpdeskModule(builder.Services, builder.Configuration, isOpenApiExporter)));
+
         var app = builder.Build();
         _ = app.Services.GetRequiredService<WorkFunctionCatalog>();
         return app;

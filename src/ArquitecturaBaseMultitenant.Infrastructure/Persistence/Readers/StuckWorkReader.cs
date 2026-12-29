@@ -23,7 +23,8 @@ internal sealed class StuckWorkReader(ApplicationDbContext context, QueuedMessag
                 {
                     function = message.Function,
                     feature = key,
-                    defaultEnabled = key is not null && features.All.Single(module => module.Key == key).DefaultEnabled,
+                    // Una copia sin configuración conserva el contrato de cola, pero no ofrece el módulo por defecto.
+                    defaultEnabled = key is not null && features.All.Any(module => module.Key == key && module.DefaultEnabled),
                     resolution = message.ResolvedBy.ToString(),
                     timeout = checked((int)message.EffectiveExecutionTimeout.TotalSeconds)
                 };

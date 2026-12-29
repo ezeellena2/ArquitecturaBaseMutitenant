@@ -9,9 +9,10 @@ import { flujo } from './ticket.mjs';
 
 test('rechaza un plan desconocido o bloqueado y conserva las trece claves exactas',()=>{
   assert.throws(()=>comprobarPlan('inexistente.md'),/sin registrar/);
-  assert.throws(()=>comprobarPlan('2026-12-16-etapa-soporte.md'),/S1 espera N0$/);
-  assert.throws(()=>comprobarPlan('2026-12-15-etapa-n1-bandeja.md'),/N1 espera N0$/);
-  assert.equal(comprobarPlan('2026-12-16-etapa-n0-cimientos.md'),'N0');
+  assert.equal(comprobarPlan('2026-12-16-etapa-soporte.md'),'S1');
+  assert.equal(comprobarPlan('2026-12-15-etapa-n1-bandeja.md'),'N1');
+  assert.throws(()=>comprobarPlan('2026-12-16-etapa-n0-cimientos.md'),/N0 ya verificada$/);
+  assert.throws(()=>comprobarPlan('2026-12-15-etapa-n2-escalamientos.md'),/N2 espera N1$/);
   assert.equal(programa.filter(f=>/^N\d+$/.test(f.id)).length,13);
   assert.equal(porPlan('2026-12-15-etapa-n1-bandeja.md').id,'N1');
 });
@@ -31,8 +32,11 @@ test('el grafo conserva las ramas de Avisos y la dependencia de Soporte sin inve
   const fila = id => filas.find(f => f.id === id);
   assert.deepEqual(fila('N11').requiere, ['N3','N4']);
   assert.deepEqual(fila('N12').requiere, ['N5','N6','N7','N9','N10','N11']);
-  assert.deepEqual(fila('S1').faltan, ['N0']);
-  assert.deepEqual(fila('N1').faltan, ['N0']);
+  for (const id of ['S1','N1']) {
+    assert.deepEqual(fila(id).requiere, ['N0']);
+    assert.deepEqual(fila(id).faltan, []);
+  }
+  assert.equal(fila('N0').estado, 'verificada');
   assert.deepEqual(fila('N0').faltan, []);
   assert.equal(porPlan('docs/plans/2026-12-16-etapa-soporte.md').id,'S1');
   assert.equal(porPlan('2026-12-15-etapa-n10-fuentes-externas.md').id,'N10');
@@ -49,6 +53,7 @@ test('el período de membresía se entrega solo: hasta verificarlo frena la band
     .find(f => f.id === id).faltan;
   assert.deepEqual(faltan('S1','código listo'), ['N0']);
   assert.deepEqual(faltan('S1','verificada'), []);
+  assert.deepEqual(faltan('N1','código listo'), ['N0']);
   assert.deepEqual(faltan('N1','verificada'), []);
 });
 
@@ -109,10 +114,11 @@ test('ni código listo ni diseño aprobado habilitan la entrega siguiente', () =
   assert.throws(()=>evaluar([{...a,requiere:['B']},b]),/ciclo/i);
 });
 
-test('sin bloqueo en Jira, un pedido de soporte igual espera el período de membresía',()=>{
-  const r=ordenar(preparar([incidencia(811),incidencia(773)],[]));
-  assert.deepEqual(r.listos.map(t=>t.key),['KAN-773']);
-  assert.deepEqual(r.todos.find(t=>t.key==='KAN-811').etapas,['N0']);
+test('tras verificar N0 se puede pedir soporte, pero conversar sigue esperando S1',()=>{
+  const r=ordenar(preparar([incidencia(811),incidencia(812),incidencia(773)],[]));
+  assert.deepEqual(r.listos.map(t=>t.key).sort(),['KAN-773','KAN-811']);
+  assert.deepEqual(r.todos.find(t=>t.key==='KAN-811').etapas,[]);
+  assert.deepEqual(r.todos.find(t=>t.key==='KAN-812').etapas,['S1']);
 });
 
 test('las nuevas asignaciones exigen tres cierres y conservan los requisitos técnicos del programa',()=>{
@@ -228,7 +234,7 @@ test('la integral cerró con E12 y la revisión externa verificadas (decisión 3
     for (const parte of ['E12','EXTERNA'])
       assert.deepEqual(evaluar(reabrir(parte)).find(f=>f.id===id).faltan,[cierre.id],parte+' frena '+id);
   }
-  assert.deepEqual(filas.find(f=>f.id==='S1').faltan,['N0']);
+  assert.deepEqual(filas.find(f=>f.id==='S1').requiere,['N0']);
 });
 
 // V7B a V7G cerraron con el código integrado y sus planes se retiraron. Se controla lo que el registro sigue diciendo.

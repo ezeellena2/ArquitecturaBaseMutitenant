@@ -15,6 +15,11 @@ function producto(r) {
 
 // Solo rutas que identifican una tarea. Un componente compartido conserva el control por área.
 export const tareas = [
+  [/\/modules\/helpdesk\/(?:pages\/(?:HelpdeskPage|NewRequestPage)|components\/(?:RequestForm|RequestCaptures|ReportProblem))\.tsx$/, 'organizacion/soporte'],
+  [/\/modules\/helpdesk\/(?:lib\/captures\.ts|locales\/[^/]+\/newRequest\.json)$/, 'organizacion/soporte'],
+  [/\/(?:BusinessHelpdeskController|HelpdeskRequestService|HelpdeskRequestQueryService|HelpdeskCaptureWriter)\.cs$/, 'organizacion/soporte'],
+  [/\/modules\/helpdesk\/pages\/PlatformHelpdeskPage\.tsx$|\/PlatformHelpdesk(?:Controller|Service|DetailService|Reader)\.cs$/, 'plataforma/soporte'],
+  [/\/modules\/helpdesk\/pages\/PlatformHelpdeskSettingsPage\.tsx$|\/(?:PlatformHelpdeskSettingsController|HelpdeskSettingsService)\.cs$/, 'plataforma/soporte-topes'],
   [/\/(?:areas\/business\/users|Services\/OrganizationUsers)\/|\/OrganizationUsersController\.cs$/, guia.organizaciones],
   [/\/(?:areas\/business\/roles\/|Controllers\/Organization\/RolesController\.cs$|Services\/Roles\/RoleService\.cs$)/, guia.roles],
   [/\/areas\/business\/companies\/|\/Controllers\/Organization\/CompaniesController\.cs$/, 'organizacion/empresas'],

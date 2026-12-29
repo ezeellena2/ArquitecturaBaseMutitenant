@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// Comprueba que los contratos con datos sensibles oculten sus valores en ToString. Evita que el registro
 /// de una solicitud revele correos, códigos o tickets.
 /// </summary>
-public sealed class SensitiveToStringLoggingTests
+public sealed partial class SensitiveToStringLoggingTests
 {
     private const string Sentinel = "private-value-7fbd63";
     private static readonly Assembly ApiAssembly = Assembly.Load("ArquitecturaBaseMultitenant.Api");

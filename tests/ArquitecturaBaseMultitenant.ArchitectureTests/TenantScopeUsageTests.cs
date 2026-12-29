@@ -51,9 +51,11 @@ public sealed partial class TenantScopeUsageTests
             AccountDeletionProcessingService, BusinessSignupService, InvitationService, LoginCodeService, PlatformActionGuard,
         };
         ContributeTenantScopeCallers(declared);
+        ContributeHelpdeskScopeCallers(declared);
         return declared;
     }
     static partial void ContributeTenantScopeCallers(HashSet<string> declared);
+    static partial void ContributeHelpdeskScopeCallers(HashSet<string> declared);
 
     // Entradas que además fijan la clase del espacio (Business o Personal) con Enter(Guid, TenantKind).
     // Habilitar a alguien para Enter(Guid) no lo habilita para fijar la clase.
@@ -221,11 +223,13 @@ public sealed partial class TenantScopeUsageTests
         ContributeWhatsAppTenantJobRunnerCallers(declared);
         ContributeAssistantTenantJobRunnerCallers(declared);
         ContributeFormsTenantJobRunnerCallers(declared);
+        ContributeHelpdeskTenantJobRunnerCallers(declared);
         return declared;
     }
     static partial void ContributeWhatsAppTenantJobRunnerCallers(HashSet<string> declared);
     static partial void ContributeAssistantTenantJobRunnerCallers(HashSet<string> declared);
     static partial void ContributeFormsTenantJobRunnerCallers(HashSet<string> declared);
+    static partial void ContributeHelpdeskTenantJobRunnerCallers(HashSet<string> declared);
 
     [Fact]
     public void Only_declared_workers_use_TenantJobRunner()

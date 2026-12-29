@@ -44,12 +44,7 @@ internal sealed partial class MemberDirectoryReader
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(permission);
         var tenantId = tenantContext.RequiredTenantId;
-        var grants = from assignment in context.RoleAssignments.AsNoTracking()
-                     join role in context.Roles.AsNoTracking()
-                         on new { assignment.TenantId, RoleId = assignment.RoleId } equals new { role.TenantId, RoleId = role.Id }
-                     where assignment.TenantId == tenantId && assignment.CompanyId == null
-                         && role.Scope == RoleScope.Organization && role.Permissions.Contains(permission)
-                     select assignment.MemberId;
+        var grants = OrganizationHoldersWithPermission(tenantId, permission);
         var contacts = from member in ActiveNoticeMembers(tenantId)
                        join method in context.LoginMethods.AsNoTracking() on member.UserId equals method.UserId
                        where grants.Contains(member.MemberId) && method.VerifiedAtUtc != null
@@ -59,6 +54,21 @@ internal sealed partial class MemberDirectoryReader
                            method.Type == LoginMethodType.Google ? method.ContactEmail!.Value : method.Value,
                            method.IsPrimary, method.ManagedByTenantId, method.VerifiedAtUtc);
         return await contacts.ToArrayAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListLiveNoticeRecipientsAsync(string permission, Guid? participantId, Guid? participantPeriodId,
+        Guid? afterUserId, int limit, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(permission);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, PagedRequest.MaxPageSize);
+        var tenantId = tenantContext.RequiredTenantId;
+        var grants = OrganizationHoldersWithPermission(tenantId, permission);
+        var members = ActiveNoticeMembers(tenantId).Where(member => member.PeriodId != null
+            && (grants.Contains(member.MemberId) || member.UserId == participantId && member.PeriodId == participantPeriodId));
+        if (afterUserId is { } after)
+            members = members.Where(member => member.UserId.CompareTo(after) > 0);
+        return await members.OrderBy(member => member.UserId).Select(member => member.UserId).Take(limit).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<MemberNoticeRow>> ListRoleNoticeRecipientsAsync(Guid roleId, Guid? afterUserId, int limit, CancellationToken ct)
@@ -98,12 +108,21 @@ internal sealed partial class MemberDirectoryReader
         select new NoticeMemberRow
         {
             MemberId = member.Id,
+            PeriodId = member.PeriodId,
             UserId = user.Id,
             Name = user.DisplayName ?? string.Empty,
             Email = user.EmailConfirmed ? user.Email : null,
             Culture = user.Culture,
             TimeZoneId = user.TimeZoneId,
         };
+
+    private IQueryable<Guid> OrganizationHoldersWithPermission(Guid tenantId, string permission) =>
+        from assignment in context.RoleAssignments.AsNoTracking()
+        join role in context.Roles.AsNoTracking()
+            on new { assignment.TenantId, RoleId = assignment.RoleId } equals new { role.TenantId, RoleId = role.Id }
+        where assignment.TenantId == tenantId && assignment.CompanyId == null
+            && role.Scope == RoleScope.Organization && role.Permissions.Contains(permission)
+        select assignment.MemberId;
 
     private IQueryable<Guid> OrganizationRoleHolders(Guid tenantId, Guid roleId) =>
         from assignment in context.RoleAssignments.AsNoTracking()
@@ -120,6 +139,7 @@ internal sealed partial class MemberDirectoryReader
     private sealed class NoticeMemberRow
     {
         public required Guid MemberId { get; init; }
+        public required Guid? PeriodId { get; init; }
         public required Guid UserId { get; init; }
         public required string Name { get; init; }
         public string? Email { get; init; }

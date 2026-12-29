@@ -320,6 +320,24 @@
     ]
   },
   {
+    "path": "/org/soporte",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/soporte/:id",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/soporte/nuevo",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
     "path": "/org/usuarios",
     "accesses": [
       "business"
@@ -488,6 +506,12 @@
     ]
   },
   {
+    "path": "/plataforma/configuracion/soporte",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
     "path": "/plataforma/cuentas",
     "accesses": [
       "platform"
@@ -579,6 +603,18 @@
   },
   {
     "path": "/plataforma/recuperaciones",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/soporte",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
+    "path": "/plataforma/soporte/:id",
     "accesses": [
       "platform"
     ]

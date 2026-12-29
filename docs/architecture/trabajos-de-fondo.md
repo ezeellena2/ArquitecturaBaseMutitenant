@@ -54,6 +54,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | Cola `whatsappassistant` | 8 | el bot del chat de WhatsApp, con turno por organización en 4 carriles (`KAN-705`), y documentos que llegan por el chat | 60 s |
 | Cola `whatsapptranscription` | 2 | los audios del chat de WhatsApp, con turno por organización (`KAN-706`) | 60 s |
 | Cola `formpublications` | 1, en serie (`Forms:PublicationWorkerEnabled` la apaga) | las publicaciones de Formularios (`KAN-699`) | 60 s |
+| Cola `helpdesk` | 2 (`Helpdesk:SyncWorkerEnabled` la apaga) | sincronización de los pedidos de Soporte | 5 min |
 | Cola `forms` | 2 (`Forms:ActionWorkerEnabled` la apaga) | acciones y documentos de Formularios | 60 s |
 | Cola `assistant` | 25 (`AssistantTechnicalLimits.TurnsPerCopy`) | turnos y audios del Asistente, con lugares por organización y por clave de Plataforma (`KAN-708`) | 60 s |
 | Hangfire | 2 workers (`ScheduledJobs:WorkerCount`) | los trabajos por reloj, todos juntos | sin plazo: corre hasta terminar |
@@ -97,6 +98,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.prepare-form-document` | `whatsappassistant` | 5 min | un documento que llega por el chat para un formulario |
 | `forms.resume-activation` | `forms` | 60 s | primera página y continuaciones al reactivar Formularios, con reintentos durante un día |
 | `forms.execute-publication` | `formpublications` | 30 min | publicar una versión de formulario |
+| `helpdesk.sync-requests` | `helpdesk`, turno por organización | 5 min | publicar revisiones en la bandeja, entregar pedidos pendientes y releer cambios en Jira, hasta 10 pedidos o 30 s por turno |
 | `forms.execute-action` | `forms`, turno por organización | 5 min (`KAN-701`) | las acciones pendientes de una organización, de a 10 o 30 s, con su consulta en duda y su aviso de trabada (`KAN-700`) |
 | `forms.reconcile-action` | `forms` | 60 s | solo el sobre de la versión anterior: la consulta en duda va en el turno |
 | `forms.notify-stalled-action` | `forms` | 60 s | solo el sobre de la versión anterior: el aviso de trabada va en el turno |
@@ -140,6 +142,7 @@ flowchart TD
 | `whatsapp.flow-session-cleanup` | `50 3 * * *` | libera opciones y ubicaciones temporales sin descartar respuestas recibidas a tiempo que todavía pueden procesarse | `WhatsAppFlowSessionCleanupJob` |
 | `whatsapp.message-retention` | `45 3 * * *` | borra los mensajes de WhatsApp vencidos | `WhatsAppMessageRetentionJob` |
 | `forms.document-retention` | `0 4 * * *` | borra los documentos de formularios vencidos | `FormDocumentRetentionJob` |
+| `helpdesk.daily` | `40 4 * * *` | contrasta los cambios de Jira de los últimos 35 días si hay vínculos y luego limpia los pedidos vencidos, incluso con Soporte apagado. Una lectura incompleta protege los cierres vinculados hasta el plazo sin cambios | `HelpdeskDailyJob` |
 | `assistant.retention` | `20 4 * * *` | borra conversaciones y adjuntos vencidos, revisa los archivos sin confirmar y vuelve a pedir los borrados que quedaron | `AssistantRetentionJob` |
 | `assistant.snapshot-retention` | `7 * * * *` | vacía las copias vencidas de operaciones y elimina resultados temporales vencidos de documentos. Si un documento sigue vigente u ocupado, conserva su índice para otra pasada | `AssistantSnapshotRetentionJob` |
 

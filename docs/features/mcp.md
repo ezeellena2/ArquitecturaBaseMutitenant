@@ -467,6 +467,12 @@ Lista catálogos de la organización con `formcatalogs.read` y admite `folderId`
 
 Llamada `{"name":"org_form_catalogs_v1","arguments":{"page":1,"pageSize":20,"withoutFolder":true}}`. Respuesta `{"value":{"items":[{"id":"00000000-0000-4000-8000-000000000020","name":"Sucursales","source":"Manual","valueType":"Text","optionsCount":4,"isActive":true,"usable":true,"usedByCount":1,"folders":[],"folderCount":0,"foldersVersion":3449494362}],"totalCount":1,"page":1,"pageSize":20}}`.
 
+### `helpdesk_create_v1`
+
+La acción `helpdesk.create@1` abre un pedido compartido a nombre de una integración con el permiso `helpdesk.request` y Soporte activo. Acepta un problema (`Problem`) o una mejora (`Improvement`). No admite capturas, pedidos privados ni un autor elegido por el cliente. Para recuperar el comprobante sin duplicar el pedido, repetí los mismos datos y la misma clave.
+
+Llamada `{"name":"helpdesk_create_v1","arguments":{"type":"Problem","title":"No puedo descargar el informe","description":"La descarga se interrumpe al finalizar.","idempotencyKey":"00000000-0000-4000-8000-000000000002"}}`. Respuesta `{"id":"00000000-0000-4000-8000-000000000001","path":"/org/soporte/00000000-0000-4000-8000-000000000001","message":"Soporte recibió el pedido. El enlace requiere iniciar sesión. En Soporte lo puede consultar quien tenga permiso para ver los pedidos de toda la organización."}`.
+
 ### `formfolders_create_v1`
 
 Crea una carpeta de primer nivel o una subcarpeta con `forms.manage`. Pide `name` e `idempotencyKey`, y admite `parentFolder` (carpeta raíz por nombre exacto o identificador; sin ella queda en el primer nivel) e `icon` (emoji único opcional).

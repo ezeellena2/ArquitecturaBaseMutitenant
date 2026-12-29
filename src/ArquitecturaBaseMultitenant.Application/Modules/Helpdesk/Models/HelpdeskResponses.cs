@@ -1,0 +1,63 @@
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+
+/// <summary>Topes visibles al pedir ayuda, sin exponer la configuración del proveedor.</summary>
+public sealed record HelpdeskLimitsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
+    IReadOnlyList<string> CaptureTypes, bool StorageAvailable);
+
+public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
+    int ClosedRetentionDays, int InactiveRetentionDays, uint Version);
+
+public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)
+{
+    public override string ToString() => nameof(HelpdeskCreatedResponse);
+}
+
+/// <summary>El límite solo afecta al contador. El cursor recorre todos los pedidos autorizados.</summary>
+public sealed record HelpdeskRequestPageResponse(IReadOnlyList<HelpdeskRequestListItemResponse> Items, string? NextCursor,
+    bool HasMore, int TotalCount, bool TotalCapped)
+{
+    public const int CountLimit = 1_000;
+
+    public override string ToString() => nameof(HelpdeskRequestPageResponse);
+}
+
+public sealed record HelpdeskRequestListItemResponse(Guid Id, string? Number, HelpdeskRequestType Type,
+    string Title, HelpdeskRequestStatus Status, DateTime StatusChangedAtUtc, DateTime CreatedAtUtc,
+    bool IsPrivate, string? RequestedBy)
+{
+    public override string ToString() => nameof(HelpdeskRequestListItemResponse);
+}
+
+public sealed record HelpdeskCaptureResponse(Guid FileId, int Position);
+
+public sealed record HelpdeskRequestCapabilities(bool ViewCaptures);
+
+public sealed record HelpdeskRequestDetailResponse(HelpdeskRequestListItemResponse Request, string Description,
+    HelpdeskRequestOrigin Origin, string? Screen, IReadOnlyList<HelpdeskCaptureResponse> Captures,
+    HelpdeskRequestCapabilities Can)
+{
+    public override string ToString() => nameof(HelpdeskRequestDetailResponse);
+}
+
+/// <summary>Datos exclusivos del detalle auditado. La ficha de Organización nunca contiene el destino del proveedor.</summary>
+public sealed record PlatformHelpdeskRequestDetailResponse(HelpdeskRequestListItemResponse Request, string Description,
+    HelpdeskRequestOrigin Origin, string? Screen, IReadOnlyList<HelpdeskCaptureResponse> Captures,
+    HelpdeskRequestCapabilities Can, string OrganizationName, HelpdeskDeliveryState DeliveryState, string? JiraLink)
+{
+    public override string ToString() => nameof(PlatformHelpdeskRequestDetailResponse);
+}
+
+public sealed record PlatformHelpdeskRequestResponse(Guid Id, Guid OrganizationId, string OrganizationName,
+    string Title, HelpdeskRequestType Type, HelpdeskRequestStatus Status, string? Number,
+    DateTime ReceivedAtUtc, bool IsPrivate, HelpdeskDeliveryState DeliveryState, string? JiraLink)
+{
+    public override string ToString() => nameof(PlatformHelpdeskRequestResponse);
+}
+
+public sealed record PlatformHelpdeskRequestsResponse(IReadOnlyList<PlatformHelpdeskRequestResponse> Items,
+    string? NextCursor, bool HasMore, int TotalCount, bool TotalCapped);
+
+public sealed record PlatformHelpdeskPageResponse(PlatformHelpdeskRequestsResponse Requests,
+    int OpenCount, int PendingDeliveryCount, bool OpenCapped, bool PendingDeliveryCapped);

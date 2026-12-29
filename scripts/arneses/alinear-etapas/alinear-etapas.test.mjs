@@ -13,7 +13,7 @@ import * as permisos from './detectores/permisos.mjs';
 import * as secciones from './detectores/secciones.mjs';
 import * as tableros from './detectores/tableros.mjs';
 import * as backlog from './detectores/backlog.mjs';
-import { leerEtapas } from './etapas.mjs';
+import { esTablero, leerEtapas } from './etapas.mjs';
 import { contrastar } from './detectores/programa.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -85,6 +85,22 @@ test('N7 exige la sección Pantallas en su propia spec aunque V7A y E7 estén co
   const faltas = await secciones.detectar(ctx);
   assert.deepEqual(faltas.map(f => f.clave), ['N7']);
   assert.match(faltas[0].real, /Pantallas/);
+});
+
+test('H9 · Soporte se descubre como S1 con su spec, sus cuatro partes y las claves de los tableros', async () => {
+  const dir = 'docs/plans/soporte';
+  const raiz = join(aqui, '../../..', dir);
+  const rutas = (await readdir(raiz)).filter(n => /^spec(?:-parte-.+)?\.md$/.test(n)).map(n => dir + '/' + n);
+  const etapas = await leerEtapas({
+    archivos: { archivos: rutas }, etapasCerradas: [],
+    leer: ruta => readFile(join(aqui, '../../..', ruta), 'utf8'),
+  });
+  assert.deepEqual(etapas.filter(e => e.id === 'S1').map(e => e.archivo).sort(), [
+    'spec-parte-casos.md', 'spec-parte-cierre.md', 'spec-parte-contratos-y-pruebas.md',
+    'spec-parte-matriz-y-auditoria.md', 'spec.md',
+  ].map(n => dir + '/' + n));
+  for (const clave of ['SO-Ayuda', 'Plat-SO-Pedidos', 'V3F-Pedidos', 'M-LC3-Consulta'])
+    assert.ok(esTablero(clave), clave);
 });
 
 test('el cierre de E12 no oculta N12 y los anexos de soporte solo completan su propia spec',async()=>{

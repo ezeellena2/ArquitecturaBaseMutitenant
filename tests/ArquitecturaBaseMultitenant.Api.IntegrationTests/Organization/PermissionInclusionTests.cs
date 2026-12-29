@@ -72,7 +72,7 @@ public sealed class PermissionInclusionTests(ApiFactory factory)
         using var roles = await memberClient.GetAsync("/api/roles/paged", Ct);
         Assert.Equal(HttpStatusCode.Forbidden, roles.StatusCode);
         var me = await memberClient.GetFromJsonAsync<JsonElement>("/api/me", Ct);
-        Assert.Equal([Permissions.Users.Manage, Permissions.Users.Read],
+        Assert.Equal([Permissions.Helpdesk.Request, Permissions.Users.Manage, Permissions.Users.Read],
             Codes(me.GetProperty("effectivePermissions").GetProperty("organization")));
     }
 

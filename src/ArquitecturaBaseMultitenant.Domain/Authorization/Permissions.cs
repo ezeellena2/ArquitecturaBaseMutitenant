@@ -88,6 +88,12 @@ public static class Permissions
         public const string Manage = "integrations.manage";
     }
 
+    public static class Helpdesk
+    {
+        public const string Request = "helpdesk.request";
+        public const string ReadAll = "helpdesk.readall";
+    }
+
     public static class Company
     {
         public static class Members
@@ -133,6 +139,8 @@ public static class Permissions
         Forms.SuggestionsManage,
         Forms.ApprovalsDecide,
         Integrations.Manage,
+        Helpdesk.Request,
+        Helpdesk.ReadAll,
     ];
 
     public static IReadOnlyCollection<string> CompanyScoped { get; } =
@@ -189,6 +197,12 @@ public static class Permissions
             granted.UnionWith(Inclusions.Effective(company).Intersect(OrganizationProjectedFromCompany, StringComparer.Ordinal));
         return [.. granted];
     }
+
+    /// <summary>Permisos efectivos por la membresía activa, sin modificar roles ni facultades de integraciones.</summary>
+    public static IReadOnlyCollection<string> GrantedByMembership { get; } = [Helpdesk.Request];
+
+    public static IEnumerable<string> EveryActiveMember(IEnumerable<string> organization) =>
+        organization.Union(GrantedByMembership, StringComparer.Ordinal);
 
     /// <summary>Proyecta lo que puede ejercer o delegar una credencial en el alcance de sus roles.</summary>
     public static IReadOnlyList<string> IntegrationEffective(IEnumerable<string> grants) =>

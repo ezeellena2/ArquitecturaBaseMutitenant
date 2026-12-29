@@ -68,9 +68,9 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-11 · Módulo apagado
 
-**Prueba.** Apagarlo con un pedido por salir a Jira y prenderlo al día siguiente. Reiniciar la Api con pendientes. Repetir con otra organización prendida.
+**Prueba.** Con dos organizaciones activas, listar Soporte en el Asistente y Claude e iniciar una consulta en cada una. Retener las respuestas. Apagar Soporte en la primera con un pedido pendiente para Jira. Liberar las respuestas, repetir el listado e invocar por nombre. Reactivar al día siguiente y reiniciar la Api con pendientes. En una copia de prueba, repetir el listado y la llamada directa tras retirar Soporte de la instalación.
 
-**Resultado exigido.** Todo da 404 y desaparece del menú, del Asistente y de MCP. Nada sale mientras dura, y lo vencido se borra igual. Al volver, y al reiniciar, sale una vez y sin que nadie toque nada. La otra organización no se entera.
+**Resultado exigido.** En la organización apagada, las rutas de Soporte dan 404 y el módulo desaparece del menú, del Asistente y de MCP. Nada sale mientras dura, y lo vencido se borra igual. Al volver, y al reiniciar, sale una vez y sin que nadie toque nada. La otra organización conserva el acceso. Ni la llamada directa ni la consulta demorada entregan datos de la organización apagada. Al quitar el módulo de la instalación, ambas pierden las operaciones de Soporte y conservan las de los demás módulos.
 
 ### SP-12 · Reportar una falla
 
@@ -80,9 +80,9 @@ Lucía pide, Bruno es un compañero y Valeria suma `helpdesk.readall`. Martín e
 
 ### SP-13 · El mismo dato por todos los canales
 
-**Prueba.** Hacer las [preguntas](spec-parte-matriz-y-auditoria.md#las-preguntas) por la pantalla, el Asistente, WhatsApp y MCP. Repetirlas sin el permiso y quitándolo a mitad de camino.
+**Prueba.** Hacer las [preguntas](spec-parte-matriz-y-auditoria.md#las-preguntas) por la pantalla, el Asistente, WhatsApp y MCP. Repetirlas sin el permiso y quitándolo a mitad de camino. Comparar la misma operación con permisos equivalentes en web, Asistente y Claude, también con un cliente sin vista. Para el alta compartida, reintentar el pedido de SP-10 por el mismo canal con la misma clave.
 
-**Resultado exigido.** Los mismos pedidos y los mismos números. Lo personal no existe por MCP, tampoco llamándolo por su nombre. Sin permiso, ningún dato ni cantidad. En la conversación guardada no quedan el detalle ni el título de un privado ajeno.
+**Resultado exigido.** Los mismos pedidos y los mismos números en los canales habilitados. Mismos errores de negocio, un solo efecto por alta y auditoría con el actor real, sin atribuir la integración a una persona. Una credencial de organización no accede a «Míos» por MCP, tampoco llamándolo por su nombre. Sin permiso, ningún dato ni cantidad. En la conversación guardada no quedan el detalle ni el título de un privado ajeno.
 
 ### SP-14 · Pedir desde el chat
 

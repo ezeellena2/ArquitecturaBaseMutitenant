@@ -141,4 +141,12 @@
   <data name="PermissionDescription.platform.modules.read" xml:space="preserve"><value>View the catalog and module requests from organizations.</value></data>
   <data name="Permission.platform.modules.manage" xml:space="preserve"><value>Manage modules</value></data>
   <data name="PermissionDescription.platform.modules.manage" xml:space="preserve"><value>Change module availability and approve or reject requests.</value></data>
+  <data name="Area.helpdesk" xml:space="preserve"><value>Support</value></data>
+  <data name="Permission.helpdesk.request" xml:space="preserve"><value>Request support</value></data>
+  <data name="PermissionDescription.helpdesk.request" xml:space="preserve"><value>All active members can request support. With this permission, an integration can also create shared requests.</value></data>
+  <data name="Permission.helpdesk.readall" xml:space="preserve"><value>View all support requests</value></data>
+  <data name="PermissionDescription.helpdesk.readall" xml:space="preserve"><value>View all requests in the organization, including private and closed requests.</value></data>
+  <data name="Area.platformHelpdesk" xml:space="preserve"><value>Platform support</value></data>
+  <data name="Permission.platform.helpdesk.read" xml:space="preserve"><value>View the Support inbox</value></data>
+  <data name="PermissionDescription.platform.helpdesk.read" xml:space="preserve"><value>View requests and screenshots from organizations, including private requests.</value></data>
 </root>

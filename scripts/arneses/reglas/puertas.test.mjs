@@ -19,6 +19,23 @@ const entrada = () => ({
   fuentes:{'ejemplo.tsv':ruta+'\tmcp\tRequiere al titular en su sesión.'}
 });
 
+test('solo el POST técnico de Jira con firma queda fuera de las operaciones de la persona',()=>{
+  const datos=entrada();
+  const ruta='/webhooks/helpdesk/jira';
+  const firma={in:'header',name:'X-Hub-Signature',required:true};
+  datos.api.paths[ruta]={post:{parameters:[firma]}};
+  const {filas,errores}=matriz(datos);
+  assert.deepEqual(errores,[]);
+  const señal=filas.find(f=>f.funcion==='post webhooks/helpdesk/jira');
+  assert.match(señal.asistente,/Jira/);
+  assert.equal(señal.asistente,señal.mcp);
+  for (const cambio of [{get:{parameters:[firma]}},{post:{}},{post:{parameters:[{...firma,required:false}]}},
+    {post:{parameters:[firma],'x-access':'business'}}]) {
+    datos.api.paths[ruta]=cambio;
+    assert.match(matriz(datos).errores.join(),/sin motivo/);
+  }
+});
+
 test('por acción y versión, una excepción explicada conserva el canal disponible',()=>{
   const datos=entrada();
   const {filas,errores}=matriz(datos);

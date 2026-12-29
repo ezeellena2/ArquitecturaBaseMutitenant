@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -7,5 +8,5 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 public interface IPlatformScopeAccessService
 {
     Task<Result<Guid>> AuthorizeAsync(Guid tenantId, string reason, CancellationToken cancellationToken,
-        string permission = PlatformPermissions.Tenants.Manage);
+        string permission = PlatformPermissions.Tenants.Manage, SecurityEventChanges? evidence = null);
 }

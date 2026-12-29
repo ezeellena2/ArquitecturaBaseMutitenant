@@ -209,6 +209,7 @@ public sealed partial class TransactionBoundaryTests
             ("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.ConversationTopicStore`2", "ExecuteUpdateAsync"),
         };
         ContributeFormsBulkWrites(allowed);
+        ContributeHelpdeskBulkWrites(allowed);
         ContributeWhatsAppBulkWrites(allowed);
         Assert.Equal(
             allowed.OrderBy(call => call.Owner, StringComparer.Ordinal).ThenBy(call => call.Method, StringComparer.Ordinal),
@@ -277,6 +278,7 @@ public sealed partial class TransactionBoundaryTests
     // Cada módulo quitable aporta los suyos en su propio método parcial: un módulo retirado no deja referencias.
     static partial void ContributeFormsTransactionOwners(HashSet<string> owners);
     static partial void ContributeFormsBulkWrites(HashSet<(string Owner, string Method)> operations);
+    static partial void ContributeHelpdeskBulkWrites(HashSet<(string Owner, string Method)> operations);
     static partial void ContributeWhatsAppBulkWrites(HashSet<(string Owner, string Method)> operations);
 
     private static bool IsTransactionCall(CallSites.Call call) =>

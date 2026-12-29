@@ -71,6 +71,11 @@ public static class PlatformPermissions
         public const string Manage = "platform.integrations.manage";
     }
 
+    public static class Helpdesk
+    {
+        public const string Read = "platform.helpdesk.read";
+    }
+
     public static class Forms
     {
         public const string ManageTemplates = "platform.formtemplates.manage";
@@ -111,6 +116,7 @@ public static class PlatformPermissions
         Forms.ManageTemplates,
         Modules.Read,
         Modules.Manage,
+        Helpdesk.Read,
     ];
 
     /// <summary>

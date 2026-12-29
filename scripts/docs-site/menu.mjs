@@ -101,6 +101,7 @@ export const tabs = [
           ['features/asistente-whatsapp', 'Por WhatsApp', 'message-circle', 'Cómo contesta un agente dentro de un chat.'],
         ]),
         ['features/reportes', 'Reportes', 'chart-column', 'Cómo un pedido en palabras termina en una consulta segura.'],
+        ['features/soporte', 'Soporte', 'headset', 'Quién accede a cada pedido y cómo se conserva el historial.'],
         ['features/mcp', 'Integraciones y MCP', 'plug', 'Cómo otro sistema o un programa de IA usa la aplicación.'],
         ['features/contrato-http', 'Errores técnicos', 'triangle-alert', 'Qué responde la Api cuando algo falla antes de llegar al negocio.'],
       ]),
@@ -117,6 +118,7 @@ export const tabs = [
           ['guides/quitar-formularios', 'Formularios', 'clipboard-list', 'Sacarlo de una instalación y comprobar que lo demás anda.'],
           ['guides/quitar-asistente', 'Asistente', 'sparkles', 'Sacarlo de una instalación y comprobar que lo demás anda.'],
           ['guides/quitar-integraciones', 'Integraciones', 'plug', 'Sacarlas de una instalación y comprobar que lo demás anda.'],
+          ['guides/quitar-soporte', 'Soporte', 'life-buoy', 'Retirar los pedidos y comprobar que las demás funciones sigan disponibles.'],
         ]),
       ]),
       group('Cómo trabajamos', 'git-pull-request', 'De un pedido a un cambio integrado: planes, revisión y lo que controla Git.', [
@@ -153,6 +155,7 @@ export const tabs = [
       group('Servicios', 'plug', 'La base, los mensajes, la caché, el correo, WhatsApp, la IA y los archivos: qué pide cada uno.', [
         ['despliegue/base-de-datos', 'Base de datos y RabbitMQ', 'database', 'PostgreSQL, sus roles, los respaldos y el servidor de mensajes.'],
         ['despliegue/redis-y-cache', 'Redis y caché', 'zap', 'Qué guarda Redis y qué pasa si se cae.'],
+        ['despliegue/jira', 'Jira y Soporte', 'headset', 'Conexión, privacidad y actualización del estado de los pedidos.'],
         ['despliegue/correo', 'Correo', 'mail', 'Cómo sale cada correo y qué credenciales pide.'],
         ['despliegue/whatsapp-y-meta', 'WhatsApp y Meta', 'message-circle', 'Conectar la cuenta de Meta desde cero.'],
         ['operations/meta-y-whatsapp', 'Cómo quedó Meta', 'camera', 'La configuración real de desarrollo, relevada el 14/12/2026.'],

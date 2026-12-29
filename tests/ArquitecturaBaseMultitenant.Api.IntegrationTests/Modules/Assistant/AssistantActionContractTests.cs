@@ -36,7 +36,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 /// auditoría de la persona, los efectos, la revocación, la fuente que intenta escribir, versiones y turnos y el guardado único.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class AssistantActionContractTests(ApiFactory factory)
+public sealed partial class AssistantActionContractTests(ApiFactory factory)
 {
     private const string Root = "/api/organization/assistant/proposals/";
     private const string Model = "assistant-action-battery";
@@ -48,13 +48,20 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
 
     public static TheoryData<string> Actions() => [.. Scenarios.SelectMany(source => source.Actions)];
 
+    static partial void AddHelpdeskMcpScenario(ApiFactory api, List<string> keys,
+        ref Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>? installed);
+
     [Fact]
     public void Every_registered_action_has_its_scenario_and_the_published_contract_is_the_one_of_the_build()
     {
-        using var scope = factory.Services.CreateScope();
+        var mcpOnly = new List<string>();
+        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>? installed = null;
+        AddHelpdeskMcpScenario(factory, mcpOnly, ref installed);
+        using var host = installed;
+        using var scope = (host ?? factory).Services.CreateScope();
         var sources = scope.ServiceProvider.GetServices<IAssistantActionSource>().ToArray();
         Assert.Equal(sources.SelectMany(source => source.Definitions).Select(action => action.Key).Order(StringComparer.Ordinal),
-            Scenarios.SelectMany(source => source.Actions).Order(StringComparer.Ordinal));
+            Scenarios.SelectMany(source => source.Actions).Concat(mcpOnly).Order(StringComparer.Ordinal));
         var published = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "contracts", AssistantActionContractWriter.FileName))
             .ReplaceLineEndings("\n");
         Assert.Equal(AssistantActionContractWriter.Render(sources), published);
