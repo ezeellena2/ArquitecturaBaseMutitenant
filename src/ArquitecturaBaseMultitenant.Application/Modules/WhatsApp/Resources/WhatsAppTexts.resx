@@ -910,6 +910,8 @@
   <data name="Assistant.AppOnlyFormLink" xml:space="preserve"><value>El formulario «{0}» ya existe y se completa desde la app:&#10;{1}</value></data>
   <data name="Authoring.ExistingFormLink" xml:space="preserve"><value>Ese formulario ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
   <data name="Authoring.ExistingCatalogLink" xml:space="preserve"><value>Ese catálogo ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
+  <data name="Document.NoForm" xml:space="preserve"><value>No pude asociar este archivo a un formulario. Elegí una opción para seguir.</value></data>
+  <data name="Document.NoOptions" xml:space="preserve"><value>No pude asociar este archivo a un formulario. Podés pedir hablar con una persona.</value></data>
   <data name="Document.ChooseRecognition" xml:space="preserve"><value>¿Qué es este documento?</value></data>
   <data name="Document.ChooseUnknown" xml:space="preserve"><value>No reconocí este documento. ¿Qué querés cargar con él?</value></data>
   <data name="Document.ChooseList" xml:space="preserve"><value>Elegí un formulario</value></data>

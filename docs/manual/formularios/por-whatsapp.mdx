@@ -67,6 +67,9 @@ Un formulario publicado **En la app y por WhatsApp** se puede mandar desde un ch
 ## Comportamientos no obvios
 
 <AccordionGroup>
+  <Accordion title="Una foto o un PDF no tiene formulario de destino">
+    Si no hay un formulario que la persona pueda completar con ese archivo, queda como adjunto en el chat. No aparece en **Documentos** ni se confirma una carga. La primera actualización permite elegir en listas ya recibidas. A partir de la segunda, si el Asistente ya atiende el chat, [ofrece las opciones disponibles](/manual/whatsapp/asistentes) o explica cómo pedir ayuda.
+  </Accordion>
   <Accordion title="Un envío por vez">
     Mientras un formulario no salió, **Enviar formulario** queda apagado con «Hay un envío pendiente en esta conversación.».
   </Accordion>
@@ -110,6 +113,8 @@ En **Internos**, el teléfono tiene que seguir vinculado a la cuenta que recibi�
 | «No pudimos guardar la respuesta. Hay un ítem incompleto o la cantidad de ítems no es válida.» | Volvé a mandarle el formulario con **Enviar formulario**. |
 
 ## Para probar
+
+Con el envío de listas habilitado, en un chat en modo Asistente sin formularios disponibles ni reglas de pase, enviá una foto y después un PDF. Comprobá que cada archivo quede en el chat sin generar una carga, un número de respuesta ni un pase automático. En otra foto, escribí «Adjunto la factura. No quiero hablar con una persona.» al pie. El chat debe seguir en atención automática. Repetí con «Adjunto la factura. Quiero hablar con una persona.». El chat tiene que pasar a atención humana una sola vez, sin abrir otra lista.
 
 Con el mismo plazo, compará dos envíos de prueba. En el primero, recibí la respuesta a tiempo y demorá su procesamiento hasta después de la limpieza. En el segundo, respondé una vez vencido el plazo. Comprobá que solo se guarde la primera y que la segunda informe el vencimiento.
 

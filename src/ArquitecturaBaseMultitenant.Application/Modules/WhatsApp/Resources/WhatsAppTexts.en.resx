@@ -910,6 +910,8 @@
   <data name="Assistant.AppOnlyFormLink" xml:space="preserve"><value>The form “{0}” already exists and is filled in from the app:&#10;{1}</value></data>
   <data name="Authoring.ExistingFormLink" xml:space="preserve"><value>That form already exists. You can open it on the web.&#10;{0}</value></data>
   <data name="Authoring.ExistingCatalogLink" xml:space="preserve"><value>That catalog already exists. You can open it on the web.&#10;{0}</value></data>
+  <data name="Document.NoForm" xml:space="preserve"><value>I couldn't match this file to a form. Choose an option to continue.</value></data>
+  <data name="Document.NoOptions" xml:space="preserve"><value>I couldn't match this file to a form. You can ask to speak to a person.</value></data>
   <data name="Document.ChooseRecognition" xml:space="preserve"><value>What is this document?</value></data>
   <data name="Document.ChooseUnknown" xml:space="preserve"><value>I couldn't recognize this document. What would you like to submit with it?</value></data>
   <data name="Document.ChooseList" xml:space="preserve"><value>Choose a form</value></data>

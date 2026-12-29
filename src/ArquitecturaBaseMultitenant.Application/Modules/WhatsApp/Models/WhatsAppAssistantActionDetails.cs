@@ -18,6 +18,9 @@ public sealed record WhatsAppAssistantActionDetails(string? Text, string? Why, I
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Guid? AppOnlyFormId { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppDocumentMenu? DocumentMenu { get; init; }
+
     internal string Write() => JsonSerializer.Serialize(WithBoundedUsedFields());
 
     public static WhatsAppAssistantActionDetails? Read(string? json)
@@ -45,6 +48,19 @@ public sealed record WhatsAppFormSuggestionPayload(Guid VersionId, string Name, 
     public override string ToString() => nameof(WhatsAppFormSuggestionPayload);
 }
 
+/// <summary>Solo guarda referencias del menú ofrecido. El texto para contestar se lee del bot al elegir.</summary>
+public sealed record WhatsAppDocumentMenu(Guid FileId, Guid? CompanyId, Guid? TeamId, StructuredRecipient Sender,
+    IReadOnlyList<WhatsAppDocumentMenuOption> Options)
+{
+    public override string ToString() => nameof(WhatsAppDocumentMenu);
+}
+
+public sealed record WhatsAppDocumentMenuOption(Guid Id, string Label, Guid? TeamId)
+{
+    public override string ToString() => nameof(WhatsAppDocumentMenuOption);
+}
+
+/// <summary>Identifica el destino de cada sugerencia histórica de formulario.</summary>
 public static class WhatsAppFormSuggestionKind
 {
     public const string Operator = "OperatorFormSuggestion";

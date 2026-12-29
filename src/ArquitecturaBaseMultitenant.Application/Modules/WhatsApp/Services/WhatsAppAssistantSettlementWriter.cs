@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Consolida el intento fallido y devuelve el cupo cuando no llegó a salir.</summary>
 internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, IWhatsAppAssistantActionRepository actions,
     IWhatsAppChatRepository chats, WhatsAppAssistantCounterGuard counter, IConversationAgentReader settings,
     WhatsAppHandoffWriter handoff, WhatsAppAssistantTurnIssuer turns, TimeProvider clock)
@@ -20,6 +21,7 @@ internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, I
         if (action.TryReleaseQuota(nowUtc))
             await counter.ReleaseAsync(new(new((WindowQuotaPurpose)action.QuotaPurpose!.Value, action.QuotaWindowKey!, action.QuotaSubjectHash!), 1), ct);
 
+        if (Models.WhatsAppAssistantActionDetails.Read(action.Details)?.DocumentMenu is not null) return;
         if (await chats.GetByIdForUpdateAsync(action.ChatId, ct) is not { AttentionMode: WhatsAppAttentionMode.Assistant } chat ||
             chat.LastInboundAtUtc > action.DecidedAtUtc) return;
         var config = await settings.GetRuntimeAsync(action.AgentId, ct);
