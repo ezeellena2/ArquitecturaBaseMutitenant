@@ -949,6 +949,62 @@
       }
     },
     {
+      "key": "business.helpdesk",
+      "access": "business",
+      "route": "/org/soporte",
+      "module": "helpdesk",
+      "permissions": [],
+      "anyOfPermissions": [
+        "helpdesk.request",
+        "helpdesk.readall"
+      ],
+      "helpTopics": [
+        "helpdesk.requests"
+      ],
+      "texts": {
+        "es": {
+          "name": "Pedidos de soporte",
+          "asks": [
+            "\u00BFC\u00F3mo busco un pedido anterior?"
+          ]
+        },
+        "en": {
+          "name": "Support requests",
+          "asks": [
+            "How do I find an older request?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "business.helpdesk.detail",
+      "access": "business",
+      "route": "/org/soporte/{id}",
+      "module": "helpdesk",
+      "permissions": [],
+      "anyOfPermissions": [
+        "helpdesk.request",
+        "helpdesk.readall"
+      ],
+      "helpTopics": [
+        "helpdesk.requests"
+      ],
+      "texts": {
+        "es": {
+          "name": "Detalle del pedido de soporte",
+          "asks": [
+            "\u00BFD\u00F3nde veo el estado del pedido?"
+          ]
+        },
+        "en": {
+          "name": "Support request details",
+          "asks": [
+            "Where can I see the status of my request?"
+          ]
+        }
+      }
+    },
+    {
       "key": "business.helpdesk.new",
       "access": "business",
       "route": "/org/soporte/nuevo",
@@ -2372,6 +2428,81 @@
           "name": "Template PDF",
           "asks": [
             "Can organizations edit the PDF after copying the template?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.helpdesk",
+      "access": "platform",
+      "route": "/plataforma/soporte",
+      "permissions": [
+        "platform.helpdesk.read"
+      ],
+      "helpTopics": [
+        "helpdesk.inbox"
+      ],
+      "texts": {
+        "es": {
+          "name": "Bandeja de Soporte",
+          "asks": [
+            "\u00BFC\u00F3mo filtro los pedidos por estado?"
+          ]
+        },
+        "en": {
+          "name": "Support inbox",
+          "asks": [
+            "How do I filter requests by status?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.helpdesk.detail",
+      "access": "platform",
+      "route": "/plataforma/soporte/{id}",
+      "permissions": [
+        "platform.helpdesk.read"
+      ],
+      "helpTopics": [
+        "helpdesk.inbox"
+      ],
+      "texts": {
+        "es": {
+          "name": "Pedido de soporte de una organizaci\u00F3n",
+          "asks": [
+            "\u00BFQu\u00E9 significa una entrega sin confirmar?"
+          ]
+        },
+        "en": {
+          "name": "Organization support request",
+          "asks": [
+            "What does an unconfirmed delivery mean?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.helpdesk.settings",
+      "access": "platform",
+      "route": "/plataforma/configuracion/soporte",
+      "permissions": [
+        "platform.settings.manage"
+      ],
+      "helpTopics": [
+        "helpdesk.settings"
+      ],
+      "texts": {
+        "es": {
+          "name": "Configuraci\u00F3n de Soporte",
+          "asks": [
+            "\u00BFA qui\u00E9nes se aplican estos topes?"
+          ]
+        },
+        "en": {
+          "name": "Support settings",
+          "asks": [
+            "Who do these limits apply to?"
           ]
         }
       }

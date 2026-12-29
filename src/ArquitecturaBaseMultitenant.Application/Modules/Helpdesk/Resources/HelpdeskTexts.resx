@@ -58,4 +58,14 @@
   <data name="Job.helpdesk.daily.Failed" xml:space="preserve"><value>Fallaron {0} pasos.</value></data>
   <data name="Notice.Source.helpdeskDeliveryDelayed" xml:space="preserve"><value>las demoras de Soporte</value></data>
   <data name="Notice.helpdeskDeliveryDelayed" xml:space="preserve"><value>Un pedido de Soporte lleva más de una hora sin llegar a Jira.</value></data>
+  <data name="Screen.business.helpdesk.Name" xml:space="preserve"><value>Pedidos de soporte</value></data>
+  <data name="Screen.business.helpdesk.Ask.1" xml:space="preserve"><value>¿Cómo busco un pedido anterior?</value></data>
+  <data name="Screen.business.helpdesk.detail.Name" xml:space="preserve"><value>Detalle del pedido de soporte</value></data>
+  <data name="Screen.business.helpdesk.detail.Ask.1" xml:space="preserve"><value>¿Dónde veo el estado del pedido?</value></data>
+  <data name="Screen.platform.helpdesk.Name" xml:space="preserve"><value>Bandeja de Soporte</value></data>
+  <data name="Screen.platform.helpdesk.Ask.1" xml:space="preserve"><value>¿Cómo filtro los pedidos por estado?</value></data>
+  <data name="Screen.platform.helpdesk.detail.Name" xml:space="preserve"><value>Pedido de soporte de una organización</value></data>
+  <data name="Screen.platform.helpdesk.detail.Ask.1" xml:space="preserve"><value>¿Qué significa una entrega sin confirmar?</value></data>
+  <data name="Screen.platform.helpdesk.settings.Name" xml:space="preserve"><value>Configuración de Soporte</value></data>
+  <data name="Screen.platform.helpdesk.settings.Ask.1" xml:space="preserve"><value>¿A quiénes se aplican estos topes?</value></data>
 </root>

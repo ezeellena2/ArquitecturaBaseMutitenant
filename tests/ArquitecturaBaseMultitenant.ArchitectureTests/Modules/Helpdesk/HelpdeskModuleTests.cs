@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Features;
@@ -16,9 +18,33 @@ public sealed class HelpdeskModuleTests
         var configuration = new ConfigurationBuilder().Build();
         using var provider = new ServiceCollection().AddHelpdeskModule(configuration).BuildServiceProvider();
         Assert.Empty(provider.GetServices<IFeatureDefinitionContributor>());
+        Assert.Empty(provider.GetServices<IAssistantScreenSource>());
         var availability = provider.GetRequiredService<HelpdeskAvailability>();
         Assert.False(availability.IsEnabled);
         Assert.False(availability.IsWebhookEnabled);
+    }
+
+    [Fact]
+    public void Installed_screens_offer_help_with_the_same_permissions_as_the_routes_without_loading_private_records()
+    {
+        using var provider = new ServiceCollection().AddHelpdeskModule(HelpdeskTestConfiguration.Create()).BuildServiceProvider();
+        var screens = Assert.Single(provider.GetServices<IAssistantScreenSource>()).Screens;
+        Assert.Equal(6, screens.Count);
+        Assert.Equal(4, screens.SelectMany(screen => screen.HelpTopics).Distinct(StringComparer.Ordinal).Count());
+        foreach (var screen in screens)
+        {
+            Assert.Null(screen.Record);
+            Assert.Single(screen.HelpTopics);
+            if (screen.Key is "business.helpdesk" or "business.helpdesk.detail")
+                Assert.Equal([Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll], screen.AnyOfPermissions);
+            else
+                Assert.Equal(screen.Key switch
+                {
+                    "business.helpdesk.new" => Permissions.Helpdesk.Request,
+                    "platform.helpdesk.settings" => PlatformPermissions.Settings.Manage,
+                    _ => PlatformPermissions.Helpdesk.Read,
+                }, Assert.Single(screen.Permissions));
+        }
     }
 
     [Theory]

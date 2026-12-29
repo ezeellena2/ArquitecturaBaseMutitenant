@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** en curso · S1. K0, K1, B1 a B7 y F1 a F6 en la rama. Migración sobre Marca y pruebas locales con PostgreSQL, dos organizaciones y dos copias de la API. El historial admite búsqueda completa, «Ver más» y «más de 1.000» en la organización y en Plataforma. Jira se simuló. B9 documenta la instalación y el retiro. Quedan la revisión del primer par y los controles de cierre. Los canales van aparte. F7 espera a B8b.
+**Estado:** en curso · S1. K0, K1, B1 a B7 y F1 a F6 en la rama. Migración sobre Marca y pruebas locales con PostgreSQL, dos organizaciones y dos copias de la API. El historial admite búsqueda completa, «Ver más» y «más de 1.000» en la organización y en Plataforma. Jira se simuló. B9 documenta la instalación y el retiro. Quedan la revisión del primer par y los controles de cierre. El primer par registra las seis pantallas y sus permisos con cuatro ayudas de B8a. Las consultas de pedidos por canal van aparte. WhatsApp espera a E2 y B8b y F7 esperan a E3.
 
 **Quién:** Codex toma S1 por indicación de coordinación. La revisión independiente sigue la [condición de cierre](../../guides/condicion-de-cierre.md).
 

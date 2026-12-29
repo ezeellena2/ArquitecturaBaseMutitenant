@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
@@ -29,7 +30,7 @@ internal sealed class HelpdeskIntegrationIdempotencyContributor(HelpdeskAccessGu
         IdempotentReplayResponse.Json(ReferenceKind, id, 202, new
         {
             Id = id,
-            Path = $"/org/soporte/{id:D}",
+            Path = ReturnUrls.Request(id),
             Message = HelpdeskTexts.Get("Helpdesk.Integration.Receipt", CultureInfo.CurrentUICulture),
         });
 }

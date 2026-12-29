@@ -36,7 +36,7 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
                     if (origin.Value is null || !row.BeginDelivery(clock.GetUtcNow().UtcDateTime))
                         return Error.ServiceUnavailable("Http.ServiceUnavailable", "Support delivery is not available.");
                     draft = new(target, row.Type, row.Title, row.Description, org.Name, row.Screen,
-                        row.ScreenPath, row.ApiVersion, row.LastTraceId, origin.Absolute($"/plataforma/soporte/{id:D}"));
+                        row.ScreenPath, row.ApiVersion, row.LastTraceId, origin.Absolute(ReturnUrls.PlatformRequest(id)));
                 }
                 return Result.Success<HelpdeskDispatch?>(new(target, row.Revision, row.DeliveryState, row.JiraId,
                     draft, row.RefreshPendingSinceUtc is not null));

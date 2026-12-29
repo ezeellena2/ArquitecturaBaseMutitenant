@@ -17,7 +17,7 @@ internal sealed class HelpdeskTicketIssuer(IHelpdeskTicketClient client)
             || !Uri.TryCreate(draft.InboxUrl, UriKind.Absolute, out var link)
             || link.Scheme != Uri.UriSchemeHttps && !(link.IsLoopback && link.Scheme == Uri.UriSchemeHttp)
             || link.UserInfo.Length != 0 || link.Query.Length != 0 || link.Fragment.Length != 0
-            || !link.AbsolutePath.Equals($"/plataforma/soporte/{draft.Target.RequestId:D}", StringComparison.OrdinalIgnoreCase))
+            || !link.AbsolutePath.Equals(ReturnUrls.PlatformRequest(draft.Target.RequestId), StringComparison.OrdinalIgnoreCase))
             return Invalid;
         return client.CreateAsync(draft, ct);
     }

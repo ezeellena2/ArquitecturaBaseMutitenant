@@ -58,4 +58,14 @@
   <data name="Job.helpdesk.daily.Failed" xml:space="preserve"><value>{0} steps failed.</value></data>
   <data name="Notice.Source.helpdeskDeliveryDelayed" xml:space="preserve"><value>support request delays</value></data>
   <data name="Notice.helpdeskDeliveryDelayed" xml:space="preserve"><value>A support request has been waiting for delivery to Jira for over an hour.</value></data>
+  <data name="Screen.business.helpdesk.Name" xml:space="preserve"><value>Support requests</value></data>
+  <data name="Screen.business.helpdesk.Ask.1" xml:space="preserve"><value>How do I find an older request?</value></data>
+  <data name="Screen.business.helpdesk.detail.Name" xml:space="preserve"><value>Support request details</value></data>
+  <data name="Screen.business.helpdesk.detail.Ask.1" xml:space="preserve"><value>Where can I see the status of my request?</value></data>
+  <data name="Screen.platform.helpdesk.Name" xml:space="preserve"><value>Support inbox</value></data>
+  <data name="Screen.platform.helpdesk.Ask.1" xml:space="preserve"><value>How do I filter requests by status?</value></data>
+  <data name="Screen.platform.helpdesk.detail.Name" xml:space="preserve"><value>Organization support request</value></data>
+  <data name="Screen.platform.helpdesk.detail.Ask.1" xml:space="preserve"><value>What does an unconfirmed delivery mean?</value></data>
+  <data name="Screen.platform.helpdesk.settings.Name" xml:space="preserve"><value>Support settings</value></data>
+  <data name="Screen.platform.helpdesk.settings.Ask.1" xml:space="preserve"><value>Who do these limits apply to?</value></data>
 </root>

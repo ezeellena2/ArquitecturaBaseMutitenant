@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
@@ -29,6 +30,6 @@ internal sealed class HelpdeskDeliveryNotificationSource(PlatformHelpdeskAccessG
         var current = await access.CheckAsync(cancellationToken);
         if (current.IsFailure || current.Value != context.UserId) return [];
         return [.. rows.Select(row => new NotificationItem($"{Kind}:{row.Id:N}", Kind, new Dictionary<string, string>(),
-            row.CreatedAtUtc + Delay, $"/plataforma/soporte/{row.Id:D}", Read: false))];
+            row.CreatedAtUtc + Delay, ReturnUrls.PlatformRequest(row.Id), Read: false))];
     }
 }

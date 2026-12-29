@@ -63,15 +63,17 @@ public sealed class ConstantQueryRouteInventoryTests
               "/b":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Feed"}}}}}}},
               "/c/search":{"post":{"responses":{"200":{"content":{"application/json":{"schema":{"anyOf":[{"$ref":"#/components/schemas/PagedResultOfRow"}]}}}}}}},
               "/d":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Row"}}}}}}}},
+              "/f":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Inbox"}}}}}}},
               "/e":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Row"}}}}}}}
             },"components":{"schemas":{
               "PagedResultOfRow":{"properties":{"items":{"type":"array"},"totalCount":{"type":"integer"}}},
               "Feed":{"properties":{"items":{"type":"array"},"nextCursor":{"type":["null","string"]},"hasMore":{"type":"boolean"}}},
+              "Inbox":{"properties":{"requests":{"$ref":"#/components/schemas/Feed"},"openCount":{"type":"integer"}}},
               "Row":{"properties":{"items":{"type":"array"},"name":{"type":"string"}}}
             }}}
             """);
 
-        Assert.Equal(["GET /a", "GET /b", "POST /c/search"], PagedRoutes(contract.RootElement).Order(StringComparer.Ordinal));
+        Assert.Equal(["GET /a", "GET /b", "GET /f", "POST /c/search"], PagedRoutes(contract.RootElement).Order(StringComparer.Ordinal));
     }
 
     private static HashSet<string> PagedRoutes(JsonElement contract)
@@ -91,10 +93,16 @@ public sealed class ConstantQueryRouteInventoryTests
     {
         if (!response.TryGetProperty("content", out var content) || !content.TryGetProperty("application/json", out var json)) return false;
         var name = Reference(json.GetProperty("schema"));
-        return name is not null && schemas.GetProperty(name).TryGetProperty("properties", out var properties)
-            && properties.TryGetProperty("items", out _)
-            && new[] { "totalCount", "hasNext", "nextCursor", "hasMore" }.Any(key => properties.TryGetProperty(key, out _));
+        if (name is null || !schemas.GetProperty(name).TryGetProperty("properties", out var properties)) return false;
+        // La bandeja entrega los totales por fuera de la página de pedidos.
+        if (properties.TryGetProperty("requests", out var requests) && Reference(requests) is { } page
+            && schemas.GetProperty(page).TryGetProperty("properties", out var nested) && IsPage(nested)) return true;
+        return IsPage(properties);
     }
+
+    private static bool IsPage(JsonElement properties) =>
+        properties.TryGetProperty("items", out _)
+            && new[] { "totalCount", "hasNext", "nextCursor", "hasMore" }.Any(key => properties.TryGetProperty(key, out _));
 
     private static string? Reference(JsonElement schema)
     {
