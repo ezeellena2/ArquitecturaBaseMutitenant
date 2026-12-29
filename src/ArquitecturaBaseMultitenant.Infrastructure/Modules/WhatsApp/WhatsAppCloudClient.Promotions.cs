@@ -23,9 +23,9 @@ internal sealed partial class WhatsAppCloudClient
             || organizationId is not { } tenantId || outboxMessageId is not { } id) return null;
         try
         {
-            var withdrawn = await tenants.RunInScopeAsync(tenantId, (services, token) =>
-                IsPromotionWithdrawnAsync(services, id, token), ct);
-            return withdrawn ? Definitive(WhatsAppSendFailures.ConsentWithdrawn) : null;
+            var failure = await tenants.RunInScopeAsync(tenantId, (services, token) =>
+                PromotionFailureAsync(services, id, token), ct);
+            return failure is null ? null : Definitive(failure);
         }
         catch (Exception exception)
         {
@@ -35,15 +35,20 @@ internal sealed partial class WhatsAppCloudClient
     }
 
     // Lecturas separadas: las plantillas y los chats van a vivir en bases distintas (ADR 0081).
-    private static async Task<bool> IsPromotionWithdrawnAsync(IServiceProvider services, Guid outboxMessageId, CancellationToken ct)
+    private static async Task<string?> PromotionFailureAsync(IServiceProvider services, Guid outboxMessageId, CancellationToken ct)
     {
         var contacts = services.GetRequiredService<IWhatsAppContactReader>();
-        if (await contacts.FindChatTemplateAsync(outboxMessageId, ct) is not { } sent
-            || await services.GetRequiredService<IWhatsAppTemplateReader>().FindAsync(false, sent.TemplateId, ct)
-                is not { Category: WhatsAppTemplateCategory.Marketing }) return false;
+        if (await contacts.FindChatTemplateAsync(outboxMessageId, ct) is not { } sent) return null;
+        // Solo una plantilla de Utilidad queda exenta. Si se borró mientras esperaba en la cola, exigimos consentimiento.
+        var template = await services.GetRequiredService<IWhatsAppTemplateReader>().FindAsync(false, sent.TemplateId, ct);
+        if (template?.Category == WhatsAppTemplateCategory.Utility) return null;
         // Un contacto que ya no está tampoco acepta: no vale el valor por defecto del enum, que es Accepted.
-        return sent.CustomerId is not { } customerId
-            || !(await contacts.ListConsentsAsync([customerId], ct)).TryGetValue(customerId, out var consent)
-            || consent != WhatsAppConsent.Accepted;
+        if (sent.CustomerId is { } customerId
+            && (await contacts.ListConsentsAsync([customerId], ct)).TryGetValue(customerId, out var consent))
+        {
+            if (consent == WhatsAppConsent.Accepted) return null;
+            if (consent == WhatsAppConsent.Unsubscribed) return WhatsAppSendFailures.ConsentWithdrawn;
+        }
+        return template is null ? WhatsAppErrors.TemplateNotFoundCode : WhatsAppSendFailures.ConsentWithdrawn;
     }
 }
