@@ -9,6 +9,8 @@ Tomá como raíz el back donde vive esta skill. Si arrancaste en el front, está
 
 ## 1. Elegí el alcance antes de editar
 
+Para un desarrollo nuevo, después de consultar el manual, empezá por [Premisas](../../../docs/guides/nuevo-desarrollo.md#premisas-del-plan). Desde el back usá `node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/<área>/plan.md --crear "Título"` o `--actualizar` sobre su plan abierto. Mostrá los pendientes al planificar, resolvé los rojos antes de programar y verificá con `--cierre` contra código y pruebas al entregar. Respetá las respuestas y tareas existentes. Los bugs y arreglos quedan fuera.
+
 [Consultá la documentación de la tarea](../../../docs/rules/documentacion.md#entregables-de-un-desarrollo) antes de proponer una pantalla o escribir código.
 
 - **Ticket KAN individual.** Empezá por [ticket](../ticket/SKILL.md) y su `preparar` antes de tomarlo o editar. Respetá su reserva, verificación y entrega sin commit directo. Usá la guía de desarrollo para el diseño dentro de ese alcance.

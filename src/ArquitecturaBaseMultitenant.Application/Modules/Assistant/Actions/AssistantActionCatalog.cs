@@ -132,7 +132,7 @@ internal sealed class AssistantActionCatalog
         values.SingleOrDefault(value => value.Field == field)?.Resolved is { ValueKind: System.Text.Json.JsonValueKind.String } id
             && Guid.TryParse(id.GetString(), out var parsed) ? parsed : null;
 
-    private static bool IsOfAccess(AssistantActionRequirementKind kind, Access access) => kind switch
+    internal static bool IsOfAccess(AssistantActionRequirementKind kind, Access access) => kind switch
     {
         AssistantActionRequirementKind.Consumer => access == Access.Consumer,
         AssistantActionRequirementKind.Self

@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabiliti
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Services.Platform;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -214,6 +215,87 @@ public sealed class CapabilityInvokerTests
         }
     }
 
+    [Theory]
+    [InlineData(CapabilityChannel.Assistant, 0)]
+    [InlineData(CapabilityChannel.Assistant, 1)]
+    [InlineData(CapabilityChannel.Assistant, 2)]
+    [InlineData(CapabilityChannel.Mcp, 0)]
+    [InlineData(CapabilityChannel.Mcp, 1)]
+    [InlineData(CapabilityChannel.Mcp, 2)]
+    public async Task Missing_company_uses_only_an_unambiguous_authorized_company(CapabilityChannel channel, int count)
+    {
+        var caller = new FakeCaller(Access.Business, channel)
+        {
+            PermittedCompanies = [.. new[] { CompanyA, CompanyB }.Take(count)],
+        };
+        var invoker = new CapabilityInvoker(caller, new FakeReadOnlyScope(), new CompanyActivityReader(CompanyA, CompanyB, Guid.CreateVersion7()));
+        var read = new ReadCapability("org_company_probe", 1, Access.Business, [Permissions.Company.Members.Read], null,
+            [new("companyId", "uuid", true), CapabilityParameter.Page])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = [],
+            Screen = null,
+        };
+        var calls = 0;
+        Task<Result<CapabilityData>> Execute(CapabilityArguments args, CancellationToken ct)
+        {
+            calls++;
+            Assert.Equal(CompanyA, args.Id("companyId"));
+            Assert.Equal(2, args.Page);
+            return Task.FromResult(Result.Success<CapabilityData>(CapabilityValue.Of("ok")));
+        }
+
+        var missing = await invoker.InvokeAsync(read, JsonSerializer.SerializeToElement(new { page = 2 }), Execute, Ct);
+        Assert.Equal(count == 1, missing.IsSuccess);
+        if (count == 0) Assert.Equal(CapabilityErrors.NotAvailableCode, missing.Error.Code);
+        if (count == 2)
+        {
+            Assert.Equal(CapabilityErrors.CompanyRequiredCode, missing.Error.Code);
+            Assert.NotNull(missing.Error.Metadata);
+            var choices = Assert.IsAssignableFrom<IReadOnlyList<CapabilityCompanyChoice>>(missing.Error.Metadata["choices"]);
+            Assert.Equal([CompanyA, CompanyB], choices.Select(choice => choice.Id));
+        }
+
+        var foreign = await invoker.InvokeAsync(read, JsonSerializer.SerializeToElement(new { companyId = Guid.CreateVersion7() }), Execute, Ct);
+        Assert.Equal(count == 0 ? CapabilityErrors.NotAvailableCode : CompanyErrors.NotFound.Code, foreign.Error.Code);
+        Assert.Null(foreign.Error.Metadata);
+        var invalid = await invoker.InvokeAsync(read, JsonSerializer.SerializeToElement(new { page = 0 }), Execute, Ct);
+        Assert.Equal(CapabilityErrors.NotAvailableCode, invalid.Error.Code);
+        Assert.Equal(count == 1 ? 1 : 0, calls);
+    }
+
+    [Theory]
+    [InlineData(CapabilityChannel.Assistant)]
+    [InlineData(CapabilityChannel.Mcp)]
+    public async Task Every_module_is_required_for_discovery_execution_and_delivery(CapabilityChannel channel)
+    {
+        var caller = new FakeCaller(Access.Business, channel) { Disabled = "assistant" };
+        var invoker = new CapabilityInvoker(caller, new FakeReadOnlyScope());
+        var read = new ReadCapability("org_chat_probe", 1, Access.Business, [], "whatsapp", [])
+        {
+            AlsoRequires = ["assistant"],
+            Exposure = CapabilityExposure.Organization,
+            Routes = [],
+            Screen = null,
+        };
+        var calls = 0;
+        Task<Result<CapabilityData>> Execute(CapabilityArguments args, CancellationToken ct)
+        {
+            calls++;
+            caller.Disabled = "assistant";
+            return Task.FromResult(Result.Success<CapabilityData>(CapabilityValue.Of("ok")));
+        }
+        Assert.Empty(await invoker.ListAvailableAsync([read], item => item, Ct));
+        var blocked = await invoker.InvokeAsync(read, EmptyArgs, Execute, Ct);
+        Assert.Equal(CapabilityErrors.NotAvailableCode, blocked.Error.Code);
+        Assert.Equal(0, calls);
+        caller.Disabled = null;
+        Assert.True(await invoker.IsAvailableAsync(read, Ct));
+        var revoked = await invoker.InvokeAsync(read, EmptyArgs, Execute, Ct);
+        Assert.Equal(CapabilityErrors.NotAvailableCode, revoked.Error.Code);
+        Assert.Equal(1, calls);
+    }
+
     [Fact]
     public async Task Unversioned_reads_select_once_before_authorization_and_do_not_fall_back()
     {
@@ -237,6 +319,7 @@ public sealed class CapabilityInvokerTests
 
     private sealed class FakeCaller(Access access, CapabilityChannel channel) : ICapabilityCaller
     {
+        public string? Disabled { get; set; }
         public HashSet<Guid>? PermittedCompanies { get; set; }
 
         public Access? Access => access;
@@ -248,6 +331,7 @@ public sealed class CapabilityInvokerTests
         {
             if (permissions.Contains("denied", StringComparer.Ordinal)) return Task.FromResult(false);
             if (requestedAccess is not null && requestedAccess != access) return Task.FromResult(false);
+            if (module is not null && module == Disabled) return Task.FromResult(false);
             if (companyId is { } cid && PermittedCompanies is not null)
                 return Task.FromResult(PermittedCompanies.Contains(cid));
             if (permissions.Any(Permissions.CompanyScoped.Contains) && PermittedCompanies is { Count: 0 })

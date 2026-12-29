@@ -5,6 +5,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 
 public interface IFormApprovalReader
 {
+    /// <summary>La persona a excluir al abrir la tarea, aun si ya se liberó el archivo.</summary>
+    Task<Guid?> FindReviewerAsync(Guid documentId, CancellationToken ct);
+    Task<IReadOnlyList<Guid>> ListCorrectorsAsync(Guid definitionId, Guid revisionId, CancellationToken ct);
+    Task<bool> HasCorrectedAsync(Guid definitionId, Guid revisionId, Guid userId, CancellationToken ct);
     Task<bool> CanSeeFormAsync(Guid definitionId, CancellationToken ct);
     Task<PagedResult<FormApprovalQueueRow>> ListAsync(Guid definitionId, FormApprovalViewer viewer, FormApprovalPageRequest request,
         CancellationToken ct);

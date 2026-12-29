@@ -1,6 +1,6 @@
 # Integraciones
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-28
 
 Módulo quitable `integrations`: una organización les da a sistemas externos credenciales con roles propios, y esos sistemas leen, piden reportes y hacen cambios por un servidor MCP (Model Context Protocol) con las mismas reglas que la web.
 
@@ -36,9 +36,12 @@ flowchart TD
 
 ## Rutas
 
+En `tools/list`, `annotations.readOnlyHint` distingue las consultas de las escrituras y `destructiveHint` señala las eliminaciones. Son indicaciones para el cliente y no dan permisos. Las lecturas con `ExternalText` publican en `_meta.externalText` las rutas relativas a `value` que pueden incluir texto de terceros. La vista previa usa esa declaración para `readsThirdPartyText`.
+
 | Método y ruta | Permiso | Qué hace |
 |---|---|---|
 | `GET /api/organization/integrations` | `integrations.manage` | Lista paginada, con filtro por estado. |
+| `GET /api/organization/integrations/tools?credentialId=` | `integrations.manage` | Dirección pública y catálogo de herramientas instaladas. Con una credencial propia, indica el último uso y cuáles descubriría en `tools/list`. Una ajena da 404. Una vencida o revocada no ve ninguna. |
 | `GET /api/organization/integrations/{id}` | `integrations.manage` | La ficha de una credencial. |
 | `POST /api/organization/integrations` | `integrations.manage` | Crea y devuelve el secreto una sola vez (201, con `Idempotency-Key`). |
 | `PUT /api/organization/integrations/{id}` | `integrations.manage` | Edita nombre, descripción y roles, con `version`. |
@@ -80,8 +83,11 @@ flowchart TD
 
 ## Conectar un cliente
 
+En [Conectar por MCP](../manual/organizacion/conectar-un-cliente-mcp.mdx), quien administra integraciones puede copiar la dirección y la configuración del cliente, y comparar las herramientas de cada credencial. Esa vista previa no registra actividad. Al crear o rotar una credencial, **Probar la conexión** usa el secreto todavía visible para consultar `tools/list`. Después solo se puede comprobar el último uso registrado.
+
 - `POST /mcp` acepta MCP Streamable HTTP sin sesión en el servidor. El cliente usa la dirección HTTPS de la instalación terminada en `/mcp` y el encabezado `Authorization: Bearer <secreto>`.
 - El orden de cada pedido (`IntegrationCredentialMiddleware`): la cuota por IP; la credencial y que la organización esté activa (si no, 401 `Integrations.Credential.Invalid`); el módulo prendido (si no, 404); las cuotas `tenant` e `integrationCall` de la credencial, que se ajustan en la configuración de Plataforma ([cuotas](../rules/cuotas.md)), y el último uso. Un 429 informa `Retry-After`.
+- El último uso se registra como máximo una vez por minuto por credencial. El servicio evita escrituras seguidas y la base comprueba el intervalo entre réplicas y que el prefijo siga vigente.
 - Desde que se confirma una rotación, el secreto anterior recibe 401.
 - Las escrituras pasan por los mismos servicios y reglas que la web, quedan atribuidas a la integración y, con clave de idempotencia, recuperan su recibo aunque la respuesta se haya perdido ([idempotencia](../rules/idempotencia.md)).
 - **Con la organización en mantenimiento o con sus datos sin responder**, `initialize`, `tools/list` y `resources/list` siguen y cada `tools/call` devuelve un resultado con `isError: true` y `{ code, detail, traceId }` ([errores](#errores)). `resources/read` contesta lo mismo como error del protocolo. Quien no tiene la herramienta o la guía recibe que no está disponible, como siempre. En mantenimiento no ejecuta nada ni gasta la `idempotencyKey`: el cliente espera unos minutos y repite con la misma clave. Con los datos sin responder no se garantiza, porque puede cortarse a la mitad: antes de repetir un cambio, comprueba si quedó guardado. En los dos casos vuelve a leer antes de editar o quitar, porque la `version` pudo cambiar en el medio. Hoy ninguna organización queda así: hacen falta los traslados entre bases (E10-H).
@@ -91,10 +97,11 @@ flowchart TD
 - `tools/list` publica, en cada llamada, lo que esta credencial puede usar según sus roles, sus empresas y los módulos prendidos, y se vuelve a comprobar al ejecutar (`McpCapabilityCatalog`).
 - Se publican las lecturas y los reportes del acceso Empresa del [catálogo de capacidades](reportes.md#catálogo-de-capacidades), y solo las acciones que tienen un escritor MCP (`IMcpActionWriter`) para su ruta de guardado. Por eso, por ejemplo, anular una respuesta o los datos de las personas de Formularios no salen por MCP.
 - Los reportes reciben `metrics` y, opcionalmente, `filters`, `groupBy` y `sort`; devuelven hasta 50 filas agregadas con sus columnas, el total y `truncated` ([Reportes](reportes.md)).
+- Las fichas de empresa y sus miembros permiten omitir `companyId`. Si hay una sola empresa activa autorizada, se usa esa. Si hay varias, `Capability.CompanyRequired` devuelve opciones con identificador y nombre para elegir y volver a consultar.
 - Los destinos y las empresas van por UUID. Una versión vieja da conflicto. Repetir una acción con la misma clave de idempotencia y los mismos argumentos devuelve el recibo sin repetir el efecto.
 - Los textos de una acción se limpian al entrar, como en la web ([textos libres](../rules/textos-libres.md)): dos nombres que se ven igual son el mismo.
 - Un error trae `code`, `detail` y `traceId`. Si el problema está en un argumento, suma `errors` con el motivo de cada uno, por ejemplo en `parentFolder`. En una lista dice la posición.
-- Cada herramienta tiene abajo su sección con una llamada y una respuesta de ejemplo abreviada; un test exige una por herramienta publicada.
+- Cada herramienta publicada tiene una llamada y una respuesta abreviadas en su ficha. La consulta de módulos se describe en [Módulos](modulos-operacion.md#org_modules_v1). Las lecturas devuelven los datos dentro de `value`.
 
 ### `org_users_v1`
 
@@ -262,6 +269,60 @@ Fijá un formulario con `form eq` para usar las claves de `org_form_record_colum
 
 Llamada `{"name":"form_submissions_v1","arguments":{"metrics":[{"key":"count"},{"key":"items"}]}}`. Respuesta `{"columns":[{"key":"count"},{"key":"items"}],"rows":[["2","5"]],"totalRows":1,"truncated":false}`.
 
+### `org_form_settings_v1`
+
+Con `forms.read` y Formularios activo, muestra los límites de archivos y documentos. `id` y `version` sirven para ambas versiones de `forms_settings_edit`.
+
+Llamada `{"name":"org_form_settings_v1","arguments":{}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","version":0,"maxFileMiB":10}}`.
+
+### `org_form_catalog_v1`
+
+Con `formcatalogs.read` y Formularios activo, pide el `catalogId` obtenido en `org_form_catalogs_v1`. En un catálogo manual, `search`, `page` y `pageSize` permiten filtrar y recorrer las opciones. La respuesta incluye la versión para editar opciones o descartar una propuesta.
+
+Llamada `{"name":"org_form_catalog_v1","arguments":{"catalogId":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","version":7,"name":"Repuestos","options":{"items":[],"totalCount":0}}}`.
+
+### `org_form_missing_topics_v1`
+
+Con `forms.manage`, Formularios y Asistente activos, lista los temas de formularios solicitados que faltan. Admite `search` y `status`. Por defecto muestra los pendientes.
+
+Llamada `{"name":"org_form_missing_topics_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[{"id":"00000000-0000-4000-8000-000000000001","topic":"Devoluciones","version":7}],"totalCount":1}}`.
+
+### `org_form_documents_v1`
+
+Con `formrecords.read` y Formularios activo, busca documentos por `formId`, `state` o `search`. Con `documentId` solo, informa si el documento sigue en lectura. Omite el contenido, los campos extraídos y los enlaces al archivo.
+
+Llamada `{"name":"org_form_documents_v1","arguments":{"documentId":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"value":{"items":[{"id":"00000000-0000-4000-8000-000000000001","fileName":"pedido.pdf"}],"isReading":true,"totalCount":1}}`.
+
+### `org_whatsapp_assistants_v1`
+
+Con `whatsapp.manage`, WhatsApp y Asistente activos, busca por `search` o `status` sin crear un asistente principal. Usá `assistantId` para consultar una ficha. `version` incluye los cambios de conocimiento para editar. `removalVersion` corresponde a la baja.
+
+Llamada `{"name":"org_whatsapp_assistants_v1","arguments":{"assistantId":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","name":"Ventas","isPrimary":false,"isActive":true,"version":9,"removalVersion":7}}`.
+
+### `org_whatsapp_teams_v1`
+
+Con `whatsapp.manage` y WhatsApp activo, busca por nombre con `search` o consulta una ficha con `teamId`. Muestra la bandeja, la cantidad de integrantes y la versión para cambiar el asistente del equipo.
+
+Llamada `{"name":"org_whatsapp_teams_v1","arguments":{"teamId":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","name":"Ventas","inbox":"Customers","memberCount":3,"version":7}}`.
+
+### `org_whatsapp_attention_v1`
+
+Con `whatsapp.manage`, WhatsApp y Asistente activos, devuelve la atención de ambas bandejas. `id` identifica la organización y `version` toma la versión más reciente de las dos.
+
+Llamada `{"name":"org_whatsapp_attention_v1","arguments":{}}`. Respuesta `{"value":{"id":"00000000-0000-4000-8000-000000000001","version":7,"customers":{"mode":"Assistant"},"internal":{"mode":"Person"}}}`.
+
+### `org_whatsapp_unanswered_topics_v1`
+
+Con `whatsapp.manage`, WhatsApp y Asistente activos, lista temas sin respuesta. Admite `status` y `search`. Sin estado explícito consulta los pendientes.
+
+Llamada `{"name":"org_whatsapp_unanswered_topics_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[{"id":"00000000-0000-4000-8000-000000000001","topic":"Plazos de entrega","version":7}],"totalCount":1}}`.
+
+### `org_whatsapp_settings_v1`
+
+Con `settings.read` y WhatsApp activo, informa los plazos de conservación de los chats y la duración de las sesiones de los flujos.
+
+Llamada `{"name":"org_whatsapp_settings_v1","arguments":{}}`. Respuesta `{"value":{"chatRetentionDays":30,"flowSessionHours":2}}`.
+
 ### `roles_create_v1`
 
 Crea un rol con `roles.manage`. Pide `name`, `scope`, `permissions` e `idempotencyKey`. Admite `description` y `companyId` según el alcance.
@@ -312,7 +373,7 @@ Llamada `{"name":"formcatalogs_discard_v1","arguments":{"target":"00000000-0000-
 
 ### `forms_settings_edit_v1`
 
-Cambia el tamaño máximo por archivo de Formularios de la organización de la credencial, con `forms.manage` y el módulo habilitado. Para configurar el cliente, una persona con acceso de Empresa a esa misma organización obtiene el identificador de `activeTenantId` en `GET /api/me`. Ese valor va en `target`. Con `forms.read` puede consultar la versión en `GET /api/organization/forms/settings` (0 antes del primer guardado).
+Cambia el tamaño máximo por archivo de Formularios de la organización de la credencial, con `forms.manage` y el módulo habilitado. Con `forms.read`, la credencial obtiene en `org_form_settings_v1` el `id` que envía como `target` y la `version` vigente (0 antes del primer guardado).
 
 Llamada `{"name":"forms_settings_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"maxFileMiB":12}}`. Respuesta `{"version":1}`.
 
@@ -324,7 +385,7 @@ Llamada `{"name":"forms_settings_edit_v2","arguments":{"target":"00000000-0000-4
 
 ### `assistant_agent_edit_v2`
 
-Edita el perfil, los conocimientos o los casos de un asistente de WhatsApp de la organización. Requiere `whatsapp.manage` y la versión vigente del asistente.
+Edita el perfil, los conocimientos o los casos de un asistente de WhatsApp de la organización. Requiere `whatsapp.manage` y la `version` de la ficha en `org_whatsapp_assistants_v1`.
 
 Llamada `{"name":"assistant_agent_edit_v2","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"presentation":"Puedo ayudarte con tus pedidos."}}`. Respuesta `{"version":8,"knowledgeVersion":3}`.
 
@@ -336,9 +397,9 @@ Llamada `{"name":"assistants_create_v1","arguments":{"name":"Pedidos","idempoten
 
 ### `assistants_remove_v1`
 
-Da de baja un asistente secundario activo. Requiere `whatsapp.manage` y la versión vigente. Los equipos que lo usaban pasan al principal.
+Da de baja un asistente secundario activo con `whatsapp.manage`. Para comprobar que sigue vigente, enviá `removalVersion` de `org_whatsapp_assistants_v1` en el campo opcional `version`. Los equipos que lo usaban pasan al principal.
 
-Llamada `{"name":"assistants_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"assistants_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
 
 ### `whatsappteams_assistant_edit_v1`
 
@@ -348,21 +409,21 @@ Llamada `{"name":"whatsappteams_assistant_edit_v1","arguments":{"target":"000000
 
 ### `whatsappattention_edit_v1`
 
-Configura la atención de Clientes e Internos con `whatsapp.manage` y ambos módulos habilitados. Usá el `activeTenantId` de la organización como `target`. Enviá la versión más reciente de las dos bandejas consultadas en `GET /api/organization/whatsapp/attention`, o 0 antes del primer guardado. Los campos `customersMode` e `internalMode` usan `Person` o `Assistant`. La vuelta usa `Idle`, `Resolved` o `Never`. Los minutos corresponden a `Idle`.
+Configura la atención de Clientes e Internos con `whatsapp.manage` y ambos módulos habilitados. Usá el `id` de `org_whatsapp_attention_v1` como `target` y su `version`, que vale 0 antes del primer guardado. Los campos `customersMode` e `internalMode` usan `Person` o `Assistant`. La vuelta usa `Idle`, `Resolved` o `Never`. Los minutos corresponden a `Idle`.
 
 Llamada `{"name":"whatsappattention_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":0,"customersMode":"Assistant","customersReturnRule":"Resolved"}}`. Respuesta `{"customers":{"mode":"Assistant","returnRule":"Resolved","idleMinutes":null,"version":109},"internal":{"mode":"Person","returnRule":"Never","idleMinutes":null,"version":109}}`.
 
 ### `unansweredtopics_dismiss_v1`
 
-Descarta un tema de preguntas sin respuesta de la organización de la credencial. Requiere Asistente y WhatsApp habilitados y `whatsapp.manage`. Usá el identificador y la versión que devuelve `GET /api/organization/whatsapp/unanswered-topics`.
+Descarta un tema de preguntas sin respuesta de la organización de la credencial. Requiere Asistente y WhatsApp habilitados y `whatsapp.manage`. Tomá el `id` de `org_whatsapp_unanswered_topics_v1` como `target` y su `version` para detectar si hubo nuevas preguntas. La versión es opcional.
 
-Llamada `{"name":"unansweredtopics_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"unansweredtopics_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
 
 ### `missingforms_dismiss_v1`
 
-Descarta un tema de formularios que faltan de la organización de la credencial. Requiere Asistente y Formularios habilitados y `forms.manage`. Usá el identificador y la versión que devuelve `GET /api/organization/forms/missing`.
+Descarta un tema de formularios que faltan de la organización de la credencial. Requiere Asistente y Formularios habilitados y `forms.manage`. Usá el `id` de `org_form_missing_topics_v1` como `target` y su `version` para detectar si cambió el tema. La versión es opcional.
 
-Llamada `{"name":"missingforms_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001"}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"missingforms_dismiss_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7}}`. Respuesta `{"version":8}`.
 
 ### `org_form_folders_v1`
 
@@ -432,7 +493,7 @@ Llamada `{"name":"formcatalogs_folders_assign_v1","arguments":{"target":"0000000
 
 ### `org_help_v1`
 
-Lee las guías de uso de lo que la credencial puede usar, también disponibles como recursos `help://<topicKey>` con `resources/list` y `resources/read`. `topicKey` pide un tema y `search` trae hasta tres que tengan esa palabra en el título. Sin ninguno de los dos, o si nada coincide, devuelve en `topics` los temas que puede pedir. Filtra y revalida siempre acceso Business, permisos vigentes y módulos habilitados.
+Lee las guías publicadas para credenciales (`forIntegrations`), también disponibles como recursos `help://<topicKey>` con `resources/list` y `resources/read`. `topicKey` pide un tema y `search` trae hasta tres coincidencias por palabras en título, claves y texto, sin distinguir acentos. Sin ninguno de los dos, o si nada coincide, devuelve en `topics` los temas que puede pedir. Comprueba acceso Business, permisos vigentes y todos los módulos de la pantalla antes de buscar y al entregar. Una guía de empresa exige los permisos juntos en una misma empresa. La cuenta personal, sus avisos y la gestión de credenciales quedan fuera.
 
 Los artículos vienen con el Asistente. En una instalación sin ese módulo la herramienta no se ofrece, `resources/list` va vacío y el resto del servidor sigue igual.
 
@@ -487,5 +548,6 @@ Al desplegar por primera vez una versión con el actor de integración, el módu
 - `IntegrationCredentialManagementTests`, `IntegrationCredentialIsolationTests` e `IntegrationRolePermissionTests` comprueban administración, rotación, aislamiento, permisos y escrituras.
 - `IntegrationCredentialExpiryNoticeTests`, `IntegrationFeedbackTests` y `McpIpAdmissionTests` comprueban avisos entre réplicas, retención y cuotas.
 - `McpPausedOrganizationTests` comprueba que una organización en mantenimiento o sin sus datos no ejecuta ninguna herramienta, no entrega guías ni gasta la clave, y que lo demás responde igual.
-- `CapabilityCoverageTests` cruza las escrituras HTTP de Empresa con las del MCP. `McpDocumentationTests` cruza el catálogo público con los nombres documentados acá.
+- `CapabilityCoverageTests` controla las rutas de Empresa y Plataforma y las excepciones por canal. `CapabilityDeclarationTests` cruza cada acción MCP con la consulta de su destino. `McpDocumentationTests` comprueba los ejemplos de todas las fichas.
+- `McpFormManagementTests` y `McpWhatsAppManagementTests` consultan identificadores y versiones, guardan con los datos vigentes y prueban el rechazo de versiones viejas. `IntegrationToolsEndpointTests` compara la vista previa con `tools/list`.
 - `McpFormFolderTests` organiza carpetas solo con lo que devuelven las herramientas, prueba qué queda sin cada permiso y qué ayuda recibe cada credencial. `McpHelpTests` comprueba que el servidor siga en pie sin los artículos.

@@ -6,14 +6,24 @@ using Microsoft.Extensions.AI;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
+/// <summary>Vincula el turno admitido con la referencia que evita repetir el mismo pedido.</summary>
 public sealed record AssistantTurnAdmission(IdempotentReference Reference, Guid TurnId);
 public sealed record AssistantTurnFrame(string Event, int Sequence, JsonElement Data);
 public sealed record AssistantTurnRead(IReadOnlyList<AssistantTurnFrame> Frames, bool Terminal);
+/// <summary>Lectura decidida por la persona. El modelo solo recibe el resultado, sin herramientas para cambiarla.</summary>
+public sealed record AssistantSelectedQuery(string Query, Guid CompanyId, string Label, JsonElement Arguments)
+{
+    public string Key => Query[..Query.LastIndexOf('@')];
+}
+
 public sealed record AssistantTurnExecution(Guid TurnId, Guid LeaseId, IReadOnlyList<ChatMessage> Messages,
     IReadOnlyList<AITool> Tools, AssistantChatBinding Binding, bool RecoverOnly,
     Guid ConversationId = default, IReadOnlyList<AssistantMessageResponse>? ContextMessages = null, DateTime DeadlineAtUtc = default,
     AssistantRequestPlace? Requester = null, IReadOnlyList<string>? OfferedActions = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AssistantSelectedQuery? PendingChoice { get; init; }
+    internal bool NeedsPreparation => !RecoverOnly && PendingChoice is null;
     public IReadOnlySet<string>? OfferedAuthoring { get; init; }
     public IReadOnlySet<string>? OfferedHomeHandoff { get; init; }
     public StructuredAuthoringExampleOffer? DocumentAuthoringExample { get; init; }
@@ -63,7 +73,7 @@ public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> Sub
     public AssistantReadRequirement? Requirement { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    internal IReadOnlyList<AssistantReadRequirement> ArticleRequirements { get; init; } = [];
+    internal IReadOnlyList<AssistantReadRequirement> AdditionalRequirements { get; init; } = [];
 }
 public sealed record AssistantAuthoringToolDraft(Guid Id, StructuredAuthoringDraft Proposal);
 public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, string ProviderModelId, AssistantEffort Effort)

@@ -132,6 +132,8 @@ Esta es la parte que faltó con los workers: cada falla con su respuesta, antes 
 
 ## 9. K0: el spike que da la seguridad de que anda
 
+**KAN-477 y KAN-784 · T23, 28/12/2026.** En K0 probar ambos túneles con catálogo de tempdb ocupado por otra sesión. Verificar privilegios sin enumerar ese catálogo, cancelación y timeout. Ensayar cadena PEM de 16 KiB y borde superior, y borrado con versión vieja. Mantener partición impuesta y red restringida. La prueba del SELECT de origen solo es evidencia para P0. Comparar con [P0](../../inteligencia-artificial/etapas/ia-p0-preparacion/spec.md) sobre dos empresas que comparten base y dos organizaciones. Impedir lectura fuera de partición aun con sentencia autorizada. Una lectura fija de módulo se evalúa en D3 solo con uso concreto.
+
 **[Orden aprobado](../../plan-de-desarrollo.md#orden-aprobado-del-traspaso-22).** KAN-341 está verificada. Se puede iniciar K0 de KAN-477 en paralelo con el cierre del bloque y con KAN-476. Incluir desde K0 el caso de dos empresas de KAN-784. Tras aprobar los nueve ensayos y la aceptación adicional de esta sección, cerrar la ADR y preparar el plan y el contrato K1. Antes de fijar persistencia y entrega comprobar la clasificación de H01 y la recuperación por conexión y revisión. KAN-803/804 reutilizarán después ese alcance para sincronización y catálogos. La prueba de N10 con dobles se conserva si falta el conector.
 
 La ADR depende del resultado íntegro de SQL-K0. El laboratorio opcional de DAB se evalúa por separado para IA-LECTURAS. Lo ideal es correrlo con una VM Windows con SQL Server Express, porque es lo que tienen los clientes, y con una cuenta de prueba de Cloudflare. **Pasa solo si cumple todo:**

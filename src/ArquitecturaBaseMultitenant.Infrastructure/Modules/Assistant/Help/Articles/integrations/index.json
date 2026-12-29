@@ -1,0 +1,106 @@
+[
+  {
+    "topicKey": "integrations.connect",
+    "routeKey": "business.integrations.connect",
+    "accesses": ["Business"],
+    "permission": "integrations.manage",
+    "module": "integrations",
+    "titles": {
+      "es": "Conectar por MCP",
+      "en": "Connect via MCP"
+    },
+    "files": {
+      "es": "integrations/connect.es.md",
+      "en": "integrations/connect.en.md"
+    },
+    "keywords": {
+      "es": ["copiar dirección", "probar conexión", "separar credenciales", "Codex"],
+      "en": ["copy address", "test connection", "separate credentials", "Codex"]
+    }
+  },
+  {
+    "topicKey": "integrations.list",
+    "routeKey": "business.integrations",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "integrations.manage",
+    "module": "integrations",
+    "titles": {
+      "es": "Integraciones de la organización",
+      "en": "Organization integrations"
+    },
+    "files": {
+      "es": "integrations/list.es.md",
+      "en": "integrations/list.en.md"
+    },
+    "keywords": {
+      "es": [
+        "conectar MCP",
+        "credenciales",
+        "roles"
+      ],
+      "en": [
+        "connect MCP",
+        "credentials",
+        "roles"
+      ]
+    }
+  },
+  {
+    "topicKey": "integrations.new",
+    "routeKey": "business.integrations.new",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "integrations.manage",
+    "module": "integrations",
+    "titles": {
+      "es": "Crear una integración",
+      "en": "Create an integration"
+    },
+    "files": {
+      "es": "integrations/new.es.md",
+      "en": "integrations/new.en.md"
+    },
+    "keywords": {
+      "es": [
+        "nueva conexión",
+        "roles",
+        "acceso mínimo"
+      ],
+      "en": [
+        "new connection",
+        "roles",
+        "least privilege"
+      ]
+    }
+  },
+  {
+    "topicKey": "integrations.detail",
+    "routeKey": "business.integrations.detail",
+    "accesses": [
+      "Business"
+    ],
+    "permission": "integrations.manage",
+    "module": "integrations",
+    "titles": {
+      "es": "Rotar el secreto de una integración",
+      "en": "Rotate an integration secret"
+    },
+    "files": {
+      "es": "integrations/detail.es.md",
+      "en": "integrations/detail.en.md"
+    },
+    "keywords": {
+      "es": [
+        "vencimiento",
+        "renovar secreto"
+      ],
+      "en": [
+        "expiration",
+        "replace secret"
+      ]
+    }
+  }
+]

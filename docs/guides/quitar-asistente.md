@@ -40,6 +40,14 @@ En Despliegue, sacá lo del Asistente de `docs/despliegue/ia.md` (la página ent
 
 ## Lo que usa al Asistente desde afuera
 
+En `Api.IntegrationTests/TestFeatures/ChannelQuestions`, retirá las pruebas de conversación
+`companies/CompanyQuestionTests.cs`, `identity/AssistantDynamicAuthorizationTests.Personal.cs`,
+`platform/AssistantDynamicAuthorizationTests.Platform.cs` y `users/AssistantDynamicAuthorizationTests.Organization.cs`.
+Conservá las comprobaciones de MCP que no requieren conversación. En
+`Api.IntegrationTests/Modules/Integrations/McpFormManagementTests.cs` y
+`Api.IntegrationTests/Modules/Integrations/McpWhatsAppManagementTests.cs`, separá la preparación
+de datos de las ayudas del Asistente y retirá los casos que necesitan el módulo activo.
+
 Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálogo sale su grupo de permisos: lo que queda afuera y los nombra deja de compilar. [`ModuleRemovalGuideTests`](../rules/modulos.md#lo-verifica) exige que esta tabla lo nombre.
 
 | Qué queda afuera | Qué hacés |
@@ -66,7 +74,7 @@ Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálo
 | `ArchitectureTests/ModuleLimitControlProbe.cs` | Sacás `DailyMessages` y su `using`. En `ModuleLimitArchitectureTests` salen las dos filas `assistant.*` de `Maximums` y los dos `Assert` del Asistente del control. Si retirás también WhatsApp, el probe queda sin nada que leer: lo borrás junto con ese control y el `using` de `Modules.Control.Services`. |
 | `tools/ArquitecturaBaseMultitenant.RealE2ESetup/Program.cs`, `tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs` y `tools/ArquitecturaBaseMultitenant.RealE2ESetup/ReportScenario.cs` | Lo del paso 5. |
 | `qualified-actions.json`, en `ArquitecturaBaseMultitenant.Application.csproj` | Sacás su `EmbeddedResource`: una ruta literal entra al build aunque el archivo ya no esté, y el compilador falla al leerlo. |
-| `Help/Articles/index.json`, en `ArquitecturaBaseMultitenant.Infrastructure.csproj` | Lo mismo, y salen también las otras dos `EmbeddedResource` de `Modules\Assistant` (`ReferenceData` y los artículos), que llevan comodín y quedan sin archivos. |
+| Los recursos de ayuda de `ArquitecturaBaseMultitenant.Infrastructure.csproj` | Los índices y los artículos usan el mismo comodín. Al quitar la carpeta dejan de incluirse. Retirá también las pruebas `HelpArticleCatalogTests` y `CapabilityDeclarationTests.Help.cs` del módulo. |
 | `Api.IntegrationTests/Organization/MemberHomeCompaniesTests.cs`, `Application.UnitTests/Services/Roles/DelegationPermissionsResolverTests.cs` y `Application.UnitTests/Services/Roles/OrganizationDelegationPolicyTests.cs` | Usan `Permissions.Assistant.Use`, hoy el único permiso que una empresa proyecta a la organización (`OrganizationProjectedFromCompany`). Sin el Asistente esa colección queda vacía: salen los casos y los datos de prueba que lo usan, y los `using` que quedan sin uso. |
 | `Api.IntegrationTests/Organization/PermissionProjectionTests.cs` | Lo borrás: sus dos casos proyectan `assistant.use`. Sale también del `Lo verifica` de `docs/rules/cache.md`. |
 | `Application.UnitTests/Services/Roles/PlatformPermissionServiceTests.cs` | En `An_operator_holds_what_its_permissions_include` sacás el par `PlatformPermissions.Assistant.Configure` y `Read` de la asignación y de lo esperado: el de `Accounts` sigue probando la inclusión. |

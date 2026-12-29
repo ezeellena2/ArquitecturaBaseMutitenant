@@ -35,7 +35,9 @@ public sealed class AssistantTurnWork : Entity
     /// esperan a la copia que los conoce y, si nadie los toma antes de su plazo, vencen y devuelven el cupo. La 2 es la de un
     /// turno que ofrece acciones (0068 §6): una copia anterior no sabe ofrecerlas, así que no lo toma.
     /// </summary>
-    public const int CurrentEngineVersion = ContextEngineVersion;
+    public const int CurrentEngineVersion = CompanyChoiceEngineVersion;
+    // Una copia previa no sabe reconstruir la consulta elegida y podría tomar la etiqueta por texto libre.
+    public const int CompanyChoiceEngineVersion = 7;
     public const int ContextEngineVersion = 6;
     public const int HomeAuthoringHandoffEngineVersion = 5;
     public const int HomeMediaEngineVersion = 4;
@@ -64,7 +66,7 @@ public sealed class AssistantTurnWork : Entity
     public static AssistantTurnWork Create(Guid turnId, Guid owner, Access access, Guid? tenantId, TenantKind? kind,
         string culture, string timeZoneId, DateTime? sessionStartedAtUtc, Guid modelId, string providerModelId,
         string effort, AssistantKeyFunding funding, DateTime nowUtc, DateTime deadlineAtUtc, bool offersActions = false, bool includesAudio = false,
-        bool offersAuthoring = false, bool offersAuthoringHandoff = false, bool hasContext = false)
+        bool offersAuthoring = false, bool offersAuthoringHandoff = false, bool hasContext = false, bool hasCompanyChoice = false)
     {
         new AssistantFinancialBinding(owner, access, tenantId).Validate();
         if (turnId == Guid.Empty || modelId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc ||
@@ -78,7 +80,8 @@ public sealed class AssistantTurnWork : Entity
         ArgumentException.ThrowIfNullOrWhiteSpace(effort);
         if (offersAuthoringHandoff && (access != Access.Business || offersAuthoring))
             throw new ArgumentException("Only an ordinary business turn can offer an authoring handoff.");
-        var engine = hasContext ? ContextEngineVersion
+        var engine = hasCompanyChoice ? CompanyChoiceEngineVersion
+            : hasContext ? ContextEngineVersion
             : offersAuthoringHandoff ? HomeAuthoringHandoffEngineVersion
             : includesAudio || offersAuthoring ? HomeMediaEngineVersion
             : offersActions ? WithActionsEngineVersion : WithoutActionsEngineVersion;

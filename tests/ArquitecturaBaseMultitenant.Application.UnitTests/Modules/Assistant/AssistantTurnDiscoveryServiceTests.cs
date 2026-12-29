@@ -297,7 +297,7 @@ public sealed class AssistantTurnDiscoveryServiceTests
         public void TouchActivity(IAssistantConversation conversation, DateTime nowUtc) => throw new NotSupportedException();
         public Task CheckpointMessageAsync(Guid owner, Access access, IAssistantTurn turn, string? text, string? status, CancellationToken ct) => throw new NotSupportedException();
         public Task FinishMessageStatusAsync(Guid owner, Access access, IAssistantTurn turn, string status, CancellationToken ct) => throw new NotSupportedException();
-        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct, IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null, IReadOnlyList<AssistantMessageChoiceResponse>? choices = null) => throw new NotSupportedException();
+        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct, IReadOnlyList<Guid>? memberSubjects = null, AssistantStoredSource? source = null, string? queryKey = null, IReadOnlyList<AssistantMessageChoiceResponse>? choices = null, System.Text.Json.JsonElement? choiceArguments = null) => throw new NotSupportedException();
         public Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct) => throw new NotSupportedException();
         public Task CancelConversationAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => throw new NotSupportedException();
     }

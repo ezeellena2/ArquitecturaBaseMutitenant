@@ -1,6 +1,43 @@
 {
   "reads": [
     {
+      "key": "assistant_catalog",
+      "version": 1,
+      "module": "assistant",
+      "permissions": [],
+      "accessPermissions": {
+        "business": "assistant.use",
+        "platform": "platform.assistant.use"
+      },
+      "routes": [
+        "GET api/me/assistant/capabilities",
+        "GET api/organization/assistant/capabilities",
+        "GET api/platform/assistant/capabilities"
+      ],
+      "screen": {
+        "business": "business.assistant.capabilities",
+        "consumer": "personal.assistant.capabilities",
+        "platform": "platform.assistant.capabilities"
+      },
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Esta gu\u00EDa est\u00E1 disponible en el Asistente de la aplicaci\u00F3n."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
       "key": "help_article",
       "version": 1,
       "permissions": [],
@@ -384,6 +421,35 @@
       ]
     },
     {
+      "key": "org_form_catalog",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formcatalogs.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/catalogs/{id}",
+        "GET api/organization/forms/catalogs/{id}/items"
+      ],
+      "screen": "business.forms.catalogs.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_form_catalogs",
       "version": 1,
       "access": "business",
@@ -395,6 +461,35 @@
         "GET api/organization/forms/catalogs"
       ],
       "screen": "business.forms.catalogs",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_documents",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "formrecords.read"
+      ],
+      "routes": [
+        "POST api/organization/forms/documents/search",
+        "GET api/organization/forms/documents/{id}"
+      ],
+      "screen": "business.forms.documents",
       "exposure": "organization",
       "channels": [
         {
@@ -520,6 +615,37 @@
         "GET api/organization/forms/{id}/lifecycle"
       ],
       "screen": "business.forms.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_missing_topics",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "forms.manage"
+      ],
+      "routes": [
+        "GET api/organization/forms/missing"
+      ],
+      "screen": "business.forms.missing",
       "exposure": "organization",
       "channels": [
         {
@@ -688,6 +814,34 @@
         "GET api/organization/forms/overview"
       ],
       "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_form_settings",
+      "version": 1,
+      "access": "business",
+      "module": "forms",
+      "permissions": [
+        "forms.read"
+      ],
+      "routes": [
+        "GET api/organization/forms/settings"
+      ],
+      "screen": "business.forms.settings",
       "exposure": "organization",
       "channels": [
         {
@@ -905,6 +1059,157 @@
         "GET api/users/paged"
       ],
       "screen": "business.users",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_whatsapp_assistants",
+      "version": 1,
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "routes": [
+        "GET api/organization/whatsapp/assistant/agents",
+        "GET api/organization/whatsapp/assistant/agents/{id}"
+      ],
+      "screen": "business.whatsapp.assistants",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_whatsapp_attention",
+      "version": 1,
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "routes": [
+        "GET api/organization/whatsapp/attention"
+      ],
+      "screen": "business.whatsapp.assistant",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_whatsapp_settings",
+      "version": 1,
+      "access": "business",
+      "module": "whatsapp",
+      "permissions": [
+        "settings.read"
+      ],
+      "routes": [
+        "GET api/organization/whatsapp/settings"
+      ],
+      "screen": "business.whatsapp.settings",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_whatsapp_teams",
+      "version": 1,
+      "access": "business",
+      "module": "whatsapp",
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "routes": [
+        "GET api/organization/whatsapp/teams",
+        "GET api/organization/whatsapp/teams/{id}"
+      ],
+      "screen": "business.whatsapp.teams",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_whatsapp_unanswered_topics",
+      "version": 1,
+      "access": "business",
+      "module": "whatsapp",
+      "alsoRequires": [
+        "assistant"
+      ],
+      "permissions": [
+        "whatsapp.manage"
+      ],
+      "routes": [
+        "GET api/organization/whatsapp/unanswered-topics"
+      ],
+      "screen": "business.whatsapp.unanswered",
       "exposure": "organization",
       "channels": [
         {

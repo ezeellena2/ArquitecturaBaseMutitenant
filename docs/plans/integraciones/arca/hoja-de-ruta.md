@@ -26,6 +26,8 @@ Después, como allá: la homologación con CUIT reales y la corrida real del rob
 
 ### Lo que trae cada etapa
 
+**Primera conexión · KAN-795, T23.** Ensayar en homologación una constancia incompleta que no habilita la conexión, la condición de IVA ausente o explícita y razón social y domicilio extensos en PDF sin recortes. Aislar dos empresas. Solo servicios oficiales, sin lógica sectorial.
+
 1. **La conexión de cada empresa** (traspaso 6 y los arreglos de su revisión):
    - la zona «Facturación · Datos del comprobante», con ingresos brutos e inicio de actividades, que van en el PDF y el padrón no trae (AC4);
    - la configuración de Facturación se guarda con revisión y 409, y se valida antes de abrir la transacción y de consultar a ARCA;

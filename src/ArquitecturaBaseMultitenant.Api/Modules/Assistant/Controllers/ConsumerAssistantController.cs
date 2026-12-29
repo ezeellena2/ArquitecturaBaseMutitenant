@@ -6,8 +6,10 @@ using Microsoft.FeatureManagement.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Controllers;
 
+/// <summary>Expone el chat y el catálogo del Asistente para el acceso personal.</summary>
 [Route("api/me/assistant")]
 [Tags("Assistant Consumer")]
 [Access(Access.Consumer)]
 [FeatureGate("assistant")]
-public sealed class ConsumerAssistantController(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports) : AssistantControllerBase(service, attachments, exports);
+public sealed class ConsumerAssistantController(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports,
+    IAssistantCapabilityCatalogService catalog) : AssistantControllerBase(service, attachments, exports, catalog);

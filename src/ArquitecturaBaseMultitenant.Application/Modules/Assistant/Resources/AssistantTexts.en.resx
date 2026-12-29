@@ -199,12 +199,53 @@
   <data name="Read.platform_assistant_usage@1.Subject" xml:space="preserve"><value>Assistant usage</value></data>
   <data name="Read.platform_assistant_usage@1.Example" xml:space="preserve"><value>What was this month's Assistant usage?</value></data>
   <data name="Read.org_assistant_usage@1.Description" xml:space="preserve"><value>Reads the organization's monthly Assistant usage, including spend, budget, and breakdown by person or day.</value></data>
+  <data name="Read.org_assistant_usage@1.Prompt" xml:space="preserve"><value>Monthly usage and cost per day or person.</value></data>
   <data name="Read.org_assistant_usage@1.Subject" xml:space="preserve"><value>Assistant usage</value></data>
   <data name="Read.org_assistant_usage@1.Example" xml:space="preserve"><value>How much Assistant usage happened this month?</value></data>
   <data name="Read.help_article@1.Description" xml:space="preserve"><value>Reads product help guides visible for the caller's access, permissions, and enabled modules.</value></data>
+  <data name="Read.help_article@1.Prompt" xml:space="preserve"><value>Step-by-step guides.</value></data>
   <data name="Read.help_article@1.Subject" xml:space="preserve"><value>help guides</value></data>
   <data name="Read.help_article@1.Example" xml:space="preserve"><value>How do I invite a new person?</value></data>
+  <data name="Catalog.Help" xml:space="preserve"><value>Help</value></data>
+  <data name="Catalog.Other" xml:space="preserve"><value>Other requests</value></data>
+  <data name="Catalog.How" xml:space="preserve"><value>How do I use {0}?</value></data>
+  <data name="Catalog.ModuleOff" xml:space="preserve"><value>The module is disabled.</value></data>
+  <data name="Catalog.Unqualified" xml:space="preserve"><value>This action still needs to be tested with the actual AI model.</value></data>
+  <data name="Catalog.NotYet" xml:space="preserve"><value>This action is not available for this model yet.</value></data>
+  <data name="Catalog.OnlyApp" xml:space="preserve"><value>Available in the app only.</value></data>
+  <data name="Read.help_article@1.Area" xml:space="preserve"><value>Help</value></data>
+  <data name="Read.my_interactions@1.Area" xml:space="preserve"><value>Your personal account</value></data>
+  <data name="Read.my_interactions@1.CatalogDescription" xml:space="preserve"><value>Lists your recent conversations with companies on WhatsApp.</value></data>
+  <data name="Read.org_assistant_usage@1.Area" xml:space="preserve"><value>Assistants</value></data>
+  <data name="Read.org_assistant_usage@1.CatalogDescription" xml:space="preserve"><value>Shows monthly usage and spending by person or day for the organization.</value></data>
+  <data name="Read.platform_assistant_usage@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_assistant_usage@1.CatalogDescription" xml:space="preserve"><value>Shows monthly Assistant usage and cost by organization.</value></data>
+  <data name="Read.assistant_catalog@1.Description" xml:space="preserve"><value>Find what you can ask in your current access, by area or example.</value></data>
+  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>What you can ask me.</value></data>
+  <data name="Read.assistant_catalog@1.Subject" xml:space="preserve"><value>available requests</value></data>
+  <data name="Read.assistant_catalog@1.Example" xml:space="preserve"><value>What can I ask you to do?</value></data>
+  <data name="Read.assistant_catalog@1.Area" xml:space="preserve"><value>Help</value></data>
+  <data name="Screen.personal.assistant.capabilities.Name" xml:space="preserve"><value>What you can ask me</value></data>
+  <data name="Screen.personal.assistant.capabilities.Ask.1" xml:space="preserve"><value>What can I ask you to do?</value></data>
+  <data name="Screen.personal.assistant.capabilities.Ask.2" xml:space="preserve"><value>How do I use an example?</value></data>
+  <data name="Screen.business.assistant.capabilities.Name" xml:space="preserve"><value>What you can ask me</value></data>
+  <data name="Screen.business.assistant.capabilities.Ask.1" xml:space="preserve"><value>What can I ask you to do?</value></data>
+  <data name="Screen.business.assistant.capabilities.Ask.2" xml:space="preserve"><value>How do I use an example?</value></data>
+  <data name="Screen.platform.assistant.capabilities.Name" xml:space="preserve"><value>What you can ask me</value></data>
+  <data name="Screen.platform.assistant.capabilities.Ask.1" xml:space="preserve"><value>What can I ask you to do?</value></data>
+  <data name="Screen.platform.assistant.capabilities.Ask.2" xml:space="preserve"><value>How do I use an example?</value></data>
+  <data name="Screen.platform.assistant.catalog.Name" xml:space="preserve"><value>Assistant catalog</value></data>
+  <data name="Screen.platform.assistant.catalog.Ask.1" xml:space="preserve"><value>Why is an action disabled?</value></data>
+  <data name="Screen.platform.assistant.catalog.Ask.2" xml:space="preserve"><value>How do I compare access types?</value></data>
   <data name="Module.assistant.Name" xml:space="preserve"><value>Assistant</value></data>
   <data name="Module.assistant.Description" xml:space="preserve"><value>Ask about the system and prepare tasks using your permissions.</value></data>
   <data name="Module.assistant.WhenOff" xml:space="preserve"><value>The Assistant is hidden and the WhatsApp bot stops replying with AI.</value></data>
+  <data name="Context.SelectCompany" xml:space="preserve"><value>Which company?</value></data>
+  <data name="Catalog.DisabledModule" xml:space="preserve"><value>{0} is disabled in this organization. The owner or someone with the “{1}” permission can request it.</value></data>
+  <data name="Catalog.MissingPermission" xml:space="preserve"><value>You need the “{0}” permission. Ask the person who manages access.</value></data>
+  <data name="Catalog.InApp" xml:space="preserve"><value>I can’t do that yet. Open {0} to do it.</value></data>
+  <data name="Catalog.NoMatch" xml:space="preserve"><value>I couldn’t find that request in your catalog. Try the feature name.</value></data>
+  <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Only the person can access their own data. An MCP credential cannot act on their behalf.</value></data>
+  <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Platform operations that identify people are only available on the web.</value></data>
+  <data name="Runtime.ReadLimits" xml:space="preserve"><value>Top-level reads unless specified: page 1..{0}, search up to {1} characters.</value></data>
 </root>

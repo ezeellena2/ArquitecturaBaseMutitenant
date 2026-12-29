@@ -1,6 +1,6 @@
 # Asistente
 
-**Revisado:** 2026-12-27
+**Revisado:** 2026-12-28
 
 Un chat con IA que lee con los permisos de quien pregunta, arma reportes y prepara formularios y catálogos. No guarda nada por su cuenta: lo confirma la persona. Está en el Inicio de cada acceso (persona, organización y Plataforma), desde el ícono contextual de cualquier pantalla privada (Base común de IA, E1a) y también contesta los chats de WhatsApp en modo Asistente. Los demás cambios, como invitar o cambiar un rol, son solo de una organización y [hoy no se ofrecen](asistente-acciones.md). Es el módulo quitable `assistant`. Cómo se usa: [manual del Asistente](../manual/asistente/index.mdx).
 
@@ -44,7 +44,19 @@ Decisiones: [0048](../decisions/0048-asistente.md), [0049](../decisions/0049-pre
 - Apagado o retirado, el módulo responde 404 `Http.NotFound`, sin nombrarse. Un recurso de otra persona u organización también es 404, aunque quien pide sea Dueño u operador con todos los permisos.
 - Conversaciones, mensajes, adjuntos, turnos, propuestas, reportes, configuración de la organización y uso viven en `tenant`, con RLS forzado; el historial de los operadores, el catálogo de modelos, la configuración global y la aceptación del aviso, en `platform`. Los declara el contribuidor del módulo, así que sin él no existen esas tablas.
 
+Desde el ícono, **Cerrar** o **Esc** permite volver a la pantalla sin aceptar el aviso de primera consulta. El aviso se vuelve a mostrar al abrir el Asistente hasta que la persona lo acepte.
+
+## Qué podés pedirme
+
+Si el modelo busca una operación concreta en `assistant_catalog` y no está disponible, recibe el motivo cuando la búsqueda identifica uno solo. Por ejemplo, puede indicar que falta **Ver la auditoría**. Los motivos se arman con las declaraciones del mismo acceso. No incluyen nombres de herramientas restringidas, registros ni totales. El catálogo HTTP de la persona sigue mostrando solo lo que puede usar.
+
+Desde Inicio o el panel, buscá por tema o ejemplo. En **Lo que puedo usar**, elegir una pregunta la agrega al borrador del panel sin enviarla. El catálogo agrupa por área las guías, consultas, reportes y acciones habilitadas. El acceso, los permisos, los módulos y la calificación de cada acción determinan qué aparece. **Toda la organización** y **Asistente → Catálogo** en Plataforma permiten inspeccionar permisos y motivos de indisponibilidad. Los ejemplos de esas vistas son informativos.
+
 ## Rutas
+
+En los tres accesos, `GET …/assistant/capabilities` muestra las guías, consultas, reportes y acciones disponibles. Con `all=true` incluye lo apagado dentro del acceso actual y exige `assistant.configure` en Empresa o `platform.assistant.read` en Plataforma. Personal no admite esa ampliación. `GET /api/platform/assistant/catalog` muestra el inventario de los tres accesos a quien tiene `platform.assistant.read`, sin entrar en organizaciones ni consultar a un proveedor.
+
+La lectura `assistant_catalog@1` busca por área, ejemplo o descripción dentro de la vista personal del acceso vigente. La fuente conserva los requisitos de permisos y módulos hasta que se entrega la respuesta. Una credencial MCP descubre su propio catálogo con `tools/list`.
 
 El OpenAPI generado es la fuente de cuerpos, ejemplos y errores por campo. Toda entrada HTTP está en `Api/Modules/Assistant/Contracts`.
 
@@ -136,6 +148,8 @@ Antes del stream son ProblemDetails con `code` y `traceId`; después, el evento 
 | `tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Assistant` | guardas del módulo |
 
 ## Lo verifica
+
+- `AssistantCapabilitiesEndpointTests` comprueba los accesos al catálogo, los permisos para ampliar la vista y el aislamiento entre accesos. `AssistantDynamicAuthorizationTests` prueba que el cambio de permisos se refleje en la consulta del catálogo sin llamar a un proveedor. `HelpArticleCatalogTests` controla los pasos y las búsquedas en ambos idiomas.
 
 - `AssistantConversationAgentTests` y `AssistantChannelProposalTests` cubren la [recuperación de la propuesta del canal](asistente-whatsapp.md#cómo-responde) y el aislamiento del recibo. `AssistantModelCatalogTests` verifica la selección de modelos y `AssistantProviderAdapterTests` comprueba que la clave de una organización no se puede abrir en otra.
 

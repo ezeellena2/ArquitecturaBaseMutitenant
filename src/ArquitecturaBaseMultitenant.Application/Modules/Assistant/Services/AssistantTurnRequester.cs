@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Admite la consulta de la persona y deja el turno listo para su procesamiento.</summary>
 internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
     IIdempotentRequestContext requests, IAssistantConfigurationPolicy configuration, AssistantLimitGuard limits,
     AssistantTurnPreparationBuilder preparation, AssistantTurnAdmissionGuard admission, AssistantTurnSignalIssuer signals, TimeProvider clock)
@@ -32,14 +33,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         if (conversation.Version != input.ConversationVersion) throw new ConcurrencyConflictException();
         if (await turns.FindActiveAsync(actor.OwnerUserId, actor.Access, conversationId, ct) is not null) return AssistantErrors.TurnInProgress;
         var attachmentIds = input.AttachmentIds ?? [];
-        if (!await turns.ValidateAttachmentsAsync(actor.OwnerUserId, actor.Access, conversationId, attachmentIds, ct)) return AssistantErrors.AttachmentNotFound;
-        if (input.AudioRequestId is { } audioId)
-        {
-            var audioBound = await admission.BindAudioAsync(actor, conversationId, audioId, ct);
-            if (audioBound.IsFailure) return audioBound.Error;
-        }
-        var safe = await admission.RevalidateHistoryAsync(conversationId, prepared, ct);
-        if (safe.IsFailure) return safe.Error;
+        var message = await admission.AdmitMessageAsync(conversationId, input, prepared, ct);
+        if (message.IsFailure) return message.Error;
         var authoring = await preparation.ResolveAuthoringAsync(actor, conversationId, attachmentIds, input.AuthoringKind, ct);
         if (authoring.IsFailure) return authoring.Error;
         var authored = authoring.Value;
@@ -56,7 +51,7 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
             config.MonthlyBudget, prepared.OrganizationTimeZoneId, AssistantPriceSnapshotBuilder.Build(config.Model, config.Reference),
             conversation.Title is null && prepared.History.Count == 0 ? config.TitlePrice : null, OffersAuthoring: authored is not null), ct);
         if (reserved.IsFailure) return reserved.Error;
-        var userMessage = turns.AddMessage(conversationId, actor.Access, "User", "Complete", input.Text, nowUtc, contextJson: prepared.ContextJson);
+        var userMessage = turns.AddMessage(conversationId, actor.Access, "User", "Complete", message.Value.Text, nowUtc, contextJson: message.Value.Context);
         if (input.AudioRequestId is { } requestId) admission.AttachAudioToMessage(userMessage, requestId);
         await turns.BindAttachmentsAsync(actor.OwnerUserId, actor.Access, conversationId, userMessage, attachmentIds, ct);
         var assistantMessage = turns.AddMessage(conversationId, actor.Access, "Assistant", "Generating", null, nowUtc.AddTicks(10), prepared.Subjects);
@@ -81,7 +76,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         turns.Add(AssistantTurnWork.Create(turn.Id, actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind,
             actor.Culture, actor.TimeZoneId, actor.SessionStartedAtUtc, config.Model.Id, config.Model.ProviderModelId,
             config.Effort.ToString(), reserved.Value.Funding, nowUtc, nowUtc.Add(prepared.TurnTimeout), offered.Count > 0, includesAudio,
-            offersAuthoring: authored is not null, offersAuthoringHandoff: handoff.Count > 0, hasContext: prepared.ContextJson is not null));
+            offersAuthoring: authored is not null, offersAuthoringHandoff: handoff.Count > 0, hasContext: prepared.ContextJson is not null,
+            hasCompanyChoice: input.Choice is not null));
         await signals.EnqueueAsync(turn.Id, actor.OwnerUserId, ct);
         return new AssistantTurnAdmission(reference with { Id = binding.Id }, turn.Id);
     }

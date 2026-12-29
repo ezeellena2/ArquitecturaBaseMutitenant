@@ -1,0 +1,17 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+GET api/platform/assistant/catalog	todos	La pantalla de administración reúne los tres accesos. El Asistente solo puede mostrar el catálogo del acceso actual.
+DELETE api/organization/assistant/conversations/{id}	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+DELETE api/organization/assistant/conversations/{id}/attachments/{attachmentid}	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/conversations	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/conversations/{id}/attachments	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/conversations/{id}/messages	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/conversations/{id}/turns/{turnid}/stop	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/notice	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/proposals/{proposalid}/applied	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/proposals/{proposalid}/attempts	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/quick/{key}	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/reports/{reportid}/export	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/audio	mcp	E25: el audio multipart se adjunta a la conversación privada de la cuenta que va a enviar el turno y queda sujeto a su cupo.
+PUT api/organization/assistant/conversations/{id}	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+PUT api/organization/assistant/conversations/{id}/messages/{messageid}/feedback	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+PUT api/organization/assistant/settings	mcp	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.

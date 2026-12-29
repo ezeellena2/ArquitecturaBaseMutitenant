@@ -77,8 +77,8 @@ internal sealed class AssistantScreenContextResolver(
 
         // IA-13: quien abre la pantalla pero no tiene permiso para la lectura del registro sigue con la pantalla sola,
         // sin consultar el registro ni revelar si existe.
-        var tool = catalog.Find(spec.Read);
-        if (tool is null || tool.Capability.Version != spec.Version || !await tool.IsAvailableAsync(ct))
+        var tool = catalog.Find(spec.Read, spec.Version);
+        if (tool is null || !await tool.IsAvailableAsync(ct))
             return ScreenOnly(entry.Screen.Key, screenName, context, helpTitles);
 
         // Lo que no tiene forma de identificador no nombra ningún registro, como «Sin carpeta» en Formularios: va la pantalla sola.
@@ -139,23 +139,22 @@ internal sealed class AssistantScreenContextResolver(
     /// <summary>Lo que va sin ningún registro leído: no anota personas, ni enlace, ni permisos que volver a mirar.</summary>
     private static AssistantScreenContextResolution Unread(string payload) => new(payload, [], [], [], null, null);
 
-    private async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen screen, Access access, CapabilityChannel channel,
+    internal async Task<IReadOnlyList<string>> ResolveHelpTitlesAsync(AssistantScreen? screen, Access access, CapabilityChannel channel,
         CultureInfo culture, CancellationToken ct)
     {
-        if (screen.HelpTopics is not { Count: > 0 } topics) return [];
+        if (screen is { HelpTopics.Count: 0 }) return [];
         var candidates = help.Catalog
-            .Where(article => topics.Contains(article.TopicKey, StringComparer.Ordinal) && article.Accesses.Contains(access))
+            .Where(article => article.Accesses.Contains(access)
+                && (screen is null || screen.HelpTopics.Contains(article.TopicKey, StringComparer.Ordinal)))
             .ToArray();
         if (candidates.Length == 0) return [];
 
         var profile = await profiles.GetAsync(ct);
-        if (profile.IsFailure) return [];
-        var granted = access == Access.Platform
-            ? profile.Value.EffectivePermissions.Platform
-            : profile.Value.EffectivePermissions.Organization;
+        if (profile.IsFailure || profile.Value.Access != access) return [];
+        var granted = AssistantHelpAvailabilityPolicy.ForHelp(access, profile.Value.EffectivePermissions);
 
         var modules = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var module in candidates.Select(article => article.Module).OfType<string>().Distinct(StringComparer.Ordinal))
+        foreach (var module in candidates.SelectMany(article => article.RequiredModules).Distinct(StringComparer.Ordinal))
             if (await helpAvailability.IsAvailableAsync(module, ct)) modules.Add(module);
 
         var lang = culture.TwoLetterISOLanguageName.ToLowerInvariant();
@@ -173,6 +172,27 @@ internal sealed class AssistantScreenContextResolver(
         return titles;
     }
 
+    internal AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments, string? helpScreen = null)
+    {
+        if (actors.Actor?.Access is not { } currentAccess) return null;
+        var screenKey = helpScreen ?? capability.Screen?.ForAccess(currentAccess);
+        if (string.IsNullOrWhiteSpace(screenKey)) return null;
+        var entry = screens.FindByKey(currentAccess, screenKey);
+        if (entry is null || (helpScreen is not null && entry.Screen.Record is not null)) return null;
+        string? id = null;
+        string? parentId = null;
+        if (entry.Screen.Record is { } spec && arguments.ValueKind == JsonValueKind.Object)
+        {
+            id = ReadArgumentString(arguments, spec.Parameter);
+            if (spec.ParentParameter is { } parentParam)
+                parentId = ReadArgumentString(arguments, parentParam);
+        }
+        return new AssistantStoredSource(entry.Screen.Key, id, parentId);
+    }
+
+    private static string? ReadArgumentString(JsonElement arguments, string name) =>
+        arguments.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            ? value.ToString() : null;
     private static JsonElement? BuildReadArguments(ReadCapability capability, AssistantScreenRecord spec,
         AssistantMessageContextRecordResponse record)
     {

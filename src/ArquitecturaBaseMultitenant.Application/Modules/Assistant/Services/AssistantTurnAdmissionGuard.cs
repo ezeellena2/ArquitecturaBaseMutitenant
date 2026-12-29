@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -41,6 +42,32 @@ internal sealed class AssistantTurnAdmissionGuard(IAssistantTurnRepository turns
     {
         await durable.LockAsync(actor.OwnerUserId, actor.Access, requestKey, conversationId, ct);
         return await policy.AuthorizeAsync(ct);
+    }
+
+    internal async Task<Result<(string? Text, string? Context)>> AdmitMessageAsync(Guid conversationId,
+        SendAssistantMessageRequest input, AssistantTurnPreparation prepared, CancellationToken ct)
+    {
+        var actor = prepared.Actor;
+        if (!await turns.ValidateAttachmentsAsync(actor.OwnerUserId, actor.Access, conversationId, input.AttachmentIds ?? [], ct))
+            return AssistantErrors.AttachmentNotFound;
+        if (input.AudioRequestId is { } audioId)
+        {
+            var audioBound = await BindAudioAsync(actor, conversationId, audioId, ct);
+            if (audioBound.IsFailure) return audioBound.Error;
+        }
+        var safe = await RevalidateHistoryAsync(conversationId, prepared, ct);
+        if (safe.IsFailure) return safe.Error;
+        if (input.Choice is not { } selection) return (input.Text, prepared.ContextJson);
+        if (actor.Access != Domain.Users.Access.Business || !prepared.History.Any(row => row.Id == selection.MessageId))
+            return AssistantErrors.QuickQueryNotAvailable;
+        var offers = await turns.ListMessagesAsync(actor.OwnerUserId, actor.Access, conversationId, ct, [selection.MessageId]);
+        var offer = offers.SingleOrDefault();
+        if (offer?.ChoiceOrigin is not { } origin ||
+            !prepared.History.Any(row => row.Id == origin.QuestionId && row.Role == nameof(AssistantMessageRole.User)))
+            return AssistantErrors.QuickQueryNotAvailable;
+        var resolved = await AssistantCompanyChoicePolicy.ResolveAsync(policy, offer, selection, ct);
+        if (resolved.IsFailure) return resolved.Error;
+        return (resolved.Value.Label, AssistantMessageContextStorage.SerializeSelection(selection));
     }
 
     internal async Task<Result> RevalidateHistoryAsync(Guid conversationId, AssistantTurnPreparation prepared, CancellationToken ct)

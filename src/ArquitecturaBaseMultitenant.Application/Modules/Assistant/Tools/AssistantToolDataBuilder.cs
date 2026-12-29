@@ -71,6 +71,8 @@ internal static class AssistantToolDataBuilder
             .ToArray();
         return new AssistantCapabilityProjectionToolData(projection.Data, userIds)
         {
+            MessageChoices = projection.Choices.Count == 0 ? null : AssistantMessageContextStorage.Distinguish(projection.Choices
+                .Take(AssistantTechnicalLimits.MaxMessageChoices).Select(item => new AssistantMessageChoiceResponse(item.Id.ToString("D"), item.Label)).ToArray()),
             SubjectMemberIds = memberIds,
             SubjectLabels = labels,
         };

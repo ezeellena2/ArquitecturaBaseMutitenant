@@ -11,4 +11,11 @@ public static class CapabilityErrors
     /// </summary>
     public const string NotAvailableCode = "Capabilities.Capability.NotAvailable";
     public static readonly Error NotAvailable = Error.Validation(NotAvailableCode, "That capability is unavailable.");
+
+    public const string CompanyRequiredCode = "Capabilities.Capability.CompanyRequired";
+    public static Error CompanyRequired(IReadOnlyList<CapabilityCompanyChoice> choices) =>
+        Error.Validation(CompanyRequiredCode, "Choose a company.", new Dictionary<string, object?> { ["choices"] = choices });
 }
+
+/// <summary>Una empresa activa que se puede elegir para esta consulta.</summary>
+public sealed record CapabilityCompanyChoice(Guid Id, string Label);

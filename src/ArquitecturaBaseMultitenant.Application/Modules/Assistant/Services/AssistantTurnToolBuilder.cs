@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
@@ -20,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// </summary>
 internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, AssistantActionTools actions, AssistantConversationPolicy policy,
     IExecutionActorContext actors, AssistantReportBuilder reports, AssistantAuthoringTools authoring, AssistantTurnAuthoringResolver authoringFiles,
-    AssistantScreenCatalog screens)
+    AssistantScreenContextResolver context)
 {
     /// <summary>
     /// Las herramientas del turno; con acciones selladas que se siguen ofreciendo, también las tres de las acciones (0068 §7), y con
@@ -31,8 +33,20 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         bool canContinueAuthoring = false, bool handoffAuthoringOnly = false)
     {
         var culture = Culture();
-        var tools = handoffAuthoringOnly ? [] : (await catalog.ListAsync(ct))
-            .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Key, tool.Description(culture), tool.Schema(culture))).ToList();
+        var tools = new List<AITool>();
+        if (!handoffAuthoringOnly)
+        {
+            foreach (var tool in await catalog.ListAsync(ct))
+            {
+                var description = tool.Description(culture);
+                if (tool.Key == HelpArticleReadSource.Help && actors.Actor is { } actor)
+                {
+                    var titles = await context.ResolveHelpTitlesAsync(null, actor.Access, actor.Channel, culture, ct);
+                    if (titles.Count > 0) description += "\n" + string.Join(" · ", titles);
+                }
+                tools.Add(AIFunctionFactory.CreateDeclaration(tool.Key, description, tool.Schema(culture)));
+            }
+        }
         if (offeredHomeHandoff is { Count: > 0 })
         {
             var live = await authoring.HomeOfferedAsync(ct);
@@ -170,6 +184,18 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (!await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;
+        if (data.IsFailure && data.Error.Code == CapabilityErrors.CompanyRequiredCode
+            && data.Error.Metadata?["choices"] is IReadOnlyList<CapabilityCompanyChoice> choices)
+        {
+            var projection = new CapabilityAssistantProjection(new { Code = CapabilityData.CompanyRequired, Choices = choices },
+                Array.Empty<Guid>())
+            { Choices = choices };
+            var result = AssistantToolDataBuilder.Project(projection) with
+            {
+                Requirement = AssistantReadRequirement.Of(tool.Capability, choices.Select(option => option.Id).ToHashSet()),
+            };
+            return Execution(result, queryKey: $"{tool.Capability.Key}@{tool.Capability.Version}");
+        }
         // KAN-101: con quien pregunta todavía autorizado, un error de validación o de algo que no existe es del pedido del
         // modelo y vuelve como dato para que lo corrija; perder el acceso, el permiso o el turno sigue cortándolo. Una empresa
         // fuera del alcance también corta: su «no encontrada» enmascara a propósito un permiso de empresa quitado en el medio.
@@ -179,7 +205,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
                 ? Execution(new AssistantToolRejectionData(data.Error.Code) { Errors = (data.Error as ValidationError)?.Errors })
                 : data.Error;
         var helpScreen = data.Value is AssistantHelpToolData { Articles: [{ Screen: { } screen }] } ? screen : null;
-        var source = ResolveSource(tool.Capability, arguments, helpScreen);
+        var source = context.ResolveSource(tool.Capability, arguments, helpScreen);
         return Execution(data.Value, source, $"{tool.Capability.Key}@{tool.Capability.Version}");
     }
 
@@ -214,7 +240,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
             QueryKey = queryKey,
             Choices = data.MessageChoices,
             Requirement = data.Requirement,
-            ArticleRequirements = data is AssistantHelpToolData help ? help.ArticleRequirements : [],
+            AdditionalRequirements = data.AdditionalRequirements,
         }
         : AssistantErrors.QuickQueryNotAvailable;
 
@@ -230,27 +256,6 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         _ => data.SubjectLabels,
     };
 
-    private AssistantStoredSource? ResolveSource(Application.Models.Capabilities.ReadCapability capability, JsonElement arguments, string? helpScreen)
-    {
-        if (actors.Actor?.Access is not { } currentAccess) return null;
-        var screenKey = helpScreen ?? capability.Screen?.ForAccess(currentAccess);
-        if (string.IsNullOrWhiteSpace(screenKey)) return null;
-        var entry = screens.FindByKey(currentAccess, screenKey);
-        if (entry is null || (helpScreen is not null && entry.Screen.Record is not null)) return null;
-        string? id = null;
-        string? parentId = null;
-        if (entry.Screen.Record is { } spec && arguments.ValueKind == JsonValueKind.Object)
-        {
-            id = ReadArgumentString(arguments, spec.Parameter);
-            if (spec.ParentParameter is { } parentParam)
-                parentId = ReadArgumentString(arguments, parentParam);
-        }
-        return new AssistantStoredSource(entry.Screen.Key, id, parentId);
-    }
-
-    private static string? ReadArgumentString(JsonElement arguments, string name) =>
-        arguments.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
-            ? value.ToString() : null;
     private CultureInfo Culture() => CultureInfo.GetCultureInfo(actors.Actor?.Culture ?? throw new InvalidOperationException("A worker actor is required."));
     private AIFunctionDeclaration Declare(string key, string descriptionKey, JsonElement schema) => AIFunctionFactory.CreateDeclaration(key,
         Resources.AssistantToolTexts.ResourceManager.GetString(descriptionKey, Culture())

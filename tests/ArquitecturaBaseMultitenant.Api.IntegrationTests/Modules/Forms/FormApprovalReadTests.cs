@@ -58,7 +58,7 @@ public sealed class FormApprovalReadTests(ApiFactory factory)
         Assert.Equal(JsonValueKind.Null, summary.GetProperty("oldestRequestedAtUtc").ValueKind);
     }
 
-    private async Task<JsonElement> AskAsync(Guid userId, Guid tenantId, string key, bool denied = false)
+    internal async Task<JsonElement> AskAsync(Guid userId, Guid tenantId, string key, bool denied = false)
     {
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.Replace(ServiceDescriptor.Singleton<ICurrentUser>(new Actor(userId)))));

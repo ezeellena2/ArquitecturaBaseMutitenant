@@ -98,36 +98,47 @@
   <data name="Screen.platform.more.Ask.1" xml:space="preserve"><value>What can I look up in Platform?</value></data>
   <data name="Screen.platform.more.Ask.2" xml:space="preserve"><value>Are there pending organizations or recoveries?</value></data>
   <data name="Read.org_users@1.Description" xml:space="preserve"><value>Lists people in the organization with their status, email, and roles. Filter by status to see only active, invited, expired, or deactivated people.</value></data>
+  <data name="Read.org_users@1.Prompt" xml:space="preserve"><value>People by status.</value></data>
   <data name="Read.org_users@1.Subject" xml:space="preserve"><value>users</value></data>
   <data name="Read.org_users@1.Example" xml:space="preserve"><value>How many active people are in the organization?</value></data>
   <data name="Read.org_user@1.Description" xml:space="preserve"><value>Reads a single organization user's details by memberId, including email, status, roles, and companies.</value></data>
+  <data name="Read.org_user@1.Prompt" xml:space="preserve"><value>Member email, roles and companies.</value></data>
   <data name="Read.org_user@1.Subject" xml:space="preserve"><value>person details</value></data>
   <data name="Read.org_user@1.Example" xml:space="preserve"><value>Which roles and companies does this person have?</value></data>
   <data name="Read.org_find_person@1.Description" xml:space="preserve"><value>Finds people in the organization by name or email, returning their identifier, status, and roles.</value></data>
+  <data name="Read.org_find_person@1.Prompt" xml:space="preserve"><value>Resolve memberId by name or email.</value></data>
   <data name="Read.org_find_person@1.Subject" xml:space="preserve"><value>people in the organization</value></data>
   <data name="Read.org_find_person@1.Example" xml:space="preserve"><value>Which roles does Bruno Diaz have?</value></data>
   <data name="Read.org_invitations@1.Description" xml:space="preserve"><value>Lists pending or expired organization invitations with the invited email and expiration date.</value></data>
+  <data name="Read.org_invitations@1.Prompt" xml:space="preserve"><value>Invitations and expiry dates.</value></data>
   <data name="Read.org_invitations@1.Subject" xml:space="preserve"><value>invitations</value></data>
   <data name="Read.org_invitations@1.Example" xml:space="preserve"><value>Which invitations have expired?</value></data>
+  <data name="Read.org_pending@1.Prompt" xml:space="preserve"><value>Admin tasks. For approvals use my_approvals.</value></data>
   <data name="Read.org_pending@1.Description" xml:space="preserve"><value>Administrative tasks. For your own approvals use my_approvals. On MCP use form_submissions_v2 by state.</value></data>
   <data name="Read.org_pending@1.Subject" xml:space="preserve"><value>pending items</value></data>
   <data name="Read.org_pending@1.Example" xml:space="preserve"><value>What pending items need attention today?</value></data>
   <data name="Read.org_roles@1.Description" xml:space="preserve"><value>Lists organization or company roles with their permissions, or fetches a single role by roleId.</value></data>
+  <data name="Read.org_roles@1.Prompt" xml:space="preserve"><value>Roles and permissions.</value></data>
   <data name="Read.org_roles@1.Subject" xml:space="preserve"><value>roles</value></data>
   <data name="Read.org_roles@1.Example" xml:space="preserve"><value>Which permissions does the Sales role have?</value></data>
   <data name="Read.org_role_members@1.Description" xml:space="preserve"><value>Lists people assigned to a specific role by roleId, with their email and status.</value></data>
+  <data name="Read.org_role_members@1.Prompt" xml:space="preserve"><value>Members assigned this role.</value></data>
   <data name="Read.org_role_members@1.Subject" xml:space="preserve"><value>role members</value></data>
   <data name="Read.org_role_members@1.Example" xml:space="preserve"><value>Who has the Sales role?</value></data>
   <data name="Read.org_companies@1.Description" xml:space="preserve"><value>Lists the organization's companies with their status and member count, filterable by status or search.</value></data>
+  <data name="Read.org_companies@1.Prompt" xml:space="preserve"><value>Companies and headcounts.</value></data>
   <data name="Read.org_companies@1.Subject" xml:space="preserve"><value>companies</value></data>
   <data name="Read.org_companies@1.Example" xml:space="preserve"><value>Which active companies does the organization have?</value></data>
   <data name="Read.org_company@1.Description" xml:space="preserve"><value>Reads a single company's details by companyId, including status, time zone, and member count.</value></data>
+  <data name="Read.org_company@1.Prompt" xml:space="preserve"><value>Company details.</value></data>
   <data name="Read.org_company@1.Subject" xml:space="preserve"><value>company details</value></data>
   <data name="Read.org_company@1.Example" xml:space="preserve"><value>What is the status and member count of this company?</value></data>
   <data name="Read.org_company_members@1.Description" xml:space="preserve"><value>Lists people in a specific company by companyId, with their status, email, and roles in that company.</value></data>
+  <data name="Read.org_company_members@1.Prompt" xml:space="preserve"><value>Members by company.</value></data>
   <data name="Read.org_company_members@1.Subject" xml:space="preserve"><value>company members</value></data>
   <data name="Read.org_company_members@1.Example" xml:space="preserve"><value>Who works in Delta North Inc.?</value></data>
   <data name="Read.org_audit@1.Description" xml:space="preserve"><value>Reads the organization's audit entries, including who made the change, which record changed, and when.</value></data>
+  <data name="Read.org_audit@1.Prompt" xml:space="preserve"><value>Who changed what and when.</value></data>
   <data name="Read.org_audit@1.Subject" xml:space="preserve"><value>audit log</value></data>
   <data name="Read.org_audit@1.Example" xml:space="preserve"><value>Who changed roles this week?</value></data>
   <data name="Read.my_account@1.Description" xml:space="preserve"><value>Shows the caller's display name and masked sign-in methods, including which ones work today.</value></data>
@@ -160,28 +171,6 @@
   <data name="Screen.platform.account.Ask.1" xml:space="preserve"><value>How do I set up or renew my two-factor authentication?</value></data>
   <data name="Screen.platform.account.Ask.2" xml:space="preserve"><value>How do I sign out active sessions on other devices?</value></data>
   <data name="Read.platform_security@1.Example" xml:space="preserve"><value>What security events happened on Platform today?</value></data>
-  <data name="Screen.business.modules.Name" xml:space="preserve"><value>Modules</value></data>
-  <data name="Screen.business.modules.Ask.1" xml:space="preserve"><value>What modules do we have and when do they expire?</value></data>
-  <data name="Screen.business.modules.Ask.2" xml:space="preserve"><value>What happened to our latest request?</value></data>
-  <data name="Screen.business.modules.Ask.3" xml:space="preserve"><value>What else can we add?</value></data>
-  <data name="Screen.platform.modules.Name" xml:space="preserve"><value>Module catalog</value></data>
-  <data name="Screen.platform.modules.Ask.1" xml:space="preserve"><value>Which modules are on offer?</value></data>
-  <data name="Screen.platform.modules.Ask.2" xml:space="preserve"><value>How many organizations use each module?</value></data>
-  <data name="Screen.platform.modules.requests.Name" xml:space="preserve"><value>Module requests</value></data>
-  <data name="Screen.platform.modules.requests.Ask.1" xml:space="preserve"><value>Which requests are still pending?</value></data>
-  <data name="Screen.platform.modules.requests.Ask.2" xml:space="preserve"><value>Which modules did Grupo Delta request?</value></data>
-  <data name="Read.org_modules@1.Description" xml:space="preserve"><value>Lists organization modules, availability, terms, last request and public reason. Use module for a single module key. Prices are not available yet. Requesting in the app is free. An empty list means no visible modules. If the call fails, say you could not check.</value></data>
-  <data name="Read.org_modules@1.Subject" xml:space="preserve"><value>organization modules</value></data>
-  <data name="Read.org_modules@1.Example" xml:space="preserve"><value>When does each module expire?</value></data>
-  <data name="Read.platform_modules@1.Description" xml:space="preserve"><value>Lists installed modules, whether each is offered, how many organizations use it and how many requests are pending.</value></data>
-  <data name="Read.platform_modules@1.Subject" xml:space="preserve"><value>module catalog</value></data>
-  <data name="Read.platform_modules@1.Example" xml:space="preserve"><value>Which modules can be requested?</value></data>
-  <data name="Read.platform_module_requests@1.Description" xml:space="preserve"><value>Lists module requests by status, module key and organization. Returns up to twenty requests per page, the total and the previous decision.</value></data>
-  <data name="Read.platform_module_requests@1.Subject" xml:space="preserve"><value>module requests</value></data>
-  <data name="Read.platform_module_requests@1.Example" xml:space="preserve"><value>Which module requests are pending?</value></data>
-  <data name="Read.platform_organization_modules@1.Description" xml:space="preserve"><value>Lists access sources and dates for a single organization using the organizationId from platform_find_organization.</value></data>
-  <data name="Read.platform_organization_modules@1.Subject" xml:space="preserve"><value>modules for an organization</value></data>
-  <data name="Read.platform_organization_modules@1.Example" xml:space="preserve"><value>Which modules does Grupo Delta have?</value></data>
   <data name="Screen.platform.jobs.Name" xml:space="preserve"><value>Schedules</value></data>
   <data name="Screen.platform.jobs.Ask.1" xml:space="preserve"><value>Did everything go well last night?</value></data>
   <data name="Screen.platform.jobs.Ask.2" xml:space="preserve"><value>Do I need to do anything?</value></data>
@@ -208,6 +197,88 @@
   <data name="Read.platform_queues@1.Description" xml:space="preserve"><value>Listeners and messages by queue.</value></data>
   <data name="Read.platform_queues@1.Subject" xml:space="preserve"><value>queues</value></data>
   <data name="Read.platform_queues@1.Example" xml:space="preserve"><value>Are any queues unattended?</value></data>
+  <data name="Read.my_account@1.Area" xml:space="preserve"><value>Your personal account</value></data>
+  <data name="Read.my_account@1.CatalogDescription" xml:space="preserve"><value>Shows your name and available sign-in methods.</value></data>
+  <data name="Read.my_organizations@1.Area" xml:space="preserve"><value>Your personal account</value></data>
+  <data name="Read.my_organizations@1.CatalogDescription" xml:space="preserve"><value>Lists the organizations you belong to.</value></data>
+  <data name="Read.org_audit@1.Area" xml:space="preserve"><value>Home, settings and audit log</value></data>
+  <data name="Read.org_audit@1.CatalogDescription" xml:space="preserve"><value>Shows the most recent changes.</value></data>
+  <data name="Read.org_companies@1.Area" xml:space="preserve"><value>Companies</value></data>
+  <data name="Read.org_companies@1.CatalogDescription" xml:space="preserve"><value>Lists companies, whether they are active and how many people belong to each.</value></data>
+  <data name="Read.org_company@1.Area" xml:space="preserve"><value>Companies</value></data>
+  <data name="Read.org_company@1.CatalogDescription" xml:space="preserve"><value>Shows a company’s status, time zone and number of people.</value></data>
+  <data name="Read.org_company_members@1.Area" xml:space="preserve"><value>Companies</value></data>
+  <data name="Read.org_company_members@1.CatalogDescription" xml:space="preserve"><value>Lists the people in one company.</value></data>
+  <data name="Read.org_find_person@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Read.org_find_person@1.CatalogDescription" xml:space="preserve"><value>Finds a person by name or email address.</value></data>
+  <data name="Read.org_invitations@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Read.org_invitations@1.CatalogDescription" xml:space="preserve"><value>Lists pending and expired invitations with their expiration dates.</value></data>
+  <data name="Read.org_pending@1.Area" xml:space="preserve"><value>Home, settings and audit log</value></data>
+  <data name="Read.org_pending@1.CatalogDescription" xml:space="preserve"><value>Shows items that need your attention.</value></data>
+  <data name="Read.org_role_members@1.Area" xml:space="preserve"><value>Roles and permissions</value></data>
+  <data name="Read.org_role_members@1.CatalogDescription" xml:space="preserve"><value>Lists the people who have a particular role.</value></data>
+  <data name="Read.org_roles@1.Area" xml:space="preserve"><value>Roles and permissions</value></data>
+  <data name="Read.org_roles@1.CatalogDescription" xml:space="preserve"><value>Lists roles, where they apply and what permissions they grant.</value></data>
+  <data name="Read.org_user@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Read.org_user@1.CatalogDescription" xml:space="preserve"><value>Shows a person’s status, email, roles and companies.</value></data>
+  <data name="Read.org_users@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Read.org_users@1.CatalogDescription" xml:space="preserve"><value>Lists people in the organization and shows each person’s status.</value></data>
+  <data name="Read.platform_account@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_account@1.CatalogDescription" xml:space="preserve"><value>Shows an account’s status and the organizations it belongs to.</value></data>
+  <data name="Read.platform_accounts@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_accounts@1.CatalogDescription" xml:space="preserve"><value>Lists or searches accounts and shows their status.</value></data>
+  <data name="Read.platform_find_organization@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_find_organization@1.CatalogDescription" xml:space="preserve"><value>Finds an organization by name.</value></data>
+  <data name="Read.platform_job@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_job@1.CatalogDescription" xml:space="preserve"><value>Shows the most recent runs of a platform job.</value></data>
+  <data name="Read.platform_jobs@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_jobs@1.CatalogDescription" xml:space="preserve"><value>Lists schedules, status and recent failures for platform jobs.</value></data>
+  <data name="Read.platform_organization@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_organization@1.CatalogDescription" xml:space="preserve"><value>Shows an organization’s status, registration date and owners.</value></data>
+  <data name="Read.platform_organizations@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_organizations@1.CatalogDescription" xml:space="preserve"><value>Lists organizations by status.</value></data>
+  <data name="Read.platform_queues@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_queues@1.CatalogDescription" xml:space="preserve"><value>Shows the number of messages and consumers for each queue.</value></data>
+  <data name="Read.platform_recoveries@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_recoveries@1.CatalogDescription" xml:space="preserve"><value>Lists pending account recovery requests.</value></data>
+  <data name="Read.platform_security@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_security@1.CatalogDescription" xml:space="preserve"><value>Shows who signed in or took actions on the platform and when.</value></data>
+  <data name="Read.platform_stuck_work@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Read.platform_stuck_work@1.CatalogDescription" xml:space="preserve"><value>Shows which tasks are pending, who is affected and what can be done.</value></data>
+  <data name="Screen.business.modules.Name" xml:space="preserve"><value>Modules</value></data>
+  <data name="Screen.business.modules.Ask.1" xml:space="preserve"><value>What modules do we have and when do they expire?</value></data>
+  <data name="Screen.business.modules.Ask.2" xml:space="preserve"><value>What happened to our latest request?</value></data>
+  <data name="Screen.business.modules.Ask.3" xml:space="preserve"><value>What else can we add?</value></data>
+  <data name="Screen.platform.modules.Name" xml:space="preserve"><value>Module catalog</value></data>
+  <data name="Screen.platform.modules.Ask.1" xml:space="preserve"><value>Which modules are on offer?</value></data>
+  <data name="Screen.platform.modules.Ask.2" xml:space="preserve"><value>How many organizations use each module?</value></data>
+  <data name="Screen.platform.modules.requests.Name" xml:space="preserve"><value>Module requests</value></data>
+  <data name="Screen.platform.modules.requests.Ask.1" xml:space="preserve"><value>Which requests are still pending?</value></data>
+  <data name="Screen.platform.modules.requests.Ask.2" xml:space="preserve"><value>Which modules did Grupo Delta request?</value></data>
+  <data name="Read.org_modules@1.Description" xml:space="preserve"><value>Lists organization modules, availability, terms, last request and public reason. Use module for a single module key. Prices are not available yet. Requesting in the app is free. An empty list means no visible modules. If the call fails, say you could not check.</value></data>
+  <data name="Read.org_modules@1.Subject" xml:space="preserve"><value>organization modules</value></data>
+  <data name="Read.org_modules@1.Example" xml:space="preserve"><value>When does each module expire?</value></data>
+  <data name="Read.platform_modules@1.Description" xml:space="preserve"><value>Lists installed modules, whether each is offered, how many organizations use it and how many requests are pending.</value></data>
+  <data name="Read.platform_modules@1.Subject" xml:space="preserve"><value>module catalog</value></data>
+  <data name="Read.platform_modules@1.Example" xml:space="preserve"><value>Which modules can be requested?</value></data>
+  <data name="Read.platform_module_requests@1.Description" xml:space="preserve"><value>Lists module requests by status, module key and organization. Returns up to twenty requests per page, the total and the previous decision.</value></data>
+  <data name="Read.platform_module_requests@1.Subject" xml:space="preserve"><value>module requests</value></data>
+  <data name="Read.platform_module_requests@1.Example" xml:space="preserve"><value>Which module requests are pending?</value></data>
+  <data name="Read.platform_organization_modules@1.Description" xml:space="preserve"><value>Lists access sources and dates for a single organization using the organizationId from platform_find_organization.</value></data>
+  <data name="Read.platform_organization_modules@1.Subject" xml:space="preserve"><value>modules for an organization</value></data>
+  <data name="Read.platform_organization_modules@1.Example" xml:space="preserve"><value>Which modules does Grupo Delta have?</value></data>
+  <data name="Read.org_modules@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Read.org_modules@1.Prompt" xml:space="preserve"><value>Module usage, expiration and free requests.</value></data>
+  <data name="Read.org_modules@1.CatalogDescription" xml:space="preserve"><value>Check which modules you can use, when they expire and the status of your last request.</value></data>
+  <data name="Read.platform_modules@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Read.platform_modules@1.Prompt" xml:space="preserve"><value>Module catalog and availability.</value></data>
+  <data name="Read.platform_modules@1.CatalogDescription" xml:space="preserve"><value>See which modules are offered, how many organizations use them and how many requests are pending.</value></data>
+  <data name="Read.platform_module_requests@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Read.platform_module_requests@1.Prompt" xml:space="preserve"><value>Requests by module, status and organization.</value></data>
+  <data name="Read.platform_module_requests@1.CatalogDescription" xml:space="preserve"><value>Find requests by status, module or organization.</value></data>
+  <data name="Read.platform_organization_modules@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Read.platform_organization_modules@1.Prompt" xml:space="preserve"><value>Modules for an organization.</value></data>
+  <data name="Read.platform_organization_modules@1.CatalogDescription" xml:space="preserve"><value>See which modules an organization can use and when access ends.</value></data>
   <data name="Notice.Unavailable" xml:space="preserve"><value>part of your notices</value></data>
   <data name="Notice.Generic" xml:space="preserve"><value>You have a notice</value></data>
   <data name="Read.my_notices@1.Description" xml:space="preserve"><value>Read your current bell without marking notices as read. Mention missing sources before the summary.</value></data>
@@ -221,4 +292,7 @@
   <data name="Notice.recoveryRequested" xml:space="preserve"><value>There is an account recovery request</value></data>
   <data name="Notice.Source.moduleRequested" xml:space="preserve"><value>module requests</value></data>
   <data name="Notice.moduleRequested" xml:space="preserve"><value>{organization} requested {module}</value></data>
+  <data name="Read.my_notices@1.Prompt" xml:space="preserve"><value>Your bell. Report missing sources. Read status unchanged.</value></data>
+  <data name="Read.my_notices@1.CatalogDescription" xml:space="preserve"><value>Check notices for your current access without marking them as read. The summary flags missing sources.</value></data>
+  <data name="Read.my_notices@1.Area" xml:space="preserve"><value>Notices</value></data>
 </root>

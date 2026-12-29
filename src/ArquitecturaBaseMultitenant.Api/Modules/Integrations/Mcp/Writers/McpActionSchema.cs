@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Resources;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 
+/// <summary>Publica los argumentos admitidos por cada acción MCP y distingue los campos obligatorios de los opcionales.</summary>
 internal static class McpActionSchema
 {
     internal static JsonElement Of(AssistantActionDefinition action, ResourceManager texts)
@@ -27,8 +28,9 @@ internal static class McpActionSchema
         if (action.DynamicItemsField is { } items)
             Add(items.Name, Field(items), items.Required);
         if (action.Target is not null) Add(McpActionArguments.TargetField, Id());
-        if (McpActionArguments.NeedsVersion(action))
-            Add(McpActionArguments.VersionField, new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = uint.MaxValue });
+        if (McpActionArguments.AcceptsVersion(action))
+            Add(McpActionArguments.VersionField, new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = uint.MaxValue },
+                McpActionArguments.NeedsVersion(action));
         if (McpActionArguments.NeedsKey(action)) Add(McpActionArguments.IdempotencyField, Id());
         if (action.Requirement.Kind == AssistantActionRequirementKind.Company && !required.Contains(McpActionArguments.CompanyField, StringComparer.Ordinal))
             Add(McpActionArguments.CompanyField, Id());

@@ -10,6 +10,7 @@ import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
 import { lectorDeCodigos } from './listados.mjs';
 import { revisarResumen } from './resumen.mjs';
 import { revisarPiezas } from './comunes.mjs';
+import { revisarPremisas } from './premisas.mjs';
 
 function esFuente(archivo) {
   return /^(?:src|tests)\/.*\.cs$/.test(archivo) && !/\/(?:Migrations|bin|obj)\//.test(archivo);
@@ -121,7 +122,7 @@ export async function controlar(raiz, revisiones = ['--cached']) {
   const diff = await git(raiz, ['diff','--no-color','--no-ext-diff','--no-textconv','--find-renames',
     '--src-prefix=a/','--dst-prefix=b/','--diff-filter=ACDMR','-U9999999', ...revisiones,
     '--','src/*.cs','src/*.resx','tests/*.cs','docs/*.md','docs/*.mdx',':(icase,glob)**/appsettings*.json',':(exclude)**/Migrations/**']);
-  const salida = altas.flatMap(revisarSalida), recursos = [], documentos = [];
+  const salida = altas.flatMap(revisarSalida), recursos = [], documentos = [], cambios = [];
   salida.push(...await revisarPiezas(raiz,revisiones,altas));
   const indice = revisiones.includes('--cached');
   const base = indice ? 'HEAD' : revisiones[0];
@@ -134,9 +135,12 @@ export async function controlar(raiz, revisiones = ['--cached']) {
     const inicio = parche.indexOf('\n@@ ');
     const filas = inicio < 0 ? [] : parche.slice(inicio).split(/\r?\n/).slice(2);
     const version = signo => filas.filter(l => l.startsWith(signo) || l.startsWith(' ')).map(l => l.slice(1)).join('\n');
+    if (anterior?.endsWith('/plan.md') && anterior!==ruta)
+      cambios.push({archivo:anterior,antes:await leerRecurso(raiz,base,anterior),despues:''});
     if (esDocumento(ruta)) {
       const despues = filas.length ? version('+')+'\n' : await leerRecurso(raiz,destino,ruta);
       const antes = anterior === ruta ? version('-')+'\n' : null;
+      cambios.push({archivo:ruta,antes,despues});
       const {salida:formato,nuevos} = revisarDocumento(ruta,antes,despues);
       salida.push(...formato);
       if (nuevos.length) documentos.push({archivo:ruta,despues,nuevos});
@@ -152,7 +156,8 @@ export async function controlar(raiz, revisiones = ['--cached']) {
         ...revisarResumen(ruta,version('+'),anterior !== ruta));
     }
   }
-  return salida.concat(await revisarRecursos(raiz,recursos,destino),await revisarDestinos(raiz,destino,documentos));
+  return salida.concat(await revisarRecursos(raiz,recursos,destino),await revisarDestinos(raiz,destino,documentos),
+    await revisarPremisas(raiz,destino,cambios));
 }
 
 export function describir(h) {

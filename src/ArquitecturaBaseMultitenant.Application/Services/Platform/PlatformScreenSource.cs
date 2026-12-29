@@ -59,8 +59,8 @@ internal sealed class PlatformScreenSource : IAssistantScreenSource
         new("platform.settings", Access.Platform, "/plataforma/configuracion")
         {
             Permissions = [PlatformPermissions.Settings.Read],
-            HelpTopics = ["platform.settings"],
+            HelpTopics = ["platform.settings.view", "platform.settings"],
         },
-        new("platform.more", Access.Platform, "/plataforma/mas"),
+        new("platform.more", Access.Platform, "/plataforma/mas") { HelpTopics = ["identity.more"] },
     ];
 }

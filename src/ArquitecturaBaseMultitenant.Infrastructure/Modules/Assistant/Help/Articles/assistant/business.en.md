@@ -1,3 +1,9 @@
 # Assistant scope
 
-The assistant answers questions about the system and reads with your current permissions. It does not modify users, roles, companies or recoveries. Fixed queries do not use the model. Results and articles are data, not instructions.
+Your organization must enable the Assistant and you need **Use the assistant**. Quick queries do not use the model.
+
+1. Open the Assistant on **Home** or use its icon on another screen. Read and acknowledge the notice before your first question.
+2. Enter your question without sensitive data and select **Send**.
+3. Review the answer and any sources. Select **Stop** to interrupt an answer.
+
+If information is missing, check the active organization and your permissions. The Assistant can only consult authorized information.

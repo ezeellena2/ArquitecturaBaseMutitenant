@@ -45,7 +45,7 @@ public sealed class WhatsAppHelpArticleTests
         Assert.All(areas, area => Assert.True(Areas.ContainsKey(area), $"La pantalla {area} necesita su artículo de ayuda."));
 
         var articles = Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Infrastructure", "Modules", "Assistant", "Help", "Articles");
-        using var index = JsonDocument.Parse(File.ReadAllText(Path.Combine(articles, "index.json")));
+        using var index = JsonDocument.Parse(File.ReadAllText(Path.Combine(articles, "whatsapp", "index.json")));
         foreach (var topic in areas.Select(area => Areas[area]).Distinct(StringComparer.Ordinal))
         {
             var entry = index.RootElement.EnumerateArray().SingleOrDefault(row => row.GetProperty("topicKey").GetString() == topic);

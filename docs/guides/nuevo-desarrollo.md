@@ -2,6 +2,36 @@
 
 Usá esta guía para pasar de un pedido a una implementación comprobable. En Codex podés escribir `$nuevo-desarrollo` seguido del pedido. La [skill del proyecto](../../.agents/skills/nuevo-desarrollo/SKILL.md) también se aplica al trabajar desde el front.
 
+## Premisas del plan
+
+En un clon nuevo, verificá que tu IA lea `AGENTS.md`. Claude lo importa desde `CLAUDE.md`. Si tu herramienta no lo carga, adjuntalo como instrucciones del proyecto. Desde el back, comprobá que `git config --get core.hooksPath` devuelva `scripts/hooks`. Para activar los controles antes del commit usá `pwsh scripts/hooks/instalar.ps1 -SoloHooks` una vez para ambos clones vecinos o `git config --local core.hooksPath scripts/hooks` en cada clon.
+
+Después de consultar el manual, toda funcionalidad nueva empieza con el plan de su área, incluso para una spec o ficha nueva o un desarrollo de front. Enlazá el plan desde cada ficha principal nueva aunque el cambio incluya otros planes. Las subpáginas pueden compartir el plan de la ficha principal. Bugs y arreglos puntuales quedan fuera. En el back, adaptá la ruta y el título del ejemplo.
+
+```sh
+node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/ejemplo/plan.md --crear "Invitaciones de hoy" --area usuarios
+```
+
+El comando genera diez pasos y muestra el conteo arriba del plan y en la terminal. 🔴 indica un bloqueo y 🟡 una pregunta optativa pendiente. La salida 2 significa que hay bloqueos aun si se creó el borrador. Omití `--area usuarios` si todavía no hay respuestas en `CommonPieces.txt`. Revisá lo heredado. Que Usuarios envíe invitaciones por WhatsApp no significa que deba enviar un mensaje al filtrar una lista.
+
+| Decisión | En el plan | En la columna Cierre |
+|---|---|---|
+| Sí | Describí la tarea, el archivo de ejemplo y la prueba con resultado esperado. Al actualizar se asigna un identificador si falta. | `Hecho · ruta/del/archivo.cs · nombre de la prueba y resultado observado` |
+| No | Explicá por qué queda afuera. | `Revisado · motivo que sigue vigente` |
+| Después | Identificá la tarea, por ejemplo `B3 · Avisar a quien invitó`. | `Derivado · B3`. Sigue pendiente y no cuenta como implementada. |
+
+Si una pregunta reúne varias piezas, como la baja de cuenta y el fin de la membresía en Usuarios, el borrador conserva las referencias en «Ejemplo». Revisalas y completá la decisión para tu caso.
+
+★ es obligatoria y ☆ optativa. Para una pregunta optativa sin decidir dejá las celdas vacías. Si respondés, completá la fila. El enlace lleva a la ficha y la plantilla reúne las demás referencias.
+
+Usá el mismo comando con la ruta del plan y una de estas opciones en lugar de `--crear "Título"`.
+
+- **`--actualizar`** agrega preguntas, numera tareas y recalcula el encabezado. Usalo al retomar y después de editar. Conserva respuestas previas. Cada responsable actualiza sus planes abiertos.
+- **`--verificar`** muestra los pendientes sin escribir. El hook lee el índice y el PR recalcula los resultados en **Compilar y probar → Summary → Reglas del cambio**. Los planes anteriores sin el formato reciben un aviso.
+- **`--cierre`** vuelve a recorrer las decisiones. Indicá rutas relativas al back o con prefijo `front/`. En local se comprueban los archivos de ambos clones. GitHub verifica la versión del back y el revisor contrasta las referencias del front con su PR. Verificar una entrega deja abierto el plan mientras queden otras. Al pasar el plan a `**Estado:** cerrado`, el control es obligatorio. Retirá el plan después de integrar el cierre.
+
+Autor y revisor contrastan cada resultado con el código y la prueba ejecutada. Una ruta existente por sí sola no demuestra que la prueba pasó. Si el resultado difiere, corregí la implementación o revisá la decisión antes de cerrar.
+
 ## 1. Reconstruí el recorrido
 
 Empezá por una acción concreta. ¿Quién la inicia, con qué acceso, qué puede ver, qué cambia al confirmar y quién recibe el resultado? Seguí también los enlaces directos, trabajos, archivos, avisos y canales que pueden ejecutar o mostrar lo mismo.
@@ -19,7 +49,7 @@ Aplicá Clean Architecture, Clean Code y SOLID sobre el [flujo del proyecto](../
 2. Dale una responsabilidad a cada clase, componente y hook. Elegí nombres del dominio y separá decisiones de efectos. Para compartir comportamiento preferí composición. Cuando existan variantes reales, usá polimorfismo por puerto y probá el mismo contrato con cada implementación, incluidos errores y cancelación. Respetá la lista cerrada de bases y la profundidad de [InheritanceTests](../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/InheritanceTests.cs).
 3. Revisá [duplicación](../rules/duplicacion.md) antes de crear utilidades. Buscá en las piezas comunes del back y en `src/shared/` del front. Conservá las reglas particulares en su área. Evitá llamadas entre servicios concretos, importaciones entre features y abstracciones sin un caso real.
 4. Para una función opcional, definí qué aporta al núcleo mediante puertos neutrales, quién la registra y qué sigue funcionando si falta. Aplicá [módulos quitables](../rules/modulos.md) y [habilitación](../rules/modulos-habilitados.md) a ambos lados del contrato. Cada módulo es dueño de sus adaptadores, modelo, textos, tests y registros. Evitá dependencias directas entre módulos.
-5. Preguntate con qué se integra. Recorré las piezas comunes de [integrarse con lo común](../rules/integrarse-con-lo-comun.md#preguntate), como la IA, la campana, WhatsApp o los archivos, y dejá en la spec si te sirve cada una, cómo o por qué no. Si lo que hacés les sirve a otros, preguntáselo a todas las áreas en el mismo PR. Volvé a mirarlo al cerrar.
+5. Revisá las [piezas comunes](../rules/integrarse-con-lo-comun.md#preguntate) en las premisas del plan y enlazalo desde la spec. Si entregás una pieza que otras áreas pueden usar, consultá a todas en el mismo PR. Las integraciones futuras se pueden detallar fuera de las tablas de Premisas.
 
 ### Cómo probar la independencia de un módulo
 

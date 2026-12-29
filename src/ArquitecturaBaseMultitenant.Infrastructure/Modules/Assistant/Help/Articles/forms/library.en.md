@@ -1,7 +1,9 @@
 # Form library
 
-In Forms, choose **From a template** to open the library. Search by name or filter by category. Open a template to see its questions, catalogs, and sample receipt when available.
+Creating a form from the library requires **Design forms**.
 
-Choose **Use template** and confirm the name and prefix. The copy becomes a draft in your organization. Templates with catalogs also require the permission to manage catalogs.
+1. Open **Library** in form management. Find a template and select **View template**.
+2. Review its questions, rules and entry preview. Select **Use this template**.
+3. Enter a name and numbering prefix. Select **Create form** and review the draft before publishing.
 
-Sample rules are available as suggestions. Choose roles from your organization and check the questions and options before saving. The template and the draft can change independently.
+If the template uses catalogs, check whether copying it also requires **Manage catalogs**.

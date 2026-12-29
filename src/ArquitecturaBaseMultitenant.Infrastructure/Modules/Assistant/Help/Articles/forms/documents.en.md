@@ -1,7 +1,9 @@
 # Received documents
 
-Open **Forms › Received documents** to see files received through WhatsApp and the extracted values. Filter by form, sender, date, status, or company. You can search for an amount, a tax ID, or a transaction number.
+**View responses** lets you inspect received documents. Corrections and transfers require the corresponding permissions.
 
-Open a document to compare each field with the original file. If you handle the inbox, you can correct the values, request another reading, submit them to a form, or discard the document. Check the record number after submitting. If the document was already submitted, open the existing record from the details.
+1. In form management, open **Received documents**. Filter by status, company or date and select a document.
+2. Compare the original document with the extracted values. Select a form if it is unclassified.
+3. Correct errors before transferring the data to a form. If already submitted, open the existing response.
 
-Choose **Reopen** in the menu for a discarded document that is still available. If the proposal expired, review the missing values before submitting it to a form. The current time limits are in **Form settings › Received documents**.
+To reopen a discarded document that is still available, select **Reopen** from its menu. If the extraction expired, review its data again.

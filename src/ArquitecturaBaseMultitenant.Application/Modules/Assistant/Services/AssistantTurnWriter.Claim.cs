@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -6,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Toma el turno y reconstruye la consulta autorizada, incluida la selección de empresa cuando corresponda.</summary>
 internal sealed partial class AssistantTurnWriter
 {
     internal async Task<Result<AssistantTurnExecution>> ClaimAsync(Guid id, Guid lease, CancellationToken ct)
@@ -39,7 +42,7 @@ internal sealed partial class AssistantTurnWriter
             work.Funding == AssistantKeyFunding.OwnKey ? AssistantMode.OwnKey : AssistantMode.PlatformKey,
             work.ModelId, work.ProviderModelId, Enum.Parse<AssistantEffort>(work.Effort))
         { OffersAuthoring = authoring.Count > 0 };
-        return new AssistantTurnExecution(id, lease, prompt, [], binding, recover, turn.ConversationId,
+        return await BindChoiceAsync(new AssistantTurnExecution(id, lease, prompt, [], binding, recover, turn.ConversationId,
             messages.Where(row => row.Id != turn.AssistantMessageId).ToArray(), work.DeadlineAtUtc,
             recover ? null : new AssistantRequestPlace(work.Culture, work.TimeZoneId),
             handoff ? [] : AssistantAuthoringTools.WithoutAuthoring(sealedKeys))
@@ -50,6 +53,33 @@ internal sealed partial class AssistantTurnWriter
                 && turn is AssistantTurn previous && homeAuthoring is not null && await homeAuthoring.CanContinueAsync(previous, work, ct),
             StartCallSequence = resume ? work.CallSequence + 1 : 1,
             MaxOutputTokens = AssistantCostPolicy.OutputTokens(title: false, authoring: binding.OffersAuthoring),
+        }, turn, work, ct);
+    }
+
+    private async Task<Result<AssistantTurnExecution>> BindChoiceAsync(AssistantTurnExecution claimed, IAssistantTurn turn,
+        AssistantTurnWork work, CancellationToken ct)
+    {
+        if (claimed.RecoverOnly) return claimed;
+        var messages = claimed.ContextMessages ?? [];
+        var user = messages.SingleOrDefault(row => row.Id == turn.UserMessageId && row.Role == AssistantMessageRole.User);
+        if (user?.Selection is not { } selection)
+            return work.EngineVersion == AssistantTurnWork.CompanyChoiceEngineVersion ? AssistantErrors.QuickQueryNotAvailable : claimed;
+        if (work.EngineVersion != AssistantTurnWork.CompanyChoiceEngineVersion) return AssistantErrors.QuickQueryNotAvailable;
+        var offer = messages.SingleOrDefault(row => row.Id == selection.MessageId);
+        var resolved = await AssistantCompanyChoicePolicy.ResolveAsync(policy, offer, selection, ct);
+        if (resolved.IsFailure) return resolved.Error;
+        var question = messages.SingleOrDefault(row => row.Id == offer!.ChoiceOrigin!.QuestionId && row.Role == AssistantMessageRole.User);
+        if (question is null) return AssistantErrors.QuickQueryNotAvailable;
+        // Si se eligió una pregunta anterior, no se mezclan ni sus datos ni sus herramientas con las posteriores.
+        return claimed with
+        {
+            Messages = BuildClaimPrompt(work, turn, [question, offer!, user with { Text = resolved.Value.Label }], false),
+            PendingChoice = resolved.Value,
+            ContextMessages = null,
+            OfferedActions = [],
+            OfferedAuthoring = null,
+            OfferedHomeHandoff = null,
+            CanContinueAuthoring = false,
         };
     }
 
@@ -83,6 +113,12 @@ internal sealed partial class AssistantTurnWriter
         var prompt = new List<Microsoft.Extensions.AI.ChatMessage>();
         var system = Resources.AssistantTexts.ResourceManager.GetString("Runtime.SystemPrompt", System.Globalization.CultureInfo.GetCultureInfo(work.Culture))
             ?? throw new InvalidOperationException("The assistant system resource is missing.");
+        if (!handoff)
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(work.Culture);
+            system += "\n" + DisplayFormatter.FormatResource(Resources.AssistantTexts.GetIn("Runtime.ReadLimits", culture),
+                culture, CapabilityLimits.MaxInteger, CapabilityLimits.MaxTextLength);
+        }
         if (handoff)
         {
             var qualified = Resources.AssistantTexts.ResourceManager.GetString("Runtime.HomeQualifiedAuthoring",

@@ -8,9 +8,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Controllers;
 
+/// <summary>Expone el chat y el catálogo del Asistente para el acceso de Plataforma.</summary>
 [Route("api/platform/assistant")]
 [Tags("Assistant Platform")]
 [Access(Access.Platform)]
 [InstalledModuleRoute(AssistantApiModule.ChatRoute, InstalledModuleRouteCategory.PlatformChat)]
 [HasPlatformPermission(PlatformPermissions.Assistant.Use)]
-public sealed class PlatformAssistantController(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports) : AssistantControllerBase(service, attachments, exports);
+public sealed class PlatformAssistantController(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports,
+    IAssistantCapabilityCatalogService catalog) : AssistantControllerBase(service, attachments, exports, catalog);

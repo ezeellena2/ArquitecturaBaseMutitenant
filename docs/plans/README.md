@@ -11,7 +11,7 @@ Para ver qué va primero y qué depende de otra etapa, abrí la [hoja de ruta ge
 | [Marca de cada organización](marca/README.md) | Colores, letra, logo e ícono de cada organización, y dónde se ven. |
 | [Módulos y suscripciones](modulos-y-suscripciones/README.md) | Disponibilidad, contratación, matriz de operaciones y verificaciones. |
 | [Inteligencia artificial](inteligencia-artificial/README.md) | Base común de IA, atención, gestiones y MCP. Las propuestas de P0 a P7 conservan su estado. |
-| [Formularios](formularios/README.md) | Hoja de ruta, lectura de documentos y carpetas. |
+| [Formularios](formularios/README.md) | Hoja de ruta, lectura de documentos, carpetas, filtros múltiples y emoji. |
 | [Modernización visual](modernizacion-visual/README.md) | Diseños transversales, navegación y adopción por pantalla. |
 | [Despliegue](despliegue/README.md) | Contrato de E10, arranque, copias y protección del acceso. |
 | [Almacenamiento](almacenamiento/README.md) | Ubicación de datos y traslado de organizaciones. |

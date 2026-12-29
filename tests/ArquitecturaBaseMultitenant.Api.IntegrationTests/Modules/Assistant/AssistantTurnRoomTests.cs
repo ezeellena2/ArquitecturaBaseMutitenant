@@ -56,6 +56,28 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
     private AssistantTurnTestSession Session => stage.Session;
     private AssistantTurnTestProvider Provider => stage.Session.Provider;
 
+    [Fact]
+    public void E1a_read_tools_state_each_page_size_and_identifier_constraint_once()
+    {
+        using var scope = Session.Host.Services.CreateScope();
+        var tools = scope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().All;
+        var culture = CultureInfo.GetCultureInfo("es");
+        var fields = tools.SelectMany(tool => tool.Schema(culture).GetProperty("properties").EnumerateObject()).ToArray();
+        var sizes = fields.Where(field => field.NameEquals("pageSize")).Select(field => field.Value).ToArray();
+        Assert.NotEmpty(sizes);
+        Assert.All(sizes, size =>
+        {
+            Assert.Equal("integer", size.GetProperty("type").GetString());
+            Assert.Equal([CapabilityLimits.SmallPageRows, CapabilityLimits.PageRows],
+                size.GetProperty("enum").EnumerateArray().Select(item => item.GetInt32()).ToArray());
+            Assert.False(size.TryGetProperty("minimum", out _));
+            Assert.False(size.TryGetProperty("maximum", out _));
+        });
+        var ids = fields.Where(field => field.Value.TryGetProperty("format", out var format) && format.GetString() == "uuid").ToArray();
+        Assert.NotEmpty(ids);
+        Assert.All(ids, id => Assert.False(id.Value.TryGetProperty("maxLength", out _)));
+    }
+
     /// <summary>Si falla al sumar una lectura, una acción o un reporte: acortá su descripción y su esquema antes de pensar en subir el tope.</summary>
     [Fact]
     public async Task What_goes_with_every_question_leaves_room_for_what_is_read()
@@ -68,6 +90,7 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
             Assert.Empty(scope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().All
                 .Where(tool => tool.Access is null or Access.Business).Select(tool => tool.Key).Except(tools.Select(tool => tool.Name)));
         var weight = Weigh(messages, tools);
+        TestContext.Current.TestOutputHelper?.WriteLine($"Peso fijo de la consulta: {weight}. Margen hasta {FixedCeiling}: {FixedCeiling - weight}.");
         var heaviest = tools.Select(tool => (tool.Name, Tokens: Weigh([], [tool]) - Weigh([], []))).OrderByDescending(tool => tool.Tokens);
         Assert.True(weight <= FixedCeiling, $"Lo que va en cada pregunta pesa {weight} y su tope es {FixedCeiling}. Las herramientas, de mayor a menor: "
             + string.Join(", ", heaviest.Select(tool => $"{tool.Name} {tool.Tokens}")));
@@ -371,6 +394,41 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
         Assert.Equal(before, Provider.Calls);
     }
 
+    [Theory]
+    [InlineData("es-AR")]
+    [InlineData("en-US")]
+    public async Task Both_languages_keep_the_common_bounds_in_the_serialized_request(string language)
+    {
+        var headers = Session.Client.DefaultRequestHeaders.AcceptLanguage;
+        headers.Clear();
+        headers.ParseAdd(language);
+        try
+        {
+            await stage.ChangeLanguageAsync(language);
+            await AnsweredAsync(await Session.ConversationAsync(), from: Screen("business.audit"));
+            var (messages, tools) = Provider.Requests.Last();
+            var weight = Weigh(messages, tools);
+            using var sent = await SendAsync(messages, tools);
+            var actual = sent.RootElement;
+            var sentTools = actual.GetProperty("tools");
+            var bytes = Encoding.UTF8.GetByteCount(actual.GetRawText());
+            Assert.Contains($"page 1..{CapabilityLimits.MaxInteger}", messages[0].Text, StringComparison.Ordinal);
+            Assert.Contains($" {CapabilityLimits.MaxTextLength} ", messages[0].Text, StringComparison.Ordinal);
+            TestContext.Current.TestOutputHelper?.WriteLine(
+                $"{language} herramientas={tools.Count} peso={weight} margen={FixedCeiling - weight} bytes={bytes} texto={Travels(actual)}");
+            Assert.Distinct(tools.Select(tool => tool.Name));
+            Assert.Equal(tools.Count, sentTools.GetArrayLength());
+            Assert.InRange(Travels(actual), 1, weight - ProviderEnvelope);
+            Assert.Contains(language == "en-US" ? "Your bell" : "Tu campana", sentTools.GetRawText(), StringComparison.Ordinal);
+            Assert.InRange(weight, 1, FixedCeiling);
+        }
+        finally
+        {
+            headers.Clear();
+            await stage.ChangeLanguageAsync("es-AR");
+        }
+    }
+
     private static object Screen(string screen) => new { screen };
     private static object Screen(string screen, string type, Guid id) => new { screen, record = new { type, id = id.ToString("D") } };
 
@@ -570,6 +628,13 @@ public sealed class AssistantTurnRoomTests(AssistantTurnRoomTests.Stage stage) :
                 return Task.CompletedTask;
             });
         }
+
+        internal Task ChangeLanguageAsync(string language) =>
+            SaveAsync(async (_, db, ct) =>
+            {
+                await db.Users.Where(row => row.Id == Session.Account.UserId)
+                    .ExecuteUpdateAsync(update => update.SetProperty(row => row.Culture, language), ct);
+            });
 
         private async Task SaveAsync(Func<IServiceProvider, ApplicationDbContext, CancellationToken, Task> write)
         {

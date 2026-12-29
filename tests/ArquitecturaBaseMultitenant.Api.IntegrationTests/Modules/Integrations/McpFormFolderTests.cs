@@ -229,7 +229,9 @@ public sealed class McpFormFolderTests(ApiFactory factory)
         using var mcp = McpTestData.Client(factory);
         var token = await McpTestData.IssueAsync(owner, Permissions.Audit.Read, Permissions.Companies.Read, Permissions.Roles.Read, Permissions.Users.Read,
             Permissions.Forms.Manage);
-        string[] topics = ["business.audit", "business.companies", "business.home", "business.roles", "business.users", "forms.folders", "forms.library"];
+        // Diseñar incluye leer. El módulo Asistente no está habilitado en esta organización.
+        string[] topics = ["business.audit", "business.companies", "business.home", "business.roles", "business.users",
+            "forms.detail", "forms.folders", "forms.library", "forms.new", "forms.settings"];
 
         Assert.Equal(topics.Select(topic => "help://" + topic), await McpTestData.ResourcesAsync(mcp, token));
         var asked = await McpTestData.ReadAsync(mcp, token, "org_help_v1", new { });
@@ -239,13 +241,73 @@ public sealed class McpFormFolderTests(ApiFactory factory)
         Assert.Contains("dos niveles", Assert.Single(guide.GetProperty("articles").EnumerateArray()).GetProperty("text").GetString()!, StringComparison.Ordinal);
 
         // La guía de carpetas le llega a quien usa carpetas, también por los catálogos, y no a quien solo audita.
-        Assert.Contains("help://forms.folders", await McpTestData.ResourcesAsync(mcp, await McpTestData.IssueAsync(owner, Permissions.Forms.CatalogsManage)));
+        var catalogs = await McpTestData.IssueAsync(owner, Permissions.Forms.CatalogsManage);
+        Assert.Equal(["help://business.home", "help://forms.catalogs", "help://forms.catalogs.new", "help://forms.folders"],
+            await McpTestData.ResourcesAsync(mcp, catalogs));
         var auditor = await McpTestData.IssueAsync(owner, Permissions.Audit.Read);
         Assert.Equal(["help://business.audit", "help://business.home"], await McpTestData.ResourcesAsync(mcp, auditor));
         Assert.Equal(["business.audit", "business.home"], Topics(await McpTestData.ReadAsync(mcp, auditor, "org_help_v1", new { topicKey = "forms.folders" })));
         Assert.True((await McpTestData.RpcAsync(mcp, auditor, "resources/read", new { uri = "help://forms.folders" })).TryGetProperty("error", out _));
 
         static string[] Topics(JsonElement answer) => [.. answer.GetProperty("topics").EnumerateArray().Select(topic => topic.GetProperty("topicKey").GetString()!)];
+    }
+
+    [Fact]
+    public async Task Tool_annotations_distinguish_reads_removals_and_fields_with_external_text()
+    {
+        var (owner, _, _) = await BusinessAsync("Avisos de herramientas");
+        using var client = owner;
+        using var mcp = McpTestData.Client(factory);
+        var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Forms.Manage, Permissions.Forms.RecordsRead);
+        var tools = (await McpTestData.RpcAsync(mcp, token, "tools/list", new { })).GetProperty("result")
+            .GetProperty("tools").EnumerateArray().ToDictionary(tool => tool.GetProperty("name").GetString()!, StringComparer.Ordinal);
+        var read = tools["org_form_record_v1"];
+        Assert.True(read.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        Assert.False(read.GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
+        Assert.Contains(read.GetProperty("_meta").GetProperty("externalText").EnumerateArray(), path => path.GetString() == "values");
+        Assert.True(tools["formfolders_remove_v1"].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
+        Assert.False(tools["formfolders_create_v1"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        Assert.False(tools["submit_feedback_v1"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        Assert.True(tools["org_help_v1"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+        using var response = await client.GetAsync($"/api/organization/integrations/tools?credentialId={id}", TestContext.Current.CancellationToken);
+        var preview = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var rows = preview.GetProperty("tools").EnumerateArray().Where(row => row.GetProperty("visible").GetBoolean());
+        foreach (var row in rows)
+        {
+            var advertised = tools[row.GetProperty("name").GetString()!];
+            Assert.Equal(!row.GetProperty("saves").GetBoolean(), advertised.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+            Assert.Equal(row.GetProperty("readsThirdPartyText").GetBoolean(), advertised.TryGetProperty("_meta", out var meta)
+                && meta.TryGetProperty("externalText", out _));
+        }
+    }
+
+    [Fact]
+    public async Task Help_discovery_search_and_direct_reads_enforce_the_same_actor_and_modules()
+    {
+        var (owner, organization, _) = await BusinessAsync("Alcance de ayuda por MCP");
+        using var client = owner;
+        using var mcp = McpTestData.Client(factory);
+        var token = await McpTestData.IssueAsync(owner, Permissions.Forms.Manage);
+        var visible = await McpTestData.ResourcesAsync(mcp, token);
+        Assert.Contains("help://forms.detail", visible);
+        foreach (var topic in new[] { "business.account", "identity.more", "identity.notices", "integrations.list",
+            "platform.jobs", "forms.missing", "forms.records" })
+        {
+            Assert.DoesNotContain("help://" + topic, visible);
+            var result = await McpTestData.ReadAsync(mcp, token, "org_help_v1", new { topicKey = topic });
+            Assert.Empty(result.GetProperty("articles").EnumerateArray());
+            Assert.DoesNotContain(result.GetProperty("topics").EnumerateArray(), row => row.GetProperty("topicKey").GetString() == topic);
+            var resource = await McpTestData.RpcAsync(mcp, token, "resources/read", new { uri = "help://" + topic });
+            Assert.True(resource.TryGetProperty("error", out _));
+        }
+        var search = await McpTestData.ReadAsync(mcp, token, "org_help_v1", new { search = "Mi cuenta" });
+        Assert.DoesNotContain(search.GetProperty("articles").EnumerateArray(),
+            row => row.GetProperty("topicKey").GetString() == "business.account");
+
+        await FormsTestData.EnableAsync(factory, organization, "assistant");
+        Assert.Contains("help://forms.missing", await McpTestData.ResourcesAsync(mcp, token));
+        var enabled = await McpTestData.RpcAsync(mcp, token, "resources/read", new { uri = "help://forms.missing" });
+        Assert.True(enabled.TryGetProperty("result", out _));
     }
 
     [Fact]

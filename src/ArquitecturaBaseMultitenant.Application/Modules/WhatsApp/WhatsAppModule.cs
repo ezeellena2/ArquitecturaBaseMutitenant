@@ -275,6 +275,8 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppSettingsService, WhatsAppSettingsService>();
         services.AddScoped<IPlatformWhatsAppSettingsService, PlatformWhatsAppSettingsService>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppChatRetentionPolicy>(provider => provider.GetRequiredService<WhatsAppSettingsResolver>());
+        services.AddScoped<IReadCapabilitySource, WhatsAppReadSource>();
+        services.AddScoped<IReadCapabilitySource, WhatsAppUnansweredTopicReadSource>();
         services.AddScoped<IAssistantScreenSource, WhatsAppScreenSource>();
     }
 

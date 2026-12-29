@@ -1,9 +1,9 @@
 # WhatsApp assistant
 
-In WhatsApp › Assistant, set which case the assistant should follow and what it can answer or offer in each inbox. Business information contains the details it can use about your organization. Save your changes before testing them.
+You need **Manage WhatsApp** to decide who handles a WhatsApp chat.
 
-In Test, choose an inbox you can handle and enter up to five messages, one per line. You'll see what the assistant would do with your saved settings. The test uses your daily quota for that organization and its monthly AI limit. It sends no WhatsApp messages.
+1. Open **Assistants** under **WhatsApp**, choose the primary assistant and select **Edit**.
+2. Review the profile, knowledge, cases and limits. Include only information appropriate for customers.
+3. In handling settings, choose who answers and when to resume the configured mode. Select **Save changes**.
 
-When a conversation needs a person, it shows a "Needs a person" notice. Take the chat to reply. On an assistant action, "Why it replied this way" shows the reason that was recorded. You can pin a conversation's handling mode while you work on it.
-
-In Unanswered questions, you can review or dismiss grouped topics. When someone asks about a dismissed topic again, it returns as "Unreviewed."
+If the connection drops, check the information in the editor and save again after reconnecting.

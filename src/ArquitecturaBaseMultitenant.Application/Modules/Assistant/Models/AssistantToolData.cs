@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
-// Internal provider projections. These do not extend the frozen HTTP Quick variants.
+/// <summary>Proyecciones internas de las consultas del turno, separadas del contrato de accesos rápidos.</summary>
 public abstract record AssistantToolData : Application.Models.Capabilities.CapabilityData
 {
     [System.Text.Json.Serialization.JsonIgnore]
@@ -17,17 +17,16 @@ public abstract record AssistantToolData : Application.Models.Capabilities.Capab
     /// <summary>Lo que hay que seguir teniendo para ver estos datos; null si no traen nada que dependa de un permiso.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AssistantReadRequirement? Requirement { get; init; }
+
+    [JsonIgnore]
+    internal IReadOnlyList<AssistantReadRequirement> AdditionalRequirements { get; init; } = [];
 }
 public sealed record AssistantQuickToolData(AssistantQuickDataResponse Data) : AssistantToolData
 {
     [JsonIgnore]
     public IReadOnlyList<AssistantSnapshotSubjectCopy> SubjectCopies { get; init; } = [];
 }
-public sealed record AssistantHelpToolData(IReadOnlyList<AssistantHelpArticleResponse> Articles) : AssistantToolData
-{
-    [JsonIgnore]
-    internal IReadOnlyList<AssistantReadRequirement> ArticleRequirements { get; init; } = [];
-}
+public sealed record AssistantHelpToolData(IReadOnlyList<AssistantHelpArticleResponse> Articles) : AssistantToolData;
 // Las personas van en el constructor y no en una propiedad `required`: ignorada al escribir, esa hace fallar la serialización.
 public sealed record AssistantCapabilityProjectionToolData(object Data, [property: JsonIgnore] IReadOnlyList<Guid> SubjectUserIds) : AssistantToolData;
 

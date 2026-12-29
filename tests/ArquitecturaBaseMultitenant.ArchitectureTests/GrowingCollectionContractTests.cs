@@ -23,6 +23,10 @@ public sealed class GrowingCollectionContractTests
         "OrganizationUserHttpResponse.roles", "OrganizationUserHttpResponse.companies", "OrganizationUserCompanyRow.roles",
         // Asignaciones de rol que componen la credencial mostrada, como en el detalle de Usuarios (KAN-341).
         "IntegrationCredentialDetail.roles", "IntegrationCredentialRow.roles",
+        // Una entrada por herramienta del código instalado. Elegir otra credencial solo cambia su visibilidad.
+        "IntegrationToolsResponse.tools",
+        // Catálogo cerrado de las áreas, capacidades y canales del código instalado.
+        "AssistantCapabilitiesResponse.areas", "AssistantCapabilityArea.items", "AssistantCapabilityItem.channels",
         "CompanyMemberHttpResponse.roles", "CompanyCandidateResponse.companies",
         "RoleResponse.permissions", "PermissionGroupResponse.permissions",
         // Lo que incluye un permiso (260) son códigos de su mismo catálogo cerrado; los países que reciben códigos, del de países.

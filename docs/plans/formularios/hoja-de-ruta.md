@@ -1008,6 +1008,24 @@ Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-ap
 
 336. **Lista de clientes de la organización.** El 13/12/2026 se eligió en [KAN-782](https://ezequielellena0003.atlassian.net/browse/KAN-782?focusedCommentId=11513) que un empleado pueda responder por un cliente sin WhatsApp, eligiéndolo de la lista de la organización o agregándolo con nombre y teléfono opcional. El cliente queda separado del empleado autor, sin crear una cuenta personal. Al implementar [KAN-783](https://ezequielellena0003.atlassian.net/browse/KAN-783) se amplían las decisiones 73, 98 y 229 para admitir formularios exclusivos de clientes en la app. [Contrato funcional y pruebas](#carga-web-por-un-cliente).
 
+### Traspaso 23
+
+**28/12/2026.** [Orden y alcance](../traspasos/23/plan.md). Solo se autorizan las cuatro correcciones del punto 344. Las propuestas 337, 341, 345 y 346 esperan elección individual. Los diseños quedan por confirmar.
+
+337. **100 · Filtros propuestos (KAN-881).** Varias opciones en Respuestas y Documentos recibidos primero. Alcanza una del mismo filtro y deben coincidir todos los filtros. Requeriría modificar la 143. Hasta la elección rige una sola opción.
+338. **101 · Reportes en pantalla.** Esperar un reporte concreto pedido. Usar los mismos datos y permisos del Asistente. Sin plan detallado ni otro motor.
+339. **102 · Consultas externas.** La IA sigue sin escribir SQL hasta comparar alternativas en P0 y K0. La experiencia de origen aporta evidencia.
+340. **Atención del Asistente y WhatsApp · reemplazo del 28/12/2026, 16:22.** Contestar con lo que sabe y puede mostrar, aun sin caso configurado. Si falta información, reconocerlo y ofrecer el menú. Pasar a una persona únicamente por pedido de quien consulta o por una regla explícita de la organización. Una falla, un tope o un adjunto sin formulario no provocan un pase por sí solos. KAN-876 usa la lista actual. El [motor y el menú](../inteligencia-artificial/etapas/ia-base-comun/plan.md#motor) van tras E1b y antes de E2. El dibujo y los textos de falla y tope requieren aprobación.
+341. **104 · Emoji propuesto (KAN-882).** Formularios y catálogos en la aplicación y en WhatsApp. Verificar largos de botones y listas antes del canal.
+342. **105 · Reposo.** Medir primero sin cambiar conducta. El titular decide con el costo medido.
+343. **106 · Código por cliente.** Exclusivo de ArquitecturaBase. Fuera del producto, del inventario de KAN-808 y de cualquier servicio aparte.
+344. **Alcance vigente del 28/12/2026.** El [reparto](../traspasos/23/plan.md#alcance-y-dependencias) deja sin efecto el orden anterior. Solo KAN-875 a 878 después de Manual, Exportar e IA E1b. Ocho comprobaciones el 29/12, primero KAN-885. Las seis mejoras esperan elección individual. Cada integración necesita autorización.
+345. **Propuesta de explicaciones seguras (KAN-883).** Mostrar la causa conocida y el próximo paso mediante textos propios. Conservar mensaje general ante error desconocido. Si no se conoce el resultado de un envío, indicar que se compruebe antes de repetirlo.
+346. **Propuesta de borradores (KAN-884).** En Asistente y chats de WhatsApp avisar antes de cambiar de conversación solo cuando haya contenido pendiente de envío. Permitir seguir escribiendo o descartar y cambiar.
+347. **Diseños por confirmar.** Queda en suspenso la aprobación de los [24 tableros del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas), 12 parejas de escritorio y teléfono en Genérico, Nexobyte, Tower Travel y Del Sud. Corregir los errores sobre las pantallas vigentes. La autorización de los cuatro errores no aprueba cambios de diseño.
+
+La pregunta 107 no requiere decisión. MethodSizeTests ya exige un máximo de 25 caminos en métodos nuevos.
+
 ### Decisiones de Soporte D1 a D5
 
 **Aprobadas por el usuario el 16/12/2026.** Complementan las decisiones 304 y 305. El usuario también aprobó el 16/12/2026 los [36 tableros originales de Soporte](../soporte/spec.md#pantallas-) en Genérico, Nexobyte, Tower Travel y Del Sud, en español e inglés. El diseño vigente combina [V3F del 17/12](../soporte/diseno-v3f.md) con las [tres consultas de la decisión 327 del 19/12](../soporte/diseno-v3f.md#listas-compactas). El [plan S1–S7](../soporte/plan.md) organiza una etapa que espera solo el período de membresía, antes de ARCA. Programación pendiente.

@@ -24,6 +24,8 @@ Guías de escritorio y teléfono en el [inventario de diseño](../../plan-maestr
 
 ## Contrato ✓
 
+**Aceptación T23 · 28/12/2026.** Para OpenRouter separar catálogo público, destinos y modelos permitidos de las credenciales. Lectura del gasto real independiente, con su propio error y fecha. El catálogo no espera por el saldo. Probar cuota diaria por pagador, proveedores sin dato, dos réplicas y clave de organización revocada. No mostrar gasto de Plataforma a la organización.
+
 [Identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md). El proveedor de IA procesa un pedido permitido. Tener una API key no autoriza a entrar en la aplicación. Distinguir gasto de organización, clave propia y operación exclusiva de Plataforma. Si se retira el permiso durante una respuesta cobrada, descartarla y conciliar el cargo técnico una sola vez. Una lectura MCP directa con modelo del cliente consume su cuota técnica, sin inferencia propia por defecto. Restringir el detalle de actividad a la persona o administrador habilitado.
 
 **Coordinación de canales.** En Solo consumo abrir la vista de diciembre y preguntar por el canal de mayor gasto. Responder con datos permitidos del período. Rechazar el cambio de tope incluso por voz. El operador ve solo su agregado. Tratar filtros y títulos como contenido potencialmente sensible. Aplicar privacidad antes de formar el mensaje y de resumir. Si un modo impide la salida, mostrar el dato localmente o pedir reformular. Un paso con saldo incierto bloquea las siguientes llamadas facturables, preserva el trabajo manual y evita redoblar reservas.

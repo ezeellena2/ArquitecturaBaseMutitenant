@@ -133,14 +133,48 @@ public sealed partial class FormRecordsTests
         return included.Id;
     }
 
-    private async Task<string> IssueSearchIntegrationAsync(World world)
+    [Fact]
+    public async Task Mcp_keeps_each_form_contract_and_never_inherits_an_approvers_personal_queue()
+    {
+        var data = await SeedLogicAsync("Dos versiones por MCP", withCompany: true);
+        using var owner = data.World.Client;
+        using var mcp = FormsTestData.Client(factory);
+        var secret = await IssueSearchIntegrationAsync(data.World, withApproval: true);
+        var listing = await CallFormMcpAsync(mcp, secret, "tools/list");
+        var tools = listing.GetProperty("result").GetProperty("tools").EnumerateArray()
+            .ToDictionary(row => row.GetProperty("name").GetString()!, StringComparer.Ordinal);
+        foreach (var version in new[] { 1, 2 })
+        {
+            var search = tools[$"org_form_record_search_v{version}"].GetProperty("inputSchema");
+            var filters = search.GetProperty("properties").GetProperty("filters").GetProperty("properties");
+            Assert.Equal(version == 2, filters.TryGetProperty("state", out _));
+            Assert.Contains($"form_submissions_v{version}", tools.Keys);
+            var name = $"org_form_record_v{version}";
+            Assert.Contains(name, tools.Keys);
+            var arguments = new { formId = data.World.FormId, recordId = data.SameItem };
+            var reply = await CallFormMcpAsync(mcp, secret, "tools/call", new { name, arguments });
+            var record = McpSearchPage(reply.GetProperty("result"));
+            Assert.Equal(data.SameItem, record.GetProperty("id").GetGuid());
+            Assert.Equal(version == 2, record.TryGetProperty("state", out _));
+        }
+        foreach (var name in new[] { "my_notices_v1", "my_approvals_v1", "my_submissions_v1" })
+        {
+            Assert.DoesNotContain(name, tools.Keys);
+            var denied = await CallFormMcpAsync(mcp, secret, "tools/call", new { name, arguments = new { } });
+            Assert.Equal(-32602, denied.GetProperty("error").GetProperty("code").GetInt32());
+        }
+    }
+
+    private async Task<string> IssueSearchIntegrationAsync(World world, bool withApproval = false)
     {
         await EnableRecordMcpAsync(world.TenantId);
         using var role = await AccountJourney.PostAsync(world.Client, "/api/roles", new
         {
             name = "Buscar respuestas",
             scope = "Organization",
-            permissions = new[] { Permissions.Forms.RecordsRead },
+            permissions = withApproval
+                ? new[] { Permissions.Forms.RecordsRead, Permissions.Forms.ApprovalsDecide }
+                : new[] { Permissions.Forms.RecordsRead },
         }, Ct);
         Assert.Equal(HttpStatusCode.Created, role.StatusCode);
         var roleId = await role.Content.ReadFromJsonAsync<Guid>(Ct);

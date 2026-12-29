@@ -16,6 +16,8 @@ internal sealed class AssistantToolCatalog(IEnumerable<IReadCapabilitySource> so
     /// <summary>Todas, sin filtrar por quien pregunta: para ejecutar una por su clave, que igual autoriza.</summary>
     internal IReadOnlyList<AssistantCapabilityTool> All => Current;
     internal AssistantCapabilityTool? Find(string key) => Current.SingleOrDefault(tool => tool.Key == key);
+    internal AssistantCapabilityTool? Find(string key, int version) =>
+        _versions.SingleOrDefault(tool => tool.Key == key && tool.Capability.Version == version);
     internal Task<IReadOnlyList<AssistantCapabilityTool>> ListAsync(CancellationToken ct) =>
         invoker.ListAvailableAsync(Current, tool => tool.Capability, ct);
 }

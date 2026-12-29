@@ -12,9 +12,22 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Controllers;
 
+/// <summary>Expone la conversación, el catálogo, los adjuntos y las exportaciones para el acceso de cada controlador.</summary>
 [ApiController]
-public abstract class AssistantControllerBase(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports) : ControllerBase
+public abstract class AssistantControllerBase(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports,
+    IAssistantCapabilityCatalogService catalog) : ControllerBase
 {
+    [HttpGet("capabilities")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<AssistantCapabilitiesResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> Capabilities([FromQuery] bool all, CancellationToken cancellationToken) =>
+        (await catalog.ListAsync(all, cancellationToken)).ToActionResult(this);
+
     [HttpGet]
     [ProducesResponseType<AssistantStateResponse>(200)]
     [ProducesProblem(400)]
@@ -116,6 +129,7 @@ public abstract class AssistantControllerBase(IAssistantConversationService serv
     public async Task<IActionResult> Send([FromRoute] Guid id, [FromBody] SendAssistantMessageHttpRequest request, CancellationToken cancellationToken) =>
         (await service.SendAsync(id, new SendAssistantMessageRequest(request.Text, request.AttachmentIds, request.ConversationVersion)
         {
+            Choice = request.Choice,
             AudioRequestId = request.AudioRequestId,
             AuthoringKind = request.AuthoringKind,
             Context = request.Context is { } context

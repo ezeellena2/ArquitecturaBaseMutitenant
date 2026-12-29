@@ -28,6 +28,8 @@ Las fichas del front están en `docs/rules/` de [su repositorio](../../../Arquit
 
 ## Cómo se cierra
 
+Si hay un plan con [Premisas](nuevo-desarrollo.md#premisas-del-plan), ejecutá `node scripts/arneses/alinear-etapas/premisas.mjs <ruta-del-plan> --cierre`. Autor y revisor recorren las mismas filas del plan, verifican las pruebas del cambio, revalidan las exclusiones y distinguen las tareas derivadas de las cumplidas. En el PR enlazá el plan y señalá qué quedó para después. No des por cumplida una fila solo porque el control encontró un archivo.
+
 1. **Quien hizo la entrega** recorre la tabla y deja en el PR, por fila: cumple y dónde se ve, o no aplica y por qué. En una especificación, qué tarea del plan la cubre.
 2. **Otro, que no la hizo,** la revisa contra la misma tabla sin leer esa conclusión.
 3. **Una fila que no cumple no se cierra.** Se arregla, o Ezequiel acepta la excepción y queda escrita en la ficha.

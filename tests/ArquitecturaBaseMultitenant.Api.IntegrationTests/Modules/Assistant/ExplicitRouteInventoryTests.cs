@@ -5,6 +5,7 @@ public sealed partial class ExplicitRouteInventoryTests
     static partial void AddAssistantRoutes(List<string> routes) => routes.AddRange(
     [
         "GET /api/me/assistant",
+        "GET /api/me/assistant/capabilities",
         "POST /api/me/assistant/notice",
         "GET /api/me/assistant/conversations",
         "POST /api/me/assistant/conversations",
@@ -23,6 +24,7 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/assistant/audio/{requestid:guid}",
         "GET /api/organization/assistant/audio/{requestid:guid}/file",
         "GET /api/organization/assistant",
+        "GET /api/organization/assistant/capabilities",
         "POST /api/organization/assistant/notice",
         "GET /api/organization/assistant/conversations",
         "POST /api/organization/assistant/conversations",
@@ -43,6 +45,8 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/assistant/reports/{reportid:guid}",
         "POST /api/organization/assistant/reports/{reportid:guid}/export",
         "GET /api/platform/assistant",
+        "GET /api/platform/assistant/capabilities",
+        "GET /api/platform/assistant/catalog",
         "POST /api/platform/assistant/notice",
         "GET /api/platform/assistant/conversations",
         "POST /api/platform/assistant/conversations",

@@ -1,6 +1,6 @@
 # Reportes
 
-**Revisado:** 2026-12-27
+**Revisado:** 2026-12-28
 
 Los totales que alguien le pide al Asistente, armados con los datos que declara cada área. El sistema corre la consulta con los permisos de quien pide, y el chat muestra la tabla y la descarga. Cómo se usa: [Pedir un reporte](../manual/asistente/reportes.mdx). La decisión es la [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), con su enmienda del índice de decisiones.
 
@@ -35,6 +35,8 @@ Las reglas de capas, del catálogo y de los datos están en [capas-y-flujo](../r
 - **Las personas de la corrida de ahora:** la tarjeta y la descarga revisan las bajas de los `SubjectUserIds` guardados antes de correr, y después las de las personas que proyecta la corrida (las que el turno no vio, más allá de sus 50 filas o nuevas); si alguna pidió la baja, el reporte queda «ya no disponible» con el motivo `subject`.
 
 ## Catálogo de capacidades
+
+En [Qué podés pedirme](asistente.md#qué-podés-pedirme), cada dataset habilitado aparece como reporte, con un ejemplo de pregunta y los canales disponibles. Consultar el catálogo no ejecuta el reporte. Al pedirlo, se vuelven a comprobar los permisos y el alcance de empresa.
 
 Cada área declara una vez, en Application, lo que un canal puede usar ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), enmienda del 2026-12-05):
 
@@ -83,7 +85,7 @@ Cada área declara una vez, en Application, lo que un canal puede usar ([ADR 007
 1. **La definición:** un `ReportDatasetDefinition` estático en la `DatasetSource` del área, con su clave, versión 1, acceso, los permisos de la pantalla que lista esos datos, el módulo (`null` en el núcleo), sus dimensiones y sus métricas. Dice además por qué canales sale (`Exposure`), qué rutas muestran lo mismo (`Routes`) y en qué pantalla se ve (`Screen`), como [una lectura](../guides/agregar-una-herramienta-al-asistente.md). Si proyecta personas, `SubjectDimension`; si es por empresa, `CompanyDimension`. Si mide dinero, la métrica lleva `Money:` con su dimensión de moneda.
 2. **La consulta base:** la clase `<Entidad>DatasetSource`, `internal`, en Infrastructure junto a los readers del área (`Persistence/Readers/` o `Modules/<Módulo>/Persistence/`). Hereda de `ReportDatasetQuery<Row>` e implementa `IReportDatasetSource`: `Query()` con `AsNoTracking()` y una fila por cosa contada, y `Fields` con la expresión de cada dimensión y de cada valor medido. Nunca SQL en texto: ni `FromSql*` ni `SqlQuery*` ni un comando de ADO.NET. Copiá de [AuditEntryDatasetSource.cs](../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/AuditEntryDatasetSource.cs).
 3. **El registro:** `services.AddReportDataset<X>()` en el registro de Infrastructure del área o del módulo, que lo deja como fuente y como consulta base del motor.
-4. **Los textos:** `Report.<dataset>@<versión>.Name` y `.Column.<clave>` en es y en, en `Reports.resx` si es del núcleo; un módulo los pone en sus recursos (`WhatsAppTexts`, `FormsTexts`) y los nombra en `Texts`, así se van con él.
+4. **Los textos** se declaran en español e inglés. Usá `Report.<dataset>@<versión>.Name` y `.Column.<clave>` para el reporte, y `.Area`, `.Example` y `.CatalogDescription` para agruparlo, mostrar la pregunta y explicar el resultado en el catálogo. En el núcleo van en `Reports.resx` y `.en.resx`. Un módulo usa sus recursos (`WhatsAppTexts`, `FormsTexts`) y los nombra en `Texts`.
 5. **El test:** uno de integración por dataset que corre consultas reales con dos organizaciones y comprueba que no se cruzan, como `ReportDatasetTests` o `FormCatalogDatasetTests`; los de un módulo van en su carpeta, fuera de la guía de retiro del núcleo.
 
 No hace falta una pantalla ni una herramienta nueva: el Asistente, la descarga y el MCP lo leen del catálogo.

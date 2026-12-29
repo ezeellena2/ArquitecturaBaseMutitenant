@@ -249,6 +249,42 @@ public sealed class AssistantTurnProviderRoundtripTests
         Assert.Equal(0, quota.ReservedQueries);
     }
 
+    [Fact]
+    public async Task E1a_stop_during_screen_preload_finishes_without_waiting_for_lease_expiry()
+    {
+        var probe = new TurnServiceProbe();
+        await using var session = await AssistantTurnTestSession.CreateAsync("business", configure: builder =>
+        {
+            builder.UseSetting("Assistant:Context:WritesEnabled", "true");
+            builder.ConfigureTestServices(probe.Register);
+        });
+        var conversation = await session.ConversationAsync();
+        probe.BeforePreload = async turnId =>
+        {
+            using var stop = AssistantTurnTestSession.Request(HttpMethod.Post,
+                session.Path + $"/conversations/{conversation.Id:D}/turns/{turnId:D}/stop", "{}", Guid.NewGuid());
+            using var stopped = await session.Client.SendAsync(stop, Ct);
+            Assert.Equal(HttpStatusCode.NoContent, stopped.StatusCode);
+        };
+        var body = JsonSerializer.Serialize(new
+        {
+            text = "¿Qué puedo hacer acá?",
+            attachmentIds = Array.Empty<Guid>(),
+            conversationVersion = conversation.Version,
+            context = new { screen = "business.roles.detail", record = new { type = "role", id = Guid.NewGuid().ToString("D") } },
+        });
+        using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{conversation.Id:D}/messages", body, Guid.NewGuid());
+        using var response = await session.OpenStreamAsync(send, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        var terminal = await stream.TerminalAsync(Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal("done", terminal.Event);
+        var result = terminal.Data.Deserialize<AssistantTurnResultResponse>(AssistantTurnTestSession.Json)!;
+        Assert.Equal(AssistantMessageStatus.Stopped, result.Message.Status);
+        Assert.Equal(0m, result.Usage.Cost.Amount);
+        Assert.Equal(0, session.Provider.Calls);
+    }
+
     /// <summary>
     /// KAN-75: muchos fragmentos seguidos del proveedor se agrupan en pocos checkpoints en vez de uno por fragmento,
     /// y el lector SSE emite todos los frames nuevos de una misma lectura en orden exacto sin perder texto.
@@ -258,14 +294,7 @@ public sealed class AssistantTurnProviderRoundtripTests
     {
         var probe = new TurnServiceProbe();
         await using var session = await AssistantTurnTestSession.CreateAsync(configure: builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                var original = services.Single(row => row.ServiceType == typeof(IAssistantTurnService));
-                services.Replace(ServiceDescriptor.Scoped<IAssistantTurnService>(provider =>
-                    new ProbedTurnService(
-                        (IAssistantTurnService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!),
-                        probe)));
-            }));
+            builder.ConfigureTestServices(probe.Register));
         var fragments = Enumerable.Range(0, 25)
             .Select(index => "frag-" + index.ToString("D2", CultureInfo.InvariantCulture) + "|")
             .ToArray();
@@ -404,6 +433,16 @@ public sealed class AssistantTurnProviderRoundtripTests
         private int _checkpointCalls;
         private int _readCalls;
 
+        internal Func<Guid, Task>? BeforePreload { get; set; }
+        internal void Register(IServiceCollection services)
+        {
+            var original = services.Single(row => row.ServiceType == typeof(IAssistantTurnService));
+            services.Replace(ServiceDescriptor.Scoped<IAssistantTurnService>(provider =>
+                new ProbedTurnService(
+                    (IAssistantTurnService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!),
+                    this)));
+        }
+
         internal TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal int CheckpointCalls => Volatile.Read(ref _checkpointCalls);
         internal int ReadCalls => Volatile.Read(ref _readCalls);
@@ -415,9 +454,12 @@ public sealed class AssistantTurnProviderRoundtripTests
     {
         public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct) =>
             inner.ClaimAsync(turnId, leaseId, ct);
-        public Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(Guid turnId, Guid leaseId,
-            AssistantMessageContextResponse screenContext, Func<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>, bool> fits, CancellationToken ct) =>
-            inner.PreloadScreenContextAsync(turnId, leaseId, screenContext, fits, ct);
+        public async Task<Result<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>>> PreloadScreenContextAsync(Guid turnId, Guid leaseId,
+            AssistantMessageContextResponse screenContext, Func<IReadOnlyList<Microsoft.Extensions.AI.ChatMessage>, bool> fits, CancellationToken ct)
+        {
+            if (probe.BeforePreload is { } before) await before(turnId);
+            return await inner.PreloadScreenContextAsync(turnId, leaseId, screenContext, fits, ct);
+        }
         public Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct) =>
             inner.BeginCallAsync(turnId, leaseId, sequence, ct);
         public Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid turnId, Guid leaseId, CancellationToken ct) =>

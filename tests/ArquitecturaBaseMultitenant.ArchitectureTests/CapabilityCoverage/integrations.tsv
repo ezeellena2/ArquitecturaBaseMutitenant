@@ -1,0 +1,6 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+GET api/organization/integrations/tools	todos	La pantalla permite inspeccionar otra credencial. El Asistente explica los pasos y cada cliente MCP descubre solo sus propias herramientas.
+POST api/organization/integrations	mcp	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
+POST api/organization/integrations/{id}/revoke	mcp	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
+POST api/organization/integrations/{id}/rotate	mcp	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
+PUT api/organization/integrations/{id}	mcp	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.

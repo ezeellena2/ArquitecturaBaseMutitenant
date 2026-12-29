@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
@@ -16,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 /// <see cref="ICapabilityCaller"/>; ejecuta en <see cref="ICapabilityReadOnlyScope"/> y vuelve a autorizar, porque un permiso o
 /// una versión legal pueden cambiar mientras corre. Ningún canal reescribe permisos, módulos ni RLS.
 /// </summary>
-public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadOnlyScope readOnly)
+public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadOnlyScope readOnly, ICompanyReader? companies = null)
 {
     /// <summary>Si quien llama puede usar la capacidad ahora. Filtra lo que se ofrece; nunca reemplaza la autorización al ejecutar.</summary>
     public Task<bool> IsAvailableAsync(ReadCapability capability, CancellationToken cancellationToken)
@@ -110,6 +112,16 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         ArgumentNullException.ThrowIfNull(execute);
         // KAN-101: un pedido mal armado que nombra una empresa la autoriza antes, así un permiso de empresa quitado corta como
         // Company.NotFound y no vuelve al modelo como un error de esquema que puede corregir.
+        if (companies is not null && arguments.ValueKind == JsonValueKind.Object && !arguments.TryGetProperty("companyId", out _)
+            && capability.Access == Access.Business && capability.Parameters.Any(p => p is { Name: "companyId", Type: "uuid", Required: true })
+            && CapabilityArguments.IsValid(arguments, [.. capability.Parameters.Where(p => p.Name != "companyId")]))
+        {
+            var choice = await ChooseCompanyAsync(companies, capability, cancellationToken);
+            if (choice.IsFailure) return choice.Error;
+            var completed = JsonObject.Create(arguments)!;
+            completed.Add("companyId", choice.Value);
+            arguments = JsonSerializer.SerializeToElement(completed);
+        }
         if (!CapabilityArguments.IsValid(arguments, capability.Parameters))
             return await AuthorizeAsync(capability, capability.Parameters.Any(p => p.Name == "companyId")
                 ? CapabilityArguments.NamedId(arguments, "companyId") : null, cancellationToken) ?? CapabilityErrors.NotAvailable;
@@ -130,6 +142,20 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         if (result.IsFailure) return result;
         if (await AuthorizeAsync(capability, company, cancellationToken) is { } revoked) return revoked;
         return HasDisallowedSubjects(capability, result.Value) ? CapabilityErrors.NotAvailable : result;
+    }
+
+    private async Task<Result<Guid>> ChooseCompanyAsync(ICompanyReader reader, ReadCapability capability, CancellationToken ct)
+    {
+        if (!await IsAllowedAsync(capability, null, ct)) return CapabilityErrors.NotAvailable;
+        var permitted = await ResolvePermittedCompaniesAsync(capability, ct);
+        if (permitted is { Count: 0 }) return CapabilityErrors.NotAvailable;
+        var rows = await reader.ListActiveChoicesAsync(permitted, CapabilityLimits.SmallPageRows, ct);
+        if (rows.Count == 0 || !await IsAllowedAsync(capability, null, ct)) return CapabilityErrors.NotAvailable;
+        var latest = await ResolvePermittedCompaniesAsync(capability, ct);
+        if (rows.Any(row => permitted is not null && !permitted.Contains(row.Id) || latest is not null && !latest.Contains(row.Id)))
+            return CapabilityErrors.NotAvailable;
+        return rows.Count == 1 ? rows[0].Id
+            : CapabilityErrors.CompanyRequired([.. rows.Select(row => new CapabilityCompanyChoice(row.Id, row.Name))]);
     }
 
     private async Task<Error?> AuthorizeAsync(ReadCapability capability, Guid? companyId, CancellationToken ct)
@@ -218,7 +244,11 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         };
 
     /// <summary>Una consulta sin versión elige por canal antes de autorizar. Una denegación nunca recupera una versión anterior.</summary>
-    internal IReadOnlyList<T> LatestForChannel<T>(IEnumerable<T> entries, Func<T, ReadCapability> describe)
+    internal IReadOnlyList<T> LatestForChannel<T>(IEnumerable<T> entries, Func<T, ReadCapability> describe) =>
+        LatestForChannel(entries, describe, caller.Channel, caller.Access);
+
+    internal static IReadOnlyList<T> LatestForChannel<T>(IEnumerable<T> entries, Func<T, ReadCapability> describe,
+        CapabilityChannel channel, Access? access)
     {
         var selected = new List<T>();
         foreach (var group in entries.GroupBy(entry => describe(entry).Key, StringComparer.Ordinal))
@@ -231,7 +261,7 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
                 foreach (var candidate in versions.OrderByDescending(pair => pair.Key))
                 {
                     var read = describe(candidate.Value);
-                    if (!read.Exposure.Allows(caller.Channel, read.Access ?? caller.Access)) continue;
+                    if (!read.Exposure.Allows(channel, read.Access ?? access)) continue;
                     selected.Add(candidate.Value);
                     break;
                 }
@@ -248,8 +278,10 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
     private async Task<bool> IsAllowedAsync(ReadCapability capability, Guid? companyId, CancellationToken ct)
     {
         if (!Matches(capability)
-            || !await caller.CanInvokeAsync(capability.Access, capability.Permissions, capability.Module, companyId, ct))
+            || !await caller.CanInvokeAsync(capability.Access, capability.PermissionsFor(caller.Access), capability.Module, companyId, ct))
             return false;
+        foreach (var module in capability.AlsoRequires)
+            if (!await caller.CanInvokeAsync(capability.Access, [], module, companyId, ct)) return false;
 
         if (capability.AnyOfPermissions is not { Count: > 0 } anyOf) return true;
         foreach (var permission in anyOf)
