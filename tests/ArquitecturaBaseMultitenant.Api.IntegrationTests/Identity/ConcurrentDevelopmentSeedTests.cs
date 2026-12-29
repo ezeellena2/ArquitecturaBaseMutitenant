@@ -24,7 +24,7 @@ public sealed class ConcurrentDevelopmentSeedTests
     [Fact]
     public async Task Concurrent_seeds_create_each_development_space_once()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:18.3")
+        await using var postgres = new PostgreSqlBuilder("postgres:18.7")
             .WithDatabase("postgres")
             .Build();
         await postgres.StartAsync(Ct);

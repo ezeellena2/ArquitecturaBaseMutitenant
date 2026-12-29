@@ -67,10 +67,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// Como fixture de clase va envuelta en <see cref="OwnServerFixture"/>.
     /// </summary>
     public static ApiFactory WithOwnServer() =>
-        new(new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres").Build());
+        new(new PostgreSqlBuilder("postgres:18.7").WithDatabase("postgres").Build());
 
     internal static ApiFactory WithStatementStatistics() =>
-        new(new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres")
+        new(new PostgreSqlBuilder("postgres:18.7").WithDatabase("postgres")
             .WithCommand("-c", "shared_preload_libraries=pg_stat_statements").Build());
 
     private ApiFactory(PostgreSqlContainer postgres)

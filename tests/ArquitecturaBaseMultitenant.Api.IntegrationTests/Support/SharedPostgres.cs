@@ -55,7 +55,7 @@ internal static class SharedPostgres
         // Todas las fábricas que corren en paralelo comparten este servidor: el tope de 100 conexiones no alcanza. Sin
         // autovacuum, porque juntaba estadísticas en cualquier momento y a veces cambiaba el plan que una prueba estaba por
         // comprobar (AssistantListQueryCountTests): la que las necesita corre su ANALYZE.
-        var builder = new PostgreSqlBuilder(migrated ? saved! : "postgres:18.3").WithDatabase("postgres")
+        var builder = new PostgreSqlBuilder(migrated ? saved! : "postgres:18.7").WithDatabase("postgres")
             .WithCommand("-c", "max_connections=1000", "-c", "autovacuum=off");
         var container = (migrated ? builder.WithEntrypoint(TemplateImage.Entrypoint) : builder).Build();
         await container.StartAsync();

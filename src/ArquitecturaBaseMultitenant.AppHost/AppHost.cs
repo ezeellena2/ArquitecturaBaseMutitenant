@@ -24,16 +24,13 @@ var redisPassword = ephemeral
         secret: true, persist: true);
 var issuer = "https://localtest.me:5174/";
 
-var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: sandbox ? null : isolatedE2e ? 5435 : 5434);
+var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: sandbox ? null : isolatedE2e ? 5435 : 5434)
+    .WithImageTag("18.7");
+var cache = builder.AddRedis("cache", password: redisPassword);
 if (!ephemeral)
 {
     postgres.WithDataVolume("arquitecturabase-multitenant-pgdata")
         .WithLifetime(ContainerLifetime.Persistent);
-}
-
-var cache = builder.AddRedis("cache", password: redisPassword);
-if (!ephemeral)
-{
     cache.WithDataVolume("arquitecturabase-multitenant-redisdata")
         .WithLifetime(ContainerLifetime.Persistent);
 }

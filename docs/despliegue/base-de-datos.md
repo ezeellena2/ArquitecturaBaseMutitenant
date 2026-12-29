@@ -1,6 +1,16 @@
 # Base de datos
 
-El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organizaciones y aislada con RLS. Los tests corren contra PostgreSQL 18 (`postgres:18.3`); en local, el AppHost levanta la imagen que trae su versión de Aspire. La base tiene que usar collation **ICU `es-AR`**, para que ordenar y comparar textos en español dé lo mismo en todos lados, y roles separados por función.
+El sistema usa una sola base PostgreSQL, `appdb`, compartida por todas las organizaciones y aislada con RLS. La base tiene que usar collation **ICU `es-AR`**, para que ordenar y comparar textos en español dé lo mismo en todos lados, y roles separados por función.
+
+El AppHost y las pruebas de integración usan `postgres:18.7`. La misma versión se aplica en desarrollo, en las pruebas de punta a punta y en el laboratorio de archivos. Este parche corrige una falla de aislamiento de filas con RLS ([aviso oficial CVE-2026-120154](https://www.postgresql.org/support/security/CVE-2026-120154/)).
+
+El cambio en el repositorio no actualiza servidores ni contenedores existentes. Antes de usar una instalación con datos, verificá la versión en ejecución y revisá las [notas de la versión 18.7](https://www.postgresql.org/docs/release/18.7/) con quien administra la base.
+
+## Avisos de seguridad de las imágenes
+
+El control local comprueba la etiqueta de PostgreSQL sin usar la red. En GitHub, la corrida nocturna de **Compilar y probar → Elegir qué se prueba** compara las versiones con los avisos de [PostgreSQL](https://www.postgresql.org/support/security/18/), [Redis](https://github.com/redis/redis/blob/8.6/00-RELEASENOTES) y [RabbitMQ](https://github.com/rabbitmq/rabbitmq-server/security/advisories). Podés repetir la consulta con `node scripts/arneses/reglas/imagenes.mjs`.
+
+Para etiquetas móviles como `redis:8.6` y `rabbitmq:4.4`, el control busca el mismo contenido en Docker Hub. Si falta un parche o no se puede confirmar, aparece un aviso. Verificá la versión que corre en cada instalación por separado. Al cambiar de serie, revisá también las fuentes del control.
 
 ## Quién toca la base
 
