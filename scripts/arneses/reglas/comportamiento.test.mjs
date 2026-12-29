@@ -107,7 +107,7 @@ test('se agrupa por proyecto, con métodos exactos, sin repetir los de dos pieza
 
 test('el catálogo apunta a fuentes y pruebas concretas del back y deja 7 y 14 en el front', () => {
   assert.deepEqual([...new Set(catalogo.map(p=>p.caso))].sort((a,b)=>a-b),
-    [1,2,3,4,5,6,8,9,10,11,12,13,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]);
+    [1,2,3,4,5,6,8,9,10,11,12,13,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]);
   for (const {fuentes, proyecto, metodo, parte} of catalogo) {
     for (const ruta of fuentes) {
       assert.ok(readFileSync(ruta).length, ruta);
@@ -120,4 +120,28 @@ test('el catálogo apunta a fuentes y pruebas concretas del back y deja 7 y 14 e
     assert.ok(texto.includes('namespace '+proyecto+'.'+segmentos.slice(0,-1).join('.')+';'), archivo);
     assert.ok(texto.includes(' '+nombre+'('), nombre);
   }
+});
+
+test('el dato de la respuesta se coteja en propuesta y recuperación sin duplicar casos', () => {
+  const ruta = nombre => fuente('Application/Modules/Assistant/Services/'+nombre);
+  const reglas = ['AssistantChannelProposalPolicy','AssistantChannelResolutionPolicy','AssistantChannelPricePolicy'];
+  const plan = seleccionar(reglas.map(ruta));
+  for (const regla of reglas) assert.deepEqual(seleccionar([ruta(regla)]),plan);
+  const metodos = plan.map(p=>p.metodo);
+  assert.equal(new Set(metodos).size,metodos.length);
+  for (const nombre of ['A_figure_needs_its_own_fact_and_the_complete_service_identity',
+    'Today_cannot_borrow_a_weekly_slot_against_a_special_date','Duration_is_not_treated_as_a_price',
+    'A_range_in_a_faq_depends_on_todays_calendar_even_without_schedule_keywords',
+    'An_authorized_address_survives_the_missing_hours_in_a_double_question',
+    'Only_current_authorized_knowledge_can_support_a_price_on_both_paths',
+    'A_price_without_a_source_is_not_proposed_or_replayed_even_if_the_provider_reports_no_gap'])
+    assert.ok(metodos.some(m=>m.endsWith('.'+nombre)),nombre);
+  for (const entrada of ['AssistantChannelTurnBuilder','AssistantChannelExecutionRequester','AssistantAgentSimulationRequester']) {
+    const casos = seleccionar([ruta(entrada)]).map(p=>p.metodo);
+    assert.ok(casos.some(m=>m.endsWith('.Today_uses_the_organizations_local_date_on_both_paths')));
+    assert.ok(casos.some(m=>m.endsWith('.An_unknown_or_different_day_cannot_supply_todays_hours')));
+    if (entrada!=='AssistantAgentSimulationRequester')
+      assert.ok(casos.some(m=>m.endsWith('.Special_hours_for_today_survive_recovery_without_another_provider_call')));
+  }
+  assert.equal(seleccionar([ruta('Otra/AssistantChannelProposalPolicy')]).length,0);
 });

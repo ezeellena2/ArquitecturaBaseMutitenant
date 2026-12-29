@@ -25,6 +25,13 @@ const correo = ['Domain/ValueObjects/Email'];
 const reserva = ['Api/Idempotency/IdempotencyFilter','Infrastructure/Idempotency/IdempotencyStore',
   'Infrastructure/Persistence/Configurations/Platform/IdempotencyKeyConfiguration'];
 
+const respuestas = ['AssistantChannelProposalPolicy','AssistantChannelResolutionPolicy','AssistantChannelPricePolicy']
+  .map(nombre=>'Application/Modules/Assistant/Services/'+nombre);
+
+const ejecucion = [...respuestas,'Application/Modules/Assistant/Services/AssistantChannelExecutionRequester',
+  'Application/Modules/Assistant/Services/ConversationAgentService'];
+const horario = [...ejecucion,'Application/Modules/Assistant/Services/AssistantChannelTurnBuilder'];
+
 export const catalogo = [
   prueba(1, [...archivos,'Api/Modules/Forms/Controllers/BusinessFormRecordsController',
     'Infrastructure/Modules/Forms/Persistence/Readers/FormRecordReader.Files','Application/Modules/Forms/Services/FormRecordQueryService'],
@@ -133,6 +140,29 @@ export const catalogo = [
   prueba(29, ['Infrastructure/Queues/OrganizationTurnQueue'],
     'Messaging.DispatchCutoverTests.A_turn_releases_and_replaces_only_its_own_lane_while_a_producer_is_waiting',
     integracion, 'Modules/WhatsApp/DispatchTurnHandoffTests.cs'),
+  ...[
+    'A_figure_needs_its_own_fact_and_the_complete_service_identity',
+    'A_different_service_amount_currency_or_condition_is_not_price_evidence',
+    'Only_current_authorized_knowledge_can_support_a_price_on_both_paths',
+    'A_confirmed_price_or_free_service_can_be_quoted_and_recovered',
+    'Duration_is_not_treated_as_a_price',
+    'An_address_remains_usable_and_a_missing_price_does_not_erase_the_other_answer',
+  ].map(nombre=>prueba(30,respuestas,'Modules.Assistant.AssistantChannelResolutionTests.'+nombre,'Application.UnitTests')),
+  ...[
+    'A_range_in_a_faq_depends_on_todays_calendar_even_without_schedule_keywords',
+    'An_authorized_address_survives_the_missing_hours_in_a_double_question',
+    'Todays_hours_and_address_do_not_prove_a_different_answer',
+    'A_range_is_supported_on_the_open_day_without_a_faq',
+    'Today_cannot_borrow_a_weekly_slot_against_a_special_date',
+    'Today_uses_the_organizations_local_date_on_both_paths',
+    'An_unknown_or_different_day_cannot_supply_todays_hours',
+    'A_closure_overrides_the_weekly_faq_without_erasing_a_separate_confirmed_price',
+  ].map(nombre=>prueba(30,[...horario,'Application/Modules/Assistant/Services/AssistantAgentSimulationRequester'],
+    'Modules.Assistant.AssistantChannelResolutionTests.'+nombre,'Application.UnitTests')),
+  prueba(30,horario,
+    'Modules.Assistant.AssistantConversationAgentTests.Special_hours_for_today_survive_recovery_without_another_provider_call'),
+  prueba(30,ejecucion,
+    'Modules.Assistant.AssistantConversationAgentTests.A_price_without_a_source_is_not_proposed_or_replayed_even_if_the_provider_reports_no_gap'),
 ];
 
 export function seleccionar(rutas) {
