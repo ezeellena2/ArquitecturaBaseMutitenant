@@ -23,6 +23,14 @@ namespace ArquitecturaBaseMultitenant.RealE2ESetup;
 /// <summary>Una API Testing real, preparación E7 y control E8 sobre el PostgreSQL efímero de Aspire.</summary>
 internal static class RecorridoHost
 {
+    private static void ConfigureChannels(IWebHostBuilder builder)
+    {
+        RecorridoWhatsAppModule.Configure(builder);
+        RecorridoAssistantModule.Configure(builder);
+        if (Environment.GetEnvironmentVariable("MT_E2E_MENU_WHATSAPP") == "1")
+            builder.ConfigureTestServices(RecorridoWhatsAppModule.EnableMenu);
+    }
+
     public static async Task<int> RunAsync(Email email, string readyFile, CancellationToken ct)
     {
         if (Environment.GetEnvironmentVariable("MT_E2E_ISOLATED") != "1")
@@ -45,10 +53,7 @@ internal static class RecorridoHost
         var formsCapture = new FormsItemCapture();
         await using var app = RecorridoApiHost.Configure(factory, repository.FullName, pickup, builder =>
         {
-            RecorridoWhatsAppModule.Configure(builder);
-            RecorridoAssistantModule.Configure(builder);
-            if (Environment.GetEnvironmentVariable("MT_E2E_MENU_WHATSAPP") == "1")
-                builder.ConfigureTestServices(RecorridoWhatsAppModule.EnableMenu);
+            ConfigureChannels(builder);
             // Verificación de catalogo-y-reportes: el modelo falso también pide un reporte y dice qué datasets recibió.
             builder.ConfigureTestServices(ReportScenario.Configure);
             builder.ConfigureTestServices(services =>
