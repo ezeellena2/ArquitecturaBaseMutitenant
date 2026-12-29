@@ -2,6 +2,7 @@ using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -30,6 +31,9 @@ internal sealed class NoticeReadSource(INotificationService notices) : IReadCapa
         var bell = list.Value;
         var rows = bell.Items.Take(CapabilityLimits.PageRows)
             .Select(item => new { item.Text, item.OccurredAtUtc, item.Read, item.Group }).ToArray();
+        // El total incluye también las filas fuera del recorte del modelo. Solo se retiene en memoria lo que se compara.
+        var visible = bell.Items.Select(Identity).ToArray();
+        var missing = bell.Missing;
         return CapabilityValue.Of(bell, new(new
         {
             Items = rows,
@@ -38,6 +42,14 @@ internal sealed class NoticeReadSource(INotificationService notices) : IReadCapa
             bell.Missing,
             HasNext = bell.Items.Count > rows.Length,
             Partial = bell.Missing.Count != 0,
-        }, []));
+        }, [])
+        {
+            Recheck = new(capability, arguments, data => data is CapabilityValue<NotificationListResponse> current
+                && visible.SequenceEqual(current.Value.Items.Select(Identity))
+                && missing.SequenceEqual(current.Value.Missing, StringComparer.Ordinal)),
+        });
+
+        static (string, string, DateTime, bool, string) Identity(NotificationItem item) =>
+            (item.Id, item.Text, item.OccurredAtUtc, item.Read, item.Group);
     }
 }

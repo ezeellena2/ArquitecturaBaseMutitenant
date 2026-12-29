@@ -19,6 +19,14 @@ public abstract record CapabilityData
     public CapabilityAssistantProjection? AssistantProjection { get; init; }
 }
 
+/// <summary>Vuelve a consultar la misma página y versión durante el turno. La comparación pertenece al área.</summary>
+internal sealed class CapabilityReadCheck(ReadCapability capability, CapabilityArguments arguments, Func<CapabilityData, bool> matches)
+{
+    internal ReadCapability Capability { get; } = capability;
+    internal System.Text.Json.JsonElement Arguments { get; } = arguments.Json.Clone();
+    internal bool Matches(CapabilityData current) => matches(current);
+}
+
 /// <summary>Lo que una lectura permite copiar al turno y las cuentas o miembros que quedan asociados al mensaje.</summary>
 public sealed record CapabilityAssistantProjection
 {
@@ -50,6 +58,10 @@ public sealed record CapabilityAssistantProjection
     /// <summary>Solo para revalidar las filas entregadas durante el turno. Sin textos ni datos de presentación.</summary>
     [JsonIgnore]
     internal IReadOnlyList<PendingItem> PendingItems { get; init; } = [];
+
+    /// <summary>Comparación de filas y totales que dependen del destinatario. No se guarda ni se envía al modelo.</summary>
+    [JsonIgnore]
+    internal CapabilityReadCheck? Recheck { get; init; }
 
     public IReadOnlyList<Guid> SubjectUserIds { get; init; }
 

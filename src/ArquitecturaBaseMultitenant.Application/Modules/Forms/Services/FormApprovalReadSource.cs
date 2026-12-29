@@ -1,5 +1,6 @@
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -59,7 +60,16 @@ internal sealed class FormApprovalReadSource(IFormApprovalQueueService approvals
                 page.OldestRequestedAtUtc,
                 page.HasNext,
                 Partial = page.HasNext || arguments.Page > 1,
-            }, []));
+            }, [])
+            {
+                Recheck = new(capability, arguments, data => data is CapabilityValue<FormApprovalSummary> current
+                    && current.Value.TotalForms == page.TotalForms && current.Value.HasNext == page.HasNext
+                    && current.Value.OldestTaskId == page.OldestTaskId && current.Value.OldestNumber == page.OldestNumber
+                    && current.Value.OldestRequestedAtUtc == page.OldestRequestedAtUtc
+                    && current.Value.Forms.Select(Group).SequenceEqual(page.Forms.Select(Group))),
+            });
+
+            static (Guid, string, int) Group(PendingFormApprovalsResponse form) => (form.Id, form.Name, form.Pending);
         }
 
         if (capability.Key != "my_submissions") throw Invariant.Broken("Unknown personal form read.");
@@ -71,6 +81,10 @@ internal sealed class FormApprovalReadSource(IFormApprovalQueueService approvals
             PageSize = arguments.PageSize,
             State = arguments.EnumValue<FormRecordState>("state"),
         }, ct);
-        return CapabilityValue.Of(own, new(new { own.Items, own.TotalCount, own.HasNext, Partial = own.HasNext }, []));
+        return CapabilityValue.Of(own, new(new { own.Items, own.TotalCount, own.HasNext, Partial = own.HasNext }, [])
+        {
+            Recheck = new(capability, arguments, data => data is CapabilityValue<PagedResult<FormOwnSubmissionRow>> current
+                && current.Value.TotalCount == own.TotalCount && current.Value.Items.SequenceEqual(own.Items)),
+        });
     }
 }

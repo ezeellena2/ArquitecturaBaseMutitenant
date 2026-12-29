@@ -27,7 +27,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 /// respuesta se cierra con «Ya no tenés permiso para ver eso.» y la charla sigue. Vale para una lectura, el registro de la pantalla,
 /// una de dos empresas, un reporte que sumó varias y el módulo apagado, con el motor, los permisos y la base reales.
 /// </summary>
-public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.Stage stage)
+public sealed partial class AssistantTurnRevocationTests(AssistantTurnRevocationTests.Stage stage)
     : IClassFixture<AssistantTurnRevocationTests.Stage>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -244,7 +244,7 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
         var (roleId, _) = await stage.GrantAsync(memberId, Permissions.Assistant.Use, null);
         await AccountJourney.AuthorizeAsync(client, "business", Ct, TenantId);
         await AssistantExecutionActorTests.AcceptNoticeAsync(client, Session.Path + "/notice");
-        return new(Session, client, memberId, roleId);
+        return new(Session, client, memberId, roleId, account.UserId);
     }
 
     /// <summary>Le da el permiso con un rol propio y devuelve cómo quitárselo.</summary>
@@ -254,8 +254,9 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
     private sealed record Answer(Guid ConversationId, string Text, IReadOnlyList<string> Titles, AssistantSseTestReader.Frame Terminal);
 
     /// <summary>Una persona de la organización, con su sesión, que solo puede usar el Asistente hasta que le dan algo más.</summary>
-    private sealed class Asker(AssistantTurnTestSession session, HttpClient client, Guid memberId, Guid useRoleId) : IDisposable
+    private sealed class Asker(AssistantTurnTestSession session, HttpClient client, Guid memberId, Guid useRoleId, Guid userId) : IDisposable
     {
+        internal Guid UserId => userId;
         internal Guid MemberId => memberId;
         internal Guid UseRoleId => useRoleId;
 
@@ -300,7 +301,7 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
         }
 
         // El cambio lo hace otra persona: corre fuera del turno, sin su actor ni su decisión de acceso.
-        private static Task OutsideAsync(Func<Task> change)
+        internal static Task OutsideAsync(Func<Task> change)
         {
             using (ExecutionContext.SuppressFlow()) return Task.Run(change);
         }
@@ -313,7 +314,7 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
     }
 
     /// <summary>Una sola organización y un solo host para todos los casos; cada uno entra con su propia persona.</summary>
-    public sealed class Stage : IAsyncLifetime
+    public sealed partial class Stage : IAsyncLifetime
     {
         internal AssistantTurnTestSession Session { get; private set; } = null!;
 
@@ -323,6 +324,7 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
             {
                 builder.UseSetting("Assistant:Context:WritesEnabled", "true");
                 builder.ConfigureTestServices(CompanyReport.Register);
+                builder.ConfigureTestServices(RegisterNotices);
             });
             Session.Provider.Release();
         }
@@ -354,7 +356,7 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
                 Session.TenantId!.Value, "Assistant revocation fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
         });
 
-        private async Task SaveAsync(Func<IServiceProvider, ApplicationDbContext, CancellationToken, Task> change)
+        internal async Task SaveAsync(Func<IServiceProvider, ApplicationDbContext, CancellationToken, Task> change)
         {
             await using var scope = Session.Host.Services.CreateAsyncScope();
             var services = scope.ServiceProvider;

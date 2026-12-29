@@ -36,7 +36,10 @@ internal sealed class FormApprovalQueueService(IFormApprovalReader reader, IForm
             }
             return new FormApprovalSummary([.. page.Items.Select(row => new PendingFormApprovalsResponse(
                 row.DefinitionId, row.Name, row.Count))], page.TotalCount, page.HasNext,
-                number, number is null ? null : first?.FirstRequestedAtUtc);
+                number, number is null ? null : first?.FirstRequestedAtUtc)
+            {
+                OldestTaskId = number is null ? null : first?.FirstTaskId,
+            };
         });
 
     public Task<Result<PagedResult<PendingFormApprovalsResponse>>> ListPendingAsync(FormApprovalPageRequest request, CancellationToken ct) =>

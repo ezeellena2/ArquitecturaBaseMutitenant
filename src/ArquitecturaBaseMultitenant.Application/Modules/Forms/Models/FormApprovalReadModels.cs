@@ -36,4 +36,8 @@ public sealed record FormApprovalGroupRow
 
 /// <summary>Conteos por formulario y primera tarea vigente del aprobador, sin datos del solicitante.</summary>
 public sealed record FormApprovalSummary(IReadOnlyList<PendingFormApprovalsResponse> Forms, int TotalForms,
-    bool HasNext, string? OldestNumber, DateTime? OldestRequestedAtUtc);
+    bool HasNext, string? OldestNumber, DateTime? OldestRequestedAtUtc)
+{
+    // Una corrección puede conservar el mismo número. La identificación de la tarea queda dentro del turno.
+    internal Guid? OldestTaskId { get; init; }
+}

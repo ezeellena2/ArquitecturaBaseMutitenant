@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>Rechecks the current actor, live gate and effective permissions on every internal execution.</summary>
 internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionPolicy session, IFeatureService features,
     IPermissionService organization, IPlatformPermissionService platform, IAssistantNoticeReader notices,
-    IRequestCacheGenerations? generations = null, IEnumerable<IPendingItemSource>? pendingSources = null)
+    IRequestCacheGenerations? generations = null, AssistantReadScopeGuard? scope = null)
 {
     internal Access? CurrentAccess => user.Access;
 
@@ -91,19 +91,8 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
         using var decision = BeginAuthorization(id);
         foreach (var module in consulted.SelectMany(item => item.Modules).Distinct(StringComparer.Ordinal))
             if (!await features.IsEnabledAsync(module, ct)) return false;
-        // Los pendientes mezclan permisos de organización, empresa y módulo. Solo su fuente conoce la regla de cada tipo.
-        foreach (var row in consulted.SelectMany(item => item.PendingItems).Distinct())
-        {
-            if (current != Access.Business || pendingSources is null) return false;
-            var allowed = false;
-            foreach (var source in pendingSources)
-            {
-                if (!await source.CanResolveAsync(row, id, ct)) continue;
-                allowed = true;
-                break;
-            }
-            if (!allowed) return false;
-        }
+        if (consulted.Any(item => item.PendingItems.Count > 0 || item.Recheck is not null)
+            && (scope is null || !await scope.StillVisibleAsync(consulted, id, current, ct))) return false;
         if (current == Access.Business)
         {
             var granted = await organization.GetBusinessPermissionsAsync(id, ct);

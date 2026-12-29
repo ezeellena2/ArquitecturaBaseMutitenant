@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversati
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -160,6 +161,9 @@ public static class AssistantModule
 
     private static void AddCapabilities(IServiceCollection services)
     {
+        // El invocador también usa la política de acceso. Se resuelve recién al revalidar una consulta terminada.
+        services.AddScoped<Func<CapabilityInvoker>>(provider => provider.GetRequiredService<CapabilityInvoker>);
+        services.AddScoped<AssistantReadScopeGuard>();
         services.AddScoped<AssistantHelpAvailabilityPolicy>();
         services.AddScoped<IReadCapabilitySource, Capabilities.HelpArticleReadSource>();
         AddCapabilityCatalog(services);
