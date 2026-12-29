@@ -155,7 +155,7 @@ public sealed class AssistantOperationsTests
     [Fact]
     public async Task An_unreadable_speech_key_is_reported_without_failing_and_saved_settings_block_the_schema_rollback()
     {
-        await using var factory = new ApiFactory();
+        await using var factory = ApiFactory.ForSchemaMigration();
         await factory.InitializeAsync();
         using var client = AssistantTestData.Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
@@ -182,6 +182,7 @@ public sealed class AssistantOperationsTests
         var refusal = await Assert.ThrowsAsync<PostgresException>(() =>
             admin.GetService<IMigrator>().MigrateAsync("20261222231257_FormCatalogContinuity", Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refusal.SqlState);
+        Assert.Equal("Cannot lose assistant operation settings", refusal.MessageText);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// La Api con el estado simulado de las organizaciones (E10-H, K1) y a la vista quién toma un lugar de subida. Las clases de
 /// <see cref="SimulatedAvailabilityGroup"/> comparten este único host y van de a una: cada caso usa sus propias organizaciones.
 /// </summary>
-public sealed class SimulatedAvailabilityHost : IAsyncLifetime
+public sealed partial class SimulatedAvailabilityHost : IAsyncLifetime
 {
     private readonly ApiFactory _factory = new();
     private WebApplicationFactory<Program>? _host;
@@ -28,13 +29,19 @@ public sealed class SimulatedAvailabilityHost : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _factory.InitializeAsync();
-        _host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        _host = _factory.WithWebHostBuilder(builder =>
         {
-            services.Replace(ServiceDescriptor.Singleton<ITenantAvailability>(Availability));
-            services.AddSingleton<IExclusiveSlots>(provider =>
-                new ObservedSlots(ActivatorUtilities.CreateInstance<RedisExclusiveSlots>(provider), SlotHolders));
-        }));
+            InstallHelpdeskForAvailability(builder);
+            builder.ConfigureTestServices(services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<ITenantAvailability>(Availability));
+                services.AddSingleton<IExclusiveSlots>(provider =>
+                    new ObservedSlots(ActivatorUtilities.CreateInstance<RedisExclusiveSlots>(provider), SlotHolders));
+            });
+        });
     }
+
+    static partial void InstallHelpdeskForAvailability(IWebHostBuilder builder);
 
     public async ValueTask DisposeAsync()
     {
