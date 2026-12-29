@@ -32,7 +32,7 @@ flowchart TD
   C -->|"Falla o tope de IA del mes"| G["El canal ofrece opciones sin inferencia adicional"]
   C -->|"Propuesta lista"| E["Se comprueban la propuesta y los topes del día"]
   E -->|"No valida o llegó al tope"| G
-  E -->|"Pedido directo o regla de pase vigente"| D["Atención humana"]
+  E -->|"Pedido o regla expresa"| D["Atención humana"]
   E -->|"Todo en orden"| F["Sale la respuesta por el chat"]
 ```
 
