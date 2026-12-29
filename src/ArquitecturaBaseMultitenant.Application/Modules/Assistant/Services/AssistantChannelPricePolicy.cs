@@ -1,33 +1,30 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
-/// <summary>Exige una cita comercial completa del asunto consultado, tanto al proponer como al recuperar.</summary>
+/// <summary>Comprueba cada cifra y afirmación comercial contra el dato consultado, tanto al proponer como al recuperar.</summary>
 internal static partial class AssistantChannelPricePolicy
 {
-    internal static bool Supports(string? input, string reply, ConversationAgentKnowledge? knowledge)
+    internal static bool Supports(string? input, string question, string reply, ConversationAgentKnowledge? knowledge)
     {
-        var question = IdentifierNormalizer.FoldDiacritics(input, collapseWhitespace: true);
         var answer = IdentifierNormalizer.FoldDiacritics(reply, collapseWhitespace: true);
         var subject = ClaimSubject(answer, reply);
-        if (subject is null && !Commercial().IsMatch(question) && !AsksAmount().IsMatch(question)
-            && !(question.Contains("presupuesto", StringComparison.Ordinal) && Amount().IsMatch(answer))
-            && !AmountCode().IsMatch(input ?? string.Empty)) return true;
+        if (subject is null && !reply.Any(char.IsDigit) && !Commercial().IsMatch(question)
+            && !AsksAmount().IsMatch(question) && !AmountCode().IsMatch(input ?? string.Empty)) return true;
         if (knowledge is null || question.Length == 0) return false;
 
-        // La pregunta de la FAQ solo identifica a qué se refiere «es gratis». Nunca aporta el valor.
+        // Una FAQ identifica también el asunto de una respuesta breve como «es gratis».
         var faq = knowledge.Faq.Any(item => SameText(item.Question, input) && SameText(item.Answer, reply));
-
-        // La segunda parte de una consulta puede pedir el horario o el domicilio. No basta una cifra aislada,
-        // un «sí» al importe sugerido por el contacto ni un número copiado de otra fuente.
+        var quoted = SameText(knowledge.Products, reply) || SameText(knowledge.Policies, reply);
         if (subject is null)
-            return (faq && Amount().IsMatch(answer)) || OtherFact(question, answer, reply, knowledge);
+            return faq || OtherFact(question, answer, reply, knowledge, quoted);
 
-        // No recortar una frase de un párrafo: la condición, la unidad o una excepción pueden venir después.
-        if (!faq && !SameText(knowledge.Products, reply) && !SameText(knowledge.Policies, reply)) return false;
-        return subject.Length == 0 ? faq : Questions().Split(question).Any(part => Subject(part) == subject);
+        // La unidad, condición o excepción puede venir después del precio. No recortar la cita.
+        if (!faq && !quoted) return false;
+        return subject.Length == 0 ? faq : Questions().Split(question).Any(part => PriceSubject(part) == subject);
     }
 
     private static string? ClaimSubject(string answer, string reply)
@@ -37,33 +34,69 @@ internal static partial class AssistantChannelPricePolicy
         {
             claim = AmountCode().Match(reply);
             if (!claim.Success) return null;
-            return Subject(IdentifierNormalizer.FoldDiacritics(reply[..claim.Index], collapseWhitespace: true));
+            answer = IdentifierNormalizer.FoldDiacritics(reply[..claim.Index], collapseWhitespace: true);
         }
-        var subject = Subject(answer[..claim.Index]);
+        else answer = answer[..claim.Index].Trim();
+        var subject = Subject(Copula().Replace(answer, ""));
         return Amount().IsMatch(subject) ? string.Empty : subject;
     }
 
-    private static bool OtherFact(string question, string answer, string reply, ConversationAgentKnowledge knowledge)
+    private static bool OtherFact(string question, string answer, string reply, ConversationAgentKnowledge knowledge, bool quoted)
     {
         if (Location().IsMatch(question) && knowledge.Location.Kind != ConversationBusinessLocationKind.Unknown
             && SameText(knowledge.Location.Address, reply)) return true;
-        if (!Hours().IsMatch(question)) return false;
-        if (Hours().IsMatch(answer) && (SameText(knowledge.Policies, reply) || SameText(knowledge.Products, reply)
-            || knowledge.Faq.Any(item => Hours().IsMatch(IdentifierNormalizer.FoldDiacritics(item.Question))
-                && SameText(item.Answer, reply)))) return true;
+        if (Hours().IsMatch(question) && ConfirmedHours(question, answer, knowledge.Hours, quoted)) return true;
+        if (!quoted) return false;
+
+        // El número se mantiene unido al dato consultado («la visita dura…», «el código del servicio es…»).
+        var fact = Statement().Match(answer);
+        if (!fact.Success) return false;
+        var subject = Subject(answer[..fact.Index]);
+        var request = Duration().IsMatch(fact.Value) ? DurationQuestion() : FactQuestion();
+        return subject.Length > 0 && Questions().Split(question).Any(part =>
+            request.Match(part.Trim()) is { Success: true } match && Subject(match.Groups["subject"].Value) == subject);
+    }
+
+    private static bool ConfirmedHours(string question, string answer, ConversationKnowledgeHours hours, bool quoted)
+    {
+        var days = Weekdays(question);
+        if (quoted && Hours().IsMatch(answer)) return days.Count == 0 || days.SetEquals(Weekdays(answer));
         var range = TimeRange().Match(answer);
-        return range.Success && AssistantChannelResolutionPolicy.OpenSlots(knowledge.Hours)
-            .Any(slot => slot.From == range.Groups["from"].Value && slot.To == range.Groups["to"].Value);
+        if (!range.Success) return false;
+        var from = range.Groups["from"].Value;
+        var to = range.Groups["to"].Value;
+        // Un tramo completo debe proceder del mismo día abierto. No mezclar extremos ni fechas especiales.
+        bool Matches(ConversationKnowledgeDay day) => day.State == ConversationBusinessDayState.Open
+            && day.Slots.Any(slot => slot.From == from && slot.To == to);
+        return days.Count == 0 ? hours.Days.Any(Matches)
+            : days.All(index => index < hours.Days.Count && Matches(hours.Days[index]));
+    }
+
+    private static HashSet<int> Weekdays(string text)
+    {
+        var words = IdentifierNormalizer.ToAsciiIdentifier(text, ' ').Split(' ').ToHashSet(StringComparer.Ordinal);
+        var result = new HashSet<int>();
+        foreach (var culture in new[] { "es", "en" })
+        {
+            var names = CultureInfo.GetCultureInfo(culture).DateTimeFormat.DayNames;
+            for (var day = 0; day < names.Length; day++)
+            {
+                var name = IdentifierNormalizer.FoldDiacritics(names[day]);
+                if (words.Contains(name) || words.Contains(name + "s")) result.Add((day + 6) % 7);
+            }
+        }
+        return result;
     }
 
     private static bool SameText(string? source, string? value) =>
         source is not null && string.Equals(source.Trim(), value?.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static string Subject(string phrase)
-    {
-        var words = Commercial().Replace(AsksAmount().Replace(phrase, " "), " ");
-        return IdentifierNormalizer.CollapseWhitespace(Grammar().Replace(words, " ").Trim(' ', ':', '.', ','));
-    }
+    // Se retira la fórmula de la pregunta y un único artículo inicial. La «A» de «Plan A» es parte del nombre.
+    private static string PriceSubject(string part) =>
+        Subject(PriceQuestion().Replace(part.Trim(), ""));
+
+    private static string Subject(string phrase) =>
+        Article().Replace(phrase.Trim(' ', ':', '.', ','), "");
 
     // Los indicadores solo exigen prueba. Ni una coincidencia léxica ni dos importes iguales acreditan el dato.
     [GeneratedRegex(@"\p{Sc}|\b(?:precios?|tarifas?|costos?|costes?|cuestan?|valen?|valor|importes?|arancel(?:es)?|" +
@@ -81,12 +114,30 @@ internal static partial class AssistantChannelPricePolicy
     [GeneratedRegex(@"^\d+(?:[.,]\d+)*\.?$", RegexOptions.CultureInvariant)]
     private static partial Regex Amount();
 
-    [GeneratedRegex(@"^¿?cuanto[?!.]*$|\b(?:a cuanto|cuanto (?:salen?|saldrian?|es|por)|how much|worth)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^¿?cuanto[?!.]*$|\b(?:a cuanto|cuanto (?:me )?(?:salen?|saldrian?|es|por)|how much|worth)\b", RegexOptions.CultureInvariant)]
     private static partial Regex AsksAmount();
 
-    [GeneratedRegex(@"\b(?:el|la|los|las|de|del|un|una|es|esta|son|cuanto|cual|que|tiene|por|me|presupuesto|para|" +
-        @"the|a|an|it['’]s|it|is|are|what|of|does|for)\b", RegexOptions.CultureInvariant)]
-    private static partial Regex Grammar();
+    [GeneratedRegex(@"^(?:(?:cuanto|cual|que|me|es|esta|tiene|salen?|saldrian?|cuestan?|valen?|valor|precios?|tarifas?|cost[oe]s?|presupuesto|" +
+        @"de|del|por|para|how much|what|is|does|of|for|prices?|costs?|fees?)\b[ :]+)+| (?:costs?|cuestan?|valen?)$", RegexOptions.CultureInvariant)]
+    private static partial Regex PriceQuestion();
+
+    [GeneratedRegex(@"^(?:el|la|los|las|un|una|the|a|an) ", RegexOptions.CultureInvariant)]
+    private static partial Regex Article();
+
+    [GeneratedRegex(@"(?:^| )(?:es|son|is|are|it['’]s|it is)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Copula();
+
+    [GeneratedRegex(@" (?:dura|duran|lasts?|es|son|is|are) ", RegexOptions.CultureInvariant)]
+    private static partial Regex Statement();
+
+    [GeneratedRegex(@" (?:dura|duran|lasts?) ", RegexOptions.CultureInvariant)]
+    private static partial Regex Duration();
+
+    [GeneratedRegex(@"^(?:cuanto (?:tiempo )?duran? (?<subject>.+)|how long (?:does|do) (?<subject>.+) last)$", RegexOptions.CultureInvariant)]
+    private static partial Regex DurationQuestion();
+
+    [GeneratedRegex(@"^(?:(?:cual|que) (?:es|son)|what (?:is|are)) (?<subject>.+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex FactQuestion();
 
     [GeneratedRegex(@"[¿?¡!;\n]+| (?:y|and) ", RegexOptions.CultureInvariant)]
     private static partial Regex Questions();

@@ -189,6 +189,9 @@ public sealed class AssistantChannelResolutionTests
 
     [Theory]
     [InlineData("¿Precio de la visita?", "La visita cuesta 1500 pesos.", true)]
+    [InlineData("¿Precio del Plan A?", "El Plan A cuesta 1500 pesos.", true)]
+    [InlineData("What does Plan A cost?", "Plan A costs 1500 pesos.", true)]
+    [InlineData("¿Precio del plan?", "El plan cuesta 1500 pesos.", true)]
     [InlineData("¿Cuánto sale la visita?", "La visita cuesta 1500 pesos.", true)]
     [InlineData("¿Precio de la visita?", "La visita es gratuita.", false)]
     [InlineData("How much is a visit?", "A visit costs 1500 pesos.", true)]
@@ -225,13 +228,57 @@ public sealed class AssistantChannelResolutionTests
             JsonSerializer.Serialize(result, AssistantChannelTurnBuilder.Json), turn, agent)!.Actions).Reply);
     }
 
+    [Theory]
+    [InlineData("¿Cuánto me sale la visita?", "1500", false)]
+    [InlineData("¿Cuánto me sale la visita?", "1500", true)]
+    [InlineData("¿Dónde queda?", "La visita: 1500 ars", false)]
+    [InlineData("¿Dónde queda?", "La visita: 1500 ars", true)]
+    [InlineData("¿Dónde queda?", "Av. Norte 1500. Visita 1500", false)]
+    [InlineData("¿Dónde queda?", "Av. Norte 1500. Visita 1500", true)]
+    [InlineData("¿Cuánto me sale la visita?", "Av. Norte 1500", true)]
+    [InlineData("¿Cuánto me sale la visita?", "Av. Norte 1500", false)]
+    [InlineData("¿Cuánto me saldría?", "1 500", false)]
+    [InlineData("¿Qué ofrecen?", "Visita → 1500", false)]
+    [InlineData("Where is the shop?", "Visit: 1500 ars", true)]
+    [InlineData("¿Precio del Plan A?", "El plan cuesta 1500 pesos.", false)]
+    [InlineData("¿Precio del Plan A?", "El plan cuesta 1500 pesos.", true)]
+    [InlineData("¿Precio del Plan A?", "El plan B cuesta 1500 pesos.", false)]
+    [InlineData("¿Precio del Plan A?", "El plan B cuesta 1500 pesos.", true)]
+    [InlineData("What does Plan A cost?", "The plan costs 1500 pesos.", false)]
+    [InlineData("What does Plan A cost?", "The plan costs 1500 pesos.", true)]
+    public void A_figure_needs_its_own_fact_and_the_complete_service_identity(string question, string reply, bool replay)
+    {
+        var turn = Question(question);
+        var facts = Knowledge with
+        {
+            Location = new(ConversationBusinessLocationKind.Physical, "Av. Norte 1500", null, null),
+            Products = question.Contains("Plan A", StringComparison.Ordinal) ? reply : null,
+        };
+        var config = Config with { Knowledge = facts };
+        var raw = ModelReply(reply);
+        if (replay)
+        {
+            Assert.Null(AssistantChannelProposalPolicy.Restore(raw, turn, config));
+            return;
+        }
+        var action = Assert.Single(AssistantChannelProposalPolicy.Parse(raw, turn, config)!.Actions);
+        Assert.Equal(ConversationActionKind.AnswerFromKnowledge, action.Kind);
+        Assert.Equal("No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.", action.Reply);
+    }
+
     [Fact]
     public void Duration_is_not_treated_as_a_price()
     {
         const string duration = "La visita dura 20 minutos.";
         var agent = Config with { Knowledge = Knowledge with { Policies = duration } };
-        var result = AssistantChannelProposalPolicy.Parse(ModelReply(duration), Question("¿Cuánto dura la visita?"), agent);
+        var turn = Question("¿Cuánto dura la visita?");
+        var result = AssistantChannelProposalPolicy.Parse(ModelReply(duration), turn, agent);
         Assert.Equal(duration, Assert.Single(result!.Actions).Reply);
+        Assert.Equal(duration, Assert.Single(AssistantChannelProposalPolicy.Restore(ModelReply(duration), turn, agent)!.Actions).Reply);
+        var price = Question("¿Cuánto me saldría la visita?");
+        var raw = ModelReply("20");
+        Assert.NotEqual("20", Assert.Single(AssistantChannelProposalPolicy.Parse(raw, price, agent)!.Actions).Reply);
+        Assert.Null(AssistantChannelProposalPolicy.Restore(raw, price, agent));
     }
 
     [Fact]
@@ -253,6 +300,8 @@ public sealed class AssistantChannelResolutionTests
         var agent = Config with { Knowledge = Knowledge with { Location = new(ConversationBusinessLocationKind.Physical, "Av. Norte 1500", null, null) } };
         var address = AssistantChannelProposalPolicy.Parse(ModelReply("Av. Norte 1500"), Question("¿Dónde queda?"), agent);
         Assert.Equal("Av. Norte 1500", Assert.Single(address!.Actions).Reply);
+        Assert.Equal("Av. Norte 1500", Assert.Single(AssistantChannelProposalPolicy.Restore(
+            ModelReply("Av. Norte 1500"), Question("¿Dónde queda?"), agent)!.Actions).Reply);
         var turn = Question("¿Abren los sábados y cuánto cuesta la visita?");
         var result = AssistantChannelProposalPolicy.Parse("""
             {"actions":[{"kind":"AnswerFromKnowledge","reply":"Abrimos los sábados de 09:00 a 13:00."},
