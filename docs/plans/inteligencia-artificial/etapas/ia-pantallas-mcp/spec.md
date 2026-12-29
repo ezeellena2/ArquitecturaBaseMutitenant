@@ -27,6 +27,8 @@ _Fecha de origen · 2026-12-28_
 Una persona le pide a su programa de IA algo que nuestro sistema sabe hacer. En vez de hacerlo, el programa muestra una **vista** nuestra con cómo va a quedar. La persona corrige, confirma con un botón y ve el resultado en el mismo lugar.
 
 - **La primera vista es «Invitar a una persona».** Muestra la organización, el correo, los roles, la empresa y los roles en ella, qué va a poder hacer esa persona y con qué conexión se envía.
+- **«Qué va a poder hacer» sale de los permisos del rol,** con los nombres que ya usa Roles. Dice solo lo que sí puede y cambia al elegir otro rol.
+- **Si falta un dato, la vista lo pide.** «Invitá a Martín», sin correo, abre con el correo vacío y el botón explica qué falta.
 - **La IA nunca confirma.** Prepara y muestra. El botón es de la persona.
 - **Nada se guarda hasta confirmar.** Cancelar o cerrar el chat no deja nada.
 - **Rige lo mismo que en la web:** opciones, permisos, errores, avisos y auditoría. Nadie da un rol que no tiene.
@@ -44,7 +46,7 @@ Una persona le pide a su programa de IA algo que nuestro sistema sabe hacer. En 
 | MV-Invitar-Enviada | A quién, con qué roles y en qué empresa. Queda así al volver a abrir la conversación |
 | MV-Invitar-NoPuede | Conexión vencida, permiso retirado o módulo apagado, sin datos a la vista |
 
-Los cinco se dibujan en el Estudio con la [skill de Diseño](../../../../../.agents/skills/diseno-multitenant/SKILL.md), al ancho de un chat y a 320 px, en claro y oscuro, y en los dos idiomas. Ezequiel los aprueba antes de programar. Los colores son los de la organización cuando esté Marca; hasta entonces, los genéricos.
+Los cinco se dibujan en el Estudio con la [skill de Diseño](../../../../../.agents/skills/diseno-multitenant/SKILL.md), al ancho de un chat y a 320 px, y en los dos idiomas. La aplicación no tiene modo oscuro: en un programa oscuro la vista conserva su fondo claro, con borde, y se comprueba que se lea. Ezequiel los aprueba antes de programar. Los colores son los de la organización cuando esté Marca; hasta entonces, los genéricos.
 
 ## Contrato ✓
 
@@ -79,7 +81,7 @@ Los cinco se dibujan en el Estudio con la [skill de Diseño](../../../../../.age
 | B3 | Opciones para la vista | `McpActionChoicesTool.cs` | `McpHelpTool.cs` | Nunca ofrece un rol que quien pide no puede dar |
 | B4 | Entregar la vista y declarar quién llama a cada herramienta | `McpViewCatalog.cs`, `McpResourceEndpoint.cs`, `McpCapabilityCatalog.cs`, `McpRegistration.cs` | `McpHelpTool.cs` | Sin el archivo, el catálogo queda igual que hoy |
 | F1 | Separar los campos y las reglas de invitar para usarlos en la web, en las propuestas y en la vista | `areas/business/users/components/InviteUserFields.tsx` | `InviteUserDialog.tsx` | Las pruebas del diálogo pasan sin tocarlas |
-| F2 | La base de las vistas: conexión con el programa, idioma, claro y oscuro, estados | `src/mcp-views/` con su `AGENTS.md` | `shared/assistant-actions/` | Una vista no importa rutas, sesión ni el cliente de la API |
+| F2 | La base de las vistas: conexión con el programa, idioma, fondo propio y estados | `src/mcp-views/` con su `AGENTS.md` | `shared/assistant-actions/` | Una vista no importa rutas, sesión ni el cliente de la API |
 | F3 | La vista de invitar | `areas/business/users/mcp/InviteUserView.tsx` | `InviteUserDialog.tsx` | Los cinco tableros, con teclado y lector |
 | F4 | Compilarla en un solo archivo y dejarla donde la lee el servidor | `vite.mcp-views.config.ts`, `package.json` | `vite.config.ts` | Un archivo, sin direcciones externas y con tope de peso |
 | D1 | Documentar y publicar | [Documentación](#cómo-se-cierra-) | — | Controles de documentación y búsqueda en Mintlify |
