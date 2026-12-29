@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Home;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 
@@ -20,11 +22,26 @@ public abstract record CapabilityData
 }
 
 /// <summary>Vuelve a consultar la misma página y versión durante el turno. La comparación pertenece al área.</summary>
-internal sealed class CapabilityReadCheck(ReadCapability capability, CapabilityArguments arguments, Func<CapabilityData, bool> matches)
+internal sealed class CapabilityReadCheck(ReadCapability capability, CapabilityArguments arguments, Func<CapabilityData, bool> matches,
+    Func<IEnumerable<IReadCapabilitySource>, CapabilityArguments, CancellationToken, Task<Result<CapabilityData>>> reload)
 {
     internal ReadCapability Capability { get; } = capability;
     internal System.Text.Json.JsonElement Arguments { get; } = arguments.Json.Clone();
     internal bool Matches(CapabilityData current) => matches(current);
+
+    internal Task<Result<CapabilityData>> ReloadAsync(IEnumerable<IReadCapabilitySource> sources, CapabilityArguments parsed,
+        CancellationToken ct) => reload(sources, parsed, ct);
+
+    // El área fija su tipo sin retener la instancia del alcance anterior. Una fuente ausente, sustituida o ambigua no sirve.
+    internal static CapabilityReadCheck For<TSource>(ReadCapability capability, CapabilityArguments arguments,
+        Func<CapabilityData, bool> matches) where TSource : class, IReadCapabilitySource =>
+        new(capability, arguments, matches, async (sources, parsed, ct) =>
+        {
+            var candidates = sources.Where(source => source.Capabilities.Any(read =>
+                read.Key == capability.Key && read.Version == capability.Version)).Take(2).ToArray();
+            if (candidates is not [TSource current]) return CapabilityErrors.NotAvailable;
+            return await current.ExecuteAsync(capability, parsed, ct);
+        });
 }
 
 /// <summary>Lo que una lectura permite copiar al turno y las cuentas o miembros que quedan asociados al mensaje.</summary>

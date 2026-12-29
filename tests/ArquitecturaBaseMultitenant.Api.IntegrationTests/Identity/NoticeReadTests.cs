@@ -6,6 +6,9 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Application.Services.Notifications;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
@@ -58,6 +61,33 @@ public sealed class NoticeReadTests(ApiFactory factory)
         Assert.Single(result.Missing);
         var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.False(await database.NotificationReads.AnyAsync(row => row.UserId == person.UserId, ct));
+    }
+
+    [Fact]
+    public async Task Rechecking_a_notice_never_substitutes_a_different_source_key_or_version()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var scope = factory.Services.CreateAsyncScope();
+        var source = scope.ServiceProvider.GetServices<IReadCapabilitySource>().OfType<NoticeReadSource>().Single();
+        var read = Assert.Single(source.Capabilities);
+        var arguments = new CapabilityArguments(JsonSerializer.SerializeToElement(new { }));
+        foreach (var requested in new[] { read, read with { Version = read.Version + 1 }, read with { Key = "other" } })
+        {
+            var check = CapabilityReadCheck.For<NoticeReadSource>(requested, arguments, _ => true);
+            var result = await check.ReloadAsync([source, new Substitute(requested)], arguments, ct);
+            Assert.Equal(CapabilityErrors.NotAvailable, result.Error);
+            var replaced = await check.ReloadAsync([new Substitute(requested)], arguments, ct);
+            Assert.Equal(CapabilityErrors.NotAvailable, replaced.Error);
+        }
+    }
+
+    private sealed class Substitute(ReadCapability read) : IReadCapabilitySource
+    {
+        public IReadOnlyList<ReadCapability> Capabilities { get; } = [read];
+        public System.Resources.ResourceManager Texts => throw new InvalidOperationException();
+
+        public Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("Se usó otra fuente");
     }
 
     private sealed class User(Guid id) : ICurrentUser

@@ -62,7 +62,8 @@ internal sealed class FormApprovalReadSource(IFormApprovalQueueService approvals
                 Partial = page.HasNext || arguments.Page > 1,
             }, [])
             {
-                Recheck = new(capability, arguments, data => data is CapabilityValue<FormApprovalSummary> current
+                Recheck = CapabilityReadCheck.For<FormApprovalReadSource>(capability, arguments,
+                    data => data is CapabilityValue<FormApprovalSummary> current
                     && current.Value.TotalForms == page.TotalForms && current.Value.HasNext == page.HasNext
                     && current.Value.OldestTaskId == page.OldestTaskId && current.Value.OldestNumber == page.OldestNumber
                     && current.Value.OldestRequestedAtUtc == page.OldestRequestedAtUtc
@@ -83,7 +84,8 @@ internal sealed class FormApprovalReadSource(IFormApprovalQueueService approvals
         }, ct);
         return CapabilityValue.Of(own, new(new { own.Items, own.TotalCount, own.HasNext, Partial = own.HasNext }, [])
         {
-            Recheck = new(capability, arguments, data => data is CapabilityValue<PagedResult<FormOwnSubmissionRow>> current
+            Recheck = CapabilityReadCheck.For<FormApprovalReadSource>(capability, arguments,
+                data => data is CapabilityValue<PagedResult<FormOwnSubmissionRow>> current
                 && current.Value.TotalCount == own.TotalCount && current.Value.Items.SequenceEqual(own.Items)),
         });
     }

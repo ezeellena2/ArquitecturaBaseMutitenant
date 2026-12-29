@@ -44,7 +44,8 @@ internal sealed class NoticeReadSource(INotificationService notices) : IReadCapa
             Partial = bell.Missing.Count != 0,
         }, [])
         {
-            Recheck = new(capability, arguments, data => data is CapabilityValue<NotificationListResponse> current
+            Recheck = CapabilityReadCheck.For<NoticeReadSource>(capability, arguments,
+                data => data is CapabilityValue<NotificationListResponse> current
                 && visible.SequenceEqual(current.Value.Items.Select(Identity))
                 && missing.SequenceEqual(current.Value.Missing, StringComparer.Ordinal)),
         });
