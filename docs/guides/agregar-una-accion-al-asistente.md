@@ -69,7 +69,8 @@ flowchart TD
      Nunca puertos de `Interfaces/Integrations`, `IServiceProvider`, `IUnitOfWork`, repositorios, `Writer`, `Guard` ni servicios. El test de arquitectura recorre todo el árbol de dependencias, y además la fuente corre en una transacción de solo lectura.
 4. **Los textos:**
    - `Action.<id>@<versión>.Name`, `.Description` y `.Field.<campo>`, en es y en: los del núcleo, en el recurso «Actions» de `Application/Resources/`, y los de un módulo, en los suyos, que su fuente declara en `Texts` (`FormCatalogActionSource` devuelve `FormsTexts.ResourceManager`; sin declararlo, el asistente los busca en «Actions» y `AssistantActionDeclarationTests` falla). No nombran al asistente: lo frena la guarda de textos neutrales del núcleo;
-   - la descripción le dice al modelo para qué sirve la acción, sin ejemplos de datos reales;
+   - la descripción le dice al modelo para qué sirve la acción, sin ejemplos de datos reales.
+   - para [Qué podés pedirme](../features/asistente.md#qué-podés-pedirme), agregá `.Area`, `.Example` y `.CatalogDescription` con el mismo prefijo en ambos idiomas. El catálogo consulta la calificación vigente antes de ofrecer la acción en el chat.
    - nada de prompts escritos a mano.
 5. **La pantalla acepta una propuesta** (front). Sumale el adaptador `useAssistantProposal('<id>@<versión>', toFormValues)`. **Todo valor propuesto se dibuja:** si uno no entra en la pantalla, el adaptador rechaza la propuesta. Lo demás lo hace el hook:
    - lee la propuesta por id;
@@ -92,6 +93,12 @@ flowchart TD
 8. **Para cambiarla, una versión nueva.** Sumar, quitar o cambiar un campo es `@2`:
    - el `@1` se sigue leyendo un despliegue más;
    - una propuesta vieja que ya no se puede abrir se ve «ya no disponible».
+
+## Si también guarda por MCP
+
+Para una acción con `Target`, declarale a la integración una [lectura](agregar-una-herramienta-al-asistente.md) cuya lista `Routes` incluya la `ReadRoute` del destino. La credencial necesita el permiso de esa consulta para obtener el identificador y la versión. Conservá los controles de la escritura al guardar. En `Edit` y `Remove` la versión es obligatoria. En `Other` con destino, `McpActionArguments` permite omitirla por compatibilidad y exige compararla si se envía.
+
+Probá el recorrido desde `tools/list` hasta `tools/call` con datos ficticios. Leé el destino, guardá, comprobá que la versión anterior ya no permita repetir el cambio y que sin permiso no se pueda invocar la herramienta por nombre. Copiá de `McpFormManagementTests` y `McpWhatsAppManagementTests`.
 
 ## Ejemplo: «Proveedores»
 
@@ -118,6 +125,7 @@ No hace falta una herramienta, un prompt, una tarjeta ni tests a mano para la IA
   - una acción de empresa nombra su campo de empresa, y una que elimina se confirma con `RemoveConfirmation`;
   - los campos son de la lista cerrada y sin nombres prohibidos, y ninguna acción guarda por una ruta de lo que no se declara;
   - cada pantalla tiene su traducción a `AssistantRouteKey`;
+  - `CapabilityDeclarationTests` comprueba que el destino de cada acción publicada por MCP tenga su lectura en el mismo canal.
   - están los textos y los casos;
   - el árbol de dependencias de la fuente cumple la lista de lo permitido.
 - **La batería genérica** (con Docker): una teoría por acción.

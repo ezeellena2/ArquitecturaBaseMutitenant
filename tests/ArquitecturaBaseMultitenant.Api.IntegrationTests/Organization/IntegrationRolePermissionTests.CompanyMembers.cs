@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 
@@ -9,6 +10,41 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 
 public sealed partial class IntegrationRolePermissionTests
 {
+    [Fact]
+    public async Task Company_choices_never_include_a_third_company_without_a_grant()
+    {
+        using var owner = CreateClient();
+        var tenantId = await StartOrganizationAsync(owner, "Elección de empresa");
+        await EnableAsync(tenantId);
+        var north = await OrganizationJourney.CreateCompanyAsync(owner, "Delta Norte", Ct);
+        var south = await OrganizationJourney.CreateCompanyAsync(owner, "Delta Sur", Ct);
+        var other = await OrganizationJourney.CreateCompanyAsync(owner, "Omega", Ct);
+        var role = await CreateRoleAsync(owner, "Leer personas", RoleScope.AnyCompany, [Permissions.Company.Members.Read]);
+        async Task<string> IssueAsync(string name, params Guid[] ids)
+        {
+            var roles = ids.Select(id => new { roleId = role, companyId = id }).ToArray();
+            using var response = await AccountJourney.PostAsync(owner, Organization, new { name, expiresInDays = 90, roles }, Ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("secret").GetString()!;
+        }
+
+        using var mcp = CreateClient();
+        const string tool = "org_company_members_v1";
+        var page = new { page = 1, pageSize = 20 };
+        var one = await IssueAsync("Una empresa", north);
+        var inferred = await McpTestData.ReadAsync(mcp, one, tool, page);
+        var explicitNorth = await McpTestData.ReadAsync(mcp, one, tool, new { page.page, page.pageSize, companyId = north });
+        Assert.True(JsonElement.DeepEquals(inferred, explicitNorth));
+        var both = await IssueAsync("Dos empresas", north, south);
+        var error = await McpTestData.RejectedAsync(mcp, both, tool, page, "Capability.CompanyRequired");
+        var choices = error.GetProperty("choices").EnumerateArray().ToArray();
+        Assert.Equal([north, south], choices.Select(item => item.GetProperty("id").GetGuid()));
+        Assert.Equal(["Delta Norte", "Delta Sur"], choices.Select(item => item.GetProperty("label").GetString()));
+        var denied = await McpTestData.RejectedAsync(mcp, both, tool, new { page.page, page.pageSize, companyId = other },
+            Domain.Tenancy.CompanyErrors.NotFoundCode);
+        Assert.False(denied.TryGetProperty("choices", out _));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

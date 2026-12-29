@@ -1,3 +1,9 @@
 # Inicio y pendientes
 
-Inicio muestra las áreas que podés leer o tus empresas, según tus permisos. Para resolver reúne pendientes cuyas acciones podés realizar. Tener acceso al asistente no agrega permisos para resolverlos.
+**Inicio** muestra los pendientes que podés resolver con tus permisos en la organización y sus empresas.
+
+1. Elegí la organización en **Perfiles** y abrí **Inicio**.
+2. Buscá **Para resolver** y tocá la fila que quieras revisar.
+3. En la pantalla que se abra, revisá el caso antes de confirmar una acción.
+
+Si desapareció la fila, volvé a Inicio. Alguien pudo resolverla o pudo cambiar tu acceso.

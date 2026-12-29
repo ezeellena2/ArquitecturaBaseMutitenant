@@ -27,10 +27,10 @@ Sigue vigente lo demás de la 0048: el modelo lee o propone, y ejecuta el módul
 - La regla de WhatsApp cambia al cerrar la E23: de «no se envía texto libre del modelo» a «solo texto redactado con estos límites, o fijo».
 - Las respuestas tienen su propio tope por conversación y día, aparte del de los ofrecimientos de formularios (65 y 66), y la plataforma fija un máximo para cada uno.
 - En atención manual, la respuesta redactada se le ofrece al operador como borrador, con los mismos límites.
-- **Cuando la IA no contesta** un mensaje (falló, venció o quedó incierta), el chat pasa a atención manual con «Necesita una persona» y el motivo «El asistente no pudo responder», y sale el mensaje fijo al derivar si la ventana de 24 horas sigue abierta. No deriva lo que todavía puede reintentarse ni un chat que ya tomó una persona. El tope de IA agotado conserva su propio motivo.
+- **Comportamiento anterior a la enmienda del 28/12/2026, 16:22.** Cuando la IA no contesta un mensaje (falló, venció o quedó incierta), el chat pasa a atención manual con «Necesita una persona» y el motivo «El asistente no pudo responder», y sale el mensaje fijo al derivar si la ventana de 24 horas sigue abierta. No deriva lo que todavía puede reintentarse ni un chat que ya tomó una persona. El tope de IA agotado conserva su propio motivo.
 - **Probar** acepta hasta cinco mensajes, uno por renglón, como una ráfaga, sin mandar nada ni gastar los topes de WhatsApp; el cupo de IA es el de quien prueba (0049), dentro del tope de la organización. Sigue sus permisos: sin `formrecords.read` no muestra el porqué ni lo que llenaría un formulario.
 - **Lo que anota la IA** en «Preguntas sin respuesta» y «Formularios que faltan» llega a otros chats solo revisado, y solo su nombre (219).
-- El riesgo que queda es un texto correcto en forma con un error de contenido. Lo acotan las fuentes cerradas, la derivación ante la duda, la calificación y el «por qué» a la vista.
+- El riesgo que queda es un texto correcto en forma con un error de contenido. Lo acotan las fuentes cerradas, la calificación y el «por qué» a la vista. La derivación ante la duda pertenecía al comportamiento anterior.
 
 ## Alternativas descartadas
 
@@ -43,3 +43,5 @@ Sigue vigente lo demás de la 0048: el modelo lee o propone, y ejecuta el módul
 **2026-11-18.** Solo hechos confirmados, los controles antes de encolar con el motivo de derivar, qué pasa cuando la IA no contesta, «Probar» con hasta cinco mensajes y los temas revisados. Las reglas de toda la IA están en la [0064](0064-reglas-de-toda-la-ia.md).
 
 **2026-12-24.** Plataforma elige el modelo de cada tarea en **Funcionamiento**, y esa elección reemplaza a la calificación por configuración de arranque. Una tarea sin modelo propio usa el modelo general, de la organización o de Plataforma, desde el primer guardado; hasta entonces sigue como estaba. Se puede elegir cualquier modelo que admita la tarea, aunque no haya pasado los casos de evaluación; la pantalla avisa «Sin evaluar» sin impedirlo (decisión del usuario). Está en [Configuración y topes](../features/asistente-configuracion.md).
+
+**2026-12-28, 16:22.** Ante una duda, una falla o un tope prevalece el punto 4 sobre las consecuencias históricas. Se reconoce lo que falta y se ofrecen opciones. El pase requiere un pedido explícito o una regla de la organización. El cambio está previsto en el [motor](../plans/inteligencia-artificial/etapas/ia-base-comun/plan.md#motor). Los textos y el dibujo para falla y tope siguen pendientes.

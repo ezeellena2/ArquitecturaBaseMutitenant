@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,17 +37,19 @@ public sealed class ReadCapabilityCatalogTests
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(24, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(33, capabilities.Count(capability => capability.Access == Access.Business));
         Assert.Equal(15, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
+        Assert.Single(capabilities, capability => capability.Key == "assistant_catalog" && capability.Access is null);
         Assert.Equal(
-            ["help_article", "my_account", "my_interactions", "my_organizations", "org_assistant_usage", "org_audit", "org_companies", "org_company", "org_company_members",
-             "org_find_person", "org_form", "org_form_catalogs", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
-             "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_forms", "org_invitations",
-             "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "platform_account", "platform_accounts", "platform_assistant_usage",
-             "platform_find_organization", "platform_job", "platform_jobs", "platform_module_requests", "platform_modules", "platform_organization",
-             "platform_organization_modules", "platform_organizations", "platform_queues", "platform_recoveries", "platform_security", "platform_stuck_work"],
+            ["assistant_catalog", "help_article", "my_account", "my_interactions", "my_organizations", "org_assistant_usage", "org_audit", "org_companies", "org_company", "org_company_members",
+             "org_find_person", "org_form", "org_form_catalog", "org_form_catalogs", "org_form_documents", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
+             "org_form_missing_topics", "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_form_settings", "org_forms", "org_invitations",
+             "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "org_whatsapp_assistants", "org_whatsapp_attention",
+             "org_whatsapp_settings", "org_whatsapp_teams", "org_whatsapp_unanswered_topics", "platform_account", "platform_accounts", "platform_assistant_usage",
+             "platform_find_organization", "platform_job", "platform_jobs", "platform_module_requests", "platform_modules", "platform_organization", "platform_organization_modules", "platform_organizations", "platform_queues",
+             "platform_recoveries", "platform_security", "platform_stuck_work"],
             capabilities.Select(capability => capability.Key).Order(StringComparer.Ordinal));
         Assert.All(capabilities, capability =>
         {
@@ -71,8 +74,9 @@ public sealed class ReadCapabilityCatalogTests
             string[] required = capability.Key switch
             {
                 "org_form_folders" or "org_form_folder_menu" => [],
-                "org_form_folder" => ["forms.manage"],
-                "org_form_catalogs" => ["formcatalogs.read"],
+                "org_form_folder" or "org_form_missing_topics" => ["forms.manage"],
+                "org_form_catalogs" or "org_form_catalog" => ["formcatalogs.read"],
+                "org_form_documents" => ["formrecords.read"],
                 _ when capability.Key.Contains("record", StringComparison.Ordinal) => ["formrecords.read"],
                 _ => ["forms.read"],
             };
@@ -113,6 +117,24 @@ public sealed class ReadCapabilityCatalogTests
         }
     }
 
+    [Fact]
+    public void Discovery_allows_a_company_question_and_keeps_the_page_limits_at_execution()
+    {
+        var source = Registered().Select(descriptor => Instance(descriptor.ImplementationType!))
+            .Single(item => item.Capabilities.Any(read => read.Key == "org_company_members"));
+        var read = source.Capabilities.Single(item => item.Key == "org_company_members");
+        foreach (var compact in new[] { true, false })
+        {
+            var schema = CapabilitySchema.ForRead(read, source.Texts, CultureInfo.InvariantCulture, compact);
+            Assert.Equal(["page", "pageSize"], schema.GetProperty("required").EnumerateArray().Select(item => item.GetString()));
+            var page = schema.GetProperty("properties").GetProperty("page");
+            if (compact) Assert.Equal($"1..{CapabilityLimits.MaxInteger}", page.GetProperty("description").GetString());
+            else Assert.Equal(CapabilityLimits.MaxInteger, page.GetProperty("maximum").GetInt32());
+        }
+        var invalid = System.Text.Json.JsonSerializer.SerializeToElement(new { companyId = Guid.NewGuid(), page = 0, pageSize = 10 });
+        Assert.False(CapabilityArguments.IsValid(invalid, read.Parameters));
+    }
+
     private static void AssertParameter(CapabilityParameter parameter)
     {
         Assert.Contains(parameter.Type, ParameterTypes);
@@ -130,7 +152,7 @@ public sealed class ReadCapabilityCatalogTests
     }
 
     private static ServiceDescriptor[] Registered() =>
-        [.. new ServiceCollection().AddApplication().AddAssistantModule().AddFormsModule()
+        [.. new ServiceCollection().AddApplication().AddAssistantModule().AddFormsModule().AddWhatsAppModule()
             .Where(descriptor => descriptor.ServiceType == typeof(IReadCapabilitySource))];
 
     /// <summary>Las lecturas son datos fijos: no dependen de lo que se inyecta.</summary>

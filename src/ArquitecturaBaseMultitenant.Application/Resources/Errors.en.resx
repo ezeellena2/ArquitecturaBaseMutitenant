@@ -54,14 +54,6 @@
   <data name="Features.Module.InvalidKey" xml:space="preserve"><value>Check the module.</value></data>
   <data name="Features.Module.InvalidSource" xml:space="preserve"><value>Choose a valid module source.</value></data>
   <data name="Features.Module.ExpiryRequired" xml:space="preserve"><value>Enter when the trial ends.</value></data>
-  <data name="Features.Request.NotFound" xml:space="preserve"><value>The module request was not found.</value></data>
-  <data name="Features.Request.NotAllowed" xml:space="preserve"><value>This module is no longer offered.</value></data>
-  <data name="Features.Request.AlreadyPending" xml:space="preserve"><value>There is already a pending request for this module.</value></data>
-  <data name="Features.Request.AlreadyOn" xml:space="preserve"><value>This module is already active without an end date.</value></data>
-  <data name="Features.Request.NotPending" xml:space="preserve"><value>The request has already been resolved or canceled.</value></data>
-  <data name="Features.Request.ExpiryInPast" xml:space="preserve"><value>Choose today or a later date.</value></data>
-  <data name="Features.Request.ExpiryShortens" xml:space="preserve"><value>Choose a date that maintains or extends the current term.</value></data>
-  <data name="Features.Organization.Unavailable" xml:space="preserve"><value>The organization is suspended or closed.</value></data>
   <data name="Features.Module.NotFound" xml:space="preserve"><value>We couldn't find the module.</value></data>
   <data name="Features.Module.InvalidScope" xml:space="preserve"><value>The module is not available for this profile.</value></data>
   <data name="Tenancy.Member.CannotDisableSelf" xml:space="preserve"><value>You can't deactivate yourself.</value></data>
@@ -238,6 +230,7 @@
   <data name="Platform.AccountRecovery.PhoneMethodInUse" xml:space="preserve"><value>That number belongs to another account.</value></data>
   <data name="Title.PayloadTooLarge" xml:space="preserve"><value>Payload too large</value></data>
   <data name="Capabilities.Capability.NotAvailable" xml:space="preserve"><value>That query is unavailable.</value></data>
+  <data name="Capabilities.Capability.CompanyRequired" xml:space="preserve"><value>Which company?</value></data>
   <data name="Reports.Query.UnknownDataset" xml:space="preserve"><value>That report does not exist.</value></data>
   <data name="Reports.Query.UnknownDimension" xml:space="preserve"><value>The report asks for a field it does not have.</value></data>
   <data name="Reports.Query.OperatorNotAllowed" xml:space="preserve"><value>The report uses a field in a way that is not allowed.</value></data>
@@ -252,6 +245,14 @@
   <data name="Conversation.Agent.ProviderFailed" xml:space="preserve"><value>A reply could not be prepared.</value></data>
   <data name="Branding.Brand.ColorInvalid" xml:space="preserve"><value>Enter a valid color code, such as #1D5FBF.</value></data>
   <data name="Branding.Brand.FontUnknown" xml:space="preserve"><value>Choose a font from the available list.</value></data>
+  <data name="Features.Request.NotFound" xml:space="preserve"><value>The module request was not found.</value></data>
+  <data name="Features.Request.NotAllowed" xml:space="preserve"><value>This module is no longer offered.</value></data>
+  <data name="Features.Request.AlreadyPending" xml:space="preserve"><value>There is already a pending request for this module.</value></data>
+  <data name="Features.Request.AlreadyOn" xml:space="preserve"><value>This module is already active without an end date.</value></data>
+  <data name="Features.Request.NotPending" xml:space="preserve"><value>The request has already been resolved or canceled.</value></data>
+  <data name="Features.Request.ExpiryInPast" xml:space="preserve"><value>Choose today or a later date.</value></data>
+  <data name="Features.Request.ExpiryShortens" xml:space="preserve"><value>Choose a date that maintains or extends the current term.</value></data>
+  <data name="Features.Organization.Unavailable" xml:space="preserve"><value>The organization is suspended or closed.</value></data>
   <data name="Identity.DataExport.EmailChanged" xml:space="preserve"><value>The delivery email changed. Check the address before requesting your data again.</value></data>
   <data name="Identity.DataExport.EmailRequired" xml:space="preserve"><value>Add and verify an email address to request your data.</value></data>
   <data name="Identity.DataExport.AccountUnavailable" xml:space="preserve"><value>Your account is unavailable for data export.</value></data>

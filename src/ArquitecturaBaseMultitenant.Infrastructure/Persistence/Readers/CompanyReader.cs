@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,19 @@ internal sealed class CompanyReader(ApplicationDbContext context, ITenantContext
     };
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
+
+    public async Task<IReadOnlyList<MemberDirectoryNameRow>> ListActiveChoicesAsync(IReadOnlySet<Guid>? permitted, int take, CancellationToken ct)
+    {
+        var tenant = tenantContext.RequiredTenantId;
+        var query = context.Companies.AsNoTracking().Where(company => company.TenantId == tenant && company.Status == CompanyStatus.Active);
+        if (permitted is not null)
+        {
+            var ids = permitted.ToArray();
+            query = query.Where(company => ids.Contains(company.Id));
+        }
+        return await query.OrderBy(company => company.Name).ThenBy(company => company.Id)
+            .Select(company => new MemberDirectoryNameRow(company.Id, company.Name)).Take(take).ToListAsync(ct);
+    }
 
     public Task<PagedResult<CompanyRow>> ListAsync(ListCompaniesRequest request,
         CancellationToken cancellationToken)

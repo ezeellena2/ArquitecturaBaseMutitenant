@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Help;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -27,6 +28,41 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Catalog_uses_only_the_current_access_and_drops_revoked_entries_without_calling_a_provider()
+    {
+        var fixture = await BusinessActorAsync(Permissions.Roles.Read);
+        var counter = new NoChat();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<ICurrentUser>(new Actor(fixture.UserId, Access.Business)));
+            services.Replace(ServiceDescriptor.Singleton<IChatClientFactory>(counter));
+        }));
+        using var scope = host.Services.CreateScope();
+        var provider = scope.ServiceProvider;
+        provider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(fixture.TenantId, TenantKind.Business);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(provider);
+        var tool = Tool(provider, "assistant_catalog");
+        var args = Args(new { search = "roles", page = 1, pageSize = 10 });
+        var before = await tool.ExecuteAsync(args, Ct);
+        Assert.True(before.IsSuccess, before.Error.Code);
+        var data = Assert.IsType<AssistantCapabilityProjectionToolData>(before.Value);
+        var json = JsonSerializer.Serialize(data.Data);
+        Assert.Contains("org_roles", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("platform_accounts", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("my_account", json, StringComparison.Ordinal);
+        var policy = provider.GetRequiredService<AssistantAccessPolicy>();
+        Assert.True(await policy.StillMeetsAsync(data.AdditionalRequirements, Ct));
+
+        await RemoveAssignmentAsync(fixture, fixture.PermissionRoleId);
+        Assert.False(await policy.StillMeetsAsync(data.AdditionalRequirements, Ct));
+        var after = await tool.ExecuteAsync(args, Ct);
+        Assert.True(after.IsSuccess);
+        var remaining = Assert.IsType<AssistantCapabilityProjectionToolData>(after.Value);
+        Assert.DoesNotContain("org_roles", JsonSerializer.Serialize(remaining.Data), StringComparison.Ordinal);
+        Assert.Equal(0, counter.Calls);
+    }
 
     [Fact]
     public async Task Help_suppresses_an_article_when_only_its_permission_is_revoked_during_search()

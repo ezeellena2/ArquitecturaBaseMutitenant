@@ -1,7 +1,9 @@
 # Biblioteca de formularios
 
-En Formularios, elegí **Desde una plantilla** para ver la biblioteca. Podés buscar por nombre o filtrar por categoría. Abrí una plantilla para ver sus preguntas, catálogos y el comprobante de ejemplo, si trae uno.
+Para crear un formulario desde la biblioteca necesitás **Diseñar formularios**.
 
-Al elegir **Usar plantilla**, confirmá el nombre y el prefijo. La copia queda como borrador de tu organización. Si la plantilla incluye catálogos, necesitás permiso para administrarlos.
+1. En **Gestión de formularios**, abrí **Biblioteca**. Buscá la plantilla y tocá **Ver plantilla**.
+2. Revisá las preguntas, las reglas y la vista de carga. Tocá **Usar esta plantilla**.
+3. Completá el nombre y el prefijo de numeración. Elegí **Crear el formulario** y revisá el borrador antes de publicar.
 
-Las reglas de ejemplo aparecen sugeridas. Elegí los roles de tu organización y revisá las preguntas y opciones antes de guardarlas. La plantilla y el borrador evolucionan por separado.
+Si la plantilla usa catálogos, comprobá si necesitás **Administrar catálogos** para completar la copia.

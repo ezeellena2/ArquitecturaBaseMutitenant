@@ -31,7 +31,7 @@ internal sealed class IntegrationCredentialSecretRepository(ApplicationDbContext
     {
         context.RequireTransaction();
         var tenantId = tenantContext.RequiredTenantId;
-        var beforeUtc = utcNow.AddHours(-1);
+        var beforeUtc = utcNow - IntegrationCredentialSecret.UsageWriteInterval;
         return context.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE identity."IntegrationCredentialSecrets"
             SET "LastUsedAtUtc" = {utcNow}

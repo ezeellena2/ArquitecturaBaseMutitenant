@@ -265,6 +265,9 @@ public sealed class CompanyServiceTests
 
     internal sealed class FakeCompanyReader : ICompanyReader
     {
+        public Task<IReadOnlyList<Application.Models.Tenancy.MemberDirectoryNameRow>> ListActiveChoicesAsync(
+            IReadOnlySet<Guid>? permitted, int take, CancellationToken ct) => throw new NotSupportedException();
+
         public PagedResult<CompanyRow> Page { get; init; } = new([], 1, 10, 0);
         public CompanyRow? Row { get; init; }
         public CompanyFilterCountsResponse Counts { get; init; } = new(0, 0, 0);

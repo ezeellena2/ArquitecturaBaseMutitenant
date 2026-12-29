@@ -1,0 +1,352 @@
+[
+  {
+    "topicKey": "platform.organizations",
+    "routeKey": "platform.organizations",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.tenants.read",
+    "module": null,
+    "titles": {
+      "es": "Organizaciones de la plataforma",
+      "en": "Platform organizations"
+    },
+    "files": {
+      "es": "platform/organizations.es.md",
+      "en": "platform/organizations.en.md"
+    },
+    "keywords": {
+      "es": [
+        "organizaciones",
+        "aprobar alta",
+        "dueños"
+      ],
+      "en": [
+        "organizations",
+        "approve registration",
+        "owners"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.accounts",
+    "routeKey": "platform.accounts",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.accounts.read",
+    "module": null,
+    "titles": {
+      "es": "Cuentas",
+      "en": "Accounts"
+    },
+    "files": {
+      "es": "platform/accounts.es.md",
+      "en": "platform/accounts.en.md"
+    },
+    "keywords": {
+      "es": [
+        "buscar cuenta",
+        "sesiones",
+        "suspender"
+      ],
+      "en": [
+        "find account",
+        "sessions",
+        "suspend"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.recoveries",
+    "routeKey": "platform.recoveries",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.recoveries.manage",
+    "module": null,
+    "titles": {
+      "es": "Recuperaciones",
+      "en": "Recoveries"
+    },
+    "files": {
+      "es": "platform/recoveries.es.md",
+      "en": "platform/recoveries.en.md"
+    },
+    "keywords": {
+      "es": [
+        "recuperar una cuenta",
+        "aprobar",
+        "rechazar"
+      ],
+      "en": [
+        "recover an account",
+        "approve",
+        "reject"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.audit",
+    "routeKey": "platform.audit",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.audit.read",
+    "module": null,
+    "titles": {
+      "es": "Seguridad y auditoría",
+      "en": "Security and audit"
+    },
+    "files": {
+      "es": "platform/audit.es.md",
+      "en": "platform/audit.en.md"
+    },
+    "keywords": {
+      "es": [
+        "seguridad",
+        "auditoría",
+        "ingresos"
+      ],
+      "en": [
+        "security",
+        "audit",
+        "sign-ins"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.formTemplates",
+    "routeKey": "platform.formTemplates",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.formtemplates.manage",
+    "module": null,
+    "titles": {
+      "es": "Plantillas de formularios",
+      "en": "Form templates"
+    },
+    "files": {
+      "es": "platform/form-templates.es.md",
+      "en": "platform/form-templates.en.md"
+    },
+    "keywords": {
+      "es": [
+        "plantilla",
+        "biblioteca",
+        "categoría",
+        "publicar"
+      ],
+      "en": [
+        "template",
+        "library",
+        "category",
+        "publish"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.operators",
+    "routeKey": "platform.operators",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.operators.manage",
+    "module": null,
+    "titles": {
+      "es": "Operadores",
+      "en": "Operators"
+    },
+    "files": {
+      "es": "platform/operators.es.md",
+      "en": "platform/operators.en.md"
+    },
+    "keywords": {
+      "es": [
+        "invitar operador",
+        "permisos individuales"
+      ],
+      "en": [
+        "invite operator",
+        "individual permissions"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.legal",
+    "routeKey": "platform.legal",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.legal.manage",
+    "module": null,
+    "titles": {
+      "es": "Documentos legales",
+      "en": "Legal documents"
+    },
+    "files": {
+      "es": "platform/legal.es.md",
+      "en": "platform/legal.en.md"
+    },
+    "keywords": {
+      "es": [
+        "documentos legales",
+        "términos",
+        "privacidad"
+      ],
+      "en": [
+        "legal documents",
+        "terms",
+        "privacy"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.settings",
+    "routeKey": "platform.settings",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.settings.manage",
+    "module": null,
+    "titles": {
+      "es": "Configuración de Plataforma",
+      "en": "Platform settings"
+    },
+    "files": {
+      "es": "platform/settings.es.md",
+      "en": "platform/settings.en.md"
+    },
+    "keywords": {
+      "es": [
+        "configuración",
+        "registro",
+        "correos"
+      ],
+      "en": [
+        "settings",
+        "registration",
+        "emails"
+      ]
+    }
+  },
+  {
+    "topicKey": "modules.platform",
+    "routeKey": "platform.modules",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.modules.read",
+    "module": null,
+    "titles": {
+      "es": "Módulos",
+      "en": "Modules"
+    },
+    "files": {
+      "es": "platform/modules.es.md",
+      "en": "platform/modules.en.md"
+    },
+    "keywords": {
+      "es": [
+        "ofrecer módulos",
+        "aprobar pedidos",
+        "cambiar la fecha",
+        "apagar"
+      ],
+      "en": [
+        "offer modules",
+        "approve requests",
+        "change date",
+        "turn off"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.account",
+    "routeKey": "platform.account",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": null,
+    "module": null,
+    "titles": {
+      "es": "Mi cuenta de operador",
+      "en": "My operator account"
+    },
+    "files": {
+      "es": "platform/account.es.md",
+      "en": "platform/account.en.md"
+    },
+    "keywords": {
+      "es": [
+        "cuenta",
+        "seguridad",
+        "segundo factor"
+      ],
+      "en": [
+        "account",
+        "security",
+        "second factor"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.forms",
+    "routeKey": "platform.forms.settings",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.settings.manage",
+    "module": null,
+    "titles": {
+      "es": "Configuración de Formularios en Plataforma",
+      "en": "Platform form settings"
+    },
+    "files": {
+      "es": "platform/forms.es.md",
+      "en": "platform/forms.en.md"
+    },
+    "keywords": {
+      "es": [
+        "topes",
+        "archivos",
+        "formularios"
+      ],
+      "en": [
+        "limits",
+        "attachments",
+        "forms"
+      ]
+    }
+  },
+  {
+    "topicKey": "platform.settings.view",
+    "routeKey": "platform.settings",
+    "accesses": [
+      "Platform"
+    ],
+    "permission": "platform.settings.read",
+    "module": null,
+    "titles": {
+      "es": "Consultar la configuración de Plataforma",
+      "en": "View Platform settings"
+    },
+    "files": {
+      "es": "platform/settings-view.es.md",
+      "en": "platform/settings-view.en.md"
+    },
+    "keywords": {
+      "es": [
+        "solo lectura",
+        "registro",
+        "contacto"
+      ],
+      "en": [
+        "read only",
+        "registration",
+        "contact"
+      ]
+    }
+  }
+]

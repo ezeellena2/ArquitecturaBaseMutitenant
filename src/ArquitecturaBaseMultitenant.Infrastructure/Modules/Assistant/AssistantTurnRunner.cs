@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persi
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -96,36 +97,60 @@ internal sealed partial class AssistantTurnRunner(
         }
 
         var run = new TurnRun(scope.ServiceProvider, service, candidate, turn, lease);
-        if (turn.PendingScreenContext is { } screenContext)
+        if (turn.PendingScreenContext is not null || turn.PendingChoice is not null)
         {
-            if (await PreloadScreenAsync(run, screenContext, activity, hostToken) is not { } withScreen) return;
-            run = run with { Turn = withScreen };
+            if (await PreloadContextAsync(run, activity, hostToken) is not { } withContext) return;
+            run = run with { Turn = withContext };
         }
 
         await CloseAsync(run, await RunTurnAsync(run, hostToken), activity);
     }
 
+    /// <summary>Ejecuta la consulta elegida por el carril normal, con sus sujetos y permisos vivos hasta entregar.</summary>
+    private static async Task<Result<IReadOnlyList<ChatMessage>>> PreloadChoiceAsync(TurnRun run,
+        AssistantSelectedQuery choice, CancellationToken ct)
+    {
+        var result = await run.Service.ExecuteToolAsync(run.Turn.TurnId, run.Lease, choice.Key, choice.Arguments, ct);
+        if (result.IsFailure) return result.Error;
+        if (result.Value.QueryKey != choice.Query || result.Value.Choices is not null ||
+            result.Value.Requirement?.CompanyIds is not { Count: 1 } scope || !scope.Contains(choice.CompanyId))
+            return AssistantErrors.QuickQueryNotAvailable;
+        const string callId = "company_choice";
+        return Result.Success<IReadOnlyList<ChatMessage>>([
+            new(ChatRole.Assistant, [new FunctionCallContent(callId, choice.Key, choice.Arguments.Deserialize<Dictionary<string, object?>>())]),
+            new(ChatRole.Tool, [new FunctionResultContent(callId, result.Value.Data)]),
+        ]);
+    }
+
     /// <summary>
-    /// Suma al pedido lo que muestra la pantalla; null si el turno ya no sigue. Si la relectura se rompe, lo cierra con su error: antes
+    /// Suma al pedido la lectura elegida o lo que muestra la pantalla; null si el turno ya no sigue. Si la relectura se rompe, lo cierra con su error: antes
     /// quedaba tomado y la respuesta, colgada hasta que vencía.
     /// </summary>
-    private async Task<AssistantTurnExecution?> PreloadScreenAsync(TurnRun run, AssistantMessageContextResponse screen,
+    private async Task<AssistantTurnExecution?> PreloadContextAsync(TurnRun run,
         System.Diagnostics.Activity? activity, CancellationToken hostToken)
     {
         try
         {
-            var preloaded = await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, screen, added => LeavesRoom(run, added), hostToken);
-            if (preloaded.IsSuccess) return run.Turn with { Messages = [.. run.Turn.Messages, .. preloaded.Value], PendingScreenContext = null };
-            if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code) await RecoverAsync(run.Candidate, run.Lease, activity);
+            var preloaded = run.Turn.PendingChoice is { } choice
+                ? await PreloadChoiceAsync(run, choice, hostToken)
+                : await run.Service.PreloadScreenContextAsync(run.Turn.TurnId, run.Lease, run.Turn.PendingScreenContext!,
+                    added => LeavesRoom(run, added), hostToken);
+            if (preloaded.IsSuccess) return run.Turn with { Messages = [.. run.Turn.Messages, .. preloaded.Value], PendingScreenContext = null, PendingChoice = null };
+            if (preloaded.Error.Code != AssistantErrors.TurnInProgress.Code)
+            {
+                await RecoverAsync(run.Candidate, run.Lease, activity);
+                return null;
+            }
         }
         catch (Exception exception) when (!hostToken.IsCancellationRequested)
         {
             ExceptionLog.Write(logger, "AssistantTurn", exception);
-            var outcome = new TurnOutcome();
-            outcome.Interrupt();
-            await CloseAsync(run, outcome, activity);
         }
 
+        // Detener puede llegar antes de que arranque el monitor. El cierre verifica la reserva y respeta la detención.
+        var outcome = new TurnOutcome();
+        outcome.Interrupt();
+        await CloseAsync(run, outcome, activity);
         return null;
     }
 

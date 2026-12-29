@@ -80,12 +80,13 @@ public sealed class McpCapabilityCatalogTests
         Assert.DoesNotContain(listed, entry => entry.Tool.Name == "assistants_create_v1");
     }
 
-    /// <summary>Un artículo de otro acceso no alcanza: la credencial entra siempre como organización.</summary>
+    /// <summary>La ayuda solo se ofrece si hay un tema de organización publicado para credenciales.</summary>
     [Fact]
     public async Task Help_is_offered_only_while_there_is_an_article_for_an_organization()
     {
-        Assert.Contains("org_help_v1", await ListAsync(new Help(Access.Platform, Access.Business)));
-        Assert.DoesNotContain("org_help_v1", await ListAsync(new Help(Access.Platform)));
+        Assert.Contains("org_help_v1", await ListAsync(new Help(true, Access.Platform, Access.Business)));
+        Assert.DoesNotContain("org_help_v1", await ListAsync(new Help(false, Access.Business)));
+        Assert.DoesNotContain("org_help_v1", await ListAsync(new Help(true, Access.Platform)));
         Assert.DoesNotContain("org_help_v1", await ListAsync(new Help()));
 
         static async Task<string[]> ListAsync(Help help)
@@ -130,10 +131,14 @@ public sealed class McpCapabilityCatalogTests
     private sealed record Sample : CapabilityData;
 
     /// <summary>Una ayuda con un artículo por cada acceso pedido.</summary>
-    private sealed class Help(params Access[] accesses) : IHelpArticleReader
+    private sealed class Help(bool published = false, params Access[] accesses) : IHelpArticleReader
     {
         public IReadOnlyList<HelpArticleMetadata> Catalog { get; } = [.. accesses.Select(access =>
-            new HelpArticleMetadata(access.ToString(), access.ToString(), [access], null, null) { Titles = new Dictionary<string, string>() })];
+            new HelpArticleMetadata(access.ToString(), access.ToString(), [access], null, null)
+            {
+                Titles = new Dictionary<string, string>(),
+                ForIntegrations = published,
+            })];
 
         public Task<IReadOnlyList<HelpArticleDocument>> SearchAsync(HelpArticleRequest request, HelpArticleContext context, CancellationToken ct) =>
             throw new NotSupportedException();
@@ -258,6 +263,9 @@ public sealed class McpCapabilityCatalogTests
 
     private sealed class Companies : ICompanyReader
     {
+        public Task<IReadOnlyList<Application.Models.Tenancy.MemberDirectoryNameRow>> ListActiveChoicesAsync(
+            IReadOnlySet<Guid>? permitted, int take, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<bool> IsActiveAsync(Guid companyId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
         public Task<PagedResult<CompanyRow>> ListAsync(ListCompaniesRequest request, CancellationToken cancellationToken) =>

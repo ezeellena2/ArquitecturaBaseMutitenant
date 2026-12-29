@@ -199,12 +199,52 @@
   <data name="Read.platform_assistant_usage@1.Subject" xml:space="preserve"><value>uso del Asistente</value></data>
   <data name="Read.platform_assistant_usage@1.Example" xml:space="preserve"><value>¿Cuál fue el consumo del Asistente este mes?</value></data>
   <data name="Read.org_assistant_usage@1.Description" xml:space="preserve"><value>Consulta el consumo mensual del Asistente de la organización, con el gasto, presupuesto y desglose por persona o día.</value></data>
+  <data name="Read.org_assistant_usage@1.Prompt" xml:space="preserve"><value>Gasto y uso mensual por día o persona.</value></data>
   <data name="Read.org_assistant_usage@1.Subject" xml:space="preserve"><value>uso del Asistente</value></data>
   <data name="Read.org_assistant_usage@1.Example" xml:space="preserve"><value>¿Cuánto se consumió del Asistente este mes?</value></data>
   <data name="Read.help_article@1.Description" xml:space="preserve"><value>Lee guías de ayuda del producto visibles para el acceso, los permisos y los módulos de quien pregunta.</value></data>
+  <data name="Read.help_article@1.Prompt" xml:space="preserve"><value>Guías paso a paso.</value></data>
   <data name="Read.help_article@1.Subject" xml:space="preserve"><value>ayuda</value></data>
   <data name="Read.help_article@1.Example" xml:space="preserve"><value>¿Cómo invito a una persona nueva?</value></data>
+  <data name="Catalog.Help" xml:space="preserve"><value>Ayuda</value></data>
+  <data name="Catalog.Other" xml:space="preserve"><value>Otras consultas</value></data>
+  <data name="Catalog.How" xml:space="preserve"><value>¿Cómo uso {0}?</value></data>
+  <data name="Catalog.ModuleOff" xml:space="preserve"><value>El módulo no está habilitado.</value></data>
+  <data name="Catalog.Unqualified" xml:space="preserve"><value>Falta probarla con la IA real.</value></data>
+  <data name="Catalog.NotYet" xml:space="preserve"><value>Todavía no está disponible para este modelo.</value></data>
+  <data name="Catalog.OnlyApp" xml:space="preserve"><value>Disponible solo en la aplicación.</value></data>
+  <data name="Read.help_article@1.Area" xml:space="preserve"><value>Ayuda</value></data>
+  <data name="Read.my_interactions@1.Area" xml:space="preserve"><value>Tu cuenta personal</value></data>
+  <data name="Read.my_interactions@1.CatalogDescription" xml:space="preserve"><value>Lista tus conversaciones de WhatsApp con empresas.</value></data>
+  <data name="Read.org_assistant_usage@1.Area" xml:space="preserve"><value>Asistentes</value></data>
+  <data name="Read.org_assistant_usage@1.CatalogDescription" xml:space="preserve"><value>Muestra el consumo y el gasto mensual de la organización por persona o por día.</value></data>
+  <data name="Read.platform_assistant_usage@1.Area" xml:space="preserve"><value>Plataforma</value></data>
+  <data name="Read.platform_assistant_usage@1.CatalogDescription" xml:space="preserve"><value>Muestra cuánto usó el Asistente cada organización en un mes y cuánto costó.</value></data>
+  <data name="Read.assistant_catalog@1.Description" xml:space="preserve"><value>Buscá qué podés pedir con tu acceso actual, por área o ejemplo.</value></data>
+  <data name="Read.assistant_catalog@1.Prompt" xml:space="preserve"><value>Qué podés pedirme.</value></data>
+  <data name="Read.assistant_catalog@1.Subject" xml:space="preserve"><value>pedidos disponibles</value></data>
+  <data name="Read.assistant_catalog@1.Example" xml:space="preserve"><value>¿Qué podés hacer?</value></data>
+  <data name="Read.assistant_catalog@1.Area" xml:space="preserve"><value>Ayuda</value></data>
+  <data name="Screen.personal.assistant.capabilities.Name" xml:space="preserve"><value>Qué podés pedirme</value></data>
+  <data name="Screen.personal.assistant.capabilities.Ask.1" xml:space="preserve"><value>¿Qué podés hacer?</value></data>
+  <data name="Screen.personal.assistant.capabilities.Ask.2" xml:space="preserve"><value>¿Cómo uso un ejemplo?</value></data>
+  <data name="Screen.business.assistant.capabilities.Name" xml:space="preserve"><value>Qué podés pedirme</value></data>
+  <data name="Screen.business.assistant.capabilities.Ask.1" xml:space="preserve"><value>¿Qué podés hacer?</value></data>
+  <data name="Screen.business.assistant.capabilities.Ask.2" xml:space="preserve"><value>¿Cómo uso un ejemplo?</value></data>
+  <data name="Screen.platform.assistant.capabilities.Name" xml:space="preserve"><value>Qué podés pedirme</value></data>
+  <data name="Screen.platform.assistant.capabilities.Ask.1" xml:space="preserve"><value>¿Qué podés hacer?</value></data>
+  <data name="Screen.platform.assistant.capabilities.Ask.2" xml:space="preserve"><value>¿Cómo uso un ejemplo?</value></data>
+  <data name="Screen.platform.assistant.catalog.Name" xml:space="preserve"><value>Catálogo del Asistente</value></data>
+  <data name="Screen.platform.assistant.catalog.Ask.1" xml:space="preserve"><value>¿Por qué aparece una acción apagada?</value></data>
+  <data name="Screen.platform.assistant.catalog.Ask.2" xml:space="preserve"><value>¿Cómo comparo los accesos?</value></data>
   <data name="Module.assistant.Name" xml:space="preserve"><value>Asistente</value></data>
   <data name="Module.assistant.Description" xml:space="preserve"><value>Consultá sobre el sistema y prepará tareas con tus permisos.</value></data>
   <data name="Module.assistant.WhenOff" xml:space="preserve"><value>El Asistente no aparece y el bot de WhatsApp deja de contestar con IA.</value></data>
+  <data name="Context.SelectCompany" xml:space="preserve"><value>¿De cuál?</value></data>
+  <data name="Catalog.DisabledModule" xml:space="preserve"><value>{0} no está habilitado en esta organización. Puede pedirlo el Dueño o quien tenga el permiso «{1}».</value></data>
+  <data name="Catalog.MissingPermission" xml:space="preserve"><value>Para consultar eso te falta el permiso «{0}». Pedíselo a quien administra el acceso.</value></data>
+  <data name="Catalog.InApp" xml:space="preserve"><value>Eso todavía no lo hago yo. Se hace en {0}.</value></data>
+  <data name="Catalog.NoMatch" xml:space="preserve"><value>No encontré ese pedido en tu catálogo. Probá con el nombre de la función.</value></data>
+  <data name="Catalog.PersonalMcp" xml:space="preserve"><value>Solo la persona puede consultar sus datos. Una credencial MCP no la representa.</value></data>
+  <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Las operaciones de Plataforma que identifican personas solo están disponibles en la web.</value></data>
 </root>

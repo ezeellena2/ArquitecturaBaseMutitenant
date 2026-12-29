@@ -252,7 +252,6 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **La tarjeta aplicada de dar de baja un formulario no tiene «Ver el formulario».** `F/src/modules/forms/registration.ts`.
 - **La propuesta de un formulario queda angosta en una tableta,** y «Nueva» va debajo del nombre, contra la decisión 263. Pide un diseño. `ProposalPreviewBody.tsx`.
 - **No se puede ordenar por columnas el uso del Asistente ni el catálogo de modelos.** Las rutas no aceptan `sort`. `AssistantUsageRows.tsx`, `ModelCatalog.tsx`.
-- **Quien solo puede ver la configuración de WhatsApp no recibe la ayuda «Administrar WhatsApp».** Pide `whatsapp.manage`. `Help/Articles/index.json`.
 - **Si se apaga el inglés o se suma otro idioma, la ayuda por MCP no se entera.** Tiene fijos `es` y `en`: van `ICultureCatalog` y `CultureProfiles`, como en el Asistente. `McpHelpTool.cs`.
 - **Una conversación guardada puede fallar mientras conviven dos versiones:** el turno nuevo no saltea un rol o un estado que no conoce ([ADR 0064](decisions/0064-reglas-de-toda-la-ia.md) §6). `AssistantTurnWriter.cs`.
 - **Un programa que exporta un reporte sin decir el formato recibe un Excel y no un error.** `AssistantReportExportHttpRequest.cs`.

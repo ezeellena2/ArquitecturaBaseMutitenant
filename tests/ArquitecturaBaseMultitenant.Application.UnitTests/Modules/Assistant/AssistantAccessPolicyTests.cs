@@ -436,7 +436,7 @@ public sealed class AssistantAccessPolicyTests
         }
         var port = Stub.Of<IStructuredAuthoring>(new() { ["ReadAsync"] = _ => ReadAsync() });
         var tools = new AssistantAuthoringTools(new WithAuthoringPort(port), Policy(permissions));
-        var builder = new AssistantTurnToolBuilder(null!, null!, null!, null!, null!, tools, null!, new Application.Modules.Assistant.Capabilities.AssistantScreenCatalog([]));
+        var builder = new AssistantTurnToolBuilder(null!, null!, null!, null!, null!, tools, null!, null!);
         var keys = new HashSet<string>(StringComparer.Ordinal) { AssistantAuthoringTools.ReadCatalogs, AssistantAuthoringTools.ProposeForm };
         var request = new AssistantMessageResponse(Guid.NewGuid(), AssistantMessageRole.User, "Armá un formulario",
             AssistantMessageStatus.Complete, new DateTime(2026, 12, 12, 18, 0, 0, DateTimeKind.Utc), 1, [], [], null);

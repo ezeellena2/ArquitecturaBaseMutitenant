@@ -16,13 +16,15 @@ using Microsoft.FeatureManagement.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Controllers;
 
+/// <summary>Expone el chat y el catálogo del Asistente para el acceso de organización.</summary>
 [Route("api/organization/assistant")]
 [Tags("Assistant Business")]
 [Access(Access.Business)]
 [FeatureGate("assistant")]
 [HasPermission(Permissions.Assistant.Use)]
 public sealed class BusinessAssistantController(IAssistantConversationService service, IAssistantAttachmentService attachments, IAssistantExportService exports,
-    IAssistantProposalService proposals, IAssistantReportService reports, IAssistantAudioService audio) : AssistantControllerBase(service, attachments, exports)
+    IAssistantCapabilityCatalogService catalog,
+    IAssistantProposalService proposals, IAssistantReportService reports, IAssistantAudioService audio) : AssistantControllerBase(service, attachments, exports, catalog)
 {
     [HttpPost("audio")]
     [AssistantUploadSlot]

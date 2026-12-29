@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
@@ -72,7 +73,9 @@ public sealed class OrganizationListQueryCountTests(ApiFactory factory)
         var db = services.GetRequiredService<ApplicationDbContext>();
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var companies = Enumerable.Range(1, Count).Select(index => Company.Create($"Empresa {index:D3}", null, Zone).Value).ToArray();
-        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        var actors = new List<(Guid UserId, Guid MemberId)>();
+        var unit = services.GetRequiredService<IUnitOfWork>();
+        await unit.ExecuteInTransactionAsync(_ =>
         {
             db.AddRange(companies);
             for (var index = 0; index < Count; index++)
@@ -93,12 +96,21 @@ public sealed class OrganizationListQueryCountTests(ApiFactory factory)
                 db.AddRange(role, companyRole, domain, user, method, member,
                     RoleAssignment.Assign(member.Id, role.Id, RoleScope.Organization, null, null).Value,
                     CompanyMembership.Create(companies[0].Id, member.Id).Value,
-                    RoleAssignment.Assign(member.Id, companyRole.Id, RoleScope.AnyCompany, null, companies[0].Id).Value,
-                    AuditEntry.Create(tenantId, AuditActorKind.User, user.Id, AuditAction.Updated, nameof(Member), member.Id,
-                        "{}", nowUtc.AddMinutes(-index)));
+                    RoleAssignment.Assign(member.Id, companyRole.Id, RoleScope.AnyCompany, null, companies[0].Id).Value);
+                actors.Add((user.Id, member.Id));
                 if (index > 0) db.Add(CompanyMembership.Create(companies[index].Id, member.Id).Value);
             }
             return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        // El interceptor audita las altas como Sistema. Las 110 acciones de personas van después para
+        // que ambas páginas resuelvan miembros, independientemente del orden de los identificadores.
+        await unit.ExecuteInTransactionAsync(async ct =>
+        {
+            var lastUtc = await db.Set<AuditEntry>().MaxAsync(entry => entry.OccurredAtUtc, ct);
+            foreach (var (index, actor) in actors.Index())
+                db.Add(AuditEntry.Create(tenantId, AuditActorKind.User, actor.UserId, AuditAction.Updated,
+                    nameof(Member), actor.MemberId, "{}", lastUtc.AddMicroseconds(index + 1)));
+            return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         return (companies[0].Id, companies[1].Id);
     }

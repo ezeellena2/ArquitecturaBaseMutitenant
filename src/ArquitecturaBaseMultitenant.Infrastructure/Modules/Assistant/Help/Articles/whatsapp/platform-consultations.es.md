@@ -1,3 +1,9 @@
 # Consultas por WhatsApp
 
-Consultas reúne lo que le escriben al número de la plataforma cuando las consultas están prendidas. Se toman, se pasan y se responden como los chats de una organización. Si el número es un teléfono verificado de una cuenta, la consulta lo muestra.
+Necesitás **Atender consultas** para responder a quienes escriben al número de Plataforma.
+
+1. En el acceso de Plataforma, abrí **Consultas** de WhatsApp y elegí la conversación.
+2. Tocá **Tomar** y comprobá a quién quedó asignada.
+3. Revisá el historial, escribí el mensaje y tocá **Enviar**. Para transferir una consulta, elegí **Pasar**.
+
+Si no aparecen consultas, verificá tu permiso y que el número de Plataforma tenga habilitada la atención de consultas.

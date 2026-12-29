@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -82,17 +83,42 @@ public sealed class IntegrationCredentialIsolationTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
         Assert.Null((await search.FindByPrefixAsync(prefix, Ct))!.LastUsedAtUtc);
 
-        foreach (var instant in new[] { nowUtc, nowUtc.AddMinutes(15) })
+        foreach (var seconds in new[] { 0, 59, 60, 61 })
         {
+            var instant = nowUtc.AddSeconds(seconds);
             await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 await writes.RecordUseAsync(key.CredentialId, prefix, instant, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
+            var expected = seconds < 60 ? nowUtc : nowUtc.AddMinutes(1);
+            var use = (await search.FindByPrefixAsync(prefix, Ct))!.LastUsedAtUtc;
+            Assert.InRange(use!.Value, expected.AddMilliseconds(-1), expected.AddMilliseconds(1));
         }
+    }
 
-        var use = (await search.FindByPrefixAsync(prefix, Ct))!.LastUsedAtUtc;
-        Assert.InRange(use!.Value, nowUtc.AddMilliseconds(-1), nowUtc.AddMilliseconds(1));
+    [Fact]
+    public async Task Activity_refreshes_a_use_older_than_one_minute_before_the_next_hour()
+    {
+        const string prefix = "minute8X";
+        var tenant = await SeedAsync("Último uso", prefix);
+        await using var global = factory.Services.CreateAsyncScope();
+        var services = global.ServiceProvider;
+        using var scope = services.GetRequiredService<ITenantScope>().Enter(tenant.Id);
+        var search = services.GetRequiredService<IIntegrationCredentialSecretReader>();
+        var key = (await search.FindByPrefixAsync(prefix, Ct))!;
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var previous = nowUtc.AddSeconds(-61);
+        var writes = services.GetRequiredService<IIntegrationCredentialSecretRepository>();
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            await writes.RecordUseAsync(key.CredentialId, prefix, previous, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
+        var activity = services.GetRequiredService<IIntegrationCredentialActivityService>();
+        await activity.RecordUseAsync(key.CredentialId, prefix, previous, Ct);
+        Assert.True((await search.FindByPrefixAsync(prefix, Ct))!.LastUsedAtUtc >= nowUtc.AddMilliseconds(-1));
     }
 
     [Fact]

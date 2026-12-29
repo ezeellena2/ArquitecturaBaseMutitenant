@@ -54,9 +54,11 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
             new("submittedFromUtc", "utc"), new("submittedToUtc", "utc"), RecordFilters,
             new("sort", "string", Values: [.. SearchFormRecordsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field })]),
             new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")],
-            ["POST api/organization/forms/{id}/records/search"], "business.forms.records"),
+            ["POST api/organization/forms/{id}/records/search"], "business.forms.records")
+            with { ExternalText = ["items[].values", "items[].respondent"] },
         Define(Get, [FormId, new("recordId", "uuid", true)],
-            ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail"),
+            ["GET api/organization/forms/{id}/records/{recordId}"], "business.forms.records.detail")
+            with { ExternalText = ["values", "respondent"] },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
@@ -127,7 +129,8 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
             }).ToArray(),
             page.Value.TotalCount,
             page.Value.HasNext,
-            Partial = false,
+            Partial = page.Value.Items.Count > CapabilityLimits.PageRows
+                || page.Value.Items.Take(CapabilityLimits.PageRows).Any(row => IsPartial(row.Values)),
         }, Subjects(page.Value.Items.Select(row => row.Respondent))));
     }
 
@@ -164,15 +167,21 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
         row.FormName,
         row.Questions,
         Values = AssistantValues(row.Values),
-        Partial = false,
+        Partial = IsPartial(row.Values),
     }, Subjects([row.Respondent])));
 
     private static Guid[] Subjects(IEnumerable<FormRecordRespondentResponse> respondents) =>
         [.. respondents.Where(row => row.Kind == FormRespondentKind.Member).Select(row => row.Id).OfType<Guid>().Distinct()];
 
     // Los valores abiertos pueden copiar nombres de otras cuentas. El turno recibe escalares y cantidades sin esas copias.
+    private static bool Omitted(FormRecordValueResponse? value) =>
+        value is FormRecordTextValueResponse or FormRecordChoicesValueResponse;
+
+    private static bool IsPartial(IReadOnlyDictionary<Guid, FormRecordValueResponse?> values) =>
+        values.Values.Any(value => Omitted(value) || value is FormRecordRowsValueResponse { Rows: not null });
+
     private static Dictionary<Guid, JsonElement?> AssistantValues(IReadOnlyDictionary<Guid, FormRecordValueResponse?> values) =>
-        values.Where(pair => pair.Value is not (FormRecordTextValueResponse or FormRecordChoicesValueResponse))
+        values.Where(pair => !Omitted(pair.Value))
             .ToDictionary(pair => pair.Key, pair => SerializeValue(pair.Value is FormRecordRowsValueResponse rows ? rows with { Rows = null } : pair.Value));
 
     private static Dictionary<Guid, JsonElement?> Values(IReadOnlyDictionary<Guid, FormRecordValueResponse?> values) =>

@@ -1,0 +1,2 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+POST api/legal/accept	mcp	Exclusión: aceptación legal interactiva de una persona.

@@ -244,6 +244,8 @@ transacción | WhatsAppFlowReplyService.CompleteAsync -> engagement.WhatsAppLink
 transacción | WhatsAppFlowReplyService.CompleteAsync -> identity.WhatsAppMessages | respuesta-de-flow
 transacción | WhatsAppFlowReplyService.FailAsync -> identity.WhatsAppMessages | respuesta-de-flow
 transacción | WhatsAppFormActionMirrorService.CopyAsync -> tenant.WhatsAppChatMessages | copia-personal
+transacción | WhatsAppFormDocumentService.ConsumeAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppFormDocumentService.ConsumeAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppFormSendService.SendFormAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppFormSendService.SendFormAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppInboundService.ProcessAsync -> engagement.WhatsAppConversationLinks | entrada-whatsapp

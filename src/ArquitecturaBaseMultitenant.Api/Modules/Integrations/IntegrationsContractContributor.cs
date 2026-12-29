@@ -75,7 +75,7 @@ internal sealed class IntegrationsContractContributor : IHttpContractContributor
         List<HttpContractError> errors = [];
         if (platform)
             errors.Add(IntegrationError(409, IntegrationCredentialErrors.ModuleDisabledCode));
-        if (path.Contains("/{id}", StringComparison.Ordinal))
+        if (path.Contains("/{id}", StringComparison.Ordinal) || path == Organization + "/tools")
             errors.Add(IntegrationError(404, IntegrationCredentialErrors.NotFoundCode));
         if (method == HttpMethod.Put || method == HttpMethod.Post && (path == Organization || path == Platform))
         {

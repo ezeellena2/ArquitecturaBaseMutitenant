@@ -18,7 +18,10 @@ public sealed class AssistantContractTests
                 && !path.Key.Contains("/models", StringComparison.Ordinal))
                 .Sum(path => path.Value!.AsObject().Count(operation => operation.Key is "get" or "post" or "put" or "delete"));
             // Empresa suma las rutas de propuestas, reportes y grabaciones privadas de Inicio.
-            Assert.Equal(side == "organization" ? 23 : 15, operations);
+            Assert.NotNull(paths[$"/api/{side}/assistant/capabilities"]!["get"]);
+            if (side == "platform") Assert.NotNull(paths["/api/platform/assistant/catalog"]!["get"]);
+            else Assert.Null(paths[$"/api/{side}/assistant/catalog"]);
+            Assert.Equal(side switch { "organization" => 24, "platform" => 17, _ => 16 }, operations);
             var send = paths[$"/api/{side}/assistant/conversations/{{id}}/messages"]!["post"]!;
             Assert.NotNull(send["responses"]!["200"]!["content"]!["text/event-stream"]);
             Assert.NotNull(send["responses"]!["200"]!["content"]!["application/json"]);

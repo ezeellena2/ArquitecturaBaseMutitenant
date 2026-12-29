@@ -79,6 +79,47 @@ public sealed class AssistantTurnRevocationTests(AssistantTurnRevocationTests.St
         Assert.DoesNotContain("Título de prueba", answer.Titles);
     }
 
+    [Fact]
+    public async Task Help_titles_follow_current_permissions_even_without_a_screen()
+    {
+        using var asker = await AskerAsync();
+        var revoke = await GrantAsync(asker, Permissions.Roles.Read);
+        await GrantAsync(asker, Permissions.Company.Members.Read, await stage.CompanyAsync("Ayuda de miembros"));
+        Ask(null, []);
+        var first = await asker.AskAsync(await asker.ConversationAsync());
+        Assert.Equal("done", first.Terminal.Event);
+        var offered = Provider.Requests.Last().Tools.Single(tool => tool.Name == "help_article").Description;
+        Assert.Contains("Roles y permisos", offered, StringComparison.Ordinal);
+        Assert.Contains("Miembros de una empresa", offered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Usuarios e invitaciones", offered, StringComparison.Ordinal);
+
+        await revoke();
+        var second = await asker.AskAsync(await asker.ConversationAsync());
+        Assert.Equal("done", second.Terminal.Event);
+        Assert.DoesNotContain("Roles y permisos", Provider.Requests.Last().Tools.Single(tool => tool.Name == "help_article").Description,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task E1a_pending_rechecks_only_the_access_used_by_the_answer(bool revokeInvitationAccess)
+    {
+        using var asker = await AskerAsync();
+        var revokeInvite = await GrantAsync(asker, Permissions.Users.Invite);
+        var revokeRoles = await GrantAsync(asker, Permissions.Roles.Read);
+        var subject = $"pending-{Guid.NewGuid():N}@example.test";
+        await OrganizationJourney.InviteExpiredAsync(Session.Factory, Session.Client, TenantId, subject, Ct);
+        Ask("org_pending", []);
+
+        var answer = await asker.AskAsync(await asker.ConversationAsync(), Moment.BetweenTexts,
+            revokeInvitationAccess ? revokeInvite : revokeRoles);
+
+        Assert.Contains(subject, Provider.ToolResults.Last(), StringComparison.Ordinal);
+        if (revokeInvitationAccess) await AssertCutAsync(asker, answer, AssistantTurnTestProvider.Prefix);
+        else Assert.Equal(("done", AssistantTurnTestProvider.Answer), (answer.Terminal.Event, answer.Text));
+    }
+
     /// <summary>El paso salió y terminó: se cobra lo que usó y no lo máximo que se había reservado, aunque su texto no se guarde.</summary>
     [Fact]
     public async Task The_call_that_was_cut_is_charged_for_what_it_used()

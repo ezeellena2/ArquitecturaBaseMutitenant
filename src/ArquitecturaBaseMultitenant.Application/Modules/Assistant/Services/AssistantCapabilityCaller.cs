@@ -23,14 +23,14 @@ internal sealed class AssistantCapabilityCaller(AssistantAccessPolicy policy, IF
     {
         var available = new HashSet<ReadCapability>();
         var enabled = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var module in candidates.Select(item => item.Module).OfType<string>().Distinct(StringComparer.Ordinal))
+        foreach (var module in candidates.SelectMany(item => item.Modules).Distinct(StringComparer.Ordinal))
             if (await features.IsEnabledAsync(module, ct)) enabled.Add(module);
 
         var granted = await policy.ForBusinessDiscoveryAsync(ct);
         if (granted is null) return available;
         foreach (var item in candidates)
-            if ((item.Module is null || enabled.Contains(item.Module))
-                && item.Permissions.All(permission => AssistantAccessPolicy.Holds(granted, permission))
+            if (item.Modules.All(enabled.Contains)
+                && item.PermissionsFor(Access).All(permission => AssistantAccessPolicy.Holds(granted, permission))
                 && (item.AnyOfPermissions is not { Count: > 0 } anyOf
                     || anyOf.Any(permission => AssistantAccessPolicy.Holds(granted, permission))))
                 available.Add(item);

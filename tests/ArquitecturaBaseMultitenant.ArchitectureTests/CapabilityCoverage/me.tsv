@@ -1,0 +1,11 @@
+# Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+DELETE api/me/login-methods/{methodid}	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.
+GET api/me/data-export/{id}/download	todos	Exclusión: solo el titular descarga su archivo de datos personales desde el enlace recibido.
+POST api/me/data-export	todos	Exclusión: solo la persona confirma en Mi cuenta. Una credencial de organización no la representa.
+POST api/me/deletion	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/external/google	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/login-methods	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/login-methods/{methodid}/code	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/login-methods/{methodid}/verify	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.
+PUT api/me	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.
+PUT api/me/login-methods/{methodid}/primary	mcp	Exclusión: la operación es de la propia cuenta e identidad humana.

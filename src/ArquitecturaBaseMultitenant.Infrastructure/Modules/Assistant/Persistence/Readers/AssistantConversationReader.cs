@@ -154,7 +154,10 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
             Audio = audioRequestId is { } audioId ? audioOf.GetValueOrDefault(audioId) : null,
             Context = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadUser(contextJson) : null,
             StoredSources = replyContext?.Sources,
-            Choices = replyContext?.Choices is { Count: > 0 } choices ? choices : null,
+            ChoiceQuery = replyContext?.ChoiceQuery,
+            ChoiceOrigin = replyContext?.Origin,
+            Selection = role == AssistantMessageRole.User ? AssistantMessageContextStorage.TryReadSelection(contextJson) : null,
+            Choices = statusText == nameof(AssistantMessageStatus.Complete) ? replyContext?.SelectableChoices() : null,
         };
     }
 

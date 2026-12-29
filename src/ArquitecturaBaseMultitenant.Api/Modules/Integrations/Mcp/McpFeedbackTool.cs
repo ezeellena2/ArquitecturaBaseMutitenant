@@ -18,6 +18,7 @@ internal sealed class McpFeedbackTool(IIntegrationFeedbackService feedback, McpC
     {
         Name = Name,
         Description = McpTexts.Get("Feedback"),
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false },
         InputSchema = JsonSerializer.SerializeToElement(McpSchemas.Object(new JsonObject
         {
             ["kind"] = McpSchemas.EnumOf(["missing", "unexpected", "error", "unclear", "other"]),

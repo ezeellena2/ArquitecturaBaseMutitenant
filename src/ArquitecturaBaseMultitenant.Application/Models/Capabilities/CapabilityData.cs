@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Models.Home;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 
@@ -9,6 +11,9 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 /// </summary>
 public abstract record CapabilityData
 {
+    /// <summary>Respuesta de las herramientas cuando el pedido requiere elegir una empresa.</summary>
+    public const string CompanyRequired = "Capability.CompanyRequired";
+
     /// <summary>Una proyección acotada para el modelo. El MCP serializa el resultado previsto para su credencial.</summary>
     [JsonIgnore]
     public CapabilityAssistantProjection? AssistantProjection { get; init; }
@@ -38,6 +43,13 @@ public sealed record CapabilityAssistantProjection
     }
 
     public object Data { get; init; }
+
+    /// <summary>Opciones que el canal puede presentar para concretar la consulta. Nunca prueban permiso al seleccionarlas.</summary>
+    public IReadOnlyList<CapabilityCompanyChoice> Choices { get; init; } = [];
+
+    /// <summary>Solo para revalidar las filas entregadas durante el turno. Sin textos ni datos de presentación.</summary>
+    [JsonIgnore]
+    internal IReadOnlyList<PendingItem> PendingItems { get; init; } = [];
 
     public IReadOnlyList<Guid> SubjectUserIds { get; init; }
 

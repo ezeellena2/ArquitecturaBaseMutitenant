@@ -910,6 +910,8 @@
   <data name="Assistant.AppOnlyFormLink" xml:space="preserve"><value>El formulario «{0}» ya existe y se completa desde la app:&#10;{1}</value></data>
   <data name="Authoring.ExistingFormLink" xml:space="preserve"><value>Ese formulario ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
   <data name="Authoring.ExistingCatalogLink" xml:space="preserve"><value>Ese catálogo ya existe. Podés abrirlo en la web.&#10;{0}</value></data>
+  <data name="Document.NoForm" xml:space="preserve"><value>No pude asociar este archivo a un formulario. Elegí una opción para seguir.</value></data>
+  <data name="Document.NoOptions" xml:space="preserve"><value>No pude asociar este archivo a un formulario. Podés pedir hablar con una persona.</value></data>
   <data name="Document.ChooseRecognition" xml:space="preserve"><value>¿Qué es este documento?</value></data>
   <data name="Document.ChooseUnknown" xml:space="preserve"><value>No reconocí este documento. ¿Qué querés cargar con él?</value></data>
   <data name="Document.ChooseList" xml:space="preserve"><value>Elegí un formulario</value></data>
@@ -1062,6 +1064,50 @@
   <data name="Action.assistants.create@1.Example" xml:space="preserve"><value>Creá un asistente de WhatsApp llamado Posventa</value></data>
   <data name="Action.assistants.remove@1.Example" xml:space="preserve"><value>Da de baja el asistente de WhatsApp Posventa</value></data>
   <data name="Action.whatsappteams.assistant.edit@1.Example" xml:space="preserve"><value>Asigná el asistente Posventa al equipo Soporte</value></data>
+  <data name="Report.whatsapp_chats@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Report.whatsapp_chats@1.CatalogDescription" xml:space="preserve"><value>Cuenta los chats por bandeja, equipo, responsable o si esperan respuesta.</value></data>
+  <data name="Action.assistant.agent.edit@2.Area" xml:space="preserve"><value>Asistentes</value></data>
+  <data name="Action.assistant.agent.edit@2.CatalogDescription" xml:space="preserve"><value>Cambia cómo se presenta un asistente de WhatsApp, qué sabe, sus casos y sus límites.</value></data>
+  <data name="Action.assistants.create@1.Area" xml:space="preserve"><value>Asistentes</value></data>
+  <data name="Action.assistants.create@1.CatalogDescription" xml:space="preserve"><value>Crea otro asistente de WhatsApp, que arranca igual que el principal.</value></data>
+  <data name="Action.assistants.remove@1.Area" xml:space="preserve"><value>Asistentes</value></data>
+  <data name="Action.assistants.remove@1.CatalogDescription" xml:space="preserve"><value>Da de baja un asistente de WhatsApp. El principal no se puede.</value></data>
+  <data name="Action.unansweredtopics.dismiss@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Action.unansweredtopics.dismiss@1.CatalogDescription" xml:space="preserve"><value>Descarta un tema de «Preguntas sin respuesta».</value></data>
+  <data name="Action.whatsappattention.edit@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Action.whatsappattention.edit@1.CatalogDescription" xml:space="preserve"><value>Elige quién atiende los chats nuevos, el asistente o una persona, y cuándo vuelve el asistente.</value></data>
+  <data name="Action.whatsappteams.assistant.edit@1.Area" xml:space="preserve"><value>Asistentes</value></data>
+  <data name="Action.whatsappteams.assistant.edit@1.CatalogDescription" xml:space="preserve"><value>Elige qué asistente contesta en cada equipo.</value></data>
+  <data name="Read.org_whatsapp_assistants@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Read.org_whatsapp_assistants@1.Description" xml:space="preserve"><value>Asistentes de WhatsApp por nombre y estado. Con assistantId, version para editar y removalVersion para dar de baja.</value></data>
+  <data name="Read.org_whatsapp_assistants@1.Prompt" xml:space="preserve"><value>Asistentes de WhatsApp.</value></data>
+  <data name="Read.org_whatsapp_assistants@1.Subject" xml:space="preserve"><value>los asistentes de WhatsApp</value></data>
+  <data name="Read.org_whatsapp_assistants@1.CatalogDescription" xml:space="preserve"><value>Muestra qué asistentes están activos y cuál es el principal.</value></data>
+  <data name="Read.org_whatsapp_assistants@1.Example" xml:space="preserve"><value>¿Qué asistentes de WhatsApp están activos?</value></data>
+  <data name="Read.org_whatsapp_teams@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Read.org_whatsapp_teams@1.Description" xml:space="preserve"><value>Lista equipos de WhatsApp por nombre. Con teamId da un equipo. Incluye bandeja, cantidad de integrantes y versión.</value></data>
+  <data name="Read.org_whatsapp_teams@1.Prompt" xml:space="preserve"><value>Equipos, bandejas y cantidad de integrantes.</value></data>
+  <data name="Read.org_whatsapp_teams@1.Subject" xml:space="preserve"><value>los equipos de WhatsApp</value></data>
+  <data name="Read.org_whatsapp_teams@1.CatalogDescription" xml:space="preserve"><value>Muestra la bandeja y cuántas personas integran cada equipo.</value></data>
+  <data name="Read.org_whatsapp_teams@1.Example" xml:space="preserve"><value>¿Cuántas personas hay en cada equipo de WhatsApp?</value></data>
+  <data name="Read.org_whatsapp_attention@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Read.org_whatsapp_attention@1.Description" xml:space="preserve"><value>Atención de WhatsApp por bandeja, con id de organización y versión para MCP.</value></data>
+  <data name="Read.org_whatsapp_attention@1.Prompt" xml:space="preserve"><value>Atención por bandeja.</value></data>
+  <data name="Read.org_whatsapp_attention@1.Subject" xml:space="preserve"><value>la atención de WhatsApp</value></data>
+  <data name="Read.org_whatsapp_attention@1.CatalogDescription" xml:space="preserve"><value>Indica quién atiende cada bandeja y cuándo vuelve el asistente.</value></data>
+  <data name="Read.org_whatsapp_attention@1.Example" xml:space="preserve"><value>¿Quién atiende primero los mensajes de clientes en WhatsApp?</value></data>
+  <data name="Read.org_whatsapp_unanswered_topics@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Read.org_whatsapp_unanswered_topics@1.Description" xml:space="preserve"><value>Temas sin respuesta en WhatsApp por estado y búsqueda, con cantidades y versión.</value></data>
+  <data name="Read.org_whatsapp_unanswered_topics@1.Prompt" xml:space="preserve"><value>Temas sin responder.</value></data>
+  <data name="Read.org_whatsapp_unanswered_topics@1.Subject" xml:space="preserve"><value>los temas sin respuesta en WhatsApp</value></data>
+  <data name="Read.org_whatsapp_unanswered_topics@1.CatalogDescription" xml:space="preserve"><value>Muestra los temas que quedaron sin respuesta y cuántas preguntas hubo.</value></data>
+  <data name="Read.org_whatsapp_unanswered_topics@1.Example" xml:space="preserve"><value>¿Sobre qué temas quedaron preguntas sin respuesta en WhatsApp?</value></data>
+  <data name="Read.org_whatsapp_settings@1.Area" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Read.org_whatsapp_settings@1.Description" xml:space="preserve"><value>Días de conservación de chats de WhatsApp y horas de sesión de los flujos, con sus topes.</value></data>
+  <data name="Read.org_whatsapp_settings@1.Prompt" xml:space="preserve"><value>Retención de chats.</value></data>
+  <data name="Read.org_whatsapp_settings@1.Subject" xml:space="preserve"><value>la configuración de WhatsApp</value></data>
+  <data name="Read.org_whatsapp_settings@1.CatalogDescription" xml:space="preserve"><value>Indica cuánto se guardan los chats y cuánto dura una sesión de un flujo.</value></data>
+  <data name="Read.org_whatsapp_settings@1.Example" xml:space="preserve"><value>¿Cuántos días se guardan los chats de WhatsApp?</value></data>
   <data name="Module.whatsapp.Name" xml:space="preserve"><value>WhatsApp</value></data>
   <data name="Module.whatsapp.Description" xml:space="preserve"><value>Atendé a tus clientes y a tu equipo con chats, contactos y difusiones.</value></data>
   <data name="Module.whatsapp.WhenOff" xml:space="preserve"><value>Los chats quedan guardados. Lo que te escriban mientras tanto no entra.</value></data>

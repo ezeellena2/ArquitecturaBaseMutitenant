@@ -5,7 +5,9 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppDocumentChoiceWriter(IStructuredDocumentChoiceSink choices, WhatsAppModulePolicy modules)
+/// <summary>Valida al remitente antes de aplicar una opción de documento o de la lista del número.</summary>
+internal sealed class WhatsAppDocumentChoiceWriter(IStructuredDocumentChoiceSink choices, WhatsAppModulePolicy modules,
+    WhatsAppDocumentMenuWriter menu)
 {
     internal async Task<bool> TryApplyAsync(WhatsAppChat chat, WhatsAppInboundChannel channel, string? payload,
         bool wasAssistant, DateTime nowUtc, CancellationToken ct)
@@ -20,7 +22,8 @@ internal sealed class WhatsAppDocumentChoiceWriter(IStructuredDocumentChoiceSink
             WhatsAppInbox.Customers when chat.CustomerId is { } contactId => StructuredRecipient.Contact(contactId),
             _ => null,
         };
-        if (sender is not null) await choices.ChooseAsync(new(documentId, position, channel.Id, chat.Id, channel.CompanyId, sender), ct);
+        if (sender is not null && !await menu.TryChooseAsync(chat, channel, sender, documentId, position, nowUtc, ct))
+            await choices.ChooseAsync(new(documentId, position, channel.Id, chat.Id, channel.CompanyId, sender), ct);
         return true;
     }
 }

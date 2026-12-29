@@ -6,8 +6,7 @@
       "route": "/cuenta",
       "permissions": [],
       "helpTopics": [
-        "personal.account",
-        "identity.signin",
+        "business.account",
         "business.dataExport"
       ],
       "texts": {
@@ -30,6 +29,34 @@
       }
     },
     {
+      "key": "business.assistant.capabilities",
+      "access": "business",
+      "route": "/org/asistente/capacidades",
+      "module": "assistant",
+      "permissions": [
+        "assistant.use"
+      ],
+      "helpTopics": [
+        "assistant.business.capabilities"
+      ],
+      "texts": {
+        "es": {
+          "name": "Qu\u00E9 pod\u00E9s pedirme",
+          "asks": [
+            "\u00BFQu\u00E9 pod\u00E9s hacer?",
+            "\u00BFC\u00F3mo uso un ejemplo?"
+          ]
+        },
+        "en": {
+          "name": "What you can ask me",
+          "asks": [
+            "What can I ask you to do?",
+            "How do I use an example?"
+          ]
+        }
+      }
+    },
+    {
       "key": "business.assistant.settings",
       "access": "business",
       "route": "/org/asistente/configuracion",
@@ -38,7 +65,7 @@
         "assistant.configure"
       ],
       "helpTopics": [
-        "assistant.business"
+        "assistant.configure"
       ],
       "texts": {
         "es": {
@@ -66,7 +93,7 @@
         "assistant.configure"
       ],
       "helpTopics": [
-        "assistant.business"
+        "assistant.configure"
       ],
       "texts": {
         "es": {
@@ -156,7 +183,8 @@
         "type": "company"
       },
       "helpTopics": [
-        "business.companies"
+        "business.companies",
+        "business.members"
       ],
       "texts": {
         "es": {
@@ -247,6 +275,12 @@
       "permissions": [
         "formcatalogs.read"
       ],
+      "record": {
+        "type": "formCatalog"
+      },
+      "helpTopics": [
+        "forms.catalogs"
+      ],
       "texts": {
         "es": {
           "name": "Cat\u00E1logo",
@@ -271,6 +305,9 @@
       "module": "forms",
       "permissions": [
         "formcatalogs.manage"
+      ],
+      "helpTopics": [
+        "forms.catalogs.new"
       ],
       "texts": {
         "es": {
@@ -300,6 +337,9 @@
       "record": {
         "type": "form"
       },
+      "helpTopics": [
+        "forms.dashboard"
+      ],
       "texts": {
         "es": {
           "name": "Tablero de respuestas",
@@ -328,6 +368,9 @@
       "record": {
         "type": "form"
       },
+      "helpTopics": [
+        "forms.detail"
+      ],
       "texts": {
         "es": {
           "name": "Formulario",
@@ -471,6 +514,9 @@
       "permissions": [
         "formrecords.create"
       ],
+      "helpTopics": [
+        "forms.entry"
+      ],
       "texts": {
         "es": {
           "name": "Cargar respuesta",
@@ -591,6 +637,9 @@
       "permissions": [
         "forms.manage"
       ],
+      "helpTopics": [
+        "forms.missing"
+      ],
       "texts": {
         "es": {
           "name": "Formularios que faltan",
@@ -615,6 +664,9 @@
       "module": "forms",
       "permissions": [
         "forms.manage"
+      ],
+      "helpTopics": [
+        "forms.new"
       ],
       "texts": {
         "es": {
@@ -641,6 +693,9 @@
       "permissions": [
         "formrules.manage"
       ],
+      "helpTopics": [
+        "forms.pdf"
+      ],
       "texts": {
         "es": {
           "name": "Dise\u00F1o de PDF",
@@ -665,6 +720,9 @@
       "module": "forms",
       "permissions": [
         "formpersondata.manage"
+      ],
+      "helpTopics": [
+        "forms.people"
       ],
       "texts": {
         "es": {
@@ -697,6 +755,9 @@
       "record": {
         "type": "form"
       },
+      "helpTopics": [
+        "forms.records"
+      ],
       "texts": {
         "es": {
           "name": "Respuestas del formulario",
@@ -729,6 +790,9 @@
       "record": {
         "type": "formRecord"
       },
+      "helpTopics": [
+        "forms.response"
+      ],
       "texts": {
         "es": {
           "name": "Respuesta completa",
@@ -753,6 +817,9 @@
       "module": "forms",
       "permissions": [
         "formrules.manage"
+      ],
+      "helpTopics": [
+        "forms.rules"
       ],
       "texts": {
         "es": {
@@ -779,6 +846,9 @@
       "permissions": [
         "forms.read"
       ],
+      "helpTopics": [
+        "forms.settings"
+      ],
       "texts": {
         "es": {
           "name": "Configuraci\u00F3n de Formularios",
@@ -803,6 +873,9 @@
       "module": "forms",
       "permissions": [
         "formsuggestions.manage"
+      ],
+      "helpTopics": [
+        "forms.suggestions"
       ],
       "texts": {
         "es": {
@@ -829,6 +902,9 @@
       "permissions": [
         "integrations.manage"
       ],
+      "helpTopics": [
+        "integrations.list"
+      ],
       "texts": {
         "es": {
           "name": "Integraciones",
@@ -847,12 +923,43 @@
       }
     },
     {
+      "key": "business.integrations.connect",
+      "access": "business",
+      "route": "/org/configuracion/integraciones/conectar",
+      "module": "integrations",
+      "permissions": [
+        "integrations.manage"
+      ],
+      "helpTopics": [
+        "integrations.connect"
+      ],
+      "texts": {
+        "es": {
+          "name": "Conectar por MCP",
+          "asks": [
+            "\u00BFC\u00F3mo compruebo la conexi\u00F3n?",
+            "\u00BFCu\u00E1ndo conviene separar las credenciales?"
+          ]
+        },
+        "en": {
+          "name": "Connect via MCP",
+          "asks": [
+            "How can I check the connection?",
+            "When should I use separate credentials?"
+          ]
+        }
+      }
+    },
+    {
       "key": "business.integrations.detail",
       "access": "business",
       "route": "/org/configuracion/integraciones/{id}",
       "module": "integrations",
       "permissions": [
         "integrations.manage"
+      ],
+      "helpTopics": [
+        "integrations.detail"
       ],
       "texts": {
         "es": {
@@ -878,6 +985,9 @@
       "module": "integrations",
       "permissions": [
         "integrations.manage"
+      ],
+      "helpTopics": [
+        "integrations.new"
       ],
       "texts": {
         "es": {
@@ -930,6 +1040,9 @@
       "access": "business",
       "route": "/mas",
       "permissions": [],
+      "helpTopics": [
+        "identity.more"
+      ],
       "texts": {
         "es": {
           "name": "M\u00E1s",
@@ -952,6 +1065,9 @@
       "access": "business",
       "route": "/avisos",
       "permissions": [],
+      "helpTopics": [
+        "identity.notices"
+      ],
       "texts": {
         "es": {
           "name": "Avisos",
@@ -1094,7 +1210,8 @@
         "integrations.manage"
       ],
       "helpTopics": [
-        "business.settings"
+        "business.settings",
+        "business.connections"
       ],
       "texts": {
         "es": {
@@ -1496,7 +1613,7 @@
         "users.invite"
       ],
       "helpTopics": [
-        "whatsapp.contacts"
+        "whatsapp.phones"
       ],
       "texts": {
         "es": {
@@ -1550,7 +1667,7 @@
         "settings.manage"
       ],
       "helpTopics": [
-        "whatsapp.admin"
+        "whatsapp.settings"
       ],
       "texts": {
         "es": {
@@ -1678,10 +1795,39 @@
       }
     },
     {
+      "key": "personal.assistant.capabilities",
+      "access": "consumer",
+      "route": "/asistente/capacidades",
+      "module": "assistant",
+      "permissions": [],
+      "helpTopics": [
+        "assistant.personal.capabilities"
+      ],
+      "texts": {
+        "es": {
+          "name": "Qu\u00E9 pod\u00E9s pedirme",
+          "asks": [
+            "\u00BFQu\u00E9 pod\u00E9s hacer?",
+            "\u00BFC\u00F3mo uso un ejemplo?"
+          ]
+        },
+        "en": {
+          "name": "What you can ask me",
+          "asks": [
+            "What can I ask you to do?",
+            "How do I use an example?"
+          ]
+        }
+      }
+    },
+    {
       "key": "personal.more",
       "access": "consumer",
       "route": "/mas",
       "permissions": [],
+      "helpTopics": [
+        "identity.more"
+      ],
       "texts": {
         "es": {
           "name": "M\u00E1s",
@@ -1704,6 +1850,9 @@
       "access": "consumer",
       "route": "/avisos",
       "permissions": [],
+      "helpTopics": [
+        "identity.notices"
+      ],
       "texts": {
         "es": {
           "name": "Avisos",
@@ -1777,8 +1926,7 @@
       "route": "/cuenta",
       "permissions": [],
       "helpTopics": [
-        "personal.account",
-        "identity.signin"
+        "platform.account"
       ],
       "texts": {
         "es": {
@@ -1850,6 +1998,60 @@
           "asks": [
             "What is the current status of this account?",
             "Which security events happened on this account?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.assistant.capabilities",
+      "access": "platform",
+      "route": "/plataforma/asistente/capacidades",
+      "permissions": [
+        "platform.assistant.use"
+      ],
+      "helpTopics": [
+        "assistant.platform.capabilities"
+      ],
+      "texts": {
+        "es": {
+          "name": "Qu\u00E9 pod\u00E9s pedirme",
+          "asks": [
+            "\u00BFQu\u00E9 pod\u00E9s hacer?",
+            "\u00BFC\u00F3mo uso un ejemplo?"
+          ]
+        },
+        "en": {
+          "name": "What you can ask me",
+          "asks": [
+            "What can I ask you to do?",
+            "How do I use an example?"
+          ]
+        }
+      }
+    },
+    {
+      "key": "platform.assistant.catalog",
+      "access": "platform",
+      "route": "/plataforma/asistente/catalogo",
+      "permissions": [
+        "platform.assistant.read"
+      ],
+      "helpTopics": [
+        "assistant.platform.catalog"
+      ],
+      "texts": {
+        "es": {
+          "name": "Cat\u00E1logo del Asistente",
+          "asks": [
+            "\u00BFPor qu\u00E9 aparece una acci\u00F3n apagada?",
+            "\u00BFC\u00F3mo comparo los accesos?"
+          ]
+        },
+        "en": {
+          "name": "Assistant catalog",
+          "asks": [
+            "Why is an action disabled?",
+            "How do I compare access types?"
           ]
         }
       }
@@ -1941,6 +2143,9 @@
       "route": "/plataforma/formularios/configuracion",
       "permissions": [
         "platform.settings.manage"
+      ],
+      "helpTopics": [
+        "platform.forms"
       ],
       "texts": {
         "es": {
@@ -2316,6 +2521,9 @@
       "access": "platform",
       "route": "/plataforma/mas",
       "permissions": [],
+      "helpTopics": [
+        "identity.more"
+      ],
       "texts": {
         "es": {
           "name": "M\u00E1s",
@@ -2338,6 +2546,9 @@
       "access": "platform",
       "route": "/plataforma/avisos",
       "permissions": [],
+      "helpTopics": [
+        "identity.notices"
+      ],
       "texts": {
         "es": {
           "name": "Avisos",
@@ -2451,6 +2662,7 @@
         "platform.settings.read"
       ],
       "helpTopics": [
+        "platform.settings.view",
         "platform.settings"
       ],
       "texts": {

@@ -1,6 +1,6 @@
 # Atención
 
-**Revisado:** 2026-12-26
+**Revisado:** 2026-12-28
 
 Cubre el bot, los equipos y la atención de las bandejas, el modo de atención con asistentes y los archivos del chat. Lo común del módulo (rutas, permisos y puertos) está en el [resumen](whatsapp.md).
 
@@ -22,6 +22,10 @@ flowchart TD
 - Una conversación empieza cuando la ventana de 24 horas estaba cerrada y vuelve a pasar por el bot, sin equipo ni quien la tome; no hay botón para cerrarla. Excepción: si en las 24 horas anteriores un operador mandó una plantilla en ese chat y sigue tomado o en un equipo, la respuesta sigue ahí, sin bot; una difusión no cuenta.
 - Un teléfono verificado de un miembro activo (`IActiveMemberPhoneReader`) va directo al equipo de Internos elegido, sin menú; si dejó de ser miembro, a Clientes.
 - Los clientes reciben la bienvenida o «Fuera de horario» con el menú como lista interactiva (filas `bot.option.<id>`, hasta `WhatsAppFeature.MaxMenuOptions`). Cada opción pasa a un equipo de Clientes o contesta un texto; ahí termina el bot.
+- **Despliegue compatible de la lista para adjuntos** ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)). La primera versión recibe elecciones y puede entregar respuestas pendientes, con la emisión de listas nuevas apagada. Solo después de actualizar todas las copias que leen la cola, la entrega y las elecciones se habilita la emisión en un segundo despliegue. Para volver atrás, se restablece la versión lectora. Mantiene los controles y procesa una sola vez las elecciones pendientes. No se debe retroceder a una copia anterior a ese lector mientras haya listas vigentes.
+- En un chat ya iniciado en modo Asistente, una foto o un PDF [sin formulario de destino](formularios-documentos.md#documentos-recibidos) recibe una sola explicación y, si hay opciones para esa bandeja, **Ver opciones**. Se conserva el equipo y no se repite la bienvenida. El pedido explícito de una persona o un caso de derivación configurado prevalecen. Sin opciones, se explica cómo pedir ayuda.
+- El pie puede incluir contexto previo al pedido de una persona. Solo se reconoce una frase de solicitud independiente. Las negaciones, citas y el contenido del archivo no piden un pase. Si la opción contesta con texto, el lector comprueba la conexión y el cupo antes de marcarla. La marca y el mensaje salen de la misma transacción. Si no se pudo preparar el envío, se puede volver a elegir dentro de la ventana mientras la opción siga vigente.
+- `WhatsAppDocumentMenuWriter` usa el mensaje de origen como turno. La acción conserva en sus datos cifrados las referencias del adjunto y las opciones que se ofrecieron. La entrega vuelve a verificar remitente, número, organización, empresa, equipo, atención y ventana. Una toma humana, el vencimiento o una opción retirada impiden la salida pendiente. Al elegir, se relee la opción vigente y se admite una sola elección. Lo verifica `WhatsAppDocumentMenuTests`. Ver [Asistentes](../manual/whatsapp/asistentes.mdx).
 - «Preguntar por promociones» pregunta una sola vez por contacto (`bot.promotions.yes|no`, origen `Bot`). Una respuesta escrita antes de una baja procesada primero no la pisa (`WhatsAppCustomer.AnswerPromotions`).
 - Lo que dice el bot queda en la conversación sin autor y no cuenta como respuesta de una persona. Pasado el cupo gratis sin medio de pago, no manda nada y no da por hecha una pregunta que no salió.
 - **Bot de Plataforma:** cuenta común recibe el botón «Entrar a mi cuenta» hacia `/login`, sin enlace secreto, y su nombre solo si el número sigue siendo suyo y la cuenta está activa; un operador recibe solo la frase neutra «Para entrar, usá la web.».
@@ -76,6 +80,10 @@ flowchart TD
 - **Coexistencia:** cada eco de `smb_message_echoes` queda como saliente del chat, cifrado, sin autor, una vez por id de Meta y con `SentFromPhone` («Enviado desde el celular»). Cuenta como respuesta: frena «Chats esperando» y quita «Necesita una persona», sin disparar el bot, abrir la ventana ni cambiar quién lo tiene. Un mensaje del cliente anterior a un eco que llegó primero no deja el chat esperando ni hace saludar al bot.
 
 ## Modo de atención y asistentes
+
+**Consultas de organización desde la aplicación y MCP.** Con WhatsApp habilitado, `whatsapp.manage` permite consultar equipos y `settings.read` permite revisar los plazos de conservación y de los flujos. Para consultar asistentes, atención por bandeja o temas sin respuesta se requieren `whatsapp.manage` y los dos módulos, WhatsApp y Asistente. Listar asistentes no crea el principal. El modelo recibe cantidades de integrantes y datos de configuración sin mensajes ni instrucciones privadas de los asistentes.
+
+El [cliente MCP](mcp.md#org_whatsapp_assistants_v1) puede leer los identificadores y las versiones antes de solicitar un cambio con los permisos de la integración. La ficha distingue la versión de edición, que considera el conocimiento compartido, de la versión para dar de baja.
 
 **Referencia visual aprobada el 17/12/2026.** [V4C](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/f65db7a9b1bdab752dec1bfaa4ec012a49741143/docs/design/estudio/V4C-Carga/README.md) cubre toma manual, turno pendiente, sugerencias y audio en C13–C15. C16–C21 reúnen la configuración y el ensayo. En C20 las sugerencias acompañan la atención manual. C22–C24 distinguen autoría, selección de asistente y archivo autorizado. La aprobación visual conserva los permisos y la regla de retorno. La carga conversacional de [317](../plans/traspasos/22/spec.md) sigue planificada.
 
