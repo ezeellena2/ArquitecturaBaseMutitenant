@@ -16,7 +16,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 |---|---|---|
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
-| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b, espacio para las herramientas y dibujo aprobado |
+| [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b integrada. Espacio para herramientas y dibujo del menú aprobado |
 | E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | Motor y KAN-876/877 integrados |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección de Motor. Su parte de WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
@@ -62,11 +62,11 @@ Cada prueba enlaza el detalle técnico de su entrega, con los archivos y las dep
 
 ### Motor
 
-**Pendiente · decisión del 28/12/2026, 16:22.** Responder con fuentes permitidas, reconocer lo desconocido y ofrecer opciones. Pase solo a pedido o por configuración explícita. [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas) arrancan en WhatsApp apenas haya espacio para las herramientas y se apruebe el dibujo. Reutilizar 876/877. El dibujo, incluida la salida ante falla o tope, espera aprobación. P3 comprueba continuidad. El acceso privado por WhatsApp espera E2.
+**Decisión 340.** Responder con fuentes permitidas, reconocer lo desconocido y ofrecer opciones. Pase solo a pedido o por configuración explícita. [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas) arrancan con espacio para herramientas y el dibujo del menú aprobado. Qué mostrar ante falla y ante tope requiere dos decisiones pendientes e independientes. Aprobar el menú no las resuelve. Ninguna demora el arranque. Reutilizar 876/877. P3 comprueba continuidad. El acceso privado por WhatsApp espera E2.
 
 **Corte del 3/1/2027.** La meta del 2/1 incluye Resolver y Menú. Revisar cada parte al terminar y pasarla a PR. El 3/1 revisar en el mismo `main` el aislamiento por canal, los arreglos 876 y 877, las 101 pantallas tras corregir las 47 observadas y el acierto, tiempo y costo de las ocho preguntas. El [código de ingreso y las ocho comprobaciones](../../../traspasos/23/plan.md#alcance-y-dependencias) avanzan en paralelo. E3 y E2 requieren el visto bueno de Ezequiel en el corte y conservan sus dependencias técnicas.
 
-Revisar la derivación por `AssistantFailed` en `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Distinguir el menú de equipos de las opciones autorizadas de la bandeja.
+Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento de intentos (`AssistantFailed`) en `WhatsAppAssistantTurnService`, además de `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Verificar que ninguna de esas causas derive por sí sola. Distinguir el menú de equipos de las opciones autorizadas de la bandeja.
 
 **Medir antes de seleccionar.** IA, después de E1b. Reusar el [registro por paso de H5](spec-parte-casos.md#medición-por-paso-y-examen-h5) sin otro ejecutor. Distinguir propuesta, entrega al chat y efecto observado. Comparar herramientas necesarias y ofrecidas, bytes, pasos, tiempo, costo, acierto, denegación correcta y silencio antes y después. Separar espera de ráfaga y llamadas al modelo. Conservar aparte el contraste con los 76 casos de origen y la calificación de acciones H5 de E3.
 
@@ -264,7 +264,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Después | Menu-01 · Confirmar dibujo de Menú, falla y tope antes de implementar |  |  |  |
+| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Después | Menu-01 · Aprobar el dibujo del menú para arrancar. Validar aparte cada salida pendiente antes de implementarla |  |  |  |
 | ★ [Textos y traducciones](../../../../rules/textos-y-traducciones.md) | Sí | A2-idioma · Reutilizar recursos es y en | `ResourceParityTests.cs` | Dato faltante comprensible en ambos idiomas |  |
 | ★ [Paginado, búsqueda y filtros](../../../../rules/paginado-y-busqueda.md) | Sí | B5-pagina · Paginar lecturas y acotar opciones | `AssistantTurnRoomTests.cs` | Veinte filas, total correcto, sin cargar el universo |  |
 | ★ [Celular y accesibilidad](../../../../rules/tests.md) | Sí | Menu-05 · Revisar ícono, rótulo y foco | `spec-parte-icono.md` | Teclado, lector y textos largos a 320, 390 y 1440 |  |

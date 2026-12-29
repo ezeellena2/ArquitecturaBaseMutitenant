@@ -116,12 +116,12 @@ K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleC
 
 | Tarea | Qué hace | Prueba |
 |---|---|---|
-| B13 · R · Apagado de emergencia | `WhatsAppModulePolicy` consulta `IFeatureEmergencySwitch`, también al leer sin caché (KAN-497). Lo que entra mientras dura se guarda y espera sin gastar intentos: nadie apagó el módulo. Si la entrega 1 todavía no entró, crea ese puerto | Con `FeatureManagement:whatsapp=false`: la cola de entrada, el webhook, el aviso de espera, las difusiones y la cola de salida no hacen nada. Al sacarlo sigue todo, una vez |
+| B13 · R · Apagado de emergencia | `WhatsAppModulePolicy` consulta `IFeatureEmergencySwitch`, también al leer sin caché (KAN-497). Lo que entra mientras dura se guarda y espera sin gastar intentos: nadie apagó el módulo. Reutiliza el puerto de la entrega 1 | Con `FeatureManagement:whatsapp=false`: la cola de entrada, el webhook, el aviso de espera, las difusiones y la cola de salida no hacen nada. Al sacarlo sigue todo, una vez |
 | B14 · R · Desde cuándo estuvo apagado | El escritor de B2 calcula el instante en que terminó el último derecho con `EndedAtUtc`, o con su fecha si venció solo, y lo manda al prender | Dos vías, un vencimiento sin nadie mirando y dos apagados seguidos |
 | B15 · R · Lo que quedó esperando | Clasifica lo aceptado antes del corte y lo deja para una persona (KAN-825), con el [contrato aprobado](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) | Ninguna respuesta automática. Un formulario válido se registra una vez. Dos operadores, una resolución |
 | F12 · Reactivar y pendientes | `T22R-Reactivar` y `T22R-Pendientes` | «Solo formularios», «Flow registrado», «Eco conciliado» y «Contacto nuevo», además de la revisión humana |
 
-B13 toca la entrada de WhatsApp, igual que K1 y el trabajo 12: va después de K1 y avisa antes de empezar.
+K1 ya está integrado. B13 requiere el sí del 3/1 y turno para la entrada de WhatsApp, compartida con el trabajo 12.
 
 ## Entrega 4 · Mercado Pago en Prueba
 

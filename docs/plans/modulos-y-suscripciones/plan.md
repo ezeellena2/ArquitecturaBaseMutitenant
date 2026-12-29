@@ -6,7 +6,7 @@ _Fecha de origen · 2026-12-16_
 
 **Estado:** en curso · entrega 1 integrada · entrega 2 pendiente · 28/12/2026.
 
-**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Para cada entrega pendiente esperar el sí de Ezequiel en el corte del 3/1 y el turno que avise el coordinador.
 
 **Spec:** [Módulos y suscripciones](spec.md) · [Detalle de tareas](spec-parte-tareas.md) · [Casos](spec-parte-casos.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md) · [Cómo se cierra](spec-parte-cierre.md).
 
@@ -17,12 +17,12 @@ _Fecha de origen · 2026-12-16_
 | Entrega | Qué puede hacer la gente al terminar | Arranca con |
 |---|---|---|
 | **1 · Ver y pedir** | La organización ve sus módulos y pide uno. Plataforma decide | Integrada en #262 y front #105 |
-| **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | Entrega 1 integrada. Espera turno de base y coordinación de catálogo |
-| **3 · WhatsApp apagado y de vuelta** | Cortar WhatsApp de verdad en una emergencia, y revisar lo que quedó esperando al reactivarlo | B13, ya y suelta. Lo demás, con la 1 |
+| **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | Tras el sí del 3/1 y el historial de avisos. Coordinar base y catálogo |
+| **3 · WhatsApp apagado y de vuelta** | Cortar WhatsApp de verdad en una emergencia, y revisar lo que quedó esperando al reactivarlo | B13 puede hacerse sin la 2. Esperar autorización y turno tras el corte |
 | **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta y darse de baja, sin plata real | Entrega 2 en `main`. K2, con la cuenta de prueba |
 | **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado | La decisión de KAN-573 |
 
-Cada una es un PR del back, con su migración, y otro del front. Entran seguidos: el front lee del back los permisos y las rutas. La 2 y la 3 pueden ir a la par: solo comparten la migración, que se rehace encima de la que entró primero.
+Cada una es un PR del back, con su migración, y otro del front. Entran seguidos: el front lee del back los permisos y las rutas. Si se habilitan ambas, la 2 y la 3 pueden avanzar a la par. Rehacer la segunda migración sobre la primera integrada.
 
 ## Forma de trabajo
 
@@ -111,6 +111,8 @@ Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un pla
 Toca `PlatformSettings`: un solo dueño de esa tabla por vez, con el panel de trabajos, Marca y Soporte.
 
 ### Cómo arrancar cada parte
+
+Con la entrega 2 habilitada tras el corte, seguir este orden.
 
 **Back.** Confirmar B9–B12 con el contrato vigente y reservar el turno de base. Reusar `TenantFeatureWriter` y las políticas de oferta. Probar con dos réplicas, cambio de permiso entre consulta y escritura, otra organización y reentrega.
 

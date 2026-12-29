@@ -53,8 +53,8 @@ La organización consulta, pide y cancela. Plataforma ofrece y decide. El [detal
 
 | Entrega | Qué suma | Cuándo puede arrancar | Tickets |
 |---|---|---|---|
-| **2 · Prueba, precios y topes** | Probar gratis una vez, precio publicado, topes incluidos y excepciones por organización, con sus dos plazos en Configuración. Avisar antes de que un módulo se termine, y decirle a Plataforma a quién se le termina | La 1 en `main` | KAN-786, 787, 788 |
-| **3 · WhatsApp apagado y de vuelta** | El apagado de emergencia frena también los trabajos sin sesión. Al reactivar, una persona revisa lo que quedó esperando | El apagado, ya: K1 está en `main`. La reactivación, con la 1 en `main` | KAN-497, 825 |
+| **2 · Prueba, precios y topes** | Probar gratis una vez, precio publicado, topes incluidos y excepciones por organización, con sus dos plazos en Configuración. Avisar antes de que un módulo se termine, y decirle a Plataforma a quién se le termina | Entrega 1 integrada. Tras el sí del 3/1 y el historial de avisos, coordinar base y catálogo | KAN-786, 787, 788 |
+| **3 · WhatsApp apagado y de vuelta** | El apagado de emergencia frena también los trabajos sin sesión. Al reactivar, una persona revisa lo que quedó esperando | K1 y entrega 1 integrados. B13 es independiente de la 2. Esperar el sí del 3/1 y el turno de la entrega | KAN-497, 825 |
 | **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta, darse de baja y conciliar | La 2 en `main`. El proveedor simulado no espera. El real necesita la cuenta de prueba | KAN-789, 790 |
 | **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado y borrarlos con aviso | Decidir cuánto se guardan | KAN-573, 791 |
 
