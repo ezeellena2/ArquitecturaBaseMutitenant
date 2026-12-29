@@ -140,6 +140,7 @@ public sealed class FormFolderActionSourceTests
 
         Assert.Null(Assert.IsType<MoveFormFolderRequest>(await PreparedAsync(world, moved)).ParentFolderId);
         var destination = Assert.Single((await ReviewedAsync(world, moved)).Values);
+        Assert.Equal("RRHH", destination.Before);
         Assert.Equal((FormsTexts.Get("Action.formfolders.TopLevel"), JsonValueKind.Null), (destination.Label!, destination.Value.ValueKind));
     }
 
@@ -227,6 +228,7 @@ public sealed class FormFolderActionSourceTests
 
         var repeated = await ResolveAsync(world, action, target, Input(field, new[] { Op("remove", id), Op("remove", id) }));
         var shown = Assert.Single((await ReviewedAsync(world, repeated)).Values);
+        Assert.False(string.IsNullOrWhiteSpace(shown.Before));
         Assert.Equal(("remove", id), (shown.Value.GetProperty("op").GetString()!, shown.Value.GetProperty("id").GetGuid()));
     }
 
@@ -305,6 +307,8 @@ public sealed class FormFolderActionSourceTests
             [nameof(IFormFolderReader.ListAllMetaAsync)] = _ => Task.FromResult(Folders),
             [nameof(IFormFolderReader.FindDetailCountsAsync)] = _ => Task.FromResult(Counts),
             [nameof(IFormFolderReader.ListFolderIdsForFormAsync)] = _ => Task.FromResult<IReadOnlyList<Guid>?>(Assigned),
+            [nameof(IFormFolderReader.ListFormBadgesAsync)] = _ => Task.FromResult<IReadOnlyDictionary<Guid, FormFolderBadgesRow>>(
+                Forms.Keys.ToDictionary(id => id, _ => new FormFolderBadgesRow([], 0))),
             [nameof(IFormFolderReader.ListFolderIdsForCatalogAsync)] = _ => Task.FromResult<IReadOnlyList<Guid>?>(Assigned),
         });
 

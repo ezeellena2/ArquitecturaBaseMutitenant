@@ -29,7 +29,10 @@ public sealed class AssistantActionInputsTests
         Assert.Null(exact.Value.Doubt);
         Assert.Null(AssistantActionInputs.Match(roles, role => [role], "Venta", requireExact: true));
         Assert.Null(AssistantActionInputs.Match(["Ventas", "Ventas"], (string role) => [role], "Ventas", requireExact: true));
-        Assert.Equal(AssistantActionDoubts.Similar, AssistantActionInputs.Match(roles, role => [role], "Ventas")?.Doubt);
+        Assert.Equal(("Ventas", (string?)null), AssistantActionInputs.Match(roles, role => [role], "Ventas"));
+        Assert.Equal(("Ventas Mayoristas", (string?)null), AssistantActionInputs.Match(roles, role => [role], "Mayorista"));
+        Assert.Equal(AssistantActionDoubts.Similar, AssistantActionInputs.Match(roles, role => [role], "Venta")?.Doubt);
+        Assert.Equal(AssistantActionDoubts.Similar, AssistantActionInputs.Match(["Ventas", "Ventas"], (string role) => [role], "Ventas")?.Doubt);
     }
 
     [Fact]

@@ -19,6 +19,9 @@ public sealed record AssistantActionDraft(AssistantActionDefinition Action, stri
 /// <summary>Un campo resuelto: lo que escribió el modelo, el id permitido y la duda («Revisá»), nunca un nombre.</summary>
 public sealed record AssistantActionResolvedValue(string Field, JsonElement Written, JsonElement? Resolved, string? Doubt);
 
+/// <summary>Identidad y versión de una referencia que condiciona el cambio, sin nombres ni valores de la cuenta.</summary>
+public sealed record AssistantActionReference(string Kind, Guid Id, uint Version);
+
 /// <summary>Una acción resuelta: el destino y la versión que tenía al resolver (editar y eliminar) y cada campo.</summary>
 public sealed record AssistantActionResolution(
     AssistantActionDefinition Action, Guid? TargetId, uint? BaseVersion, IReadOnlyList<AssistantActionResolvedValue> Values)
@@ -31,6 +34,8 @@ public sealed record AssistantActionResolution(
 
     public IReadOnlyList<Guid> SubjectUserIds { get; init; } = [];
     public IReadOnlyList<AssistantActionSubjectLabel> SubjectLabels { get; init; } = [];
+    public bool NeedsScreen { get; init; }
+    public IReadOnlyList<AssistantActionReference> References { get; init; } = [];
 }
 
 /// <summary>Etiqueta visible de una persona incluida al resolver una acción (KAN-51).</summary>
@@ -47,10 +52,19 @@ public sealed record AssistantActionTargetView(Guid Id, string Label, uint Versi
 /// un elemento de un <c>Choices</c> como <c>{op, id}</c> y una fila de un <c>Items</c> como <c>{op, key, row?}</c>, cada uno
 /// con su nombre leído del servidor y su duda.
 /// </summary>
-public sealed record AssistantActionValueView(string Field, JsonElement Value, string? Label, string? Doubt);
+public sealed record AssistantActionValueView(string Field, JsonElement Value, string? Label, string? Doubt)
+{
+    public string? FieldName { get; init; }
+    public string? Before { get; init; }
+}
 
 /// <summary>Una propuesta guardada, vuelta a resolver con los permisos de ahora: el destino de ahora y lo que se muestra.</summary>
-public sealed record AssistantActionReview(AssistantActionTargetView? Target, IReadOnlyList<AssistantActionValueView> Values);
+public sealed record AssistantActionReview(AssistantActionTargetView? Target, IReadOnlyList<AssistantActionValueView> Values)
+{
+    public string? Effect { get; init; }
+    public bool NeedsScreen { get; init; }
+    public IReadOnlyList<AssistantActionReference> References { get; init; } = [];
+}
 
 /// <summary>Una página de opciones de un <c>Choice</c> o un <c>Choices</c>, con la búsqueda y el valor del campo del que depende.</summary>
 public sealed record AssistantActionChoiceRequest(

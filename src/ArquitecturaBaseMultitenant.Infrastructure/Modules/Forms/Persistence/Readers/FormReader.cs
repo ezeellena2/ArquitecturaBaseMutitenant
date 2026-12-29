@@ -310,6 +310,13 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                        && publication.State != FormPublicationState.Failed));
     }
 
+    public Task<bool> IsCatalogPublishedAsync(Guid catalogId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<FormCatalogUsageReference>().AsNoTracking().AnyAsync(reference =>
+            reference.TenantId == tenantId && reference.CatalogId == catalogId && reference.IsActiveVersion, ct);
+    }
+
     public async Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalogIds);

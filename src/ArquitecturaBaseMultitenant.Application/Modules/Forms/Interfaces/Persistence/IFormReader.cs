@@ -54,6 +54,9 @@ public interface IFormReader
     /// </summary>
     Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
 
+    /// <summary>Si el lector no distingue las publicaciones, la propuesta exige revisión en pantalla.</summary>
+    Task<bool> IsCatalogPublishedAsync(Guid catalogId, CancellationToken ct) => Task.FromResult(true);
+
     /// <summary>Los formularios que usan <paramref name="catalogId"/> en su borrador o en su versión activa, paginados (E14, §5).</summary>
     Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct);
 

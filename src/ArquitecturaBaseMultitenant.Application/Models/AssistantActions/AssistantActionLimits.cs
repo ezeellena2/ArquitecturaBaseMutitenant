@@ -8,6 +8,10 @@ namespace ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 /// </summary>
 public static class AssistantActionLimits
 {
+    /// <summary>Capacidad de la vista de confirmación. Si la supera, se revisa en la pantalla del área.</summary>
+    public const int MaxChatFields = 8;
+    public const int MaxChatRows = 5;
+
     /// <summary>Las opciones de un <c>Choice</c> o un <c>Choices</c> que trae una página de <c>read_action</c>.</summary>
     public const int ChoicesPerPage = 20;
 

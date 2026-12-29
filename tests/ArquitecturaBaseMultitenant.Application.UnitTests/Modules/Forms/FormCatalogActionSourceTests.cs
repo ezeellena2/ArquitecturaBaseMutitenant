@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -21,6 +22,32 @@ public sealed class FormCatalogActionSourceTests
     private const int Named = FormCatalogLimits.MaxDeleteItems;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("change", 5, false, false, false)]
+    [InlineData("change", 6, false, false, true)]
+    [InlineData("change", 1, true, false, true)]
+    [InlineData("change", 1, false, true, true)]
+    [InlineData("remove", 1, false, false, true)]
+    public async Task Every_review_checks_publication_removal_and_option_count(string op, int count, bool published,
+        bool disable, bool screen)
+    {
+        var reader = new CatalogReader(Enumerable.Range(1, count)
+            .Select(i => new FormCatalogItemCandidateRow(string.Empty, Guid.NewGuid(), $"C{i}", $"Color {i}")).ToArray());
+        var source = Source(reader, () => published);
+        var options = reader.Items.Select(item => op == "remove" ? (object)new { op, key = item.Code }
+            : disable ? new { op, key = item.Code, row = new { active = false } }
+            : new { op, key = item.Code, row = new { text = $"Nuevo {item.Code}" } });
+        var draft = new AssistantActionDraft(FormCatalogActionSource.Actions[0], Catalog,
+            [new(FormCatalogActionSource.OptionsField, JsonSerializer.SerializeToElement(options))]);
+        var resolution = (await source.ResolveAsync(draft, Ct)).Value;
+        var review = (await source.ReviewAsync(resolution, Ct)).Value;
+        Assert.Equal(screen, resolution.NeedsScreen);
+        Assert.Equal(screen, review.NeedsScreen);
+        if (!disable && op == "change") Assert.Equal("Color 1", review.Values[0].Before);
+        published = true;
+        Assert.True((await source.ReviewAsync(resolution, Ct)).Value.NeedsScreen);
+    }
 
     [Fact]
     public async Task Naming_the_most_options_reads_their_candidates_once()
@@ -273,7 +300,11 @@ public sealed class FormCatalogActionSourceTests
         new(Guid.NewGuid(), "active", "Activo", FormCatalogFieldType.YesNo, null, false, false, null, null, null, 8, true),
     ];
 
-    private static FormCatalogActionSource Source(CatalogReader reader) => new(reader, [], new FormCatalogFieldOptionPolicy(reader));
+    private static FormCatalogActionSource Source(CatalogReader reader, Func<bool>? published = null) =>
+        new(reader, [], new FormCatalogFieldOptionPolicy(reader), InterfaceStub.Of<IFormReader>(new()
+        {
+            [nameof(IFormReader.IsCatalogPublishedAsync)] = _ => Task.FromResult(published?.Invoke() ?? false),
+        }));
 
     private sealed class CatalogReader(IReadOnlyList<FormCatalogItemCandidateRow> items, IReadOnlyList<FormCatalogField>? fields = null,
         int? totalItems = null, IReadOnlyDictionary<Guid, string>? storedFields = null)

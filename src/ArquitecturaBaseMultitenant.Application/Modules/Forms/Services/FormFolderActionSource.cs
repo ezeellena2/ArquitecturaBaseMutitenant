@@ -235,7 +235,7 @@ internal sealed class FormFolderActionSource(
         RequireField(NameField, values, errors);
         return errors.Count > 0
             ? new ValidationError(errors)
-            : new AssistantActionResolution(draft.Action, null, null, values);
+            : WithReferences(new(draft.Action, null, null, values), byId);
     }
 
     private async Task<Result<AssistantActionResolution>> ResolveFolderTargetAsync(AssistantActionDraft draft, CancellationToken ct)
@@ -265,7 +265,7 @@ internal sealed class FormFolderActionSource(
         if (draft.Action.Id == FolderFormsId) RequireField(FormsField, values, errors);
         return errors.Count > 0
             ? new ValidationError(errors)
-            : new AssistantActionResolution(draft.Action, folder.Id, folder.Version, values);
+            : WithReferences(new(draft.Action, folder.Id, folder.Version, values), byId);
     }
 
     private async Task<Result<AssistantActionResolution>> ResolveFormFoldersAsync(AssistantActionDraft draft, CancellationToken ct)
@@ -274,10 +274,11 @@ internal sealed class FormFolderActionSource(
         if (form.IsFailure) return OnTarget(draft, form.Error);
 
         var currentIds = await folders.ListFolderIdsForFormAsync(form.Value.Id, ct) ?? [];
-        var (values, errors) = ResolveFoldersOps(draft, await ListFoldersAsync(ct));
+        var byId = await ListFoldersAsync(ct);
+        var (values, errors) = ResolveFoldersOps(draft, byId);
         return errors.Count > 0
             ? new ValidationError(errors)
-            : new AssistantActionResolution(draft.Action, form.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values);
+            : WithReferences(new(draft.Action, form.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values), byId);
     }
 
     private async Task<Result<AssistantActionResolution>> ResolveCatalogFoldersAsync(AssistantActionDraft draft, CancellationToken ct)
@@ -286,10 +287,11 @@ internal sealed class FormFolderActionSource(
         if (catalog.IsFailure) return OnTarget(draft, catalog.Error);
 
         var currentIds = await folders.ListFolderIdsForCatalogAsync(catalog.Value.Id, ct) ?? [];
-        var (values, errors) = ResolveFoldersOps(draft, await ListFoldersAsync(ct));
+        var byId = await ListFoldersAsync(ct);
+        var (values, errors) = ResolveFoldersOps(draft, byId);
         return errors.Count > 0
             ? new ValidationError(errors)
-            : new AssistantActionResolution(draft.Action, catalog.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values);
+            : WithReferences(new(draft.Action, catalog.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values), byId);
     }
 
     private async Task<Dictionary<Guid, FormFolderMetaRow>> ListFoldersAsync(CancellationToken ct) =>
@@ -432,11 +434,24 @@ internal sealed class FormFolderActionSource(
         new(input.Field, input.Value, JsonSerializer.SerializeToElement(ops, AssistantActionInputs.Json),
             ops.Any(item => item.Doubt is not null) ? AssistantActionDoubts.Similar : null);
 
+    private static AssistantActionResolution WithReferences(AssistantActionResolution resolution, Dictionary<Guid, FormFolderMetaRow> byId)
+    {
+        var ids = new HashSet<Guid>();
+        if (AssistantActionInputs.IdOf(AssistantActionInputs.ResolvedOf(resolution, ParentFolderField)) is { } parent) ids.Add(parent);
+        if (resolution.Action.Id is FormFoldersId or CatalogFoldersId)
+            foreach (var op in AssistantActionInputs.OpsOf<Guid>(resolution, FoldersField)) ids.Add(op.Id);
+        return resolution with
+        {
+            References = [.. ids.Where(byId.ContainsKey).Select(id => new AssistantActionReference("folder", id, byId[id].Version))],
+        };
+    }
+
     private async Task<Result<AssistantActionReview>> ReviewCreateAsync(AssistantActionResolution resolution, CancellationToken ct)
     {
-        var views = BuildFolderViews(resolution, await ListFoldersAsync(ct));
+        var byId = await ListFoldersAsync(ct);
+        var views = BuildFolderViews(resolution, byId);
         if (views.IsFailure) return views.Error;
-        return new AssistantActionReview(null, views.Value);
+        return new AssistantActionReview(null, views.Value) { References = WithReferences(resolution, byId).References };
     }
 
     private async Task<Result<AssistantActionReview>> ReviewFolderTargetAsync(AssistantActionResolution resolution, CancellationToken ct)
@@ -455,7 +470,17 @@ internal sealed class FormFolderActionSource(
             ? await BuildFormViewsAsync(resolution, ct)
             : BuildFolderViews(resolution, byId);
         if (views.IsFailure) return views.Error;
-        return new AssistantActionReview(target, views.Value);
+        var previous = folder.ParentFolderId is { } parent ? byId.GetValueOrDefault(parent)?.Name : FormsTexts.Get(TopLevelText);
+        return new AssistantActionReview(target, [.. views.Value.Select(view => view with
+        {
+            Before = view.Field switch
+            {
+                NameField => folder.Name,
+                IconField => folder.Icon,
+                ParentFolderField => previous,
+                _ => view.Before,
+            },
+        })]) { References = WithReferences(resolution, byId).References };
     }
 
     private async Task<Result<IReadOnlyList<AssistantActionValueView>>> BuildFormViewsAsync(AssistantActionResolution resolution, CancellationToken ct)
@@ -463,7 +488,14 @@ internal sealed class FormFolderActionSource(
         var ops = AssistantActionInputs.OpsOf<Guid>(resolution, FormsField);
         var names = await forms.ListNamesAsync([.. ops.Select(op => op.Id)], ct);
         if (ops.Any(op => !names.ContainsKey(op.Id))) return FormDefinitionErrors.NotFound;
-        return ops.Select(op => OpView(FormsField, op, names[op.Id])).ToArray();
+        if (ops.Length > AssistantActionLimits.MaxChatRows)
+            return ops.Select(op => OpView(FormsField, op, names[op.Id])).ToArray();
+        var badges = await folders.ListFormBadgesAsync([.. names.Keys], FormFolderLimits.MaxFoldersPerOrganization, ct);
+        return ops.Select(op => OpView(FormsField, op, names[op.Id]) with
+        {
+            Before = badges.TryGetValue(op.Id, out var row) && row.TotalCount == row.Badges.Count
+                ? Assignment(row.Badges.Any(item => item.Id == resolution.TargetId)) : null,
+        }).ToArray();
     }
 
     // Lo que se va con la carpeta y lo que queda, con los recuentos del momento: es lo que la persona lee antes de confirmar.
@@ -483,7 +515,7 @@ internal sealed class FormFolderActionSource(
         var form = await forms.FindAsync(targetId, ct);
         if (form is null) return FormDefinitionErrors.NotFound;
         var currentIds = await folders.ListFolderIdsForFormAsync(form.Id, ct) ?? [];
-        return await BuildElementFoldersReviewAsync(form.Id, form.Name, FormFolderMembershipRevision.ToVersion(currentIds), resolution, ct);
+        return await BuildElementFoldersReviewAsync(form.Id, form.Name, currentIds, resolution, ct);
     }
 
     private async Task<Result<AssistantActionReview>> ReviewCatalogFoldersAsync(AssistantActionResolution resolution, CancellationToken ct)
@@ -492,11 +524,11 @@ internal sealed class FormFolderActionSource(
         var catalog = await catalogs.FindAsync(targetId, ct);
         if (catalog is null) return FormCatalogErrors.NotFound;
         var currentIds = await folders.ListFolderIdsForCatalogAsync(catalog.Id, ct) ?? [];
-        return await BuildElementFoldersReviewAsync(catalog.Id, catalog.Name, FormFolderMembershipRevision.ToVersion(currentIds), resolution, ct);
+        return await BuildElementFoldersReviewAsync(catalog.Id, catalog.Name, currentIds, resolution, ct);
     }
 
     private async Task<Result<AssistantActionReview>> BuildElementFoldersReviewAsync(
-        Guid targetId, string targetName, uint targetVersion, AssistantActionResolution resolution, CancellationToken ct)
+        Guid targetId, string targetName, IReadOnlyList<Guid> currentIds, AssistantActionResolution resolution, CancellationToken ct)
     {
         var byId = await ListFoldersAsync(ct);
         var ops = AssistantActionInputs.OpsOf<Guid>(resolution, FoldersField);
@@ -504,11 +536,14 @@ internal sealed class FormFolderActionSource(
         foreach (var op in ops)
         {
             if (!byId.TryGetValue(op.Id, out var folder)) return FormFolderErrors.NotFound;
-            views.Add(OpView(FoldersField, op, FolderLabel(folder, byId)));
+            views.Add(OpView(FoldersField, op, FolderLabel(folder, byId)) with { Before = Assignment(currentIds.Contains(op.Id)) });
         }
 
-        return new AssistantActionReview(new(targetId, targetName, targetVersion), views);
+        return new AssistantActionReview(new(targetId, targetName, FormFolderMembershipRevision.ToVersion(currentIds)), views)
+        { References = WithReferences(resolution, byId).References };
     }
+
+    private static string Assignment(bool assigned) => FormsTexts.Get(assigned ? "Folder.Assigned" : "Folder.Unassigned");
 
     private static AssistantActionValueView OpView(string field, AssistantActionOp<Guid> op, string label) =>
         new(field, JsonSerializer.SerializeToElement(new { op = op.Op, id = op.Id.ToString("D") }), label, op.Doubt);
