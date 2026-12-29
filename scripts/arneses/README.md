@@ -54,6 +54,17 @@ Consultá la [guía visual de los 34 temas](../../docs/guides/reglas-del-cambio.
 
 Para anticipar el hook, ejecutá `node scripts/arneses/reglas/cambio.mjs` después de preparar el cambio. Con `--ultimo` revisa el último commit. Para obtener el informe local del índice, usá `node scripts/arneses/arnes.mjs reglas --detectar`. El análisis es textual y acotado. Los tests de arquitectura e integración siguen comprobando tipos, recorridos, aislamiento efectivo y rollback.
 
+### Entregas pendientes en la hoja de ruta
+
+Al modificar un plan, el hook y el PR contrastan sus entregas con la [hoja de ruta](../../docs/plans/plan-de-desarrollo.md) de la misma revisión. Al modificar solo la hoja, avisan de los retiros nuevos en los planes que enlazaba o enlaza. El aviso indica plan, línea y entrega. No bloquea, cambia estados ni habilita trabajo.
+
+Para revisar el conjunto usá `node scripts/arneses/arnes.mjs alinear-etapas --detectar`. Para contrastar una guía local usá el mismo comando con `--guia ruta/a/guia.md`. Si existe «Terminar lo empezado», lee esa sección. El índice y el PR nunca dependen de un archivo local.
+
+- Se toma el estado «en curso» o una entrega integrada o verificada en un plan abierto como señal de inicio. Confirmá en `main` si hay dudas. Un hito verificado no cierra los que le siguen.
+- Usá la tabla de **Entrega**, **Fase** o **Ticket** con **Alcance**, o títulos como `## Entrega 2 · Logo`. Marcá lo completo en la columna **Estado**. Mantené lo parcial como pendiente.
+- Enlazá el plan y anotá la clave de cada entrega, por ejemplo `[Soporte](soporte/plan.md) · S2 y S2b`. Para números locales escribí «entrega 2» junto al enlace. Si la clave se repite, agregá el nombre de cada parte. Una fila verde no sustituye lo pendiente.
+- Si falta una referencia, contrastá el texto y la implementación. Anotá lo pendiente ese día o aclará el cierre parcial. Las descripciones libres requieren revisión manual. No se deduce que una prueba pasó por haberla nombrado.
+
 ## Programa de entregas
 
 El coordinador y el conductor consultan el mismo orden de la [hoja de ruta](../../docs/plans/plan-de-desarrollo.md). El operador necesita distinguir una entrega verificada de un diseño aprobado y un bloqueo de etapa de una reserva de archivos.

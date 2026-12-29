@@ -12,6 +12,9 @@ import { revisarResumen } from './resumen.mjs';
 import { revisarPiezas } from './comunes.mjs';
 import { revisarPuertas } from './puertas.mjs';
 import { revisarImagen } from './imagenes.mjs';
+import { PLAN } from '../alinear-etapas/etapas.mjs';
+import { esPlan } from '../comun/planes.mjs';
+import { faltantes, planesEnHoja } from '../alinear-etapas/entregas.mjs';
 import { revisarPremisas } from './premisas.mjs';
 
 function esFuente(archivo) {
@@ -119,6 +122,22 @@ export function revisarSalida(archivo) {
   return [];
 }
 
+// Si solo se toca la hoja, informar los retiros nuevos sin repetir deudas anteriores.
+async function revisarEntregas(raiz,revision,cambios) {
+  const hoja = cambios.find(c=>c.archivo===PLAN);
+  const planes = new Map(cambios.filter(c=>esPlan(c.archivo)).map(c=>[c.archivo,c.despues]));
+  if (!hoja && !planes.size) return [];
+  const texto = hoja?.despues ?? await leerRecurso(raiz,revision,PLAN);
+  const avisos = [...planes].flatMap(([archivo,plan])=>faltantes(archivo,plan,texto));
+  if (hoja?.antes) for (const archivo of new Set(planesEnHoja(hoja.antes+'\n'+texto))) {
+    if (planes.has(archivo)) continue;
+    const plan = await leerRecurso(raiz,revision,archivo);
+    const previos = new Set(faltantes(archivo,plan,hoja.antes).map(a=>a.real));
+    avisos.push(...faltantes(archivo,plan,texto).filter(a=>!previos.has(a.real)));
+  }
+  return avisos;
+}
+
 export async function controlar(raiz, revisiones = ['--cached']) {
   const altas = (await git(raiz,['diff','--no-renames','--name-only','-z','--diff-filter=A',...revisiones,'--'])).split('\0');
   const diff = await git(raiz, ['diff','--no-color','--no-ext-diff','--no-textconv','--find-renames',
@@ -163,7 +182,7 @@ export async function controlar(raiz, revisiones = ['--cached']) {
     }
   }
   return salida.concat(await revisarRecursos(raiz,recursos,destino),await revisarDestinos(raiz,destino,documentos),
-    await revisarPremisas(raiz,destino,cambios));
+    await revisarPremisas(raiz,destino,cambios),await revisarEntregas(raiz,destino,cambios));
 }
 
 export function describir(h) {
