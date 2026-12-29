@@ -22,11 +22,12 @@ public sealed partial class WhatsAppBrowserControl
     }
 
     private Task<int> OrganizationInboundMediaAsync(OrganizationNumber number, ScenarioCursor scenario,
-        string kind, HttpClient client, DateTime nowUtc, CancellationToken ct)
+        WhatsAppBrowserRequest request, HttpClient client, DateTime nowUtc, CancellationToken ct)
     {
-        var (type, fixture) = kind switch
+        var (type, fixture) = request.Kind switch
         {
             "orgInboundAudio" => ("audio", "audio"),
+            "orgInboundPhoto" when request.Scenario == "foto-ftr-7341" => ("image", "ftrReceipt"),
             "orgInboundPhoto" => ("image", "photo"),
             "orgInboundReceipt" => ("document", "e25Receipt"),
             "orgInboundUnknownDocument" => ("document", "e25Unknown"),

@@ -150,8 +150,10 @@ public sealed class WhatsAppBrowserControlTests(ApiFactory factory) : IAsyncLife
         Assert.False((request with { Kind = "orgProcess", Text = "Hola" }).IsValid());
     }
 
-    [Fact]
-    public async Task Walkthrough_stores_the_photo_through_the_dedicated_listener_after_draining_the_webhook()
+    [Theory]
+    [InlineData("e18-chat-image")]
+    [InlineData("foto-ftr-7341")]
+    public async Task Walkthrough_stores_the_photo_through_the_dedicated_listener_after_draining_the_webhook(string scenario)
     {
         await using var host = factory.WithWebHostBuilder(builder =>
         {
@@ -162,9 +164,10 @@ public sealed class WhatsAppBrowserControlTests(ApiFactory factory) : IAsyncLife
         using var webhook = WhatsAppAttentionJourney.Client(host);
         var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var control = new WhatsAppBrowserControl(host.Services);
-        var request = new WhatsAppBrowserRequest("begin", "e18-chat-image", "+5491134567872");
+        var request = new WhatsAppBrowserRequest("begin", scenario, "+5491134567872");
         await control.ExecuteAsync(request, webhook, Ct);
-        await control.ExecuteAsync(request with { Kind = "orgNumber", TenantId = tenantId }, webhook, Ct);
+        var number = Json(await control.ExecuteAsync(request with { Kind = "orgNumber", TenantId = tenantId }, webhook, Ct));
+        Assert.False(number.GetProperty("photosEnabled").GetBoolean());
         var accepted = Json(await control.ExecuteAsync(request with { Kind = "orgInboundPhoto" }, webhook, Ct));
         Assert.Equal(200, accepted.GetProperty("status").GetInt32());
         await control.ExecuteAsync(request with { Kind = "orgProcess" }, webhook, Ct);
@@ -193,6 +196,9 @@ public sealed class WhatsAppBrowserControlTests(ApiFactory factory) : IAsyncLife
         Assert.Equal("image/png", original.Content.Headers.ContentType?.MediaType);
         var bytes = await original.Content.ReadAsByteArrayAsync(Ct);
         Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes[..8]);
+        var isReceipt = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) ==
+            "4197547E0DD351155A9910E32EBFF0B8630E57A18EB3A45BD9254AA61E187E25";
+        Assert.Equal(scenario == "foto-ftr-7341", isReceipt);
     }
 
     private const string Turn = "\n\n";
