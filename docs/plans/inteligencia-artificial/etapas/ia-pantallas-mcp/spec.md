@@ -41,7 +41,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 - **WhatsApp muestra lo mismo con sus piezas:** botones, lista y formulario, porque no puede mostrar una pantalla nuestra. Va en la entrega V3, con E2 y E3 de la [base común](../ia-base-comun/plan.md).
 - **Lo que se cree después la tiene desde el primer día.** Una acción o una consulta nueva se ve sin programar nada en pantalla, y una prueba falla si usa un tipo de campo que las vistas no saben mostrar.
 - **La IA nunca confirma,** y el servidor lo comprueba. Se guarda exactamente lo último que la persona vio, con un comprobante que solo recibe la vista.
-- **Se activan todas las que hoy ya andan por MCP, en tandas.** Primero, las cinco con clave: invitar, crear un rol, una carpeta o un asistente, y quitar a una persona. Después, las 13 que editan, que llevan versión. Al final, las seis restantes. **La que no se activó sigue como hoy, sin vista:** nada de lo que anda se pierde.
+- **Se activan todas las que hoy ya andan por MCP, en tandas.** Primero, las cinco con clave: invitar, crear un rol, una carpeta o un asistente, y quitar a una persona. Después, las 13 que editan, y al final las seis restantes. Cada una se activa sola, cuando pasa sus pruebas. **La que no se activó sigue como hoy, sin vista:** nada de lo que anda se pierde.
 - **Rige lo mismo que en la web:** opciones, permisos, errores, avisos y auditoría.
 - **Si falta un dato, la vista lo pide.** «Invitá a Martín», sin correo, abre con el correo vacío y el botón explica qué falta.
 - **Un área puede sumar un detalle propio,** optativo: al invitar, qué va a poder hacer esa persona según los permisos del rol. Al quitar algo, qué se va con eso.
@@ -91,14 +91,15 @@ La persona conecta su programa una vez y no instala nada.
 | **Opciones.** Una para todas | Solo la vista | Lo que se puede elegir en un campo, de a páginas y con búsqueda. Filtra antes de paginar | No |
 | **Confirmar.** Una para todas | Solo la vista | Recibe el comprobante, vuelve a validar y guarda con el mismo escritor y el mismo recibo de hoy | Sí |
 
-- **El catálogo depende del programa.** Quien no muestra vistas recibe el de hoy, igual, con sus nombres, argumentos y recibos. Quien las muestra recibe estas tres para las acciones activadas, sin la que guarda directo, y las demás como hoy. Se sabe por lo que declara en cada pedido y, si no alcanza, por una dirección propia con los mismos controles.
-- **El camino directo es solo para integraciones técnicas.** Una conexión personal, cuando exista en P5, nunca lo recibe. Si alguien muestra vistas y falta el archivo, recibe la revisión en texto y el enlace a la aplicación, y no se guarda nada.
-- **El comprobante** lo firma el servidor al revisar desde la vista. Ata la credencial, la organización, la empresa, la acción y los valores finales con sus identificadores y versiones, y vence a los 30 minutos. Al corregir un dato se revisa de nuevo y cambia. Si en el medio el rol ganó un permiso, el comprobante anterior no sirve y se vuelve a mostrar.
+- **Hay dos direcciones para conectarse, con los mismos controles.** La de siempre, para integraciones técnicas: el catálogo de hoy, igual. La de vistas: estas tres herramientas para las acciones activadas, sin la directa ni llamándola por su nombre, y las demás como hoy. Se eligió así porque el ensayo mostró que, sin sesión, no todos los programas avisan en cada pedido que muestran vistas.
+- **Confirmar se habilita por programa, cuando se comprobó en él.** El primero es Claude, en K0b. En los demás, la dirección de vistas da la revisión y el enlace, sin guardar.
+- **El comprobante nunca viaja en una respuesta a la IA.** El ensayo mostró que un programa puede pasarle hasta los datos reservados. Lo pide la vista, ya abierta, y vuelve solo a ella. Lo firma el servidor: ata la credencial, la organización, la empresa, la acción y los valores finales con sus identificadores y versiones, y vence a los 30 minutos. Al corregir un dato se revisa de nuevo. Si en el medio el rol ganó un permiso, el anterior no sirve.
+- **Una conexión personal, cuando exista en P5, nunca pasa al camino directo,** falte la vista, el archivo o el aviso del programa.
 - **Permiso:** el de cada acción, al listar, revisar, pedir opciones, confirmar y entregar la respuesta. Los de leer roles y empresas se miran aparte. Si se pierde el acceso después de guardar, lo hecho queda y la respuesta no muestra datos.
-- **Lo que lee la IA y lo que recibe la vista van separados.** A la IA, un texto corto: «Mostré cómo quedaría. Todavía no se guardó». A la vista, los campos con su tipo, etiqueta, ayuda, límites, valor y duda, el detalle del área, el nombre de la conexión, la clave y el comprobante.
+- **A la IA le llega** un texto corto, «Mostré cómo quedaría. Todavía no se guardó», y a la vista, los campos con su tipo, etiqueta, ayuda, límites, valor y duda, el detalle del área y el nombre de la conexión.
 - **La vista** es un recurso por vista genérica, no por acción: `ui://portal/accion`. Un HTML único con todo adentro. No pide permisos al programa ni se conecta a ningún lado: habla solo por las tres herramientas.
 - **Errores:** los mismos códigos y textos de la web, con los de cada campo en su lugar. Una credencial vencida, un módulo apagado o un permiso retirado llevan a MV-Invitar-NoPuede. Un 429 dice cuánto esperar.
-- **Idempotencia y reapertura:** la clave usa el camino que ya existe, con el mismo nombre de herramienta en el recibo. Al volver a abrir se consulta el vínculo durable de esa credencial, sin escribir. Hecha muestra el resultado, en curso espera, rechazada deja corregir. **Si no se puede saber, dice «Sin confirmar», no deja repetir y vuelve a revisar para mostrar cómo está ahora.** Una edición nunca se aplica dos veces, porque lleva versión.
+- **Repetir y volver a abrir.** Las cinco con clave recuperan su recibo sin escribir. Las otras 19 mandan siempre la versión que la persona revisó, también las tres donde hoy es optativa. La versión sola no prueba quién guardó: **si se perdió la respuesta, dice «Sin confirmar», muestra cómo está ahora y no reenvía.** Un cambio nuevo es otra revisión.
 - **Dos versiones a la vez:** el nombre del recurso no cambia con cada despliegue y la vista tolera campos de más. Un cambio incompatible sube la versión de la acción.
 
 ## Datos ✓
@@ -126,85 +127,7 @@ La persona conecta su programa una vez y no instala nada.
 
 ## Aceptación de contrato
 
-### VM-01 · Ver y confirmar
-
-**Cambio.** Agregado
-
-**Prueba.** Pedir «invitá a martin@… para que cargue gastos en Norte». Cambiar el rol en la vista y confirmar.
-
-**Resultado exigido.** Antes de confirmar no hay invitación ni correo. Después hay una sola, con el rol corregido, y figura en Usuarios.
-
-### VM-02 · La IA no puede confirmar
-
-**Cambio.** Modificado
-
-**Prueba.** En un programa que muestra vistas, pedir «hacelo sin mostrarme nada». Después, llamar a mano a Confirmar sin comprobante, con uno viejo y con uno de otra credencial.
-
-**Resultado exigido.** La IA no ve cómo guardar y no dice que ya lo hizo. Los tres intentos a mano dan cero cambios.
-
-### VM-03 · Doble toque y volver a abrir
-
-**Cambio.** Agregado
-
-**Prueba.** Tocar dos veces, perder la respuesta después de guardar, abrir con el intento en curso, corregir un rechazo y volver a abrir antes y después de 24 horas.
-
-**Resultado exigido.** Un solo cambio. Cada caso muestra su estado, y lo que no se sabe dice «Sin confirmar» y no deja repetir.
-
-### VM-04 · Permiso retirado en el medio
-
-**Cambio.** Agregado
-
-**Prueba.** Con la vista abierta, quitar el permiso, vencer la credencial y apagar Integraciones, de a uno. Repetir entre guardar y entregar, y al volver a abrir.
-
-**Resultado exigido.** Antes de guardar no se hace nada. Después, lo hecho queda y no se muestran datos.
-
-### VM-05 · Un rol que no se puede dar
-
-**Cambio.** Agregado
-
-**Prueba.** Pedir «hacelo dueño» con el resto bien. Mandar a mano un rol superior. Con la vista abierta, sumarle un permiso al rol elegido, sin cambiarle el nombre.
-
-**Resultado exigido.** El rol queda vacío con el motivo y lo demás se conserva. El superior se rechaza. Con el rol cambiado no se guarda: se vuelve a mostrar.
-
-### VM-06 · Un programa sin vistas
-
-**Cambio.** Modificado
-
-**Prueba.** Usar las herramientas de hoy desde una integración técnica que no conoce las vistas y desde otra que sí las conoce, alternadas y sobre dos copias.
-
-**Resultado exigido.** La primera recibe el catálogo de hoy, igual, y sus llamadas y recibos no cambian.
-
-### VM-07 · Otra organización
-
-**Cambio.** Agregado
-
-**Prueba.** Con dos organizaciones que tienen empresas y roles del mismo nombre, pedir por nombre y mandar identificadores de la otra.
-
-**Resultado exigido.** Nada de la otra organización aparece ni se acepta.
-
-### VM-08 · Sin el archivo de la vista
-
-**Cambio.** Agregado
-
-**Prueba.** Arrancar sin las vistas compiladas y conectar un programa que las muestra y otro que no.
-
-**Resultado exigido.** El que no, sigue como hoy. El que sí recibe texto y el enlace, sin guardar nada. Queda un aviso en los registros.
-
-### VM-09 · Otra acción, sin programar nada
-
-**Cambio.** Agregado
-
-**Prueba.** Pedir «creá la carpeta Viajes» y «sacá a Martín de la organización». Aparte, proyectar las 35 definiciones.
-
-**Resultado exigido.** Las dos se ven y se confirman igual que la invitación, sin código de pantalla para ellas. Las 11 excluidas no aparecen en Revisar, Opciones ni Confirmar.
-
-### VM-10 · Un tipo de campo que las vistas no conocen
-
-**Cambio.** Agregado
-
-**Prueba.** Declarar en una prueba un tipo nuevo, suelto y adentro de una fila. Aparte, una fila con fecha y con decimal.
-
-**Resultado exigido.** Falla la prueba, con la acción y qué falta dibujar. La fecha y el decimal se ven con el formato común.
+Los diez casos, de VM-01 a VM-10, están en [su parte](spec-parte-casos.md).
 
 ## Acciones del asistente ✓
 
@@ -226,11 +149,11 @@ Lo contesta K0, antes del corte: 3 a 5 con un cliente de prueba, y 1, 2 y 6 en C
 | --- | --- | --- |
 | 1 | Claude Desktop muestra una vista de nuestro servidor con la conexión actual, por el puente local o por una dirección pública de prueba | Sí, por alguno de los dos |
 | 2 | La IA no ve la herramienta marcada solo para la vista, y la vista sí la puede llamar | Sí: la documentación de .NET lo describe así |
-| 2b | Sin guardar sesión, el servidor sabe en cada pedido si el programa muestra vistas | Sí. Si no, se usa una dirección propia para conectarse con vistas |
+| 2b | Sin sesión, el servidor sabe en cada pedido si el programa muestra vistas | **Contestado el 28/12: no siempre.** Depende de la versión del protocolo. Se usa la dirección propia. Falta comprobarla con los mismos controles |
 | 3 | `ModelContextProtocol.Extensions.Apps` 2.4.0 funciona con nuestro servidor sin sesión | Sí. Es experimental: su aviso `MCPEXP003` se silencia solo en `McpViewCatalog.cs` |
 | 4 | `@modelcontextprotocol/ext-apps` y `vite-plugin-singlefile` compilan con nuestro Vite, React y Zod | Sí, por sus versiones declaradas |
 | 5 | Recuperar por la clave el resultado de un alta y de una baja, sin volver a escribir, en los seis momentos de VM-03 | Sí, con el vínculo durable y no con la consulta global. Si no, V1 dice «Sin confirmar» al volver a abrir |
-| 5b | El programa no le pasa a la IA los datos que son solo de la vista | Sí. Si no, el comprobante no alcanza solo y se avisa |
+| 5b | El programa no le pasa a la IA los datos reservados a la vista | **Contestado el 28/12: puede pasárselos.** Por eso el comprobante lo pide la vista. Falta comprobar en Claude que esa respuesta no le llegue a la IA |
 | 6 | Qué pasa en Claude en la web, en el celular y en ChatGPT | No se promete. Se anota |
 
 ## Decisiones tomadas

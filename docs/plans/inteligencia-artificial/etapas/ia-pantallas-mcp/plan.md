@@ -11,7 +11,7 @@ _Fecha de origen · 2026-12-28_
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Qué resuelve y para quién](../../../../rules/documentacion.md) | Sí | K0-caso · Que una persona haga cualquier cosa del sistema desde su Claude viendo antes cómo queda. Una sola vista para todas las acciones, y la invitación como ejemplo | `AssistantActionCard.tsx` | [VM-01](spec.md#vm-01--ver-y-confirmar) y [VM-09](spec.md#vm-09--otra-acción-sin-programar-nada) |  |
+| ★ [Qué resuelve y para quién](../../../../rules/documentacion.md) | Sí | K0-caso · Que una persona haga cualquier cosa del sistema desde su Claude viendo antes cómo queda. Una sola vista para todas las acciones, y la invitación como ejemplo | `AssistantActionCard.tsx` | [VM-01](spec-parte-casos.md#vm-01--ver-y-confirmar) y [VM-09](spec-parte-casos.md#vm-09--otra-acción-sin-programar-nada) |  |
 | ★ [Qué queda afuera](../../../../rules/capas-y-flujo.md) | Sí | D1-alcance · Las vistas de consulta (V2), WhatsApp (V3), el ingreso con el usuario propio y prometer ChatGPT o celular ([detalle](spec.md#fuera-de-esta-etapa)) | `ia-p5-mcp/spec.md` | El cambio no trae rutas ni vistas de más |  |
 | ★ [Qué puede fallar](../../../../rules/result-y-errores.md) | Sí | I1-fallas · Que la IA confirme sola, un doble envío, un permiso retirado o un programa que no muestra vistas | `McpActionInvoker.cs` | VM-02 a VM-08 |  |
 
@@ -116,7 +116,7 @@ _Fecha de origen · 2026-12-28_
 | Tarea | Estado | Cuándo | Depende de |
 |---|---|---|---|
 | MV · Los seis tableros, con tres acciones cada uno | Pendiente | 29 al 31/12 | — |
-| K0a · Ensayo técnico con un cliente de prueba de MCP Apps, descartable. Puntos 2b a 5b | Pendiente | 29 al 31/12 | — |
+| K0a · Ensayo técnico con un cliente de prueba. Contestó 2b y 5b con un no, y la spec cambió por eso. Falta la dirección propia y que el comprobante vuelva solo a la vista | En curso | hasta el 31/12 | — |
 | K0b · El mismo ensayo en Claude de verdad. Puntos 1, 2 y 6 | Pendiente | 1 y 2/1 | K0a |
 | K1 · Contrato de una acción para dibujar | Pendiente | Borrador el 31/12, generador el 3/1 | K0a |
 | B1 · Proyectar cualquier acción | Pendiente | 3/1, con el corte aprobado | K1 |
@@ -127,7 +127,7 @@ _Fecha de origen · 2026-12-28_
 | F2 · La vista de una acción | Pendiente | 3 y 4/1 | F1 |
 | F3 · El puente con el programa | Pendiente | 3/1 | K1 |
 | F4 · Compilarla en un archivo | Pendiente | 4/1 | F2, F3 |
-| F5 · Activar las tandas 2 y 3, de a una | Pendiente | 4 y 5/1, y sigue después del 8/1 | B4, F4 |
+| F5 · Activar de a una las tandas 2 y 3. D1 e I1 cubren las que estén activas el 5/1 | Pendiente | 4 y 5/1, y sigue después del 8/1 | B4, F4 |
 | D1 · Documentar y publicar | Pendiente | 5/1 | F5 |
 | I1 · Recorrerla en Claude, intentando romperla | Pendiente | 5/1 | todo |
 | A1 · Que todo desarrollo nuevo la tenga: la pregunta en los diez pasos y la pieza común | Pendiente | 29/12, sin esperar el código | — |
@@ -140,16 +140,16 @@ Back y front en paralelo desde K1. **El 6/1 a la noche se corta:** si I1 no pas�
 
 | Caso | Tareas responsables |
 |---|---|
-| [VM-01](spec.md#vm-01--ver-y-confirmar) | B1, B2, B4, F2 |
-| [VM-02](spec.md#vm-02--la-ia-no-puede-confirmar) | B4 |
-| [VM-03](spec.md#vm-03--doble-toque-y-volver-a-abrir) | B2, B4, F2 |
-| [VM-04](spec.md#vm-04--permiso-retirado-en-el-medio) | B2, B3, B4, F2 |
-| [VM-05](spec.md#vm-05--un-rol-que-no-se-puede-dar) | B2, B3 |
-| [VM-06](spec.md#vm-06--un-programa-sin-vistas) | B4 |
-| [VM-07](spec.md#vm-07--otra-organización) | B2, B3 |
-| [VM-08](spec.md#vm-08--sin-el-archivo-de-la-vista) | B4, F4 |
-| [VM-09](spec.md#vm-09--otra-acción-sin-programar-nada) | F5 |
-| [VM-10](spec.md#vm-10--un-tipo-de-campo-que-las-vistas-no-conocen) | B1, F1 |
+| [VM-01](spec-parte-casos.md#vm-01--ver-y-confirmar) | B1, B2, B4, F2 |
+| [VM-02](spec-parte-casos.md#vm-02--la-ia-no-puede-confirmar) | B4 |
+| [VM-03](spec-parte-casos.md#vm-03--doble-toque-y-volver-a-abrir) | B2, B4, F2 |
+| [VM-04](spec-parte-casos.md#vm-04--permiso-retirado-en-el-medio) | B2, B3, B4, F2 |
+| [VM-05](spec-parte-casos.md#vm-05--un-rol-que-no-se-puede-dar) | B2, B3 |
+| [VM-06](spec-parte-casos.md#vm-06--un-programa-sin-vistas) | B4 |
+| [VM-07](spec-parte-casos.md#vm-07--otra-organización) | B2, B3 |
+| [VM-08](spec-parte-casos.md#vm-08--sin-el-archivo-de-la-vista) | B4, F4 |
+| [VM-09](spec-parte-casos.md#vm-09--otra-acción-sin-programar-nada) | F5 |
+| [VM-10](spec-parte-casos.md#vm-10--un-tipo-de-campo-que-las-vistas-no-conocen) | B1, F1 |
 
 ## La demostración
 
@@ -170,6 +170,7 @@ En la PC, con dos organizaciones de ejemplo y sin datos reales. Unos tres minuto
 | Riesgo | Qué se hace |
 |---|---|
 | Claude no muestra la vista con nuestra conexión | Lo dice K0 antes de gastar tiempo en código. Se prueba el puente local y una dirección pública de prueba, que pide el sí de Ezequiel |
+| Claude le pasa a la IA lo que es solo para la vista | Lo dice K0b, el 1 o el 2/1. Si pasa, no se habilita Confirmar: la vista muestra cómo queda y un enlace para guardarlo en la aplicación |
 | La librería de .NET es experimental y puede cambiar | Queda encerrada en una clase. Versión fija, la misma del resto de MCP |
 | El cupo de Claude se agota antes de la presentación. La semana se renueva el 1/1 y el 8/1, las dos veces a las 21 | K0b, I1 y los ensayos usan pocas preguntas. Se guarda un 15 % para el día 8 |
 | Coincide con E3 en los mismos archivos | Lo común con H1, H2 y F7 lo extrae una vez el que entre primero, con las pruebas de MCP intactas |
