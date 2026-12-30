@@ -22,6 +22,8 @@ Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte est
 3. Elegí el título. En **Detalle del pedido**, revisá la organización, la descripción, el estado, el origen y la visibilidad. Si necesitás ver una imagen, elegí **Ver captura 1** o el número correspondiente.
 4. Si el pedido ya llegó a Jira y tiene un enlace disponible, el botón **Abrir** con el número del pedido lo abre en otra pestaña.
 
+Para que quien hizo el pedido reciba tu respuesta en la aplicación, empezá el comentario en Jira con `#cliente`. Revisá el texto antes de publicarlo. Los comentarios internos sin esa marca quedan en Jira. La cuenta técnica de la conexión no se usa para contestar.
+
 <Frame caption="El estado del pedido y su entrega a Jira se consultan por separado.">
   <img src="/manual/plataforma/img/soporte-bandeja.jpg" alt="Bandeja de Soporte con los totales, la columna Jira y el botón Ver más al pie de los pedidos." />
 </Frame>
@@ -34,7 +36,7 @@ El resumen separa lo recibido, lo abierto y lo pendiente de pasar a Jira. Si hay
 
 ## Qué cambia
 
-Abrir el detalle deja registro de la consulta. Cada captura que abrís deja su propio registro. La lista no abre las imágenes y consultar el pedido no cambia su estado.
+Abrir el detalle deja registro de la consulta. Cada captura que abrís deja su propio registro. La lista no abre las imágenes y consultar el pedido no cambia su estado. Abrirlo desde Plataforma tampoco marca la conversación como vista para quien hizo el pedido ni confirma la solución en su nombre.
 
 ## Comportamientos no obvios
 
@@ -57,6 +59,8 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 | «No encontramos el pedido de soporte.» | Volvé a la bandeja y buscá el pedido otra vez. Si abriste un enlace anterior, comprobá si el pedido sigue disponible. |
 
 ## Para probar
+
+- En una simulación con un pedido de prueba, compará un comentario interno con una respuesta de Soporte que empiece con `#cliente`. Solo la respuesta marcada debe aparecer en la conversación. Abrir el detalle desde Plataforma debe conservar las novedades de quien hizo el pedido.
 
 - Compará la bandeja y la respuesta del Asistente con la misma organización y las mismas fechas. Consultá un pedido privado desde la ficha. Debe mostrar el estado sin exponer el título privado ni el detalle. Si se retira el permiso, no debe entregar filas ni cantidades.
 
