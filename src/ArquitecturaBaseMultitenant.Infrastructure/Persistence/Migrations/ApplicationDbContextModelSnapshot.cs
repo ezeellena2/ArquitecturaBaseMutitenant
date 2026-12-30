@@ -1267,6 +1267,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SealedJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(60)

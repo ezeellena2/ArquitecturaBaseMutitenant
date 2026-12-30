@@ -502,7 +502,7 @@ public sealed class AssistantAccessPolicyTests
         });
         var user = Stub.Of<ICurrentUser>(new() { ["get_Access"] = _ => (Access?)Access.Business, ["get_UserId"] = _ => (Guid?)UserId });
         var turns = Stub.Of<IAssistantTurnRepository>(new() { ["GetWorkAsync"] = _ => Task.FromResult<AssistantTurnWork?>(null) });
-        var writer = new AssistantProposalWriter(repo, null!, user, forms, null!, new FakeTimeProvider(now), access, turns, null!);
+        var writer = new AssistantProposalWriter(repo, user, forms, null!, new FakeTimeProvider(now), access, turns, null!);
 
         var result = await writer.SaveAuthoringAsync(turn, Guid.NewGuid(), draft, Ct);
 

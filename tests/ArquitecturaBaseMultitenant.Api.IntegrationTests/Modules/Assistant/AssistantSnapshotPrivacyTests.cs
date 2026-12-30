@@ -159,7 +159,7 @@ public sealed class AssistantSnapshotPrivacyTests
 
         // Q3: dos invitaciones vencidas.
         var martaEmail = $"marta-{Guid.NewGuid():N}@example.test";
-        var leoEmail = $"leo-{Guid.NewGuid():N}@example.test";
+        const string leoEmail = CollisionEmail;
         await InviteExpiredAsync(session.Host.Services, session.Client, tenantId, martaEmail);
         await InviteExpiredAsync(session.Host.Services, session.Client, tenantId, leoEmail);
 
@@ -197,14 +197,14 @@ public sealed class AssistantSnapshotPrivacyTests
             Assert.Contains(ana.UserId, q1.Data.SubjectUserIds);
             Assert.Contains(bruno.UserId, q1.Data.SubjectUserIds);
             Assert.Contains(carla.UserId, q1.Data.SubjectUserIds);
-            AssertNoSensitiveLeak(q1.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(q1.Json, secretPhone, secretTaxDigits, "items[].email", ana.Email, bruno.Email, carla.Email);
 
             // Q3: org_invitations (Expired) devuelve los correos vencidos y anota sus MemberId.
             var q3 = await ExecuteProjectionAsync(catalog, "org_invitations", new { status = "Expired", page = 1, pageSize = 20 });
             Assert.Contains(martaEmail, q3.Raw, StringComparison.Ordinal);
             Assert.Contains(leoEmail, q3.Raw, StringComparison.Ordinal);
             Assert.True(q3.Data.SubjectMemberIds.Count >= 2);
-            AssertNoSensitiveLeak(q3.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(q3.Json, secretPhone, secretTaxDigits, "items[].email", martaEmail, leoEmail);
 
             // Q4: org_user + org_roles devuelve roles de Bruno, empresa Delta Norte y permisos de cada rol.
             var q4User = await ExecuteProjectionAsync(catalog, "org_user", new { memberId = bruno.MemberId });
@@ -214,38 +214,38 @@ public sealed class AssistantSnapshotPrivacyTests
             Assert.Contains("Delta Norte S.A.", q4User.Raw, StringComparison.Ordinal);
             Assert.Contains("Operador Norte", q4User.Raw, StringComparison.Ordinal);
             Assert.Contains(bruno.UserId, q4User.Data.SubjectUserIds);
-            AssertNoSensitiveLeak(q4User.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(q4User.Json, secretPhone, secretTaxDigits, "email", bruno.Email);
 
             var q4Roles = await ExecuteProjectionAsync(catalog, "org_roles", new { roleId = salesRoleId, page = 1, pageSize = 10 });
             Assert.Contains(Permissions.Users.Read, q4Roles.Raw, StringComparison.Ordinal);
-            AssertNoSensitiveLeak(q4Roles.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(q4Roles.Json, secretPhone, secretTaxDigits);
 
             // Q9: org_audit con filtro category=roles muestra qué cambió, a quién afectó y anota actor y persona afectada.
             var q9 = await ExecuteProjectionAsync(catalog, "org_audit", new { category = "roles" });
             Assert.Contains("Bruno Díaz", q9.Raw, StringComparison.Ordinal);
             Assert.Contains("Solo consulta A5", q9.Raw, StringComparison.Ordinal);
             Assert.Contains(bruno.UserId, q9.Data.SubjectUserIds);
-            AssertNoSensitiveLeak(q9.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(q9.Json, secretPhone, secretTaxDigits);
 
             // Empresas y ficha de empresa: nunca exponen identificación fiscal (CUIT).
             var companies = await ExecuteProjectionAsync(catalog, "org_companies", new { page = 1, pageSize = 20 });
             Assert.Contains("Delta Norte S.A.", companies.Raw, StringComparison.Ordinal);
-            AssertNoSensitiveLeak(companies.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(companies.Json, secretPhone, secretTaxDigits);
 
             var company = await ExecuteProjectionAsync(catalog, "org_company", new { companyId });
             Assert.Equal("Delta Norte S.A.", company.Json.GetProperty("name").GetString());
-            AssertNoSensitiveLeak(company.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(company.Json, secretPhone, secretTaxDigits);
 
             var companyMembers = await ExecuteProjectionAsync(catalog, "org_company_members", new { companyId, page = 1, pageSize = 20 });
             Assert.Contains("Bruno Díaz", companyMembers.Raw, StringComparison.Ordinal);
             Assert.Contains(bruno.UserId, companyMembers.Data.SubjectUserIds);
-            AssertNoSensitiveLeak(companyMembers.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(companyMembers.Json, secretPhone, secretTaxDigits, "items[].email", bruno.Email);
 
             // Uso del Asistente de la organización.
             var month = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture);
             var orgUsage = await ExecuteProjectionAsync(catalog, "org_assistant_usage", new { month, page = 1, pageSize = 20 });
             Assert.Equal(month, orgUsage.Json.GetProperty("month").GetString());
-            AssertNoSensitiveLeak(orgUsage.Raw, secretPhone, secretTaxDigits);
+            AssertNoSensitiveLeak(orgUsage.Json, secretPhone, secretTaxDigits);
         }
     }
 
@@ -279,22 +279,22 @@ public sealed class AssistantSnapshotPrivacyTests
                 var orgs = await ExecuteProjectionAsync(catalog, "platform_organizations", new { page = 1, pageSize = 20 });
                 Assert.Contains("Gamma S.A.", orgs.Raw, StringComparison.Ordinal);
                 Assert.Contains("createdAtUtc", orgs.Raw, StringComparison.Ordinal);
-                AssertNoSensitiveLeak(orgs.Raw, secretPhone, "none");
+                AssertNoSensitiveLeak(orgs.Json, secretPhone);
 
                 var orgDetail = await ExecuteProjectionAsync(catalog, "platform_organization", new { organizationId = tenantId });
                 Assert.Equal("Gamma S.A.", orgDetail.Json.GetProperty("name").GetString());
                 Assert.Contains(owner.UserId, orgDetail.Data.SubjectUserIds);
-                AssertNoSensitiveLeak(orgDetail.Raw, secretPhone, "none");
+                AssertNoSensitiveLeak(orgDetail.Json, secretPhone, null, "owners[].email", owner.Email.Value);
 
                 var accounts = await ExecuteProjectionAsync(catalog, "platform_accounts", new { search = "Dueño Plataforma A5", page = 1, pageSize = 20 });
                 Assert.Contains("Dueño Plataforma A5", accounts.Raw, StringComparison.Ordinal);
                 Assert.Contains(owner.UserId, accounts.Data.SubjectUserIds);
-                AssertNoSensitiveLeak(accounts.Raw, secretPhone, "none");
+                AssertNoSensitiveLeak(accounts.Json, secretPhone, null, "items[].primaryEmail", owner.Email.Value);
 
                 var accountDetail = await ExecuteProjectionAsync(catalog, "platform_account", new { accountId = owner.UserId });
                 Assert.Equal("Dueño Plataforma A5", accountDetail.Json.GetProperty("displayName").GetString());
                 Assert.Contains(owner.UserId, accountDetail.Data.SubjectUserIds);
-                AssertNoSensitiveLeak(accountDetail.Raw, secretPhone, "none");
+                AssertNoSensitiveLeak(accountDetail.Json, secretPhone, null, "primaryEmail", owner.Email.Value);
             }
         }
 
@@ -315,7 +315,7 @@ public sealed class AssistantSnapshotPrivacyTests
                 var catalog = services.GetRequiredService<AssistantToolCatalog>();
 
                 var myAccount = await ExecuteProjectionAsync(catalog, "my_account", new { });
-                AssertNoSensitiveLeak(myAccount.Raw, secretPhone, "none");
+                AssertNoSensitiveLeak(myAccount.Json, secretPhone);
 
                 var myOrgs = await ExecuteProjectionAsync(catalog, "my_organizations", new { });
                 Assert.Contains("Org Personal A5", myOrgs.Raw, StringComparison.Ordinal);
@@ -344,14 +344,111 @@ public sealed class AssistantSnapshotPrivacyTests
         return (data, json, raw);
     }
 
-    private static void AssertNoSensitiveLeak(string raw, string phone, string taxDigits)
+    private const string CollisionEmail = "leo-0123456788994abc8def0123456789ab@example.test";
+
+    [Fact]
+    public void Privacy_check_accepts_collisions_only_in_the_expected_projection_fields()
     {
-        Assert.DoesNotContain(phone, raw, StringComparison.Ordinal);
-        Assert.DoesNotContain(phone[^4..], raw, StringComparison.Ordinal);
-        if (taxDigits != "none")
+        var safe = new
         {
-            Assert.DoesNotContain(taxDigits, raw, StringComparison.Ordinal);
-            Assert.DoesNotContain("71122334", raw, StringComparison.Ordinal);
+            items = new[]
+            {
+                new
+                {
+                    email = CollisionEmail,
+                    memberId = Guid.Parse("01234567-8899-4abc-8def-0123456789ab"),
+                    expiresAtUtc = "2026-12-30T13:20:00.8899Z",
+                },
+            },
+        };
+        AssertNoSensitiveLeak(JsonSerializer.SerializeToElement(safe), "+5491155558899", "30711223343", "items[].email", CollisionEmail);
+    }
+
+    [Theory]
+    [InlineData("displayName", CollisionEmail)]
+    [InlineData("note", "01234567-8899-4abc-8def-0123456789ab")]
+    [InlineData("email", CollisionEmail)]
+    [InlineData("memberId", "8899")]
+    [InlineData("expiresAtUtc", "teléfono terminado en 8899")]
+    [InlineData("detail", "+5491155558899")]
+    [InlineData("detail", "•••• 88-99")]
+    [InlineData("detail", "30-71122334-3")]
+    [InlineData("detail", "71122334")]
+    [InlineData("detail", "CUIT •••3343")]
+    [InlineData("detail", 8899)]
+    public void Privacy_check_rejects_leaks_even_beside_an_authorized_collision(string field, object value)
+    {
+        var projection = JsonSerializer.SerializeToElement(new
+        {
+            items = new[] { new { email = CollisionEmail } },
+            nested = new[] { new Dictionary<string, object> { [field] = value } },
+        });
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertNoSensitiveLeak(projection, "+5491155558899", "30711223343", "items[].email", CollisionEmail));
+    }
+
+    [Fact]
+    public void Privacy_check_rejects_an_unexpected_email_in_an_allowed_field()
+    {
+        var projection = JsonSerializer.SerializeToElement(new
+        {
+            items = new[] { new { email = CollisionEmail }, new { email = "otro-8899@example.test" } },
+        });
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertNoSensitiveLeak(projection, "+5491155558899", "30711223343", "items[].email", CollisionEmail));
+    }
+
+    private static void AssertNoSensitiveLeak(JsonElement projection, string phone, string? taxDigits = null,
+        string? emailPath = null, params string[] expectedEmails)
+    {
+        Check(projection, "");
+
+        void Check(JsonElement value, string path)
+        {
+            if (value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in value.EnumerateObject())
+                {
+                    CheckDigits(property.Name);
+                    // Una clave literal con puntos o corchetes no puede suplantar una ruta permitida.
+                    var name = property.Name.All(char.IsAsciiLetterOrDigit) && property.Name.Length > 0 ? property.Name : "?";
+                    Check(property.Value, path.Length == 0 ? name : $"{path}.{name}");
+                }
+            }
+            else if (value.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in value.EnumerateArray()) Check(item, path + "[]");
+            }
+            else if (value.ValueKind == JsonValueKind.Number)
+            {
+                CheckDigits(value.GetRawText());
+            }
+            else if (value.ValueKind == JsonValueKind.String)
+            {
+                var text = value.GetString()!;
+                if (path == emailPath && expectedEmails.Contains(text, StringComparer.Ordinal)) return;
+                if (path is "id" or "memberId" or "items[].id" or "items[].memberId" or "items[].companyId"
+                    or "roles[].id" or "roles[].companyId" or "items[].roles[].id" or "companies[].companyId"
+                    or "companies[].roles[].id" or "items[].companies[].companyId" or "items[].companies[].roles[].id"
+                    or "owners[].id" or "organizations[].tenantId" or "items[].organizationId" or "items[].personId"
+                    && value.TryGetGuid(out _)) return;
+                if (path is "createdAtUtc" or "deletedAtUtc" or "lastSignInAtUtc" or "invitationExpiresAtUtc"
+                    or "deletionScheduledForUtc" or "items[].createdAtUtc" or "items[].expiresAtUtc" or "items[].occurredAtUtc"
+                    or "items[].lastSignInAtUtc" or "items[].invitationExpiresAtUtc" or "owners[].lastSignInAtUtc"
+                    or "lastStateChange.atUtc" or "deletion.requestedAtUtc" or "deletion.scheduledForUtc"
+                    && text.EndsWith('Z') && value.TryGetDateTime(out _)) return;
+                CheckDigits(text);
+            }
+        }
+
+        void CheckDigits(string text)
+        {
+            var digits = new string(text.Where(char.IsAsciiDigit).ToArray());
+            if (digits.Contains(phone.TrimStart('+'), StringComparison.Ordinal) || digits.Contains(phone[^4..], StringComparison.Ordinal))
+                Assert.Fail("La proyección expone el teléfono o su terminación.");
+            if (taxDigits is not null && (digits.Contains(taxDigits, StringComparison.Ordinal)
+                || digits.Contains(taxDigits[2..^1], StringComparison.Ordinal) || digits.Contains(taxDigits[^4..], StringComparison.Ordinal)))
+                Assert.Fail("La proyección expone parte de la identificación fiscal.");
         }
     }
 

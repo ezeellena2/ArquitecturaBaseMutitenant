@@ -1,35 +1,20 @@
+using ArquitecturaBaseMultitenant.Api.AssistantActions;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
-using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 
+/// <summary>Adapta a MCP el resultado de Usuarios sin volver a ejecutar el guardado.</summary>
 internal sealed class OrganizationUserMcpWriter(IOrganizationUserService service) : IMcpActionWriter
 {
-    public IReadOnlyList<string> SaveRoutes { get; } =
-        ["POST api/users/invitations", "PUT api/users/{memberId}", "DELETE api/users/{memberId}"];
+    private readonly OrganizationUserActionWriter _writer = new(service);
 
-    public async Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct) => request switch
-    {
-        InviteOrganizationUserRequest invite => await InviteAsync(invite, ct),
-        UpdateOrganizationUserRequest update => McpActionWriteResult.Of(await service.UpdateAsync(update, ct)),
-        RemoveOrganizationUserRequest remove => await RemoveAsync(remove, ct),
-        _ => throw new InvalidOperationException("Unknown organization user save request."),
-    };
+    public IReadOnlyList<string> SaveRoutes => _writer.SaveRoutes;
 
-    private async Task<Result<McpActionWriteResult>> InviteAsync(InviteOrganizationUserRequest request, CancellationToken ct)
+    public async Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct)
     {
-        var result = await service.InviteAsync(request, ct);
-        return result.IsFailure ? result.Error
-            : McpActionWriteResult.FromReceipt(IntegrationWriteReceipts.InvitationIssued(result.Value.InvitationId));
-    }
-
-    private async Task<Result<McpActionWriteResult>> RemoveAsync(RemoveOrganizationUserRequest request, CancellationToken ct)
-    {
-        var result = await service.RemoveAsync(request.MemberId, request.Version, ct);
-        return result.IsFailure ? result.Error
-            : McpActionWriteResult.FromReceipt(IntegrationWriteReceipts.MemberRemoved(request.MemberId));
+        var result = await _writer.WriteAsync(request, ct);
+        return result.IsFailure ? result.Error : new McpActionWriteResult(result.Value.Value, result.Value.Reference);
     }
 }

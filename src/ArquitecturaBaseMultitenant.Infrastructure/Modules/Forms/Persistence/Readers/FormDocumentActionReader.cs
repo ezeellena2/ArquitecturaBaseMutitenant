@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
+/// <summary>Limita la búsqueda a las bandejas autorizadas y calcula el plazo según el estado al que vuelve el documento.</summary>
 internal sealed class FormDocumentActionReader(ApplicationDbContext context, ITenantContext tenant,
     IStructuredInboxAccess inboxes, IFormDocumentRetentionPolicy policy, TimeProvider clock) : IFormDocumentActionReader
 {
@@ -38,7 +39,8 @@ internal sealed class FormDocumentActionReader(ApplicationDbContext context, ITe
             .Where(document => document.TenantId == tenantId && document.RecordId == null &&
                 (internalInbox && document.Inbox == FormDocumentInbox.Internal || customerInbox && document.Inbox == FormDocumentInbox.Customers));
         if (id is { } documentId) documents = documents.Where(document => document.Id == documentId);
-        var window = new FormDocumentWindow(await policy.EffectiveDocumentLimitsAsync(ct), clock.GetUtcNow().UtcDateTime);
+        var limits = await policy.EffectiveDocumentLimitsAsync(ct);
+        var window = new FormDocumentWindow(limits, clock.GetUtcNow().UtcDateTime);
         documents = window.Retained(documents);
         documents = reopen
             ? documents.Where(document => document.State == FormDocumentState.Discarded
@@ -49,6 +51,9 @@ internal sealed class FormDocumentActionReader(ApplicationDbContext context, ITe
                join file in context.Set<StoredFile>().AsNoTracking().Where(file => file.TenantId == tenantId && file.ReleasedAtUtc == null)
                    on document.FileId equals file.Id
                orderby document.Id
-               select new FormDocumentActionTargetRow(document.Id, file.FileName, document.Version);
+               select new FormDocumentActionTargetRow(document.Id, file.FileName, document.Version,
+                   !reopen ? null : document.State == FormDocumentState.Proposed || document.DiscardReason == FormDocumentDiscardReason.Expired
+                       || document.StateBeforeDiscard == FormDocumentState.Proposed || document.StateBeforeDiscard == null && document.VersionId != null
+                       ? limits.ProposedExpiryDays : limits.DiscardedRetentionDays);
     }
 }

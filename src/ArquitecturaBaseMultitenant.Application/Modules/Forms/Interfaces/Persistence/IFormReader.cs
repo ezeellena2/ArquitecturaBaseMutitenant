@@ -3,6 +3,12 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 
+/// <summary>Identidad y versión de la misma fila que aporta el nombre a la asignación de carpetas.</summary>
+public sealed record FormActionReferenceRow(Guid Id, string Name, uint Version)
+{
+    public override string ToString() => nameof(FormActionReferenceRow);
+}
+
 /// <summary>Consultas proyectadas de formularios de la organización activa (E14, B3).</summary>
 public interface IFormReader
 {
@@ -21,6 +27,10 @@ public interface IFormReader
 
     /// <summary>El nombre de cada formulario no borrado de la organización, en una sola consulta; el que no existe no viene.</summary>
     Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct);
+
+    /// <summary>Formularios vigentes de la organización, en una sola consulta para todo el lote.</summary>
+    Task<IReadOnlyDictionary<Guid, FormActionReferenceRow>> ListActionReferencesAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, FormActionReferenceRow>>(new Dictionary<Guid, FormActionReferenceRow>());
 
     Task<bool> PrefixExistsAsync(string prefix, Guid? excludedFormId, CancellationToken ct);
 
@@ -53,6 +63,9 @@ public interface IFormReader
     /// las de abajo no cuentan un formulario borrado (E17), y sí uno dado de baja.
     /// </summary>
     Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
+
+    /// <summary>Si el lector no distingue las publicaciones, la propuesta exige revisión en pantalla.</summary>
+    Task<bool> IsCatalogPublishedAsync(Guid catalogId, CancellationToken ct) => Task.FromResult(true);
 
     /// <summary>Los formularios que usan <paramref name="catalogId"/> en su borrador o en su versión activa, paginados (E14, §5).</summary>
     Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct);

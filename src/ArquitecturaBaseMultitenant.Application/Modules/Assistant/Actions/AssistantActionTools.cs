@@ -173,6 +173,10 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
             return AssistantActionToolData.Reject(AssistantErrors.ActionNotAvailableCode);
         var validated = await entry.Source.ValidateAsync(resolved.Value, ct);
         if (validated.IsFailure) return Rejection(validated.Error);
+        // Ninguna coincidencia provisoria puede convertirse en una propuesta a confirmar.
+        var ambiguous = resolved.Value.Values.Where(value => value.Doubt is not null)
+            .Select(value => new AssistantActionToolError(InputPath(proposal, value), value.Doubt!)).Distinct().ToArray();
+        if (ambiguous.Length > 0) return AssistantActionToolData.Reject(AssistantErrors.ActionInvalidCode, ambiguous);
         return new()
         {
             Outcome = AssistantActionToolData.Accepted,
@@ -181,6 +185,14 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
             WrittenTarget = proposal.Target,
             SubjectLabels = LabelsOf(resolved.Value, proposal.Target),
         };
+    }
+
+    // Un campo dinámico resuelto puede tener como clave el id de la fila. Solo se devuelve una clave que vino en el pedido.
+    private static string InputPath(ProposeArguments proposal, AssistantActionResolvedValue value)
+    {
+        if (proposal.Values.Any(input => input.Field == value.Field)) return value.Field;
+        var matches = proposal.Values.Where(input => JsonElement.DeepEquals(input.Value, value.Written)).Take(2).ToArray();
+        return matches is [var only] ? only.Field : string.Empty;
     }
 
     private static List<Domain.Assistant.AssistantSubjectLabel> LabelsOf(AssistantActionResolution resolved, string? target)

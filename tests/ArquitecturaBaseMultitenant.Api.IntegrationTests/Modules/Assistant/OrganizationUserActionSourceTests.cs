@@ -32,6 +32,56 @@ public sealed class OrganizationUserActionSourceTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public void An_invitation_with_even_one_unlisted_permission_requires_the_screen()
+    {
+        string[] allowed = [Permissions.Assistant.Use, Permissions.Users.Read, Permissions.Roles.Read, Permissions.Companies.Read,
+            Permissions.Company.Members.Read, Permissions.Forms.Read, Permissions.Forms.CatalogsRead, Permissions.Forms.RecordsCreate];
+        Assert.True(OrganizationUserActionSource.SafeToInvite(allowed));
+        Assert.False(OrganizationUserActionSource.SafeToInvite([.. allowed, Permissions.Audit.Read]));
+        Assert.False(OrganizationUserActionSource.SafeToInvite([.. allowed, "future.read"]));
+    }
+
+    [Fact]
+    public async Task Chat_invitation_rechecks_the_same_company_and_all_role_versions_before_confirmation()
+    {
+        const string action = "users.invite@1";
+        var scenario = await new OrganizationUserActionScenarios().PrepareAsync(factory, action, Ct);
+        using var owner = scenario.Client;
+        var actor = await AssistantExecutionActorTests.CaptureAsync(owner);
+        const string name = "Consultas";
+        var role = await OrganizationUserActionScenarios.CreateRoleAsync(owner, name, Permissions.Users.Read, null, Ct);
+        var draft = new AssistantActionScenarioCase(null, [
+            Input(OrganizationUserActionSource.EmailField, OrganizationUserActionScenarios.Email),
+            Input(OrganizationUserActionSource.RolesField, new[] { name }),
+            Input(OrganizationUserActionSource.CompanyField, "Delta"),
+            Input(OrganizationUserActionSource.CompanyRolesField, new[] { "Depósito" })]);
+        var resolved = await RunAsync(actor, action, (source, definition, ct) => ProposeAsync(source, definition, draft, ct));
+        var invitation = resolved.Value;
+        Assert.False(invitation.NeedsScreen);
+        Assert.Equal(3, invitation.References.Count);
+        Assert.All(invitation.References, reference => Assert.NotEqual(0u, reference.Version));
+        Assert.Contains(invitation.References, reference => reference.Kind == "company" && reference.Id == invitation.CompanyId);
+        var reference = Assert.Single(invitation.References, item => item.Id == role && item.Kind == "role");
+        var original = await RunAsync(actor, action, (source, _, ct) => source.ReviewAsync(invitation, ct));
+        Assert.False(original.Value.NeedsScreen);
+        Assert.Equal(invitation.References, original.Value.References);
+
+        using var changed = await owner.PutAsJsonAsync($"/api/roles/{role:D}", new
+        {
+            name,
+            scope = nameof(RoleScope.Organization),
+            permissions = new[] { Permissions.Users.Read, Permissions.Users.Manage },
+            version = reference.Version,
+        }, Ct);
+        Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync(Ct));
+        var reviewed = await RunAsync(actor, action, (source, _, ct) => source.ReviewAsync(invitation, ct));
+        Assert.True(reviewed.Value.NeedsScreen);
+        Assert.NotEqual(reference.Version, Assert.Single(reviewed.Value.References, item => item.Id == role).Version);
+        var proposed = await RunAsync(actor, action, (source, definition, ct) => ProposeAsync(source, definition, draft, ct));
+        Assert.True(proposed.Value.NeedsScreen);
+    }
+
     [Theory]
     [InlineData("users.invite@1")]
     [InlineData("users.edit@1")]
@@ -73,6 +123,7 @@ public sealed class OrganizationUserActionSourceTests(ApiFactory factory)
         Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
         if (action == "users.edit@1")
         {
+            Assert.Contains(valid!.Values, value => value.Before == "Ventas");
             using var detail = await client.GetFromJsonAsync<JsonDocument>($"/api/users/{valid!.Target!.Id:D}", Ct);
             Assert.Equal(new[] { "Ventas mayoristas" }, detail!.RootElement.GetProperty("roles").EnumerateArray().Select(role => role.GetProperty("name").GetString()));
         }

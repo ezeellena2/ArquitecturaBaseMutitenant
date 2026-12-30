@@ -14,11 +14,36 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantToolResultWriter(AssistantProposalWriter proposals, IAssistantReportRepository reports, ICurrentUser user,
     TimeProvider clock)
 {
+    // El proveedor puede leer texto externo después de proponer, incluso dentro de una misma ronda.
+    private Guid? _pendingActionTurn;
+
     /// <summary>Lo que hay que guardar de <paramref name="execution"/>, o null si no deja nada.</summary>
-    internal Func<IAssistantTurn, CancellationToken, Task<Result>>? SaveOf(AssistantToolExecution execution)
+    internal Func<IAssistantTurn, CancellationToken, Task<Result>>? SaveOf(AssistantToolExecution execution, bool needsScreen)
     {
         ArgumentNullException.ThrowIfNull(execution);
-        if (execution.Action is { Outcome: AssistantActionToolData.Accepted } accepted) return (turn, ct) => proposals.SaveAsync(turn, accepted, ct);
+        if (execution.Action is { Outcome: AssistantActionToolData.Accepted } accepted)
+            return (turn, ct) => SaveActionAsync(turn, accepted, needsScreen, ct);
+        var other = SaveOther(execution);
+        if (!needsScreen || _pendingActionTurn is null) return other;
+        return async (turn, ct) =>
+        {
+            if (_pendingActionTurn == turn.Id) await proposals.RequireScreenAsync(turn, ct);
+            return other is null ? Result.Success() : await other(turn, ct);
+        };
+    }
+
+    private async Task<Result> SaveActionAsync(IAssistantTurn turn, AssistantActionToolData accepted, bool needsScreen,
+        CancellationToken ct)
+    {
+        if (needsScreen && accepted.Resolution is { } resolution)
+            accepted = accepted with { Resolution = resolution with { NeedsScreen = true } };
+        var saved = await proposals.SaveAsync(turn, accepted, ct);
+        if (saved.IsSuccess && !needsScreen) _pendingActionTurn = turn.Id;
+        return saved;
+    }
+
+    private Func<IAssistantTurn, CancellationToken, Task<Result>>? SaveOther(AssistantToolExecution execution)
+    {
         if (execution.Authoring is { } authoring)
             return (turn, ct) => proposals.SaveAuthoringAsync(turn, authoring.Id, authoring.Proposal, ct);
         if (execution.Report is { } report) return (turn, ct) => SaveReportAsync(turn, report, ct);

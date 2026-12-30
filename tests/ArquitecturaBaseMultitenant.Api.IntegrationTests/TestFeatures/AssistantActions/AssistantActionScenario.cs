@@ -58,7 +58,7 @@ internal sealed record AssistantActionScenarioCase(string? Target, IReadOnlyList
     /// <summary>La ruta del campo que la fuente rechaza; null si lo acepta.</summary>
     public string? RejectedPath { get; init; }
 
-    /// <summary>Si lo acepta, los campos que quedan con «Revisá».</summary>
+    /// <summary>La fuente detecta varias coincidencias. La herramienta pide aclarar estos campos antes de proponer.</summary>
     public IReadOnlyList<string> Doubtful { get; init; } = [];
 
     /// <summary>Si lo acepta, el nombre que la pantalla tiene que mostrar (el del destino o el de una opción), leído del servidor.</summary>
