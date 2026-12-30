@@ -27,8 +27,11 @@ public static partial class HelpdeskModule
         services.AddScoped<INotificationSource, HelpdeskDeliveryNotificationSource>();
         services.AddScoped<HelpdeskLiveNoticeIssuer>();
         services.AddScoped<ILiveNoticeTopicGuard, HelpdeskLiveNoticeGuard>();
+        services.AddScoped<HelpdeskHistoryWriter>();
         services.AddScoped<IHelpdeskDeliveryService, HelpdeskDeliveryService>();
         services.AddScoped<IHelpdeskSyncStep, HelpdeskDeliveryStep>();
+        services.AddScoped<IHelpdeskOutgoingService, HelpdeskOutgoingService>();
+        services.AddScoped<IHelpdeskSyncStep, HelpdeskConversationDeliveryStep>();
         services.AddHelpdeskPrivacy();
         services.AddHelpdeskSync();
         services.AddScoped<IHelpdeskRequestService, HelpdeskRequestService>();

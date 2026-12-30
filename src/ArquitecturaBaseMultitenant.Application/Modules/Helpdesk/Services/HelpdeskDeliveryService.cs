@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Un intento incierto siempre se busca antes de repetir. Una lectura vieja no pisa cambios más nuevos.</summary>
 internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, ITenantReader tenants,
-    IUnitOfWork unit, HelpdeskSyncGuard guard, IPublicOrigin origin, HelpdeskLiveNoticeIssuer notices,
+    IUnitOfWork unit, HelpdeskSyncGuard guard, IPublicOrigin origin, HelpdeskLiveNoticeIssuer notices, HelpdeskHistoryWriter history,
     TimeProvider clock, ILogger<HelpdeskDeliveryService> logger) : IHelpdeskDeliveryService
 {
     public Task<Result<HelpdeskDispatch?>> PrepareAsync(Guid id, CancellationToken ct) =>
@@ -58,8 +58,18 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
                     if (reply.Outcome == HelpdeskTicketOutcome.Linked && reply.JiraId == row.JiraId
                         && reply.Status is { } status && reply.UpdatedAtUtc is { } changed)
                     {
-                        if (row.ApplyStatus(status, changed)) await notices.ChangedAsync(row, token);
+                        if (reply.Conversation is not { } page || changed < row.JiraUpdatedAtUtc)
+                        {
+                            row.RetrySync(due);
+                            return Result.Success();
+                        }
+                        var edited = await history.ApplyAsync(row, page, now, token);
+                        if (page is { Complete: true, Outcome: HelpdeskTicketOutcome.Linked })
+                            edited |= row.ApplyStatus(status, changed);
+                        else if (page.Outcome is HelpdeskTicketOutcome.Inaccessible or HelpdeskTicketOutcome.Ambiguous)
+                            row.MarkInaccessible();
                         if (row.RefreshPendingSinceUtc is not null) row.RetrySync(due);
+                        if (edited) await notices.ChangedAsync(row, token);
                     }
                     else if (reply.Outcome is HelpdeskTicketOutcome.Inaccessible or HelpdeskTicketOutcome.Ambiguous)
                         row.MarkInaccessible();

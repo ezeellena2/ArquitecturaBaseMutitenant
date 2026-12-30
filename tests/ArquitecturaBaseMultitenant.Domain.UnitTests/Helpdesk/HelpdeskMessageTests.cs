@@ -10,6 +10,21 @@ public sealed class HelpdeskMessageTests
         HelpdeskRequestOrigin.Web, HelpdeskRequestType.Problem, "Pago", "Falló", HelpdeskVisibility.Private, Start).Value;
 
     [Fact]
+    public void Only_the_rejected_attempt_can_enable_delivery_again()
+    {
+        var message = HelpdeskMessage.Reply(request, request.AuthorId!.Value, request.AuthorPeriodId!.Value,
+            "Pendiente", Start.AddMinutes(1)).Value;
+        Assert.True(message.BeginPost());
+        message.DeferUnsent(Guid.NewGuid());
+        Assert.False(message.BeginPost());
+        message.DeferUnsent(message.Id);
+        Assert.True(message.BeginPost());
+        Assert.True(message.Acknowledge(message.Id, "41"));
+        message.DeferUnsent(message.Id);
+        Assert.False(message.BeginPost());
+    }
+
+    [Fact]
     public void An_uncertain_post_needs_its_own_receipt_before_the_next_delivery()
     {
         var message = HelpdeskMessage.Reply(request, request.AuthorId!.Value, request.AuthorPeriodId!.Value,

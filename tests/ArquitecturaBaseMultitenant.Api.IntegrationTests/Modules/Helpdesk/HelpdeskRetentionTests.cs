@@ -52,7 +52,7 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
             Assert.Equal(expected, actual.Order());
             Assert.Equal(expected, projections.Order());
             Assert.Equal(expected.Length, await db.Set<HelpdeskFact>().CountAsync(row => row.TenantId == tenant, Ct));
-            Assert.Equal(expected.Length, await db.Set<HelpdeskMessage>().CountAsync(row => row.TenantId == tenant, Ct));
+            Assert.Equal(expected.Length + 1, await db.Set<HelpdeskMessage>().CountAsync(row => row.TenantId == tenant, Ct));
             Assert.Equal(expected.Length, await db.Set<HelpdeskParticipant>().CountAsync(row => row.TenantId == tenant, Ct));
         }
 
@@ -62,6 +62,7 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         availability.Reopen(tenant);
 
         var batches = services.GetRequiredService<IHelpdeskRetentionBatchService>();
+        Assert.Empty((await batches.WithdrawAsync([rows[6].Id, rows[7].Id], true, Ct)).Value);
         var expired = rows[0].Id;
         var first = await batches.WithdrawAsync([expired], false, Ct);
         Assert.Equal(expired, Assert.Single(first.Value));
@@ -72,13 +73,13 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         Assert.True(await db.Set<HelpdeskRequest>().AnyAsync(row => row.Id == expired && row.TenantId == tenant, Ct));
         // Al cortarse tras retirar la bandeja, el siguiente recorrido aún encuentra el original.
         Assert.True((await batches.WithdrawAsync([expired], false, Ct)).IsSuccess);
-        await RunAsync(false, rows[1], rows[2], rows[3]);
+        await RunAsync(false, rows[1], rows[2], rows[3], rows[6], rows[7]);
         Assert.False(await db.Set<HelpdeskRequestFile>().AnyAsync(row => row.TenantId == tenant, Ct));
         var released = await db.Set<StoredFile>().AsNoTracking().SingleAsync(row => row.TenantId == tenant && row.Id == fileId, Ct);
         Assert.NotNull(released.ThumbnailKey);
         Assert.NotNull(released.ReleasedAtUtc);
-        await RunAsync(true, rows[2], rows[3]);
-        await RunAsync(true, rows[2], rows[3]);
+        await RunAsync(true, rows[2], rows[3], rows[6], rows[7]);
+        await RunAsync(true, rows[2], rows[3], rows[6], rows[7]);
     }
 
     private static async Task<HelpdeskRequest[]> SeedAsync(IServiceProvider services, Guid userId)
@@ -89,14 +90,17 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         var closed = nowUtc.AddDays(-(settings?.ClosedRetentionDays ?? HelpdeskSettingsLimits.DefaultClosedRetentionDays) - 1);
         HelpdeskRequest Create() => HelpdeskRequest.Create(userId, Guid.NewGuid(), HelpdeskRequestOrigin.Web,
             HelpdeskRequestType.Problem, "Prueba", "Detalle", HelpdeskVisibility.Private, inactive).Value;
-        HelpdeskRequest[] rows = [Create(), Create(), Create(), Create(), Create(), Create()];
+        HelpdeskRequest[] rows = [Create(), Create(), Create(), Create(), Create(), Create(), Create(), Create()];
         Assert.True(rows[5].BeginDelivery(inactive));
-        foreach (var row in rows.Skip(1).Take(4))
+        foreach (var row in rows.Skip(1).Where(row => row != rows[5]))
         {
             var key = row.Id.ToString("N")[^14..];
             Assert.True(row.LinkTicket(key, "SOP-" + key, inactive));
             Assert.True(row.ApplyStatus(HelpdeskRequestStatus.Resolved, row == rows[4] ? inactive.AddMinutes(1) : closed));
         }
+        rows[6].MarkInaccessible();
+        var uncertain = HelpdeskMessage.Reply(rows[7], userId, rows[7].AuthorPeriodId!.Value, "Respuesta sin acuse", closed).Value;
+        Assert.True(uncertain.BeginPost());
         Assert.True(rows[2].RequestRefresh(nowUtc));
         Assert.True(rows[3].ApplyStatus(HelpdeskRequestStatus.InProgress, nowUtc));
         Assert.True(rows[4].RequestRefresh(nowUtc));
@@ -104,6 +108,7 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             var context = services.GetRequiredService<ApplicationDbContext>();
+            context.Add(uncertain);
             foreach (var row in rows)
             {
                 repository.Add(row, HelpdeskParticipant.ForAuthor(row));

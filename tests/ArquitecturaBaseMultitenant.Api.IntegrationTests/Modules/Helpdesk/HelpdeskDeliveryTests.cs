@@ -71,6 +71,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         private Func<Task>? beforePost;
         private HelpdeskComment? accepted;
         public int Posts { get; private set; }
+        internal bool Inaccessible { get; set; }
 
         internal WebApplicationFactory<Program> Attach(WebApplicationFactory<Program> host) =>
             host.WithWebHostBuilder(builder => builder
@@ -95,6 +96,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         {
             Assert.Equal(Target, target);
             Assert.Equal("4123516", jiraId);
+            if (Inaccessible) return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Inaccessible, [], [], false));
             return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Linked,
                 accepted is null ? [] : [accepted], [], true));
         }

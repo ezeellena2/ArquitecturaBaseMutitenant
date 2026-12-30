@@ -107,5 +107,12 @@ public sealed class HelpdeskMessage : Entity, ITenantOwned, IGrowsWithoutBound
         return true;
     }
 
+    // Solo el intento que no llegó a publicar puede devolver la marca a pendientes.
+    public void DeferUnsent(Guid messageId)
+    {
+        if (!FromSupport && Id == messageId && DeliveryState == HelpdeskDeliveryState.Uncertain && CommentId is null)
+            DeliveryState = HelpdeskDeliveryState.Pending;
+    }
+
     public void MarkReopened() => RequiresReopening = false;
 }

@@ -20,7 +20,10 @@ internal sealed class HelpdeskRetentionBatchService(IHelpdeskSettingsReader sett
             {
                 var rows = await requests.LockAsync(ids, lockRequests: false, token);
                 var current = await WindowAsync(reconciled, token);
-                var due = rows.Where(current.Expired).Select(row => row.Id).ToArray();
+                var unsettled = await requests.UnsettledAsync(ids, token);
+                var due = rows.Where(row => current.Expired(row)
+                    && (row.LastChangedAtUtc <= current.InactiveBeforeUtc || !unsettled.Contains(row.Id)))
+                    .Select(row => row.Id).ToArray();
                 await requests.WithdrawAsync(due, token);
                 return due;
             }, CommitPolicy.OnSuccess, ct));
@@ -32,7 +35,9 @@ internal sealed class HelpdeskRetentionBatchService(IHelpdeskSettingsReader sett
                 var rows = await requests.LockAsync(ids, lockRequests: true, token);
                 var current = await WindowAsync(reconciled, token);
                 var published = await requests.PublishedAsync(ids, token);
-                var due = rows.Where(row => current.Expired(row) && !published.Contains(row.Id)).ToArray();
+                var unsettled = await requests.UnsettledAsync(ids, token);
+                var due = rows.Where(row => current.Expired(row) && !published.Contains(row.Id)
+                    && (row.LastChangedAtUtc <= current.InactiveBeforeUtc || !unsettled.Contains(row.Id))).ToArray();
                 var linked = await requests.DeleteAsync(due, token);
                 if (linked.Length != 0) await files.ReleaseAsync(linked, token);
                 return due.Select(row => row.Id).ToArray();

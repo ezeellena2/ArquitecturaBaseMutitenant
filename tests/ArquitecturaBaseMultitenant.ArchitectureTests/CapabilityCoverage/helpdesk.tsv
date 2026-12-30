@@ -6,7 +6,7 @@ GET api/platform/helpdesk/settings	todos	S1: B8c necesita una sesión del operad
 PUT api/platform/helpdesk/settings	todos	S1: B8c solo prepara el cambio. El operador confirma con motivo, versión y segundo factor.
 DELETE api/organization/helpdesk/requests/{id}	todos	S2: El borrado de la conversación cerrada exige revisar el pedido y su versión en pantalla.
 GET api/organization/helpdesk/requests/{id}/messages	todos	S2: La conversación incluye un comprobante personal de lectura. B15 consulta la última respuesta por separado, sin marcarla vista.
-POST api/organization/helpdesk/requests/{id}/replies	todos	S2: La respuesta requiere ver el hilo autorizado. La acción asistida corresponde a B15.
-POST api/organization/helpdesk/requests/{id}/confirmation	todos	S2: La confirmación del autor se vincula a una resolución concreta en pantalla. La acción asistida corresponde a B15.
+POST api/organization/helpdesk/requests/{id}/replies	todos	S2: Responder requiere una persona autorizada en el hilo. Una credencial MCP no es participante. B15 prepara la acción asistida.
+POST api/organization/helpdesk/requests/{id}/confirmation	todos	S2: Solo el autor puede confirmar su resolución. Una credencial MCP no es el autor. B15 prepara la acción asistida.
 POST api/organization/helpdesk/requests/{id}/refresh	todos	S2: El botón actualiza la conversación abierta. Las consultas del asistente no inician una sincronización externa.
 PUT api/organization/helpdesk/requests/{id}/seen	todos	S2: Solo la vista que mostró los mensajes puede acreditar lectura hasta el último mensaje visible.

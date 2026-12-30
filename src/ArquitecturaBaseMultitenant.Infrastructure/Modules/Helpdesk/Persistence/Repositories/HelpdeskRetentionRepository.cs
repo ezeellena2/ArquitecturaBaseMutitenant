@@ -24,7 +24,10 @@ internal sealed class HelpdeskRetentionRepository(ApplicationDbContext db, ITena
             .Where(row => row.TenantId == tenantId && row.Id.CompareTo(after) > 0
                 && (row.LastChangedAtUtc <= window.InactiveBeforeUtc
                     || row.ClosedAtUtc <= window.ClosedBeforeUtc && row.RefreshPendingSinceUtc == null
-                        && (window.Reconciled || row.JiraId == null)))
+                        && row.DeliveryState != HelpdeskDeliveryState.Stopped
+                        && (window.Reconciled || row.JiraId == null)
+                        && !db.Set<HelpdeskMessage>().Any(m => m.TenantId == tenantId && m.RequestId == row.Id
+                            && (m.DeliveryState == HelpdeskDeliveryState.Pending || m.DeliveryState == HelpdeskDeliveryState.Uncertain))))
             .OrderBy(row => row.Id).Select(row => row.Id).Take(take).ToArrayAsync(ct);
     }
 
@@ -41,6 +44,15 @@ internal sealed class HelpdeskRetentionRepository(ApplicationDbContext db, ITena
             WHERE "TenantId" = {tenantId} AND "Id" = ANY({ids})
             ORDER BY "Id" FOR UPDATE
             """).AsNoTracking().ToArrayAsync(ct);
+    }
+
+    public Task<Guid[]> UnsettledAsync(Guid[] ids, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return db.Set<HelpdeskMessage>().AsNoTracking()
+            .Where(m => m.TenantId == tenantId && ids.Contains(m.RequestId)
+                && (m.DeliveryState == HelpdeskDeliveryState.Pending || m.DeliveryState == HelpdeskDeliveryState.Uncertain))
+            .Select(m => m.RequestId).Distinct().ToArrayAsync(ct);
     }
 
     public async Task WithdrawAsync(Guid[] ids, CancellationToken ct)

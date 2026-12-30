@@ -78,8 +78,10 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         }
     }
 
-    [Fact]
-    public async Task A_lost_acknowledgement_is_reconciled_from_storage_without_reposting_or_creating_a_support_reply()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_lost_acknowledgement_is_reconciled_from_storage_without_reposting_or_creating_a_support_reply(bool interrupted)
     {
         var jira = new HelpdeskDeliveryTests.LocalClient();
         using var installed = HelpdeskTestHost.Installed(factory);
@@ -102,6 +104,21 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         var uncertain = await OnlyMessageAsync(replica.Services, tenant, request.Id);
         Assert.Equal(HelpdeskDeliveryState.Uncertain, uncertain.DeliveryState);
         Assert.Null(uncertain.CommentId);
+        if (interrupted)
+        {
+            jira.Inaccessible = true;
+            await DeliverAsync(replica.Services);
+            await using var scope = OpenScope(host.Services, tenant);
+            var reader = scope.ServiceProvider.GetRequiredService<IHelpdeskInboxRepository>();
+            Assert.Equal(HelpdeskDeliveryState.Stopped, (await reader.ReadRequestAsync(request.Id, Ct))!.DeliveryState);
+            Assert.Equal(HelpdeskDeliveryState.Uncertain, (await OnlyMessageAsync(replica.Services, tenant, request.Id)).DeliveryState);
+            jira.Inaccessible = false;
+            using var refresh = new HttpRequestMessage(HttpMethod.Post, $"/api/organization/helpdesk/requests/{request.Id}/refresh");
+            refresh.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            using var answer = await client.SendAsync(refresh, Ct);
+            Assert.Equal(HttpStatusCode.Accepted, answer.StatusCode);
+            await DeliverAsync(host.Services);
+        }
         await DeliverAsync(replica.Services);
         var reconciled = await OnlyMessageAsync(host.Services, tenant, request.Id);
         Assert.Equal(HelpdeskDeliveryState.Delivered, reconciled.DeliveryState);

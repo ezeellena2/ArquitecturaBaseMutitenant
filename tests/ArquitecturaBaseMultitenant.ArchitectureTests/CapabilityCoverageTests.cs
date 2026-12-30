@@ -109,7 +109,7 @@ public sealed class CapabilityCoverageTests
 
         Assert.NotEmpty(covered);
         var httpOnlyRoutes = WhatsAppAttachmentRoutes().Concat(FormEntryRoutes()).Concat(FormWorkflowRoutes())
-            .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes())
+            .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes()).Concat(HelpdeskPersonalWrites())
             .Append("POST api/organization/modules/{key}/requests")
             .Append("DELETE api/organization/modules/requests/{id}")
             .Append("POST api/me/data-export")
@@ -148,6 +148,16 @@ public sealed class CapabilityCoverageTests
                 return (IReadOnlyList<string>)routes.GetValue(value)!;
             }).ToHashSet(Routes);
     }
+
+    // S2, matriz i–k. La credencial técnica no puede confirmar que leyó, actuar como participante ni borrar.
+    private static IReadOnlyList<string> HelpdeskPersonalWrites() =>
+    [
+        "POST api/organization/helpdesk/requests/{id}/replies",
+        "POST api/organization/helpdesk/requests/{id}/confirmation",
+        "PUT api/organization/helpdesk/requests/{id}/seen",
+        "POST api/organization/helpdesk/requests/{id}/refresh",
+        "DELETE api/organization/helpdesk/requests/{id}",
+    ];
 
     private static HashSet<string> WhatsAppAttachmentRoutes()
     {
