@@ -252,6 +252,7 @@ internal static class PersistenceRegistration
     private static void AddPlatformPersistence(this IServiceCollection services)
     {
         services.AddScoped<IPlatformSettingsRepository, PlatformSettingsRepository>();
+        services.AddScoped<IJiraConnectionRepository, JiraConnectionRepository>();
         services.AddScoped<IPlatformPermissionAssignmentRepository, PlatformPermissionAssignmentRepository>();
         services.AddScoped<IPlatformFactorRepository, PlatformFactorRepository>();
         services.AddScoped<IPlatformFactorReader, PlatformFactorReader>();
