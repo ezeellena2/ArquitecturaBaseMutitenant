@@ -32,13 +32,14 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         {
             var actor = await access.CheckRequesterAsync(ct);
             if (actor.IsFailure) return actor.Error;
-            if (await reader.FindScopeAsync(id, ct) is not { Scope: var scope } || !actor.Value.Policy.CanRead(scope))
+            if (await reader.FindScopeAsync(id, ct, actor.Value) is not { Scope: var scope } row
+                || !actor.Value.Policy.CanRead(scope, row.Participates))
                 return HelpdeskRequestErrors.NotFound;
             var summary = await reader.FindSummaryAsync(id, scope, ct);
             var current = await access.CheckRequesterAsync(ct);
             if (current.IsFailure) return current.Error;
-            if (summary is null || !current.Value.SamePeriod(actor.Value) || !current.Value.Policy.CanRead(scope)
-                || (await reader.FindScopeAsync(id, ct))?.Scope != scope) return HelpdeskRequestErrors.NotFound;
+            if (summary is null || !current.Value.SamePeriod(actor.Value) || !current.Value.Policy.CanRead(scope, row.Participates)
+                || await reader.FindScopeAsync(id, ct, current.Value) != row) return HelpdeskRequestErrors.NotFound;
             return summary with { Title = Title(summary, scope, current.Value.Policy, PrivateTitle), RequestedBy = null };
         });
 
@@ -47,7 +48,8 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         {
             var member = await access.CheckMemberAsync(ct);
             if (member.IsFailure) return member.Error;
-            if (await reader.FindScopeAsync(id, ct) is not { Scope: var scope } || !member.Value.Policy.CanRead(scope))
+            if (await reader.FindScopeAsync(id, ct, member.Value) is not { Scope: var scope } row
+                || !member.Value.Policy.CanRead(scope, row.Participates))
                 return HelpdeskRequestErrors.NotFound;
             if (await reader.FindDetailAsync(id, scope, ct) is not { } detail) return HelpdeskRequestErrors.NotFound;
 
@@ -62,8 +64,8 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
             var state = await reader.ConversationAsync(id, member.Value, ct);
             var current = await access.CheckMemberAsync(ct);
             if (current.IsFailure) return current.Error;
-            if (!current.Value.SamePeriod(member.Value) || !current.Value.Policy.CanRead(scope)
-                || state?.Scope != scope || state.Version != detail.Version) return HelpdeskRequestErrors.NotFound;
+            if (!current.Value.SamePeriod(member.Value) || state?.Scope != scope
+                || !current.Value.Policy.CanRead(scope, state.Participates) || state.Version != detail.Version) return HelpdeskRequestErrors.NotFound;
             var visible = detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
             return state.Present(visible, current.Value, clock.GetUtcNow().UtcDateTime, days, authorActive);
         });
@@ -109,7 +111,7 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         var batch = await reader.ListAsync(query, actor.Value, own, privateTitle, ct);
         var page = batch.Page;
         var policy = actor.Value.Policy;
-        if (page.Items.Any(row => own ? !policy.IsOwn(row.Scope) : !policy.CanRead(row.Scope)))
+        if (page.Items.Any(row => own ? !policy.CanFollow(row.Scope, row.Participates) : !policy.CanRead(row.Scope)))
             return HelpdeskRequestErrors.NotFound;
 
         Guid[] authors = own ? [] : [.. page.Items.Select(row => row.Scope.AuthorId).OfType<Guid>().Distinct()];

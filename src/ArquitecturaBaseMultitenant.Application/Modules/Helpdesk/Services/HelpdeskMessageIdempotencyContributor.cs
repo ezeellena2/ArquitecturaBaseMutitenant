@@ -19,10 +19,10 @@ internal sealed class HelpdeskMessageIdempotencyContributor(HelpdeskAccessGuard 
         var initial = await access.CheckMemberAsync(ct);
         if (initial.IsFailure) return initial.Error;
         var message = await messages.FindOwnAsync(targetId, initial.Value.UserId, initial.Value.PeriodId, ct);
-        if (message is null || await requests.FindScopeAsync(message.RequestId, ct) is not { Scope: var scope })
+        if (message is null || await requests.FindScopeAsync(message.RequestId, ct, initial.Value) is not { } row)
             return HelpdeskRequestErrors.NotFound;
         var current = await access.CheckMemberAsync(ct);
-        if (current.IsFailure || !current.Value.SamePeriod(initial.Value) || !current.Value.Policy.CanRead(scope))
+        if (current.IsFailure || !current.Value.SamePeriod(initial.Value) || !current.Value.Policy.CanRead(row.Scope, row.Participates))
             return HelpdeskRequestErrors.NotFound;
         return message.Resolution.HasValue ? IdempotentReplayResponse.Empty(ReferenceKind, targetId, 202)
             : IdempotentReplayResponse.Json(ReferenceKind, targetId, 202, Response(message));

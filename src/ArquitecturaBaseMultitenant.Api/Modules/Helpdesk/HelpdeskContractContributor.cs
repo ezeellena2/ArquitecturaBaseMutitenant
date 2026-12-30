@@ -22,6 +22,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
     private const string Organization = "/api/organization/helpdesk";
     private const string Platform = "/api/platform/helpdesk";
     private const string Requests = "/requests";
+    private const string Similar = Organization + Requests + "/similar/search";
     private const string Detail = Requests + "/{id}";
     private const string Capture = Detail + "/captures/{fileId}";
     private const string Settings = Platform + "/settings";
@@ -47,7 +48,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             "Registra el pedido aunque Jira no esté disponible. Repetir la clave solo devuelve el pedido si sigue siendo accesible.",
             HelpdeskContractExamples.Created);
         Api(document, Organization + Detail, HttpMethod.Get, [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll],
-            "Alcanza uno de los permisos. Sin lectura general se ven los propios del período actual y los compartidos abiertos.",
+            "Alcanza uno de los permisos. Sin lectura general se ven los propios y seguidos del período actual y los compartidos abiertos.",
             HelpdeskContractExamples.Detail);
         Api(document, Organization + Capture, HttpMethod.Get, [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll],
             "Alcanza uno de los permisos. Revalida el acceso al pedido y devuelve una sola captura.", null);
@@ -70,9 +71,14 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
 
     private static void DescribeConversation(OpenApiDocument document)
     {
+        LimitCollection(document, nameof(HelpdeskSimilarResponse), "items", HelpdeskSimilarResponse.MaxItems);
         LimitCollection(document, nameof(HelpdeskMessagePageResponse), "items", CursorRequest.MaxLimit);
         string[] either = [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll];
         const string path = Organization + Detail;
+        Api(document, Similar, HttpMethod.Post, [Permissions.Helpdesk.Request],
+            "Busca por título hasta tres pedidos abiertos compartidos. No guarda el borrador.", HelpdeskContractExamples.Similar);
+        Api(document, path + "/joins", HttpMethod.Post, [Permissions.Helpdesk.Request],
+            "Suma a la persona al pedido compartido abierto en la versión que vio. Registra una sola respuesta.", HelpdeskContractExamples.Reply);
         Api(document, path + "/messages", HttpMethod.Get, either,
             "Lista la conversación visible sin marcarla como leída.", HelpdeskContractExamples.Messages);
         Api(document, path + "/seen", HttpMethod.Put, [Permissions.Helpdesk.Request],
@@ -92,7 +98,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
     {
         if (Contract.Find(document, path, method) is not { } operation) return;
         var platform = path.StartsWith(Platform, StringComparison.Ordinal);
-        var create = method == HttpMethod.Post;
+        var create = method == HttpMethod.Post && path != Similar;
         Contract.Describe(document, path, method, description, Errors(path, method), idempotent: create, authenticated: true,
             examples: method == HttpMethod.Put && path == Settings ? HelpdeskContractExamples.Update
                 : HelpdeskContractExamples.ConversationBody(path));
@@ -152,7 +158,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         else if (path.StartsWith(Organization + Detail + "/", StringComparison.Ordinal)
             && !path.EndsWith(Capture, StringComparison.Ordinal))
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
-        if (method == HttpMethod.Post)
+        if (method == HttpMethod.Post && path != Similar)
             errors.AddRange([
                 Contract.CoreError(400, ApiErrorCodes.IdempotencyKeyRequired),
                 Contract.CoreError(409, ApiErrorCodes.InProgress),

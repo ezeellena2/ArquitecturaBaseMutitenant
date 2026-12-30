@@ -8,12 +8,20 @@ Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `Helpde
 
 | Acceso | Qué permite |
 | --- | --- |
-| Organización con `helpdesk.request` | Crear y consultar los pedidos propios de la membresía actual. Un enlace compartido permite abrir un pedido de otra persona de la misma organización mientras siga abierto. |
+| Organización con `helpdesk.request` | Crear y consultar los pedidos propios y seguidos de la membresía actual. Un enlace compartido permite abrir un pedido de otra persona de la misma organización mientras siga abierto. |
 | Organización con `helpdesk.readall` | Consultar todos los pedidos de la organización, incluidos los privados. |
 | Plataforma con `platform.helpdesk.read` | Leer la bandeja de todas las organizaciones. Abrir el detalle y cada captura registra por separado quién accedió, la organización, el pedido y su privacidad. |
 | Plataforma con permiso de configuración | Ajustar [topes y conservación](../manual/plataforma/soporte-topes.mdx). Guardar requiere segundo factor reciente, motivo y versión vigente. |
 
 El servidor vuelve a comprobar el acceso. El título y el texto de un pedido privado no se incluyen en el registro de acceso. Una persona que sale de la organización y vuelve a entrar tiene un nuevo período de membresía. Sus pedidos anteriores ya no figuran en **Míos**.
+
+## Pedidos parecidos y seguimiento
+
+Al preparar un pedido compartido, la pantalla envía únicamente el título en el cuerpo de la consulta. El servidor busca desde el comienzo de las palabras del título y la descripción, sin distinguir acentos. Devuelve hasta tres coincidencias abiertas y compartidas de la organización, solo con número si existe, identificador, título y estado. Un pedido privado queda fuera incluso para su autor o para quien tiene lectura general.
+
+La persona abre el detalle y decide si se suma. Hace falta `helpdesk.request` y la versión vigente. Si el pedido cambió o se cerró, hay que volver a leerlo. El servidor guarda la participación y una sola respuesta, con la aclaración opcional, para entregar a Jira. Repetir la misma solicitud con su clave no agrega otro comentario.
+
+El pedido pasa a **Míos** y se puede seguir leyendo al resolverse. Cada participante recibe las novedades posteriores a su adhesión y mantiene su propia lectura. Solo el autor puede confirmar la resolución. Al volver a entrar a la organización se necesita una nueva adhesión a un pedido que siga abierto.
 
 ## Buscar y continuar
 

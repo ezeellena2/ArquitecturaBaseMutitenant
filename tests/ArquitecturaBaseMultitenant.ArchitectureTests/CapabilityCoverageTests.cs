@@ -149,9 +149,11 @@ public sealed class CapabilityCoverageTests
             }).ToHashSet(Routes);
     }
 
-    // S2, matriz i–k. La credencial técnica no puede confirmar que leyó, actuar como participante ni borrar.
+    // S2 y S4. Buscar para adherirse, participar, confirmar y borrar son operaciones personales.
     private static IReadOnlyList<string> HelpdeskPersonalWrites() =>
     [
+        "POST api/organization/helpdesk/requests/similar/search",
+        "POST api/organization/helpdesk/requests/{id}/joins",
         "POST api/organization/helpdesk/requests/{id}/replies",
         "POST api/organization/helpdesk/requests/{id}/confirmation",
         "PUT api/organization/helpdesk/requests/{id}/seen",

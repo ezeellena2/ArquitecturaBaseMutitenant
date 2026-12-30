@@ -54,7 +54,8 @@ public sealed class HelpdeskLiveNoticeTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
 
         var outbox = new Outbox();
-        var issuer = new HelpdeskLiveNoticeIssuer(outbox, reader, services.GetRequiredService<ITenantContext>());
+        var issuer = new HelpdeskLiveNoticeIssuer(outbox, reader, services.GetRequiredService<ITenantContext>(),
+            services.GetRequiredService<IHelpdeskRequestReader>());
         Assert.True((await unit.ExecuteInTransactionAsync(async token =>
         {
             await issuer.ChangedAsync(request, token);

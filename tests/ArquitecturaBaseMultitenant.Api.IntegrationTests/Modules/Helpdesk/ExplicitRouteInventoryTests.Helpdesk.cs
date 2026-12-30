@@ -12,6 +12,8 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/helpdesk/requests/{id:guid}",
         "DELETE /api/organization/helpdesk/requests/{id:guid}",
         "GET /api/organization/helpdesk/requests/{id:guid}/messages",
+        "POST /api/organization/helpdesk/requests/similar/search",
+        "POST /api/organization/helpdesk/requests/{id:guid}/joins",
         "POST /api/organization/helpdesk/requests/{id:guid}/replies",
         "POST /api/organization/helpdesk/requests/{id:guid}/confirmation",
         "POST /api/organization/helpdesk/requests/{id:guid}/refresh",

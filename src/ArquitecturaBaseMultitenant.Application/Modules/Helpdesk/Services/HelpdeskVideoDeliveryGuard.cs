@@ -13,7 +13,7 @@ internal sealed class HelpdeskVideoDeliveryGuard(HelpdeskAccessGuard access, IHe
         var member = await access.CheckMemberAsync(ct);
         if (member.IsFailure || member.Value.PeriodId != grant.Viewer.PeriodId
             || member.Value.UserId != grant.Viewer.UserId || member.Value.TenantId != grant.Viewer.TenantId) return false;
-        var row = await requests.FindCaptureScopeAsync(grant.Target.ResourceId, grant.Target.FileId, ct);
-        return row is not null && member.Value.Policy.CanRead(row.Scope);
+        var row = await requests.FindCaptureScopeAsync(grant.Target.ResourceId, grant.Target.FileId, ct, member.Value);
+        return row is not null && member.Value.Policy.CanRead(row.Scope, row.Participates);
     }
 }

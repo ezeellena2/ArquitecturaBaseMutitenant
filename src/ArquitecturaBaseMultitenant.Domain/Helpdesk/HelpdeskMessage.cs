@@ -23,15 +23,38 @@ public sealed class HelpdeskMessage : Entity, ITenantOwned, IGrowsWithoutBound
     public HelpdeskDeliveryState DeliveryState { get; private set; }
 
     public static Result<HelpdeskMessage> Reply(HelpdeskRequest request, Guid authorId, Guid periodId,
-        string text, DateTime nowUtc)
+        string text, DateTime nowUtc) => Outgoing(request, authorId, periodId, text, nowUtc, null);
+
+    /// <summary>El aviso de adhesión no consume parte del límite del texto escrito por la persona.</summary>
+    public static Result<HelpdeskMessage> Joined(HelpdeskRequest request, Guid authorId, Guid periodId,
+        string prefix, string? text, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(prefix) || prefix.Length > TextLimits.ShortName) return RequestErrors.InvalidRequest;
+        if (request.Visibility != HelpdeskVisibility.Shared) return HelpdeskRequestErrors.NotFound;
+        if (request.Status is not (HelpdeskRequestStatus.Received or HelpdeskRequestStatus.InProgress)
+            || request.AuthorId == authorId && request.AuthorPeriodId == periodId)
+            return RequestErrors.ConcurrencyConflict;
+        return Outgoing(request, authorId, periodId, text, nowUtc, prefix);
+    }
+
+    private static Result<HelpdeskMessage> Outgoing(HelpdeskRequest request, Guid authorId, Guid periodId,
+        string? text, DateTime nowUtc, string? prefix)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (authorId == Guid.Empty || periodId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc
-            || nowUtc < request.CreatedAtUtc || string.IsNullOrWhiteSpace(text) || text.Length > TextLimits.LongText)
+            || nowUtc < request.CreatedAtUtc || prefix is null && string.IsNullOrWhiteSpace(text) || text?.Length > TextLimits.LongText)
             return RequestErrors.InvalidRequest;
         if (request.Status == HelpdeskRequestStatus.Deleted) return RequestErrors.ConcurrencyConflict;
 
-        request.ScheduleReply(nowUtc);
+        if (prefix is null) request.ScheduleReply(nowUtc);
+        else
+        {
+            // El turno debe enviar el comentario sin reiniciar la conservación del pedido.
+            if (request.JiraId is not null && request.DeliveryState == HelpdeskDeliveryState.Delivered)
+                request.RetrySync(nowUtc);
+            text = string.IsNullOrWhiteSpace(text) ? prefix : $"{prefix}\n{text}";
+        }
         return new HelpdeskMessage
         {
             RequestId = request.Id,
