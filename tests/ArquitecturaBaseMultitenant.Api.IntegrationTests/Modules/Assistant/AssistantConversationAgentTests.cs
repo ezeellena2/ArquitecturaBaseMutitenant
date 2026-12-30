@@ -39,7 +39,7 @@ public sealed class AssistantConversationAgentTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Task<AssistantTurnTestSession> ChannelSessionAsync(ProviderProbe probe) =>
+    internal static Task<AssistantTurnTestSession> ChannelSessionAsync(ProviderProbe probe) =>
         AssistantTurnTestSession.CreateAsync("business", workerEnabled: false, configure: builder =>
             builder.ConfigureTestServices(services =>
             {
@@ -542,6 +542,7 @@ public sealed class AssistantConversationAgentTests
         internal TaskCompletionSource AllStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource FirstStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal string? Response { get; set; }
+        internal string? FailureCode { get; set; }
         internal string? Instructions { get; set; }
 
         internal void Add(string text)
@@ -572,6 +573,7 @@ public sealed class AssistantConversationAgentTests
             probe.Add(Assert.Single(messages, message => message.Role == ChatRole.User).Text);
             probe.FirstStarted.TrySetResult();
             await probe.Release.Task.WaitAsync(ct);
+            if (probe.FailureCode is { } code) return new(null, null, code);
             return new(probe.Response ?? """
                 {"actions":[{"kind":"AnswerFromKnowledge","reply":"Respuesta corta","used":[],"prefill":[]}]}
                 """, new(10, 2, 0, 0, 0, 0, 0, true), null);
