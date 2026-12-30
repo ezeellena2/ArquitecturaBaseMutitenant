@@ -4,6 +4,8 @@ En una organización, la persona puede [pedir ayuda y seguir un pedido](../manua
 
 ## Quién puede ver un pedido
 
+Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `HelpdeskAccessGuard` renueva las generaciones antes de consultar el módulo y los permisos. Así descarta el contenido si otra copia revoca la lectura durante la consulta, aunque Redis conserve la entrada anterior. `HelpdeskReadPermissionChangeTests` lo comprueba para la lista y el detalle privado.
+
 | Acceso | Qué permite |
 | --- | --- |
 | Organización con `helpdesk.request` | Crear y consultar los pedidos propios de la membresía actual. Un enlace compartido permite abrir un pedido de otra persona de la misma organización mientras siga abierto. |
