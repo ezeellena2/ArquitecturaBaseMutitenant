@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
-using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -56,13 +55,13 @@ public sealed class OpenRouterHelpdeskIsolationTests
     private static async Task CheckAuthorityAndIdentityAsync(Helpdesk first, Provider provider)
     {
         first.UseAuthorized = false;
-        Assert.Contains(Permissions.Helpdesk.Request, first.PermissionsGranted);
+        Assert.True(first.CanRequestHelp);
         Assert.Equal(AccessErrors.Wrong, (await first.Guard.ResolveAsync(Classification, Ct)).Error);
         first.UseAuthorized = true;
         var selected = await first.SelectAsync();
-        first.PermissionsGranted.Clear();
+        first.CanRequestHelp = false;
         Assert.Equal(AccessErrors.Wrong, (await first.ClassifyAsync(selected, provider)).Error);
-        first.PermissionsGranted.Add(Permissions.Helpdesk.Request);
+        first.CanRequestHelp = true;
 
         first.UserId = Guid.CreateVersion7();
         var replacement = await first.SelectAsync();
@@ -105,7 +104,8 @@ public sealed class OpenRouterHelpdeskIsolationTests
         private readonly Guid _period = Guid.CreateVersion7();
         public Guid UserId { get; set; } = user;
         public Balance Balance { get; } = balance;
-        public HashSet<string> PermissionsGranted { get; } = [Permissions.Helpdesk.Request];
+        // El módulo opcional resuelve helpdesk.request. El doble solo aporta el resultado de esa decisión.
+        public bool CanRequestHelp { get; set; } = true;
         public bool UseAuthorized { get; set; } = true;
         public OpenRouterUsageGuard Guard => new(this);
 
@@ -118,10 +118,9 @@ public sealed class OpenRouterHelpdeskIsolationTests
         public Task<OpenRouterUsageScope?> ReadAsync(OpenRouterUsageRequest request, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            var canAsk = PermissionsGranted.Contains(Permissions.Helpdesk.Request);
             return Task.FromResult<OpenRouterUsageScope?>(new(
                 new(UserId, Access.Business, Balance.Account.OrganizationId, _period, "web"),
-                Classification, canAsk && UseAuthorized, true, true, Balance.Connection,
+                Classification, CanRequestHelp && UseAuthorized, true, true, Balance.Connection,
                 new(Balance.Account, UserId, Balance.LimitsVersion, true, Balance.Remaining > 0)));
         }
     }
