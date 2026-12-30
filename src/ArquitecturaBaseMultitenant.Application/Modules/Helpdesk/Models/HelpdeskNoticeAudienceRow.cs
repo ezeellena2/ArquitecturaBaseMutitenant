@@ -21,6 +21,6 @@ internal sealed record HelpdeskNoticeFact(Guid Id, Guid TenantId, Guid RequestId
     HelpdeskFactKind Kind, bool Withdrawn);
 
 /// <summary>Estado actual de una entrega ya agrupada por pedido, episodio y destinatario.</summary>
-internal sealed record HelpdeskNoticeAudience(ServiceNoticeTarget Target, HelpdeskMemberAccess Member,
+internal sealed record HelpdeskNoticeAudienceRow(ServiceNoticeTarget Target, HelpdeskMemberAccess Member,
     HelpdeskRequestScope Scope, bool Enabled, bool Participates, DateTime? MutedUntilUtc, HelpdeskNoticeChoices Choices,
     OutboxStatus State, long ThroughRevision, IReadOnlyList<HelpdeskNoticeFact> Facts, string Organization);

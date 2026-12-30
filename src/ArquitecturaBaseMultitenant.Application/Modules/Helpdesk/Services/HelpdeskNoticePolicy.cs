@@ -32,7 +32,7 @@ internal sealed class HelpdeskNoticePolicy(IHelpdeskNoticeAudienceReader reader,
             ? ReturnUrls.Request(target.RequestId) : null;
     }
 
-    private static bool CanRead(HelpdeskNoticeAudience row)
+    private static bool CanRead(HelpdeskNoticeAudienceRow row)
     {
         var target = row.Target;
         var member = row.Member;

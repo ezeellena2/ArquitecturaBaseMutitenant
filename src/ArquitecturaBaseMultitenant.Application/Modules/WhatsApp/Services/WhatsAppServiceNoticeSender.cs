@@ -1,10 +1,10 @@
 using System.Globalization;
-using System.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -13,9 +13,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Prepara el último intento del outbox con la ventana actual del número de Plataforma.</summary>
 internal sealed class WhatsAppServiceNoticeSender(IWhatsAppServiceNoticeReader routes, TimeProvider clock) : IServiceNoticeSender
 {
-    private static readonly ResourceManager Texts = new(
-        "ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources.ServiceNotice", typeof(WhatsAppServiceNoticeSender).Assembly);
-
     public async Task<OutboxDeliveryReceipt> SendAsync(ServiceNoticeTarget target, IServiceNoticePreference preference,
         IChannelReceiptSender transport, CancellationToken ct)
     {
@@ -42,7 +39,7 @@ internal sealed class WhatsAppServiceNoticeSender(IWhatsAppServiceNoticeReader r
         return await transport.SendWithReceiptAsync(JsonSerializer.Serialize(message), null, target.MessageId, ct);
     }
 
-    private static WhatsAppOutboundMessage? Prepare(WhatsAppServiceNoticeRoute route, ServiceNotice notice, DateTime nowUtc)
+    private static WhatsAppOutboundMessage? Prepare(WhatsAppServiceNoticeRouteRow route, ServiceNotice notice, DateTime nowUtc)
     {
         var language = route.Language;
         if (language is not ("es" or "en")) return null;
@@ -54,7 +51,7 @@ internal sealed class WhatsAppServiceNoticeSender(IWhatsAppServiceNoticeReader r
                 link.Scheme != Uri.UriSchemeHttps || link.UserInfo.Length > 0) return null;
             var culture = CultureInfo.GetCultureInfo(language);
             return new(route.PhoneNumberId!, route.VerifiedPhone!, string.Empty, language, [],
-                Body: Texts.GetString("Body", culture), LinkLabel: Texts.GetString("Link", culture),
+                Body: WhatsAppTexts.ResourceManager.GetString("ServiceNotice.Body", culture), LinkLabel: WhatsAppTexts.ResourceManager.GetString("ServiceNotice.Link", culture),
                 LinkUrl: link.AbsoluteUri, ReplyExpiresAtUtc: inbound + WhatsAppChatBase.Window);
         }
         return route.TemplateAvailable

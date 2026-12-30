@@ -5,5 +5,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 /// <summary>Solo el número conectado de Plataforma y el teléfono actualmente verificado de la cuenta.</summary>
 internal interface IWhatsAppServiceNoticeReader
 {
-    Task<WhatsAppServiceNoticeRoute?> ReadAsync(Guid userId, CancellationToken ct);
+    Task<WhatsAppServiceNoticeRouteRow?> ReadAsync(Guid userId, CancellationToken ct);
 }

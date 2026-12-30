@@ -140,8 +140,8 @@ public sealed class HelpdeskNoticePreferenceTests
     {
         internal FakeTimeProvider Clock { get; } = new();
         internal HelpdeskNoticePolicy Policy => new(this, Clock);
-        internal HelpdeskNoticeAudience Row { get; set; } = Create(Guid.NewGuid());
-        internal static HelpdeskNoticeAudience Create(Guid user)
+        internal HelpdeskNoticeAudienceRow Row { get; set; } = Create(Guid.NewGuid());
+        internal static HelpdeskNoticeAudienceRow Create(Guid user)
         {
             var key = new ServiceNoticeTarget(Guid.NewGuid(), user, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
             return new(key, new(key.TenantId, user, key.PeriodId, true, false),
@@ -150,7 +150,7 @@ public sealed class HelpdeskNoticePreferenceTests
                 [new(Guid.NewGuid(), key.TenantId, key.RequestId, key.Episode, 1, HelpdeskFactKind.Reply, false)], "Delta");
         }
 
-        public Task<HelpdeskNoticeAudience?> ReadCurrentAsync(ServiceNoticeTarget target, CancellationToken ct)
-            => Task.FromResult<HelpdeskNoticeAudience?>(Row);
+        public Task<HelpdeskNoticeAudienceRow?> ReadCurrentAsync(ServiceNoticeTarget target, CancellationToken ct)
+            => Task.FromResult<HelpdeskNoticeAudienceRow?>(Row);
     }
 }

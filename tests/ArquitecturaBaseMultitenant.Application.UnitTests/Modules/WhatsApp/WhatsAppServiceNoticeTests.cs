@@ -31,14 +31,18 @@ public sealed class WhatsAppServiceNoticeTests
         Assert.Null(message.ChannelId);
     }
 
-    [Fact]
-    public async Task In_window_without_template_only_the_public_link_and_neutral_text_leave()
+    [Theory]
+    [InlineData("es", "Hay novedades en un pedido de soporte.", "Ver pedido")]
+    [InlineData("en", "There is an update on a support request.", "View request")]
+    public async Task In_window_without_template_only_the_public_link_and_neutral_text_leave(
+        string language, string body, string label)
     {
         var scene = new Scene();
-        scene.Route = scene.Route with { TemplateAvailable = false };
+        scene.Route = scene.Route with { TemplateAvailable = false, Language = language };
         Assert.True((await scene.SendAsync()).IsAccepted);
         var message = Assert.Single(scene.Messages);
-        Assert.NotNull(message.Body);
+        Assert.Equal(body, message.Body);
+        Assert.Equal(label, message.LinkLabel);
         Assert.Empty(message.BodyParameters);
         Assert.Equal("https://example.org/org/soporte/" + scene.Target.RequestId, message.LinkUrl);
         Assert.Equal(scene.Route.LastInboundAtUtc!.Value.AddHours(24), message.ReplyExpiresAtUtc);
@@ -94,7 +98,7 @@ public sealed class WhatsAppServiceNoticeTests
         private readonly FakeTimeProvider clock = new();
         internal ServiceNoticeTarget Target { get; } = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        internal WhatsAppServiceNoticeRoute Route { get; set; }
+        internal WhatsAppServiceNoticeRouteRow Route { get; set; }
         internal bool RevokeOnRefresh { get; init; }
         private int reads;
         private readonly Guid factId = Guid.NewGuid();
@@ -110,10 +114,10 @@ public sealed class WhatsAppServiceNoticeTests
         internal Task<OutboxDeliveryReceipt> SendAsync() =>
             new WhatsAppServiceNoticeSender(this, clock).SendAsync(Target, this, this, Ct);
 
-        public Task<WhatsAppServiceNoticeRoute?> ReadAsync(Guid userId, CancellationToken ct)
+        public Task<WhatsAppServiceNoticeRouteRow?> ReadAsync(Guid userId, CancellationToken ct)
         {
             if (++reads == 2 && RevokeOnRefresh) Revoked = true;
-            return Task.FromResult<WhatsAppServiceNoticeRoute?>(Route);
+            return Task.FromResult<WhatsAppServiceNoticeRouteRow?>(Route);
         }
 
         public Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, CancellationToken ct)

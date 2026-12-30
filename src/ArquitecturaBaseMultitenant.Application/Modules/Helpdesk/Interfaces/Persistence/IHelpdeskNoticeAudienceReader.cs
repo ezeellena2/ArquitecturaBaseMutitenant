@@ -6,5 +6,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 /// <summary>Lee la reserva vigente, sus hechos y la membresía activa con permisos refrescados. Devuelve null al perder alcance.</summary>
 internal interface IHelpdeskNoticeAudienceReader
 {
-    Task<HelpdeskNoticeAudience?> ReadCurrentAsync(ServiceNoticeTarget target, CancellationToken ct);
+    Task<HelpdeskNoticeAudienceRow?> ReadCurrentAsync(ServiceNoticeTarget target, CancellationToken ct);
 }
