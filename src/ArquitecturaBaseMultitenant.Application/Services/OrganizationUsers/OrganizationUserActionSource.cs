@@ -31,7 +31,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 /// <list type="bullet">
 /// <item>Un <c>Choices</c> se escribe como una lista: cada elemento es un nombre (sumar) o <c>{op: "add" | "remove", value}</c>;
 /// al crear solo se suma. Se resuelve como <c>[{op, id, doubt?}]</c>.</item>
-/// <item>Un nombre igual resuelve; uno parecido también, con «Revisá» si hay más de uno parecido o si no hay uno igual. Sin
+/// <item>Un nombre igual o un parecido único resuelven. Varios parecidos sin un único exacto dejan una duda. Sin
 /// coincidencia, vuelve al modelo con la ruta del elemento. Sumar busca con el lector (<see cref="RoleActionResolver"/>);
 /// quitar elige entre los que la persona tiene ahí.</item>
 /// <item>La empresa y los roles se resuelven y se nombran solo con lo que piden sus listas en el diálogo de siempre
@@ -149,6 +149,26 @@ internal sealed class OrganizationUserActionSource(
         return listed.WithItems<AssistantActionChoiceRow>(rows);
     }
 
+    private async Task<Result<OrganizationUserRow>> ResolveTargetAsync(AssistantActionDraft draft, PermissionsByPlace held,
+        CancellationToken cancellationToken)
+    {
+        OrganizationUserRow target;
+        if (draft.TargetId is { } targetId)
+        {
+            if (await members.FindAsync(targetId, cancellationToken) is not { } member) return MemberErrors.NotFound;
+            target = member;
+        }
+        else
+        {
+            var found = await members.MatchAsync(draft.Target, cancellationToken);
+            if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
+            target = found.Value;
+        }
+        if (!await CanActOnAsync(held, draft.Action, target, cancellationToken))
+            return draft.RequireExactReferences ? MemberErrors.HasMorePermissions : Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
+        return target;
+    }
+
     public async Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -157,19 +177,9 @@ internal sealed class OrganizationUserActionSource(
         OrganizationUserRow? target = null;
         if (action.Target is not null)
         {
-            if (draft.TargetId is { } targetId)
-            {
-                target = await members.FindAsync(targetId, cancellationToken);
-                if (target is null) return MemberErrors.NotFound;
-            }
-            else
-            {
-                var found = await members.MatchAsync(draft.Target, cancellationToken);
-                if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
-                target = found.Value;
-            }
-            if (!await CanActOnAsync(held, action, target, cancellationToken))
-                return draft.RequireExactReferences ? MemberErrors.HasMorePermissions : Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
+            var found = await ResolveTargetAsync(draft, held, cancellationToken);
+            if (found.IsFailure) return found.Error;
+            target = found.Value;
         }
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -182,6 +192,7 @@ internal sealed class OrganizationUserActionSource(
             else values.Add(new(EmailField, email.Value, JsonSerializer.SerializeToElement(created.Value.Value), null));
         }
 
+        var context = new RoleInputContext(held, action.Kind, values, errors, draft.RequireExactReferences);
         Guid? companyId = null;
         if (inputs.TryGetValue(CompanyField, out var companyInput))
         {
@@ -194,11 +205,11 @@ internal sealed class OrganizationUserActionSource(
             else
             {
                 companyId = company.Value.Id;
+                context.Confirmation.Company(company.Value.Id, company.Value.Version);
                 values.Add(company.Value.Resolved);
             }
         }
 
-        var context = new RoleInputContext(held, action.Kind, values, errors, draft.RequireExactReferences);
         if (inputs.TryGetValue(RolesField, out var organizationRoles))
             await ResolveRolesAsync(organizationRoles, null, target?.Roles, context, cancellationToken);
         if (inputs.TryGetValue(CompanyRolesField, out var companyRoles))
@@ -215,6 +226,8 @@ internal sealed class OrganizationUserActionSource(
         return MemberActionResolver.WithSubject(new AssistantActionResolution(action, target?.MemberId, target?.Version, values)
         {
             CompanyId = companyId,
+            NeedsScreen = context.Confirmation.NeedsScreen,
+            References = context.Confirmation.References,
         }, target);
     }
 
@@ -232,15 +245,18 @@ internal sealed class OrganizationUserActionSource(
         ArgumentNullException.ThrowIfNull(resolution);
         var action = resolution.Action;
         var held = await delegation.ReadHeldAsync(cancellationToken);
+        OrganizationUserRow? member = null;
         AssistantActionTargetView? target = null;
         if (action.Target is not null)
         {
             if (await members.FindAsync(resolution.TargetId, cancellationToken) is not { } row) return MemberErrors.NotFound;
             if (!await CanActOnAsync(held, action, row, cancellationToken)) return MemberErrors.HasMorePermissions;
+            member = row;
             target = MemberActionResolver.TargetOf(row, row.Version);
         }
 
         var views = new List<AssistantActionValueView>();
+        var confirmation = new InvitationPolicy();
         Guid? companyId = null;
         foreach (var value in resolution.Values)
         {
@@ -253,6 +269,7 @@ internal sealed class OrganizationUserActionSource(
                     if (await companies.FindActiveAsync(held, AssistantActionInputs.IdOf(value.Resolved), cancellationToken) is not { } company)
                         return CompanyErrors.NotFound;
                     companyId = company.Id;
+                    confirmation.Company(company.Id, company.Version);
                     views.Add(new(CompanyField, JsonSerializer.SerializeToElement(company.Id.ToString("D")), company.Name, value.Doubt));
                     break;
             }
@@ -260,9 +277,9 @@ internal sealed class OrganizationUserActionSource(
         var roleValues = resolution.Values.Where(value => value.Field is RolesField or CompanyRolesField)
             .Select(value => (value.Field, Ops: AssistantActionInputs.OpsOf<Guid>(value.Resolved))).ToArray();
         if (roleValues.Any(value => value.Field == CompanyRolesField) && companyId is null) return CompanyErrors.NotFound;
-        if (roleValues.All(value => value.Ops.Length == 0)) return new AssistantActionReview(target, views);
-        if (!RoleActionResolver.CanRead(held)) return RoleErrors.NotFound;
+        if (roleValues.Any(value => value.Ops.Length > 0) && !RoleActionResolver.CanRead(held)) return RoleErrors.NotFound;
         var known = await roles.ListByIdsAsync(roleValues.SelectMany(value => value.Ops).Select(op => op.Id), cancellationToken);
+        var current = Assignments(member).ToHashSet();
         foreach (var value in roleValues)
         {
             var place = value.Field == RolesField ? null : companyId;
@@ -270,11 +287,13 @@ internal sealed class OrganizationUserActionSource(
             {
                 if (!known.TryGetValue(element.Id, out var role) || !FitsPlace(role, place)) return RoleErrors.NotFound;
                 if (!CanGrant(held, role, place)) return MemberErrors.RolesNotHeld;
+                confirmation.Role(role);
+                var label = RoleTexts.Name(role.Name);
                 views.Add(new(value.Field, JsonSerializer.SerializeToElement(new { op = element.Op, id = role.Id.ToString("D") }),
-                    RoleTexts.Name(role.Name), element.Doubt));
+                    label, element.Doubt) { Before = current.Contains((role.Id, place)) ? label : null });
             }
         }
-        return new AssistantActionReview(target, views);
+        return new AssistantActionReview(target, views) { NeedsScreen = confirmation.NeedsScreen, References = confirmation.References };
     }
 
     /// <summary>
@@ -375,7 +394,11 @@ internal sealed class OrganizationUserActionSource(
                 context.Errors[path] = [RoleErrors.NotFoundCode];
             else if (!CanGrant(context.Held, match.Item, companyId))
                 context.Errors[path] = [MemberErrors.RolesNotHeldCode];
-            else resolved.Add(new(op, match.Item.Id, match.Doubt));
+            else
+            {
+                context.Confirmation.Role(match.Item);
+                resolved.Add(new(op, match.Item.Id, match.Doubt));
+            }
         }
         var doubt = resolved.Any(item => item.Doubt is not null) ? AssistantActionDoubts.Similar : null;
         context.Values.Add(new(input.Field, input.Value, JsonSerializer.SerializeToElement(resolved, AssistantActionInputs.Json), doubt));
@@ -433,7 +456,35 @@ internal sealed class OrganizationUserActionSource(
 
     /// <summary>Lo que lee una vez la resolución para cada <c>Choices</c>: lo que tiene quien pide, la acción y dónde anota.</summary>
     private sealed record RoleInputContext(PermissionsByPlace Held, AssistantActionKind Kind, List<AssistantActionResolvedValue> Values,
-        Dictionary<string, string[]> Errors, bool RequireExactReferences);
+        Dictionary<string, string[]> Errors, bool RequireExactReferences)
+    {
+        internal InvitationPolicy Confirmation { get; } = new();
+    }
+
+    // Una futura inclusión o un permiso desconocido también exige pantalla. WithIncluded conserva ambos.
+    internal static bool SafeToInvite(IEnumerable<string> permissions) =>
+        Permissions.Inclusions.WithIncluded(permissions).All(permission => permission is
+            Permissions.Assistant.Use or Permissions.Users.Read or Permissions.Roles.Read or Permissions.Companies.Read or
+            Permissions.Company.Members.Read or Permissions.Forms.Read or Permissions.Forms.CatalogsRead or Permissions.Forms.RecordsCreate);
+
+    /// <summary>La resolución y la revisión registran el estado de las mismas filas autorizadas que nombran.</summary>
+    private sealed class InvitationPolicy
+    {
+        internal List<AssistantActionReference> References { get; } = [];
+        internal bool NeedsScreen { get; private set; }
+
+        internal void Company(Guid id, uint version)
+        {
+            References.Add(new("company", id, version));
+            NeedsScreen |= version == 0;
+        }
+
+        internal void Role(RoleRow role)
+        {
+            References.Add(new("role", role.Id, role.Version));
+            NeedsScreen |= role.Version == 0 || !SafeToInvite(role.Permissions);
+        }
+    }
 
     /// <summary>Lo que pide la pantalla: los roles de organización, los de cada empresa y cada par rol y empresa.</summary>
     private sealed record DesiredRoles(HashSet<Guid> Organization, InviteCompanyRolesRequest[] Companies,
