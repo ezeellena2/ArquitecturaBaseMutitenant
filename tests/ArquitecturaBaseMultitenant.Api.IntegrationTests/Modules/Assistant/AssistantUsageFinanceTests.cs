@@ -324,7 +324,7 @@ public sealed class AssistantUsageFinanceTests
     {
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
-        var sql = new UsageSqlProbe();
+        var sql = new RequestSqlRecorder();
         using var host = Host(factory, sql: sql);
         using var client = Client(host);
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
@@ -350,17 +350,11 @@ public sealed class AssistantUsageFinanceTests
         await OperationAsync(host, account.UserId, Access.Platform, null, null, AssistantKeyFunding.PlatformKey,
             null, NowUtc, [4m], 100);
         using var warm = await ReadAsync(operatorClient, Platform + "&page=1&pageSize=10");
-        sql.Arm();
+        sql.Take();
         using var page1 = await ReadAsync(operatorClient, Platform + "&page=1&pageSize=10");
-        var firstCommands = sql.Disarm();
-        sql.Arm();
+        var firstCommands = sql.Take();
         using var page2 = await ReadAsync(operatorClient, Platform + "&page=2&pageSize=10");
-        var secondCommands = sql.Disarm();
-        Assert.Contains(firstCommands, command => command.Contains("AssistantFinancial", StringComparison.Ordinal)
-            && command.Contains("LIMIT", StringComparison.Ordinal));
-        Assert.Contains(secondCommands, command => command.Contains("AssistantFinancial", StringComparison.Ordinal)
-            && command.Contains("OFFSET", StringComparison.Ordinal));
-        Assert.InRange(firstCommands.Length - secondCommands.Length, -2, 2);
+        AssertPagedSql(firstCommands, sql.Take());
         foreach (var page in new[] { page1.RootElement, page2.RootElement })
         {
             AssertMoney(page, "cost", 37m);
@@ -408,8 +402,10 @@ public sealed class AssistantUsageFinanceTests
     {
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
-        var sql = new UsageSqlProbe();
-        using var host = Host(factory, sql: sql);
+        var control = new UsageSqlProbe();
+        var sql = new RequestSqlRecorder();
+        using var initial = Host(factory, sql: control);
+        using var host = sql.Attach(initial);
         using var client = Client(host);
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await OrganizationAsync(factory, client, owner, "Usage days");
@@ -427,15 +423,23 @@ public sealed class AssistantUsageFinanceTests
                     AssistantKeyFunding.PlatformKey, 10m, day.AddMinutes(1), [.00015m], 1000);
         }
         using var warm = await ReadAsync(client, Business + "&groupBy=day&pageSize=10");
-        sql.Arm();
+        sql.Take();
+        // El mismo host puede atender trabajos de fondo entre dos mediciones de la ruta.
+        const string marker = "control-337";
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            control.Target = db;
+            for (var i = 0; i < 4; i++)
+                await db.Users.AsNoTracking().TagWith(marker).AnyAsync(Ct);
+            control.Target = null;
+            Assert.Equal(4, control.Commands.Count(text => text.Contains(marker, StringComparison.Ordinal)));
+        }
         using var first = await ReadAsync(client, Business + "&groupBy=day&page=1&pageSize=10");
-        var firstSql = sql.Disarm();
-        sql.Arm();
+        var firstSql = sql.Take();
+        Assert.DoesNotContain(firstSql, command => command.Sql.Contains(marker, StringComparison.Ordinal));
         using var next = await ReadAsync(client, Business + "&groupBy=day&page=2&pageSize=10");
-        var nextSql = sql.Disarm();
-        Assert.Contains(nextSql, command => command.Contains("AssistantFinancial", StringComparison.Ordinal)
-            && command.Contains("OFFSET", StringComparison.Ordinal));
-        Assert.InRange(firstSql.Length - nextSql.Length, -2, 2);
+        AssertPagedSql(firstSql, sql.Take());
         foreach (var response in new[] { first.RootElement, next.RootElement })
         {
             AssertMoney(response, "cost", .00195m);
@@ -516,10 +520,10 @@ public sealed class AssistantUsageFinanceTests
                 10m, NowUtc, [.000150m], 1000);
         using (var scope = host.Services.CreateScope())
         {
-            sql.Arm();
+            sql.Target = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var names = await scope.ServiceProvider.GetRequiredService<IUserDisplayNameReader>().FindAsync([owner.UserId, member.UserId], Ct);
-            // El alta del integrante deja avisos que esta misma copia atiende mientras tanto: cuenta solo la lectura de nombres.
-            var command = Assert.Single(sql.Disarm(), text => text.Contains("\"DisplayName\"", StringComparison.Ordinal));
+            sql.Target = null;
+            var command = Assert.Single(sql.Commands, text => text.Contains("\"DisplayName\"", StringComparison.Ordinal));
             Assert.Equal(2, names.Count);
             foreach (var column in new[] { "Email", "PhoneNumber", "PasswordHash", "SecurityStamp", "ConcurrencyStamp" })
                 Assert.DoesNotContain(column, command, StringComparison.Ordinal);
@@ -623,16 +627,22 @@ public sealed class AssistantUsageFinanceTests
         Assert.Equal(fraction, response.GetProperty("budgetProgress").GetProperty("fraction").GetDecimal());
         Assert.Equal(status, response.GetProperty("budgetProgress").GetProperty("status").GetString());
     }
+    private static void AssertPagedSql(RequestSqlRecorder.Command[] first, RequestSqlRecorder.Command[] next)
+    {
+        Assert.Contains(first, command => command.Sql.Contains("AssistantFinancial", StringComparison.Ordinal)
+            && command.Sql.Contains("LIMIT", StringComparison.Ordinal));
+        Assert.Contains(next, command => command.Sql.Contains("AssistantFinancial", StringComparison.Ordinal)
+            && command.Sql.Contains("OFFSET", StringComparison.Ordinal));
+        Assert.InRange(first.Length - next.Length, -2, 2);
+    }
     private sealed class UsageSqlProbe : DbCommandInterceptor
     {
-        private readonly List<string> commands = [];
-        private bool armed;
-        internal void Arm() { commands.Clear(); armed = true; }
-        internal string[] Disarm() { armed = false; return commands.ToArray(); }
+        internal ApplicationDbContext? Target { get; set; }
+        internal List<string> Commands { get; } = [];
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
             CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
-            if (armed) commands.Add(command.CommandText);
+            if (Target is not null && ReferenceEquals(eventData.Context, Target)) Commands.Add(command.CommandText);
             return ValueTask.FromResult(result);
         }
     }
