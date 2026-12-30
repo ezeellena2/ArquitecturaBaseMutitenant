@@ -30,7 +30,7 @@ Respetar los límites de [320](spec-parte-catalogos.md) y las [reglas de ítems]
 
 ### Proveedor y modelo
 
-**318** amplía la selección vigente en Funcionamiento. Mantener chat Anthropic y voz OpenAI. Primero verificar herramientas para chat OpenAI, después Gemini. DeepSeek y Alibaba quedan en evaluación. Documentos usa su propia finalidad, incluso con [planillas](../../formularios/documentos-lectura-generica/plan.md). Reutilizar [catálogo y políticas existentes](spec-parte-contraste.md#proveedor-y-modelo). Coordinar con [P2](../../inteligencia-artificial/etapas/ia-p2-proveedores/plan.md) sin anticipar su prepago ni duplicar la configuración.
+**318** amplía la selección vigente en Funcionamiento. Mantener chat Anthropic y voz OpenAI. Primero verificar herramientas para chat OpenAI, después Gemini. DeepSeek y Alibaba quedan en evaluación. Documentos usa su propia finalidad, incluso con [planillas](../../formularios/documentos-lectura-generica/plan.md). Reutilizar [catálogo y políticas existentes](spec-parte-contraste.md#proveedor-y-modelo). Aplicar la [decisión de OpenRouter del 30/12/2026](../../inteligencia-artificial/etapas/ia-p2-proveedores/plan.md#openrouter). El tramo de OpenRouter con dobles empieza en paralelo con Soporte. La conexión general se administra en Integraciones de Plataforma y cada organización podrá aportar su clave. Conservar los proveedores directos.
 
 ### KAN-476 · MCP saliente
 
@@ -114,7 +114,7 @@ Al perder el módulo requerido, retirar su aporte del Asistente y Claude y deneg
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Va en el núcleo o es un módulo](../../../rules/modulos.md) | Sí | T1 · 317-módulos · Formularios conserva publicación y registro, WhatsApp la conversación, Asistente el proveedor | `WhatsAppModule.cs` | El núcleo compila sin esos módulos. |  |
+| ★ [Va en el núcleo o es un módulo](../../../rules/modulos.md) | Sí | T1 · 317-módulos · Formularios conserva publicación y registro, WhatsApp la conversación, el Asistente su selección de modelos y Plataforma la conexión común de OpenRouter | `WhatsAppModule.cs` | El núcleo compila sin esos módulos. |  |
 | ★ [Se quita sin romper nada](../../../rules/modulos.md) | Sí | 317-retiro · Al apagar o quitar retirar en Asistente y Claude lo que depende del módulo | `ModuleIsolationTests.cs` | Rechazar también llamada directa y entrega en curso. Mantener los otros canales autorizados. |  |
 | ★ [A quién necesita y quién lo necesita](../../../rules/modulos.md) | Sí | 321-puertos · Comprobar versión publicada y número disponible por los puertos vigentes | `WhatsAppFormSendPolicy.cs` | Sin Formularios desaparece la oferta del formulario. El chat común sigue disponible. |  |
 | ☆ [Se prende por organización](../../../rules/modulos-habilitados.md) | Sí | T2 · 318-habilitación · Comprobar disponibilidad para la organización, propósito y modelo | `AssistantModelCompatibilityPolicy.cs` | Una credencial ajena nunca completa una configuración faltante. |  |
@@ -194,7 +194,7 @@ Al perder el módulo requerido, retirar su aporte del Asistente y Claude y deneg
 | ★ [Capas](../../../rules/capas-y-flujo.md) | Sí | 317-capas · Mantener la publicación en Formularios y la salida en WhatsApp | `IStructuredFormSource.cs` | Compilar por módulo y comprobar las dependencias. |  |
 | ★ [SOLID y responsabilidades](../../../rules/capas-y-flujo.md) | Sí | 318-responsabilidad · Separar selección, compatibilidad y transporte de cada proveedor | `AssistantModelCompatibilityPolicy.cs` | Una capacidad ausente bloquea solo su operación. |  |
 | ★ [Patrones y piezas que ya existen](../../../rules/duplicacion.md) | Sí | T7 · 321-recuperación · Reusar el envío recuperable de KAN-667 | `WhatsAppFormSendService.cs` | Repetir con mismo identificador devuelve el resultado anterior. |  |
-| ★ [Inyección de dependencias](../../../rules/capas-y-flujo.md) | Sí | 318-registro · Componer adaptadores en el módulo de Asistente | `AssistantModule.cs` | Probar con el módulo presente y retirado sin acoplar otros módulos. |  |
+| ★ [Inyección de dependencias](../../../rules/capas-y-flujo.md) | Sí | 318-registro · Separar los adaptadores del Asistente de la conexión de OpenRouter compartida por puerto del núcleo | `AssistantModule.cs` | Probar con dobles que Soporte conserva su acceso autorizado al quitar el Asistente. |  |
 | ☆ [Librería antes que código propio](../../../rules/duplicacion.md) | Sí | 318-adaptador · Contrastar el cliente disponible con los contratos requeridos antes de añadir dependencias | `AssistantProviderAdapterTests.cs` | Verificar cancelación, herramientas y costos con dobles. |  |
 
 ## 10. Cierre
