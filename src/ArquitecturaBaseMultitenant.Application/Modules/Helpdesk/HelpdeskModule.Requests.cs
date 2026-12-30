@@ -14,6 +14,9 @@ public static partial class HelpdeskModule
     private static void AddRequestServices(this IServiceCollection services)
     {
         services.AddScoped<HelpdeskAccessGuard>();
+        services.AddScoped<IHelpdeskDeletionService, HelpdeskDeletionService>();
+        services.AddScoped<IHelpdeskConversationService, HelpdeskConversationService>();
+        services.AddScoped<IDurableIdempotencyContributor, HelpdeskMessageIdempotencyContributor>();
         services.AddScoped<HelpdeskSubmissionGuard>();
         services.AddScoped<IFileUseContributor, HelpdeskFileUseContributor>();
         services.AddScoped<HelpdeskCaptureWriter>();
@@ -24,11 +27,15 @@ public static partial class HelpdeskModule
         services.AddScoped<INotificationSource, HelpdeskDeliveryNotificationSource>();
         services.AddScoped<HelpdeskLiveNoticeIssuer>();
         services.AddScoped<ILiveNoticeTopicGuard, HelpdeskLiveNoticeGuard>();
+        services.AddScoped<HelpdeskHistoryWriter>();
         services.AddScoped<IHelpdeskDeliveryService, HelpdeskDeliveryService>();
         services.AddScoped<IHelpdeskSyncStep, HelpdeskDeliveryStep>();
+        services.AddScoped<IHelpdeskOutgoingService, HelpdeskOutgoingService>();
+        services.AddScoped<IHelpdeskSyncStep, HelpdeskConversationDeliveryStep>();
         services.AddHelpdeskPrivacy();
         services.AddHelpdeskSync();
         services.AddScoped<IHelpdeskRequestService, HelpdeskRequestService>();
+        services.AddScoped<IHelpdeskMessageQueryService, HelpdeskMessageQueryService>();
         services.AddScoped<IHelpdeskRequestQueryService, HelpdeskRequestQueryService>();
         services.AddScoped<IDurableIdempotencyContributor, HelpdeskRequestIdempotencyContributor>();
     }

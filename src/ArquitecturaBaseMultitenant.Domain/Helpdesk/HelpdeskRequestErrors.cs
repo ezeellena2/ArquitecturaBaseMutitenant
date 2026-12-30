@@ -5,6 +5,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Helpdesk;
 /// <summary>Errores estables de los pedidos de soporte y las señales de su proveedor.</summary>
 public static class HelpdeskRequestErrors
 {
+    public const string SeenAheadCode = "Helpdesk.Request.SeenAhead";
+    public static Error SeenAhead => Error.Conflict(SeenAheadCode, "The receipt is ahead of the available messages.");
     public const string NotFoundCode = "Helpdesk.Request.NotFound";
     public const string HourlyLimitReachedCode = "Helpdesk.Request.HourlyLimitReached";
     public const string UploadBusyCode = "Helpdesk.Request.UploadBusy";

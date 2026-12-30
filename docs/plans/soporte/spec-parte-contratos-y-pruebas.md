@@ -10,6 +10,12 @@ Rutas relativas a `/api/organization/helpdesk`, con las mismas reglas que S1. To
 
 ### Conversar · S2
 
+**K2 · 30/12.** Se conserva la versión de S1 para el cliente anterior. El detalle de Organización suma `version`, `resolution` (identificador de la resolución vigente o nulo), `confirmUntilUtc` (fecha UTC o nula) y en `can` los indicadores `reply`, `confirm`, `delete` y `refresh`. El servidor vuelve a calcularlos con la sesión vigente. Un vínculo dudoso detiene las salidas. Actualizar pide una lectura, nunca un segundo envío.
+
+La página de mensajes devuelve `items`, `nextCursor`, `hasMore`, `seenRevision` y `receipt`. Cada mensaje trae `id`, `authorName`, `fromSupport`, `text`, `createdAtUtc`, `editedAtUtc` opcional y `deliveryState` de S1. Un lector sin participación recibe el comprobante y la revisión en nulo. El acuse se liga a organización, pedido, cuenta y período. Se conserva el orden por revisión del hilo, separado de la revisión de la cola. Confirmar exige el identificador de resolución vigente. Al indicar que sigue pasando se requieren de 1 a 3.985 caracteres de explicación. Plataforma puede fijar `confirmationDays` de 1 a 90 días, inicialmente 7, como en ArquitecturaBase. Borrar recibe `version` por consulta.
+
+«Míos» acepta `onlyUnseen` opcional, con contador `unseen` y marca booleana por fila. Una edición o un retiro no suman avisos. El historial completo usa la identidad del cambio, nunca solo el estado final. Ante páginas incompletas se conserva el corte anterior y se oculta de inmediato lo explícitamente retirado. Para responder, la cuenta técnica debe coincidir con el autor del comentario y la marca propia del mensaje para reconocer un acuse. La misma marca escrita por otra cuenta no basta.
+
 | Ruta | Quién | Entra | Sale |
 |---|---|---|---|
 | `GET requests/{id}/messages` | D1 | `after?`, `pageSize` | 200 · mensajes en orden: de quién, cuándo, si se editó y si ya salió. Cursor y comprobante de lectura (H5) |

@@ -14,7 +14,8 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Habla con una instalación fija de Jira. Un fallo nunca devuelve cuerpos, rutas, etiquetas ni secretos.</summary>
-internal sealed class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock) : IHelpdeskTicketClient
+internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock, string? reporterId = null)
+    : IHelpdeskTicketClient, IHelpdeskConversationClient
 {
     private const string IssuePath = "rest/api/3/issue";
     private const string SearchPath = "rest/api/3/search/jql";
@@ -55,18 +56,16 @@ internal sealed class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions
     {
         if (!draft.Target.IsValid || !Enum.IsDefined(draft.Type)) return new(HelpdeskTicketOutcome.Inaccessible);
         var typeId = draft.Type == HelpdeskRequestType.Problem ? Jira.ProblemIssueTypeId : Jira.ImprovementIssueTypeId;
-        var body = new
+        var fields = new Dictionary<string, object>
         {
-            fields = new
-            {
-                project = new { key = Jira.ProjectKey },
-                issuetype = new { id = typeId },
-                summary = draft.Title,
-                description = Description(draft),
-                labels = new[] { Customer, draft.Target.OrganizationLabel, draft.Target.RequestLabel },
-            },
+            ["project"] = new { key = Jira.ProjectKey },
+            ["issuetype"] = new { id = typeId },
+            ["summary"] = draft.Title,
+            ["description"] = Description(draft),
+            ["labels"] = new[] { Customer, draft.Target.OrganizationLabel, draft.Target.RequestLabel },
         };
-        var response = await SendAsync(HttpMethod.Post, IssuePath, body, ct);
+        if (reporterId is not null) fields.Add("reporter", new { id = reporterId });
+        var response = await SendAsync(HttpMethod.Post, IssuePath, new { fields }, ct);
         if (response.Issue is not { } issue) return response.Failure;
         return IdentityMatches(issue) ? new(HelpdeskTicketOutcome.Linked, issue.Id, issue.Key)
             : new(HelpdeskTicketOutcome.Uncertain, RetryAfter: response.Failure.RetryAfter);
@@ -79,13 +78,7 @@ internal sealed class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions
         if (response.Issue is not { } issue) return response.Failure;
         if (issue.Id != jiraId || !Match(issue, out var actual) || actual != target)
             return new(HelpdeskTicketOutcome.Inaccessible);
-        HelpdeskRequestStatus? status = issue.Fields?.Status?.StatusCategory?.Key switch
-        {
-            "new" => HelpdeskRequestStatus.Received,
-            "indeterminate" => HelpdeskRequestStatus.InProgress,
-            "done" => HelpdeskRequestStatus.Resolved,
-            _ => null,
-        };
+        var status = StatusOf(issue.Fields?.Status?.StatusCategory?.Key);
         if (status is null || Updated(issue.Fields?.Updated) is not { } updated)
             return new(HelpdeskTicketOutcome.Unavailable);
         return new(HelpdeskTicketOutcome.Linked, issue.Id, issue.Key, updated, status);
@@ -122,9 +115,7 @@ internal sealed class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions
     // El contrato de entrada ya sustituyó los identificadores y descartó pantallas, rutas y trazas sin validar.
     private static object Description(HelpdeskTicketDraft draft)
     {
-        var paragraphs = new List<object>();
-        foreach (var line in draft.Description.ReplaceLineEndings("\n").Split('\n'))
-            paragraphs.Add(line.Length == 0 ? new { type = "paragraph", content = Array.Empty<object>() } : Paragraph(line));
+        var paragraphs = TextLines(draft.Description).ToList();
         foreach (var item in new[] { draft.OrganizationName, draft.Screen, draft.ScreenPath, draft.ApiVersion, draft.LastTraceId })
             if (!string.IsNullOrWhiteSpace(item)) paragraphs.Add(Paragraph(item));
         paragraphs.Add(new
@@ -134,8 +125,9 @@ internal sealed class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions
         });
         return new { type = "doc", version = 1, content = paragraphs };
 
-        static object Paragraph(string text) => new { type = "paragraph", content = new[] { new { type = "text", text } } };
     }
+
+    private static object Paragraph(string text) => new { type = "paragraph", content = new[] { new { type = "text", text } } };
 
     // Al faltar la configuración, el módulo se retira sin registrar su validador. No armar una llamada parcial.
     private Uri? ConfiguredSite()
@@ -151,14 +143,26 @@ internal sealed class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions
 
     private async Task<Reply> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
     {
-        if (ConfiguredSite() is not { } site) return new(new(HelpdeskTicketOutcome.Unavailable));
+        if (path == SearchPath)
+        {
+            var page = await SendJsonAsync<Page>(method, path, body, HttpStatusCode.OK, ct);
+            return new(page.Failure, Page: page.Data);
+        }
+        var issue = await SendJsonAsync<Issue>(method, path, body, path == IssuePath ? HttpStatusCode.Created : HttpStatusCode.OK, ct);
+        return new(issue.Failure, Issue: issue.Data);
+    }
+
+    private async Task<(HelpdeskTicketResult Failure, T? Data)> SendJsonAsync<T>(HttpMethod method, string path,
+        object? body, HttpStatusCode expected, CancellationToken ct) where T : class
+    {
+        if (ConfiguredSite() is not { } site) return (new(HelpdeskTicketOutcome.Unavailable), null);
         using var request = new HttpRequestMessage(method, new Uri(site, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Jira.AccountEmail}:{Jira.ApiToken}")));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
 
-        var create = path == IssuePath;
+        var create = method == HttpMethod.Post && path != SearchPath;
         var unknown = create ? HelpdeskTicketOutcome.Uncertain : HelpdeskTicketOutcome.Unavailable;
         TimeSpan? retryAfter = null;
         try
@@ -167,18 +171,15 @@ internal sealed class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions
             var retry = response.Headers.RetryAfter;
             var delay = retry?.Delta ?? (retry?.Date - clock.GetUtcNow());
             if (delay > TimeSpan.Zero) retryAfter = delay;
-            if (response.StatusCode != (create ? HttpStatusCode.Created : HttpStatusCode.OK))
-                return new(new(Failure(response.StatusCode, create, method == HttpMethod.Get), RetryAfter: retryAfter));
-
+            if (response.StatusCode != expected)
+                return (new(Failure(response.StatusCode, create, method == HttpMethod.Get), RetryAfter: retryAfter), null);
+            if (expected == HttpStatusCode.NoContent) return (new(HelpdeskTicketOutcome.Linked), null);
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            var fallback = new HelpdeskTicketResult(unknown, RetryAfter: retryAfter);
-            return path == SearchPath
-                ? new(fallback, Page: await JsonSerializer.DeserializeAsync<Page>(stream, Json, ct))
-                : new(fallback, Issue: await JsonSerializer.DeserializeAsync<Issue>(stream, Json, ct));
+            return (new(unknown, RetryAfter: retryAfter), await JsonSerializer.DeserializeAsync<T>(stream, Json, ct));
         }
         catch (Exception exception) when (exception is JsonException || ExternalHttpFailureClassifier.TryClassify(exception, ct, out _))
         {
-            return new(new(unknown, RetryAfter: retryAfter));
+            return (new(unknown, RetryAfter: retryAfter), null);
         }
     }
 

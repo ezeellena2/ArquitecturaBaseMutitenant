@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -125,6 +126,29 @@ public sealed class HelpdeskAccessPolicyTests
         Assert.False(reader.CanRead(Private with { TenantId = Guid.CreateVersion7() }));
         Assert.False(HelpdeskAccessPolicy.ForIntegration(tenant, Guid.Empty, true, true).CanRead(Shared));
         Assert.False(HelpdeskAccessPolicy.ForIntegration(tenant, author, isActive: false, canReadAll: true).CanRead(Shared));
+    }
+
+    [Fact]
+    public void Reply_requires_participation_or_read_all_when_the_original_author_is_gone()
+    {
+        var reader = Person(Guid.CreateVersion7(), Guid.CreateVersion7(), all: true);
+        var coworker = Person(Guid.CreateVersion7(), Guid.CreateVersion7());
+        Assert.True(Person(author, period).CanReply(Private, false, true));
+        Assert.True(coworker.CanReply(Shared, true, true));
+        Assert.False(coworker.CanReply(Private, true, true));
+        Assert.False(reader.CanReply(Private, false, true));
+        Assert.True(reader.CanReply(Private, false, false));
+        Assert.False(coworker.CanReply(Shared, false, false));
+        Assert.False(HelpdeskAccessPolicy.ForIntegration(tenant, author, true, true).CanReply(Shared, false, false));
+        Assert.False(reader.CanReply(Private with { Status = HelpdeskRequestStatus.Deleted }, true, false));
+        Assert.False(reader.CanReply(Shared with { TenantId = Guid.CreateVersion7() }, true, false));
+    }
+
+    [Fact]
+    public void Delete_includes_read_all_but_read_all_does_not_imply_delete()
+    {
+        Assert.Contains(Permissions.Helpdesk.ReadAll, Permissions.Inclusions.Effective([Permissions.Helpdesk.Delete]));
+        Assert.DoesNotContain(Permissions.Helpdesk.Delete, Permissions.Inclusions.Effective([Permissions.Helpdesk.ReadAll]));
     }
 
     private HelpdeskAccessPolicy Person(Guid userId, Guid? periodId, bool request = true, bool all = false) =>

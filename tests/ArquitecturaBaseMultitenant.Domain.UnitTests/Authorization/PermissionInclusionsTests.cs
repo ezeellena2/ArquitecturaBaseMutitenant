@@ -64,6 +64,7 @@ public sealed class PermissionInclusionsTests
         Assert.Equal(new Dictionary<string, string[]>
         {
             ["modules.manage"] = ["modules.read"],
+            ["helpdesk.delete"] = ["helpdesk.readall"],
             ["users.invite"] = ["users.read"],
             ["users.manage"] = ["users.read"],
             ["roles.manage"] = ["roles.read"],

@@ -12,11 +12,14 @@ public enum HelpdeskDeliveryState { Pending, Uncertain, Delivered, Stopped }
 
 /// <summary>
 /// Pedido privado de la organización. El estado que ve la persona es independiente del envío a Jira.
-/// Solo un cambio de estado renueva el plazo de conservación en S1.
+/// El plazo de conservación avanza con los cambios de estado y las respuestas.
 /// </summary>
 public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWithoutBound
 {
     public const int TitleMaxLength = 120;
+
+    // Solo entre el historial completo y el estado del mismo corte, bajo el bloqueo del pedido.
+    private DateTime? _newResolutionAtUtc;
 
     private HelpdeskRequest() { }
 
@@ -47,6 +50,53 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
     public DateTime? FirstMissingAtUtc { get; private set; }
     public int Attempts { get; private set; }
     public int Revision { get; private set; } = 1;
+    public long ConversationRevision { get; private set; }
+    public Guid Episode { get; private set; }
+    public Guid? Resolution { get; private set; }
+    public Guid? ConfirmedResolution { get; private set; }
+
+    public bool CanConfirm(Guid authorId, Guid periodId, Guid resolution, DateTime nowUtc, int days) =>
+        Type == HelpdeskRequestType.Problem && Status == HelpdeskRequestStatus.Resolved
+        && AuthorId == authorId && AuthorPeriodId == periodId && authorId != Guid.Empty && periodId != Guid.Empty
+        && Resolution == resolution && resolution != Guid.Empty && ConfirmedResolution != resolution
+        && days is >= HelpdeskSettingsLimits.MinConfirmationDays and <= HelpdeskSettingsLimits.MaxConfirmationDays
+        && nowUtc.Kind == DateTimeKind.Utc && ClosedAtUtc is { } closed && nowUtc >= closed
+        && nowUtc - closed < TimeSpan.FromDays(days);
+
+    internal void MarkConfirmed(Guid resolution) => ConfirmedResolution = resolution;
+
+    internal void ScheduleReply(DateTime nowUtc)
+    {
+        var instant = StoredInstant.Truncate(nowUtc);
+        if (instant > LastChangedAtUtc) LastChangedAtUtc = instant;
+        if (JiraId is not null && DeliveryState == HelpdeskDeliveryState.Delivered) Revise(instant);
+    }
+
+    /// <summary>Se llama bajo el bloqueo del pedido, una vez por cambio externo distinto, en orden de ocurrencia.</summary>
+    public HelpdeskFact RecordFact(HelpdeskFactKind kind, string sourceId, DateTime occurredAtUtc)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
+        if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
+        if (occurredAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("Expected UTC.", nameof(occurredAtUtc));
+
+        if (Episode == Guid.Empty) Episode = Id;
+        if (kind == HelpdeskFactKind.Reopening)
+        {
+            Episode = Guid.CreateVersion7();
+            Resolution = null;
+            _newResolutionAtUtc = null;
+        }
+        ConversationRevision++;
+        var fact = HelpdeskFact.Create(this, kind, sourceId, occurredAtUtc);
+        if (kind == HelpdeskFactKind.Resolution)
+        {
+            Resolution = fact.Id;
+            _newResolutionAtUtc = fact.OccurredAtUtc;
+        }
+        if (fact.OccurredAtUtc > LastChangedAtUtc) LastChangedAtUtc = fact.OccurredAtUtc;
+        return fact;
+    }
+
     public uint Version { get; private set; }
 
     public static Result<HelpdeskRequest> Create(Guid authorId, Guid authorPeriodId, HelpdeskRequestOrigin origin,
@@ -180,6 +230,8 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
 
     private bool ApplyChange(HelpdeskRequestStatus status, DateTime jiraUpdatedAtUtc)
     {
+        var resolutionAtUtc = _newResolutionAtUtc;
+        _newResolutionAtUtc = null;
         if (JiraId is null || Status == HelpdeskRequestStatus.Deleted || jiraUpdatedAtUtc.Kind != DateTimeKind.Utc)
             return false;
 
@@ -192,11 +244,16 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
         DeliveryState = HelpdeskDeliveryState.Delivered;
         RefreshPendingSinceUtc = null;
         Revise(LastChangedAtUtc);
-        if (Status == status) return false;
+
+        // Jira también actualiza el ticket al comentar. Solo un cierre nuevo reinicia el plazo.
+        if (status == HelpdeskRequestStatus.Resolved && resolutionAtUtc is { } closedAtUtc
+            && closedAtUtc >= StatusChangedAtUtc && closedAtUtc <= changedAtUtc)
+            changedAtUtc = closedAtUtc;
+        else if (Status == status) return false;
 
         Status = status;
         StatusChangedAtUtc = changedAtUtc;
-        LastChangedAtUtc = changedAtUtc;
+        if (changedAtUtc > LastChangedAtUtc) LastChangedAtUtc = changedAtUtc;
         ClosedAtUtc = status is HelpdeskRequestStatus.Resolved or HelpdeskRequestStatus.Deleted ? changedAtUtc : null;
         return true;
     }

@@ -14,12 +14,14 @@ public sealed class HelpdeskPersonalDataPurgeTests
         [
             "Email", "Phone", "Destination", "Identifier", "IpAddress", "Address", "UserAgent", "UserName", "DisplayName",
             "FullName", "Contact", "Recipient", "ProviderKey", "Subject", "Protected", "UserId", "PeriodId", "AuthorId",
-            "Title", "Description", "FileId", "TraceId", "CreatedBy", "ModifiedBy",
+            "Title", "Description", "Text", "FileId", "TraceId", "CreatedBy", "ModifiedBy",
         ];
         var expected = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             // La baja limpia al autor. Los textos y capturas de la organización vencen con el pedido.
             ["tenant.HelpdeskRequests"] = ["AuthorId", "AuthorPeriodId", "Description", "LastTraceId", "Title"],
+            ["tenant.HelpdeskMessages"] = ["AuthorId", "AuthorPeriodId", "Text"],
+            ["tenant.HelpdeskFacts"] = [],
             ["tenant.HelpdeskRequestFiles"] = ["FileId"],
             ["platform.HelpdeskTickets"] = ["Title"],
             // La participación termina con el período. La autoría de los ajustes de Plataforma queda para auditoría.

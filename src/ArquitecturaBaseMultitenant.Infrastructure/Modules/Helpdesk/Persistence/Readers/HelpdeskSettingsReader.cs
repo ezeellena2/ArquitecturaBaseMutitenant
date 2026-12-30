@@ -6,13 +6,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 
-/// <summary>Proyecta los cinco topes y su versión en una consulta sin caché local.</summary>
+/// <summary>Proyecta los topes y su versión en una consulta sin caché local.</summary>
 internal sealed class HelpdeskSettingsReader(ApplicationDbContext context) : IHelpdeskSettingsReader
 {
     public Task<HelpdeskSettingsResponse?> FindAsync(CancellationToken ct) =>
         context.Set<HelpdeskSettings>().AsNoTracking()
             .Where(row => row.Id == HelpdeskSettings.SingletonId)
             .Select(row => new HelpdeskSettingsResponse(row.RequestsPerHour, row.MaxCaptures,
-                row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version))
+                row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version, row.ConfirmationDays))
             .SingleOrDefaultAsync(ct);
 }

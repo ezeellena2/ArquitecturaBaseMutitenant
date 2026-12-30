@@ -125,4 +125,9 @@
   <data name="Screen.platform.helpdesk.detail.Ask.1" xml:space="preserve"><value>What does an unconfirmed delivery mean?</value></data>
   <data name="Screen.platform.helpdesk.settings.Name" xml:space="preserve"><value>Support settings</value></data>
   <data name="Screen.platform.helpdesk.settings.Ask.1" xml:space="preserve"><value>Who do these limits apply to?</value></data>
+  <data name="Helpdesk.Request.SeenAhead" xml:space="preserve"><value>Refresh the conversation before marking it as read.</value></data>
+  <data name="Notice.Source.helpdeskUpdates" xml:space="preserve"><value>support request updates</value></data>
+  <data name="Notice.helpdeskUpdates" xml:space="preserve"><value>There are updates on a support request.</value></data>
+  <data name="Helpdesk.Fixed" xml:space="preserve"><value>It’s fixed.</value></data>
+  <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Still happens: {0}</value></data>
 </root>

@@ -124,7 +124,7 @@ resolver | WhatsApp | sí | WhatsAppNumberPendingItems, WhatsAppBroadcastPending
 resolver | Assistant | pendiente | Ver en la campana que el gasto del mes llegó al 80 %, antes de que se corte: docs/backlog.md, Asistente
 resolver | Forms | sí | FormApprovalPendingItems, FormApprovalsNotificationSource, FormPublicationNotificationSource, FormRuleNoticeNotificationSource, FormDocumentNotificationSource
 resolver | Integrations | sí | IntegrationCredentialExpiryNotificationSource
-resolver | Helpdesk | sí | HelpdeskDeliveryNotificationSource
+resolver | Helpdesk | sí | HelpdeskDeliveryNotificationSource, HelpdeskNotificationSource
 
 # inicio: su tarjeta en el Inicio, o lo de la persona con cada organización.
 inicio | cuenta | no | La cuenta es de la persona y no de la organización: si le falta algo, se lo dice la campana
@@ -258,7 +258,7 @@ auditoria | usuarios | sí | Member, Role, RoleAssignment, Invitation, Invitatio
 auditoria | empresas | sí | Company, CompanyMembership
 auditoria | pagina-publica | sí | PublicPageEditor
 auditoria | personal | no | No tiene datos ni acciones propias que registrar: lo que comparta con una empresa se registra solo
-auditoria | plataforma | sí | PlatformAuditWriter, PlatformSettingsAuditWriter, PlatformSettings, TenantFeature, ModuleOffer, PlatformSeeder
+auditoria | plataforma | sí | PlatformAuditWriter, PlatformSettingsAuditWriter, PlatformSettings, PlatformJiraConnection, TenantFeature, ModuleOffer, PlatformSeeder
 auditoria | WhatsApp | sí | WhatsAppAuditTextSource, WhatsAppChannelAuditWriter, PlatformWhatsAppAuditWriter
 auditoria | Assistant | sí | AssistantAgent, AssistantSettingsAuditWriter
 auditoria | Forms | sí | FormsAuditTextSource, FormDefinition, FormCatalog, FormFolder, FormTemplateAuditWriter

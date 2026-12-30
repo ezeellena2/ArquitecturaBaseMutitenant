@@ -13,7 +13,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 
 /// <summary>SP-05 y SP-06. Una respuesta perdida jamás autoriza a repetir el alta por cuenta del adaptador.</summary>
-public sealed class JiraTicketClientTests
+public sealed partial class JiraTicketClientTests
 {
     private const string Site = "https://soporte.example.test";
     private const string Customer = "cliente-prueba";
@@ -26,15 +26,26 @@ public sealed class JiraTicketClientTests
         $"https://portal.example.test/plataforma/soporte/{Target.RequestId}");
 
     [Theory]
-    [InlineData(HelpdeskRequestType.Problem, "1")]
-    [InlineData(HelpdeskRequestType.Improvement, "2")]
-    public async Task Creation_uses_the_service_account_and_only_the_allowlisted_fields(HelpdeskRequestType type, string issueType)
+    [InlineData(HelpdeskRequestType.Problem, "10016", true)]
+    [InlineData(HelpdeskRequestType.Problem, "10016", false)]
+    [InlineData(HelpdeskRequestType.Improvement, "10014", true)]
+    [InlineData(HelpdeskRequestType.Improvement, "10014", false)]
+    public async Task Creation_uses_the_service_account_and_only_the_allowlisted_fields(
+        HelpdeskRequestType type, string issueType, bool serverAssignsReporter)
     {
-        using var scene = new Scene(_ => Json(new { id = "123", key = "SOP-4", self = Self }, HttpStatusCode.Created));
+        // El servidor simulado usa la cuenta autenticada como informante o exige el campo explícito.
+        using var scene = new Scene(_ => serverAssignsReporter
+            ? Json(new { id = "123", key = "SOP-4", self = Self }, HttpStatusCode.Created)
+            : Json(new { errors = new { reporter = "Reporter is required" } }, HttpStatusCode.BadRequest));
+        scene.Configuration.Jira.ProblemIssueTypeId = "10016";
+        scene.Configuration.Jira.ImprovementIssueTypeId = "10014";
+        Assert.True(new HelpdeskOptionsValidator().Validate(null, scene.Configuration).Succeeded);
         var result = await scene.Issuer.CreateAsync(Draft with { Type = type }, Ct);
-        Assert.Equal(HelpdeskTicketOutcome.Linked, result.Outcome);
-        Assert.Equal("SOP-4", result.JiraKey);
-        Assert.Equal("123", result.JiraId);
+        Assert.Equal(1, scene.Calls);
+        Assert.Equal(serverAssignsReporter ? HelpdeskTicketOutcome.Linked : HelpdeskTicketOutcome.Rejected, result.Outcome);
+        Assert.Equal(serverAssignsReporter ? "SOP-4" : null, result.JiraKey);
+        Assert.Equal(serverAssignsReporter ? "123" : null, result.JiraId);
+        Assert.Equal(HttpMethod.Post, scene.Method);
         Assert.Equal("/rest/api/3/issue", scene.Path);
         using var document = JsonDocument.Parse(scene.Body);
         var fields = document.RootElement.GetProperty("fields");
@@ -44,7 +55,10 @@ public sealed class JiraTicketClientTests
         Assert.Equal(issueType, fields.GetProperty("issuetype").GetProperty("id").GetString());
         Assert.Equal(Draft.Title, fields.GetProperty("summary").GetString());
         Assert.Equal(Labels, fields.GetProperty("labels").Deserialize<string[]>());
-        var text = fields.GetProperty("description").GetProperty("content").EnumerateArray()
+        var description = fields.GetProperty("description");
+        Assert.Equal("doc", description.GetProperty("type").GetString());
+        Assert.Equal(1, description.GetProperty("version").GetInt32());
+        var text = description.GetProperty("content").EnumerateArray()
             .SelectMany(item => item.GetProperty("content").EnumerateArray())
             .Select(item => item.GetProperty("text").GetString()).ToArray();
         Assert.Contains(Draft.Description, text);
@@ -235,14 +249,18 @@ public sealed class JiraTicketClientTests
     private sealed class Scene : HttpMessageHandler
     {
         private readonly HttpClient http;
-        private readonly Func<int, HttpResponseMessage> reply;
+        private readonly Func<int, Scene, HttpResponseMessage> reply;
         public int Calls { get; private set; }
+        public HttpMethod? Method { get; private set; }
         public string Body { get; private set; } = "";
         public string Path { get; private set; } = "";
         public HelpdeskTicketIssuer Issuer { get; }
         public HelpdeskOptions Configuration { get; }
+        public JiraTicketClient Client { get; }
 
-        public Scene(Func<int, HttpResponseMessage> reply)
+        public Scene(Func<int, HttpResponseMessage> reply) : this((call, _) => reply(call)) { }
+
+        public Scene(Func<int, Scene, HttpResponseMessage> reply)
         {
             this.reply = reply;
             http = new HttpClient(this, disposeHandler: false);
@@ -259,7 +277,8 @@ public sealed class JiraTicketClientTests
                     ApiToken = "synthetic",
                 },
             };
-            Issuer = new(new JiraTicketClient(http, Options.Create(Configuration), new FakeTimeProvider()));
+            Client = new JiraTicketClient(http, Options.Create(Configuration), new FakeTimeProvider());
+            Issuer = new(Client);
         }
 
         protected override void Dispose(bool disposing)
@@ -275,9 +294,10 @@ public sealed class JiraTicketClientTests
             Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
             Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes("service@example.test:synthetic")),
                 request.Headers.Authorization?.Parameter);
+            Method = request.Method;
             Path = request.RequestUri.PathAndQuery;
             Body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
-            return reply(Calls);
+            return reply(Calls, this);
         }
     }
 }
