@@ -47,6 +47,29 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
     public DateTime? FirstMissingAtUtc { get; private set; }
     public int Attempts { get; private set; }
     public int Revision { get; private set; } = 1;
+    public long ConversationRevision { get; private set; }
+    public Guid Episode { get; private set; }
+    public Guid? Resolution { get; private set; }
+
+    /// <summary>Se llama bajo el bloqueo del pedido, una vez por cambio externo distinto, en orden de ocurrencia.</summary>
+    public HelpdeskFact RecordFact(HelpdeskFactKind kind, string sourceId, DateTime occurredAtUtc)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
+        if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
+        if (occurredAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("Expected UTC.", nameof(occurredAtUtc));
+
+        if (Episode == Guid.Empty) Episode = Id;
+        if (kind == HelpdeskFactKind.Reopening)
+        {
+            Episode = Guid.CreateVersion7();
+            Resolution = null;
+        }
+        ConversationRevision++;
+        var fact = HelpdeskFact.Create(this, kind, sourceId, occurredAtUtc);
+        if (kind == HelpdeskFactKind.Resolution) Resolution = fact.Id;
+        if (fact.OccurredAtUtc > LastChangedAtUtc) LastChangedAtUtc = fact.OccurredAtUtc;
+        return fact;
+    }
     public uint Version { get; private set; }
 
     public static Result<HelpdeskRequest> Create(Guid authorId, Guid authorPeriodId, HelpdeskRequestOrigin origin,

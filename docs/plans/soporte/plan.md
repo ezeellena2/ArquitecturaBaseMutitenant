@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** en curso · S1. Primer par integrado (#301 y web #122), incluidas la migración sobre Marca, la bandeja de Plataforma, la búsqueda sobre todo el historial y las seis pantallas con sus permisos y ayudas. Jira simulado. B8a en verificación local con el Asistente y MCP. Por WhatsApp espera a E2. B8b y F7 esperan a E3. Faltan los controles de cierre de S1.
+**Estado:** en curso · S1. Primer par integrado (#301 y web #122), incluidas la migración sobre Marca, la bandeja de Plataforma, la búsqueda sobre todo el historial y las seis pantallas con sus permisos y ayudas. Jira simulado. Consultas B8a integradas con el Asistente y MCP (#311 y web #129). La comprobación adicional de privacidad sigue aparte. Por WhatsApp espera a E2. B8b y F7 esperan a E3. Faltan los controles de cierre de S1.
 
 **Quién:** Codex toma S1 por indicación de coordinación. La revisión independiente sigue la [condición de cierre](../../guides/condicion-de-cierre.md).
 
@@ -15,7 +15,7 @@ _Fecha de origen · 2026-12-16_
 | Entrega | Arranca con |
 |---|---|
 | S1 · Pedir y ver | N0. Los canales, cada parte de la Base de IA. Carpetas ya dejó el menú en `main` |
-| S2 · Conversar | S1 en `main` |
+| S2 · Conversar | El 30/12 se autorizó trabajar sobre S1 integrada. La integración espera a la verificación de privacidad de #319 y al cierre de S1. B15 espera a los canales. |
 | S4 · Parecidos | S2 en `main` |
 | S2b · Avisos por WhatsApp | S2 en `main`. La plantilla, solo para después de 24 horas |
 | S6 · Fallas automáticas | S2 en `main` |
@@ -135,6 +135,10 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 
 ### S2 · Conversar
 
+**En curso.** Se conserva el turno de S1 por pedido y el cliente HTTP existente, sin otro proceso ni sondeo. La [conversación](spec-parte-contratos-y-pruebas.md#conversar--s2) reutiliza la autorización de S1. Esquema, migración y contrato generado juntos después de H1, antes de W2. F8 y F9 parten de [V3F](diseno-v3f.md#sirven-como-están). La intervención del operador de B14 requiere comprobar el diseño por separado.
+
+**Conexión permanente a Jira.** Entrega separada de Plataforma. Con el módulo instalado y sin dirección previa, el operador autorizado debe poder configurar y probar la cuenta técnica de SOP, ver el estado y renovar las credenciales. Se propone el bloque «Conexión con Jira» en Administración → Configuración de Soporte. Espera aprobación del dibujo. Reutilizar segundo factor, auditoría sin contenido y protección de secretos. No devolver la clave guardada. Comprobar con un doble la instalación vacía, el informante obligatorio, la rotación, el reinicio y la salida de un único pendiente sin sesión personal. No ofrecer la configuración de secretos por IA. Ninguna prueba usa el sitio real.
+
 | Tarea | Qué hace | Prueba |
 |---|---|---|
 | K2 · Contrato de S2 | Rutas, `helpdesk.delete`, que incluye la lectura total, `platform.helpdesk.manage` y los días para contestar | Contrato, permisos y el front anterior sin romperse |
@@ -240,8 +244,8 @@ Jira, Meta y Azure reales van aparte, con autorización.
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [De quién es cada dato](../../rules/multitenancy.md) | Sí | B1-datos · Guardar el pedido en la organización y solo la proyección de B4 en Plataforma | FormEntryAccessGuard.cs | SP-03 y SP-08. Otra organización recibe 404. La central no guarda el detalle. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · La bandeja central conserva la referencia. Abrir el detalle consulta la organización y el acceso ajeno recibe 404. |
-| ★ [Permisos](../../rules/permisos.md) | Sí | K1-permisos · Separar pedir, leer todos y consultar desde Plataforma | PermissionService.cs | PermissionAuthorizationTests. Miembro activo sin rol puede pedir. Suspensión o integración sin permiso impiden hacerlo. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · Se rechazó al operador sin permiso individual. HelpdeskMcpTests rechazó la credencial sin permiso. |
-| ★ [Base y migración, con dos versiones a la vez](../../rules/persistencia-ef.md) | Sí | B1-base · Revisar el reparto y restricción de N0 tras Marca y N1. Leer el tipo de aviso antes de emitirlo | 20261227200525_MembershipPeriodBackfill.cs | Comparar modelo y snapshot, probar ida y vuelta sin pérdida y convivencia con módulo apagado. | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261229123402_HelpdeskRequests.cs · Modelo sin cambios pendientes sobre Marca. Alta y retiro en base vacía, con protección de datos y turnos. |
+| ★ [Permisos](../../rules/permisos.md) | Sí | K2 · Con B13 validar lectura y acuse por período, revocación y borrado sin revelar privados. K1-permisos · Separar pedir, leer todos y consultar desde Plataforma | PermissionService.cs | PermissionAuthorizationTests. Miembro activo sin rol puede pedir. Suspensión o integración sin permiso impiden hacerlo. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · Se rechazó al operador sin permiso individual. HelpdeskMcpTests rechazó la credencial sin permiso. |
+| ★ [Base y migración, con dos versiones a la vez](../../rules/persistencia-ef.md) | Sí | B10 · Persistir hechos y mensajes por organización. H5 impide adelantar la lectura. B1-base · Revisar el reparto y restricción de N0 tras Marca y N1. Leer el tipo de aviso antes de emitirlo | 20261227200525_MembershipPeriodBackfill.cs | Comparar modelo y snapshot, probar ida y vuelta sin pérdida y convivencia con módulo apagado. | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261229123402_HelpdeskRequests.cs · Modelo sin cambios pendientes sobre Marca. Alta y retiro en base vacía, con protección de datos y turnos. |
 | ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../rules/datos-personales.md) | Sí | B7-baja · Excluir pedidos y capturas de la exportación personal. Quitar autor en baja y separar períodos al volver | PersonalDataExportSource.cs | SP-04 y SP-15. Sin privados anteriores y con borrado al vencer. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskRetentionTests.cs · La pausa conservó capturas, la reanudación respetó plazos y la baja conservó los archivos de la organización. |
 | ★ [Auditoría](../../rules/auditoria.md) | Sí | B4-auditoria · Registrar cada apertura del operador sin texto privado | PlatformActionGuard.cs | SP-08. Un pedido y dos capturas dejan tres eventos sin título. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskInboxTests.cs · Detalle privado y dos capturas dejaron tres registros sin el título. |
 
@@ -270,7 +274,7 @@ Jira, Meta y Azure reales van aparte, con autorización.
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Campana y «Para resolver»](../../rules/integrarse-con-lo-comun.md) | Sí | B4-aviso · Avisar a Plataforma tras una hora sin pasar a Jira. Sin título ni otra entrada en Para resolver | AccountRecoveryReader.cs | SP-05 y SP-08. Solo el operador autorizado ve la demora. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskDeliveryNotificationTests.cs · La consulta acotada solo devuelve identificadores y fechas de pedidos demorados sin vincular. |
+| ★ [Campana y «Para resolver»](../../rules/integrarse-con-lo-comun.md) | Sí | B13 · Campana vigente por episodio. H5 y D4, sin duplicados ni entrega tras perder el permiso. B4-aviso · Avisar a Plataforma tras una hora sin pasar a Jira. Sin título ni otra entrada en Para resolver | AccountRecoveryReader.cs | SP-05 y SP-08. Solo el operador autorizado ve la demora. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskDeliveryNotificationTests.cs · La consulta acotada solo devuelve identificadores y fechas de pedidos demorados sin vincular. |
 | ☆ [Correo](../../rules/emails.md) | No | La especificación excluye el correo para avisos de Soporte. |  |  | Revisado · Esta entrega conserva los avisos dentro de la aplicación. |
 | ☆ [WhatsApp](../../rules/integrarse-con-lo-comun.md) | Después | B18 · Avisos salientes de S2b con preferencias de B19 y sin repetir el episodio. |  |  | Derivado · B18 |
 | ☆ [Recordatorios y demoras](../../rules/trabajos-de-fondo.md) | No | S1 solo señala la demora operativa de B4. No crea recordatorios ni otro calendario. |  |  | Revisado · Se avisa al operador de una entrega pendiente. No hay un calendario personal. |
@@ -286,7 +290,7 @@ Jira, Meta y Azure reales van aparte, con autorización.
 | ★ [MCP](../../rules/api-http.md) | Sí | B1b-mcp · `helpdesk.create@1` con `helpdesk.request` y recibo. B8a declara [nombres, versiones y permisos](spec-parte-matriz-y-auditoria.md#lo-que-se-declara) para consultas y reportes | FormCatalogMcpWriter.cs | SP-10, SP-11, SP-13 y H8. Separar alta y lectura total, probar revocación y denegar lo personal. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskMcpTests.cs · Solo la credencial autorizada creó un pedido compartido. El reintento devolvió el mismo comprobante. Con HelpdeskMcpReadTests se verificaron por separado topes, lista, reporte, ausencia del módulo y denegación directa de consultas personales. |
 | ☆ [Por WhatsApp](../../rules/permisos.md) | Sí | B8b-canal · Esperar E2 y E3 para el canal vinculado y autorizado | OrganizationUserActionSource.cs | SP-13 y SP-14 con dobles. Sin vínculo o permiso no se entrega ni se guarda. |  |
 | ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | B8a-reporte · Contar por filtros con helpdesk.readall | FormCatalogDatasetSource.cs | SP-13. Coincide con la pantalla y sin permiso no hay totales. | Hecho · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskRequestDatasetTests.cs · Aislamiento, baja, agrupación y tope después del conteo. HelpdeskMcpReadTests comparó el total con la pantalla y el permiso de lectura total. |
-| ★ [Usarlo desde Claude u otra IA](../../rules/integrarse-con-lo-comun.md) | Sí | B8a-vista · [Alcance en S1](#qué-se-podrá-pedir-desde-claude-u-otra-ia-en-s1) y [vista por operación e identidad](spec-parte-matriz-y-auditoria.md#s1) | AssistantActionCard.tsx | SP-10, SP-11 y SP-13. En web, Asistente y Claude comparar permisos, resultado, errores, efecto único y auditoría con identidad equivalente. Verificar las denegaciones incluso sin vista. |  |
+| ★ [Usarlo desde Claude u otra IA](../../rules/integrarse-con-lo-comun.md) | Sí | B15 · [Operaciones de S2](spec-parte-matriz-y-auditoria.md#s2-a-s7). La consulta no marca leído. Probar H5 y D4 incluso al retirar el módulo. B8a-vista · [Alcance en S1](#qué-se-podrá-pedir-desde-claude-u-otra-ia-en-s1) y [vista por operación e identidad](spec-parte-matriz-y-auditoria.md#s1) | AssistantActionCard.tsx | SP-10, SP-11 y SP-13. En web, Asistente y Claude comparar permisos, resultado, errores, efecto único y auditoría con identidad equivalente. Verificar las denegaciones incluso sin vista. |  |
 
 ## 8. Por detrás
 

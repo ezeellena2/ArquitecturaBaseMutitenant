@@ -11,6 +11,15 @@ public sealed class HelpdeskParticipant : ITenantOwned
     public Guid RequestId { get; private set; }
     public Guid UserId { get; private set; }
     public Guid PeriodId { get; private set; }
+    public long SeenRevision { get; private set; }
+
+    /// <summary>El servicio valida período, pedido y comprobante antes de avanzar. Otra pestaña no retrocede el acuse.</summary>
+    public bool MarkSeen(long revision)
+    {
+        if (revision <= SeenRevision) return false;
+        SeenRevision = revision;
+        return true;
+    }
 
     public static HelpdeskParticipant ForAuthor(HelpdeskRequest request)
     {

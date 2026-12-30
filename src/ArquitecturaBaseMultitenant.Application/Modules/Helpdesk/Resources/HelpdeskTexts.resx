@@ -125,4 +125,7 @@
   <data name="Screen.platform.helpdesk.detail.Ask.1" xml:space="preserve"><value>¿Qué significa una entrega sin confirmar?</value></data>
   <data name="Screen.platform.helpdesk.settings.Name" xml:space="preserve"><value>Configuración de Soporte</value></data>
   <data name="Screen.platform.helpdesk.settings.Ask.1" xml:space="preserve"><value>¿A quiénes se aplican estos topes?</value></data>
+  <data name="Helpdesk.Request.SeenAhead" xml:space="preserve"><value>Actualizá la conversación antes de marcarla como leída.</value></data>
+  <data name="Notice.Source.helpdeskUpdates" xml:space="preserve"><value>las novedades de Soporte</value></data>
+  <data name="Notice.helpdeskUpdates" xml:space="preserve"><value>Hay novedades en un pedido de soporte.</value></data>
 </root>
