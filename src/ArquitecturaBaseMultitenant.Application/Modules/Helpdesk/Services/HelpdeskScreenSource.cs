@@ -8,7 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
-/// <summary>Identifica las pantallas habilitadas sin exponer pedidos ni habilitar lecturas desde el chat.</summary>
+/// <summary>Las fichas releen solo el resumen autorizado del pedido, sin texto ni adjuntos.</summary>
 internal sealed class HelpdeskScreenSource : IAssistantScreenSource
 {
     internal const string CreateKey = "business.helpdesk.new";
@@ -29,6 +29,7 @@ internal sealed class HelpdeskScreenSource : IAssistantScreenSource
         },
         new("business.helpdesk.detail", Access.Business, "/org/soporte/{id}")
         {
+            Record = new("helpdeskRequest", HelpdeskReadSource.Detail, 1, "id") { RequiredPermission = Permissions.Helpdesk.Request },
             Module = HelpdeskFeature.Key,
             AnyOfPermissions = [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll],
             HelpTopics = ["helpdesk.requests"],
@@ -40,6 +41,7 @@ internal sealed class HelpdeskScreenSource : IAssistantScreenSource
         },
         new("platform.helpdesk.detail", Access.Platform, "/plataforma/soporte/{id}")
         {
+            Record = new("platformHelpdeskRequest", PlatformHelpdeskReadSource.Requests, 1, "requestId") { RequiredPermission = PlatformPermissions.Helpdesk.Read },
             Permissions = [PlatformPermissions.Helpdesk.Read],
             HelpTopics = ["helpdesk.inbox"],
         },

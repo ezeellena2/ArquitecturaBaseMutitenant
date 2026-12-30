@@ -1,13 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { posix } from 'node:path';
-import { carpeta } from '../../comun/planes.mjs';
+import { carpeta, propuestaIA as patron } from '../../comun/planes.mjs';
 import { contrastar } from './programa.mjs';
 import { revisarEnlaces } from './enlaces.mjs';
 import { revisarSecciones } from './secciones.mjs';
 
 export const nombre = 'ia';
-const patron = /^docs\/plans\/inteligencia-artificial\/etapas\/(ia-p([0-7])-[\w-]+)\/plan\.md$/;
 const estudio = 'docs/design/estudio/IA-Empresas/';
 
 function tabla(ctx, texto, titulo) {

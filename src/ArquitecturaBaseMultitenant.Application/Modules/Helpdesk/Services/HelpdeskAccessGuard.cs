@@ -16,14 +16,32 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
 {
     internal static readonly Error Forbidden = Error.Forbidden("Http.Forbidden", "You do not have permission to access support requests.");
 
-    public async Task<Result<Guid>> CheckIntegrationAsync(CancellationToken ct)
+    public Task<Result<Guid>> CheckIntegrationAsync(CancellationToken ct) =>
+        CheckCredentialAsync(Permissions.Helpdesk.Request, ct);
+
+    public async Task<Result<HelpdeskReadAccess>> CheckReadAsync(bool all, bool allowIntegration, CancellationToken ct)
+    {
+        if (allowIntegration && currentUser.IntegrationCredentialId is not null)
+        {
+            var credential = await CheckCredentialAsync(all ? Permissions.Helpdesk.ReadAll : Permissions.Helpdesk.Request, ct);
+            if (credential.IsFailure) return credential.Error;
+            return new HelpdeskReadAccess(tenantContext.RequiredTenantId, null, credential.Value, all);
+        }
+
+        var member = await CheckMemberAsync(ct);
+        if (member.IsFailure) return member.Error;
+        if (all ? !member.Value.CanReadAll : !member.Value.CanRequest) return Forbidden;
+        return new HelpdeskReadAccess(member.Value.TenantId, member.Value, null, member.Value.CanReadAll);
+    }
+
+    private async Task<Result<Guid>> CheckCredentialAsync(string permission, CancellationToken ct)
     {
         if (currentUser is not { Access: Access.Business, UserId: null, IntegrationCredentialId: { } id }
             || id == Guid.Empty || tenantContext.TenantKind != TenantKind.Business
             || tenantContext.TenantId is not { } tenantId || tenantId == Guid.Empty) return Forbidden;
         if (!await features.IsEnabledAsync(HelpdeskFeature.Key, ct)) return HelpdeskRequestErrors.NotFound;
         var grants = await permissions.GetIntegrationPermissionsAsync(id, ct);
-        return grants.TenantId == tenantId && grants.Assigned.Contains(Permissions.Helpdesk.Request, StringComparer.Ordinal)
+        return grants.TenantId == tenantId && grants.Assigned.Contains(permission, StringComparer.Ordinal)
             ? id : Forbidden;
     }
 

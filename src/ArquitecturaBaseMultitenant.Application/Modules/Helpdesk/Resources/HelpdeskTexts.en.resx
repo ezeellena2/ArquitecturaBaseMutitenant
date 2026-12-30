@@ -12,9 +12,54 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Request.PrivateTitle" xml:space="preserve"><value>Private request</value></data>
+  <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>My support requests</value></data>
+  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by status, type, date, title or number. If nothing matches, retry without the search text.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Your support requests. If none match, search without text. Explain retention periods if history may be incomplete.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Subject" xml:space="preserve"><value>your support requests</value></data>
+  <data name="Read.my_helpdesk_requests@1.Example" xml:space="preserve"><value>What happened to my request about the spreadsheet?</value></data>
+  <data name="Read.my_helpdesk_request@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.my_helpdesk_request@1.CatalogDescription" xml:space="preserve"><value>A support request</value></data>
+  <data name="Read.my_helpdesk_request@1.Description" xml:space="preserve"><value>Check the status of a request you can open. Follow the request link for details.</value></data>
+  <data name="Read.my_helpdesk_request@1.Prompt" xml:space="preserve"><value>Support request status and link.</value></data>
+  <data name="Read.my_helpdesk_request@1.Subject" xml:space="preserve"><value>the support request</value></data>
+  <data name="Read.my_helpdesk_request@1.Example" xml:space="preserve"><value>How long has this request been in progress?</value></data>
+  <data name="Read.org_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.org_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Organization support requests</value></data>
+  <data name="Read.org_helpdesk_requests@1.Description" xml:space="preserve"><value>Check who asked for help and when. Other people’s private titles are hidden. If totalCapped is true, there are over 1,000 requests. If historyMayBeIncomplete is true, retention periods may have removed older requests.</value></data>
+  <data name="Read.org_helpdesk_requests@1.Prompt" xml:space="preserve"><value>All requests. If none match, search without text. If totalCapped, over 1,000. Mention if history may be incomplete.</value></data>
+  <data name="Read.org_helpdesk_requests@1.Subject" xml:space="preserve"><value>the organization’s support requests</value></data>
+  <data name="Read.org_helpdesk_requests@1.Example" xml:space="preserve"><value>Which requests are still open and since when?</value></data>
+  <data name="Read.org_helpdesk_limits@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.org_helpdesk_limits@1.CatalogDescription" xml:space="preserve"><value>Support limits</value></data>
+  <data name="Read.org_helpdesk_limits@1.Description" xml:space="preserve"><value>Check hourly request limits, screenshot count, allowed formats and file sizes.</value></data>
+  <data name="Read.org_helpdesk_limits@1.Prompt" xml:space="preserve"><value>Hourly support request and screenshot limits.</value></data>
+  <data name="Read.org_helpdesk_limits@1.Subject" xml:space="preserve"><value>support limits</value></data>
+  <data name="Read.org_helpdesk_limits@1.Example" xml:space="preserve"><value>How many screenshots can I attach?</value></data>
   <data name="Module.helpdesk.Name" xml:space="preserve"><value>Support</value></data>
   <data name="Module.helpdesk.Description" xml:space="preserve"><value>Send requests with screenshots to the support team and check their status.</value></data>
   <data name="Module.helpdesk.WhenOff" xml:space="preserve"><value>While this module is off, no one in the organization can submit or view support requests.</value></data>
+  <data name="Report.helpdesk_requests@1.Name" xml:space="preserve"><value>Support requests</value></data>
+  <data name="Report.helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Report.helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Count retained requests by status, type, source, requester or date.</value></data>
+  <data name="Report.helpdesk_requests@1.Example" xml:space="preserve"><value>How many support requests of each type did we open this month?</value></data>
+  <data name="Report.helpdesk_requests@1.Column.status" xml:space="preserve"><value>Status</value></data>
+  <data name="Report.helpdesk_requests@1.Column.type" xml:space="preserve"><value>Type</value></data>
+  <data name="Report.helpdesk_requests@1.Column.origin" xml:space="preserve"><value>Source</value></data>
+  <data name="Report.helpdesk_requests@1.Column.person" xml:space="preserve"><value>Requested by</value></data>
+  <data name="Report.helpdesk_requests@1.Column.created_at" xml:space="preserve"><value>Date created</value></data>
+  <data name="Report.helpdesk_requests@1.Column.count" xml:space="preserve"><value>Count</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.Received" xml:space="preserve"><value>Received</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.InProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.Resolved" xml:space="preserve"><value>Resolved</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.Deleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="Report.helpdesk_requests@1.Value.type.Problem" xml:space="preserve"><value>Problem</value></data>
+  <data name="Report.helpdesk_requests@1.Value.type.Improvement" xml:space="preserve"><value>Improvement</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.Web" xml:space="preserve"><value>Web</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.Assistant" xml:space="preserve"><value>Assistant</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.WhatsApp" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.Mcp" xml:space="preserve"><value>MCP integration</value></data>
   <data name="Helpdesk.Request.NotFound" xml:space="preserve"><value>We couldn’t find the support request.</value></data>
   <data name="Helpdesk.Request.HourlyLimitReached" xml:space="preserve"><value>You’ve reached the hourly request limit. Try again later.</value></data>
   <data name="Helpdesk.Request.UploadBusy" xml:space="preserve"><value>An upload is already in progress. Wait a moment and try again.</value></data>
@@ -62,6 +107,18 @@
   <data name="Screen.business.helpdesk.Ask.1" xml:space="preserve"><value>How do I find an older request?</value></data>
   <data name="Screen.business.helpdesk.detail.Name" xml:space="preserve"><value>Support request details</value></data>
   <data name="Screen.business.helpdesk.detail.Ask.1" xml:space="preserve"><value>Where can I see the status of my request?</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Description" xml:space="preserve"><value>Searches the support inbox by organization, date received, type, status, delivery, number or visible title. Reads a single row without opening its details.</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Support requests. If a search returns no results, try again without the text.</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Subject" xml:space="preserve"><value>incoming support requests</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Example" xml:space="preserve"><value>Which support requests are still open and since when?</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.platform_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Shows incoming requests and their status. Private titles stay hidden.</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Description" xml:space="preserve"><value>Counts incoming, open and pending Jira deliveries by organization and date. Only retained requests are included.</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Prompt" xml:space="preserve"><value>Retained support totals. Organization breakdown per page. Capped means more than the count shown.</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Subject" xml:space="preserve"><value>support inbox totals</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Example" xml:space="preserve"><value>How many requests came in today from each organization, and how many are still waiting to go to Jira?</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.platform_helpdesk_summary@1.CatalogDescription" xml:space="preserve"><value>Counts incoming requests, open requests and pending Jira deliveries.</value></data>
   <data name="Screen.platform.helpdesk.Name" xml:space="preserve"><value>Support inbox</value></data>
   <data name="Screen.platform.helpdesk.Ask.1" xml:space="preserve"><value>How do I filter requests by status?</value></data>
   <data name="Screen.platform.helpdesk.detail.Name" xml:space="preserve"><value>Organization support request</value></data>

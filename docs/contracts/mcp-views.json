@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "K1 · Borrador de la vista de acción v1",
+  "description": "Proyección para la vista. Ningún estado autoriza una escritura. No es el mensaje al modelo ni el pedido de confirmación.",
+  "type": "object",
+  "required": ["viewVersion", "state"],
+  "properties": {
+    "viewVersion": { "const": 1 },
+    "state": { "enum": ["ready", "review", "sending", "done", "blocked", "unconfirmed"] }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "state": { "enum": ["ready", "sending"] },
+        "proposal": {
+          "$ref": "#/$defs/proposal",
+          "properties": {
+            "values": { "items": { "properties": { "doubt": { "type": "null" } } } }
+          }
+        }
+      },
+      "required": ["proposal"]
+    },
+    {
+      "properties": {
+        "state": { "const": "review" },
+        "proposal": { "$ref": "#/$defs/proposal" },
+        "issues": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/issue" } }
+      },
+      "required": ["proposal", "issues"]
+    },
+    {
+      "properties": {
+        "state": { "const": "done" },
+        "summary": { "$ref": "#/$defs/text" }
+      },
+      "required": ["summary"]
+    },
+    {
+      "properties": {
+        "state": { "const": "blocked" },
+        "reason": { "enum": ["accessLost", "expired", "moduleOff", "clientDenied", "secondPrompt", "unsupported"] }
+      },
+      "required": ["reason"]
+    },
+    {
+      "properties": {
+        "state": { "const": "unconfirmed" },
+        "currentSummary": { "$ref": "#/$defs/text" }
+      }
+    }
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "optionalText": { "type": ["string", "null"] },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "title", "button", "effect", "confirmIn", "fields", "values"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "version": { "type": "integer", "minimum": 1 },
+        "title": { "$ref": "#/$defs/text" },
+        "button": { "$ref": "#/$defs/text" },
+        "effect": { "type": "string" },
+        "confirmIn": { "enum": ["screen", "chat"] },
+        "expiresAtUtc": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "connectionName": { "$ref": "#/$defs/text" },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label"],
+          "properties": {
+            "label": { "$ref": "#/$defs/text" },
+            "detail": { "$ref": "#/$defs/optionalText" }
+          }
+        },
+        "details": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+        "values": { "type": "array", "items": { "$ref": "#/$defs/operation" } }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "required", "fieldName"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "type": {
+          "enum": ["text", "longText", "integer", "decimal", "money", "date", "boolean", "email",
+                   "phone", "taxId", "choice", "choices", "record", "consent", "items"]
+        },
+        "required": { "type": "boolean" },
+        "fieldName": { "$ref": "#/$defs/text" },
+        "help": { "$ref": "#/$defs/optionalText" },
+        "maxLength": { "type": "integer", "minimum": 1 },
+        "maxItems": { "type": "integer", "minimum": 1 },
+        "minimum": { "type": "number" },
+        "maximum": { "type": "number" },
+        "dependsOn": { "$ref": "#/$defs/text" },
+        "itemKey": { "$ref": "#/$defs/text" },
+        "itemFields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/field",
+            "properties": { "type": { "not": { "enum": ["items", "choices", "consent"] } } }
+          }
+        }
+      },
+      "if": { "properties": { "type": { "const": "items" } } },
+      "then": { "required": ["itemKey", "itemFields"] },
+      "else": { "not": { "anyOf": [{ "required": ["itemKey"] }, { "required": ["itemFields"] }] } }
+    },
+    "scalar": {
+      "oneOf": [
+        { "type": ["null", "string", "number", "boolean"] },
+        {
+          "type": "object", "additionalProperties": false, "required": ["amount", "currency"],
+          "properties": {
+            "amount": { "type": ["number", "string"] },
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+          }
+        }
+      ]
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "value"],
+      "properties": {
+        "field": { "$ref": "#/$defs/text" },
+        "fieldName": { "$ref": "#/$defs/optionalText" },
+        "value": {
+          "description": "Validar con la definición resuelta de field. El apartado K1 del plan detalla cada operación.",
+          "oneOf": [
+            { "$ref": "#/$defs/scalar" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["op", "id"],
+              "properties": { "op": { "enum": ["add", "remove"] }, "id": { "$ref": "#/$defs/text" } }
+            },
+            {
+              "type": "object", "additionalProperties": false, "required": ["op", "key"],
+              "properties": {
+                "op": { "enum": ["add", "change", "remove"] },
+                "key": { "$ref": "#/$defs/text" },
+                "row": { "type": "object", "additionalProperties": { "$ref": "#/$defs/scalar" } }
+              },
+              "if": { "properties": { "op": { "const": "remove" } } },
+              "then": { "not": { "required": ["row"] } },
+              "else": { "required": ["row"] }
+            }
+          ]
+        },
+        "label": { "$ref": "#/$defs/optionalText" },
+        "rowLabels": {
+          "description": "Etiquetas autorizadas por nombre de columna de value.row. Si falta la de un choice o record con valor, bloquear la confirmación sin mostrar el identificador.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/text" },
+          "additionalProperties": { "type": "string", "pattern": "\\S" }
+        },
+        "doubt": { "$ref": "#/$defs/optionalText" },
+        "before": { "$ref": "#/$defs/optionalText" }
+      },
+      "dependentSchemas": {
+        "rowLabels": { "properties": { "value": { "type": "object", "required": ["row"] } } }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "field": { "$ref": "#/$defs/text" },
+        "code": { "$ref": "#/$defs/text" },
+        "message": { "$ref": "#/$defs/text" },
+        "retryAfterSeconds": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

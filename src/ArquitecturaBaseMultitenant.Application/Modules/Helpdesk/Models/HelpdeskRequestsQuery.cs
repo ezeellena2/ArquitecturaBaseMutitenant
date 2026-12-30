@@ -43,6 +43,9 @@ public sealed record PlatformHelpdeskQuery
 
     public HelpdeskRequestsQuery Filters { get; }
     public Guid? OrganizationId { get; init; }
+    // Solo el catálogo relee una fila y restringe los títulos buscables. La API conserva sus filtros.
+    public Guid? RequestId { get; internal init; }
+    public bool HidePrivateTitles { get; internal init; }
     public HelpdeskDeliveryState? DeliveryState { get; init; }
     public string Sort { get; init; }
     public override string ToString() => nameof(PlatformHelpdeskQuery);

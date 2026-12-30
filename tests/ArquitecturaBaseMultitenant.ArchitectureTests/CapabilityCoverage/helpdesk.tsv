@@ -1,10 +1,5 @@
 # S1. Retirar la fila al conectar cada operación de B1b, B8a o B8c. No habilitar una ruta con 501.
-GET api/organization/helpdesk/limits	todos	S1: B8a requiere validar la persona y el período de membresía. Una integración carece de período.
-GET api/organization/helpdesk/own-requests	todos	S1: B8a requiere autorización individual. El filtro de autor se limita a la lectura total.
-GET api/organization/helpdesk/requests	todos	S1: B8a no se ofrece hasta habilitar la lectura total y el enmascaramiento de privados.
-GET api/organization/helpdesk/requests/{id}	todos	S1: B8a relee con D1 y entrega un enlace personal, nunca el detalle.
 GET api/organization/helpdesk/requests/{id}/captures/{fileid}	todos	S1: La captura puede incluir datos de terceros. Solo se abre en la pantalla autorizada.
-GET api/platform/helpdesk/requests	todos	S1: B8a solo expondrá el resumen de la bandeja en el Asistente del operador.
 GET api/platform/helpdesk/requests/{id}	todos	S1: Abrir el detalle requiere registro de seguridad y el ingreso del operador en pantalla.
 GET api/platform/helpdesk/requests/{id}/captures/{fileid}	todos	S1: Cada apertura debe auditarse por separado, solo en pantalla.
 GET api/platform/helpdesk/settings	todos	S1: B8c necesita una sesión del operador, no credenciales de organización.

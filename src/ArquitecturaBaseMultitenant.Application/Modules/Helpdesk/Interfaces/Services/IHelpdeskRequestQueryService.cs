@@ -8,6 +8,8 @@ public interface IHelpdeskRequestQueryService
 {
     Task<Result<HelpdeskRequestPageResponse>> ListOwnAsync(HelpdeskRequestsQuery query, CancellationToken ct);
     Task<Result<HelpdeskRequestPageResponse>> ListAsync(HelpdeskRequestsQuery query, CancellationToken ct);
+    Task<Result<HelpdeskChannelPage>> ListForChannelAsync(HelpdeskRequestsQuery query, bool own, CancellationToken ct);
+    Task<Result<HelpdeskRequestListItemResponse>> GetSummaryAsync(Guid id, CancellationToken ct);
     Task<Result<HelpdeskRequestDetailResponse>> GetAsync(Guid id, CancellationToken ct);
     Task<Result<HelpdeskCreatedResponse>> GetOwnReceiptAsync(Guid id, CancellationToken ct);
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -53,6 +54,10 @@ public sealed record PlatformHelpdeskRequestResponse(Guid Id, Guid OrganizationI
     string Title, HelpdeskRequestType Type, HelpdeskRequestStatus Status, string? Number,
     DateTime ReceivedAtUtc, bool IsPrivate, HelpdeskDeliveryState DeliveryState, string? JiraLink)
 {
+    // Fecha del último estado que puede informar el Asistente, sin ampliar la respuesta HTTP.
+    [JsonIgnore]
+    public DateTime StatusChangedAtUtc { get; init; }
+
     public override string ToString() => nameof(PlatformHelpdeskRequestResponse);
 }
 

@@ -11,13 +11,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistenc
 /// <summary>Aplica organización y período antes de buscar, contar y paginar. La lista nunca carga el cuerpo del pedido.</summary>
 internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenantContext tenant) : IHelpdeskRequestReader
 {
-    public async Task<HelpdeskRequestPageRow> ListAsync(HelpdeskRequestsQuery query, HelpdeskMemberAccess member,
-        bool own, CancellationToken ct)
+    public async Task<HelpdeskRequestPageRow> ListAsync(HelpdeskRequestsQuery query, HelpdeskReadAccess access,
+        bool own, string? privateTitle, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var requests = Requests().Where(item => item.TenantId == member.TenantId);
+        var requests = Requests().Where(item => item.TenantId == access.TenantId);
         if (own)
         {
+            if (access.Member is not { CanRequest: true } member) return new(new([], null, false), 0);
             var participation = context.Set<HelpdeskParticipant>().AsNoTracking()
                 .Where(row => row.TenantId == tenantId && row.UserId == member.UserId && row.PeriodId == member.PeriodId);
             requests = requests.Where(item => item.AuthorId == member.UserId && item.AuthorPeriodId == member.PeriodId
@@ -39,22 +40,28 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
             requests = requests.Where(item => item.Status == exact);
         }
 
-        requests = requests.ApplySearch(query.Search, item => item.Title, item => item.JiraKey);
-        var count = await requests.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
-        var page = await requests.Select(item => new
+        // El filtro, el total y el cursor operan sobre el título que se puede entregar. Una coincidencia
+        // en un título oculto revelaría información aunque se sustituyera después de leer la página.
+        var canOwn = access.Member is { CanRequest: true };
+        var userId = access.Member?.UserId;
+        var periodId = access.Member?.PeriodId;
+        var visible = requests.Select(item => new
         {
             item.Id,
             item.CreatedAtUtc,
             item.JiraKey,
             item.Type,
-            item.Title,
+            Title = privateTitle != null && item.Visibility == HelpdeskVisibility.Private
+                && !(canOwn && item.AuthorId == userId && item.AuthorPeriodId == periodId) ? privateTitle : item.Title,
             item.Status,
             item.StatusChangedAtUtc,
             item.TenantId,
             item.AuthorId,
             item.AuthorPeriodId,
             item.Visibility,
-        }).ToCursorResultAsync(query, item => item.CreatedAtUtc, item => item.Id, ct);
+        }).ApplySearch(query.Search, item => item.Title, item => item.JiraKey);
+        var count = await visible.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
+        var page = await visible.ToCursorResultAsync(query, item => item.CreatedAtUtc, item => item.Id, ct);
         var rows = page.Items.Select(item => new HelpdeskRequestRow(
             new HelpdeskRequestListItemResponse(item.Id, item.JiraKey, item.Type, item.Title, item.Status,
                 item.StatusChangedAtUtc, item.CreatedAtUtc, item.Visibility == HelpdeskVisibility.Private, null),
@@ -77,6 +84,12 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
 
     public Task<string?> FindTitleAsync(Guid id, HelpdeskRequestScope scope, CancellationToken ct) =>
         SameAuthor(id, scope).Select(item => item.Title).SingleOrDefaultAsync(ct);
+
+    public Task<HelpdeskRequestListItemResponse?> FindSummaryAsync(Guid id, HelpdeskRequestScope scope, CancellationToken ct) =>
+        SameAuthor(id, scope).Where(item => item.Visibility == scope.Visibility && item.Status == scope.Status)
+            .Select(item => new HelpdeskRequestListItemResponse(item.Id, item.JiraKey, item.Type, item.Title,
+                item.Status, item.StatusChangedAtUtc, item.CreatedAtUtc, item.Visibility == HelpdeskVisibility.Private, null))
+            .SingleOrDefaultAsync(ct);
 
     public Task<HelpdeskRequestDetailResponse?> FindDetailAsync(Guid id, HelpdeskRequestScope scope, CancellationToken ct) =>
         SameAuthor(id, scope).Where(item => item.Status == scope.Status && item.Visibility == scope.Visibility)

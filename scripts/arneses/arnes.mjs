@@ -28,7 +28,7 @@ const aqui = dirname(fileURLToPath(import.meta.url));
 
 export function parsearArgumentos(argv) {
   const opciones = { _: [] };
-  const conValor = new Set(['repo', 'motor', 'modelo', 'presupuesto', 'back', 'front', 'plan']);
+  const conValor = new Set(['repo', 'motor', 'modelo', 'presupuesto', 'back', 'front', 'plan', 'guia']);
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a.startsWith('--')) {

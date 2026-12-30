@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -34,7 +35,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// qué va su deprecación. Las señales que lo retoman sin trabajo por reloj, en <see cref="WhatsAppFlowRetirementSignalTests"/>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
+public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory) : IAsyncDisposable
 {
     private static readonly DateTimeOffset Start = new(2045, 3, 10, 13, 0, 0, TimeSpan.Zero);
 
@@ -426,21 +427,45 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await env.ReadBindingAsync(binding.Id)).DeprecationState);
     }
 
-    private Task<DeprecationEnvironment> StageAsync(string organizationName, DeprecationEnvironment? sameHost = null) =>
-        StageAsync(factory, organizationName, sameHost);
+    [Fact]
+    public async Task A_failed_case_stops_its_shared_host_before_the_next_case()
+    {
+        CancellationToken stopped = default;
+        var failure = new InvalidOperationException("Falla del caso");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            var scenario = new WhatsAppFlowDeprecationTests(factory);
+            await using var cleanup = Assert.IsAssignableFrom<IAsyncDisposable>(scenario);
+            var first = await scenario.StageAsync("WA Retiro A");
+            var second = await scenario.StageAsync("WA Retiro B", first);
+            Assert.Same(first.Host, second.Host);
+            stopped = first.Host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopped;
+            Assert.False(stopped.IsCancellationRequested);
+            throw failure;
+        });
+
+        Assert.Same(failure, error);
+        Assert.True(stopped.IsCancellationRequested);
+    }
+
+    // xUnit crea una instancia por caso. La fábrica de la colección sigue viva para las demás pruebas.
+    private WebApplicationFactory<Program>? _host;
+
+    public ValueTask DisposeAsync() => _host?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     /// <summary>
     /// Una organización con WhatsApp prendido (el servicio salta la que lo tiene apagado), en el host de <paramref name="sameHost"/> o en
     /// uno nuevo con su reloj, su Forms y su Meta de prueba.
     /// </summary>
-    private static async Task<DeprecationEnvironment> StageAsync(ApiFactory factory, string organizationName,
-        DeprecationEnvironment? sameHost = null)
+    private async Task<DeprecationEnvironment> StageAsync(string organizationName, DeprecationEnvironment? sameHost = null)
     {
         var clock = sameHost?.Clock ?? new FakeTimeProvider(Start);
         var forms = sameHost?.Forms ?? new FakeFormSource();
         var meta = sameHost?.Meta ?? new FakeFlowClient();
         var host = sameHost?.Host ?? WhatsAppPrivacyFixture.Host(factory, clock).WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => UseFakes(services, forms, meta)));
+
+        if (sameHost is null) _host = host;
 
         Guid ownerId = Guid.Empty;
         await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
