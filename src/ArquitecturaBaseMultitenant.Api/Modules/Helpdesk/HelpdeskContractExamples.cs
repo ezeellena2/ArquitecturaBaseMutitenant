@@ -43,7 +43,8 @@ internal static class HelpdeskContractExamples
     {
         ["s1"] = JsonSerializer.SerializeToNode(new UpdateHelpdeskSettingsHttpRequest(UpdatedSettings.RequestsPerHour,
             UpdatedSettings.MaxCaptures, UpdatedSettings.MaxCaptureMegabytes, UpdatedSettings.ClosedRetentionDays,
-            UpdatedSettings.InactiveRetentionDays, Settings.Version, "Reducir la cantidad de capturas por pedido."), Options)!,
+            UpdatedSettings.InactiveRetentionDays, Settings.Version, "Reducir la cantidad de capturas por pedido.",
+            UpdatedSettings.ConfirmationDays), Options)!,
     };
 
     public static IDictionary<string, IOpenApiExample> Create => new Dictionary<string, IOpenApiExample>

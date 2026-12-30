@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Al cumplir la baja, el pedido y sus capturas quedan en la organización sin el vínculo con la cuenta.</summary>
 internal sealed class HelpdeskAccountDeletionParticipant(IHelpdeskAccountDeletionCleanupRepository cleanup,
-    ITenantContext tenant, IHelpdeskTurnWriter turns) : IAccountDeletionParticipant
+    IHelpdeskMessageRepository messages, ITenantContext tenant, IHelpdeskTurnWriter turns) : IAccountDeletionParticipant
 {
     public Task<IReadOnlyList<Error>> CheckAsync(AccountDeletionContext context, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Error>>([]);
@@ -29,6 +29,8 @@ internal sealed class HelpdeskAccountDeletionParticipant(IHelpdeskAccountDeletio
         if (context.TenantId is not { } organization || tenant.RequiredTenantId != organization)
             throw Invariant.Broken("Support cleanup requires the account deletion organization scope.");
 
-        if (await cleanup.ForgetAuthorAsync(context.UserId, ct)) await turns.SendAsync(ct);
+        var changed = await cleanup.ForgetAuthorAsync(context.UserId, ct);
+        await messages.ForgetAuthorAsync(context.UserId, ct);
+        if (changed) await turns.SendAsync(ct);
     }
 }

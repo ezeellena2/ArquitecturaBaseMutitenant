@@ -12,7 +12,7 @@ public enum HelpdeskDeliveryState { Pending, Uncertain, Delivered, Stopped }
 
 /// <summary>
 /// Pedido privado de la organización. El estado que ve la persona es independiente del envío a Jira.
-/// Solo un cambio de estado renueva el plazo de conservación en S1.
+/// El plazo de conservación avanza con los cambios de estado y las respuestas.
 /// </summary>
 public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWithoutBound
 {
@@ -50,6 +50,24 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
     public long ConversationRevision { get; private set; }
     public Guid Episode { get; private set; }
     public Guid? Resolution { get; private set; }
+    public Guid? ConfirmedResolution { get; private set; }
+
+    public bool CanConfirm(Guid authorId, Guid periodId, Guid resolution, DateTime nowUtc, int days) =>
+        Type == HelpdeskRequestType.Problem && Status == HelpdeskRequestStatus.Resolved
+        && AuthorId == authorId && AuthorPeriodId == periodId && authorId != Guid.Empty && periodId != Guid.Empty
+        && Resolution == resolution && resolution != Guid.Empty && ConfirmedResolution != resolution
+        && days is >= HelpdeskSettingsLimits.MinConfirmationDays and <= HelpdeskSettingsLimits.MaxConfirmationDays
+        && nowUtc.Kind == DateTimeKind.Utc && ClosedAtUtc is { } closed && nowUtc >= closed
+        && nowUtc - closed < TimeSpan.FromDays(days);
+
+    internal void MarkConfirmed(Guid resolution) => ConfirmedResolution = resolution;
+
+    internal void ScheduleReply(DateTime nowUtc)
+    {
+        var instant = StoredInstant.Truncate(nowUtc);
+        if (instant > LastChangedAtUtc) LastChangedAtUtc = instant;
+        if (JiraId is not null && DeliveryState == HelpdeskDeliveryState.Delivered) Revise(instant);
+    }
 
     /// <summary>Se llama bajo el bloqueo del pedido, una vez por cambio externo distinto, en orden de ocurrencia.</summary>
     public HelpdeskFact RecordFact(HelpdeskFactKind kind, string sourceId, DateTime occurredAtUtc)
@@ -70,6 +88,7 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
         if (fact.OccurredAtUtc > LastChangedAtUtc) LastChangedAtUtc = fact.OccurredAtUtc;
         return fact;
     }
+
     public uint Version { get; private set; }
 
     public static Result<HelpdeskRequest> Create(Guid authorId, Guid authorPeriodId, HelpdeskRequestOrigin origin,
@@ -219,7 +238,7 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
 
         Status = status;
         StatusChangedAtUtc = changedAtUtc;
-        LastChangedAtUtc = changedAtUtc;
+        if (changedAtUtc > LastChangedAtUtc) LastChangedAtUtc = changedAtUtc;
         ClosedAtUtc = status is HelpdeskRequestStatus.Resolved or HelpdeskRequestStatus.Deleted ? changedAtUtc : null;
         return true;
     }

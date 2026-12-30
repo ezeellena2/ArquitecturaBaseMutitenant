@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
-/// <summary>Guarda los cinco topes y el evento del operador en la misma transacción de Plataforma.</summary>
+/// <summary>Guarda los topes y el evento del operador en la misma transacción de Plataforma.</summary>
 internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IHelpdeskSettingsRepository repository,
     IUnitOfWork unitOfWork, IRequestValidator validator, PlatformSettingsAuditWriter audit, TimeProvider clock,
     ILogger<HelpdeskSettingsService> logger) : IHelpdeskSettingsService
@@ -31,7 +31,8 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
                 var row = existing ?? HelpdeskSettings.Create();
                 var before = Response(row);
                 var updated = row.Update(request.RequestsPerHour!.Value, request.MaxCaptures!.Value,
-                    request.MaxCaptureMegabytes!.Value, request.ClosedRetentionDays!.Value, request.InactiveRetentionDays!.Value);
+                    request.MaxCaptureMegabytes!.Value, request.ClosedRetentionDays!.Value, request.InactiveRetentionDays!.Value,
+                    request.ConfirmationDays);
                 if (updated.IsFailure) return updated.Error;
 
                 if (existing is null) repository.Add(row); else repository.MarkUpdated(row);
@@ -40,6 +41,7 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
                 changes.AddCount("helpdeskMaxCaptures", before.MaxCaptures, row.MaxCaptures);
                 changes.AddCount("helpdeskMaxCaptureMegabytes", before.MaxCaptureMegabytes, row.MaxCaptureMegabytes);
                 changes.AddCount("helpdeskClosedRetentionDays", before.ClosedRetentionDays, row.ClosedRetentionDays);
+                changes.AddCount("helpdeskConfirmationDays", before.ConfirmationDays, row.ConfirmationDays);
                 changes.AddCount("helpdeskInactiveRetentionDays", before.InactiveRetentionDays, row.InactiveRetentionDays);
                 audit.Record(request.Reason!, changes);
                 return row;
@@ -49,5 +51,5 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
         });
 
     private static HelpdeskSettingsResponse Response(HelpdeskSettings row) => new(row.RequestsPerHour, row.MaxCaptures,
-        row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version);
+        row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version, row.ConfirmationDays);
 }

@@ -50,6 +50,14 @@ Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}]
 4. Una señal firmada inicia la relectura. Un borrado confirmado se registra directamente. Los avisos en vivo hacen que el navegador consulte con los permisos actuales.
 5. El trabajo diario contrasta cambios y retira pedidos vencidos. Durante el mantenimiento de una organización espera al siguiente recorrido. Apagar el módulo mantiene la conservación de los datos.
 
+## Conversación y lectura en S2
+
+El trabajo está en curso. El pedido conserva las respuestas dentro de la organización. Una baja de cuenta retira la identificación del autor y frena las respuestas que todavía no se entregaron. Al eliminar el pedido se eliminan también sus mensajes y novedades.
+
+Para publicar una respuesta, Soporte empieza el comentario con `#cliente` y un espacio. Las notas internas quedan fuera de la conversación. Si una página llega incompleta, se conserva el último historial confirmado. Una respuesta a la que se le quitó la marca deja de verse en cuanto se verifica el retiro. Los comentarios de la cuenta técnica sirven para reconocer envíos propios con identificador coincidente.
+
+La lectura se registra por pedido, persona y período de membresía. Un comprobante viejo no retrocede la lectura. Las resoluciones y reaperturas tienen identificadores propios. La confirmación del autor corresponde a la resolución vigente y tiene un plazo inicial de siete días, configurable entre uno y noventa.
+
 ## Rutas y pruebas
 
 | Ruta | Uso |

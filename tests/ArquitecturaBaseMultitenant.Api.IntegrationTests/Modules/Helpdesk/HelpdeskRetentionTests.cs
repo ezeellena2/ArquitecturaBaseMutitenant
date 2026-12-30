@@ -51,6 +51,8 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
             var projections = await db.Set<HelpdeskTicket>().AsNoTracking().Where(row => row.OrganizationId == tenant).Select(row => row.Id).ToArrayAsync(Ct);
             Assert.Equal(expected, actual.Order());
             Assert.Equal(expected, projections.Order());
+            Assert.Equal(expected.Length, await db.Set<HelpdeskFact>().CountAsync(row => row.TenantId == tenant, Ct));
+            Assert.Equal(expected.Length, await db.Set<HelpdeskMessage>().CountAsync(row => row.TenantId == tenant, Ct));
             Assert.Equal(expected.Length, await db.Set<HelpdeskParticipant>().CountAsync(row => row.TenantId == tenant, Ct));
         }
 
@@ -101,7 +103,14 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         var repository = services.GetRequiredService<IHelpdeskRequestRepository>();
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            foreach (var row in rows) repository.Add(row, HelpdeskParticipant.ForAuthor(row));
+            var context = services.GetRequiredService<ApplicationDbContext>();
+            foreach (var row in rows)
+            {
+                repository.Add(row, HelpdeskParticipant.ForAuthor(row));
+                var fact = row.RecordFact(HelpdeskFactKind.Reply, "comment:1", row.CreatedAtUtc);
+                context.Add(fact);
+                context.Add(HelpdeskMessage.Publish(fact, "1", "Respuesta", row.CreatedAtUtc));
+            }
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);

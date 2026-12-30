@@ -8,7 +8,8 @@ public sealed record HelpdeskLimitsResponse(int RequestsPerHour, int MaxCaptures
     IReadOnlyList<string> CaptureTypes, bool StorageAvailable);
 
 public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
-    int ClosedRetentionDays, int InactiveRetentionDays, uint Version);
+    int ClosedRetentionDays, int InactiveRetentionDays, uint Version,
+    int ConfirmationDays = HelpdeskSettingsLimits.DefaultConfirmationDays);
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)
 {

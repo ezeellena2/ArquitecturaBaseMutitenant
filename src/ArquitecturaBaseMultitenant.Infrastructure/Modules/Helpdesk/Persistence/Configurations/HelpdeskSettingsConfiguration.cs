@@ -20,12 +20,15 @@ internal sealed class HelpdeskSettingsConfiguration : IEntityTypeConfiguration<H
                 $"\"MaxCaptures\" BETWEEN {Limits.MinCaptures} AND {Limits.MaxCaptures}");
             table.HasCheckConstraint("CK_HelpdeskSettings_MaxCaptureMegabytes",
                 $"\"MaxCaptureMegabytes\" BETWEEN {Limits.MinCaptureMegabytes} AND {Limits.MaxCaptureMegabytes}");
+            table.HasCheckConstraint("CK_HelpdeskSettings_ConfirmationDays",
+                $"\"ConfirmationDays\" BETWEEN {Limits.MinConfirmationDays} AND {Limits.MaxConfirmationDays}");
             table.HasCheckConstraint("CK_HelpdeskSettings_ClosedRetentionDays",
                 $"\"ClosedRetentionDays\" BETWEEN {Limits.MinClosedRetentionDays} AND {Limits.MaxClosedRetentionDays}");
             table.HasCheckConstraint("CK_HelpdeskSettings_InactiveRetentionDays",
                 $"\"InactiveRetentionDays\" BETWEEN {Limits.MinInactiveRetentionDays} AND {Limits.MaxInactiveRetentionDays}");
             table.HasCheckConstraint("CK_HelpdeskSettings_RetentionOrder", "\"InactiveRetentionDays\" >= \"ClosedRetentionDays\"");
         });
+        builder.Property(row => row.ConfirmationDays).HasDefaultValue(Limits.DefaultConfirmationDays);
         builder.HasKey(row => row.Id);
         builder.Property(row => row.Id).ValueGeneratedNever();
     }

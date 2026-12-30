@@ -7,8 +7,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 /// <summary>Una sola llamada por paso, sin redirecciones, registros de URL, cookies ni reintentos de transporte.</summary>
 internal static class HelpdeskJiraRegistration
 {
-    internal static void AddHelpdeskJira(this IServiceCollection services) =>
-        services.AddExternalHttpClient<IHelpdeskTicketClient, JiraTicketClient>(ExternalHttpProfile.ProviderApi,
+    internal static void AddHelpdeskJira(this IServiceCollection services)
+    {
+        services.AddTransient<IHelpdeskTicketClient>(provider => provider.GetRequiredService<JiraTicketClient>());
+        services.AddTransient<IHelpdeskConversationClient>(provider => provider.GetRequiredService<JiraTicketClient>());
+        services.AddExternalHttpClient<JiraTicketClient>(ExternalHttpProfile.ProviderApi,
             client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(15);
@@ -18,4 +21,5 @@ internal static class HelpdeskJiraRegistration
             {
                 if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
             });
+    }
 }
