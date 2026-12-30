@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Resources;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -19,7 +20,7 @@ using FluentValidation;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Prepara el cambio del máximo de archivos de la organización activa sin guardar la configuración.</summary>
-internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITenantContext tenant,
+internal sealed class FormSettingsActionSource(IFormSettingsActionReader settings, ITenantContext tenant,
     IEnumerable<IValidator<UpdateFormSettingsRequest>> validators) : IAssistantActionPreparationSource
 {
     private const string ActionId = "forms.settings.edit";
@@ -98,9 +99,15 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
 
         if (ValidateFields(draft.Action, draft.Values) is { } invalid) return invalid;
 
-        var row = await settings.FindOrganizationAsync(cancellationToken);
-        return new AssistantActionResolution(draft.Action, id, row?.Version ?? 0,
-            [.. draft.Values.Select(value => new AssistantActionResolvedValue(value.Field, value.Value, null, null))]);
+        var row = await settings.ReadOrganizationAsync(cancellationToken);
+        return new AssistantActionResolution(draft.Action, id, row.Version,
+            [.. draft.Values.Select(value => new AssistantActionResolvedValue(value.Field, value.Value, null, null))])
+        {
+            NeedsScreen = draft.Values.Any(value => Compare(row, value).NeedsScreen),
+            PreviousNumbers = draft.Values.Select(value => (value.Field, Compare(row, value).Before))
+                .Where(value => value.Before.HasValue).DistinctBy(value => value.Field)
+                .ToDictionary(value => value.Field, value => value.Before!.Value, StringComparer.Ordinal),
+        };
     }
 
     public async Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
@@ -110,9 +117,36 @@ internal sealed class FormSettingsActionSource(IFormSettingsReader settings, ITe
         var values = Inputs(resolution);
         if (ValidateFields(resolution.Action, values) is { } invalid) return invalid;
 
-        var row = await settings.FindOrganizationAsync(cancellationToken);
-        return new AssistantActionReview(new(id, TargetLabel, row?.Version ?? 0),
-            [.. values.Select(value => new AssistantActionValueView(value.Field, value.Value, null, null))]);
+        var row = await settings.ReadOrganizationAsync(cancellationToken);
+        var views = new List<AssistantActionValueView>();
+        var needsScreen = false;
+        foreach (var value in values)
+        {
+            var change = Compare(row, value);
+            needsScreen |= change.NeedsScreen;
+            views.Add(new(value.Field, value.Value, null, null)
+            {
+                Before = change.Before is { } previous ? DisplayFormatter.FormatResource("{0}", CultureInfo.CurrentCulture, previous) : null,
+            });
+        }
+        return new AssistantActionReview(new(id, TargetLabel, row.Version), views) { NeedsScreen = needsScreen };
+    }
+
+    private static (int? Before, bool NeedsScreen) Compare(FormOrganizationSettingsRow row, AssistantActionInput input)
+    {
+        var proposed = input.Value.GetInt32();
+        var limits = row.DocumentLimits;
+        return input.Field switch
+        {
+            MaxFileMiBField => (row.MaxFileMiB, false),
+            "loadsPerSpreadsheet" => (limits.LoadsPerSpreadsheet, proposed > limits.LoadsPerSpreadsheet),
+            "pdfPages" => (limits.PdfPages, proposed > limits.PdfPages),
+            "rereadsPerPersonPerDay" => (limits.RereadsPerPersonPerDay, proposed > limits.RereadsPerPersonPerDay),
+            "similarDocumentsToSuggest" => (limits.SimilarDocumentsToSuggest, false),
+            "proposedExpiryDays" => (limits.ProposedExpiryDays, proposed < limits.ProposedExpiryDays),
+            "discardedRetentionDays" => (limits.DiscardedRetentionDays, proposed < limits.DiscardedRetentionDays),
+            _ => (null, true),
+        };
     }
 
     async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,

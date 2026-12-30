@@ -60,6 +60,9 @@ public interface IFormPersonDataRepository
     /// </summary>
     Task<FormPersonDataValues?> GetValuesAsync(Guid memberId, uint? expectedVersion, CancellationToken ct);
 
+    /// <summary>Tras bloquear datos, miembro y fuentes, retiene la fila actual hasta que se acredite su escritura.</summary>
+    Task<FormPersonDataValues?> LockValuesAsync(Guid memberId, CancellationToken ct);
+
     /// <summary>La primera fila de valores de una persona; dos primeras a la vez chocan en <c>UniqueKeys.FormPersonDataMember</c>.</summary>
     void AddValues(FormPersonDataValues values);
 

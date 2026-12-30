@@ -63,15 +63,21 @@ Con `MT_E2E_ISOLATED=1`, el AppHost corre `RealE2ESetup --recorrido-host` como e
 
 ## Probar un rechazo aislado del asistente
 
-Para verificar la evaluación de respuestas sin abrir WhatsApp, ejecutá desde el back esta prueba con datos ficticios. El doble local reemplaza al agente y usa el mismo bucle de evaluación. No requiere claves ni consume crédito.
+Ejecutá estas pruebas desde el back con la base de pruebas aislada. Usan datos ficticios, sin abrir WhatsApp, enviar mensajes ni consumir crédito.
 
 ```sh
-dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj -- --filter-method "*.WhatsAppChannelEvaluationTests.Batch_*"
+dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj -- --filter-method "*.WhatsAppChannelEvaluationTests.Batch_*" --filter-method "*.WhatsAppChannelEvaluationTests.Adapter_*"
 ```
 
-El primer caso se califica. Si el segundo devuelve `NoAction`, queda registrado como `SecondInconclusive` sin puntaje. El tercero se procesa y se califica. La tanda informa los casos inconclusos al final. La prueba pasa cuando comprueba ese resultado y detecta también una respuesta incorrecta en el tercer caso.
+Las pruebas `Batch_*` simulan al agente. Las `Adapter_*` usan el agente real y simulan la respuesta del proveedor. Cada turno de texto toma la identidad del mensaje que lo inició y el vencimiento de la ráfaga en UTC. La hora local corresponde al mismo instante en la zona de la organización.
 
-Una cancelación, un presupuesto agotado o una falla compartida detienen la tanda. Solo se registra el nombre de prueba y el estado del rechazo. Para verificar la entrega de mensajes usá el recorrido de WhatsApp.
+| Qué sucede en el segundo caso | Resultado esperado |
+|---|---|
+| El proveedor mezcla una oferta de formulario con una respuesta | El agente devuelve `NoAction`. El evaluador registra `SecondInconclusive` sin puntaje y califica el tercer caso. Hay tres llamadas simuladas. |
+| El proveedor no está disponible | El agente devuelve `ProviderFailed`. La tanda se detiene en la segunda llamada. |
+| Falta el vencimiento o el identificador del turno difiere del mensaje | La oferta mixta no se puede atribuir a esa ráfaga. Se detiene la tanda. |
+
+El evaluador informa los casos inconclusos al final. Una respuesta incorrecta en el tercer caso debe fallar por su propia evidencia. Una cancelación o un presupuesto agotado detienen la tanda. La salida del rechazo incluye solo el nombre de prueba y el estado.
 
 ## Probar el menú de WhatsApp en la PC
 

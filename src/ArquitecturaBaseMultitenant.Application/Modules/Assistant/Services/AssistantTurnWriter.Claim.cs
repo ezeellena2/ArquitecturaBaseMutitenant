@@ -104,7 +104,10 @@ internal sealed partial class AssistantTurnWriter
         safe = await privacy.CheckAsync(Owner, contextSubjects, ct);
         if (safe.IsFailure) return safe.Error;
         membersSafe = await policy.CheckMemberSubjectsAsync(Access, contextMemberSubjects, ct);
-        return membersSafe.IsFailure ? membersSafe.Error : Result.Success(messages);
+        if (membersSafe.IsFailure) return membersSafe.Error;
+        // Los adjuntos del historial no restringen una petición posterior de la persona.
+        NeedsScreen = messages.Any(row => row.Id == turn.UserMessageId && row.Attachments.Count > 0);
+        return Result.Success(messages);
     }
 
     private static List<Microsoft.Extensions.AI.ChatMessage> BuildClaimPrompt(AssistantTurnWork work, IAssistantTurn turn,

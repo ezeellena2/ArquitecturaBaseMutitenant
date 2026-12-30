@@ -9,8 +9,8 @@ namespace ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 
 /// <summary>
 /// Lo que comparten las fuentes de acciones para leer lo que escribió el modelo (ADR 0068 §5 y §7), en un solo lugar: una
-/// corrección vale para todas, y la próxima área lo usa en vez de copiarlo. Elegir por nombre (igual gana, parecido también,
-/// con la duda), leer un elemento de un <c>Choices</c> o una fila de un <c>Items</c>, aplicar sus operaciones a lo que hay y paginar un catálogo cerrado.
+/// corrección vale para todas, y la próxima área lo usa en vez de copiarlo. Elegir por nombre (se consulta cuando hay
+/// varias coincidencias sin un igual único), leer opciones y filas, aplicar sus operaciones y paginar un catálogo cerrado.
 /// </summary>
 internal static class AssistantActionInputs
 {
@@ -33,7 +33,7 @@ internal static class AssistantActionInputs
     }
 
     /// <summary>
-    /// Una acción directa exige un solo nombre igual. En el chat se ofrece también un parecido, con una duda para revisar.
+    /// Una acción directa exige un solo nombre igual. En el chat, una única coincidencia aproximada también se puede revisar.
     /// </summary>
     internal static (T Item, string? Doubt)? Match<T>(IReadOnlyList<T> candidates, Func<T, IEnumerable<string>> names, string text, bool requireExact = false)
     {
@@ -45,7 +45,7 @@ internal static class AssistantActionInputs
         var exact = similar.Where(item => names(item).Any(name => Same(name, trimmed))).ToArray();
         if (requireExact) return exact.Length == 1 ? (exact[0], null) : null;
         var chosen = exact.Length > 0 ? exact[0] : similar[0];
-        return (chosen, exact.Length == 1 && similar.Length == 1 ? null : AssistantActionDoubts.Similar);
+        return (chosen, exact.Length == 1 || similar.Length == 1 ? null : AssistantActionDoubts.Similar);
     }
 
     /// <summary>Iguales sin mirar mayúsculas ni acentos.</summary>

@@ -322,6 +322,25 @@ public sealed class AssistantProposalTests(ApiFactory factory)
         return JsonDocument.Parse(body);
     }
 
+    [Fact]
+    public async Task A_role_missing_from_the_new_review_prevents_a_key_and_hides_the_fields()
+    {
+        await using var session = await SessionAsync();
+        var owner = session.Account.UserId;
+        var conversation = await AssistantTestData.ConversationAsync(factory, session.TenantId, owner, Access.Business);
+        var action = ProposalTestSource.Create;
+        var seal = new AssistantProposalSeal(Guid.NewGuid(), action.Key, null, null, false, [new("role", Guid.NewGuid(), 3)]);
+        var row = await AssistantTestData.ProposalAsync(factory, session.TenantId, conversation.Id, owner, action.Id, action.Version,
+            Values(), seal: seal);
+        using var read = await ReadAsync(session, row.Id);
+        Assert.Equal("unavailable", Text(read.RootElement, "state"));
+        Assert.Equal("version", Text(read.RootElement, "unavailableReason"));
+        Assert.Empty(read.RootElement.GetProperty("values").EnumerateArray());
+        using var attempt = await session.Client.PostAsJsonAsync(Root + row.Id.ToString("D") + "/attempts", new { }, Ct);
+        using var problem = await AssertProblemAsync(attempt, HttpStatusCode.Conflict, AssistantErrors.ProposalUnavailableCode);
+        Assert.Empty((await StoredAsync(session.TenantId, row.Id)).ReadAttemptKeys());
+    }
+
     private static async Task AssertStateAsync(Session session, Guid id, string state, string? reason)
     {
         using var shown = await ReadAsync(session, id);

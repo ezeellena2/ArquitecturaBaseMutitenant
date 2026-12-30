@@ -158348,7 +158348,12 @@
                       "values": [ ],
                       "target": null,
                       "baseVersion": 1,
-                      "appliedLocation": "example"
+                      "appliedLocation": "example",
+                      "title": "example",
+                      "button": "example",
+                      "effect": "example",
+                      "confirmIn": "example",
+                      "expiresAtUtc": "2026-10-09T12:00:00Z"
                     }
                   }
                 }
@@ -159384,7 +159389,12 @@
                       "values": [ ],
                       "target": null,
                       "baseVersion": 1,
-                      "appliedLocation": "example"
+                      "appliedLocation": "example",
+                      "title": "example",
+                      "button": "example",
+                      "effect": "example",
+                      "confirmIn": "example",
+                      "expiresAtUtc": "2026-10-09T12:00:00Z"
                     }
                   }
                 }
@@ -243679,6 +243689,37 @@
               "null",
               "string"
             ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "button": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmIn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "description": "La propuesta de un turno (ADR 0068 §8 y §9), leída por id desde la pantalla que la confirma. El estado y los nombres se\ncalculan en cada lectura, con los permisos de ese momento y en la empresa de la acción; nunca se guardan. `BaseVersion`\nes la versión del registro cuando la IA preparó la propuesta: si difiere de `Target.Version`, cambió desde entonces."
@@ -243757,6 +243798,18 @@
             ]
           },
           "doubt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "before": {
             "type": [
               "null",
               "string"

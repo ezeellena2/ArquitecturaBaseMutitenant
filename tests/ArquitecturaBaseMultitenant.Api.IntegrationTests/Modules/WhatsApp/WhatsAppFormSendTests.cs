@@ -496,8 +496,8 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         using (var pubV2 = await PostIdempotentAsync(ownerClient, $"{FormsRoot}/{bothForm.FormId}/publications", new { contentHash = v2Hash }))
         {
             Assert.Equal(HttpStatusCode.Accepted, pubV2.StatusCode);
+            await FormPublicationsTests.RunPublicationAsync(host.Services, pubV2);
         }
-        await RunWorkerIterationAsync(host.Services);
         var activeV2Id = (await ownerClient.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{bothForm.FormId}", Ct))
             .GetProperty("activeVersion").GetProperty("id").GetGuid();
 
@@ -1053,9 +1053,8 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
         using (var pub = await PostIdempotentAsync(client, $"{FormsRoot}/{formId}/publications", new { contentHash = hash }))
         {
             Assert.Equal(HttpStatusCode.Accepted, pub.StatusCode);
+            await FormPublicationsTests.RunPublicationAsync(hostServices, pub);
         }
-
-        await RunWorkerIterationAsync(hostServices);
 
         var detail = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}", Ct);
         var versionId = detail.GetProperty("activeVersion").GetProperty("id").GetGuid();
@@ -1281,9 +1280,6 @@ public sealed partial class WhatsAppFormSendTests(ApiFactory factory)
             if (await processor.ProcessOnceAsync(senders, Ct) == 0) break;
         }
     }
-
-    private static Task RunWorkerIterationAsync(IServiceProvider services) =>
-        FormPublicationsTests.RunWorkerIterationAsync(services);
 
     private static async Task<bool> IsRlsForcedAsync(string adminConnectionString)
     {

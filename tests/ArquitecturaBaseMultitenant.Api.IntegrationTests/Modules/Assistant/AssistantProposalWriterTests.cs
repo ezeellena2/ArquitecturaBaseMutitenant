@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -6,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -81,6 +83,102 @@ public sealed class AssistantProposalWriterTests(ApiFactory factory)
         Assert.Equal(attemptKey, Assert.Single(stored.ReadAttemptKeys()).Key);
     }
 
+    [Fact]
+    public async Task Invitations_only_replace_an_invitation_to_the_same_address_and_keep_other_actions()
+    {
+        var (owner, tenantId, actor) = await SessionAsync("Invitaciones independientes");
+        var conversation = await AssistantTestData.ConversationAsync(factory, tenantId, owner, Access.Business);
+        var invitation = OrganizationUserActionSource.Actions.Single(item => item.Id == "users.invite");
+        static AssistantProposalValues Invite(string email) => new(null, [AssistantTestData.Written("email", email, email)]);
+        var ana = await AssistantTestData.ProposalAsync(factory, tenantId, conversation.Id, owner, invitation.Id, invitation.Version, Invite("ana@example.com"));
+        var pedro = await AssistantTestData.ProposalAsync(factory, tenantId, conversation.Id, owner, invitation.Id, invitation.Version, Invite("pedro@example.com"));
+        var role = await AssistantTestData.ProposalAsync(factory, tenantId, conversation.Id, owner, Action.Id, Action.Version, Values());
+
+        var correction = new AssistantActionResolution(invitation, null, null, Invite("ana@example.com").Values);
+        var saved = await SaveAsTurnAsync(actor, conversation.Id, await MessageAsync(tenantId, conversation.Id), correction);
+
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        Assert.Equal(AssistantProposalStatus.Replaced, (await StoredAsync(tenantId, ana.Id)).State);
+        Assert.Equal(AssistantProposalStatus.New, (await StoredAsync(tenantId, pedro.Id)).State);
+        Assert.Equal(AssistantProposalStatus.New, (await StoredAsync(tenantId, role.Id)).State);
+    }
+
+    [Fact]
+    public void A_correction_needs_the_same_resolved_target_and_action_version()
+    {
+        var edit = RoleActionSource.Actions.Single(item => item.Id == "roles.edit");
+        var target = Guid.NewGuid();
+        var row = AssistantProposal.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), edit.Id, edit.Version,
+            AssistantTurnJson.Serialize(Values()), target, 7, DateTime.UnixEpoch);
+        var correction = new AssistantActionResolution(edit, target, 7, [AssistantTestData.Written("name", "Ventas del sur")]);
+
+        Assert.True(AssistantProposalCorrectionPolicy.Corrects(row, correction));
+        Assert.False(AssistantProposalCorrectionPolicy.Corrects(row, correction with { Action = edit with { Version = edit.Version + 1 } }));
+        Assert.False(AssistantProposalCorrectionPolicy.Corrects(row, correction with { TargetId = null }));
+        Assert.False(AssistantProposalCorrectionPolicy.Corrects(row, correction with
+        {
+            TargetId = Guid.NewGuid(),
+            Values = [AssistantTestData.Written("name", $"Reemplazá {row.Id}")],
+        }));
+    }
+
+    [Fact]
+    public async Task History_returns_the_state_but_no_values_for_a_target_that_cannot_be_revalidated()
+    {
+        var (owner, tenantId, actor) = await SessionAsync("Historia de propuestas");
+        var conversation = await AssistantTestData.ConversationAsync(factory, tenantId, owner, Access.Business);
+        var missing = await AssistantTestData.ProposalAsync(factory, tenantId, conversation.Id, owner, "roles.edit", 1,
+            new AssistantProposalValues("Confidencial", [AssistantTestData.Written("name", "Nombre privado")]), Guid.NewGuid(), 7);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var current = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
+        using var active = services.GetRequiredService<IExecutionActorScope>().Enter(current.Value);
+        var history = await services.GetRequiredService<AssistantProposalHistoryBuilder>()
+            .HistoryAsync(owner, Access.Business, conversation.Id, [missing.MessageId], Ct);
+        using var entry = JsonDocument.Parse(history[missing.MessageId]);
+        Assert.Equal("unavailable", entry.RootElement.GetProperty("state").GetString());
+        Assert.False(entry.RootElement.TryGetProperty("propose_action", out _));
+        Assert.DoesNotContain("Confidencial", history[missing.MessageId], StringComparison.Ordinal);
+        Assert.DoesNotContain("Nombre privado", history[missing.MessageId], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void History_only_sends_the_scalar_before_while_the_same_version_is_visible()
+    {
+        var action = RoleActionSource.Actions.Single(item => item.Id == "roles.edit") with
+        {
+            Fields =
+            [
+                new() { Name = "limit", Type = AssistantActionFieldType.WholeNumber },
+                new() { Name = "name", Type = AssistantActionFieldType.Text },
+            ],
+        };
+        var target = Guid.NewGuid();
+        var value = JsonSerializer.SerializeToElement(12);
+        var name = AssistantTestData.Written("name", "Ventas");
+        var stored = new AssistantProposalValues("Destino", [new("limit", value, value, null), name]);
+        var row = AssistantProposal.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), action.Id, action.Version,
+            AssistantTurnJson.Serialize(stored), target, 7, DateTime.UnixEpoch);
+        var response = new AssistantProposalResponse(row.Id, row.ConversationId, AssistantProposalKind.Action, action.Id, action.Version,
+            AssistantProposalState.New, null, [new("limit", value, null, null) { Before = "8" },
+                new("name", name.Written, null, null) { Before = "Privado" }], new(target, "Privado", 7, null), 7, null);
+        var view = new AssistantProposalView(response, action, new(new(target, "Privado", 7), []));
+
+        var rendered = AssistantProposalHistoryBuilder.RenderAction(row, view);
+        using var entry = JsonDocument.Parse(rendered);
+        var values = entry.RootElement.GetProperty("propose_action").GetProperty("values");
+        Assert.Equal("8", values[0].GetProperty("before").GetString());
+        Assert.False(values[1].TryGetProperty("before", out _));
+        Assert.DoesNotContain("Privado", rendered, StringComparison.Ordinal);
+        Assert.DoesNotContain(target.ToString(), rendered, StringComparison.Ordinal);
+
+        var changed = response with { Target = response.Target! with { Version = 8 } };
+        Assert.Equal("{\"state\":\"unavailable\"}", AssistantProposalHistoryBuilder.RenderAction(row, view with { Response = changed }));
+        var upgraded = view with { Action = action with { Version = action.Version + 1 } };
+        Assert.Equal("{\"state\":\"unavailable\"}", AssistantProposalHistoryBuilder.RenderAction(row, upgraded));
+        Assert.Equal("{\"state\":\"unavailable\"}", AssistantProposalHistoryBuilder.RenderAction(row, view with { Review = null }));
+    }
+
     private static AssistantActionDefinition Action => RoleActionSource.Actions[0];
 
     private static AssistantProposalValues Values() => new(null, [AssistantTestData.Written("name", "Ventas", "ventas-id")]);
@@ -95,7 +193,8 @@ public sealed class AssistantProposalWriterTests(ApiFactory factory)
     }
 
     // Como el turno: con el actor revalidado del worker, ata la propuesta aceptada al mensaje en su transacción.
-    private async Task<Result> SaveAsTurnAsync(ExecutionActor actor, Guid conversationId, Guid messageId)
+    private async Task<Result> SaveAsTurnAsync(ExecutionActor actor, Guid conversationId, Guid messageId,
+        AssistantActionResolution? resolution = null)
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -109,7 +208,7 @@ public sealed class AssistantProposalWriterTests(ApiFactory factory)
             {
                 Outcome = AssistantActionToolData.Accepted,
                 ProposalId = Guid.CreateVersion7(),
-                Resolution = new AssistantActionResolution(Action, null, null, Values().Values),
+                Resolution = resolution ?? new AssistantActionResolution(Action, null, null, Values().Values),
             };
             return await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
                 ct => services.GetRequiredService<AssistantProposalWriter>().SaveAsync(turn, accepted, ct), CommitPolicy.OnSuccess, Ct);

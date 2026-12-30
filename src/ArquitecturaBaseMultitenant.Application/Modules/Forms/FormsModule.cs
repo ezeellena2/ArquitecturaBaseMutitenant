@@ -216,6 +216,7 @@ public static class FormsModule
         services.AddScoped<IFormPersonDataService, FormPersonDataService>();
         services.AddScoped<FormPersonDataEditor>();
         services.AddScoped<FormPersonDataValueEditor>();
+        services.AddScoped<IAssistantActionWriteGuard, FormPersonDataWriteGuard>();
         services.AddScoped<IMembershipEndParticipant, FormsMembershipEndParticipant>();
         services.AddScoped<IMembershipRetentionParticipant, FormsMembershipRetentionParticipant>();
     }
@@ -252,6 +253,7 @@ public static class FormsModule
     private static void AddDocumentSettings(IServiceCollection services)
     {
         services.AddScoped<FormSettingsResolver>();
+        services.AddScoped<IFormFileLimitPolicy>(provider => provider.GetRequiredService<FormSettingsResolver>());
         services.AddScoped<IFormDocumentRetentionPolicy>(provider => provider.GetRequiredService<FormSettingsResolver>());
     }
 

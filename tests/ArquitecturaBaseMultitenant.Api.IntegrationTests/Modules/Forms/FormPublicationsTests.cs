@@ -1785,7 +1785,18 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         }
     }
 
-    internal static async Task RunWorkerIterationAsync(IServiceProvider services)
+    // Cada aviso pertenece a la publicación aceptada por el escenario. Otra organización de la colección
+    // puede tener verificaciones pendientes que requieren su propio cliente de Flows.
+    internal static async Task RunPublicationAsync(IServiceProvider services, HttpResponseMessage accepted)
+    {
+        var publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        await RunPublicationAsync(services, publicationId);
+    }
+
+    internal static Task RunPublicationAsync(IServiceProvider services, Guid publicationId) =>
+        services.GetRequiredService<IFormPublicationRunner>().RunAsync(publicationId, Ct);
+
+    private static async Task RunWorkerIterationAsync(IServiceProvider services)
     {
         IReadOnlyList<Guid> ready;
         await using (var discovery = services.CreateAsyncScope())

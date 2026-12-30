@@ -82,4 +82,5 @@
   <data name="Action.brand.edit@1.Field.font.hanken-grotesk" xml:space="preserve"><value>Hanken Grotesk</value></data>
   <data name="Action.brand.edit@1.Field.font.nunito-sans" xml:space="preserve"><value>Nunito Sans</value></data>
   <data name="Action.brand.edit@1.Field.font.poppins" xml:space="preserve"><value>Poppins</value></data>
+  <data name="Action.users.invite@1.Effect" xml:space="preserve"><value>The person will receive an invitation by email.</value></data>
 </root>

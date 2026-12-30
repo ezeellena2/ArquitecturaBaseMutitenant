@@ -1117,7 +1117,7 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         }
     }
 
-    private static async Task<(Guid FormId, Guid VersionId, IReadOnlyList<WhatsAppFlowFieldEntry> FieldMap)> CreateAndPublishRichFormAsync(
+    internal static async Task<(Guid FormId, Guid VersionId, IReadOnlyList<WhatsAppFlowFieldEntry> FieldMap)> CreateAndPublishRichFormAsync(
         HttpClient client,
         IServiceProvider hostServices,
         Guid tenantId,
@@ -1169,9 +1169,8 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         using (var pubRes = await client.SendAsync(pubReq, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, pubRes.StatusCode);
+            await FormPublicationsTests.RunPublicationAsync(hostServices, pubRes);
         }
-
-        await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
 
         var detail = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}", Ct);
         var versionId = detail.GetProperty("activeVersion").GetProperty("id").GetGuid();
@@ -1581,7 +1580,7 @@ public sealed partial class WhatsAppFlowRepliesTests(ApiFactory factory)
         }
     }
 
-    private sealed class PublishingFakeFlowClient : IWhatsAppFlowClient
+    internal sealed class PublishingFakeFlowClient : IWhatsAppFlowClient
     {
         private static long s_nextId = RandomNumberGenerator.GetInt32(10_000_000, 900_000_000);
         private readonly ConcurrentDictionary<string, string> _hashes = new(StringComparer.Ordinal);

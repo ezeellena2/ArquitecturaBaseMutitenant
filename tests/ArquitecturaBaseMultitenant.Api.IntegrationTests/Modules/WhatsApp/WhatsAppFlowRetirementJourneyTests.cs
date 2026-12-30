@@ -81,7 +81,7 @@ public sealed class WhatsAppFlowRetirementJourneyTests
         world.Meta.PublishOutcome = WhatsAppFlowHttpOutcome.Uncertain;
         world.Meta.CheckResult = remote;
         var publication = await owner.RequestPublicationAsync(form, HttpStatusCode.Accepted);
-        await FormPublicationsTests.RunWorkerIterationAsync(world.Host.Services);
+        await FormPublicationsTests.RunPublicationAsync(world.Host.Services, publication);
 
         using (var discarded = await owner.Client.PostAsync($"{Forms}/{form}/publications/{publication}/discard", null, Ct))
             Assert.Equal(HttpStatusCode.OK, discarded.StatusCode);
@@ -178,8 +178,8 @@ public sealed class WhatsAppFlowRetirementJourneyTests
         /// <summary>Publica el borrador y devuelve el Flow de la versión que quedó activa.</summary>
         public async Task<WhatsAppFlowBinding> PublishAsync(Guid formId)
         {
-            await RequestPublicationAsync(formId, HttpStatusCode.Accepted);
-            await FormPublicationsTests.RunWorkerIterationAsync(world.Host.Services);
+            var publication = await RequestPublicationAsync(formId, HttpStatusCode.Accepted);
+            await FormPublicationsTests.RunPublicationAsync(world.Host.Services, publication);
             var active = (await client.GetFromJsonAsync<JsonElement>($"{Forms}/{formId}", Ct)).GetProperty("activeVersion").GetProperty("id").GetGuid();
             return (await FlowsAsync(formId)).Single(flow => flow.VersionId == active);
         }
