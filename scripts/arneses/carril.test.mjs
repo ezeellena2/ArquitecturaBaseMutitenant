@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { actualizar, hayMargen, conCandado, entregar, ErrorDeCarril, ejecutar, limpiar, preparar } from './carril.mjs';
+import { actualizar, hayMargen, conCandado, enFila, entregar, ErrorDeCarril, ejecutar, limpiar, preparar } from './carril.mjs';
 import { conTurno, copiaDe } from './fila.mjs';
 
 // Repos de git temporales: nada toca el repo real.
@@ -269,4 +269,25 @@ test('presión para la segunda pesada: CPU, memoria, disco y lectura con plazo',
   const avisos = [];
   assert.equal(await hayMargen('.',(_,fin)=>fin(null,JSON.stringify({...muestra,libre:1000})),100,m=>avisos.push(m)),false);
   assert.deepEqual(avisos,['CPU superior al 70 %']);
+});
+
+test('carril: --tipo visual no degrada órdenes reconocidas y admite una captura propia', async t => {
+  const r = repoMain();
+  t.after(r.borrar);
+  const cwd = join(r.dir, 'sin-ejecutar');
+  for (const comando of [
+    'dotnet build ArquitecturaBaseMultitenant.slnx --no-restore -m:2',
+    'dotnet test --project tests/Api.IntegrationTests/Api.IntegrationTests.csproj --no-build -- --filter-class Foo',
+    'node scripts/tocado.mjs --trabajadores 2', 'npm run lint',
+    'node scripts/capturas-manual-funciones.mjs', 'node scripts/recorrido-usuario.mjs',
+    'node scripts/recorrido-usuario.mjs --no-build', 'node mi-captura.mjs && dotnet build',
+    'node "scripts/tocado.mjs" --trabajadores 1', 'node  scripts/tocado.mjs',
+  ]) assert.throws(() => enFila(r.main, comando, { cwd, tipo: 'visual' }),
+    e => e instanceof ErrorDeCarril && e.codigo === 1 && /--tipo visual/.test(e.message), comando);
+  writeFileSync(join(r.main, 'mi-captura.mjs'), 'process.exit(0)');
+  const salida = [];
+  const visual = comando => ejecutar(['fila', '--tipo', 'visual', comando], { cwd: r.main, escribir: s => salida.push(s) });
+  assert.equal(await visual('node scripts/tocado.mjs'), 1);
+  assert.match(salida.at(-1), /--tipo visual/);
+  assert.equal(await visual('node mi-captura.mjs'), 0);
 });

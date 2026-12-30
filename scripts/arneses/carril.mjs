@@ -236,6 +236,8 @@ export function hayMargen(dir, tomar = medir, plazo = 1500, informar = () => {})
 }
 
 export function enFila(main, comando, { cwd = process.cwd(), tipo = tipoDeComando(comando), ...opciones } = {}) {
+  if (tipo === 'visual' && tipoDeComando(comando, tipo) !== 'visual')
+    throw new ErrorDeCarril(1, '--tipo visual solo admite capturas propias con datos simulados y puerto libre.');
   const copia = copiaDe(cwd);
   const perfil = tipo === 'pesada' ? perfilPesado(comando, copia) : null;
   const turno = { ...opciones, copia, tipo, perfil, margen: informar => hayMargen(copia, medir, 1500, informar) };

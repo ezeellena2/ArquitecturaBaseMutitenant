@@ -10,12 +10,12 @@ const compuestos = { exclusiva: ['pesada', 'recorrido'], manual: ['visual', 'man
 const recursos = tipo => compuestos[tipo] ?? [tipo];
 const promocion = 120_000;
 
-export function tipoDeComando(comando) {
+export function tipoDeComando(comando, solicitado) {
   const cmd = comando.trim().replaceAll('\\', '/');
   // Una cadena corre un paso por vez: ocupa el turno de su paso más pesado.
   const pasos = cmd.split('&&');
   if (pasos.length > 1) {
-    const tipos = pasos.map(tipoDeComando);
+    const tipos = pasos.map(paso => tipoDeComando(paso));
     if (tipos.every(t => t === 'rapida')) return 'rapida';
     return tipos.every(t => ['rapida', 'pesada'].includes(t)) ? 'pesada' : 'exclusiva';
   }
@@ -40,6 +40,8 @@ export function tipoDeComando(comando) {
       && / --filter-(?:class|method) [^\s*]+/.test(cmd)) return 'rapida';
   if (/^(?:dotnet (?:build|test|restore|format)|npm (?:ci|run (?:build|contracts:check)))(?: |$)/.test(cmd))
     return 'pesada';
+  // Una declaración de captura propia nunca reemplaza la reserva de una orden conocida.
+  if (solicitado === 'visual' && /^node (?:-e |[^\s"]+\.[cm]?js(?: |$))/.test(cmd)) return 'visual';
   return 'exclusiva';
 }
 
