@@ -78,6 +78,17 @@ En `pagina_publica_moderada`, cuando la plataforma permite volver a publicar, {{
 
 **Los datos** de fecha y hora salen de `DisplayFormatter` con cultura y zona explícitas, y el método de ingreso va enmascarado. Si no hay correo de soporte configurado, la variable usa la instrucción localizada de contacto con soporte, sin inventar una dirección. El aviso de recuperación a la cuenta anterior nunca muestra el método nuevo.
 
+## Aviso de Soporte por Plataforma (S2b)
+
+La prueba aislada usa el contrato de `soporte_novedad` con dobles. Todavía no se registra en el catálogo activo de la instalación. Antes de habilitarlo hay que comprobar la aprobación del idioma y del botón para la dirección pública de esa instalación. La aprobación de prueba no habilita producción.
+
+| Idioma | Categoría | Texto | Botón de dirección fija |
+|---|---|---|---|
+| es | Utility | Hay novedades en un pedido de soporte de `{{1}}` en ArquitecturaBase. Podés verlas con el botón. | Ver pedido |
+| en | Utility | There is an update on a support request from `{{1}}` in ArquitecturaBase. You can view it using the button. | View request |
+
+El único parámetro es el nombre de la organización. Se excluyen el título del pedido, el contenido, las capturas y los datos de quien respondió. Dentro de las 24 horas desde el último mensaje entrante se prepara texto con un enlace al pedido. Al cumplirse el plazo se necesita la plantilla. Sin teléfono verificado, número conectado o plantilla cuando hace falta, queda la campana. El acuse incierto requiere conciliación antes de cualquier reenvío.
+
 ## Plantillas de las organizaciones
 
 Cada organización crea las suyas, Utility o Marketing, desde WhatsApp › Plantillas; la app las manda a Meta en la cuenta de cada número vigente, les agrega el botón «No recibir más» si son Marketing y guarda el estado que informa Meta. Cuándo lo consulta: [Plantillas y difusiones](../features/whatsapp-plantillas-y-difusiones.md#plantillas). Plataforma crea las suyas «Para consultas», solo Utility. Cómo funcionan: [WhatsApp](../features/whatsapp.md#plantillas); cómo se usan: [manual](../manual/whatsapp/plantillas.mdx).
