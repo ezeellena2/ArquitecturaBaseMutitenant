@@ -65,7 +65,7 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 ## Copiá de
 - `Application/Services/Roles/RoleService.cs`, métodos `UpdateAsync` y `UpdateCoreAsync`.
 ## Lo verifica
-- En `OrganizationOpenRouterConnectionServiceTests`, `Saving_checks_the_earliest_deadline_after_acquiring_the_lock` comprueba los tres vencimientos y el instante anterior. `Changing_the_issued_lifetime_invalidates_the_protected_candidate_even_before_expiry` rechaza un plazo alterado. Al conectar cada almacén, revisá que conserve el plazo emitido al pasar de una réplica a otra.
+- En `OrganizationOpenRouterConnectionServiceTests` (E0, P2/318), `Saving_checks_the_earliest_deadline_after_acquiring_the_lock` comprueba los tres vencimientos y el instante anterior. `Changing_the_issued_lifetime_invalidates_the_protected_candidate_even_before_expiry` rechaza un plazo alterado. Al conectar cada almacén, revisá que conserve el plazo emitido al pasar de una réplica a otra.
 - `TransactionBoundaryTests` (E0): un solo límite por método público, sin `SaveChanges` sueltos y con las excepciones declaradas.
 - `NoExternalCallInsideTransactionTests` (E18): nada espera a un proveedor dentro del límite. `OutboxValidityArchitectureTests` (E18): ningún envío se encola sin su vencimiento.
 - `AfterCommitInterceptorTests` (E13): lo que corre después del commit no deshace lo guardado.
