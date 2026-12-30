@@ -12,8 +12,8 @@ En **Configuración** de Plataforma decidís para todo el servicio si cualquiera
 
 **Plataforma → Configuración**. Los módulos instalados suman sus propias secciones en la misma pantalla.
 
-<Frame caption="Elegí la sección que querés revisar. Los cambios quedan pendientes hasta que los guardás.">
-  <img src="/manual/plataforma/img/configuracion.jpg" alt="Configuración de todo el servicio con Registro, Contacto, Correos, Retención, Cola de salida, WhatsApp y Límites." />
+<Frame caption="Elegí la sección que querés revisar. Jira tiene su propio botón para guardar.">
+  <img src="/manual/plataforma/img/configuracion.jpg" alt="Configuración de Plataforma con la barra de secciones y la opción Integraciones." />
 </Frame>
 
 ## Antes de empezar
@@ -39,6 +39,40 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 
 <Frame caption="Antes de guardar, revisá qué cambia y escribí el motivo.">
   <img src="/manual/plataforma/img/configuracion-confirmar.jpg" alt="Confirmación de la configuración con el campo que cambia, el aviso de que vale para todo el servicio y el motivo." />
+</Frame>
+
+## Conectar Jira
+
+Entrá en **Plataforma → Configuración → Integraciones → Conexión con Jira**. Necesitás **Cambiar la configuración** para ver este bloque, incluso la primera vez. La conexión pertenece a Plataforma. Soporte la usa para enviar y consultar pedidos con una cuenta técnica independiente de la tuya.
+
+1. En **Sin configurar**, tocá **Configurar conexión**. Ingresá la dirección del sitio de Jira Cloud, por ejemplo `https://equipo.atlassian.net`, sin la ruta de un proyecto. Completá el correo de la cuenta técnica y la clave de API.
+2. Tocá **Probar conexión**. La prueba comprueba el acceso al sitio sin crear pedidos. Si aparece **Confirmá que sos vos**, usá tu segundo factor. También puede pedírtelo al guardar.
+3. Cuando veas **Prueba correcta**, revisá el sitio y la cuenta. Escribí el **Motivo** y tocá **Revisar y guardar**. Se registra quién hizo el cambio, cuándo y por qué. Los demás ajustes de la pantalla se guardan por separado.
+4. Comprobá que diga **Conectada**. Podés volver a probar el acceso sin ingresar la clave. Para cambiarla, tocá **Renovar clave**, ingresá la nueva y el motivo, probala y confirmá el cambio. La anterior se mantiene hasta que guardes.
+
+<Frame caption="La clave se ingresa solo para probar la conexión y nunca vuelve a mostrarse.">
+  <img src="/manual/plataforma/img/jira-alta.jpg" alt="Alta de la cuenta técnica de Jira con el sitio, el correo y el campo de clave vacío." />
+</Frame>
+
+Si aparece **Revisar acceso**, comprobá el sitio, la cuenta y sus permisos.
+
+- Para probar una clave distinta, elegí **Revisar conexión**, volvé a ingresar la clave y probala antes de guardar.
+- **Volver a probar** comprueba solo la clave guardada. Si falló la renovación, una prueba correcta con ese botón confirma que la clave anterior sigue funcionando. En el primer intento de conexión todavía no hay una clave guardada y ese botón no aparece.
+
+<Frame caption="Si se rechaza una clave nueva, todavía podés probar la que está guardada.">
+  <img src="/manual/plataforma/img/jira-rechazo.jpg" alt="En el celular, Revisar acceso indica cómo probar otra clave y cómo comprobar la guardada." />
+</Frame>
+
+Si otra persona cambió la conexión, podés enterarte al volver a la pestaña, al probar la clave o al guardar. **Seguir editando** conserva tu borrador. **Ver lo nuevo** te pide confirmar antes de descartarlo y cargar los datos actuales. Si falla la consulta, podés reintentar sin perder lo que escribiste. Si la prueba venció, elegí **Volver a leer** y hacé otra prueba antes de guardar.
+
+Por seguridad, después de un cambio de versión, un error de consulta o un intento de salir, volvé a ingresar la clave y probá la conexión otra vez. Si perdés el permiso para configurar Jira, se cierra la edición.
+
+<Frame caption="Si cambia la conexión mientras editás, se conserva el motivo y se vacía el campo de la clave.">
+  <img src="/manual/plataforma/img/jira-cambio.jpg" alt="El aviso ofrece Seguir editando o Ver lo nuevo antes de descartar el borrador." />
+</Frame>
+
+<Frame caption="Desde el celular podés comprobar el acceso o renovar la clave de la cuenta técnica.">
+  <img src="/manual/plataforma/img/jira-estado.jpg" alt="Conexión de Jira activa con la última prueba correcta y el último cambio en Integraciones." />
 </Frame>
 
 ## Qué podés cambiar
@@ -92,6 +126,20 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 | «Usá un tiempo de 1 segundo a 24 horas.» | Corregí el **Cada** de ese límite. |
 
 ## Para probar
+
+En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
+
+Simulá un rechazo en el alta. Verificá que aparezca **Revisar conexión** sin **Volver a probar**. Ingresá otra clave ficticia, probala, completá el alta con un motivo y recargá la página. Buscá **Conectada**, la fecha de la prueba y el último cambio. Comprobá que la clave no aparezca.
+
+Hacé que el simulador rechace la clave nueva al renovar. Comprobá que **Volver a probar** use solo la guardada y que **Revisar conexión** pida ingresar otra vez la nueva. Si falla la prueba de la vigente, entrá en **Revisar conexión** y cancelá. El estado debe seguir en **Revisar acceso** hasta que la prueba dé bien. Repetilo en el celular.
+
+Demorá una consulta de estado hasta después de una prueba fallida y después de un guardado correcto. Al llegar la respuesta anterior, el resultado de cada operación tiene que seguir visible.
+
+Mientras editás, cambiá la conexión desde otra pestaña. Volvé y elegí **Seguir editando**. Comprobá que se conserve el motivo y se retire la clave. Intentá probar otra clave. Aunque se avise del cambio antes de que llegue la consulta de estado, el motivo tiene que seguir ahí. Probá **Ver lo nuevo** y confirmá el descarte.
+
+Simulá un error temporal al volver a la pestaña. Comprobá que se conserven los datos del borrador, incluidos el sitio y el correo durante el alta, y que se pida la clave otra vez. Si se retira el permiso, la edición debe cerrarse.
+
+Simulá que la prueba de una clave nueva corresponde a otra versión de la conexión. Comprobá que aparezca **Volver a leer** y que no se pueda guardar con ese resultado.
 
 En una instalación de prueba, entrá primero con **Ver la configuración**. Comprobá que podés recorrer las secciones sin editar ni guardar. Con permiso de gestión, cambiá **Organizaciones propias por persona** y un correo. Pasá por **Límites** y volvé. Al guardar, verificá que aparezcan el valor anterior, el nuevo, el nombre del campo de correo y el aviso **Estos cambios valen para todo el servicio.** Cancelá y tocá **Descartar cambios**. Comprobá que vuelvan los datos originales. Repetilo en el celular con las flechas.
 
