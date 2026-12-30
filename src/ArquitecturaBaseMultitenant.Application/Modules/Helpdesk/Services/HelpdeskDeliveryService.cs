@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -12,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Un intento incierto siempre se busca antes de repetir. Una lectura vieja no pisa cambios más nuevos.</summary>
 internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, ITenantReader tenants,
-    IUnitOfWork unit, HelpdeskSyncGuard guard, IPublicOrigin origin, HelpdeskLiveNoticeIssuer notices,
+    IUnitOfWork unit, HelpdeskSyncGuard guard, IPublicOrigin origin, HelpdeskLiveNoticeIssuer notices, HelpdeskHistoryWriter history,
     TimeProvider clock, ILogger<HelpdeskDeliveryService> logger) : IHelpdeskDeliveryService
 {
     public Task<Result<HelpdeskDispatch?>> PrepareAsync(Guid id, CancellationToken ct) =>
@@ -58,8 +59,19 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
                     if (reply.Outcome == HelpdeskTicketOutcome.Linked && reply.JiraId == row.JiraId
                         && reply.Status is { } status && reply.UpdatedAtUtc is { } changed)
                     {
-                        if (row.ApplyStatus(status, changed)) await notices.ChangedAsync(row, token);
+                        if (reply.Conversation is not { } page || changed < row.JiraUpdatedAtUtc
+                            || !MatchesTicket(row, page, status, changed))
+                        {
+                            row.RetrySync(due);
+                            return Result.Success();
+                        }
+                        var edited = await history.ApplyAsync(row, page, now, token);
+                        if (page is { Complete: true, Outcome: HelpdeskTicketOutcome.Linked })
+                            edited |= row.ApplyStatus(status, changed);
+                        else if (page.Outcome is HelpdeskTicketOutcome.Inaccessible or HelpdeskTicketOutcome.Ambiguous)
+                            row.MarkInaccessible();
                         if (row.RefreshPendingSinceUtc is not null) row.RetrySync(due);
+                        if (edited) await notices.ChangedAsync(row, token);
                     }
                     else if (reply.Outcome is HelpdeskTicketOutcome.Inaccessible or HelpdeskTicketOutcome.Ambiguous)
                         row.MarkInaccessible();
@@ -68,6 +80,16 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
                 else ApplyDelivery(row, work, reply, now, due);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
+
+    // El historial se pide después del ticket. Si ya cambió, no consumir los hechos del próximo corte.
+    private static bool MatchesTicket(HelpdeskRequest row, HelpdeskConversationResult page,
+        HelpdeskRequestStatus status, DateTime updatedAtUtc)
+    {
+        if (!page.Complete || page.Outcome != HelpdeskTicketOutcome.Linked) return true;
+        var instant = StoredInstant.Truncate(updatedAtUtc);
+        if (instant < row.CreatedAtUtc || instant == row.JiraUpdatedAtUtc && status != row.Status) return false;
+        return page.History.Count == 0 || page.History[^1].Status == status && page.History[^1].OccurredAtUtc <= updatedAtUtc;
+    }
 
     private static void ApplyDelivery(HelpdeskRequest row, HelpdeskDispatch work, HelpdeskTicketResult result,
         DateTime now, DateTime due)

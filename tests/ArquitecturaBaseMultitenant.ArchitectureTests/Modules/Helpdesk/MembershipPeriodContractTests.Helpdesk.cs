@@ -7,6 +7,7 @@ public sealed partial class MembershipPeriodContractTests
     {
         const string participant = "ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services.HelpdeskMembershipEndParticipant";
         consumers.Add("tenant.HelpdeskRequests", participant);
+        consumers.Add("tenant.HelpdeskMessages", participant);
         consumers.Add("tenant.HelpdeskParticipants", participant);
     }
 }

@@ -64,7 +64,27 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         Api(document, Settings, HttpMethod.Put, [PlatformPermissions.Settings.Manage],
             "Actualiza los topes con motivo y versión. La conservación sin cambios debe cubrir al menos el plazo tras el cierre.",
             HelpdeskContractExamples.UpdatedSettings);
+        DescribeConversation(document);
         DescribeWebhook(document);
+    }
+
+    private static void DescribeConversation(OpenApiDocument document)
+    {
+        LimitCollection(document, nameof(HelpdeskMessagePageResponse), "items", CursorRequest.MaxLimit);
+        string[] either = [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll];
+        const string path = Organization + Detail;
+        Api(document, path + "/messages", HttpMethod.Get, either,
+            "Lista la conversación visible sin marcarla como leída.", HelpdeskContractExamples.Messages);
+        Api(document, path + "/seen", HttpMethod.Put, [Permissions.Helpdesk.Request],
+            "Confirma hasta el último mensaje que se mostró sin huecos en el período actual.", null);
+        Api(document, path + "/replies", HttpMethod.Post, either,
+            "Recibe una respuesta del participante o del responsable con lectura general si falta el autor.", HelpdeskContractExamples.Reply);
+        Api(document, path + "/confirmation", HttpMethod.Post, [Permissions.Helpdesk.Request],
+            "El autor confirma una resolución vigente. Para reabrirla explica qué sigue pasando.", null);
+        Api(document, path + "/refresh", HttpMethod.Post, either,
+            "Solicita una lectura del pedido vinculado sin volver a crearlo.", null);
+        Api(document, path, HttpMethod.Delete, either,
+            "El autor o quien tiene helpdesk.delete puede retirar un pedido cerrado sin entregas pendientes. Conserva el caso externo.", null);
     }
 
     private static void Api(OpenApiDocument document, string path, HttpMethod method, string[] permissions,
@@ -74,22 +94,23 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         var platform = path.StartsWith(Platform, StringComparison.Ordinal);
         var create = method == HttpMethod.Post;
         Contract.Describe(document, path, method, description, Errors(path, method), idempotent: create, authenticated: true,
-            examples: method == HttpMethod.Put ? HelpdeskContractExamples.Update : null);
+            examples: method == HttpMethod.Put && path == Settings ? HelpdeskContractExamples.Update
+                : HelpdeskContractExamples.ConversationBody(path));
         Contract.CamelCaseQueryParameters(operation);
 
         var extensions = operation.Extensions!;
         extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(platform ? "platform" : "business")!);
         extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(platform ? "installed-management" : "feature:" + HelpdeskFeature.Key)!);
         extensions["x-permissions"] = new JsonNodeExtension(new JsonArray([.. permissions.Select(value => JsonValue.Create(value))]));
-        if (create)
+        if (create && !path.EndsWith("/refresh", StringComparison.Ordinal))
         {
             extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create(nameof(IdempotencyMode.DurableReference))!);
-            DescribeUpload(operation);
+            if (path == Organization + Requests) DescribeUpload(operation);
         }
 
         if (example is null)
         {
-            DescribeCapture(operation);
+            if (path.EndsWith(Capture, StringComparison.Ordinal)) DescribeCapture(operation);
             return;
         }
         var status = create ? "202" : "200";
@@ -116,20 +137,29 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         ];
         if (path.StartsWith(Organization, StringComparison.Ordinal))
             errors.Add(Contract.CoreError(403, "Legal.AcceptanceRequired"));
-        if (path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal) || method == HttpMethod.Post)
+        if (path.StartsWith(Organization + Detail, StringComparison.Ordinal)
+            || path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal) || method == HttpMethod.Post)
             errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
         if (path != Organization + "/limits" && (path != Settings || method == HttpMethod.Put))
         {
             errors.Add(Contract.CoreError(400, ApiErrorCodes.InvalidRequest));
             errors.Add(Contract.CoreError(400, ValidationError.ErrorCode));
         }
-        if (method == HttpMethod.Put)
+        if (method == HttpMethod.Put && path == Settings || method == HttpMethod.Delete)
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict, "version"));
+        else if (path.EndsWith("/seen", StringComparison.Ordinal))
+            errors.Add(ModuleError(409, HelpdeskRequestErrors.SeenAheadCode));
+        else if (path.StartsWith(Organization + Detail + "/", StringComparison.Ordinal)
+            && !path.EndsWith(Capture, StringComparison.Ordinal))
+            errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
         if (method == HttpMethod.Post)
             errors.AddRange([
                 Contract.CoreError(400, ApiErrorCodes.IdempotencyKeyRequired),
                 Contract.CoreError(409, ApiErrorCodes.InProgress),
                 Contract.CoreError(422, ApiErrorCodes.IdempotencyKeyReused),
+            ]);
+        if (method == HttpMethod.Post && path == Organization + Requests)
+            errors.AddRange([
                 ModuleError(400, HelpdeskRequestErrors.TooManyFilesCode, "files[]"),
                 ModuleError(400, HelpdeskRequestErrors.DuplicateFileCode, "files[]"),
                 ModuleError(400, HelpdeskRequestErrors.FileTypeNotAllowedCode, "files[]"),

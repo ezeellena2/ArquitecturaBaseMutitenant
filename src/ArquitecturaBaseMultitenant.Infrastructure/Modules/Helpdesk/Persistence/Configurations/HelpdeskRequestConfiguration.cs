@@ -18,6 +18,8 @@ internal sealed class HelpdeskRequestConfiguration : IEntityTypeConfiguration<He
             table.HasCheckConstraint("CK_HelpdeskRequests_Private",
                 $"\"Visibility\" <> '{nameof(HelpdeskVisibility.Private)}' OR \"Origin\" = '{nameof(HelpdeskRequestOrigin.Web)}'");
         });
+        builder.Property(item => item.ConversationRevision).HasDefaultValue(0L);
+        builder.Property(item => item.Episode).HasDefaultValue(Guid.Empty);
         builder.HasKey(item => new { item.TenantId, item.Id });
         builder.HasOne<Domain.Tenancy.Tenant>().WithMany().HasForeignKey(item => item.TenantId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(item => item.Type).HasConversion<string>().HasMaxLength(TextLimits.ShortName);

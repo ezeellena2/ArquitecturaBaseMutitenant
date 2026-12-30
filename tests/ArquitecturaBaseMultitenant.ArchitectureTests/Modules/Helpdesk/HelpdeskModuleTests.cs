@@ -78,6 +78,21 @@ public sealed class HelpdeskModuleTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Support_can_start_before_platform_connects_Jira(string? empty)
+    {
+        var configuration = HelpdeskTestConfiguration.Create();
+        configuration["Helpdesk:Jira:BaseUrl"] = empty;
+        configuration["Helpdesk:Jira:AccountEmail"] = empty;
+        configuration["Helpdesk:Jira:ApiToken"] = empty;
+        using var provider = new ServiceCollection().AddHelpdeskModule(configuration).BuildServiceProvider();
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        Assert.True(provider.GetRequiredService<HelpdeskAvailability>().IsEnabled);
+    }
+
+    [Theory]
     [InlineData("Helpdesk:Jira:BaseUrl", "http://example.test")]
     [InlineData("Helpdesk:Jira:BaseUrl", "https://user@example.test")]
     [InlineData("Helpdesk:Jira:ProjectKey", " ")]

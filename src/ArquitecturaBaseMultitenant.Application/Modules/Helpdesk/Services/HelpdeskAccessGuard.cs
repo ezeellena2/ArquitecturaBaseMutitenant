@@ -53,6 +53,16 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
         return member.Value.CanRequest ? member.Value : Forbidden;
     }
 
+    internal async Task<bool> AuthorActiveAsync(HelpdeskRequestScope scope, HelpdeskMemberAccess actor, CancellationToken ct)
+    {
+        if (scope.AuthorId is not { } id || scope.AuthorPeriodId is not { } period) return false;
+        if (actor.UserId == id) return actor.PeriodId == period;
+        if (!actor.CanReadAll) return true;
+        var author = await members.FindByUserIdAsync(id, ct);
+        return author is { Status: MemberStatus.Active, UserStatus: UserStatus.Active }
+            && author.TenantId == scope.TenantId && author.UserId == id && author.PeriodId == period;
+    }
+
     public async Task<Result<HelpdeskMemberAccess>> CheckMemberAsync(CancellationToken ct)
     {
         if (currentUser.Access != Access.Business || currentUser.UserId is not { } userId || userId == Guid.Empty
@@ -68,7 +78,7 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
         var canRequest = granted.Contains(Permissions.Helpdesk.Request);
         var canReadAll = granted.Contains(Permissions.Helpdesk.ReadAll);
         return canRequest || canReadAll
-            ? new HelpdeskMemberAccess(tenantId, userId, periodId, canRequest, canReadAll)
+            ? new HelpdeskMemberAccess(tenantId, userId, periodId, canRequest, canReadAll, granted.Contains(Permissions.Helpdesk.Delete))
             : Forbidden;
     }
 

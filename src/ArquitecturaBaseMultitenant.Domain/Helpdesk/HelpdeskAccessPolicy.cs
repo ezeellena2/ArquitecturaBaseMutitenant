@@ -47,6 +47,11 @@ public sealed class HelpdeskAccessPolicy
     public bool IsOwn(HelpdeskRequestScope request) =>
         canRequest && request.TenantId == tenantId && request.AuthorId == userId && request.AuthorPeriodId == periodId;
 
+    /// <summary>Leer no permite hablar por otro. Si falta el autor original, atiende quien ve todos.</summary>
+    public bool CanReply(HelpdeskRequestScope request, bool participates, bool authorActive) =>
+        userId.HasValue && CanRead(request) && request.Status != HelpdeskRequestStatus.Deleted
+        && (IsOwn(request) || (canRequest && participates) || (canReadAll && !authorActive));
+
     /// <summary>El enlace a un pedido compartido solo habilita al compañero mientras siga abierto.</summary>
     public bool CanRead(HelpdeskRequestScope request)
     {

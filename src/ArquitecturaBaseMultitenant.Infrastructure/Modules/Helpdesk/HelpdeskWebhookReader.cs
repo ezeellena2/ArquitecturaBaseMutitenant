@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Security.Cryptography;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
@@ -12,7 +13,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Verifica la firma sobre bytes intactos y el destino SOP compartido antes de consultar ningún pedido.</summary>
-internal sealed class HelpdeskWebhookReader(IOptions<HelpdeskOptions> options) : IHelpdeskWebhookReader
+internal sealed class HelpdeskWebhookReader(IOptions<HelpdeskOptions> options, IJiraConnectionRepository? connection = null) : IHelpdeskWebhookReader
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -39,7 +40,8 @@ internal sealed class HelpdeskWebhookReader(IOptions<HelpdeskOptions> options) :
         try
         {
             var notice = JsonSerializer.Deserialize<Notice>(bytes, Json);
-            return Result.Success(ForThisSite(notice, config));
+            var site = connection is null ? null : await connection.FindSiteAsync(ct);
+            return Result.Success(ForThisSite(notice, config, site ?? config.Jira.BaseUrl));
         }
         catch (JsonException)
         {
@@ -60,7 +62,7 @@ internal sealed class HelpdeskWebhookReader(IOptions<HelpdeskOptions> options) :
         return CryptographicOperations.FixedTimeEquals(supplied, digest);
     }
 
-    private static HelpdeskSignal? ForThisSite(Notice? notice, HelpdeskOptions config)
+    private static HelpdeskSignal? ForThisSite(Notice? notice, HelpdeskOptions config, string? baseUrl)
     {
         if (notice?.WebhookEvent is not ("jira:issue_created" or "jira:issue_updated" or "jira:issue_deleted")
             || notice.Timestamp <= 0 || notice.Timestamp > DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()
@@ -70,7 +72,7 @@ internal sealed class HelpdeskWebhookReader(IOptions<HelpdeskOptions> options) :
             || string.IsNullOrWhiteSpace(config.CustomerLabel) || fields.Labels is null
             || !HelpdeskTicketTarget.TryFromLabels(fields.Labels, config.CustomerLabel, out var target)) return null;
 
-        var site = config.Jira.BaseUrl?.TrimEnd('/');
+        var site = baseUrl?.TrimEnd('/');
         if (string.IsNullOrEmpty(site) || issue.Self != $"{site}/rest/api/2/issue/{id}" && issue.Self != $"{site}/rest/api/3/issue/{id}")
             return null;
         var change = new HelpdeskTicketChange(target, id, DateTimeOffset.FromUnixTimeMilliseconds(notice.Timestamp).UtcDateTime);

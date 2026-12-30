@@ -19,6 +19,7 @@ public sealed class HelpdeskSettings : Entity, IGlobalSecurityAudited, IVersione
     public int RequestsPerHour { get; private set; } = Limits.DefaultRequestsPerHour;
     public int MaxCaptures { get; private set; } = Limits.DefaultCaptures;
     public int MaxCaptureMegabytes { get; private set; } = Limits.DefaultCaptureMegabytes;
+    public int ConfirmationDays { get; private set; } = Limits.DefaultConfirmationDays;
     public int ClosedRetentionDays { get; private set; } = Limits.DefaultClosedRetentionDays;
     public int InactiveRetentionDays { get; private set; } = Limits.DefaultInactiveRetentionDays;
     public uint Version { get; private set; }
@@ -30,19 +31,21 @@ public sealed class HelpdeskSettings : Entity, IGlobalSecurityAudited, IVersione
     public static HelpdeskSettings Create() => new();
 
     public Result Update(int requestsPerHour, int maxCaptures, int maxCaptureMegabytes,
-        int closedRetentionDays, int inactiveRetentionDays)
+        int closedRetentionDays, int inactiveRetentionDays, int? confirmationDays = null)
     {
         if (requestsPerHour is < Limits.MinRequestsPerHour or > Limits.MaxRequestsPerHour
             || maxCaptures is < Limits.MinCaptures or > Limits.MaxCaptures
             || maxCaptureMegabytes is < Limits.MinCaptureMegabytes or > Limits.MaxCaptureMegabytes
             || closedRetentionDays is < Limits.MinClosedRetentionDays or > Limits.MaxClosedRetentionDays
             || inactiveRetentionDays is < Limits.MinInactiveRetentionDays or > Limits.MaxInactiveRetentionDays
+            || confirmationDays is < Limits.MinConfirmationDays or > Limits.MaxConfirmationDays
             || inactiveRetentionDays < closedRetentionDays)
             return RequestErrors.InvalidRequest;
 
         RequestsPerHour = requestsPerHour;
         MaxCaptures = maxCaptures;
         MaxCaptureMegabytes = maxCaptureMegabytes;
+        ConfirmationDays = confirmationDays ?? ConfirmationDays;
         ClosedRetentionDays = closedRetentionDays;
         InactiveRetentionDays = inactiveRetentionDays;
         return Result.Success();

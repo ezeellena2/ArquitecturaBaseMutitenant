@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
 /// <summary>Identidad de la membresía activa y permisos vigentes en el momento de la comprobación.</summary>
-public sealed record HelpdeskMemberAccess(Guid TenantId, Guid UserId, Guid PeriodId, bool CanRequest, bool CanReadAll)
+public sealed record HelpdeskMemberAccess(Guid TenantId, Guid UserId, Guid PeriodId, bool CanRequest, bool CanReadAll, bool CanDelete = false)
 {
     public HelpdeskAccessPolicy Policy => HelpdeskAccessPolicy.ForMember(TenantId, UserId, PeriodId,
         MemberStatus.Active, UserStatus.Active, CanRequest, CanReadAll);
@@ -36,7 +36,7 @@ public sealed record HelpdeskChannelPage(HelpdeskRequestPageResponse Page, IRead
 public sealed record HelpdeskRequestAccessRow(HelpdeskRequestScope Scope);
 
 /// <summary>Datos de la página y alcance para aplicar D1 antes de nombrar al autor y entregar la fila.</summary>
-public sealed record HelpdeskRequestPageRow(CursorResult<HelpdeskRequestRow> Page, int BoundedCount);
+public sealed record HelpdeskRequestPageRow(CursorResult<HelpdeskRequestRow> Page, int BoundedCount, int Unseen = 0);
 
 public sealed record HelpdeskRequestRow(HelpdeskRequestListItemResponse Item, HelpdeskRequestScope Scope)
 {

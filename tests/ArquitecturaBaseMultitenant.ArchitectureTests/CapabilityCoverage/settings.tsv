@@ -3,3 +3,6 @@ DELETE api/organization/settings/domains/{domainid}	pendiente-mcp	KAN-334: nivel
 POST api/organization/settings/domains	pendiente-mcp	KAN-334: nivelación de Configuración, Dominios y Página pública.
 POST api/organization/settings/domains/{domainid}/verify	pendiente-mcp	KAN-334: nivelación de Configuración, Dominios y Página pública.
 PUT api/organization/settings	pendiente-mcp	KAN-334: nivelación de Configuración, Dominios y Página pública.
+GET api/platform/settings/integrations/jira	todos	La identidad técnica de Plataforma solo se consulta en Configuración por un operador autorizado.
+PUT api/platform/settings/integrations/jira	todos	El alta y la renovación de la clave se confirman en pantalla con segundo factor y comprobante de prueba.
+POST api/platform/settings/integrations/jira/test	todos	La clave técnica solo ingresa en la pantalla protegida de Plataforma. No pasa por el chat ni por MCP.
