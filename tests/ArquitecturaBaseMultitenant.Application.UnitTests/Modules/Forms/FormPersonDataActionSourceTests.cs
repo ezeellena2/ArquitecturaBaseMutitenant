@@ -23,8 +23,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 public sealed class FormPersonDataActionSourceTests
 {
     private static readonly Guid Zones = Guid.NewGuid();
-    private static readonly FormPersonDataActiveRow Zone = new(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, Zones, "zona");
-    private static readonly FormPersonDataActiveRow File = new(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null, "legajo");
+    private static readonly FormPersonDataActiveRow Zone = new(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, Zones, "zona") { Version = 7 };
+    private static readonly FormPersonDataActiveRow File = new(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null, "legajo") { Version = 9 };
     private static readonly FormPersonDataChoiceRow North = new(Guid.NewGuid(), "Norte");
     private static readonly FormPersonDataChoiceRow NorthWest = new(Guid.NewGuid(), "Norte y oeste");
     private static readonly OrganizationUserRow Ana = new(Guid.NewGuid(), Guid.NewGuid(), "Ana Pérez", null, false,
@@ -136,7 +136,8 @@ public sealed class FormPersonDataActionSourceTests
         Assert.Equal((Ana.MemberId, "Ana Pérez", 5u), (review.Value.Target!.Id, review.Value.Target.Label, review.Value.Target.Version));
         var zone = review.Value.Values[0];
         Assert.Equal("Zona", zone.FieldName);
-        Assert.Equal(new AssistantActionReference("catalog", Zones, 11), Assert.Single(resolved.Value.References));
+        Assert.Equal([new AssistantActionReference("personData", Zone.Id, 7), new("personData", File.Id, 9),
+            new("catalog", Zones, 11)], resolved.Value.References);
         Assert.Equal(resolved.Value.References, review.Value.References);
         Assert.Equal((Zone.Id.ToString("D"), North.Id.ToString("D"), "Norte"), (zone.Field, zone.Value.GetString(), zone.Label));
         Assert.True((await source.ValidateAsync(resolved.Value, Ct)).IsSuccess);

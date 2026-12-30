@@ -198,16 +198,20 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         };
     }
 
-    public async Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, string>> ListNamesAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct) =>
+        (await ListActionReferencesAsync(formIds, ct)).ToDictionary(pair => pair.Key, pair => pair.Value.Name);
+
+    public async Task<IReadOnlyDictionary<Guid, FormActionReferenceRow>> ListActionReferencesAsync(IReadOnlyCollection<Guid> formIds,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(formIds);
         Guid[] ids = [.. formIds.Distinct()];
-        if (ids.Length == 0) return new Dictionary<Guid, string>();
+        if (ids.Length == 0) return new Dictionary<Guid, FormActionReferenceRow>();
         var tenantId = tenantContext.RequiredTenantId;
         return await context.Set<FormDefinition>().AsNoTracking()
             .Where(form => form.TenantId == tenantId && ids.Contains(form.Id))
-            .Select(form => new { form.Id, form.Name })
-            .ToDictionaryAsync(form => form.Id, form => form.Name, ct);
+            .Select(form => new FormActionReferenceRow(form.Id, form.Name, form.Version))
+            .ToDictionaryAsync(form => form.Id, ct);
     }
 
     // El prefijo de un formulario borrado sigue reservado (E17): las dos lecturas del prefijo ven también los borrados, como el

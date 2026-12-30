@@ -387,7 +387,8 @@ internal sealed class FormPersonDataActionSource(
         var clears = values.Any(value => value.Value is null && current.Values.ContainsKey(value.Data.Id));
         var references = await CatalogReferencesAsync([.. values.Where(value => value.Value is not null && value.Data.CatalogId.HasValue)
             .Select(value => value.Data.CatalogId!.Value).Distinct()], ct);
-        return (clears || values.Count > AssistantActionLimits.MaxChatFields || references is null, references ?? []);
+        var definitions = values.Select(value => new AssistantActionReference("personData", value.Data.Id, value.Data.Version)).Distinct();
+        return (clears || values.Count > AssistantActionLimits.MaxChatFields || references is null, [.. definitions, .. (references ?? [])]);
     }
 
     // La persona como está ahora (con la versión de su fila, 0 si todavía no tiene) y cada valor como lo muestra la pestaña: el

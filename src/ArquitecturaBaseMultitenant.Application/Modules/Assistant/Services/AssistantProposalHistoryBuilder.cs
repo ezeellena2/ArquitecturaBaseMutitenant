@@ -59,7 +59,7 @@ internal sealed class AssistantProposalHistoryBuilder(IAssistantProposalReposito
             return AssistantProviderJson.Serialize(new { state, action = row.ActionKey, before });
         if (state != AssistantProposalState.New) return AssistantProviderJson.Serialize(new { state });
         if (view.Review is null || view.Action is not { } action || row.ActionKey != action.Key || row.TargetId != view.Response.Target?.Id
-            || row.BaseVersion != view.Response.Target?.Version)
+            || !AssistantProposalBuilder.MatchesBaseVersion(row.BaseVersion, view.Response.Target?.Version))
             return AssistantProviderJson.Serialize(new { state = AssistantProposalState.Unavailable });
 
         var stored = AssistantTurnJson.Restore<AssistantProposalValues>(row.Values);

@@ -99,10 +99,13 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
         }, outcome.Action, review);
     }
 
+    // Sin fila previa, el alta conserva null para guardar y la vista muestra cero. Una versión real exige igualdad.
+    internal static bool MatchesBaseVersion(uint? stored, uint? shown) =>
+        stored == shown || (stored is null && shown == 0);
+
     private static bool Matches(AssistantProposal proposal, AssistantProposalSeal seal, AssistantActionReview? review, uint? appliedVersion) =>
         review is not null && seal.Action == proposal.ActionKey && seal.TargetId == proposal.TargetId && seal.BaseVersion == proposal.BaseVersion
-        && seal.TargetId == review.Target?.Id && (seal.BaseVersion == review.Target?.Version
-            || (seal.BaseVersion is null && review.Target?.Version == 0)
+        && seal.TargetId == review.Target?.Id && (MatchesBaseVersion(seal.BaseVersion, review.Target?.Version)
             || (seal.BaseVersion.HasValue && appliedVersion.HasValue && appliedVersion == review.Target?.Version))
         && seal.References.Count == review.References.Count
         && seal.References.ToHashSet().SetEquals(review.References);

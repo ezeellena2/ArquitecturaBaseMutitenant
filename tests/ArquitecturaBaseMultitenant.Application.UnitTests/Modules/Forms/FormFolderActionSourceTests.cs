@@ -183,6 +183,24 @@ public sealed class FormFolderActionSourceTests
     }
 
     [Fact]
+    public async Task A_child_folder_keeps_the_parent_version_used_in_its_label()
+    {
+        var parent = Folder("Compras");
+        var child = Folder("2025", parent);
+        var world = new World { Folders = [parent, child] };
+        var resolved = await ResolveAsync(world, FormFolderActionSource.RemoveId, "Compras / 2025");
+        var review = await ReviewedAsync(world, resolved);
+        Assert.Equal(new AssistantActionReference("folder", parent.Id, parent.Version), Assert.Single(resolved.Value.References));
+        Assert.Equal(resolved.Value.References, review.References);
+
+        var changed = new World { Folders = [parent with { Name = "Pedidos", Version = 2 }, child] };
+        var current = await ReviewedAsync(changed, resolved);
+        Assert.Equal("Pedidos / 2025", current.Target!.Label);
+        Assert.Equal(review.Target!.Version, current.Target.Version);
+        Assert.Equal(new AssistantActionReference("folder", parent.Id, 2), Assert.Single(current.References));
+    }
+
+    [Fact]
     public async Task Fifty_forms_by_identifier_take_one_read_to_resolve_and_one_to_review()
     {
         var forms = Enumerable.Range(1, 50).ToDictionary(_ => Guid.NewGuid(), number => $"Formulario {number}");
@@ -194,6 +212,8 @@ public sealed class FormFolderActionSourceTests
         Assert.Equal((1, 0), (world.NameReads, world.FormReads));
         var review = await ReviewedAsync(world, resolved);
         Assert.Equal((2, 0), (world.NameReads, world.FormReads));
+        Assert.Equal(forms.Keys.Select(id => new AssistantActionReference("form", id, 17)), resolved.Value.References);
+        Assert.Equal(resolved.Value.References, review.References);
         Assert.Equal(forms.Select(form => (form.Key, form.Value)),
             review.Values.Select(value => (value.Value.GetProperty("id").GetGuid(), value.Label!)));
         Assert.All(review.Values, value => Assert.Equal("add", value.Value.GetProperty("op").GetString()));
@@ -316,11 +336,11 @@ public sealed class FormFolderActionSourceTests
         {
             [nameof(IFormReader.ListAsync)] = arguments => Task.FromResult(Search(Forms, (ListFormsRequest)arguments[0]!, (id, name) =>
                 new FormSummaryResponse(id, name, "PED", FormAudience.Employees, FormStatus.Draft, 1, NowUtc, null, null, null, null, null, null, false, null, null))),
-            [nameof(IFormReader.ListNamesAsync)] = arguments =>
+            [nameof(IFormReader.ListActionReferencesAsync)] = arguments =>
             {
                 NameReads++;
-                return Task.FromResult<IReadOnlyDictionary<Guid, string>>(((IReadOnlyCollection<Guid>)arguments[0]!)
-                    .Where(Forms.ContainsKey).Distinct().ToDictionary(id => id, id => Forms[id]));
+                return Task.FromResult<IReadOnlyDictionary<Guid, FormActionReferenceRow>>(((IReadOnlyCollection<Guid>)arguments[0]!)
+                    .Where(Forms.ContainsKey).Distinct().ToDictionary(id => id, id => new FormActionReferenceRow(id, Forms[id], 17)));
             },
             [nameof(IFormReader.FindAsync)] = arguments =>
             {
