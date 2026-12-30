@@ -215,3 +215,115 @@ test('procesos independientes: dos cupos, orden de llegada, salida abrupta y lim
   }
   assert.deepEqual(fila.estadoFila(main),[]);
 });
+
+test('paralelo acotado: clasifica el formato, conserva la exclusión y reconoce solo comandos delimitados', () => {
+  const formato = 'node scripts/arneses/reglas/indice.mjs';
+  assert.equal(fila.tipoDeComando('dotnet build && '+formato), 'pesada');
+  for (const cmd of [formato+' > salida', formato+' | otro', formato+' && otro', formato+'.bak'])
+    assert.equal(fila.tipoDeComando(cmd), 'exclusiva');
+  const build = 'dotnet build ArquitecturaBaseMultitenant.slnx --no-restore -m:2';
+  const prueba = 'dotnet test --project tests/App.IntegrationTests/App.IntegrationTests.csproj --no-build -- --filter-class "App.UnCaso"';
+  const web = 'node scripts/tocado.mjs --trabajadores 2';
+  const back = '/copia/ArquitecturaBaseMutitenant';
+  const front = back+'Front';
+  assert.equal(fila.perfilPesado(build, back), 'compilar');
+  assert.equal(fila.perfilPesado(prueba, back), 'integracion');
+  assert.equal(fila.perfilPesado(web, front), 'web');
+  for (const cmd of [build.replace('2','8'),build.replace(' --no-restore',''),build+' && '+prueba,
+    prueba.replace(' --no-build',''), prueba.replace('App.UnCaso','*'),prueba+' > log',
+    prueba.replace('tests/', '../tests/'), 'node scripts/tocado.mjs', web])
+    assert.equal(fila.perfilPesado(cmd, back), null, cmd);
+  assert.equal(fila.perfilPesado(web.replace('2','8'),front), null);
+});
+
+test('paralelo acotado: dos recursos distintos, nunca tres, en copias separadas y con margen', () => {
+  const turno = (id,perfil,copia,inicio=null,tipo='pesada') => ({id,perfil,copia,inicio,tipo,alta:0,desde:id});
+  const admite = (...filas) => fila.puedeEntrar(filas,filas.at(-1).id,20,true);
+  for (const perfil of ['compilar','integracion','web']) {
+    const activo = turno(1,perfil,'A',1);
+    for (const otro of ['compilar','integracion','web']) {
+      const pide = turno(2,otro,'B');
+      assert.equal(admite(activo,pide),perfil!==otro);
+      assert.equal(fila.puedeEntrar([activo,pide],2,20,false),false);
+      assert.equal(admite(activo,{...pide,copia:'A'}),false);
+      assert.equal(admite(activo,turno(2,null,'B'),turno(3,otro,'C')),false);
+    }
+    for (const tipo of ['pesada','exclusiva']) {
+      assert.equal(admite(activo,turno(2,null,'B',null,tipo)),false);
+      assert.equal(admite(turno(1,null,'B',1,tipo),turno(2,perfil,'A')),false);
+    }
+  }
+  const a = turno(1,'compilar','A',1);
+  const b = turno(2,'integracion','B',2);
+  assert.equal(admite(a,b,turno(3,'web','C')),false);
+  assert.equal(admite(a,turno(2,'compilar','B'),turno(3,'web','C')),true);
+  assert.equal(admite(a,turno(2,'web','/x/front'),turno(3,'integracion','/x/back')),false);
+  assert.equal(admite(turno(1,'web','/x/front',1),turno(2,'compilar','/x/back')),false);
+  assert.equal(admite(a,turno(2,null,'B',null,'exclusiva'),turno(3,null,'C',null,'recorrido')),false);
+});
+
+test('perfiles en SQLite: espera anterior, vencimiento, error y recuperación con los mismos turnos', async t => {
+  const main = entorno(t);
+  const acotada = (perfil,copia,fn,opciones) => fila.conTurno(main,'pesada',fn,
+    {perfil,copia,margen:()=>true,cadaCuanto:5,esperaMaxima:2000,...opciones});
+  const orden = [];
+  let viejo, web;
+  await acotada('compilar','A',async () => {
+    await acotada('integracion','B',async () => {
+      assert.deepEqual(fila.estadoFila(main).map(r=>[r.tipo,r.perfil]),[['pesada','compilar'],['pesada','integracion']]);
+      await assert.rejects(acotada('web','C',assert.fail,{esperaMaxima:20}),/agotó la espera/);
+    });
+    await assert.rejects(acotada('web','C',async () => { throw Error('falló la prueba'); }),/falló la prueba/);
+    await assert.rejects(acotada('web','C',assert.fail,{margen:()=>false,esperaMaxima:20}),/agotó la espera/);
+    viejo = fila.conTurno(main,'pesada',async () => { orden.push('anterior'); },{copia:'B',cadaCuanto:20});
+    web = acotada('web','C',async () => { orden.push('web'); });
+    assert.deepEqual(fila.estadoFila(main).map(r=>!!r.inicio),[true,false,false]);
+  });
+  await Promise.all([viejo,web]);
+  assert.deepEqual(orden,['anterior','web']);
+  assert.deepEqual(fila.estadoFila(main),[]);
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+  const db = new DatabaseSync(join(main,'.local','copias','.turnos.sqlite'));
+  try { assert.equal(db.prepare('SELECT COUNT(*) AS n FROM perfiles').get().n,0); }
+  finally { db.close(); }
+});
+
+test('órdenes reales de las tres copias acotadas', () => {
+  const back = '/grupo/ArquitecturaBaseMutitenant';
+  const p = 'ArquitecturaBaseMultitenant.Api.IntegrationTests';
+  const ruta = 'tests/'+p+'/'+p+'.csproj';
+  const prueba = p+'.Platform.PlatformJiraConnectionTests';
+  for (const [cmd,copia,perfil] of [
+    ['dotnet build ArquitecturaBaseMultitenant.slnx --no-restore -m:2',back,'compilar'],
+    ['dotnet test --project '+ruta+' --no-build -- --filter-class '+prueba,back,'integracion'],
+    ['dotnet test --no-build --project '+ruta.replaceAll('/','\\')+' -- --filter-method "'+prueba+'.UnCaso"',back,'integracion'],
+    ['node scripts/tocado.mjs --trabajadores 2',back+'Front','web'],
+  ]) {
+    assert.equal(fila.tipoDeComando(cmd),'pesada');
+    assert.equal(fila.perfilPesado(cmd,copia),perfil);
+  }
+});
+
+test('presión alta o sin datos: el primer turno sigue y se registran los tiempos sin guardar el comando', async t => {
+  const main = entorno(t);
+  const avisos = [];
+  const opciones = {cadaCuanto:5,esperaMaxima:3000,avisar:m => avisos.push(m)};
+  let segundo;
+  let medido;
+  const muestra = new Promise(resolve => { medido = resolve; });
+  await fila.conTurno(main,'pesada',async () => {
+    segundo = fila.conTurno(main,'pesada',()=>'fin',{
+      ...opciones,perfil:'web',copia:'otra',margen:informar=>{
+        informar('CPU superior al 70 %');
+        medido();
+        return false;
+      },
+    });
+    await Promise.race([muestra, segundo.then(() => assert.fail('entró sin comprobar presión'))]);
+    assert.deepEqual(fila.estadoFila(main).map(t=>!!t.inicio),[true,false]);
+  },{...opciones,perfil:'compilar',copia:'una',margen:assert.fail});
+  assert.equal(await segundo,'fin');
+  assert.match(avisos[0],/Turno 1 .*compilar.*solicitud .*Z · inicio .*Z/);
+  assert.match(avisos.at(-2),/Turno 2 .*web.*espera por CPU/);
+  assert.match(avisos.at(-1),/Turno 2 .*web.*fin .*Z/);
+});

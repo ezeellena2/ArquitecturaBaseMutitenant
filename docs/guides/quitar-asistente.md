@@ -38,6 +38,8 @@ En `docs/rules/trabajos-de-fondo.md`, quitá de «Un pendiente que espera otro c
 
 En la sección `Copiá de` de `docs/rules/modulos.md`, quitá el ejemplo del Asistente: contiene los cuatro modelos concretos de composición, feature y controllers que salieron. Si quitás ambos módulos, sale también el ejemplo de webhook/outbox WhatsApp; conservá la sección y copiá la composición neutral de `Infrastructure/Persistence/PersistenceModelContributors.cs` y su guarda `tests/ArquitecturaBaseMultitenant.ArchitectureTests/ModuleIsolationTests.cs`. No cambies esas referencias en la instalación que conserva los módulos. También nombran al Asistente `docs/rules/concurrencia.md` (su `Copiá de` toma `Api/Modules/Assistant/AssistantUploadSlotAttribute.cs`, y su `Lo verifica`, `AssistantUploadSlotTests`) `docs/rules/modulos-habilitados.md` (`AssistantModuleOffKeepsDataTests` en su `Lo verifica`) y `docs/rules/textos-libres.md` (`AssistantActionCatalogTests` en su `Lo verifica`): en la copia salen esas referencias, que `HarnessTests` encuentra.
 
+En «Lo verifica» de `docs/rules/rendimiento.md`, quitá solo la referencia a `AssistantUsageFinanceTests`. Conservá la regla de medir las consultas por pedido y los controles comunes `ConstantQueryCountTests` y `ConstantQueryRouteInventoryTests`.
+
 En Despliegue, sacá lo del Asistente de `docs/despliegue/ia.md` (la página entera, y su fila del índice), de `docs/despliegue/salud-y-ops.md` (el chequeo `AiKeyRingHealthCheck`) y de `docs/despliegue/en-pantalla.md` (los valores de `AssistantPlatformSettings`).
 
 ## Lo que usa al Asistente desde afuera
@@ -137,6 +139,8 @@ La puerta E8b prueba dos escenarios, cada uno una vez y con su propia base vací
 ## Cruce con Soporte
 
 Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conservá las pruebas de los demás canales instalados.
+
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.HelpdeskParity.cs`
 
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.Helpdesk.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.HelpdeskCursor.cs`

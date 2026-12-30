@@ -55,6 +55,7 @@ const TEMAS = {
   Auditing: ['Organization', 'Platform'], Branding: ['Organization', 'Auth'], Companies: ['Organization'], Home: ['Organization'], Invitations: ['Organization'],
   Organization: ['Organization'], OrganizationSettings: ['Organization'], OrganizationUsers: ['Organization'],
   Roles: ['Organization'], Settings: ['Organization', 'Platform'],
+  OpenRouter: ['Organization', 'Platform'],
   Platform: ['Platform'], Features: ['Features'], Legal: ['Legal'], Retention: ['Legal'],
   Files: ['Files'], Uploads: ['Files', 'Api'], Dns: ['PublicSite', 'Platform'], PublicSite: ['PublicSite'],
   Messaging: ['Messaging'], Queues: ['Messaging'], Notifications: ['Notifications'],

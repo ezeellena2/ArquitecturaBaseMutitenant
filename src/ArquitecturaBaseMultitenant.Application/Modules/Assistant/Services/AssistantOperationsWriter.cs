@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -5,12 +6,15 @@ using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.Extensions.Options;
+using System.Security.Cryptography;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Guarda la política de funcionamiento y la clave de transcripción del Asistente dentro de la transacción del servicio.</summary>
 internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository repository, IAssistantModelReader models,
-    IAssistantSpeechKeyProtector protector, AssistantSettingsAuditWriter audit, IAssistantOperationsReader reader)
+    IAssistantSpeechKeyProtector protector, AssistantSettingsAuditWriter audit, IAssistantOperationsReader reader,
+    IOptions<AssistantSpeechOptions> speech)
 {
     internal async Task<Result<AssistantPlatformSettings>> UpdateAsync(UpdateAssistantOperationsRequest request, CancellationToken token)
     {
@@ -21,6 +25,7 @@ internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository rep
         row ??= AssistantPlatformSettings.CreateDefaults(CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value);
         // Con la fila tomada, lo vigente antes del cambio: lo guardado o, la primera vez, lo de arranque.
         var previous = await reader.ReadAsync(token);
+        var reason = AuditReason(request, row.EncryptedSpeechApiKey);
         var policy = ToPolicy(request);
         row.UpdateOperations(policy);
         if (request.SpeechKeyAction == AssistantKeyAction.Replace)
@@ -30,8 +35,23 @@ internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository rep
         }
         else if (request.SpeechKeyAction == AssistantKeyAction.Clear) row.ReplaceSpeechKey(null, null);
         if (created) repository.Add(row); else repository.MarkUpdated(row);
-        audit.RecordGlobal(request.Reason!, DescribeChanges(previous, policy, request.SpeechKeyAction != AssistantKeyAction.Keep));
+        audit.RecordGlobal(reason, DescribeChanges(previous, policy, request.SpeechKeyAction != AssistantKeyAction.Keep));
         return row;
+    }
+
+    private string AuditReason(UpdateAssistantOperationsRequest request, byte[]? previousKey)
+    {
+        const string fallback = "Assistant operations updated";
+        var reason = request.Reason!;
+        bool ContainsKey(string? key) => !string.IsNullOrWhiteSpace(key) && reason.Contains(key, StringComparison.Ordinal);
+
+        if (ContainsKey(request.SpeechApiKey) || ContainsKey(speech.Value.ApiKey)) return fallback;
+        if (previousKey is null) return reason;
+        // Si esta copia no abre la clave anterior, permitimos recuperarla sin guardar texto libre.
+        string current;
+        try { current = protector.UnprotectSpeech(previousKey); }
+        catch (CryptographicException) { return fallback; }
+        return ContainsKey(current) ? fallback : reason;
     }
 
     private static bool AllowsModels(IReadOnlyList<AssistantModelPriceResponse> catalog, UpdateAssistantOperationsRequest request)
