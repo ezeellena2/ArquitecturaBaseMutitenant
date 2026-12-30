@@ -16,7 +16,8 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 /// <summary>
-/// Las dos migraciones de las acciones (guía de migración, paso 4): el Down de <c>AssistantProposals</c> se niega con una
+/// Las migraciones de las acciones (guía de migración, paso 4) protegen el sello, la propuesta y el turno.
+/// El Down de <c>AssistantProposals</c> se niega con una
 /// propuesta guardada y el de <c>AssistantTurnOfferedActions</c>, con un turno que ofreció acciones, antes de cualquier DDL y
 /// con la RLS forzada; sin eso vuelven atrás, y las dos vuelven a subir. Las guardas corren como la migración, con el dueño de
 /// las tablas y sin organización.
@@ -26,6 +27,8 @@ public sealed class AssistantActionsMigrationTests
     private const string BeforeTurns = "20261126150701_TenantFeaturesBySource";
     private const string Turns = "20261126183300_AssistantTurnOfferedActions";
     private const string Proposals = "20261126184548_AssistantProposals";
+    private const string BeforeSeal = "20261229123402_HelpdeskRequests";
+    private const string Seal = "20261230131136_SealAssistantProposal";
 
     [Fact]
     public async Task Down_refuses_to_lose_a_proposal_or_the_offered_actions_of_a_turn_and_goes_back_and_up_without_them()
@@ -44,6 +47,18 @@ public sealed class AssistantActionsMigrationTests
         options.UseOpenIddict<Guid>();
         await using var db = new ApplicationDbContext(options.Options, new NoTenant());
         var migrator = db.GetService<IMigrator>();
+
+        // Una propuesta de la versión anterior sigue sin sello después de bajar y volver a subir.
+        await migrator.MigrateAsync(BeforeSeal, ct);
+        Assert.DoesNotContain(Seal, await db.Database.GetAppliedMigrationsAsync(ct));
+        await migrator.MigrateAsync(Seal, ct);
+        Assert.Equal(1L, await InTenantAsync("""SELECT count(*) FROM tenant."AssistantProposals" WHERE "Id" = @id AND "SealedJson" IS NULL""", proposal.Id));
+        Assert.Equal(1L, await InTenantAsync("""WITH s AS (UPDATE tenant."AssistantProposals" SET "SealedJson" = '{"needsScreen":true}' WHERE "Id" = @id RETURNING 1) SELECT count(*) FROM s""", proposal.Id));
+        var loss = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(BeforeSeal, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, loss.SqlState);
+        Assert.Contains(Seal, await db.Database.GetAppliedMigrationsAsync(ct));
+        Assert.True(await RlsForcedAsync("AssistantProposals"));
+        Assert.Equal(1L, await InTenantAsync("""WITH s AS (UPDATE tenant."AssistantProposals" SET "SealedJson" = NULL WHERE "Id" = @id AND "SealedJson" = '{"needsScreen":true}'::jsonb RETURNING 1) SELECT count(*) FROM s""", proposal.Id));
 
         // Con una propuesta guardada, el Down de las propuestas se niega: la tabla y la propuesta quedan, con la RLS forzada.
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(Turns, ct));
