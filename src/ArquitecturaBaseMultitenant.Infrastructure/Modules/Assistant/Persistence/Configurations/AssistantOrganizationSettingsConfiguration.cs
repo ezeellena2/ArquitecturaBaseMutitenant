@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Configurations;
 
+/// <summary>Define cómo se guarda la configuración privada del Asistente de cada organización.</summary>
 internal sealed class AssistantOrganizationSettingsConfiguration : IEntityTypeConfiguration<AssistantOrganizationSettings>
 {
     public void Configure(EntityTypeBuilder<AssistantOrganizationSettings> builder)

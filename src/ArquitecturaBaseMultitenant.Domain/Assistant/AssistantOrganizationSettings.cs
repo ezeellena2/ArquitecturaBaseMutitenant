@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
+/// <summary>Conserva la configuración del Asistente que rige para los miembros de una organización.</summary>
 public sealed class AssistantOrganizationSettings : Entity, ITenantOwned, IAuditable, IVersioned
 {
     private AssistantOrganizationSettings() { }

@@ -34,15 +34,16 @@ public sealed class WhatsAppAssistantLinkTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_inbound_message_transfers_only_the_consent_of_the_verified_employee_once(bool employee)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task An_inbound_message_transfers_only_the_consent_of_the_verified_employee_once(bool employee, bool signInAvailable)
     {
         var ct = TestContext.Current.CancellationToken;
         var chat = employee ? WhatsAppChat.ForMember(_channel.Id, _phone, _user, NowUtc)
             : WhatsAppChat.ForCustomer(_channel.Id, _phone, Guid.NewGuid(), NowUtc);
         var writer = Writer();
-        var context = Inbound();
+        var context = signInAvailable ? Inbound() : Inbound() with { OriginalMethod = null, OriginalMethodAvailable = false };
         await writer.RecordInboundAsync(chat, context, NowUtc, false, ct);
         var link = Assert.IsType<WhatsAppConversationLink>(_link);
         Assert.Equal(WhatsAppConversationLinkState.Unlinked, link.State);
@@ -63,6 +64,28 @@ public sealed class WhatsAppAssistantLinkTests
             TestContext.Current.CancellationToken);
         Assert.Null(_link);
         Assert.Equal(0, _moves);
+    }
+
+    [Theory]
+    [InlineData("phone")]
+    [InlineData("method")]
+    [InlineData("account")]
+    [InlineData("unverified")]
+    [InlineData("later")]
+    public async Task An_unavailable_login_does_not_relax_the_verified_original_identity(string change)
+    {
+        var phone = change == "phone" ? PhoneNumber.Create("+5491155554322").Value : _phone;
+        var chat = WhatsAppChat.ForMember(_channel.Id, phone, _user, NowUtc);
+        var context = Inbound() with { OriginalMethod = null, OriginalMethodAvailable = false };
+        if (change == "method") context.Contact!.Link(Guid.NewGuid(), _user);
+        if (change == "account") context.Contact!.Link(_method.Id, Guid.NewGuid());
+        if (change == "unverified") context = context with { OriginalMethodVerifiedAtUtc = null };
+        if (change == "later") context = context with { OriginalMethodVerifiedAtUtc = NowUtc.AddSeconds(1) };
+
+        await Writer().RecordInboundAsync(chat, context, NowUtc, false, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, _moves);
+        Assert.Null(_link?.AssistantAllowedAtUtc);
     }
 
     private WhatsAppInboundContext Inbound()

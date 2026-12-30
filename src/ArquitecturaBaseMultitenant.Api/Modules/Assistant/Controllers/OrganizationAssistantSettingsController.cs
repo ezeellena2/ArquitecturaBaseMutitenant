@@ -13,6 +13,7 @@ using Microsoft.FeatureManagement.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant.Controllers;
 
+/// <summary>Permite consultar y actualizar la configuración del Asistente de la organización actual.</summary>
 [ApiController]
 [Route("api/organization/assistant/settings")]
 [Tags("Assistant Business management")]

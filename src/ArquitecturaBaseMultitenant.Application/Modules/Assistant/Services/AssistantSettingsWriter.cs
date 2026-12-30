@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Aplica los cambios de configuración del Asistente y conserva las opciones que el cliente omitió.</summary>
 internal sealed class AssistantSettingsWriter(IAssistantSettingsRepository repository, IAssistantSettingsReader reader,
     AssistantSettingsBuilder builder, AssistantSettingsSelectionPolicy selection, AssistantConnectionPolicy connection,
     IAssistantKeyProtector protector, AssistantSettingsAuditWriter audit, TimeProvider clock)

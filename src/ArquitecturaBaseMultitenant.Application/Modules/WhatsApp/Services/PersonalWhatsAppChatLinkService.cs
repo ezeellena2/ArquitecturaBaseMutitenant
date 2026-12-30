@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Confirma por código el vínculo personal y corta el acceso al desvincular el chat.</summary>
 internal sealed class PersonalWhatsAppChatLinkService(PersonalWhatsAppChatLinkGuard guard, PersonalWhatsAppLinkCodeIssuer codes,
     IWhatsAppConversationLinkRepository links, WhatsAppLiveNoticeIssuer liveNotices, IUnitOfWork unitOfWork,
     IRequestValidator validator, TimeProvider clock, ILogger<PersonalWhatsAppChatLinkService> logger) : IPersonalWhatsAppChatLinkService

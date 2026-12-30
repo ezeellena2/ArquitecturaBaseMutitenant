@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Arma la configuración visible del Asistente con los modelos y precios disponibles para cada cuenta.</summary>
 internal sealed class AssistantSettingsBuilder(IAssistantSettingsReader settings, IAssistantModelReader models,
     ITenantAdminReader owners, ITenantContext tenant, AssistantConnectionPolicy connection, ModuleLimitResolver limits)
 {
