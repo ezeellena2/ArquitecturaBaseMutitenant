@@ -1,6 +1,6 @@
 # P2 · Proveedores, privacidad y consumo · Especificación
 
-**Estado:** pendiente · propuesta de diseño. [Plan](plan.md) · [Plan maestro](../../plan-maestro.md).
+**Estado:** en curso · contrato inicial de OpenRouter desde el 30/12/2026. El resto sigue propuesto. [Plan](plan.md) · [Plan maestro](../../plan-maestro.md).
 
 ## Qué leer ✓
 
@@ -24,6 +24,31 @@ Guías de escritorio y teléfono en el [inventario de diseño](../../plan-maestr
 
 ## Contrato ✓
 
+### Conexión y titular
+
+**[OpenRouter · decisión del 30/12/2026](plan.md#openrouter).** La conexión común pertenece a Plataforma. Los módulos usan un puerto del núcleo y conservan sus propias autorizaciones. La configuración de la clave de una organización solo alcanza a esa organización. Resolver titular y credencial en el servidor y mostrar únicamente su estado. Elegir un modelo no concede acceso a las claves.
+
+Con dobles, retirar el Asistente y comprobar que Soporte conserva la conexión autorizada. En dos organizaciones, revocar una clave entre la selección y la llamada. Verificar que la otra sigue operando, que no se usa la clave de Plataforma como reemplazo y que cada límite y cada consumo quedan en su ámbito. Repetir el control al reintentar.
+
+| Ámbito | Ruta base propuesta | Autorización para administrar |
+|---|---|---|
+| Plataforma | `/api/platform/settings/integrations/openrouter` | Operador con `platform.settings.manage` |
+| Organización | `/api/organization/settings/integrations/openrouter` | Cuenta empresarial activa con `settings.manage`, en la organización y el período de la sesión |
+
+`IOpenRouterConnectionService` de Plataforma sigue el patrón de Jira. Cada método recibe cancelación y devuelve un `Result<T>`. La organización tiene un acceso separado con la misma forma. Nunca aceptar el titular, la organización ni una URL de proveedor en el cuerpo.
+
+| Operación | Entrada | Resultado autorizado |
+|---|---|---|
+| GET · GetAsync | Sesión vigente | Version, Configured, LastTestedAtUtc, LastTestSucceeded y ChangedAtUtc |
+| POST /test · TestAsync | Version, ApiKey | Success, TestedAtUtc y TestId temporal solo si la prueba fue válida |
+| PUT · SaveAsync | Version, TestId, Reason | Estado actualizado sin devolver la clave |
+
+Exigir autenticación reciente para probar y guardar. Proteger el secreto. Vincular la prueba al ámbito, actor, sesión y versión, además del período en la organización. Verificar vencimiento y uso único. Si falla la rotación conservar la conexión anterior. Auditar sin claves ni comprobantes. El primer tramo verifica estos contratos con dobles. Las rutas HTTP definitivas y sus lectores esperan el turno de integración.
+
+`OpenRouterUsagePolicy.Resolve(request, current)` devuelve un `Result<OpenRouterUsageBinding>`. El pedido indica finalidad, modelo y opción explícita. El servidor aporta identidad, organización y período cuando corresponda, permisos del consumidor, canal, disponibilidad, titular, revisión y límites. El vínculo guarda las referencias necesarias sin secreto. `Revalidate(binding, current)` devuelve un `Result` antes de usar, reintentar o entregar. La pérdida de acceso impide exponer el resultado. No redirigir el cargo, repetir una llamada de resultado incierto ni sustituir proveedor o clave.
+
+### Privacidad y consumo
+
 **Aceptación T23 · 28/12/2026.** Para OpenRouter separar catálogo público, destinos y modelos permitidos de las credenciales. Lectura del gasto real independiente, con su propio error y fecha. El catálogo no espera por el saldo. Probar cuota diaria por pagador, proveedores sin dato, dos réplicas y clave de organización revocada. No mostrar gasto de Plataforma a la organización.
 
 [Identidad por canal](../ia-p1-capacidades/spec-parte-identidad.md). El proveedor de IA procesa un pedido permitido. Tener una API key no autoriza a entrar en la aplicación. Distinguir gasto de organización, clave propia y operación exclusiva de Plataforma. Si se retira el permiso durante una respuesta cobrada, descartarla y conciliar el cargo técnico una sola vez. Una lectura MCP directa con modelo del cliente consume su cuota técnica, sin inferencia propia por defecto. Restringir el detalle de actividad a la persona o administrador habilitado.
@@ -46,16 +71,16 @@ Extender AssistantBudgetMonth y libro de consumo. Identificar titular, turno, pr
 
 ## Pasos ✓
 
-1. Conservar Anthropic y el circuito de voz. Incorporar primero chat OpenAI y después Gemini en 318. Añadir OpenRouter con destino fijo y lista explícita de rutas y modelos compatibles. Probar capacidades, herramientas, límites, audio y privacidad por combinación. Sin sustitución silenciosa de proveedor, clave o modelo.
-2. Mantener cuenta propia de organización o Plataforma. Para prepago de Plataforma usar clave separada por organización y recarga automática desactivada. No mostrar el saldo común como saldo individual. Si no puede verificarse la política o el crédito, bloquear ese modo y mostrar el motivo.
-3. Antes de llamar reservar atómicamente el máximo por titular y, en prepago compartido, también contra disponibilidad global. Si hay bases distintas, asegurar ambas reservas por la misma operación y compensar reservas huérfanas antes de reusar saldo. Salir de transacción antes de llamar. Liquidar una vez, mantener incierto ante corte y conciliar por referencia. Contemplar caché, herramientas facturadas, reintentos, devoluciones y errores cobrados.
+1. Conservar Anthropic y el circuito de voz. Incorporar primero chat OpenAI y después Gemini en 318. Para la conexión común de OpenRouter exigir destino fijo y lista explícita de rutas y modelos compatibles. Probar capacidades, herramientas, límites, audio y privacidad por combinación. Sin sustitución silenciosa de proveedor, clave o modelo.
+2. Mantener cuenta propia de organización o Plataforma. Solo si se aprueba el prepago de Plataforma, evaluar una clave separada por organización y mantener desactivada la recarga automática. No mostrar el saldo común como saldo individual. Si no puede verificarse la política o el crédito, bloquear ese modo y mostrar el motivo.
+3. Antes de llamar reservar atómicamente el máximo por titular y, si se autorizara prepago compartido, también contra disponibilidad global. Si hay bases distintas, asegurar ambas reservas por la misma operación y compensar reservas huérfanas antes de reusar saldo. Salir de transacción antes de llamar. Liquidar una vez, mantener incierto ante corte y conciliar por referencia. Contemplar caché, herramientas facturadas, reintentos, devoluciones y errores cobrados.
 4. Clara ve consumo y topes sin tocar configuración. El operador ve su agregado con permiso individual. La llamada directa a /mcp usa cuota de integración. Solo se registra inferencia propia cuando el sistema realmente invoca un modelo.
 
 ## Acciones del asistente ✓
 
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|
-| Configurar y probar proveedor | assistant.configure o administración de Plataforma propia | Pantalla y confirmación de prueba facturable | Sin reporte de claves | Prohibido | Proveedor · rotación |
+| Configurar y probar proveedor | Para OpenRouter, settings.manage o platform.settings.manage en su ámbito | Pantalla y confirmación de prueba facturable | Sin reporte de claves | Prohibido | Proveedor · rotación |
 | Consultar uso y detalle | assistant.configure o assistant.usage.read propuesto, platform.assistant.read separado | Solo lectura de pantalla | Agregado restringido, sin texto libre | Sin exposición | Uso · acceso directo |
 | Refrescar o conciliar | Configurador o servicio con titular resuelto | Confirmar actualización, sin recarga | Movimiento técnico interno | Sin exposición | Fondos · duplicado |
 | Aplicar política al turno | Usuario habilitado y destino aprobado | Consentimiento administrativo | Detalle mínimo según modo | P5/P6 aplican restricción | Privacidad · inspeccionar salida |
@@ -68,7 +93,7 @@ Contrastar OrganizationAssistantUsageController, AssistantUsagePolicy, Assistant
 
 ## Decisiones tomadas
 
-Privacidad única para la organización, consulta de gasto independiente y opción de prepago sin recarga automática o cuenta propia. Las alternativas de producto siguen en [Para decidir](plan.md#para-decidir).
+Privacidad única para la organización, consulta de gasto independiente y [conexión común de OpenRouter con opción de clave propia](plan.md#openrouter). La modalidad comercial sigue en [Para decidir](plan.md#para-decidir).
 
 ## Fuera de esta etapa
 
@@ -80,4 +105,4 @@ Configurar una cuenta ficticia, simular una prueba facturable y una respuesta ta
 
 ## Requisitos previos
 
-Usa 318 con 324/320 según el traspaso. Entrega control de gasto y privacidad a P3–P6. El permiso de uso financiero puede salir solo. Prepago espera reservas y conciliación.
+Ver [orden y dependencias de 318 y P2](plan.md#relación-con-otras-etapas).

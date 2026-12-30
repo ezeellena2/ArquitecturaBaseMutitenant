@@ -24,7 +24,7 @@ P1 define el [contrato común](etapas/ia-p1-capacidades/spec-parte-identidad.md)
 |---|---|---|---|---|
 | [P0 · Preparación, diseño y pruebas técnicas](etapas/ia-p0-preparacion/plan.md) | [Spec P0](etapas/ia-p0-preparacion/spec.md) | Transversal | K0 y K1 | Separar las decisiones que necesitan evidencia y conservar cada recorrido al unificar pantallas. |
 | [P1 · Conversación y catálogo común](etapas/ia-p1-capacidades/plan.md) | [Spec P1](etapas/ia-p1-capacidades/spec.md) | IA-01 y IA-03 | B12/F12, A1 y A5 | Conversar con naturalidad y agregar funciones sin reprogramar el asistente. |
-| [P2 · Proveedores, privacidad y consumo](etapas/ia-p2-proveedores/plan.md) | [Spec P2](etapas/ia-p2-proveedores/spec.md) | IA-02 | B5/F5 y B6/F6 | Elegir modelo, origen de fondos y privacidad, con gasto controlado por organización. |
+| [P2 · Proveedores, privacidad y consumo](etapas/ia-p2-proveedores/plan.md) | [Spec P2](etapas/ia-p2-proveedores/spec.md) | IA-02 | B5/F5 y B6/F6 | [OpenRouter común de Plataforma y clave opcional por organización](etapas/ia-p2-proveedores/plan.md#openrouter), con privacidad, límites y consumo separados por titular. |
 | [P3 · Asistentes y atención humana](etapas/ia-p3-atencion/plan.md) | [Spec P3](etapas/ia-p3-atencion/spec.md) | IA-04 e IA-05 | A1, A2 y A4 | Configurar la atención y pasar de IA a una persona y luego a otra sin perder el hilo. |
 | [P4 · Identidad y gestiones guiadas](etapas/ia-p4-gestiones/plan.md) | [Spec P4](etapas/ia-p4-gestiones/spec.md) | IA-06 | A3 y A4 | Completar una gestión y consultar datos propios con identidad comprobada. |
 | [P5 · MCP propio, externo y local](etapas/ia-p5-mcp/plan.md) | [Spec P5](etapas/ia-p5-mcp/spec.md) | IA-07 e IA-08 | B9/F9, B10/F10, B11/F11 y A5 | Exponer capacidades propias y conectar otras sin mezclar identidades, canales ni permisos. |
@@ -189,7 +189,7 @@ Mantener estos ocho planes. Resolver cada punto al llegar a su tarea, sin reabri
 | Identidad | Proponer revocación por vínculo y cierre global explícito por separado. Confirmar selector de empresa, vigencia de WhatsApp y operaciones que exigen reconfirmación en el portal | P1 y P3 |
 | MCP personalizados | Servicio único con publicaciones por alcance y alias opcional si hace falta una URL independiente | P6 Publicación |
 | Ayuda y continuidad | A demanda en nuevas bandejas, apagada o automática a elección. Motivo confirmado y resumen opcional. Definir alcance de atención humana web | P3 Ayuda y Web |
-| OpenRouter | Claves propias y de Plataforma primero. Mantener prepago por organización sin recarga automática y habilitarlo tras conciliación | P2 Fondos |
+| Modalidad comercial | Evaluar por separado cualquier prepago, reservas y conciliación. La conexión compartida no cambia quién paga | P2 Fondos |
 | Privacidad y acceso inicial | Sin compartir campos por defecto. En estricta solo resultados en portal. Definir qué proyecciones por titular admite Clientes | P4 Lectura y P6 Canales |
 | MCP locales y métodos especiales | HTTPS primero y puente firmado después. Basic, público y métodos particulares solo tras autorización y validación | P5 Método y Local |
 
