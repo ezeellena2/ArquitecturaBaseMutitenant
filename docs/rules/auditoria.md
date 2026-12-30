@@ -50,6 +50,7 @@ flowchart TD
 
 ## Lo verifica
 - Cada servicio que renueva credenciales debe probar con dobles que los secretos y el comprobante no llegan al evento y que la recuperación con la clave anterior ilegible funciona sin guardar el texto enviado. En Plataforma, `OpenRouterConnectionServiceTests` cubre ambos caminos de OpenRouter.
+- En la revisión manual, identificar los servicios de conexión que cambian y comprobar que cada uno tenga su propio caso negativo. Las pruebas de un proveedor no acreditan las de otro.
 - `AuditTrailTests` (E2): las entradas y el diff al crear o editar, con los datos sensibles ocultos y sin lo `[NotAudited]`.
 - `AuditTrailRlsTests` (E2): la política RLS de las contrapartes y el rollback junto con el caso de uso.
 - `OrganizationAuditTests` (E6): un vencimiento que registra el pedido de una persona queda a nombre del Sistema, con la fecha en que pasó, y su cierre, a nombre de quien lo pidió.
