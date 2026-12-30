@@ -85,7 +85,7 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
             Assert.True(hidden.StatusCode == HttpStatusCode.NotFound, $"{path}: {(int)hidden.StatusCode}");
         }
 
-        await FormPublicationsTests.RunWorkerIterationAsync(host.Services);
+        await FormPublicationsTests.RunPublicationAsync(host.Services, v2PublicationId);
 
         Assert.Equal(publishCallsBeforeOff, channel.PublishCalls.Count);
         Assert.Equal(countsBefore, await CountAsync(host.Services, tenant));
@@ -101,7 +101,7 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
         var pubBeforeResume = JsonDocument.Parse(await ReadAsync(client, $"{Forms}/{formId:D}/publications/{v2PublicationId:D}")).RootElement;
         Assert.Equal("Accepted", pubBeforeResume.GetProperty("state").GetString());
 
-        await FormPublicationsTests.RunWorkerIterationAsync(host.Services);
+        await FormPublicationsTests.RunPublicationAsync(host.Services, v2PublicationId);
 
         Assert.Equal(publishCallsBeforeOff + 1, channel.PublishCalls.Count);
         var formAfterResume = JsonDocument.Parse(await ReadAsync(client, $"{Forms}/{formId:D}")).RootElement;
@@ -191,9 +191,8 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
             pubReq.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
             using var accepted = await client.SendAsync(pubReq, Ct);
             Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            await FormPublicationsTests.RunPublicationAsync(services, accepted);
         }
-
-        await FormPublicationsTests.RunWorkerIterationAsync(services);
 
         var detail = JsonDocument.Parse(await ReadAsync(client, $"{Forms}/{formId:D}")).RootElement;
         return (

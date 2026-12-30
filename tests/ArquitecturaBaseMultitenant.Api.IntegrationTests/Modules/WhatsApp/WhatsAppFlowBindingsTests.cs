@@ -241,6 +241,40 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Publishing_a_reply_form_leaves_another_organizations_due_verification_for_its_own_client()
+    {
+        var flow = new FakeFlowClient();
+        var (timed, clock) = await CreateTimedHostAsync(flow);
+        await using var host = timed;
+        using var first = WhatsAppAttentionJourney.Client(host);
+        var (tenant, form) = await ConnectedFormAsync(host, first);
+        var pending = await PublishAsync(host.Services, first, form);
+        var binding = Assert.Single(await ReadBindingsByPublicationAsync(host.Services, tenant, pending));
+        Assert.Equal(WhatsAppFlowBindingState.Uncertain, binding.State);
+        clock.Advance(FormPublicationWork.InitialRetryDelay + TimeSpan.FromSeconds(1));
+
+        // Misma base y reloj, otro cliente de Flows que solo conoce sus propias cargas.
+        await using var replies = host.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IWhatsAppFlowClient>(new WhatsAppFlowRepliesTests.PublishingFakeFlowClient()))));
+        using var second = WhatsAppAttentionJourney.Client(replies);
+        var (_, otherTenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, replies, second, Ct);
+        await FormsTestData.EnableAsync(factory, otherTenant);
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(second, WhatsAppAttentionJourney.NewNumberId(), Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var published = await WhatsAppFlowRepliesTests.CreateAndPublishRichFormAsync(second, replies.Services, otherTenant, null);
+        Assert.NotEqual(Guid.Empty, published.VersionId);
+
+        // El aviso original sigue disponible y solo su propio cliente vuelve a verificarlo.
+        flow.OnVerify = (_, id, _) =>
+        {
+            Assert.Equal(binding.MetaFlowId, id);
+            return Task.FromResult(new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.DefinitiveFailure));
+        };
+        await host.Services.GetRequiredService<IFormPublicationRunner>().RunAsync(pending, Ct);
+        Assert.Equal(WhatsAppFlowBindingState.Failed, Assert.Single(await ReadBindingsByPublicationAsync(host.Services, tenant, pending)).State);
+    }
+
+    [Fact]
     public async Task InFlight_is_committed_before_every_post_and_second_waba_enables_republish_under_decision_103()
     {
         var flowClient = new FakeFlowClient();

@@ -881,7 +881,7 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
         await PostAsync("Publicar mientras otra sigue en curso", PublicationsPath, $"{FormsRoot}/{formId}/publications",
             new { contentHash }, idempotent: true);
 
-        await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
+        await FormPublicationsTests.RunPublicationAsync(hostServices, pub1Id);
 
         await PostAsync("Publicar sin cambios nuevos", PublicationsPath, $"{FormsRoot}/{formId}/publications",
             new { contentHash }, idempotent: true);
@@ -964,7 +964,7 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
             ErrorCode: null,
             Issues: []);
         var pub2Id = await StartSilentPublicationAsync(formId, contentHash);
-        await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
+        await FormPublicationsTests.RunPublicationAsync(hostServices, pub2Id);
 
         var now = TimeProvider.System.GetUtcNow();
         clock.Freeze(new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 15, TimeSpan.Zero));
@@ -1003,7 +1003,7 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
                 ErrorCode: null,
                 Issues: []);
             var pub3Id = await StartSilentPublicationAsync(formId, contentHash);
-            await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
+            await FormPublicationsTests.RunPublicationAsync(hostServices, pub3Id);
 
             // Ya consumió 1 de 3 llamadas en pub2Id; 2 llamadas más agotan la ventana y la 4ª graba el 429 con retryAfter=45 fijo.
             await PostEmptyAsync(null, CheckPubPath, $"{FormsRoot}/{formId}/publications/{pub3Id}/check");
