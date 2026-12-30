@@ -127,6 +127,39 @@ public sealed class HelpdeskRequestQueryServiceTests
         Assert.Equal(0, scene.Reads);
     }
 
+    [Fact]
+    public async Task Unseen_requests_are_not_delivered_after_switching_identity_period_or_permissions()
+    {
+        using var scene = new Scene();
+        var query = Query with { OnlyUnseen = true };
+        scene.OnRead = () => scene.Access.Granted = [Permissions.Helpdesk.ReadAll];
+        Assert.Equal(ErrorType.Forbidden, (await scene.Service.ListOwnAsync(query, Ct)).Error.Type);
+        Assert.Equal(ErrorType.Forbidden, (await scene.Service.ListOwnAsync(query, Ct)).Error.Type);
+        Assert.Equal(1, scene.Reads);
+
+        scene.Access.Granted = [Permissions.Helpdesk.Request];
+        scene.OnRead = () => scene.Access.CredentialId = Guid.CreateVersion7();
+        Assert.Equal(ErrorType.Forbidden, (await scene.Service.ListOwnAsync(query, Ct)).Error.Type);
+        scene.Access.CredentialId = null;
+        scene.OnRead = () => scene.Access.PeriodId = Guid.CreateVersion7();
+        Assert.Equal(HelpdeskRequestErrors.NotFound, (await scene.Service.ListOwnAsync(query, Ct)).Error);
+        Assert.Equal(3, scene.Reads);
+    }
+
+    [Fact]
+    public async Task Only_own_web_inbox_can_filter_by_unseen_and_get_the_global_count()
+    {
+        using var scene = new Scene();
+        var query = Query with { OnlyUnseen = true };
+        var own = await scene.Service.ListOwnAsync(query, Ct);
+        Assert.True(Assert.Single(own.Value.Items).Unseen);
+        Assert.Equal(2, own.Value.Unseen);
+        Assert.True((await scene.Service.ListForChannelAsync(query, true, Ct)).IsFailure);
+        scene.Access.Granted = [Permissions.Helpdesk.ReadAll];
+        Assert.True((await scene.Service.ListAsync(query, Ct)).IsFailure);
+        Assert.Equal(1, scene.Reads);
+    }
+
     private sealed class Scene : IDisposable
     {
         public ServiceFixture<HelpdeskRequestQueryService> Fixture { get; } = new(new HelpdeskRequestsQueryValidator());
@@ -151,7 +184,9 @@ public sealed class HelpdeskRequestQueryServiceTests
                 [nameof(IHelpdeskRequestReader.ListAsync)] = args =>
                 {
                     Own = (bool)args[2]!;
-                    return Read(new HelpdeskRequestPageRow(new([new(item, Scope)], null, false), 1));
+                    var unseen = ((HelpdeskRequestsQuery)args[0]!).OnlyUnseen;
+                    var row = new HelpdeskRequestRow(item with { Unseen = unseen }, Scope);
+                    return Read(new HelpdeskRequestPageRow(new([row], null, false), 1, unseen ? 2 : 0));
                 },
                 [nameof(IHelpdeskRequestReader.FindDetailAsync)] = _ => Read<HelpdeskRequestDetailResponse?>(
                     new(item, "detalle", HelpdeskRequestOrigin.Web, null, [], new(false))),

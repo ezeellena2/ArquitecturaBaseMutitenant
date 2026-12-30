@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 public enum HelpdeskStatusFilter { Open, Received, InProgress, Resolved, Deleted }
 
 public sealed record OwnHelpdeskRequestsHttpQuery(string? Search, HelpdeskRequestType? Type, HelpdeskStatusFilter? Status,
-    DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit)
+    DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit, bool? OnlyUnseen = null)
 {
     public override string ToString() => nameof(OwnHelpdeskRequestsHttpQuery);
 }

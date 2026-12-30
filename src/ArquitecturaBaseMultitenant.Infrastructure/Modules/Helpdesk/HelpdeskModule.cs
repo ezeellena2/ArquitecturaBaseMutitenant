@@ -18,6 +18,7 @@ public static class HelpdeskModule
         services.AddSingleton<IPersistenceModelContributor, HelpdeskModelContributor>();
         services.AddScoped<IHelpdeskSettingsReader, HelpdeskSettingsReader>();
         services.AddScoped<IHelpdeskSettingsRepository, HelpdeskSettingsRepository>();
+        services.AddScoped<IHelpdeskMessageReader, HelpdeskMessageReader>();
         services.AddScoped<IHelpdeskMessageRepository, HelpdeskMessageRepository>();
         services.AddScoped<IHelpdeskRequestReader, HelpdeskRequestReader>();
         services.AddScoped<IHelpdeskRequestRepository, HelpdeskRequestRepository>();

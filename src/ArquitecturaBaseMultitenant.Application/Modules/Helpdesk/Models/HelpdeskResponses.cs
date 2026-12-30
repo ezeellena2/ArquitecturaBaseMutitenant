@@ -18,7 +18,7 @@ public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequ
 
 /// <summary>El límite solo afecta al contador. El cursor recorre todos los pedidos autorizados.</summary>
 public sealed record HelpdeskRequestPageResponse(IReadOnlyList<HelpdeskRequestListItemResponse> Items, string? NextCursor,
-    bool HasMore, int TotalCount, bool TotalCapped)
+    bool HasMore, int TotalCount, bool TotalCapped, int Unseen = 0)
 {
     public const int CountLimit = 1_000;
 
@@ -27,7 +27,7 @@ public sealed record HelpdeskRequestPageResponse(IReadOnlyList<HelpdeskRequestLi
 
 public sealed record HelpdeskRequestListItemResponse(Guid Id, string? Number, HelpdeskRequestType Type,
     string Title, HelpdeskRequestStatus Status, DateTime StatusChangedAtUtc, DateTime CreatedAtUtc,
-    bool IsPrivate, string? RequestedBy)
+    bool IsPrivate, string? RequestedBy, bool Unseen = false)
 {
     public override string ToString() => nameof(HelpdeskRequestListItemResponse);
 }

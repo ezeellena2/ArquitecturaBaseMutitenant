@@ -9,7 +9,7 @@ public sealed record HelpdeskRequestsQuery : CursorRequest
     public string? Search { get; init; }
 
     public HelpdeskRequestsQuery(string? search, HelpdeskRequestType? type, string? status, DateTime? createdFromUtc,
-        DateTime? createdToUtc, string? after, int? limit, Guid? requestedByUserId = null)
+        DateTime? createdToUtc, string? after, int? limit, Guid? requestedByUserId = null, bool onlyUnseen = false)
     {
         Search = search;
         Type = type;
@@ -19,6 +19,7 @@ public sealed record HelpdeskRequestsQuery : CursorRequest
         After = after;
         Limit = limit ?? DefaultLimit;
         RequestedByUserId = requestedByUserId;
+        OnlyUnseen = onlyUnseen;
     }
 
     public HelpdeskRequestType? Type { get; init; }
@@ -26,6 +27,7 @@ public sealed record HelpdeskRequestsQuery : CursorRequest
     public DateTime? CreatedFromUtc { get; init; }
     public DateTime? CreatedToUtc { get; init; }
     public Guid? RequestedByUserId { get; init; }
+    public bool OnlyUnseen { get; init; }
 
     public override string ToString() => nameof(HelpdeskRequestsQuery);
 }

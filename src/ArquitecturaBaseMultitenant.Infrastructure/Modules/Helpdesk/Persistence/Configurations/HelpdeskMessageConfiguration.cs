@@ -23,7 +23,7 @@ internal sealed class HelpdeskMessageConfiguration : IEntityTypeConfiguration<He
             .OnDelete(DeleteBehavior.Cascade);
         builder.Property(item => item.CommentId).HasMaxLength(TextLimits.ShortName);
         builder.Property(item => item.DeliveryState).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
-        builder.HasIndex(item => new { item.TenantId, item.RequestId, item.Id });
+        builder.HasIndex(item => new { item.TenantId, item.RequestId, item.CreatedAtUtc, item.Id });
         builder.HasIndex(item => new { item.TenantId, item.AuthorId, item.AuthorPeriodId });
         builder.HasIndex(item => new { item.TenantId, item.RequestId, item.CommentId })
             .IsUnique().HasFilter("\"CommentId\" IS NOT NULL");

@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -96,6 +97,8 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         if (actor.IsFailure) return actor.Error;
         if (await validator.ValidateAsync(query, ct) is { } invalid) return invalid;
 
+        var showUnseen = own && !channel;
+        if (!showUnseen && query.OnlyUnseen) return RequestErrors.InvalidRequest;
         var privateTitle = channel ? PrivateTitle : null;
         var batch = await reader.ListAsync(query, actor.Value, own, privateTitle, ct);
         var page = batch.Page;
@@ -113,6 +116,7 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         var items = page.Items.Select(row => row.Item with
         {
             Title = Title(row.Item, row.Scope, policy, privateTitle),
+            Unseen = showUnseen && row.Item.Unseen,
             RequestedBy = row.Scope.AuthorId is { } id ? labels?.GetValueOrDefault(id) : null,
         }).ToArray();
         const int cap = HelpdeskRequestPageResponse.CountLimit;
@@ -120,7 +124,8 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         var inactiveDays = retention?.InactiveRetentionDays ?? HelpdeskSettingsLimits.DefaultInactiveRetentionDays;
         var incomplete = channel && MayOmitHistory(query, closedDays, inactiveDays);
         return new HelpdeskChannelPage(new(items, page.NextCursor, page.HasMore,
-            Math.Min(batch.BoundedCount, cap), batch.BoundedCount > cap), labels, closedDays, inactiveDays, incomplete);
+            Math.Min(batch.BoundedCount, cap), batch.BoundedCount > cap, showUnseen ? Math.Clamp(batch.Unseen, 0, cap + 1) : 0),
+            labels, closedDays, inactiveDays, incomplete);
     }
     // Un pedido que todavía sigue abierto solo puede faltar por el plazo sin cambios.
     private bool MayOmitHistory(HelpdeskRequestsQuery query, int closedDays, int inactiveDays)

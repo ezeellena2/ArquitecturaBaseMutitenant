@@ -36,7 +36,7 @@ public sealed record HelpdeskChannelPage(HelpdeskRequestPageResponse Page, IRead
 public sealed record HelpdeskRequestAccessRow(HelpdeskRequestScope Scope);
 
 /// <summary>Datos de la página y alcance para aplicar D1 antes de nombrar al autor y entregar la fila.</summary>
-public sealed record HelpdeskRequestPageRow(CursorResult<HelpdeskRequestRow> Page, int BoundedCount);
+public sealed record HelpdeskRequestPageRow(CursorResult<HelpdeskRequestRow> Page, int BoundedCount, int Unseen = 0);
 
 public sealed record HelpdeskRequestRow(HelpdeskRequestListItemResponse Item, HelpdeskRequestScope Scope)
 {

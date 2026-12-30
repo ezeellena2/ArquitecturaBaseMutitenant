@@ -29,6 +29,7 @@ public static partial class HelpdeskModule
         services.AddHelpdeskPrivacy();
         services.AddHelpdeskSync();
         services.AddScoped<IHelpdeskRequestService, HelpdeskRequestService>();
+        services.AddScoped<IHelpdeskMessageQueryService, HelpdeskMessageQueryService>();
         services.AddScoped<IHelpdeskRequestQueryService, HelpdeskRequestQueryService>();
         services.AddScoped<IDurableIdempotencyContributor, HelpdeskRequestIdempotencyContributor>();
     }
