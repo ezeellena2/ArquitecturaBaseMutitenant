@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.TestHost;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -27,8 +28,11 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
     {
         var availability = new SimulatedTenantAvailability();
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = installed.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<ITenantAvailability>(availability)));
+        using var host = installed.WithWebHostBuilder(builder =>
+        {
+            SignalQueue.Install(builder, TimeSpan.Zero, typeof(DeleteStoredFiles));
+            builder.ConfigureTestServices(services => services.AddSingleton<ITenantAvailability>(availability));
+        });
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await OrganizationJourney.StageAsync(host, account, "Retención", Ct);
@@ -59,6 +63,7 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         availability.Set(tenant, TenantAvailabilityState.Maintenance);
         await RunAsync(true, rows);
         Assert.True(await db.Set<HelpdeskRequestFile>().AnyAsync(row => row.TenantId == tenant, Ct));
+        Assert.Empty(SignalQueue.Of(host).Pending);
         availability.Reopen(tenant);
 
         var batches = services.GetRequiredService<IHelpdeskRetentionBatchService>();
@@ -78,8 +83,10 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         var released = await db.Set<StoredFile>().AsNoTracking().SingleAsync(row => row.TenantId == tenant && row.Id == fileId, Ct);
         Assert.NotNull(released.ThumbnailKey);
         Assert.NotNull(released.ReleasedAtUtc);
+        await HelpdeskFileDeletion.DeliverAsync(host, tenant, fileId, Ct);
         await RunAsync(true, rows[2], rows[3], rows[6], rows[7]);
         await RunAsync(true, rows[2], rows[3], rows[6], rows[7]);
+        Assert.Empty(SignalQueue.Of(host).Pending);
     }
 
     private static async Task<HelpdeskRequest[]> SeedAsync(IServiceProvider services, Guid userId)

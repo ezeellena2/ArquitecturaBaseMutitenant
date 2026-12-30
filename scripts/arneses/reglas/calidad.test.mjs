@@ -46,6 +46,21 @@ test('el reloj, la cancelación y la cuenta de consumidores avisan, sin impedir 
   assert.deepEqual(revisar('action(CancellationToken.None);','','tests/App.UnitTests/TestDoubles/FakeWork.cs'),[]);
 });
 
+test('la liberación de archivos requiere controlar la entrega si se exige la fila intermedia', () => {
+  const ruta = 'tests/App.Api.IntegrationTests/Files/ExampleTests.cs';
+  const consulta = 'var file = await db.Set<StoredFile>().AsNoTracking().SingleAsync(f => f.Id == id, ct);';
+  const marca = 'Assert.NotNull(file.ReleasedAtUtc);';
+  const leer = (texto,diff) => revisar(texto,diff,ruta);
+  for (const linea of [marca,'Assert.Equal(present, file.ReleasedAtUtc is null);'])
+    assert.deepEqual(leer(consulta+'\n'+linea),[['tests',true,2]]);
+  const instalar = 'SignalQueue.Install(builder, TimeSpan.Zero, typeof(DeleteStoredFiles));';
+  assert.deepEqual(leer(instalar+'\n'+consulta+'\n'+marca),[]);
+  assert.deepEqual(leer(instalar.replace('DeleteStoredFiles','Other')+'\n'+consulta+'\n'+marca),[['tests',true,3]]);
+  assert.deepEqual(leer(consulta+'\nAssert.Null(file.ReleasedAtUtc);'),[]);
+  assert.deepEqual(leer(consulta.replace('SingleAsync','SingleOrDefaultAsync')+'\n'+marca),[]);
+  assert.deepEqual(leer(consulta+'\n'+marca+'\nOtro();','@@ -3 +3 @@\n-Antes();\n+Otro();'),[]);
+});
+
 async function entorno(t) {
   const dir = await mkdtemp(join(tmpdir(),'calidad-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
