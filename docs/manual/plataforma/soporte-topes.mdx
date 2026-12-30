@@ -18,14 +18,14 @@ Necesitás **Administrar configuración de plataforma** y que Soporte esté disp
 ## Paso a paso
 
 1. Elegí los valores que querés cambiar. Usá números enteros dentro de los márgenes de cada campo.
-2. Tocá **Revisar cambios**. En **¿Guardar estos topes?**, compará los valores anteriores con los nuevos. Si acortaste un plazo, leé la advertencia antes de continuar.
+2. Tocá **Revisar cambios**. En **¿Guardar estos topes?**, compará los valores anteriores con los nuevos. Si acortaste un plazo de conservación, leé la advertencia antes de continuar.
 3. Escribí el **Motivo** del cambio, de hasta 500 caracteres. Tocá **Guardar cambios** y, si aparece **Confirmá que sos vos**, completá la verificación.
 4. Comprobá que aparezca el aviso «Se guardaron los topes de Soporte.»
 
 Si todavía no guardaste y preferís volver a los valores originales, usá **Descartar cambios**.
 
 <Frame caption="Cada campo muestra su unidad y los valores que admite.">
-  <img src="/manual/plataforma/img/soporte-topes.jpg" alt="Configuración de Soporte con los cinco campos de pedidos, capturas y conservación." />
+  <img src="/manual/plataforma/img/soporte-topes.jpg" alt="Configuración de Soporte con topes de pedidos, capturas, confirmación de soluciones y conservación." />
 </Frame>
 
 ## Qué cambia
@@ -35,6 +35,7 @@ Si todavía no guardaste y preferís volver a los valores originales, usá **Des
 | **Pedidos por hora** | De 1 a 100 | Cada persona o integración tiene su propio tope. Los distintos canales comparten ese tope. |
 | **Capturas por pedido** | De 0 a 10 | Con 0 se puede enviar el texto, pero no adjuntar imágenes nuevas. |
 | **Tamaño de cada una** | De 1 a 10 MB | El límite corresponde a cada captura PNG o JPEG por separado. |
+| **Esperar la confirmación** | De 1 a 90 días | Tiempo que tiene quien hizo el pedido para responder **¿Se arregló?**. El vencimiento de este plazo no borra el pedido. |
 | **Después de cerrado** | De 30 a 365 días | Plazo de conservación de un pedido cerrado y sus capturas. |
 | **Sin cambios** | De 180 a 730 días | También alcanza a los pedidos que siguen abiertos. Tiene que ser igual o mayor que **Después de cerrado**. |
 
@@ -42,7 +43,7 @@ Si todavía no guardaste y preferís volver a los valores originales, usá **Des
 
 **Revisar cambios** se habilita cuando modificás algún valor. Si volvés a los valores guardados, se deshabilita otra vez.
 
-Antes de acortar un plazo, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer.
+Antes de acortar un plazo de conservación, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer.
 
 ## Errores comunes
 
@@ -52,6 +53,8 @@ Antes de acortar un plazo, tené en cuenta los pedidos existentes. La advertenci
 | «Otra persona cambió la configuración de Soporte mientras la editabas. Tus cambios siguen acá.» | Revisá tu borrador antes de elegir **Volver a leer**. Esa acción carga los valores vigentes. Volvé a aplicar solo los cambios necesarios. |
 
 ## Para probar
+
+- En **Esperar la confirmación**, probá 0 y 91 días. Verificá que se indiquen los límites. Elegí un valor válido y comprobá que al revisar el cambio no aparezca una advertencia de borrado por ese campo.
 
 - Sin modificar valores, comprobá que **Revisar cambios** esté deshabilitado. Cambiá un tope, tocá **Descartar cambios** y verificá que vuelva al valor guardado.
 - En un entorno de prueba, guardá **Capturas por pedido** en 0, con motivo. Desde una organización, abrí **Nuevo pedido**. Debe permitir enviar texto y explicar que los archivos no están disponibles.
