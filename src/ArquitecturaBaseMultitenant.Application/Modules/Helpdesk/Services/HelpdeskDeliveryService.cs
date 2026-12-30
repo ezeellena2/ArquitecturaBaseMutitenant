@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -58,7 +59,8 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
                     if (reply.Outcome == HelpdeskTicketOutcome.Linked && reply.JiraId == row.JiraId
                         && reply.Status is { } status && reply.UpdatedAtUtc is { } changed)
                     {
-                        if (reply.Conversation is not { } page || changed < row.JiraUpdatedAtUtc)
+                        if (reply.Conversation is not { } page || changed < row.JiraUpdatedAtUtc
+                            || !MatchesTicket(row, page, status, changed))
                         {
                             row.RetrySync(due);
                             return Result.Success();
@@ -78,6 +80,16 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
                 else ApplyDelivery(row, work, reply, now, due);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
+
+    // El historial se pide después del ticket. Si ya cambió, no consumir los hechos del próximo corte.
+    private static bool MatchesTicket(HelpdeskRequest row, HelpdeskConversationResult page,
+        HelpdeskRequestStatus status, DateTime updatedAtUtc)
+    {
+        if (!page.Complete || page.Outcome != HelpdeskTicketOutcome.Linked) return true;
+        var instant = StoredInstant.Truncate(updatedAtUtc);
+        if (instant < row.CreatedAtUtc || instant == row.JiraUpdatedAtUtc && status != row.Status) return false;
+        return page.History.Count == 0 || page.History[^1].Status == status && page.History[^1].OccurredAtUtc <= updatedAtUtc;
+    }
 
     private static void ApplyDelivery(HelpdeskRequest row, HelpdeskDispatch work, HelpdeskTicketResult result,
         DateTime now, DateTime due)

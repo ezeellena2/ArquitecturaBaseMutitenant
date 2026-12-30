@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
@@ -19,6 +20,13 @@ internal sealed class JiraConnectionGuard(ICurrentUser actor, IPlatformPermissio
             return Denied;
         var valid = writing ? await sessions.RequireRecentProofAsync(ct) : await sessions.CheckSessionAsync(userId, sessionId, ct);
         return valid.IsSuccess ? new Operator(userId, sessionId) : valid.Error;
+    }
+
+    internal async Task<Result> RecheckAsync(Operator expected, CancellationToken ct)
+    {
+        var current = await CheckAsync(true, ct);
+        if (current.IsFailure) return current.Error;
+        return current.Value == expected ? Result.Success() : RequestErrors.ConcurrencyConflict;
     }
 
     internal sealed record Operator(Guid UserId, Guid SessionId);

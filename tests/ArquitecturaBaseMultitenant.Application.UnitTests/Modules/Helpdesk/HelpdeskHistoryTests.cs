@@ -62,6 +62,66 @@ public sealed class HelpdeskHistoryTests
         Assert.Equal(2, messages.Count);
     }
 
+    [Fact]
+    public async Task A_single_refresh_with_reopening_and_new_resolution_restarts_only_the_resolution_deadline()
+    {
+        var writer = Writer();
+        var first = Start.AddHours(1);
+        var latest = first.AddDays(8);
+        var commentTime = latest.AddHours(3);
+        var initial = new HelpdeskStatusChange("11", HelpdeskRequestStatus.Resolved, first);
+        Assert.True(request.LinkTicket("456", "SOP-9", Start));
+        Assert.True(await writer.ApplyAsync(request, new(HelpdeskTicketOutcome.Linked, [], [initial], true), first, Ct));
+        Assert.True(request.ApplyStatus(HelpdeskRequestStatus.Resolved, first));
+        var old = request.Resolution!.Value;
+
+        var page = new HelpdeskConversationResult(HelpdeskTicketOutcome.Linked, [],
+            [initial, new("12", HelpdeskRequestStatus.InProgress, latest.AddMinutes(-1)),
+             new("13", HelpdeskRequestStatus.Resolved, latest)], true);
+        Assert.True(request.RequestRefresh(latest));
+        Assert.True(await writer.ApplyAsync(request, page, latest, Ct));
+        request.ApplyStatus(HelpdeskRequestStatus.Resolved, latest);
+        var current = request.Resolution!.Value;
+        Assert.NotEqual(old, current);
+        Assert.Equal(latest, request.ClosedAtUtc);
+        Assert.Equal(latest, request.StatusChangedAtUtc);
+        Assert.False(await writer.ApplyAsync(request, page, latest, Ct));
+        Assert.Equal(3, facts.Count);
+        Assert.True(request.RequestRefresh(commentTime));
+        var comment = new HelpdeskComment("14", "Gracias", commentTime, commentTime, null);
+        Assert.True(await writer.ApplyAsync(request, page with { Comments = [comment] }, commentTime, Ct));
+        request.ApplyStatus(HelpdeskRequestStatus.Resolved, commentTime);
+        Assert.Equal(current, request.Resolution);
+        Assert.Equal(latest, request.ClosedAtUtc);
+        Assert.Equal(latest, request.StatusChangedAtUtc);
+        Assert.Equal(4, facts.Count);
+        var author = request.AuthorId!.Value;
+        var period = request.AuthorPeriodId!.Value;
+        Assert.False(request.CanConfirm(author, period, old, commentTime, 7));
+        Assert.True(request.CanConfirm(author, period, current, latest.AddDays(7).AddSeconds(-1), 7));
+        Assert.False(request.CanConfirm(author, period, current, latest.AddDays(7), 7));
+        var limits = new HelpdeskSettingsResponse(10, 5, 5, 30, 180, 1);
+        Assert.False(HelpdeskRetentionWindow.From(limits, first.AddDays(30), true).Expired(request));
+        Assert.True(HelpdeskRetentionWindow.From(limits, latest.AddDays(30), true).Expired(request));
+    }
+
+    [Fact]
+    public async Task A_comment_in_the_first_refresh_does_not_move_the_resolution_time()
+    {
+        var closed = Start.AddDays(1);
+        var replied = closed.AddHours(3);
+        Assert.True(request.LinkTicket("456", "SOP-9", Start));
+        var page = new HelpdeskConversationResult(HelpdeskTicketOutcome.Linked,
+            [new("22", "Después de cerrar", replied, replied, null)],
+            [new("21", HelpdeskRequestStatus.Resolved, closed)], true);
+        Assert.True(await Writer().ApplyAsync(request, page, replied, Ct));
+        request.ApplyStatus(HelpdeskRequestStatus.Resolved, replied);
+        Assert.Equal(closed, request.ClosedAtUtc);
+        Assert.Equal(closed, request.StatusChangedAtUtc);
+        Assert.Equal(replied, request.JiraUpdatedAtUtc);
+        Assert.Equal(replied, request.LastChangedAtUtc);
+    }
+
     private HelpdeskHistoryWriter Writer() => new(InterfaceStub.Of<IHelpdeskMessageRepository>(new()
     {
         [nameof(IHelpdeskMessageRepository.PublishedAsync)] = _ =>

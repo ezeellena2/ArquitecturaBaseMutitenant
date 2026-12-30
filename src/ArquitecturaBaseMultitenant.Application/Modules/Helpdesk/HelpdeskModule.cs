@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabiliti
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
@@ -42,6 +43,7 @@ public static partial class HelpdeskModule
 
         services.AddSingleton<IValidateOptions<HelpdeskOptions>, HelpdeskOptionsValidator>();
         services.AddOptions<HelpdeskOptions>().Bind(configuration.GetSection(HelpdeskOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IJiraStartupKeyGuard, HelpdeskJiraStartupKeyGuard>();
         services.AddSingleton(provider =>
         {
             var jira = provider.GetRequiredService<IOptions<HelpdeskOptions>>().Value.Jira;

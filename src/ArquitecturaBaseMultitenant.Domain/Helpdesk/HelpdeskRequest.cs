@@ -18,6 +18,9 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
 {
     public const int TitleMaxLength = 120;
 
+    // Solo entre el historial completo y el estado del mismo corte, bajo el bloqueo del pedido.
+    private DateTime? _newResolutionAtUtc;
+
     private HelpdeskRequest() { }
 
     public Guid TenantId { get; private set; }
@@ -81,10 +84,15 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
         {
             Episode = Guid.CreateVersion7();
             Resolution = null;
+            _newResolutionAtUtc = null;
         }
         ConversationRevision++;
         var fact = HelpdeskFact.Create(this, kind, sourceId, occurredAtUtc);
-        if (kind == HelpdeskFactKind.Resolution) Resolution = fact.Id;
+        if (kind == HelpdeskFactKind.Resolution)
+        {
+            Resolution = fact.Id;
+            _newResolutionAtUtc = fact.OccurredAtUtc;
+        }
         if (fact.OccurredAtUtc > LastChangedAtUtc) LastChangedAtUtc = fact.OccurredAtUtc;
         return fact;
     }
@@ -222,6 +230,8 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
 
     private bool ApplyChange(HelpdeskRequestStatus status, DateTime jiraUpdatedAtUtc)
     {
+        var resolutionAtUtc = _newResolutionAtUtc;
+        _newResolutionAtUtc = null;
         if (JiraId is null || Status == HelpdeskRequestStatus.Deleted || jiraUpdatedAtUtc.Kind != DateTimeKind.Utc)
             return false;
 
@@ -234,7 +244,12 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
         DeliveryState = HelpdeskDeliveryState.Delivered;
         RefreshPendingSinceUtc = null;
         Revise(LastChangedAtUtc);
-        if (Status == status) return false;
+
+        // Jira también actualiza el ticket al comentar. Solo un cierre nuevo reinicia el plazo.
+        if (status == HelpdeskRequestStatus.Resolved && resolutionAtUtc is { } closedAtUtc
+            && closedAtUtc >= StatusChangedAtUtc && closedAtUtc <= changedAtUtc)
+            changedAtUtc = closedAtUtc;
+        else if (Status == status) return false;
 
         Status = status;
         StatusChangedAtUtc = changedAtUtc;

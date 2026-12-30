@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 internal sealed class JiraConnectionService(IJiraConnectionRepository repository, IJiraConnectionProofStore proofs,
     IJiraAccountClient jira, IPayloadProtector protector, JiraConnectionGuard guard, IRequestValidator validator,
     IUserDisplayNameReader names, PlatformSettingsAuditWriter audit, IUnitOfWork unitOfWork, TimeProvider clock,
-    ILogger<JiraConnectionService> logger) : IJiraConnectionService
+    IEnumerable<IJiraStartupKeyGuard> startupGuards, ILogger<JiraConnectionService> logger) : IJiraConnectionService
 {
     public Task<Result<JiraConnectionResponse>> GetAsync(CancellationToken ct) =>
         OperationLog.RunAsync<JiraConnectionResponse>(logger, clock, "JiraConnectionGet", async () =>
@@ -47,15 +47,16 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             var account = key is null ? null : await jira.IdentifyAsync(site, email.Value, key, ct);
             var success = account is not null && (current is null || current.AccountId == account);
             var now = clock.GetUtcNow().UtcDateTime;
-            var again = await guard.CheckAsync(true, ct);
+            var again = await guard.RecheckAsync(actor.Value, ct);
             if (again.IsFailure) return again.Error;
-            if (again.Value != actor.Value) return RequestErrors.ConcurrencyConflict;
             Guid? id = null;
             if (testingCurrent)
             {
                 var checkedRow = await unitOfWork.ExecuteInTransactionAsync<Result<PlatformJiraConnection>>(async token =>
                 {
                     var row = await repository.GetForUpdateAsync(version, token);
+                    var locked = await guard.RecheckAsync(actor.Value, token);
+                    if (locked.IsFailure) return locked.Error;
                     if (row is null) return RequestErrors.ConcurrencyConflict;
                     var changes = new SecurityEventChanges();
                     changes.AddBoolean("jiraTestSucceeded", row.LastTestSucceeded, success);
@@ -73,6 +74,11 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
                 var candidate = new PendingJiraConnection(id.Value, actor.Value.UserId, actor.Value.SessionId, version,
                     site, email, account!, protector.Protect(key!, PlatformJiraConnection.SingletonId), now);
                 if (!await proofs.StoreAsync(candidate, ct)) return RequestErrors.ConcurrencyConflict;
+            }
+            if (testingCurrent || id is not null)
+            {
+                var delivery = await guard.RecheckAsync(actor.Value, ct);
+                if (delivery.IsFailure) return delivery.Error;
             }
             return new JiraConnectionTestResponse(success, site, email, now, id, version);
         });
@@ -105,6 +111,7 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
                 if (string.IsNullOrWhiteSpace(candidate)) return RequestErrors.ConcurrencyConflict;
                 var reason = request.Reason!;
                 if (reason.Contains(candidate, StringComparison.Ordinal)
+                    || startupGuards.Any(source => source.ContainsKey(reason))
                     || reason.Replace("-", "").Contains(proof.Id.ToString("N"), StringComparison.OrdinalIgnoreCase))
                     return RequestErrors.InvalidRequest;
                 if (existing is not null)

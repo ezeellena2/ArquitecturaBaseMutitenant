@@ -1,53 +1,92 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 
-/// <summary>Comprueba las lecturas con un pedido privado persistido en la otra organización.</summary>
+/// <summary>Comprueba las lecturas y escrituras con un pedido privado resuelto en la otra organización.</summary>
 public sealed partial class RouteIsolationMatrixTests
 {
+    private const string HelpdeskRequests = "/api/organization/helpdesk/requests";
+
     static partial void InstallHelpdeskForAccessChecks(IWebHostBuilder builder) =>
         builder.ConfigureTestServices(services => services.AddSingleton(new HelpdeskAvailability(true, false)));
 
     static partial void AddHelpdeskSeed(List<Func<World, Task>> seeds) => seeds.Add(async world =>
     {
         using var host = HelpdeskTestHost.Installed(world.Factory);
-        await using var scope = host.Services.CreateAsyncScope();
+        await SeedHelpdeskAsync(world, host.Services);
+    });
+
+    private static async Task SeedHelpdeskAsync(World world, IServiceProvider root)
+    {
+        await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(world.OrganizationB, TenantKind.Business);
         var member = await services.GetRequiredService<IMemberReader>().FindByUserIdAsync(world.OwnerB.UserId, Ct);
-        var row = HelpdeskRequest.Create(world.OwnerB.UserId, member!.PeriodId!.Value, HelpdeskRequestOrigin.Web,
-            HelpdeskRequestType.Problem, world.OrganizationMark, "Falla de prueba", HelpdeskVisibility.Private,
-            services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime).Value;
+        var period = member!.PeriodId!.Value;
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddMinutes(-1);
+        var row = HelpdeskRequest.Create(world.OwnerB.UserId, period, HelpdeskRequestOrigin.Web,
+            HelpdeskRequestType.Problem, world.OrganizationMark, "Falla de prueba", HelpdeskVisibility.Private, now).Value;
+        var key = row.Id.ToString("N")[^14..];
+        Assert.True(row.LinkTicket(key, "SOP-" + key, now));
+        var reply = row.RecordFact(HelpdeskFactKind.Reply, "comment:1", now);
+        Assert.True(row.ApplyStatus(HelpdeskRequestStatus.Resolved, now.AddSeconds(1)));
+        var resolution = row.RecordFact(HelpdeskFactKind.Resolution, "status:1", now.AddSeconds(1));
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             services.GetRequiredService<IHelpdeskRequestRepository>().Add(row, HelpdeskParticipant.ForAuthor(row));
+            services.GetRequiredService<ApplicationDbContext>().AddRange(reply, resolution,
+                HelpdeskMessage.Publish(reply, "1", world.OrganizationMark, now));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);
         world.Foreign["helpdesk-request"] = row.Id;
+        world.Foreign["helpdesk-resolution"] = resolution.Id;
+        world.ForeignText["helpdesk-version"] = row.Version.ToString(CultureInfo.InvariantCulture);
+        world.ForeignText["helpdesk-revision"] = row.ConversationRevision.ToString(CultureInfo.InvariantCulture);
+        world.ForeignText["helpdesk-receipt"] = services.GetRequiredService<HelpdeskSeenReceiptPolicy>()
+            .Issue(world.OrganizationB, row.Id, world.OwnerB.UserId, period, row.ConversationRevision);
         world.Foreign["helpdesk-capture"] = await ContractExamplePhoto.StoreAsync(services, HelpdeskCapture.Use, "soporte.png",
             fileId => services.GetRequiredService<IHelpdeskRequestRepository>().AddCapture(HelpdeskRequestFile.Create(row.Id, fileId, 0)), Ct);
-        world.SeededTables.Add("tenant.HelpdeskRequests");
-        world.SeededTables.Add("tenant.HelpdeskRequestFiles");
-    });
+        world.SeededTables.AddRange(["tenant.HelpdeskRequests", "tenant.HelpdeskRequestFiles", "tenant.HelpdeskParticipants",
+            "tenant.HelpdeskFacts", "tenant.HelpdeskMessages"]);
+    }
 
     static partial void AddHelpdeskCases(Dictionary<string, RouteCase> cases)
     {
         AddRequests("organization", Caller.Business);
         AddRequests("platform", Caller.Platform);
+        const string request = HelpdeskRequests + "/{id:guid}";
+        static string Theirs(World w) => $"{HelpdeskRequests}/{w.B("helpdesk-request")}";
+        cases[$"GET {request}/messages"] = Foreign(w => Business(Theirs(w) + "/messages"));
+        cases[$"POST {request}/replies"] = Foreign(w => Business(Theirs(w) + "/replies", new { text = "Respuesta de prueba" }));
+        cases[$"POST {request}/confirmation"] = Foreign(w => Business(Theirs(w) + "/confirmation",
+            new { @fixed = true, resolution = w.B("helpdesk-resolution") }));
+        cases[$"POST {request}/refresh"] = Foreign(w => Business(Theirs(w) + "/refresh"));
+        cases[$"DELETE {request}"] = Foreign(w => Business($"{Theirs(w)}?version={w.ForeignText["helpdesk-version"]}"));
+        cases[$"PUT {request}/seen"] = Foreign(w => Business(Theirs(w) + "/seen", new
+        {
+            seenRevision = long.Parse(w.ForeignText["helpdesk-revision"], CultureInfo.InvariantCulture),
+            receipt = w.ForeignText["helpdesk-receipt"],
+        }));
 
         void AddRequests(string access, Caller caller)
         {
@@ -64,12 +103,69 @@ public sealed partial class RouteIsolationMatrixTests
         var temporary = new Dictionary<string, RouteCase>();
         AddHelpdeskCases(temporary);
         var routes = Endpoints().Where(route => temporary.ContainsKey(route.Key)).ToArray();
-        Assert.Equal(4, routes.Length);
+        Assert.Equal(10, routes.Length);
         Assert.All(routes, route =>
         {
             Assert.NotEmpty(temporary[route.Key].Probes);
             Assert.DoesNotContain(route.Endpoint.Metadata.GetOrderedMetadata<ProducesProblemAttribute>(),
                 problem => problem.StatusCode == 501);
         });
+    }
+
+    // La matriz general también corre cuando el módulo no está instalado. Acá el 404 debe ser del pedido.
+    [Fact]
+    public async Task Installed_helpdesk_rejects_foreign_requests_and_conversations_without_effects()
+    {
+        using var host = HelpdeskTestHost.Installed(factory);
+        var a = await PersonAsync(host);
+        var b = await PersonAsync(host);
+        using var actor = a.Client;
+        using var author = b.Client;
+        var world = new World(factory)
+        {
+            OrganizationA = await HelpdeskRequestPersistenceTests.EnableAsync(host, actor, a.Account, "Soporte A"),
+            OrganizationB = await HelpdeskRequestPersistenceTests.EnableAsync(host, author, b.Account, "Soporte B"),
+            OwnerB = b.Account,
+            PersonalB = b.Personal,
+            OperatorB = await OperatorAccountAsync(),
+        };
+        await SeedHelpdeskAsync(world, host.Services);
+        using var own = await HelpdeskRequestPersistenceTests.SubmitAsync(actor, Guid.NewGuid().ToString("N"), "Falla propia");
+        Assert.Equal(HttpStatusCode.Accepted, own.StatusCode);
+        var ownId = (await own.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(actor, "GET", $"{HelpdeskRequests}/{ownId}/messages", null)).Status);
+        var path = $"{HelpdeskRequests}/{world.B("helpdesk-request")}";
+        var detail = await author.GetFromJsonAsync<JsonElement>(path, Ct);
+        Assert.Equal(world.B("helpdesk-resolution"), detail.GetProperty("resolution").GetGuid());
+        Assert.Equal(world.ForeignText["helpdesk-version"], detail.GetProperty("version").GetRawText());
+        var page = await author.GetFromJsonAsync<JsonElement>(path + "/messages", Ct);
+        Assert.Equal(world.OrganizationMark, Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("text").GetString());
+        Assert.Equal(world.ForeignText["helpdesk-revision"], page.GetProperty("seenRevision").GetRawText());
+        world.ForeignText["helpdesk-receipt"] = page.GetProperty("receipt").GetString()!;
+        Assert.False(string.IsNullOrWhiteSpace(world.ForeignText["helpdesk-receipt"]));
+
+        var before = await ForeignRowsAsync(world);
+        var control = world.Control();
+        var cases = new Dictionary<string, RouteCase>();
+        AddHelpdeskCases(cases);
+        foreach (var (route, item) in cases)
+        {
+            var method = route[..route.IndexOf(' ', StringComparison.Ordinal)];
+            foreach (var build in item.Probes)
+            {
+                var probe = build(world);
+                if (probe.Caller != Caller.Business) continue;
+                var (status, body) = await SendAsync(actor, method, probe.Path, probe.Body);
+                Assert.True(status == HttpStatusCode.NotFound && Code(body) == HelpdeskRequestErrors.NotFoundCode,
+                    $"{route}: {(int)status} {Code(body)}");
+                Assert.Null(world.Leaks(body, probe.Caller));
+                var missing = build(control);
+                var absent = await SendAsync(actor, method, missing.Path, missing.Body);
+                Assert.Equal(status, absent.Status);
+                Assert.Equal(Code(body), Code(absent.Body));
+            }
+        }
+        var after = await ForeignRowsAsync(world);
+        Assert.All(before, row => Assert.Equal(row.Value, after[row.Key]));
     }
 }
