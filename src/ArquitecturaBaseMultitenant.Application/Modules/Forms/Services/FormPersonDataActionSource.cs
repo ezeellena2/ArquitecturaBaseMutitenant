@@ -57,7 +57,7 @@ internal sealed class FormPersonDataActionSource(
     private const string TargetPath = "target";
     private const string CreateId = "formpersondata.create";
     private const string EditId = "formpersondata.edit";
-    private const string ValuesId = "formpersondata.values.edit";
+    internal const string ValuesId = "formpersondata.values.edit";
     private const string Route = "api/organization/forms/person-data";
 
     private static readonly FormPersonDataType[] Types = [FormPersonDataType.Text, FormPersonDataType.Catalog];
@@ -235,18 +235,34 @@ internal sealed class FormPersonDataActionSource(
         }
 
         if (errors.Count > 0) return new ValidationError(errors);
-        return new AssistantActionResolution(action, target?.Id, target?.Version, values);
+        var resolution = new AssistantActionResolution(action, target?.Id, target?.Version, values);
+        var references = await DefinitionReferencesAsync(resolution, cancellationToken);
+        return resolution with { NeedsScreen = references is null || ChangesData(target, resolution), References = references ?? [] };
+    }
+
+    private static bool ChangesData(FormPersonDataRow? target, AssistantActionResolution resolution) =>
+        target is not null && (target.IsActive && AssistantActionInputs.ResolvedOf(resolution, ActiveField) is { ValueKind: JsonValueKind.False }
+            || TypeOf(AssistantActionInputs.ResolvedOf(resolution, TypeField)) is { } type && type != target.Type
+            || AssistantActionInputs.IdOf(AssistantActionInputs.ResolvedOf(resolution, CatalogField)) is { } id && id != target.CatalogId);
+
+    private Task<IReadOnlyList<AssistantActionReference>?> DefinitionReferencesAsync(AssistantActionResolution resolution, CancellationToken ct) =>
+        CatalogReferencesAsync(AssistantActionInputs.IdOf(AssistantActionInputs.ResolvedOf(resolution, CatalogField)) is { } id ? [id] : [], ct);
+
+    private async Task<IReadOnlyList<AssistantActionReference>?> CatalogReferencesAsync(Guid[] ids, CancellationToken ct)
+    {
+        if (ids.Length == 0) return [];
+        var rows = await catalogs.ListEntryCatalogsAsync(ids, ct);
+        if (rows.Count != ids.Length || rows.Any(row => row.Catalog is not { Source: FormCatalogSource.Manual, IsActive: true }))
+            return null;
+        return [.. rows.Select(row => new AssistantActionReference("catalog", row.Catalog.Id, row.Catalog.Version))];
     }
 
     private async Task<Result<AssistantActionReview>> ReviewDataAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
     {
         var action = resolution.Action;
-        AssistantActionTargetView? target = null;
-        if (action.Target is not null)
-        {
-            if (await FindTargetAsync(resolution.TargetId, cancellationToken) is not { } data) return FormPersonDataErrors.NotFound;
-            target = new(data.Id, data.Name, data.Version);
-        }
+        var data = action.Target is null ? null : await FindTargetAsync(resolution.TargetId, cancellationToken);
+        if (action.Target is not null && data is null) return FormPersonDataErrors.NotFound;
+        AssistantActionTargetView? target = data is null ? null : new(data.Id, data.Name, data.Version);
 
         var views = new List<AssistantActionValueView>();
         foreach (var value in resolution.Values)
@@ -267,8 +283,19 @@ internal sealed class FormPersonDataActionSource(
                     break;
             }
         }
-        return new AssistantActionReview(target, views);
+        var references = await DefinitionReferencesAsync(resolution, cancellationToken);
+        return new AssistantActionReview(target, [.. views.Select(view => view with { Before = Before(action, data, view.Field) })])
+        { NeedsScreen = references is null || ChangesData(data, resolution), References = references ?? [] };
     }
+
+    private static string? Before(AssistantActionDefinition action, FormPersonDataRow? data, string field) => data is null ? null : field switch
+    {
+        NameField => data.Name,
+        TypeField => TypeLabel(action, data.Type),
+        CatalogField => data.CatalogName,
+        ActiveField => FormsTexts.Get(data.IsActive ? "Report.form_catalogs@1.Value.status.Active" : "Report.form_catalogs@1.Value.status.Inactive"),
+        _ => null,
+    };
 
     private async Task<Result> ValidateDataAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
     {
@@ -349,8 +376,19 @@ internal sealed class FormPersonDataActionSource(
         // La versión de la fila de la persona; sin fila todavía, null, como la manda la pestaña.
         var current = await personData.FindMemberAsync(member.Value.MemberId, active, cancellationToken);
         if (current is null) return Invalid(TargetPath, FormPersonDataErrors.MemberNotFoundCode);
-        return MemberActionResolver.WithSubject(
-            new AssistantActionResolution(draft.Action, member.Value.MemberId, current.Version, values), member.Value);
+        var resolution = new AssistantActionResolution(draft.Action, member.Value.MemberId, current.Version, values);
+        var check = await CheckValuesAsync(ProposedValues(resolution, active).Values, current, cancellationToken);
+        return MemberActionResolver.WithSubject(resolution with { NeedsScreen = check.NeedsScreen, References = check.References }, member.Value);
+    }
+
+    private async Task<(bool NeedsScreen, IReadOnlyList<AssistantActionReference> References)> CheckValuesAsync(
+        IReadOnlyList<ProposedValue> values, FormMemberPersonDataResponse current, CancellationToken ct)
+    {
+        var clears = values.Any(value => value.Value is null && current.Values.ContainsKey(value.Data.Id));
+        var references = await CatalogReferencesAsync([.. values.Where(value => value.Value is not null && value.Data.CatalogId.HasValue)
+            .Select(value => value.Data.CatalogId!.Value).Distinct()], ct);
+        var definitions = values.Select(value => new AssistantActionReference("personData", value.Data.Id, value.Data.Version)).Distinct();
+        return (clears || values.Count > AssistantActionLimits.MaxChatFields || references is null, [.. definitions, .. (references ?? [])]);
     }
 
     // La persona como está ahora (con la versión de su fila, 0 si todavía no tiene) y cada valor como lo muestra la pestaña: el
@@ -373,8 +411,15 @@ internal sealed class FormPersonDataActionSource(
             else if (Offered(item, options, current) is { } option)
                 views.Add(new(field, JsonSerializer.SerializeToElement(item.Value), option.Text, item.Doubt));
             else return FormPersonDataErrors.NotFound;
+            views[^1] = views[^1] with
+            {
+                FieldName = item.Data.Name,
+                Before = current.Values.TryGetValue(item.Data.Id, out var existing) ? existing.Label : FormsTexts.Get("Proposal.Empty"),
+            };
         }
-        return new AssistantActionReview(MemberActionResolver.TargetOf(member, current.Version ?? 0), views);
+        var check = await CheckValuesAsync(proposed.Values, current, cancellationToken);
+        return new AssistantActionReview(MemberActionResolver.TargetOf(member, current.Version ?? 0), views)
+        { NeedsScreen = check.NeedsScreen, References = check.References, RequiresWriteGuard = true };
     }
 
     // Arma el pedido de la pestaña (el cambio por la identidad de cada dato y la versión que mostró la propuesta), corre su

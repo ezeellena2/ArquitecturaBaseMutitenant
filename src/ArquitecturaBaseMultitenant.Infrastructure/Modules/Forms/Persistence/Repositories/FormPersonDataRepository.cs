@@ -105,6 +105,19 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
         return values;
     }
 
+    // Un cambio de tipo o fuente de otro dato también puede modificar esta fila mediante ListValuesWithAsync.
+    public Task<FormPersonDataValues?> LockValuesAsync(Guid memberId, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        return context.Set<FormPersonDataValues>().FromSql($"""
+                SELECT *, xmin FROM tenant."FormPersonDataValues"
+                WHERE "TenantId" = {tenantId} AND "MemberId" = {memberId}
+                ORDER BY "Id"
+                FOR UPDATE
+                """)
+            .AsNoTracking().SingleOrDefaultAsync(ct);
+    }
+
     public void AddValues(FormPersonDataValues values)
     {
         ArgumentNullException.ThrowIfNull(values);

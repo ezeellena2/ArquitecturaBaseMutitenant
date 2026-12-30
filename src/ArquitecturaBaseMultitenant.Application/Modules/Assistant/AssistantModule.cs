@@ -53,7 +53,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantProposalService, AssistantProposalService>();
         services.AddScoped<IAssistantReportService, AssistantReportService>();
         services.AddScoped<AssistantProposalBuilder>();
-        services.AddScoped<AssistantProposalWriter>();
+        AddProposalWriters(services);
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IAssistantProposalLookup, AssistantProposalLookup>();
         services.AddScoped<AssistantReportBuilder>();
         services.AddScoped<AssistantReportAvailabilityPolicy>();
@@ -211,6 +211,12 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnAdmissionGuard>();
         services.AddScoped<AssistantTurnSignalIssuer>();
         services.AddScoped<AssistantTurnQueueGuard>();
+    }
+
+    private static void AddProposalWriters(IServiceCollection services)
+    {
+        services.AddScoped<AssistantProposalWriter>();
+        services.AddScoped<AssistantProposalConfirmationWriter>();
     }
 
     private static void AddCapabilityCatalog(IServiceCollection services)

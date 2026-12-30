@@ -87,6 +87,15 @@ public sealed partial class AssistantActionContractTests(ApiFactory factory)
         foreach (var (name, @case) in scenario.Cases)
         {
             var proposed = await ProposeAsync(owner, Arguments(action, @case));
+            if (@case.Doubtful.Count > 0)
+            {
+                Assert.Equal(AssistantActionToolData.Rejected, proposed.Outcome);
+                Assert.Null(proposed.ProposalId);
+                Assert.Equal(@case.Doubtful.Order(StringComparer.Ordinal),
+                    proposed.Errors!.Where(error => error.Code == AssistantActionDoubts.Similar)
+                        .Select(error => error.Path).Order(StringComparer.Ordinal));
+                continue;
+            }
             if (@case.RejectedPath is { } rejectedPath)
             {
                 Assert.True(proposed.Outcome == AssistantActionToolData.Rejected, name);
@@ -228,6 +237,14 @@ public sealed partial class AssistantActionContractTests(ApiFactory factory)
         Assert.Equal(AssistantActionToolData.Accepted, allowed.Outcome);
         var resolution = allowed.Resolution!;
         Assert.NotNull(resolution.TargetId);
+        if (action == FormDocumentActionSource.ReopenActionKey)
+        {
+            // El primero vuelve sin clasificar. El segundo ya tenía una propuesta antes del descarte.
+            Assert.Contains("36", (await ReviewAsync(owner, resolution)).Effect, StringComparison.Ordinal);
+            var proposed = await ProposeAsync(owner, Arguments(action, scenario.Hidden));
+            Assert.Equal(AssistantActionToolData.Accepted, proposed.Outcome);
+            Assert.Contains("17", (await ReviewAsync(owner, proposed.Resolution!)).Effect, StringComparison.Ordinal);
+        }
 
         using var limitedClient = await FormsTestData.MemberAsync(factory, scenario.TenantId, Permissions.Forms.RecordsRead,
             Permissions.Assistant.Use, Permissions.WhatsApp.Customers);

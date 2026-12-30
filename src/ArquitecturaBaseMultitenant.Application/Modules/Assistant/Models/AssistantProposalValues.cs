@@ -10,9 +10,17 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 /// </summary>
 public sealed record AssistantProposalValues(string? Target, IReadOnlyList<AssistantActionResolvedValue> Values);
 
+/// <summary>Identidad y versiones resueltas por el servidor. No incluye etiquetas ni instrucciones del modelo.</summary>
+internal sealed record AssistantProposalSeal(Guid TurnId, string Action, Guid? TargetId, uint? BaseVersion,
+    bool NeedsScreen, IReadOnlyList<AssistantActionReference> References)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, int>? PreviousNumbers { get; init; }
+}
+
 /// <summary>
 /// Lo que la historia del turno siguiente lleva de una propuesta (0068 §7; 0064 §9 y §10): la acción y lo que escribió el
-/// modelo, nunca lo resuelto ni los nombres.
+/// modelo, con el estado actual y el antes de campos escalares autorizados, nunca ids ni nombres resueltos.
 /// </summary>
 public sealed record AssistantProposalHistory(
     [property: JsonPropertyName("action")] string Action,
@@ -20,8 +28,12 @@ public sealed record AssistantProposalHistory(
     [property: JsonPropertyName("values")] IReadOnlyList<AssistantProposalHistoryValue> Values)
 {
     /// <summary>Como entra en la historia: la llamada que el modelo hizo, aceptada.</summary>
-    public string Render() =>
-        AssistantProviderJson.Serialize(new Dictionary<string, object> { ["propose_action"] = this, ["outcome"] = "accepted" });
+    public string Render(AssistantProposalState state) =>
+        AssistantProviderJson.Serialize(new { propose_action = this, outcome = "accepted", state });
 }
 
-public sealed record AssistantProposalHistoryValue([property: JsonPropertyName("field")] string Field, [property: JsonPropertyName("value")] JsonElement Value);
+public sealed record AssistantProposalHistoryValue([property: JsonPropertyName("field")] string Field, [property: JsonPropertyName("value")] JsonElement Value)
+{
+    [JsonPropertyName("before"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Before { get; init; }
+}

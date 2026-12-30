@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
@@ -94,7 +96,12 @@ internal sealed class FormDocumentActionSource(IFormDocumentActionReader documen
     public async Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken ct) =>
         resolution.TargetId is { } id
         && await documents.FindAsync(id, resolution.Action.Key == RecordActionKey, ct, resolution.Action.Key == ReopenActionKey) is { } current
-            ? new AssistantActionReview(new(current.Id, current.Label, current.Version, null), []) : FormDocumentErrors.NotFound;
+            ? new AssistantActionReview(new(current.Id, current.Label, current.Version, null), [])
+            {
+                Effect = current.ReopenDays is { } days ? DisplayFormatter.FormatResource(
+                    FormsTexts.Get(days == 1 ? "Proposal.ReopenDay" : "Proposal.ReopenDays"), CultureInfo.CurrentCulture, days) : null,
+                NeedsScreen = resolution.Action.Key == ReopenActionKey && current.ReopenDays is null,
+            } : FormDocumentErrors.NotFound;
 
     async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,
         uint? expectedVersion, bool writing, CancellationToken ct)

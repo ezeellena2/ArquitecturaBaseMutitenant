@@ -1,8 +1,16 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBrowser;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Time;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using static ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant.AssistantConversationAgentTests;
 using static ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBrowser.AssistantRealProviderFixture;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant.Evaluation;
@@ -121,6 +129,72 @@ public sealed partial class WhatsAppChannelEvaluationTests
             return Task.FromResult<Result<ConversationProposal>>(Answer(item.Evidence ?? "otra pregunta"));
         }, new CancellationToken(canceled: true)));
         Assert.Equal(0, calls);
+    }
+
+    public enum ProviderCase { Mixed, WrongThird, Outage, MissingDue, WrongMessage }
+
+    [Theory]
+    [InlineData(ProviderCase.Mixed, ConversationAgentErrors.NoActionCode, "SecondInconclusive", 3)]
+    [InlineData(ProviderCase.WrongThird, ConversationAgentErrors.NoActionCode, "ThirdEvidence", 3)]
+    [InlineData(ProviderCase.Outage, ConversationAgentErrors.ProviderFailedCode, "SecondProposal", 2)]
+    [InlineData(ProviderCase.MissingDue, ConversationAgentErrors.ProviderFailedCode, "SecondProposal", 2)]
+    [InlineData(ProviderCase.WrongMessage, ConversationAgentErrors.ProviderFailedCode, "SecondProposal", 2)]
+    public async Task Adapter_classifies_the_providers_second_response(ProviderCase scenario, string expectedError,
+        string expectedFailure, int expectedCalls)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var probe = new ProviderProbe();
+        probe.Release.TrySetResult();
+        await using var session = await ChannelSessionAsync(probe);
+        var root = session.Host.Services;
+        var tenantId = session.TenantId!.Value;
+        root.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = await ScheduledModelAsync(root);
+        await ConfigureAgentAsync(root, tenantId);
+        var channel = Guid.CreateVersion7();
+        var (time, _) = WhatsAppEvaluationTime(root);
+        var cases = new EvaluationCase[]
+        {
+            new("First", "Saludame", ConversationActionKind.AnswerFromKnowledge, "Hola"),
+            new("Second", "Quiero cargar gastos y consultar el horario", ConversationActionKind.AnswerFromKnowledge),
+            new("Third", "Despedite", ConversationActionKind.AnswerFromKnowledge, "Chau"),
+        };
+        string? secondError = null;
+        var failure = await Assert.ThrowsAsync<ProbeFailure>(() => EvaluateWhatsAppCasesAsync(cases, async (item, token) =>
+        {
+            var turn = CreateWhatsAppTurn(channel, time, item.Input);
+            if (item.Name == "Second")
+            {
+                if (scenario == ProviderCase.MissingDue) turn = turn with { BurstDueAtUtc = null };
+                if (scenario == ProviderCase.WrongMessage) turn = turn with { TurnId = Guid.CreateVersion7() };
+                if (scenario == ProviderCase.Outage) probe.FailureCode = AssistantErrors.ProviderUnavailableCode;
+                probe.Response = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Hola"},{"kind":"OfferForm"}]}""";
+            }
+            else
+            {
+                probe.Response = item.Name == "First" || scenario == ProviderCase.WrongThird
+                    ? """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Hola"}]}"""
+                    : """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Chau"}]}""";
+            }
+            var proposal = await ProposeWhatsAppAsync(root, tenantId, turn, token);
+            if (item.Name == "Second") secondError = proposal.Error.Code;
+            return proposal;
+        }, ct));
+
+        Assert.Equal(expectedError, secondError);
+        Assert.Equal(expectedFailure, failure.Code);
+        Assert.Equal(cases.Take(expectedCalls).Select(item => item.Input), probe.Contexts.Select(context => Assert.Single(context.Messages)));
+    }
+
+    [Fact]
+    public void Adapter_uses_a_current_message_and_the_staged_organizations_local_time()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2027, 1, 2, 1, 35, 0, TimeSpan.Zero));
+        using var services = new ServiceCollection().AddSingleton<TimeProvider>(clock)
+            .AddSingleton<ITimeZoneService, TimeZoneService>().BuildServiceProvider();
+        var (time, localTime) = WhatsAppEvaluationTime(services);
+        Assert.Equal(clock.GetUtcNow().UtcDateTime, time);
+        Assert.Equal(DateTimeKind.Utc, time.Kind);
+        Assert.Equal("22:35", localTime);
     }
 
     private static ConversationProposal Answer(string text) =>

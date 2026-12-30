@@ -28,7 +28,7 @@ El [contrato](../../../../contracts/assistant-actions.json) del 28/12 incluye 34
 | `forms.remove@1` · Borrar un formulario | pantalla | borra (1) |
 | `formrecords.void@1` · Anular una respuesta | pantalla | anula (1) |
 | `formdocuments.record@1` · Pasar un documento al formulario | pantalla | hay que revisar el documento leído (5) |
-| `formdocuments.reopen@1` · Volver a abrir un documento | **botón** | la tarjeta dice que se conserva 90 días más |
+| `formdocuments.reopen@1` · Volver a abrir un documento | **botón** | mostrar el plazo vigente para revisar una propuesta o un documento sin clasificar según el estado al reabrirlo (90 días por defecto). Si falta el dato, ir a la pantalla |
 | `formdocuments.discard@1` · Descartar un documento | pantalla | descarta (1) |
 | `missingforms.dismiss@1` · Descartar un tema de formularios que faltan | pantalla | descarta (1) |
 | `assistants.create@1` · Crear un asistente de WhatsApp | pantalla | con dos asistentes, los clientes empiezan a recibir el menú de equipos (4) |

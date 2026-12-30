@@ -270,7 +270,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             writer.Remember(execution.Requirement);
             foreach (var requirement in execution.AdditionalRequirements) writer.Remember(requirement);
             var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(id, lease, execution.SubjectUserIds,
-                execution.SubjectLabels, results.SaveOf(execution), c,
+                execution.SubjectLabels, results.SaveOf(execution, writer.NeedsScreen), c,
                 execution.SubjectMemberIds, execution.ScreenSource, execution.QueryKey, execution.Choices, arguments), CommitPolicy.OnSuccess, ct);
             if (bound.IsFailure) return bound.Error;
             return execution;

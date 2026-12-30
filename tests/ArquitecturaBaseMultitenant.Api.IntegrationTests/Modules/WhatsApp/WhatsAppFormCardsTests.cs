@@ -1032,9 +1032,8 @@ public sealed class WhatsAppFormCardsTests
         using (var pubRes = await client.SendAsync(pubReq, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, pubRes.StatusCode);
+            await FormPublicationsTests.RunPublicationAsync(hostServices, pubRes);
         }
-
-        await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
 
         var detail = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}", Ct);
         var versionId = detail.GetProperty("activeVersion").GetProperty("id").GetGuid();

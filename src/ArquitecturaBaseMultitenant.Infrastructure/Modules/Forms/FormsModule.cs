@@ -52,8 +52,7 @@ public static class FormsModule
         services.AddScoped<IFormDefinitionRepository, FormDefinitionRepository>();
         services.AddScoped<IFormAuthoringOutcomeRepository, FormAuthoringOutcomeRepository>();
         services.AddScoped<IFormAuthoringReader, FormAuthoringReader>();
-        services.AddScoped<IFormSettingsReader, FormSettingsReader>();
-        services.AddScoped<IFormSettingsRepository, FormSettingsRepository>();
+        AddSettings(services);
         services.AddScoped<IFormDocumentRetentionRepository, FormDocumentRetentionRepository>();
         services.AddScheduledJob<Retention.FormDocumentRetentionJob>();
         services.AddScoped<IFormPublicationRepository, FormPublicationRepository>();
@@ -100,6 +99,13 @@ public static class FormsModule
             provider.GetRequiredService<ITenantContext>(), provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<FormsOptions>>(), provider.GetRequiredService<ILogger<FormWorkLeaseStore>>()));
         return services;
+    }
+
+    private static void AddSettings(IServiceCollection services)
+    {
+        services.AddScoped<IFormSettingsReader, FormSettingsReader>();
+        services.AddScoped<IFormSettingsActionReader, FormSettingsActionReader>();
+        services.AddScoped<IFormSettingsRepository, FormSettingsRepository>();
     }
 
     private static void AddRecordReaders(IServiceCollection services)

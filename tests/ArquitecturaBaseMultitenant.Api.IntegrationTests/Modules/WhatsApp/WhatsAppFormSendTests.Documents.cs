@@ -292,7 +292,7 @@ public sealed partial class WhatsAppFormSendTests
         using var publication = await PostIdempotentAsync(client, $"{FormsRoot}/{formId}/publications",
             new { contentHash = check.GetProperty("contentHash").GetString() });
         Assert.Equal(HttpStatusCode.Accepted, publication.StatusCode);
-        await RunWorkerIterationAsync(services);
+        await FormPublicationsTests.RunPublicationAsync(services, publication);
         var detail = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}", Ct);
         return (formId, detail.GetProperty("activeVersion").GetProperty("id").GetGuid(), fieldId, attachmentId);
     }
