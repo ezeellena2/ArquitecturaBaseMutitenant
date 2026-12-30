@@ -56,6 +56,12 @@ Entrá en **Plataforma → Configuración → Integraciones → Conexión con Ji
 
 Si aparece **Revisar acceso**, comprobá el sitio, la cuenta y sus permisos. Si la prueba venció o alguien cambió la configuración, tocá **Volver a leer** y hacé otra prueba antes de guardar.
 
+Si intentás salir y elegís **Seguir editando**, conservás el sitio, el correo y el motivo. Por seguridad, volvé a ingresar la clave y probá la conexión otra vez.
+
+<Frame caption="Desde el celular podés comprobar el acceso o renovar la clave de la cuenta técnica.">
+  <img src="/manual/plataforma/img/jira-estado.jpg" alt="Conexión de Jira activa con la última prueba correcta y el último cambio en Integraciones." />
+</Frame>
+
 ## Qué podés cambiar
 
 | Sección | Campo | Qué decide |
@@ -107,6 +113,10 @@ Si aparece **Revisar acceso**, comprobá el sitio, la cuenta y sus permisos. Si 
 | «Usá un tiempo de 1 segundo a 24 horas.» | Corregí el **Cada** de ese límite. |
 
 ## Para probar
+
+En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
+
+Completá el alta con un motivo y recargá la página. Buscá **Conectada**, la fecha de la prueba y el último cambio. Comprobá que la clave no aparezca. Hacé que el simulador rechace una renovación y verificá que puedas seguir usando la conexión anterior. Si falla la prueba de la clave vigente, entrá en **Revisar conexión** y cancelá. El estado debe seguir en **Revisar acceso** hasta que la prueba dé bien. Repetí el recorrido en el celular.
 
 En una instalación de prueba, entrá primero con **Ver la configuración**. Comprobá que podés recorrer las secciones sin editar ni guardar. Con permiso de gestión, cambiá **Organizaciones propias por persona** y un correo. Pasá por **Límites** y volvé. Al guardar, verificá que aparezcan el valor anterior, el nuevo, el nombre del campo de correo y el aviso **Estos cambios valen para todo el servicio.** Cancelá y tocá **Descartar cambios**. Comprobá que vuelvan los datos originales. Repetilo en el celular con las flechas.
 
