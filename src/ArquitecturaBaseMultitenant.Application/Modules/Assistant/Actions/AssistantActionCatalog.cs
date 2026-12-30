@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -5,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
@@ -14,7 +16,11 @@ internal sealed record AssistantActionEntry(AssistantActionDefinition Action, IA
 
 /// <summary>Una propuesta guardada vuelta a resolver: por qué ya no está disponible o lo que muestra la pantalla.</summary>
 internal sealed record AssistantActionReviewOutcome(AssistantProposalUnavailableReason? Reason, AssistantActionDefinition? Action,
-    AssistantActionReview? Review);
+    AssistantActionReview? Review)
+{
+    internal string? Title { get; init; }
+    internal string? Effect { get; init; }
+}
 
 /// <summary>
 /// El registro de las acciones (ADR 0068 §6). Junta las fuentes de las áreas por DI y comprueba que cada id con versión sea
@@ -123,9 +129,23 @@ internal sealed class AssistantActionCatalog
             : await HoldsAsync(userId, action.Requirement, granted, null, ct);
         if (!held) return new(AssistantProposalUnavailableReason.Permission, action, null);
         var review = await entry.Source.ReviewAsync(new AssistantActionResolution(action, targetId, baseVersion, values), ct);
-        if (review.IsSuccess) return new(null, action, review.Value);
+        if (review.IsSuccess) return Describe(entry.Source.Texts, action, review.Value);
         return new(review.Error.Type == Domain.Results.ErrorType.Forbidden ? AssistantProposalUnavailableReason.Permission
             : AssistantProposalUnavailableReason.Target, action, null);
+    }
+
+    private static AssistantActionReviewOutcome Describe(ResourceManager texts, AssistantActionDefinition action, AssistantActionReview review)
+    {
+        var culture = CultureInfo.CurrentUICulture;
+        var values = review.Values.Select(value => value with
+        {
+            FieldName = value.FieldName ?? texts.GetString(ActionTexts.FieldKey(action, value.Field), culture),
+        }).ToArray();
+        return new(null, action, review with { Values = values })
+        {
+            Title = texts.GetString(ActionTexts.NameKey(action), culture),
+            Effect = review.Effect ?? texts.GetString($"Action.{action.Key}.Effect", culture),
+        };
     }
 
     private static Guid? CompanyOf(IReadOnlyList<AssistantActionResolvedValue> values, string field) =>

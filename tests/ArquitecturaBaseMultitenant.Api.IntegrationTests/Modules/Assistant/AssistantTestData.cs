@@ -94,7 +94,7 @@ internal static class AssistantTestData
     /// </summary>
     internal static async Task<AssistantProposal> ProposalAsync(ApiFactory factory, Guid tenantId, Guid conversationId, Guid owner, string action,
         int version, AssistantProposalValues values, Guid? targetId = null, uint? baseVersion = null, IReadOnlyCollection<Guid>? subjects = null,
-        Action<AssistantProposal, DateTime>? shape = null)
+        Action<AssistantProposal, DateTime>? shape = null, AssistantProposalSeal? seal = null)
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -103,7 +103,7 @@ internal static class AssistantTestData
         var message = AssistantMessage.Create(conversationId, "Assistant", "Complete", "Te preparé la propuesta.", nowUtc);
         message.SetPrivacySubjects(subjects ?? []);
         var proposal = AssistantProposal.Create(Guid.CreateVersion7(), conversationId, message.Id, owner, action, version,
-            AssistantTurnJson.Serialize(values), targetId, baseVersion, nowUtc);
+            AssistantTurnJson.Serialize(values), targetId, baseVersion, nowUtc, seal is null ? null : AssistantTurnJson.Serialize(seal));
         shape?.Invoke(proposal, nowUtc);
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {

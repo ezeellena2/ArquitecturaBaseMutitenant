@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · la pidió Ezequiel el 28/12/2026, con un video de otro sistema, y la precisó ese día: tiene que servir para todo el sistema, lo de hoy y lo que se cree después. «Invitar a una persona» es solo el ejemplo. [Plan y premisas](plan.md). El dibujo y el ensayo técnico van antes del corte del 3/1, y el código, después. Se muestra en la presentación del 8/1 solo si pasa todo [Cómo se cierra](#cómo-se-cierra-).
+**Estado:** en curso · diseño aprobado el 29/12 para las tres acciones y los seis momentos. [Plan y premisas](plan.md). K1 deja el borrador para la vista compartida. K0b sigue parcial. La presentación del 8/1 requiere cumplir [el cierre](#cómo-se-cierra-).
 
 ## Qué leer ✓
 
@@ -31,7 +31,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 
 | Vista | Con qué se arma | Qué cubre hoy | Entrega |
 |---|---|---|---|
-| **Acción** | La definición de la acción y su revisión | Las 34 acciones del catálogo, una de ellas en dos versiones. 24 ya andan por MCP y se activan en tandas | V1 |
+| **Acción** | La definición de la acción y su revisión | Cada identificador y versión del [catálogo](../../../../contracts/assistant-actions.json). Las 24 definiciones de #284 se activan en tandas | V1 |
 | **Elegir** | La pregunta por la empresa y las opciones de un campo | Todo lo que puede ser más de una cosa | V2 |
 | **Lista** | Una lectura por páginas | Las consultas que devuelven varios | V2 |
 | **Ficha** | Una lectura de un registro | Las consultas de uno solo, con sus acciones | V2 |
@@ -41,7 +41,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 - **WhatsApp muestra lo mismo con sus piezas:** botones, lista y formulario, porque no puede mostrar una pantalla nuestra. Va en la entrega V3, con E2 y E3 de la [base común](../ia-base-comun/plan.md).
 - **Lo que se cree después la tiene desde el primer día.** Una acción o una consulta nueva se ve sin programar nada en pantalla, y una prueba falla si usa un tipo de campo que las vistas no saben mostrar.
 - **La IA nunca confirma,** y el servidor lo comprueba. Se guarda exactamente lo último que la persona vio, con un comprobante que solo recibe la vista.
-- **Se activan todas las que hoy ya andan por MCP, en tandas.** Primero, las cinco con clave: invitar, crear un rol, una carpeta o un asistente, y quitar a una persona. Después, las 13 que editan, y al final las seis restantes. Cada una se activa sola, cuando pasa sus pruebas. **La que no se activó sigue como hoy, sin vista:** nada de lo que anda se pierde.
+- **Alcance de V1.** Primero las cinco con clave, invitar, crear un rol, una carpeta o un asistente y quitar a una persona. Después las 13 ediciones, incluidas las dos versiones de `forms.settings.edit`. Al final las seis restantes. Cada una se activa cuando pasa sus pruebas. En `01e8cf931` hay 37 definiciones de 36 acciones y 26 coinciden con rutas de escritores MCP antes de filtrar permisos y módulos. Las dos adicionales, `brand.edit@1` y `helpdesk.create@1`, conservan su vía técnica fuera de estas tandas.
 - **Rige lo mismo que en la web:** opciones, permisos, errores, avisos y auditoría.
 - **Si falta un dato, la vista lo pide.** «Invitá a Martín», sin correo, abre con el correo vacío y el botón explica qué falta.
 - **Un área puede sumar un detalle propio,** optativo: al invitar, qué va a poder hacer esa persona según los permisos del rol. Al quitar algo, qué se va con eso.
@@ -100,7 +100,7 @@ La persona conecta su programa una vez y no instala nada.
 - **Permiso:** el de cada acción, al listar, revisar, pedir opciones, confirmar y entregar la respuesta. Los de leer roles y empresas se miran aparte. Si se pierde el acceso después de guardar, lo hecho queda y la respuesta no muestra datos.
 - **A la IA le llega** un texto corto, «Mostré cómo quedaría. Todavía no se guardó», y a la vista, los campos con su tipo, etiqueta, ayuda, límites, valor y duda, el detalle del área y el nombre de la conexión.
 - **La vista** es un recurso por vista genérica, no por acción: `ui://portal/accion`. Un HTML único con todo adentro. Solo usa las tres herramientas a través del programa, que aplica sus permisos. No abre conexiones propias.
-- **Errores:** los mismos códigos y textos de la web, con los de cada campo en su lugar. Una credencial vencida, un módulo apagado o un permiso retirado llevan a MV-Invitar-NoPuede. Un 429 dice cuánto esperar.
+- **Errores:** los mismos códigos y textos de la web, con los de cada campo en su lugar. Una credencial vencida, un módulo apagado o un permiso retirado llevan a MV-Accion-NoPuede. Un 429 dice cuánto esperar.
 - **Repetir y volver a abrir.** Las cinco con clave recuperan su recibo sin escribir. Las otras 19 mandan siempre la versión que la persona revisó, también las tres donde hoy es optativa. La versión sola no prueba quién guardó: **si se perdió la respuesta, dice «Sin confirmar», muestra cómo está ahora y no reenvía.** Un cambio nuevo es otra revisión.
 - **Dos versiones a la vez:** el nombre del recurso no cambia con cada despliegue y la vista tolera campos de más. Un cambio incompatible sube la versión de la acción.
 
@@ -113,8 +113,8 @@ La persona conecta su programa una vez y no instala nada.
 | # | Qué hace | Archivos | Copia de | Test |
 | --- | --- | --- | --- | --- |
 | K0 | Ensayo técnico descartable: una vista vacía de nuestro servidor dentro de Claude. Contesta [Qué verificar al arrancar](#qué-verificar-al-arrancar-) | Copia aparte, sin PR | — | Informe con una captura por punto |
-| K1 | El contrato de una acción para dibujar: tipos, estados y detalle. Antes del corte, solo el borrador escrito. El generador y sus pruebas, después | `docs/contracts/mcp-views.json`, `generate-contracts.mjs` del front | `assistant-screens.json` | `McpViewContractTests` |
-| B1 | Proyectar cualquier acción, por identificador y versión, con sus campos dinámicos y los de adentro de una fila | `AssistantActionViewBuilder.cs` | `AssistantActionReview` | Recorre las 35 definiciones. Un tipo sin dibujo, también dentro de una fila, frena la confirmación |
+| K1 | [Borrador de tipos, estados y detalle](plan.md#k1--datos-de-la-vista-compartida). El generador y su paridad quedan para el siguiente pase | `docs/contracts/mcp-views.json`, luego `generate-contracts.mjs` del front | `assistant-screens.json` | `McpViewContractTests` pendiente |
+| B1 | Proyectar cualquier acción, por identificador y versión, con sus campos dinámicos y los de adentro de una fila | `AssistantActionViewBuilder.cs` | `AssistantActionReview` | Recorre el catálogo completo. Un tipo sin dibujo, también dentro de una fila, frena la confirmación |
 | B2 | Revisar incluso un borrador incompleto sin guardar. Firmar solo para la vista tras el toque y con datos completos | `McpActionReviewInvoker.cs`, `McpReviewReceiptProtector.cs` | `McpActionInvoker.cs`, `InvitationFlowContext.cs` | Ninguna acción escribe al revisar. Un comprobante de otra credencial, vencido o con un valor cambiado se rechaza |
 | B3 | Opciones de un campo por identificador, sumando la empresa, que hoy la fuente no ofrece | `McpActionChoicesTool.cs`, `OrganizationUserActionSource.cs` | `ICompanyReader`, `CompanyActionResolver.cs` | Nunca ofrece algo que quien pide no puede elegir, y una página no llega vacía si hay más |
 | B4 | Confirmar, entregar la vista, separar lo de la IA y separar los catálogos por ruta | `McpActionConfirmTool.cs`, `McpViewCatalog.cs`, `McpResourceEndpoint.cs`, `McpCapabilityCatalog.cs`, `McpRegistration.cs` | `McpActionInvoker.cs`, `McpHelpTool.cs` | VM-06 en ambas rutas. El catálogo técnico se conserva byte a byte |
@@ -162,7 +162,7 @@ K0b contrasta 1, 2, 5b y 6 en el cliente real. Si no se muestra la vista o no se
 
 ## Decisiones tomadas
 
-1. **Vistas genéricas y no una por pantalla.** Así sirve para las 34 acciones de hoy y para las que vengan. Un área solo agrega un detalle propio si lo necesita.
+1. **Vistas genéricas y no una por pantalla.** Así sirve para el catálogo vigente y para las acciones que se agreguen. Un área solo agrega un detalle propio si lo necesita.
 2. **Hay una sola forma de guardar.** Confirmar usa el escritor y el recibo que ya existen. Lo nuevo es el comprobante.
 3. **La misma vista para nuestro Asistente y para afuera.** Se comparte el componente. Cada lugar conserva su identidad y sus reglas. Lo común con H1 y H2 lo extrae una sola vez el que entre primero.
 4. **La vista no recibe claves, cookies ni direcciones.** Todo pasa por el programa que la muestra.
@@ -174,7 +174,7 @@ K0b contrasta 1, 2, 5b y 6 en el cliente real. Si no se muestra la vista o no se
 - **Entrar con el usuario de cada persona.** Es de [P5](../ia-p5-mcp/spec.md) y hace falta antes de ofrecerlo a clientes. En la presentación se usa una credencial de una organización de ejemplo.
 - **V2, después del 8/1:** elegir, lista, ficha y reporte. Con eso, preguntar «¿qué falta aprobar?» muestra la lista y deja aprobar desde ahí.
 - **V3, con E2 y E3:** lo mismo por WhatsApp, con botones, lista y formulario.
-- **Que la IA pueda hacer más cosas.** De 289 rutas que cambian algo, 34 tienen acción. Es otra etapa: cada una que se declare después se ve sola acá.
+- **Que la IA pueda hacer más cosas.** Sumar una operación al catálogo corresponde a su área. Usar la vista no amplía el alcance de la operación.
 - **Las filas de una acción,** como las opciones de un catálogo: en V1 se ven y se confirman, y para corregirlas se abre la aplicación.
 
 ## Cómo se cierra ✓
@@ -186,6 +186,6 @@ K0b contrasta 1, 2, 5b y 6 en el cliente real. Si no se muestra la vista o no se
 
 ## Requisitos previos
 
-- El corte del 3/1 aprobado y los seis tableros aprobados.
+- Seis tableros aprobados para los tres ejemplos. Avanzar por dependencias dentro de lo empezado. El borrador K1 no requiere ejecutar el cliente real.
 - K0a con controles y separación de catálogos en ambas direcciones. K0b con 1 y 2 comprobados en el cliente objetivo. Sin 5b comprobado en ese cliente, Confirmar queda deshabilitado.
 - El lugar para las herramientas del Asistente resuelto: esta etapa no le suma ninguna al Asistente interno.

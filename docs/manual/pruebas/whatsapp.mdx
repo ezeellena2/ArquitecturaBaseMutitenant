@@ -213,6 +213,15 @@ Mandar plantillas y difusiones sale por Meta y puede tener costo. Usá contactos
 |---|---|---|
 | Pedile a un operador que apague WhatsApp en la organización A, con una difusión en curso. Después pedile que lo prenda. | Con el módulo apagado, la sección WhatsApp desaparece y la difusión queda en pausa. Al prenderlo, sigue sola. | No se borran chats, contactos ni difusiones. |
 
+## Cuenta vinculada en una tarea interna
+
+Esta comprobación se hace en el entorno de pruebas, sin mandar mensajes. Vincular el teléfono por sí solo no autoriza a hacer gestiones.
+
+| Prueba automatizada | Qué tiene que pasar |
+|---|---|
+| `LinkedAccountScopeTests` | En dos organizaciones con el mismo nombre, el cambio de prueba solo aparece en la elegida. Si se suspende la cuenta o la organización, o si la persona deja de ser miembro, el siguiente intento se frena antes de escribir. |
+| `IdempotentRequestScopeTests` | Al interrumpir y reintentar, se conserva la clave de la operación. El comprobante del intento anterior no queda en memoria en el siguiente ni se mezcla con el de otra persona. |
+
 ## Para probar
 
 Si tenés poco tiempo, corré **Bandejas según el permiso**, **Dos personas toman el mismo chat** y **Nota interna**. Prueban los permisos de cada bandeja, el responsable único y que lo interno no sale del equipo.

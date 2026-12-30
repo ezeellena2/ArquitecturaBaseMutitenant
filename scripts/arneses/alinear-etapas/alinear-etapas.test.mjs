@@ -14,7 +14,7 @@ import * as secciones from './detectores/secciones.mjs';
 import * as tableros from './detectores/tableros.mjs';
 import * as backlog from './detectores/backlog.mjs';
 import { esTablero, leerEtapas } from './etapas.mjs';
-import { contrastar } from './detectores/programa.mjs';
+import { contrastar, detectar as detectarPrograma } from './detectores/programa.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const HOJA = 'docs/plans/formularios/hoja-de-ruta.md';
@@ -54,6 +54,28 @@ function contexto({ archivos = {}, lienzo = [], sinFront = false, cerradas = [] 
 
 const spec = (numero, texto) => ({ [`docs/plans/formularios/${numero}-algo.md`]: texto });
 const tipos = (hallazgos) => hallazgos.map((h) => h.tipo);
+
+test('Pantallas MCP entra en leerEtapas con su spec y su anexo, sin incluir el plan ni las propuestas',async()=>{
+  const dir='docs/plans/inteligencia-artificial/etapas/';
+  const ruta=dir+'ia-pantallas-mcp/';
+  const archivos={
+    [ruta+'plan.md']:'**Spec:** [Principal](spec.md) · [Casos](spec-parte-casos.md)',
+    [ruta+'spec.md']:'Contrato',
+    [ruta+'spec-parte-casos.md']:'Casos',
+    [dir+'ia-p5-mcp/spec.md']:'Propuesta',
+  };
+  const etapas=await leerEtapas(contexto({archivos}));
+  assert.deepEqual(etapas.map(e=>[e.id,e.archivo]),[
+    ['IA-PANTALLAS-MCP',ruta+'spec.md'],['IA-PANTALLAS-MCP',ruta+'spec-parte-casos.md'],
+  ]);
+});
+
+test('Pantallas MCP queda registrada y la excepción de propuestas se limita a P0 a P7',async()=>{
+  const dir='docs/plans/inteligencia-artificial/etapas/';
+  const archivos=Object.fromEntries(['ia-pantallas-mcp','ia-p5-mcp','ia-nueva','ia-p8-otra'].map(c=>[dir+c+'/plan.md','Plan']));
+  const faltan=(await detectarPrograma(contexto({archivos,sinFront:true}))).filter(h=>h.tipo==='plan-sin-etapa');
+  assert.deepEqual(faltan.map(h=>h.archivo),[dir+'ia-nueva/plan.md',dir+'ia-p8-otra/plan.md']);
+});
 
 test('cada plan requiere su propia spec y la presencia de cada parte declarada',async()=>{
   const plan='docs/plans/2026-12-15-etapa-n1-bandeja.md';

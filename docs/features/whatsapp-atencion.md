@@ -34,6 +34,8 @@ flowchart TD
 
 ## Equipos y atención
 
+**Orden del hilo.** En Chats, Consultas y Mensajes, la API devuelve primero lo más reciente y desempata por identificador. La web acumula las páginas sin duplicar mensajes e invierte el conjunto para mostrar primero lo más antiguo. Conserva el orden del servidor aunque una hora llegue con segundos enteros y otra incluya fracciones. Lo comprueban `conversation.test.ts` y el recorrido simulado `fotos-whatsapp`, que compara cada intercambio con la posición de los mensajes en pantalla.
+
 **Qué pasa si dos personas toman el mismo chat a la vez:**
 
 ```mermaid

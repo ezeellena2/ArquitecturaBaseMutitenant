@@ -13,10 +13,21 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 /// </summary>
 public sealed record AssistantProposalResponse(Guid Id, Guid ConversationId, AssistantProposalKind Kind, string Action, int Version,
     AssistantProposalState State, AssistantProposalUnavailableReason? UnavailableReason, IReadOnlyList<AssistantProposalValueResponse> Values,
-    AssistantProposalTargetResponse? Target, uint? BaseVersion, string? AppliedLocation);
+    AssistantProposalTargetResponse? Target, uint? BaseVersion, string? AppliedLocation)
+{
+    public string? Title { get; init; }
+    public string? Button { get; init; }
+    public string? Effect { get; init; }
+    public string? ConfirmIn { get; init; }
+    public DateTime? ExpiresAtUtc { get; init; }
+}
 
 /// <summary>Un valor propuesto: el campo, el valor resuelto, su nombre leído del servidor y la clave de texto de la duda («Revisá»).</summary>
-public sealed record AssistantProposalValueResponse(string Field, JsonElement Value, string? Label, string? Doubt);
+public sealed record AssistantProposalValueResponse(string Field, JsonElement Value, string? Label, string? Doubt)
+{
+    public string? FieldName { get; init; }
+    public string? Before { get; init; }
+}
 
 /// <summary>El registro de una propuesta que edita o elimina, como está ahora, y el dato que lo distingue de otro del mismo nombre.</summary>
 public sealed record AssistantProposalTargetResponse(Guid Id, string Label, uint Version, string? Detail);

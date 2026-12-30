@@ -56,15 +56,15 @@ internal sealed class FormPersonDataActionScenarios : IAssistantActionScenarioSo
                 Data(null, ("Sucursal", "sucursal", FromCatalog, "Zonas del sur")) with { ShownLabel = "Zonas del sur" },
                 // «Zona» ya es el nombre de un dato.
                 Data(null, ("zona", "zona_2", "Texto", null)) with { RejectedPath = FormPersonDataActionSource.NameField },
-                // «zonas» es Zonas, y también se parece a Zonas del sur: queda con «Revisá».
-                Data(null, ("Barrio", "barrio", FromCatalog, "zonas")) with { Doubtful = [FormPersonDataActionSource.CatalogField], ShownLabel = "Zonas" },
+                // «zona» coincide con Zonas y Zonas del sur, sin nombrar uno en particular.
+                Data(null, ("Barrio", "barrio", FromCatalog, "zona")) with { Doubtful = [FormPersonDataActionSource.CatalogField], ShownLabel = "Zonas" },
                 Data(null, (HiddenData + " ya", "nota_2", "Texto", null)),
                 Data(null, ("Rubro", "rubro", FromCatalog, ForeignCatalog)) with { RejectedPath = FormPersonDataActionSource.CatalogField },
                 (sender, review, key, token) => CreateAsync(sender, review, key, token)),
             "formpersondata.edit@1" => new(action, owner, client, tenantId, otherTenantId,
                 RoleActionScenarios.Case("Legajo", (FormPersonDataActionSource.NameField, "Legajo interno")) with { ShownLabel = "Legajo" },
                 RoleActionScenarios.Case("Legajo", (FormPersonDataActionSource.NameField, "zona")) with { RejectedPath = FormPersonDataActionSource.NameField },
-                RoleActionScenarios.Case("Zona", (FormPersonDataActionSource.CatalogField, "zonas"))
+                RoleActionScenarios.Case("Zona", (FormPersonDataActionSource.CatalogField, "zona"))
                     with
                 { Doubtful = [FormPersonDataActionSource.CatalogField], ShownLabel = "Zonas" },
                 RoleActionScenarios.Case(HiddenData, (FormPersonDataActionSource.NameField, "Nota")) with { ShownLabel = HiddenData },
@@ -74,8 +74,8 @@ internal sealed class FormPersonDataActionScenarios : IAssistantActionScenarioSo
                 RoleActionScenarios.Case("Ana Pérez", ("zona", "Sur"), ("legajo", "A-12")) with { ShownLabel = "Ana Pérez" },
                 // Oeste no es una opción de Zonas.
                 RoleActionScenarios.Case("Ana Pérez", ("zona", "Oeste")) with { RejectedPath = "zona" },
-                // «norte» es Norte, y también se parece a Norte grande: queda con «Revisá».
-                RoleActionScenarios.Case("Ana Pérez", ("zona", "norte")) with { Doubtful = ["zona"], ShownLabel = "Norte" },
+                // «nort» coincide con Norte y Norte grande, sin nombrar uno en particular.
+                RoleActionScenarios.Case("Ana Pérez", ("zona", "nort")) with { Doubtful = ["zona"], ShownLabel = "Norte" },
                 RoleActionScenarios.Case(HiddenPerson, ("legajo", "B-7")) with { ShownLabel = HiddenPerson },
                 RoleActionScenarios.Case(ForeignPerson, ("legajo", "C-1")) with { RejectedPath = "target" },
                 (sender, review, _, token) => ValuesAsync(sender, review, token)),

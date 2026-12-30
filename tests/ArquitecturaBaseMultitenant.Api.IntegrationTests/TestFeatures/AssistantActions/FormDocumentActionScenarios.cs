@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -81,9 +82,19 @@ internal sealed class FormDocumentActionScenarios : IAssistantActionScenarioSour
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         var saved = await transactions.ExecuteInTransactionAsync(_ =>
         {
-            var form = records ? SeedPublishedForm(db, owner, nowUtc) : null;
+            var form = records || reopen ? SeedPublishedForm(db, owner, nowUtc) : null;
+            if (reopen)
+            {
+                var settings = FormOrganizationSettings.Create();
+                Assert.True(settings.UpdateDocumentLimits(FormDocumentLimits.Defaults with
+                {
+                    ProposedExpiryDays = 17,
+                    DiscardedRetentionDays = 36,
+                }, FormDocumentLimits.Maximums).IsSuccess);
+                services.GetRequiredService<IFormSettingsRepository>().Add(settings);
+            }
             foreach (var name in names)
-                SeedDocument(db, form, owner, name, nowUtc, reopen);
+                SeedDocument(db, reopen && name != Hidden ? null : form, owner, name, nowUtc, reopen);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, ct);
         Assert.True(saved.IsSuccess);

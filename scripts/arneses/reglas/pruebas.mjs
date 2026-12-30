@@ -12,6 +12,9 @@ export function revisarPruebas(archivo,codigo,buscar,marcar) {
   buscar(/\[\s*(?:Xunit\.)?(?:Fact|Theory)(?:Attribute)?\b[^\]]*\]\s*(?:\[[^\]]*\]\s*)*public\s+(?:static\s+)?async\s+void\b/g,
     'tests','Devolvé Task o ValueTask para que xUnit espere la prueba y registre sus fallos.');
   if (!/Tests(?:\.\w+)*\.cs$/.test(archivo)) return;
+  // Un sufijo de prueba puede coincidir con un correo o un identificador del mismo JSON.
+  buscar(/\bAssert\s*\.\s*DoesNotContain\s*\(\s*\w*(?:phone|taxDigits|taxId|cuit|telefono)\s*\[\s*\^\s*\d+\s*\.\.\s*\]\s*,\s*(?:(?:\w+\.)*(?:raw|body|json)\b|JsonSerializer\.Serialize\s*\()/gi,
+    'tests','Revisá el sufijo por campo. Probá la coincidencia en un dato permitido y la fuga en otro campo del mismo JSON.',true);
   buscar(/\bThread\s*\.\s*Sleep\s*\(/g,'tests',
     'Esperá una señal del escenario con cancelación. Un tiempo fijo puede fallar con otra carga.',true);
   buscar(/\bDateTime(?:Offset)?\s*\.\s*(?:UtcNow|Now|Today)\b/g,'tests',

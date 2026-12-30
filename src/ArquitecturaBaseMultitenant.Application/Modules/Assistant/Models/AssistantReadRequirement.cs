@@ -16,21 +16,23 @@ public sealed record AssistantReadRequirement(IReadOnlyList<string> Permissions,
     IReadOnlySet<Guid>? CompanyIds)
 {
     internal CapabilityReadCheck? Recheck { get; init; }
+    internal bool ExternalText { get; init; }
     internal IReadOnlyList<PendingItem> PendingItems { get; init; } = [];
     internal IReadOnlyList<string> AlsoRequires { get; init; } = [];
     internal IReadOnlyList<string> Modules => Module is null ? AlsoRequires : [Module, .. AlsoRequires];
 
-    /// <summary>El de una lectura o un reporte del catálogo; <c>null</c> si no pide nada que se le pueda quitar a quien pregunta.</summary>
+    /// <summary>Requisitos de una lectura o un reporte. También se conserva el origen externo aunque no exija permisos adicionales.</summary>
     internal static AssistantReadRequirement? Of(ReadCapability capability, IReadOnlySet<Guid>? companyIds,
         CapabilityAssistantProjection? projection = null)
     {
         var anyOf = capability.AnyOfPermissions ?? [];
         var pending = projection?.PendingItems ?? [];
         return capability.Permissions.Count == 0 && anyOf.Count == 0 && capability.Modules.Count == 0 && pending.Count == 0
-            && projection?.Recheck is null
+            && projection?.Recheck is null && capability.ExternalText.Count == 0
             ? null : new(capability.Permissions, anyOf, capability.Module, companyIds)
             {
                 Recheck = projection?.Recheck,
+                ExternalText = capability.ExternalText.Count > 0,
                 PendingItems = pending,
                 AlsoRequires = capability.AlsoRequires,
             };

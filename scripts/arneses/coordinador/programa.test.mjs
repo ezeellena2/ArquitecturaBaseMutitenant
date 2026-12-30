@@ -7,6 +7,22 @@ import { preparar, ordenar } from './cola.mjs';
 import { evaluar, programa, porPlan, porSpec, comprobarPlan, declaraciones, pausa } from './programa.mjs';
 import { flujo } from './ticket.mjs';
 
+test('Pantallas MCP tiene una sola clave para el plan, el contrato y los casos, sin acreditar la etapa',()=>{
+  const ruta = 'docs/plans/inteligencia-artificial/etapas/ia-pantallas-mcp/';
+  const fase = porPlan(ruta+'plan.md');
+  assert.equal(fase?.id,'IA-PANTALLAS-MCP');
+  assert.equal(fase.plan,'ia-pantallas-mcp');
+  assert.equal(fase.estado,'en curso');
+  for (const archivo of ['spec.md','spec-parte-casos.md']) {
+    assert.ok(existsSync(new URL('../../../'+ruta+archivo,import.meta.url)));
+    assert.equal(porSpec(ruta+archivo),fase);
+  }
+  assert.equal(porPlan(ruta.replace('inteligencia-artificial','otra')+'plan.md'),undefined);
+  assert.equal(porSpec(ruta.replace('inteligencia-artificial','otra')+'spec.md'),undefined);
+  assert.equal(porPlan(ruta.replace('ia-pantallas-mcp','ia-p5-mcp')+'plan.md'),undefined);
+  assert.equal(porSpec(ruta.replace('ia-pantallas-mcp','ia-base-comun')+'spec.md')?.id,'IA-BASE');
+});
+
 test('rechaza un plan desconocido o bloqueado y conserva las trece claves exactas',()=>{
   assert.throws(()=>comprobarPlan('inexistente.md'),/sin registrar/);
   assert.equal(comprobarPlan('2026-12-16-etapa-soporte.md'),'S1');

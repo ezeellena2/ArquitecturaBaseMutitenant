@@ -61,6 +61,24 @@ Con `MT_E2E_ISOLATED=1`, el AppHost corre `RealE2ESetup --recorrido-host` como e
 - **Escenarios y cuotas.** `begin`, `code`, `inbound`, `bot`, `events` y `recoveryNotice` aceptan escenarios `walkthrough-*` con el mismo formato. El correo de respaldo usa los `.eml` y no necesita `methodEmailCode`. El perfil conserva los topes de códigos de WhatsApp de la fixture, una ventana de 100 pedidos y todas las cuotas de `RateLimitProfile` con el tope máximo (`TestRateLimits`), solo en Testing. La espera entre reenvíos es la real, **60 segundos**: el recorrido pide el código por correo de Empresa, prueba un intento erróneo (400 `Auth.LoginCode.Invalid`, `attemptsLeft: 4`) y vuelve a pedirlo enseguida, que da 429 `Auth.LoginCode.ResendTooSoon` con `retryAfter` y `Retry-After`. Los reenvíos de WhatsApp de este host esperan ese plazo; la fixture independiente sigue con 0.
 - **Quitar un módulo en una copia.** `E7Preparation` y `TestFeatures/Recorrido` tienen el núcleo de la preparación, el correo y la configuración. `RecorridoWhatsAppModule`, `WhatsAppFileBridge` y su llamada en `RecorridoHost` son lo de WhatsApp que se retira. La referencia de la herramienta a la integración no se quita a ciegas: también sostiene el host del núcleo.
 
+## Probar un rechazo aislado del asistente
+
+Ejecutá estas pruebas desde el back con la base de pruebas aislada. Usan datos ficticios, sin abrir WhatsApp, enviar mensajes ni consumir crédito.
+
+```sh
+dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj -- --filter-method "*.WhatsAppChannelEvaluationTests.Batch_*" --filter-method "*.WhatsAppChannelEvaluationTests.Adapter_*"
+```
+
+Las pruebas `Batch_*` simulan al agente. Las `Adapter_*` usan el agente real y simulan la respuesta del proveedor. Cada turno de texto toma la identidad del mensaje que lo inició y el vencimiento de la ráfaga en UTC. La hora local corresponde al mismo instante en la zona de la organización.
+
+| Qué sucede en el segundo caso | Resultado esperado |
+|---|---|
+| El proveedor mezcla una oferta de formulario con una respuesta | El agente devuelve `NoAction`. El evaluador registra `SecondInconclusive` sin puntaje y califica el tercer caso. Hay tres llamadas simuladas. |
+| El proveedor no está disponible | El agente devuelve `ProviderFailed`. La tanda se detiene en la segunda llamada. |
+| Falta el vencimiento o el identificador del turno difiere del mensaje | La oferta mixta no se puede atribuir a esa ráfaga. Se detiene la tanda. |
+
+El evaluador informa los casos inconclusos al final. Una respuesta incorrecta en el tercer caso debe fallar por su propia evidencia. Una cancelación o un presupuesto agotado detienen la tanda. La salida del rechazo incluye solo el nombre de prueba y el estado.
+
 ## Probar el menú de WhatsApp en la PC
 
 Usá copias hermanas del back y el front que incluyan el lector, el proveedor simulado del recorrido y el guion `menu-whatsapp`. Instalá las dependencias del front y comprobá que los puertos del recorrido estén libres. Si están ocupados, esperá el turno sin interrumpir la aplicación en uso.

@@ -74,9 +74,9 @@ _Fecha de origen · 2026-12-28_
 
 **Cambio.** Agregado
 
-**Prueba.** Pedir «creá la carpeta Viajes» y «sacá a Martín de la organización». Aparte, proyectar las 35 definiciones.
+**Prueba.** Pedir «creá la carpeta Viajes» y «sacá a Martín de la organización». Aparte, proyectar cada par de identificador y versión del [catálogo vigente](../../../../contracts/assistant-actions.json), incluidas las dos versiones de `forms.settings.edit`. Comprobar por separado qué acciones se ofrecen.
 
-**Resultado exigido.** Las dos se ven y se confirman igual que la invitación, sin código de pantalla para ellas. Las 11 excluidas no aparecen en Revisar, Opciones ni Confirmar.
+**Resultado exigido.** Las dos se ven y se confirman igual que la invitación, sin código de pantalla para ellas. Las 11 excluidas no aparecen en Revisar, Opciones ni Confirmar. Marca y Soporte mantienen su vía técnica, fuera de las tandas de V1. Una definición nueva no queda habilitada por el solo hecho de poder dibujarla.
 
 ### VM-10 · Un tipo de campo que las vistas no conocen
 

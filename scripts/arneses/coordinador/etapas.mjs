@@ -187,6 +187,8 @@ otros('MARCA','Marca por organización','INTEGRAL',pendiente,[806],'marca','marc
 // Los demás declaran con ella lo que se pregunta y se hace por chat. Sus pantallas no la esperan. Lo que necesitaba de K1 y de
 // Carpetas ya está en `main`: la verificación de Carpetas no la frena.
 otros('IA-BASE','Base común de IA','INTEGRAL',pendiente,[],'ia-base-comun','ia-base-comun');
+// K1 en curso. El registro no acredita el ensayo del cliente ni habilita Confirmar.
+otros('IA-PANTALLAS-MCP','Nuestras pantallas adentro de Claude','MCP ACCIONES',curso,[],'ia-pantallas-mcp','ia-pantallas-mcp');
 otros('CONSUMO','Consumo de WhatsApp','E10',pendiente,[807]);
 otros('PASE','Migración de clientes y módulos en uso','E10 MS MARCA',pendiente,[808]);
 otros('BOT','Bot de desarrollo','',curso,[809]);

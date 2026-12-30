@@ -96,8 +96,8 @@ public sealed partial class FormsContractExamplesTests
         AssertContractCode(unavailable, FormPublicationErrors.ChannelUnavailableCode);
         channel.ConnectedNumber = true;
         customerCheck = await PostEmptyAsync(null, EntryForm + "/publication-checks", $"{EntryForms}/{customer:D}/publication-checks");
-        await StartSilentPublicationAsync(customer, customerCheck.GetProperty("contentHash").GetString()!);
-        await FormPublicationsTests.RunWorkerIterationAsync(host.Services);
+        var customerPublication = await StartSilentPublicationAsync(customer, customerCheck.GetProperty("contentHash").GetString()!);
+        await FormPublicationsTests.RunPublicationAsync(host.Services, customerPublication);
 
         await RecordEntryDraftErrorsAsync(formId, catalogId, draft, ids[0], customers);
         await RecordEntryReadExamplesAsync(formId, ids[0], unpublished, customer);
