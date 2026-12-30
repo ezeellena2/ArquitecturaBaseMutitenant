@@ -2,9 +2,9 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** en curso · 29/12/2026 · `ia-base-comun`. E1a, E1b, selección, Resolver y Menú integrados. Siguen H1 y W1.
+**Estado:** en curso · 30/12/2026 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú y W1 integrados. Siguen H1 y W2.
 
-**Responsables:** IA lleva H1 y el catálogo de acciones. Traspaso lleva W1 y la entrada de WhatsApp. [Revisión independiente](../../../../guides/condicion-de-cierre.md).
+**Responsables:** IA lleva H1 y el catálogo de acciones. Traspaso lleva W2 y la entrada de WhatsApp. [Revisión independiente](../../../../guides/condicion-de-cierre.md).
 
 **Spec:** [principal](spec.md) · [tareas y pruebas](spec-parte-tareas.md) · [cómo declara un área lo suyo](spec-parte-declaracion.md) · [canales](spec-parte-canales.md) · [ícono](spec-parte-icono.md) · [catálogo y MCP](spec-parte-catalogo.md) · [WhatsApp](spec-parte-whatsapp.md) · [hacer con un botón](spec-parte-acciones.md) · [operadores](spec-parte-operadores.md) · [casos](spec-parte-casos.md) · [cómo se cierra](spec-parte-cierre.md).
 
@@ -17,7 +17,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
 | [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y selección integradas. Resolver y Menú integrados |
-| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877 integrados. Motor integrado. W1 habilitada |
+| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877, Motor y W1 integrados. W2 en curso |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección integradas. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | consultas de operador y cambios por P5 | Consultas por WhatsApp tras E2 |
@@ -64,7 +64,7 @@ Cada prueba enlaza el detalle técnico de su entrega, con los archivos y las dep
 
 **Decisión 340.** Ezequiel aprobó el 29/12/2026 los seis momentos de T23-Aclaracion, incluidos falla y tope. Arrancan [Resolver y Menú](spec-parte-casos.md#motor-de-respuestas). Contestar con fuentes permitidas, reconocer faltantes y ofrecer opciones. Pase a pedido o por regla explícita. Un saludo solo también ofrece menú. Falla y tope avisan sin exponer el presupuesto y ofrecen menú y atención humana sin otra inferencia. P3 conserva el circuito. Consultas privadas por WhatsApp esperan E2.
 
-**Terminar lo empezado.** H1 y W1 avanzan en paralelo desde el 29/12. Soporte conserva las lecturas de B8a y usa la propuesta de H1 para B8b. Antes de F7 hacen falta H1, H2 y la vista común F2. H5 espera la revisión de «Ahora». Ninguna de estas tareas habilita proveedores reales.
+**Terminar lo empezado.** H1 y W2 avanzan en paralelo. Las migraciones y OpenAPI se preparan en orden B8a, H1 y W2. Soporte conserva las lecturas de B8a y usa la propuesta de H1 para B8b. Antes de F7 hacen falta H1, H2 y la vista común F2. H5 espera la revisión de «Ahora». Ninguna de estas tareas habilita proveedores reales.
 
 Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento de intentos (`AssistantFailed`) en `WhatsAppAssistantTurnService`, además de `WhatsAppAssistantSettlementWriter` y `WhatsAppAssistantButtonWriter`. Verificar que ninguna de esas causas derive por sí sola. Distinguir el menú de equipos de las opciones autorizadas de la bandeja. Traspaso comprobó en su rama 21 ejemplos de `WhatsAppResponseMenuTests`, incluidos cambio de conocimiento, retiro de opción, toma, falla y tope. Completar con `WhatsAppAssistantTurnTests`, `ConversationActionCatalogTests` y `WhatsAppMixedOfferTests`. La emisión del menú nuevo requiere verificar antes los lectores compatibles.
 
@@ -80,8 +80,8 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 
 | Tarea | Estado | Prueba y detalle |
 |---|---|---|
-| W1 · Entrar como la persona (R) | En curso | [LinkedAccountScopeTests](spec-parte-tareas.md#e2) |
-| W2 · Permitir, prender y cortar (R) | Pendiente | [WhatsAppAssistantAccessTests](spec-parte-tareas.md#e2) |
+| W1 · Entrar como la persona (R) | Hecha | [LinkedAccountScopeTests](spec-parte-tareas.md#e2) |
+| W2 · Permitir, prender y cortar (R) | En curso | [WhatsAppAssistantAccessTests](spec-parte-tareas.md#e2) |
 | W3 · El puerto (R) | Pendiente | [LinkedPersonAssistantTests](spec-parte-tareas.md#e2) |
 | W4 · Clasificar | Pendiente | [Mensajes ambiguos](spec-parte-tareas.md#e2) |
 | W5 · Ida y vuelta (R) | Pendiente | [WhatsAppPersonQuestionTests](spec-parte-tareas.md#e2) |
