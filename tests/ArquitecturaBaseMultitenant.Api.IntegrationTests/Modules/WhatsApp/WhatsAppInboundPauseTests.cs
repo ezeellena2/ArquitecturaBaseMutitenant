@@ -204,7 +204,8 @@ public sealed class WhatsAppInboundPauseTests
     [Fact]
     public async Task A_long_queue_costs_a_couple_of_claims_and_one_signal_per_round_and_never_holds_up_another_organization()
     {
-        await using var world = await FlowRetirementWorld.StartAsync(transport: false, Simulate);
+        var clock = new RoundClock();
+        await using var world = await WithoutTransportAsync(clock);
         var paused = await world.OrganizationAsync();
         var neighbor = await world.OrganizationAsync("Vecina");
         _availability.Set(paused.Id, TenantAvailabilityState.Maintenance);
@@ -213,6 +214,7 @@ public sealed class WhatsAppInboundPauseTests
         await SeedAsync(world, neighbor, people: 1, textsEach: 1, statuses: 1);
         var drain = Assert.IsType<WhatsAppInboundDrain>(world.Host.Services.GetRequiredService<IWhatsAppInboundDrain>());
 
+        clock.StartRound(WaitOf(TenantAvailabilityState.Maintenance));
         var (claimed, _) = await drain.ProcessBatchAsync(Ct);
 
         Assert.Equal(2 + 2, claimed);
@@ -220,17 +222,26 @@ public sealed class WhatsAppInboundPauseTests
         var waiting = await QueuedAsync(world, paused);
         Assert.Equal(1_110, waiting.Length);
         Assert.All(waiting, entry => Assert.Equal((0, null, null), (entry.Attempts, entry.LeaseId, entry.ProcessedAtUtc)));
-        Assert.Single(waiting.Select(entry => entry.NextAttemptAtUtc).Distinct());
-        Assert.Single(await SignalsAsync(world, paused));
+        var dueUtc = Assert.NotNull(Assert.Single(waiting.Select(entry => entry.NextAttemptAtUtc).Distinct()));
+        var first = Assert.Single(await SignalTimesAsync(world, paused));
+        Assert.Equal(dueUtc, first.ResumeUntilUtc);
+        var deliveryUtc = Assert.NotNull(first.DeliveryAtUtc);
 
         // La vuelta siguiente cuesta lo mismo. Nadie consumió la señal anterior, así que ahora hay dos.
-        await world.AdvanceAsync(RoundOf(TenantAvailabilityState.Maintenance));
+        var round = RoundOf(TenantAvailabilityState.Maintenance);
+        await world.AdvanceAsync(round);
         (claimed, _) = await drain.ProcessBatchAsync(Ct);
         Assert.Equal(2, claimed);
-        Assert.Equal(2, (await SignalsAsync(world, paused)).Count);
+        var signals = await SignalTimesAsync(world, paused);
+        Assert.Equal(2, signals.Length);
+        Assert.Equal(dueUtc - round, signals[0].ResumeUntilUtc);
+        Assert.Equal(deliveryUtc - round, signals[0].DeliveryAtUtc);
+        Assert.Equal(dueUtc, signals[1].ResumeUntilUtc);
+        Assert.True(signals[1].DeliveryAtUtc > signals[0].DeliveryAtUtc);
 
         // Al volver, lo que escribieron entra primero y cada persona conserva su orden.
         _availability.Reopen(paused.Id);
+        clock.Resume();
         await world.AdvanceAsync(RoundOf(TenantAvailabilityState.Maintenance));
         await drain.ProcessBatchAsync(Ct);
         await drain.ProcessBatchAsync(Ct);
@@ -249,12 +260,7 @@ public sealed class WhatsAppInboundPauseTests
         var postponing = new CommitHold(context => context.ChangeTracker.Entries<WhatsAppMessage>()
             .Any(entry => entry.Entity is { Status: WhatsAppMessageStatus.Pending, LeaseId: null }));
         var clock = new RoundClock();
-        await using var world = await FlowRetirementWorld.StartAsync(transport: false, builder =>
-        {
-            Simulate(builder);
-            postponing.Install(builder);
-            clock.Install(builder);
-        });
+        await using var world = await WithoutTransportAsync(clock, postponing);
         var organization = await world.OrganizationAsync();
         await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
         await ReceiveAsync(world, organization, Text(NewPhone(), "Buenas", 9));
@@ -324,15 +330,10 @@ public sealed class WhatsAppInboundPauseTests
     public async Task A_copy_running_behind_puts_the_signal_back_for_its_hour_instead_of_losing_it(TenantAvailabilityState state)
     {
         // La copia que la hizo esperar adelanta dos minutos: a las demás, su señal les llega antes de la hora.
-        await using var world = await FlowRetirementWorld.StartAsync(transport: false, builder =>
-        {
-            Simulate(builder);
-            WhatsAppFlowRetirementClockTests.Shift(builder, TimeSpan.FromMinutes(2));
-        });
+        var clock = new RoundClock();
+        await using var world = await WithoutTransportAsync(clock);
         var organization = await world.OrganizationAsync();
-        _availability.Set(organization.Id, state);
-        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
-        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
+        await PreparePauseAsync(world, organization, state, clock, TimeSpan.FromMinutes(2));
 
         await using var next = world.NewHost(configure: Simulate);
         await FlowRetirementWorld.RunAsync(next);
@@ -395,12 +396,11 @@ public sealed class WhatsAppInboundPauseTests
     [InlineData(TenantAvailabilityState.DataUnavailable)]
     public async Task What_was_waiting_when_the_queues_were_lost_is_taken_up_when_a_copy_starts(TenantAvailabilityState state)
     {
-        await using var world = await FlowRetirementWorld.StartAsync(transport: false, Simulate);
+        var clock = new RoundClock();
+        await using var world = await WithoutTransportAsync(clock);
         var organization = await world.OrganizationAsync();
-        _availability.Set(organization.Id, state);
-        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
-        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
-        await AssertWaitsAsync(world, organization, entries: 1);
+        // La copia que arranca tiene al menos un minuto antes del vencimiento incluso al cambiar de hora.
+        await PreparePauseAsync(world, organization, state, clock, TimeSpan.FromMinutes(1));
         await world.LoseQueuesAsync();
 
         // Arranca antes de que se cumpla la hora: en ese momento no hay nada vencido.
@@ -425,12 +425,10 @@ public sealed class WhatsAppInboundPauseTests
     [InlineData(10)]
     public async Task Startup_after_queue_loss_around_the_pause_deadline_preserves_the_entry_until_reopening(int ticks)
     {
-        await using var world = await FlowRetirementWorld.StartAsync(transport: false, Simulate);
+        var clock = new RoundClock();
+        await using var world = await WithoutTransportAsync(clock);
         var organization = await world.OrganizationAsync();
-        _availability.Set(organization.Id, TenantAvailabilityState.DataUnavailable);
-        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
-        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
-        var (dueUtc, _) = await AssertWaitsAsync(world, organization, entries: 1);
+        var dueUtc = await PreparePauseAsync(world, organization, TenantAvailabilityState.DataUnavailable, clock);
         await world.LoseQueuesAsync();
 
         // Un microsegundo en PostgreSQL son diez ticks. Al séptimo, la entrada ya venció pero la base aún devuelve el minuto exacto.
@@ -464,6 +462,50 @@ public sealed class WhatsAppInboundPauseTests
         Assert.Empty(await world.PendingAsync<DrainWhatsAppInbound>(Contract));
     }
 
+    [Fact]
+    public async Task Preparing_a_pause_stays_in_one_round_when_the_minute_changes_during_the_first_commit()
+    {
+        var wall = new FakeTimeProvider(new DateTimeOffset(UtcNow));
+        var clock = new RoundClock(wall);
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<WhatsAppMessage>()
+            .Any(entry => entry.Entity is { Status: WhatsAppMessageStatus.Pending, LeaseId: null }
+                && entry.Entity.NextAttemptAtUtc > clock.GetUtcNow().UtcDateTime));
+        await using var world = await WithoutTransportAsync(clock, hold);
+        var organization = await world.OrganizationAsync();
+        var now = wall.GetUtcNow();
+        wall.SetUtcNow(now.AddMinutes(2).AddTicks(-(now.Ticks % TimeSpan.TicksPerMinute)).AddSeconds(-1));
+
+        // Entre aplazar la entrada y buscar la siguiente vence el minuto del reloj de pared.
+        var (due, boundary) = await hold.RaceAsync(world.Host.Services,
+            () => PreparePauseAsync(world, organization, TenantAvailabilityState.DataUnavailable, clock),
+            () =>
+            {
+                wall.Advance(TimeSpan.FromSeconds(1));
+                return Task.FromResult(wall.GetUtcNow().UtcDateTime);
+            }, Ct);
+        Assert.Equal(await boundary, await due);
+    }
+
+    private Task<FlowRetirementWorld> WithoutTransportAsync(RoundClock clock, CommitHold? hold = null) =>
+        FlowRetirementWorld.StartAsync(transport: false, builder =>
+        {
+            Simulate(builder);
+            hold?.Install(builder);
+            clock.Install(builder);
+        });
+
+    private async Task<DateTime> PreparePauseAsync(FlowRetirementWorld world, ConnectedOrganization organization,
+        TenantAvailabilityState state, RoundClock clock, TimeSpan ahead = default)
+    {
+        _availability.Set(organization.Id, state);
+        clock.Freeze(ahead);
+        await ReceiveAsync(world, organization, Text(NewPhone(), "Hola", 10));
+        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
+        var (dueUtc, signal) = await AssertWaitsAsync(world, organization, entries: 1);
+        Assert.Equal(dueUtc, signal.ResumeUntilUtc);
+        return dueUtc;
+    }
+
     private void Simulate(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
         services.Replace(ServiceDescriptor.Singleton<ITenantAvailability>(_availability)));
 
@@ -485,8 +527,10 @@ public sealed class WhatsAppInboundPauseTests
                 && waiting.All(entry => entry is { Attempts: 0, Status: WhatsAppMessageStatus.Pending, LeaseId: null, ProcessedAtUtc: null })
                 && waiting.Select(entry => entry.NextAttemptAtUtc).Distinct().Count() == 1;
         });
-        Assert.True(settled, $"{entries} entries should wait together with one signal. Signals: {signals.Count}. Entries: "
-            + string.Join("; ", waiting.Select(entry => $"{entry.Status}, attempts {entry.Attempts}, lease {entry.LeaseId}, next {entry.NextAttemptAtUtc:O}")));
+        Assert.True(settled, $"{entries} entries should wait together with one signal. Signals: {signals.Count}. "
+            + string.Join("; ", signals.Select(signal => $"resume {signal.Message.ResumeUntilUtc:O}, delivery {signal.DeliveryAtUtc:O}"))
+            + ". Entries: " + string.Join("; ", waiting.Select(entry =>
+                $"{entry.Status}, attempts {entry.Attempts}, leased {entry.LeaseId is not null}, next {entry.NextAttemptAtUtc:O}")));
         return (Assert.NotNull(waiting[0].NextAttemptAtUtc), signals[0].Message);
     }
 
@@ -507,6 +551,10 @@ public sealed class WhatsAppInboundPauseTests
     private static async Task<IReadOnlyList<(DrainWhatsAppInbound Message, DateTime? DeliveryAtUtc)>> SignalsAsync(
         FlowRetirementWorld world, ConnectedOrganization organization) =>
         [.. (await world.PendingAsync<DrainWhatsAppInbound>(Contract)).Where(signal => signal.Message.ReactivatedOrganizationId == organization.Id)];
+
+    private static async Task<(DateTime? ResumeUntilUtc, DateTime? DeliveryAtUtc)[]> SignalTimesAsync(
+        FlowRetirementWorld world, ConnectedOrganization organization) =>
+        [.. (await SignalsAsync(world, organization)).Select(signal => (signal.Message.ResumeUntilUtc, signal.DeliveryAtUtc))];
 
     /// <summary>Lo que escribió la otra parte, como lo ve la organización en sus chats.</summary>
     private static async Task<string?[]> TextsAsync(FlowRetirementWorld world, ConnectedOrganization organization)
@@ -663,19 +711,38 @@ public sealed class WhatsAppInboundPauseTests
     }
 
     /// <summary>
-    /// El reloj de una copia, que se puede llevar al comienzo de una vuelta. Solo sin transporte: PostgreSQL y RabbitMQ siguen con el suyo, y
-    /// una señal que llega antes de la hora se vuelve a mandar.
+    /// La copia sin transporte prepara una sola vuelta. Si cruza el vencimiento al drenar, vuelve a reclamar lo mismo y
+    /// quedan las señales de ambas vueltas sin consumir. PostgreSQL y RabbitMQ conservan sus propios relojes.
     /// </summary>
-    private sealed class RoundClock : TimeProvider
+    private sealed class RoundClock(TimeProvider? wall = null) : TimeProvider
     {
-        private TimeSpan _ahead;
+        private DateTimeOffset? _instant;
+        private TimeSpan _offset;
 
-        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + _ahead;
+        public override DateTimeOffset GetUtcNow() => _instant ?? (wall ?? System).GetUtcNow() + _offset;
 
         public void Install(IWebHostBuilder builder) =>
             builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(this)));
 
-        public void StartRound(TimeSpan wait) => _ahead += wait - TimeSpan.FromTicks(GetUtcNow().Ticks % wait.Ticks);
+        public void StartRound(TimeSpan wait)
+        {
+            var now = GetUtcNow();
+            _instant = now.AddTicks(wait.Ticks - now.Ticks % wait.Ticks);
+        }
+
+        public void Freeze(TimeSpan ahead)
+        {
+            var now = GetUtcNow() + ahead;
+            _instant = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond));
+        }
+
+        public void Resume()
+        {
+            if (_instant is not { } instant) return;
+            // Seguir desde la vuelta fijada, sin retroceder a la hora de pared.
+            _offset = instant - (wall ?? System).GetUtcNow();
+            _instant = null;
+        }
     }
 
     /// <summary>Corre después de lo que escribe la entrada en la organización, dentro de su misma transacción.</summary>
