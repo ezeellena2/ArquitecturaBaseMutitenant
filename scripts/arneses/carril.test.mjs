@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { actualizar, conCandado, entregar, ErrorDeCarril, ejecutar, limpiar, preparar } from './carril.mjs';
+import { actualizar, hayMargen, conCandado, entregar, ErrorDeCarril, ejecutar, limpiar, preparar } from './carril.mjs';
 import { conTurno, copiaDe } from './fila.mjs';
 
 // Repos de git temporales: nada toca el repo real.
@@ -239,4 +239,34 @@ test('carril: la fila no corre la suite entera del back, salvo que diga quién l
   } finally {
     r.borrar();
   }
+});
+
+test('carril: acota solo el proceso del control web reconocido, sin permitir elegir un perfil por consola', async t => {
+  const r = repoMain();
+  t.after(r.borrar);
+  const front = join(r.dir,'ArquitecturaBaseMutitenantFront');
+  mkdirSync(join(front,'scripts'),{recursive:true});
+  writeFileSync(join(front,'scripts','tocado.mjs'), `
+    import {writeFileSync} from 'node:fs';
+    writeFileSync('reparto.txt',[process.env.DOTNET_PROCESSOR_COUNT,process.env.VITEST_MAX_WORKERS,...process.argv.slice(2)].join(','));
+  `);
+  const cli = (...args) => ejecutar(['fila','--dir',front,...args],{cwd:r.main,escribir:()=>{}});
+  const control = 'node scripts/tocado.mjs --trabajadores 2';
+  assert.equal(await cli('--tipo','web',control),1);
+  assert.equal(await cli(control),0);
+  assert.equal(readFileSync(join(front,'reparto.txt'),'utf8'),'2,2,--trabajadores,2');
+});
+
+test('presión para la segunda pesada: CPU, memoria, disco y lectura con plazo', async () => {
+  const muestra = { hilos:20, memoria:18*1024**3, disco:20*1024**3, total:8000, libre:3200 };
+  const admite = cambio => hayMargen('.', (_,fin) => fin(null, JSON.stringify({...muestra,...cambio})));
+  assert.equal(await admite({}),true);
+  for (const cambio of [{libre:800},{libre:0},{libre:9000},{libre:-1},{total:0},{libre:null},
+      {hilos:8},{memoria:0},{disco:0}]) assert.equal(await admite(cambio),false);
+  assert.equal(await hayMargen('.',(_,fin)=>fin(Error('sin datos'))),false);
+  assert.equal(await hayMargen('.',(_,fin)=>fin(null,'{')),false);
+  assert.equal(await hayMargen('.',()=>{},10),false);
+  const avisos = [];
+  assert.equal(await hayMargen('.',(_,fin)=>fin(null,JSON.stringify({...muestra,libre:1000})),100,m=>avisos.push(m)),false);
+  assert.deepEqual(avisos,['CPU superior al 70 %']);
 });
