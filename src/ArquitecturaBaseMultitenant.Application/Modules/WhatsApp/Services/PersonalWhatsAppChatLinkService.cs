@@ -60,7 +60,8 @@ internal sealed class PersonalWhatsAppChatLinkService(PersonalWhatsAppChatLinkGu
             {
                 var link = await guard.LockOwnedAsync(linkId, token);
                 if (link is null) return Result.Failure(WhatsAppErrors.LinkNotFound);
-                if (link.State == WhatsAppConversationLinkState.Unlinked && link.PendingCodeId is null) return Result.Success();
+                if (link.State == WhatsAppConversationLinkState.Unlinked && link.PendingCodeId is null
+                    && link.AssistantAllowedAtUtc is null) return Result.Success();
                 await links.RemoveCopiesAsync(link.Id, token);
                 link.Unlink();
                 liveNotices.Personal(link.AccountId, link.Id);
