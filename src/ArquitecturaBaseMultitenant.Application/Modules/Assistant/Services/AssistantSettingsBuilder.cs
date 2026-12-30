@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Arma la configuración visible del Asistente con los modelos y precios disponibles para cada cuenta.</summary>
 internal sealed class AssistantSettingsBuilder(IAssistantSettingsReader settings, IAssistantModelReader models,
     ITenantAdminReader owners, ITenantContext tenant, AssistantConnectionPolicy connection, ModuleLimitResolver limits)
 {
@@ -39,7 +40,11 @@ internal sealed class AssistantSettingsBuilder(IAssistantSettingsReader settings
             // The platform key belongs to Platform: an organization only learns whether it is configured.
             mode == AssistantMode.PlatformKey ? null : organization!.MaskedKeySuffix,
             organization?.Version ?? 0, platformModels, ownModels)
-        { ProviderIssue = issue, UnsupportedProvider = unsupported };
+        {
+            ProviderIssue = issue,
+            UnsupportedProvider = unsupported,
+            EmployeeWhatsAppEnabled = organization?.EmployeeWhatsAppEnabled ?? false,
+        };
     }
 
     /// <summary>La de Plataforma: la falla de su clave, ilegible o la última que dijo el proveedor, y su proveedor.</summary>

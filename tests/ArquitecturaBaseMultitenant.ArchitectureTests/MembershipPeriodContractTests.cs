@@ -15,7 +15,13 @@ public sealed partial class MembershipPeriodContractTests
     // Tabla (esquema.nombre) → nombre completo del participante interno registrado. Members es el emisor.
     private static readonly Dictionary<string, string> Consumers = new(StringComparer.Ordinal);
 
-    static MembershipPeriodContractTests() => AddHelpdeskConsumers(Consumers);
+    static MembershipPeriodContractTests()
+    {
+        AddHelpdeskConsumers(Consumers);
+        AddWhatsAppConsumers(Consumers);
+    }
+
+    static partial void AddWhatsAppConsumers(Dictionary<string, string> consumers);
 
     static partial void AddHelpdeskConsumers(Dictionary<string, string> consumers);
 
