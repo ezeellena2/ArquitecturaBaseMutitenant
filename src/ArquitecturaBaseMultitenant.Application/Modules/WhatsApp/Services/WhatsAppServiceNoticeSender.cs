@@ -20,17 +20,20 @@ internal sealed class WhatsAppServiceNoticeSender(IWhatsAppServiceNoticeReader r
         if (route is null || string.IsNullOrWhiteSpace(route.PhoneNumberId) || transport.Key != "whatsapp")
             return Reject("ServiceNotice.Unavailable");
         if (route.UserId != target.UserId) return Reject("ServiceNotice.Revoked");
-        if (route.VerifiedPhone is not { } phone || PhoneNumber.Create(phone).IsFailure)
+        if (route.VerifiedPhoneMethodId is not { } methodId || methodId == Guid.Empty ||
+            route.VerifiedPhone is not { } phone || PhoneNumber.Create(phone).IsFailure)
             return Reject("ServiceNotice.Phone");
 
-        var approved = await preference.AuthorizeAsync(target, ct);
-        if (approved is null || approved.Target != target || approved.FactIds.Count == 0)
+        var recipient = new ServiceNoticeRecipient(target.UserId, methodId);
+        var approved = await preference.AuthorizeAsync(target, methodId, ct);
+        if (approved is null || approved.Target != target || approved.VerifiedRecipient != recipient || approved.FactIds.Count == 0)
             return Reject("ServiceNotice.Revoked");
         var current = await routes.ReadAsync(target.UserId, ct);
         if (current != route) return Reject("ServiceNotice.Changed");
 
-        var final = await preference.AuthorizeAsync(target, ct);
-        if (final is null || final.Target != target || !approved.FactIds.SequenceEqual(final.FactIds))
+        var final = await preference.AuthorizeAsync(target, methodId, ct);
+        if (final is null || final.Target != target || final.VerifiedRecipient != recipient ||
+            !approved.FactIds.SequenceEqual(final.FactIds))
             return Reject("ServiceNotice.Revoked");
         var message = Prepare(route, final, clock.GetUtcNow().UtcDateTime);
         if (message is null) return Reject("ServiceNotice.Template");

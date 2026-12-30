@@ -61,6 +61,33 @@ test('el formato recibe solo C# preparado y su configuración del índice', asyn
 
 const fuente = ruta => 'src/ArquitecturaBaseMultitenant.' + ruta + '.cs';
 
+test('los avisos verifican el teléfono y la autorización en ambos órdenes solo al tocar su entrega', () => {
+  const rutas = [
+    'Application/Modules/WhatsApp/Services/WhatsAppServiceNoticeSender',
+    'Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppServiceNoticeReader',
+    'Application/Modules/WhatsApp/Models/WhatsAppServiceNoticeRouteRow',
+    'Application/Interfaces/Integrations/Messaging/IServiceNoticeSender',
+    'Application/Models/Messaging/ServiceNotice',
+    'Application/Modules/Helpdesk/Services/HelpdeskNoticePolicy',
+    'Application/Modules/Helpdesk/Interfaces/Persistence/IHelpdeskNoticeAudienceReader',
+    'Application/Modules/Helpdesk/Models/HelpdeskNoticeAudienceRow',
+  ].map(fuente);
+  const esperado = [
+    'A_number_changed_during_final_authorization_never_receives_the_notice',
+    'Permission_revoked_while_the_number_is_being_checked_stops_the_delivery',
+    'Queue_delay_expires_the_text_window_and_only_sends_the_approved_template',
+  ].map(m => 'Modules.WhatsApp.WhatsAppServiceNoticeTests.' + m);
+  esperado.push('Modules.Helpdesk.HelpdeskNoticePreferenceTests.Authorization_requires_the_exact_verified_phone_method_and_owner',
+    'Modules.Helpdesk.HelpdeskNoticePreferenceTests.Only_enabled_facts_in_the_same_episode_are_grouped_once');
+  for (const ruta of rutas) {
+    const plan = seleccionar([ruta]);
+    assert.deepEqual(plan.map(p => p.metodo), esperado, ruta);
+    assert.ok(plan.every(p => p.proyecto === 'ArquitecturaBaseMultitenant.Application.UnitTests'));
+  }
+  assert.equal(seleccionar(rutas).length, esperado.length);
+  assert.deepEqual(seleccionar([fuente('Application/Modules/Helpdesk/Services/HelpdeskNoticeSettingsService')]), []);
+});
+
 test('cambios de réplicas, transporte y MCP solo convocan sus pruebas directas',()=>{
   const casos = (...rutas) => seleccionar(rutas.map(fuente)).map(p=>p.caso);
   assert.deepEqual(casos('Infrastructure/Caching/RedisRateLimitCounter'),[24,24]);

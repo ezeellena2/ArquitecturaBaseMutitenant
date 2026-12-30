@@ -10,16 +10,19 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Ni leer todos ni el aviso anterior permiten recibir novedades de otro participante.</summary>
 internal sealed class HelpdeskNoticePolicy(IHelpdeskNoticeAudienceReader reader, TimeProvider clock) : IServiceNoticePreference
 {
-    public async Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, CancellationToken ct)
+    public async Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, Guid phoneMethodId, CancellationToken ct)
     {
-        var row = await reader.ReadCurrentAsync(target, ct);
+        if (phoneMethodId == Guid.Empty) return null;
+        var row = await reader.ReadCurrentAsync(target, phoneMethodId, ct);
         if (row is null || row.Target != target || row.State != OutboxStatus.Pending ||
+            row.VerifiedRecipient != new ServiceNoticeRecipient(target.UserId, phoneMethodId) ||
             !CanRead(row) || row.MutedUntilUtc > clock.GetUtcNow().UtcDateTime) return null;
 
         var facts = row.Facts.Where(f => f.TenantId == target.TenantId && f.RequestId == target.RequestId &&
             f.Episode == target.Episode && f.Id != Guid.Empty && !f.Withdrawn && f.Revision > 0 &&
             f.Revision <= row.ThroughRevision && row.Choices.Allows(f.Kind)).Select(f => f.Id).Distinct().Order().ToArray();
-        return facts.Length == 0 ? null : new(target, row.Organization, ReturnUrls.Request(target.RequestId), facts);
+        return facts.Length == 0 ? null : new(target, row.Organization, ReturnUrls.Request(target.RequestId), facts,
+            row.VerifiedRecipient);
     }
 
     // El adaptador correlaciona el mensaje citado con el envío aceptado y verifica la cuenta de quien contesta.
@@ -27,7 +30,7 @@ internal sealed class HelpdeskNoticePolicy(IHelpdeskNoticeAudienceReader reader,
     internal async Task<string?> ReplyLinkAsync(ServiceNoticeTarget target, Guid verifiedUserId, CancellationToken ct)
     {
         if (verifiedUserId != target.UserId) return null;
-        var row = await reader.ReadCurrentAsync(target, ct);
+        var row = await reader.ReadCurrentAsync(target, null, ct);
         return row is { State: OutboxStatus.Sent } && row.Target == target && CanRead(row)
             ? ReturnUrls.Request(target.RequestId) : null;
     }

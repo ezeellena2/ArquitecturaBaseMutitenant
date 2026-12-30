@@ -9,8 +9,8 @@ internal interface IServiceNoticeSender
         IChannelReceiptSender transport, CancellationToken ct);
 }
 
-/// <summary>Vuelve a resolver permisos y preferencias para el grupo exacto antes de salir.</summary>
+/// <summary>Resuelve juntos el vínculo verificado actual del método pedido, los permisos y las preferencias del grupo.</summary>
 internal interface IServiceNoticePreference
 {
-    Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, CancellationToken ct);
+    Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, Guid phoneMethodId, CancellationToken ct);
 }

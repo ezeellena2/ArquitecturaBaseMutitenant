@@ -51,6 +51,8 @@ public sealed class WhatsAppServiceNoticeTests
 
     [Theory]
     [InlineData("phone", "ServiceNotice.Phone")]
+    [InlineData("missing-method", "ServiceNotice.Phone")]
+    [InlineData("empty-method", "ServiceNotice.Phone")]
     [InlineData("channel", "ServiceNotice.Unavailable")]
     [InlineData("template", "ServiceNotice.Template")]
     [InlineData("revoked", "ServiceNotice.Revoked")]
@@ -61,6 +63,8 @@ public sealed class WhatsAppServiceNoticeTests
         scene.Route = change switch
         {
             "phone" => scene.Route with { VerifiedPhone = null },
+            "missing-method" => scene.Route with { VerifiedPhoneMethodId = null },
+            "empty-method" => scene.Route with { VerifiedPhoneMethodId = Guid.Empty },
             "channel" => scene.Route with { PhoneNumberId = null },
             "template" => scene.Route with { LastInboundAtUtc = null, TemplateAvailable = false },
             "other" => scene.Route with { UserId = Guid.NewGuid() },
@@ -93,6 +97,25 @@ public sealed class WhatsAppServiceNoticeTests
         Assert.Empty(scene.Messages);
     }
 
+    [Theory]
+    [InlineData("withdraw", false)]
+    [InlineData("withdraw", true)]
+    [InlineData("reassign", false)]
+    [InlineData("reassign", true)]
+    [InlineData("replace", false)]
+    [InlineData("replace", true)]
+    public async Task A_number_changed_during_final_authorization_never_receives_the_notice(string change, bool expired)
+    {
+        var scene = new Scene { ChangeDuringAuthorization = change };
+        if (expired) scene.Wait = TimeSpan.FromHours(24);
+        var result = await scene.SendAsync();
+        Assert.True(scene.Changed);
+        Assert.Empty(scene.Messages);
+        Assert.Equal("ServiceNotice.Revoked", result.SafeCode);
+        Assert.False(result.IsAccepted);
+        Assert.False(result.IsRetryable);
+    }
+
     private sealed class Scene : IWhatsAppServiceNoticeReader, IServiceNoticePreference, IChannelReceiptSender
     {
         private readonly FakeTimeProvider clock = new();
@@ -100,6 +123,9 @@ public sealed class WhatsAppServiceNoticeTests
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         internal WhatsAppServiceNoticeRouteRow Route { get; set; }
         internal bool RevokeOnRefresh { get; init; }
+        internal string? ChangeDuringAuthorization { get; init; }
+        internal bool Changed { get; private set; }
+        private int authorizations;
         private int reads;
         private readonly Guid factId = Guid.NewGuid();
         internal bool Revoked { get; set; }
@@ -108,7 +134,7 @@ public sealed class WhatsAppServiceNoticeTests
         internal List<WhatsAppOutboundMessage> Messages { get; } = [];
         public string Key => "whatsapp";
 
-        internal Scene() => Route = new(Target.UserId, "platform", "+5493515550123", clock.GetUtcNow().UtcDateTime,
+        internal Scene() => Route = new(Target.UserId, "platform", "+5493515550123", Guid.NewGuid(), clock.GetUtcNow().UtcDateTime,
             true, "es", new Uri("https://example.org"));
 
         internal Task<OutboxDeliveryReceipt> SendAsync() =>
@@ -120,12 +146,25 @@ public sealed class WhatsAppServiceNoticeTests
             return Task.FromResult<WhatsAppServiceNoticeRouteRow?>(Route);
         }
 
-        public Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, CancellationToken ct)
+        public Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, Guid phoneMethodId, CancellationToken ct)
         {
+            Assert.Equal(Route.VerifiedPhoneMethodId, phoneMethodId);
             clock.Advance(Wait);
             Wait = TimeSpan.Zero;
+            if (++authorizations == 2 && ChangeDuringAuthorization is not null)
+            {
+                Route = ChangeDuringAuthorization switch
+                {
+                    "withdraw" => Route with { VerifiedPhone = null, VerifiedPhoneMethodId = null },
+                    "reassign" => Route with { UserId = Guid.NewGuid() },
+                    "replace" => Route with { VerifiedPhone = "+5493515550145", VerifiedPhoneMethodId = Guid.NewGuid() },
+                    _ => throw new InvalidOperationException()
+                };
+                Changed = true;
+            }
+            var recipient = Route.VerifiedPhoneMethodId is { } id ? new ServiceNoticeRecipient(Route.UserId, id) : null;
             return Task.FromResult<ServiceNotice?>(Revoked ? null :
-                new(Target, "Delta", "/org/soporte/" + Target.RequestId, [factId]));
+                new(Target, "Delta", "/org/soporte/" + Target.RequestId, [factId], recipient));
         }
 
         public Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, Guid messageId, CancellationToken ct)

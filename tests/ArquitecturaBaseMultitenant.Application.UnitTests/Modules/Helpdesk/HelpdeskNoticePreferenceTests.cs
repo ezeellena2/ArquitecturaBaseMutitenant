@@ -34,7 +34,7 @@ public sealed class HelpdeskNoticePreferenceTests
         var scene = new Scene();
         var row = scene.Row;
         var key = row.Target;
-        Assert.NotNull(await scene.Policy.AuthorizeAsync(key, Ct));
+        Assert.NotNull(await scene.AuthorizeAsync(key, Ct));
         var other = Guid.NewGuid();
         scene.Row = change switch
         {
@@ -55,7 +55,7 @@ public sealed class HelpdeskNoticePreferenceTests
             "deleted" => row with { Scope = row.Scope with { Status = HelpdeskRequestStatus.Deleted } },
             _ => throw new ArgumentOutOfRangeException(nameof(change))
         };
-        Assert.Null(await scene.Policy.AuthorizeAsync(key, Ct));
+        Assert.Null(await scene.AuthorizeAsync(key, Ct));
     }
 
     [Fact]
@@ -65,13 +65,13 @@ public sealed class HelpdeskNoticePreferenceTests
         var delta = scene.Row;
         var bosque = Scene.Create(delta.Target.UserId);
         scene.Row = delta with { Choices = new(false, true, true) };
-        Assert.Null(await scene.Policy.AuthorizeAsync(delta.Target, Ct));
+        Assert.Null(await scene.AuthorizeAsync(delta.Target, Ct));
         scene.Row = bosque;
-        Assert.NotNull(await scene.Policy.AuthorizeAsync(bosque.Target, Ct));
+        Assert.NotNull(await scene.AuthorizeAsync(bosque.Target, Ct));
         scene.Row = delta with { MutedUntilUtc = scene.Clock.GetUtcNow().UtcDateTime.AddMinutes(1) };
-        Assert.Null(await scene.Policy.AuthorizeAsync(delta.Target, Ct));
+        Assert.Null(await scene.AuthorizeAsync(delta.Target, Ct));
         scene.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.NotNull(await scene.Policy.AuthorizeAsync(delta.Target, Ct));
+        Assert.NotNull(await scene.AuthorizeAsync(delta.Target, Ct));
     }
 
     [Theory]
@@ -95,11 +95,12 @@ public sealed class HelpdeskNoticePreferenceTests
                 fact with { Id = Guid.NewGuid(), Revision = 3 },
                 fact with { Id = Guid.NewGuid(), Withdrawn = true }]
         };
-        var approved = await scene.Policy.AuthorizeAsync(row.Target, Ct);
+        var approved = await scene.AuthorizeAsync(row.Target, Ct);
         Assert.NotNull(approved);
+        Assert.Equal(row.VerifiedRecipient, approved.VerifiedRecipient);
         Assert.Equal(2, approved.FactIds.Count);
         scene.Row = scene.Row with { Choices = new(!choices.Reply, !choices.Resolution, !choices.Reopening) };
-        Assert.Null(await scene.Policy.AuthorizeAsync(row.Target, Ct));
+        Assert.Null(await scene.AuthorizeAsync(row.Target, Ct));
     }
 
     [Fact]
@@ -121,9 +122,9 @@ public sealed class HelpdeskNoticePreferenceTests
     {
         var scene = new Scene();
         var key = scene.Row.Target;
-        Assert.NotNull(await scene.Policy.AuthorizeAsync(key, Ct));
+        Assert.NotNull(await scene.AuthorizeAsync(key, Ct));
         scene.Row = scene.Row with { State = OutboxStatus.Sent };
-        Assert.Null(await scene.Policy.AuthorizeAsync(key, Ct));
+        Assert.Null(await scene.AuthorizeAsync(key, Ct));
         var next = key with { MessageId = Guid.NewGuid() };
         scene.Row = scene.Row with
         {
@@ -132,8 +133,31 @@ public sealed class HelpdeskNoticePreferenceTests
             ThroughRevision = 3,
             Facts = [scene.Row.Facts[0] with { Id = Guid.NewGuid(), Revision = 3 }]
         };
-        Assert.Null(await scene.Policy.AuthorizeAsync(key, Ct));
-        Assert.NotNull(await scene.Policy.AuthorizeAsync(next, Ct));
+        Assert.Null(await scene.AuthorizeAsync(key, Ct));
+        Assert.NotNull(await scene.AuthorizeAsync(next, Ct));
+    }
+
+    [Theory]
+    [InlineData("withdraw")]
+    [InlineData("reassign")]
+    [InlineData("replace")]
+    public async Task Authorization_requires_the_exact_verified_phone_method_and_owner(string change)
+    {
+        var scene = new Scene();
+        var row = scene.Row;
+        var recipient = row.VerifiedRecipient!;
+        scene.Row = row with
+        {
+            VerifiedRecipient = change switch
+            {
+                "withdraw" => null,
+                "reassign" => recipient with { UserId = Guid.NewGuid() },
+                "replace" => recipient with { MethodId = Guid.NewGuid() },
+                _ => throw new ArgumentOutOfRangeException(nameof(change))
+            }
+        };
+        Assert.Null(await scene.Policy.AuthorizeAsync(row.Target, recipient.MethodId, Ct));
+        Assert.Equal(recipient.MethodId, scene.RequestedMethodId);
     }
 
     private sealed class Scene : IHelpdeskNoticeAudienceReader
@@ -141,16 +165,25 @@ public sealed class HelpdeskNoticePreferenceTests
         internal FakeTimeProvider Clock { get; } = new();
         internal HelpdeskNoticePolicy Policy => new(this, Clock);
         internal HelpdeskNoticeAudienceRow Row { get; set; } = Create(Guid.NewGuid());
+        internal Guid? RequestedMethodId { get; private set; }
+
+        internal Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, CancellationToken ct) =>
+            Policy.AuthorizeAsync(target, Row.VerifiedRecipient!.MethodId, ct);
+
         internal static HelpdeskNoticeAudienceRow Create(Guid user)
         {
             var key = new ServiceNoticeTarget(Guid.NewGuid(), user, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
             return new(key, new(key.TenantId, user, key.PeriodId, true, false),
                 new(key.TenantId, user, key.PeriodId, HelpdeskVisibility.Private, HelpdeskRequestStatus.InProgress),
                 true, true, null, new(true, true, true), OutboxStatus.Pending, 2,
-                [new(Guid.NewGuid(), key.TenantId, key.RequestId, key.Episode, 1, HelpdeskFactKind.Reply, false)], "Delta");
+                [new(Guid.NewGuid(), key.TenantId, key.RequestId, key.Episode, 1, HelpdeskFactKind.Reply, false)], "Delta",
+                new(user, Guid.NewGuid()));
         }
 
-        public Task<HelpdeskNoticeAudienceRow?> ReadCurrentAsync(ServiceNoticeTarget target, CancellationToken ct)
-            => Task.FromResult<HelpdeskNoticeAudienceRow?>(Row);
+        public Task<HelpdeskNoticeAudienceRow?> ReadCurrentAsync(ServiceNoticeTarget target, Guid? phoneMethodId, CancellationToken ct)
+        {
+            RequestedMethodId = phoneMethodId;
+            return Task.FromResult<HelpdeskNoticeAudienceRow?>(Row);
+        }
     }
 }
