@@ -91,7 +91,7 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 
 | Tarea | Estado | Prueba y detalle |
 |---|---|---|
-| H1 · La propuesta (R) | En curso | [AssistantActionCatalogTests](spec-parte-tareas.md#e3) |
+| H1 · La propuesta (R) | Código listo, falta revisión | [AssistantActionCatalogTests](spec-parte-tareas.md#e3) |
 | H2 · Guardar del lado del servidor (R) | Pendiente | [ActionSaveInvokerTests](spec-parte-tareas.md#e3) |
 | H3 · Las que faltan | Pendiente | [Auditoría equivalente](spec-parte-tareas.md#e3) |
 | H4 · El botón en WhatsApp (R) | Pendiente | [WhatsAppActionButtonTests](spec-parte-tareas.md#e3) |
@@ -245,7 +245,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [De quién es cada dato](../../../../rules/multitenancy.md) | Sí | W1-ambito · Aislar cuenta, empresa, organización y Plataforma con RLS donde corresponde | `LinkedAccountScope.cs` | `LinkedAccountScopeTests` comprueba organización, cuenta y membresía vigentes sin transacción heredada. `IdempotentRequestScopeTests` comprueba el alcance de la clave y el vínculo del recibo |  |
+| ★ [De quién es cada dato](../../../../rules/multitenancy.md) | Sí | W1-ambito · Aislar cuenta, empresa, organización y Plataforma con RLS donde corresponde | `LinkedAccountScope.cs` | `LinkedAccountScopeTests` comprueba organización, cuenta y membresía vigentes sin transacción heredada. `IdempotentRequestScopeTests` comprueba el alcance de la clave y el vínculo del recibo | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Capabilities/LinkedAccountScope.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/LinkedAccountScopeTests.cs · El intento rechazó la cuenta de otra organización y revalidó la membresía antes de resolver el escritor |
 | ★ [Permisos](../../../../rules/permisos.md) | Sí | Resolver-07 · Revalidar al descubrir, leer, reabrir, ejecutar y entregar | `CapabilityInvoker.cs` | Revocar entre páginas o con respuesta pendiente bloquea el dato |  |
 | ★ [Base y migración, con dos versiones a la vez](../../../../rules/persistencia-ef.md) | Sí | W5-version · Agregar por entrega, lectores primero | `AssistantTurnWork.cs` | Volver atrás sin perder elecciones en curso |  |
 | ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../../rules/datos-personales.md) | Sí | A5-baja · Depurar proyecciones y vínculos al salir | `AssistantMembershipEndParticipant.cs`, `AssistantAccountDeletionParticipant.cs` | Exportación propia depurada, volver no restaura historial ni botones |  |
@@ -286,7 +286,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Preguntar](../../../../rules/capas-y-flujo.md) | Sí | Seleccion-01 · Mantener selección autorizada por consulta y contexto | `AssistantToolSelectionPolicy.cs`, `AssistantTurnToolBuilder.cs` | Empleado 3 y repregunta 4 en distintas pantallas, incluso tras revocar |  |
-| ★ [Pedir que lo haga](../../../../rules/capas-y-flujo.md) | Sí | H1-confirmar · Conservar calificación, versión y confirmación propias del área | `AssistantActionQualifications.cs`, `AssistantProposalBuilder.cs` | Empleado 15 sin acción sin calificar. Releer permisos y versiones, verificar condiciones por fuente y exigir pantalla tras texto externo o adjunto |  |
+| ★ [Pedir que lo haga](../../../../rules/capas-y-flujo.md) | Sí | H1-confirmar · Conservar calificación, versión y confirmación propias del área | `AssistantActionQualifications.cs`, `AssistantProposalBuilder.cs` | Empleado 15 sin acción sin calificar. Releer permisos y versiones, verificar condiciones por fuente y exigir pantalla tras texto externo o adjunto | Hecho · src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantProposalBuilder.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantActionTurnTests.cs · Solo el turno con adjunto o texto externo exigió pantalla. El siguiente conservó la condición de su acción |
 | ★ [Ícono en la pantalla](../../../../rules/capas-y-flujo.md) | Sí | A3-contexto · Ofrecer la pantalla como referencia | `AssistantScreenSource.cs` | Otra pregunta autorizada funciona fuera de pantalla |  |
 | ★ [Ayuda](../../../../rules/documentacion.md) | Sí | B1-ayuda · Buscar pasos según acceso e idioma | `HelpArticleReadSource.cs` | Ayuda de Atención solo para quien corresponda |  |
 | ★ [MCP](../../../../rules/api-http.md) | Sí | B4-catalogo · Separar relevancia del turno y exposición externa | `McpCapabilityCatalog.cs` | F4 y F5 conservan la oferta autorizada. Capacidad de prueba con otro esquema sin cambiar el motor |  |
