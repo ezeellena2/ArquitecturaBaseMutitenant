@@ -40,7 +40,8 @@ internal sealed class OrganizationOpenRouterConnectionFixture : IOrganizationOpe
     public Action? OnRead { get; set; }
     public Action? OnStore { get; set; }
     public Action? OnCommit { get; set; }
-    public TimeSpan Lifetime => TimeSpan.FromMinutes(3);
+    public TimeSpan Lifetime { get; set; } = TimeSpan.FromMinutes(3);
+    public DateTime? ProofReadAtUtc { get; private set; }
     public DateTime Now => fixture.TimeProvider.GetUtcNow().UtcDateTime;
     public void Advance(TimeSpan duration) => fixture.TimeProvider.Advance(duration);
     public OrganizationOpenRouterConnection Current
@@ -133,8 +134,11 @@ internal sealed class OrganizationOpenRouterConnectionFixture : IOrganizationOpe
     }
 
     // Devuelve incluso pruebas ajenas o vencidas para exigir el control independiente del servicio.
-    public Task<OrganizationOpenRouterConnectionProof?> ReadAsync(Guid id, OrganizationOpenRouterActor actor, CancellationToken ct) =>
-        Task.FromResult(Proof);
+    public Task<OrganizationOpenRouterConnectionProof?> ReadAsync(Guid id, OrganizationOpenRouterActor actor, CancellationToken ct)
+    {
+        ProofReadAtUtc = Now;
+        return Task.FromResult(Proof);
+    }
 
     public string Protect(string payload, Guid scopeId)
     {

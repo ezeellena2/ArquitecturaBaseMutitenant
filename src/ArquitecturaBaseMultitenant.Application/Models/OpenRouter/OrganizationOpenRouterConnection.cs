@@ -9,9 +9,9 @@ internal sealed record OrganizationOpenRouterConnection(Guid OrganizationId, uin
     public override string ToString() => nameof(OrganizationOpenRouterConnection);
 }
 
-/// <summary>Candidata temporal protegida. Solo la misma sesión y el mismo período pueden confirmarla.</summary>
+/// <summary>Candidata temporal protegida junto con el plazo de emisión, la sesión y el período.</summary>
 internal sealed record OrganizationOpenRouterConnectionProof(Guid Id, OrganizationOpenRouterActor Actor, uint Version,
-    string ProtectedKey, DateTime TestedAtUtc, OpenRouterKeyValidity Validity)
+    string ProtectedKey, DateTime TestedAtUtc, OpenRouterKeyValidity Validity, TimeSpan OriginalLifetime)
 {
     public override string ToString() => nameof(OrganizationOpenRouterConnectionProof);
 }

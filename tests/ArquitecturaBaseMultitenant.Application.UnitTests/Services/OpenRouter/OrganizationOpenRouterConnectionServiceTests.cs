@@ -22,6 +22,20 @@ public sealed class OrganizationOpenRouterConnectionServiceTests
     }
 
     [Fact]
+    public async Task Changing_the_issued_lifetime_invalidates_the_protected_candidate_even_before_expiry()
+    {
+        using var f = new Fixture { Lifetime = TimeSpan.FromMinutes(3) };
+        var original = f.Current;
+        var request = await TestKeyAsync(f);
+        f.Lifetime = TimeSpan.FromMinutes(5);
+        f.Proof = f.Proof! with { OriginalLifetime = f.Lifetime };
+
+        Assert.Equal(RequestErrors.ConcurrencyConflict, (await f.Service.SaveAsync(request, Ct)).Error);
+        Assert.Equal(original, f.Current);
+        Assert.Empty(f.Reasons);
+    }
+
+    [Fact]
     public async Task Rotation_affects_only_the_active_organization_and_replay_cannot_write_twice()
     {
         using var f = new Fixture();
@@ -86,6 +100,39 @@ public sealed class OrganizationOpenRouterConnectionServiceTests
         }
         Assert.Equal(RequestErrors.ConcurrencyConflict, (await f.Service.SaveAsync(save, Ct)).Error);
         Assert.Empty(f.Reasons);
+    }
+
+    [Theory]
+    [InlineData(3, 5, false, false)]
+    [InlineData(5, 3, false, false)]
+    [InlineData(3, 5, false, true)]
+    [InlineData(5, 4, true, false)]
+    public async Task Saving_checks_the_earliest_deadline_after_acquiring_the_lock(
+        int issuedMinutes, int readerMinutes, bool providerExpires, bool justBefore)
+    {
+        using var f = new Fixture { Lifetime = TimeSpan.FromMinutes(issuedMinutes) };
+        var original = f.Current;
+        var deadline = f.Now.AddMinutes(3);
+        if (providerExpires) f.Expiration = deadline;
+        var request = await TestKeyAsync(f);
+        f.Lifetime = TimeSpan.FromMinutes(readerMinutes);
+        f.Advance(TimeSpan.FromSeconds(179));
+        f.OnLock = () => f.Advance(TimeSpan.FromSeconds(1) - TimeSpan.FromTicks(justBefore ? 1 : 0));
+
+        var result = await f.Service.SaveAsync(request, Ct);
+        Assert.Equal(deadline.AddSeconds(-1), f.ProofReadAtUtc);
+        Assert.Equal(justBefore ? deadline.AddTicks(-1) : deadline, f.Now);
+        if (justBefore)
+        {
+            Assert.True(result.IsSuccess);
+            Assert.Equal(1u, f.Current.Version);
+            Assert.Equal(request.Reason, Assert.Single(f.Reasons));
+            return;
+        }
+
+        Assert.Equal(original, f.Current);
+        Assert.Empty(f.Reasons);
+        Assert.Equal(RequestErrors.ConcurrencyConflict, result.Error);
     }
 
     [Theory]

@@ -53,13 +53,14 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
                 var access = await guard.AuthorizeAsync(true, token, actor);
                 if (access.IsFailure) return access.Error;
                 if (current != row || current.LastTestedAtUtc > at) return RequestErrors.ConcurrencyConflict;
-                repository.Set(current with { LastTestedAtUtc = at, LastTestSucceeded = Valid(accepted, at) }, actor.UserId, null);
+                repository.Set(current with { LastTestedAtUtc = at, LastTestSucceeded = Valid(accepted, at, proofs.Lifetime) },
+                    actor.UserId, null);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
             if (recorded.IsFailure) return recorded.Error;
             var delivery = await guard.AuthorizeAsync(true, ct, actor);
             if (delivery.IsFailure) return delivery.Error;
-            return new OpenRouterConnectionTestResponse(Valid(accepted, at), at, null);
+            return new OpenRouterConnectionTestResponse(Valid(accepted, at, proofs.Lifetime), at, null);
         });
 
     public Task<Result<OpenRouterConnectionResponse>> SaveAsync(SaveOpenRouterConnectionRequest request, CancellationToken ct) =>
@@ -69,6 +70,7 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
             if (start.IsFailure) return start.Error;
             if (await validator.ValidateAsync(request, ct) is { } problem) return problem;
             var actor = start.Value;
+            var readerLifetime = proofs.Lifetime;
             var proof = await proofs.ReadAsync(request.TestId!.Value, actor, ct);
             if (proof is null || proof.Actor != actor || proof.Id != request.TestId || proof.Version != request.Version)
                 return RequestErrors.ConcurrencyConflict;
@@ -79,7 +81,8 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
                 var access = await guard.AuthorizeAsync(true, token, actor);
                 if (access.IsFailure) return access.Error;
                 if (!Matches(row, actor, proof.Version) || row.LastTestedAtUtc > proof.TestedAtUtc
-                    || !Valid(proof.Validity, proof.TestedAtUtc)) return RequestErrors.ConcurrencyConflict;
+                    || !Valid(proof.Validity, proof.TestedAtUtc, proofs.Lifetime, proof.OriginalLifetime, readerLifetime))
+                    return RequestErrors.ConcurrencyConflict;
                 return Replace(row, proof, request.Reason!);
             }, CommitPolicy.OnSuccess, ct);
             if (result.IsFailure) return result.Error;
@@ -89,27 +92,32 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
     private async Task<Result<OpenRouterConnectionTestResponse>> CandidateAsync(OrganizationOpenRouterActor actor,
         uint version, string key, OpenRouterKeyValidity? validity, DateTime at, CancellationToken ct)
     {
+        var testedLifetime = proofs.Lifetime;
         var row = await repository.ReadAsync(ct);
         var checkedActor = await guard.AuthorizeAsync(true, ct, actor);
         if (checkedActor.IsFailure) return checkedActor.Error;
         if (!Matches(row, actor, version)) return RequestErrors.ConcurrencyConflict;
-        if (validity is null || !Valid(validity, at)) return new OpenRouterConnectionTestResponse(false, at, null);
+        var issuingLifetime = proofs.Lifetime;
+        if (validity is null || !Valid(validity, at, issuingLifetime, testedLifetime))
+            return new OpenRouterConnectionTestResponse(false, at, null);
 
         var id = Guid.CreateVersion7();
-        var candidate = protector.Protect(ProofPrefix(actor, id, version, at, validity) + key, actor.OrganizationId);
-        var proof = new OrganizationOpenRouterConnectionProof(id, actor, version, candidate, at, validity);
+        var originalLifetime = testedLifetime < issuingLifetime ? testedLifetime : issuingLifetime;
+        var prefix = ProofPrefix(actor, id, version, at, validity, originalLifetime);
+        var candidate = protector.Protect(prefix + key, actor.OrganizationId);
+        var proof = new OrganizationOpenRouterConnectionProof(id, actor, version, candidate, at, validity, originalLifetime);
         if (!await proofs.StoreAsync(proof, ct)) return RequestErrors.ConcurrencyConflict;
 
         var latest = await repository.ReadAsync(ct);
         var delivery = await guard.AuthorizeAsync(true, ct, actor);
         if (delivery.IsFailure) return delivery.Error;
-        if (latest != row || !Valid(validity, at)) return RequestErrors.ConcurrencyConflict;
+        if (latest != row || !Valid(validity, at, proofs.Lifetime, originalLifetime)) return RequestErrors.ConcurrencyConflict;
         return new OpenRouterConnectionTestResponse(true, at, id);
     }
 
     private Result Replace(OrganizationOpenRouterConnection row, OrganizationOpenRouterConnectionProof proof, string reason)
     {
-        var prefix = ProofPrefix(proof.Actor, proof.Id, proof.Version, proof.TestedAtUtc, proof.Validity);
+        var prefix = ProofPrefix(proof.Actor, proof.Id, proof.Version, proof.TestedAtUtc, proof.Validity, proof.OriginalLifetime);
         var clear = protector.TryUnprotect(proof.ProtectedKey, row.OrganizationId);
         if (clear is null || !clear.StartsWith(prefix, StringComparison.Ordinal)) return RequestErrors.ConcurrencyConflict;
         var candidate = clear[prefix.Length..];
@@ -150,11 +158,18 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
     private static bool Matches(OrganizationOpenRouterConnection row, OrganizationOpenRouterActor actor, uint? version) =>
         row.OrganizationId == actor.OrganizationId && row.Version == version && (row.Version == 0) == (row.ProtectedKey is null);
 
-    private bool Valid(OpenRouterKeyValidity? validity, DateTime testedAtUtc)
+    private bool Valid(OpenRouterKeyValidity? validity, DateTime testedAtUtc, TimeSpan currentLifetime,
+        TimeSpan? originalLifetime = null, TimeSpan? readerLifetime = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        return testedAtUtc.Kind == DateTimeKind.Utc && testedAtUtc <= now && now - testedAtUtc < proofs.Lifetime
-            && validity?.IsValidAt(now) == true;
+        if (testedAtUtc.Kind != DateTimeKind.Utc || testedAtUtc == default || testedAtUtc > now
+            || validity?.IsValidAt(now) != true) return false;
+
+        // Una política más larga durante la espera no prorroga la prueba ya emitida o leída.
+        var elapsed = now - testedAtUtc;
+        bool Within(TimeSpan limit) => elapsed < limit && limit <= DateTime.MaxValue - testedAtUtc;
+        return Within(currentLifetime) && (!originalLifetime.HasValue || Within(originalLifetime.Value))
+            && (!readerLifetime.HasValue || Within(readerLifetime.Value));
     }
 
     private string? OpenCurrent(OrganizationOpenRouterConnection row)
@@ -168,6 +183,6 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
     private static string CurrentPrefix(Guid organization) => $"OpenRouter:Organization:{organization:N}:";
 
     private static string ProofPrefix(OrganizationOpenRouterActor actor, Guid id, uint version, DateTime testedAtUtc,
-        OpenRouterKeyValidity validity) => FormattableString.Invariant(
-            $"OpenRouter:Test:{actor.OrganizationId:N}:{actor.UserId:N}:{actor.PeriodId:N}:{actor.SessionId:N}:{id:N}:{version}:{testedAtUtc.Ticks}:{validity.ExpiresAtUtc?.Ticks}:");
+        OpenRouterKeyValidity validity, TimeSpan originalLifetime) => FormattableString.Invariant(
+            $"OpenRouter:Test:v2:{actor.OrganizationId:N}:{actor.UserId:N}:{actor.PeriodId:N}:{actor.SessionId:N}:{id:N}:{version}:{testedAtUtc.Ticks}:{validity.ExpiresAtUtc?.Ticks}:{originalLifetime.Ticks}:");
 }
