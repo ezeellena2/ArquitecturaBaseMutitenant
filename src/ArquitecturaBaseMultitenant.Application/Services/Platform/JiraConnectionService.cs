@@ -91,6 +91,19 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
                 var current = await guard.CheckAsync(true, token);
                 if (current.IsFailure) return current.Error;
                 if (current.Value != actor.Value) return RequestErrors.ConcurrencyConflict;
+                var candidate = protector.TryUnprotect(proof.ProtectedKey, PlatformJiraConnection.SingletonId);
+                if (string.IsNullOrWhiteSpace(candidate)) return RequestErrors.ConcurrencyConflict;
+                var reason = request.Reason!;
+                if (reason.Contains(candidate, StringComparison.Ordinal)
+                    || reason.Replace("-", "").Contains(proof.Id.ToString("N"), StringComparison.OrdinalIgnoreCase))
+                    return RequestErrors.InvalidRequest;
+                if (existing is not null)
+                {
+                    var prior = protector.TryUnprotect(existing.ProtectedKey, existing.Id);
+                    // Si se perdió el anillo, el motivo podría incluir una clave que ya no podemos reconocer.
+                    if (string.IsNullOrWhiteSpace(prior)) reason = "Jira.Recovery";
+                    else if (reason.Contains(prior, StringComparison.Ordinal)) return RequestErrors.InvalidRequest;
+                }
                 var row = existing ?? PlatformJiraConnection.Create();
                 var now = clock.GetUtcNow().UtcDateTime;
                 var changes = new SecurityEventChanges();
@@ -99,7 +112,7 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
                 var update = row.Activate(proof.Site, proof.Email, proof.AccountId, proof.ProtectedKey, proof.OperatorId, proof.TestedAtUtc, now);
                 if (update.IsFailure) return update.Error;
                 if (existing is null) repository.Add(row);
-                audit.Record(request.Reason!, changes);
+                audit.Record(reason, changes);
                 return row;
             }, CommitPolicy.OnSuccess, ct);
             if (saved.IsFailure) return saved.Error;

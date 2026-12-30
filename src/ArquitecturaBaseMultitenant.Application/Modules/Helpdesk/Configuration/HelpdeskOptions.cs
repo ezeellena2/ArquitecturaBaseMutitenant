@@ -33,7 +33,8 @@ internal sealed partial class HelpdeskOptionsValidator : IValidateOptions<Helpde
         ArgumentNullException.ThrowIfNull(options);
         var jira = options.Jira;
         var failures = new List<string>();
-        if (jira.BaseUrl is not null || jira.AccountEmail is not null || jira.ApiToken is not null)
+        if (!string.IsNullOrWhiteSpace(jira.BaseUrl) || !string.IsNullOrWhiteSpace(jira.AccountEmail)
+            || !string.IsNullOrWhiteSpace(jira.ApiToken))
         {
             if (!Uri.TryCreate(jira.BaseUrl, UriKind.Absolute, out var site) || site.Scheme != Uri.UriSchemeHttps
                 || site.UserInfo.Length != 0 || site.Query.Length != 0 || site.Fragment.Length != 0 || site.AbsolutePath != "/")

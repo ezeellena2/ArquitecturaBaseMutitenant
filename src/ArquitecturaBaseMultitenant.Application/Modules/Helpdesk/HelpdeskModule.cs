@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 
-/// <summary>Registra los servicios de Soporte y solo habilita las rutas y el catálogo si hay conexión configurada con Jira.</summary>
+/// <summary>La instalación de Soporte habilita sus rutas. La conexión de Plataforma puede completarse después.</summary>
 public static partial class HelpdeskModule
 {
     public static bool IsConfigured(IConfiguration configuration) =>
@@ -29,7 +29,7 @@ public static partial class HelpdeskModule
         services.AddRequestServices();
         services.AddHelpdeskNotices();
         var configured = IsConfigured(configuration);
-        // El contrato publicado incluye la capacidad instalable. El servidor sin Jira no la registra.
+        // El contrato publicado incluye la capacidad instalable. El servidor sin Soporte no la registra.
         if (configured || exportContract)
         {
             services.AddScoped<IReadCapabilitySource, HelpdeskReadSource>();

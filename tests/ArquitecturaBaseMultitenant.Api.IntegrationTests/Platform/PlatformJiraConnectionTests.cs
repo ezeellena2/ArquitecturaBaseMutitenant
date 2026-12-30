@@ -2,7 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -17,7 +23,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Platform;
 
 /// <summary>La conexión de Plataforma se administra sin configurar Soporte. Solo se simula el transporte a Jira.</summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class PlatformJiraConnectionTests
+public sealed partial class PlatformJiraConnectionTests
 {
     private const string Path = "/api/platform/settings/integrations/jira";
     private const string Site = "https://equipo-ficticio.atlassian.net";
@@ -148,6 +154,51 @@ public sealed class PlatformJiraConnectionTests
         Assert.Equal(new[] { First, Invalid, First, Next, Next }, jira.Calls);
     }
 
+    [Fact]
+    public async Task A_pending_request_uses_the_rotated_connection_once_after_restart_without_an_operator_session()
+    {
+        await using var database = new ApiFactory();
+        await database.InitializeAsync();
+        var jira = new Jira();
+        Guid tenant;
+        Guid request;
+        await using (var host = jira.Start(database, install: true))
+        {
+            using var client = Client(host);
+            var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+            tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Pedidos en espera");
+            using var accepted = await HelpdeskRequestPersistenceTests.SubmitAsync(client, Guid.NewGuid().ToString("N"), "Falla simulada");
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            request = (await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+            Assert.Equal(HelpdeskDeliveryState.Pending, await ProcessAsync(host.Services, tenant, request));
+            Assert.Empty(jira.Calls);
+
+            using var manager = Client(host);
+            await OperatorAsync(host, manager);
+            var version = await SaveAsync(manager, 0, SuccessfulTest(await TestAsync(manager, Initial)));
+            var probe = await TestAsync(manager, new { version, apiKey = Next });
+            await SaveAsync(manager, version, SuccessfulTest(probe));
+        }
+
+        await using var restarted = jira.Start(database, install: true);
+        Assert.Equal(HelpdeskDeliveryState.Delivered, await ProcessAsync(restarted.Services, tenant, request));
+        Assert.Equal(HelpdeskDeliveryState.Delivered, await ProcessAsync(restarted.Services, tenant, request));
+        Assert.Equal(new[] { First, Next, "pedido" }, jira.Calls.Take(3));
+        Assert.Contains("lectura", jira.Calls);
+        Assert.All(jira.Calls.Skip(3), call => Assert.Equal("lectura", call));
+    }
+
+    private static async Task<HelpdeskDeliveryState> ProcessAsync(IServiceProvider provider, Guid tenant, Guid id)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+        var reader = services.GetRequiredService<IHelpdeskInboxRepository>();
+        foreach (var step in services.GetServices<IHelpdeskSyncStep>())
+            Assert.True((await step.ExecuteAsync(id, Ct)).IsSuccess);
+        return (await reader.ReadRequestAsync(id, Ct))!.DeliveryState;
+    }
+
     private static HttpClient Client(WebApplicationFactory<Program> host) =>
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
@@ -241,8 +292,15 @@ public sealed class PlatformJiraConnectionTests
         private readonly IDataProtectionProvider ring = new EphemeralDataProtectionProvider();
         public List<string> Calls { get; } = [];
 
-        public WebApplicationFactory<Program> Start(ApiFactory database) => database.WithWebHostBuilder(builder =>
+        public WebApplicationFactory<Program> Start(ApiFactory database, bool install = false) => database.WithWebHostBuilder(builder =>
         {
+            if (install)
+            {
+                HelpdeskTestHost.Configure(builder, syncWorker: false);
+                builder.UseSetting("Authentication:Issuer", "https://localhost");
+                builder.UseSetting("Helpdesk:Jira:AccountEmail", string.Empty);
+                builder.UseSetting("Helpdesk:Jira:ApiToken", string.Empty);
+            }
             builder.UseSetting("Helpdesk:Jira:BaseUrl", string.Empty);
             builder.UseSetting("Helpdesk:SyncWorkerEnabled", "false");
             builder.ConfigureTestServices(services =>
@@ -256,8 +314,27 @@ public sealed class PlatformJiraConnectionTests
 
     private sealed class Transport(string? name, List<string> calls) : HttpMessageHandler
     {
+        private async Task<HttpResponseMessage> CreateAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            calls.Add("pedido");
+            Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Email}:{Next}")), request.Headers.Authorization!.Parameter);
+            var payload = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+            Assert.Equal("usuario-ficticio", payload.GetProperty("fields").GetProperty("reporter").GetProperty("id").GetString());
+            return new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = JsonContent.Create(new { id = "104", key = "SOP-104", self = Site + "/rest/api/3/issue/104" }),
+            };
+        }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (request.Method == HttpMethod.Post && request.RequestUri?.AbsoluteUri == Site + "/rest/api/3/issue")
+                return CreateAsync(request, cancellationToken);
+            if (request.Method == HttpMethod.Get && request.RequestUri!.GetLeftPart(UriPartial.Path) == Site + "/rest/api/3/issue/104")
+            {
+                calls.Add("lectura");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            }
             calls.Add("intento sin validar");
             Assert.Equal("PlatformJira", name);
             Assert.Equal(HttpMethod.Get, request.Method);
