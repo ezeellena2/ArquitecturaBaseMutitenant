@@ -6,6 +6,8 @@ export const esPlan = ruta => /^docs\/plans\/.+\/plan\.md$/.test(ruta);
 export const esSpec = ruta => /^docs\/plans\/.+\/spec(?:-parte-[\w-]+)?\.md$/.test(ruta);
 export const enRepo = ruta => ruta.replaceAll('\\', '/').replace(/^.*\/docs\/plans\//, RAIZ);
 
+export const propuestaIA = /^docs\/plans\/inteligencia-artificial\/etapas\/(ia-p([0-7])-[\w-]+)\/plan\.md$/;
+
 export function carpeta(clave) {
   if (/^n\d+-/.test(clave)) return RAIZ+'notificaciones/etapas/'+clave.replace(/^n(\d)-/, 'n0$1-');
   if (/^ia-p\d+-/.test(clave)) return RAIZ+'inteligencia-artificial/etapas/'+clave;
@@ -24,6 +26,7 @@ export function carpeta(clave) {
     'soporte':'soporte',
     'marca':'marca',
     'ia-base-comun':'inteligencia-artificial/etapas/ia-base-comun',
+    'ia-pantallas-mcp':'inteligencia-artificial/etapas/ia-pantallas-mcp',
   };
   if (Object.hasOwn(especiales, clave)) return RAIZ+especiales[clave];
 }

@@ -1,4 +1,4 @@
-import { carpeta, esPlan } from '../../comun/planes.mjs';
+import { carpeta, esPlan, propuestaIA } from '../../comun/planes.mjs';
 import { programa, porPlan, declaraciones } from '../../coordinador/programa.mjs';
 import { PLAN, CARPETA } from '../etapas.mjs';
 import { revisarCatalogos } from '../catalogos.mjs';
@@ -47,7 +47,7 @@ export async function detectar(ctx, leerFront) {
   const errores = await contrastar(ctx,fases);
   errores.push(...await revisarCatalogos(ctx,leerFront));
   for (const archivo of ctx.archivos.archivos) {
-    if ((/^docs\/plans\/\d{4}-\d\d-\d\d-etapa-[^/]+\.md$/.test(archivo) || (esPlan(archivo) && archivo.includes('/etapas/') && !archivo.includes('/inteligencia-artificial/') && !archivo.endsWith('/v7a-modernizacion-visual/plan.md'))) && !porPlan(archivo))
+    if ((/^docs\/plans\/\d{4}-\d\d-\d\d-etapa-[^/]+\.md$/.test(archivo) || (esPlan(archivo) && archivo.includes('/etapas/') && !propuestaIA.test(archivo) && !archivo.endsWith('/v7a-modernizacion-visual/plan.md'))) && !porPlan(archivo))
       errores.push(ctx.crear({archivo,linea:1,tipo:'plan-sin-etapa',clave:archivo,
         real:'Registrar la clave y los requisitos de '+archivo+' en el programa',accion:'humano'}));
   }

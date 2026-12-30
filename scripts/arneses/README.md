@@ -67,6 +67,8 @@ Para revisar el conjunto usá `node scripts/arneses/arnes.mjs alinear-etapas --d
 
 ## Programa de entregas
 
+El registro de [Pantallas MCP](../../docs/plans/inteligencia-artificial/etapas/ia-pantallas-mcp/plan.md) reúne el plan, la especificación y los casos en `IA-PANTALLAS-MCP`. El detector de propuestas revisa P0 a P7 por separado. Una etapa detectada sigue en su estado documental hasta verificarla.
+
 El coordinador y el conductor consultan el mismo orden de la [hoja de ruta](../../docs/plans/plan-de-desarrollo.md). El operador necesita distinguir una entrega verificada de un diseño aprobado y un bloqueo de etapa de una reserva de archivos.
 
 | Acción | Alcance y referencia | Si falla | Prueba |
