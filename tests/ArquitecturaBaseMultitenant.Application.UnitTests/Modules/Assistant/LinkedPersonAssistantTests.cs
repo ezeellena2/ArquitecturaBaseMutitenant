@@ -195,6 +195,22 @@ public sealed class LinkedPersonAssistantTests
     }
 
     [Fact]
+    public async Task Delivery_requires_assistant_use_in_the_same_final_read_as_both_companies()
+    {
+        var f = new Fixture();
+        var turn = (await f.Port.AskAsync(f.Question, Ct)).Value;
+        var approved = await f.Port.ReadAsync(turn, Ct);
+        Assert.Equal("privado", approved.Value.Text);
+
+        f.DuringScopeCheck = () => f.Use = false;
+        var revoked = await f.Port.ReadAsync(turn, Ct);
+
+        Assert.False(f.Use);
+        Assert.Equal(2, f.Companies.Count);
+        Assert.Equal(AccessErrors.Wrong, revoked.Error);
+    }
+
+    [Fact]
     public async Task A_new_session_cannot_take_over_the_original_actor_during_admission_or_delivery()
     {
         var f = new Fixture();
