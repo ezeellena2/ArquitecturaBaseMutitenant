@@ -12,13 +12,13 @@ public sealed class OpenRouterAccountClientTests
 
     [Theory]
     [InlineData(200, """{"data":{"is_management_key":false,"expires_at":null,"limit_remaining":0}}""", true)]
-    [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-30T12:00:01Z"}}""", true)]
+    [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-30T12:00:01Z"}}""", true, 1)]
     [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-30T12:00:00Z"}}""", false)]
     [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"bad"}}""", false)]
     [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-30T11:59:59Z"}}""", false)]
     [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-31T11:00:00"}}""", false)]
     [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-31"}}""", false)]
-    [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-30T09:00:01-03:00"}}""", true)]
+    [InlineData(200, """{"data":{"is_management_key":false,"expires_at":"2026-12-30T09:00:01-03:00"}}""", true, 1)]
     [InlineData(200, """{"data":{"is_management_key":false,"expires_at":null},"error":{}}""", false)]
     [InlineData(200, """{"data":{"is_management_key":true,"is_management_key":false,"expires_at":null}}""", false)]
     [InlineData(200, """{"data":{"is_management_key":true,"expires_at":null}}""", false)]
@@ -29,7 +29,7 @@ public sealed class OpenRouterAccountClientTests
     [InlineData(401, "unauthorized", false)]
     [InlineData(429, "slow down", false)]
     [InlineData(503, "offline", false)]
-    public async Task A_key_check_is_one_read_at_the_fixed_destination(int status, string body, bool accepted)
+    public async Task A_key_check_is_one_read_at_the_fixed_destination(int status, string body, bool accepted, int? lifetimeSeconds = null)
     {
         using var transport = new Probe(_ => new HttpResponseMessage((HttpStatusCode)status)
         {
@@ -37,7 +37,14 @@ public sealed class OpenRouterAccountClientTests
         });
         using var http = new HttpClient(transport);
         var client = new OpenRouterAccountClient(http, new FakeTimeProvider(Now));
-        Assert.Equal(accepted, await client.CheckAsync("sample-one", Ct));
+        var validity = await client.CheckAsync("sample-one", Ct);
+        Assert.Equal(accepted, validity is not null);
+        if (lifetimeSeconds is { } seconds)
+        {
+            Assert.Equal(Now.AddSeconds(seconds).UtcDateTime, validity?.ExpiresAtUtc);
+            Assert.Equal(DateTimeKind.Utc, validity?.ExpiresAtUtc?.Kind);
+        }
+        else Assert.Null(validity?.ExpiresAtUtc);
         Assert.Equal(new[] { "sample-one" }, transport.Credentials);
         Assert.Null(http.DefaultRequestHeaders.Authorization);
     }
@@ -50,7 +57,7 @@ public sealed class OpenRouterAccountClientTests
             Content = new StringContent("""{"data":{"is_management_key":false,"expires_at":null}}""" + new string(' ', 1024 * 1024)),
         });
         using var http = new HttpClient(transport);
-        Assert.False(await new OpenRouterAccountClient(http, new FakeTimeProvider(Now)).CheckAsync("sample", Ct));
+        Assert.Null(await new OpenRouterAccountClient(http, new FakeTimeProvider(Now)).CheckAsync("sample", Ct));
         Assert.Single(transport.Credentials);
     }
 
@@ -68,9 +75,9 @@ public sealed class OpenRouterAccountClientTests
         });
         using var http = new HttpClient(transport);
         var client = new OpenRouterAccountClient(http, new FakeTimeProvider(Now));
-        Assert.False(await client.CheckAsync("one", Ct));
-        Assert.False(await client.CheckAsync("two", Ct));
-        Assert.True(await client.CheckAsync("three", Ct));
+        Assert.Null(await client.CheckAsync("one", Ct));
+        Assert.Null(await client.CheckAsync("two", Ct));
+        Assert.NotNull(await client.CheckAsync("three", Ct));
         using var canceled = new CancellationTokenSource();
         await canceled.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.CheckAsync("canceled", canceled.Token));

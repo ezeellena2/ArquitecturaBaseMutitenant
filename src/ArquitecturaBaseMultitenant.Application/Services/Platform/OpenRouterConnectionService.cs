@@ -45,8 +45,9 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
             var actor = access.Value;
             var allowed = await guard.AuthorizeAsync(true, ct, actor);
             if (allowed.IsFailure) return allowed.Error;
-            var success = key is not null && await client.CheckAsync(key, ct);
+            var validity = key is null ? null : await client.CheckAsync(key, ct);
             var tested = clock.GetUtcNow().UtcDateTime;
+            var success = validity?.IsValidAt(tested) == true;
             Guid? testId = null;
             if (candidate is null)
             {
@@ -71,10 +72,10 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
                 var check = await guard.AuthorizeAsync(true, ct, actor);
                 if (check.IsFailure) return check.Error;
                 if ((await repository.ReadAsync(ct)).Version != version) return RequestErrors.ConcurrencyConflict;
-                if (success)
+                if (success && validity is not null && validity.IsValidAt(clock.GetUtcNow().UtcDateTime))
                 {
                     var proof = new PendingOpenRouterConnection(Guid.CreateVersion7(), actor.OperatorId, actor.SessionId,
-                        version, protector.Protect(candidate, PlatformOpenRouterConnection.ProtectionScope), tested);
+                        version, protector.Protect(candidate, PlatformOpenRouterConnection.ProtectionScope), tested, validity);
                     if (!await proofs.StoreAsync(proof, ct)) return RequestErrors.ConcurrencyConflict;
                     testId = proof.Id;
                 }
@@ -82,6 +83,8 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
 
             var delivery = await guard.AuthorizeAsync(true, ct, actor);
             if (delivery.IsFailure) return delivery.Error;
+            if (candidate is not null && (testId is null || validity?.IsValidAt(clock.GetUtcNow().UtcDateTime) != true))
+                return new OpenRouterConnectionTestResponse(false, tested, null);
             return new OpenRouterConnectionTestResponse(success, tested, testId);
         });
 
@@ -105,6 +108,7 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
                 if (check.IsFailure) return check.Error;
                 var now = clock.GetUtcNow().UtcDateTime;
                 if (version != proof.Version || proof.TestedAtUtc.Kind != DateTimeKind.Utc || proof.TestedAtUtc > now
+                    || proof.Validity?.IsValidAt(now) != true
                     || now - proof.TestedAtUtc >= PlatformSession.RecentProofWindow || previous?.LastTestedAtUtc > proof.TestedAtUtc
                     || protector.TryUnprotect(proof.ProtectedKey, PlatformOpenRouterConnection.ProtectionScope) is not { } key
                     || !PlatformOpenRouterConnection.IsUsableKey(key))
@@ -112,10 +116,15 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
 
                 var reason = request.Reason!;
                 if (reason.Contains(key, StringComparison.Ordinal)
-                    || reason.Replace("-", "").Contains(proof.Id.ToString("N"), StringComparison.OrdinalIgnoreCase)
-                    || previous is not null && protector.TryUnprotect(previous.ProtectedKey, PlatformOpenRouterConnection.ProtectionScope)
-                        is { Length: > 0 } oldKey && reason.Contains(oldKey, StringComparison.Ordinal))
+                    || reason.Replace("-", "").Contains(proof.Id.ToString("N"), StringComparison.OrdinalIgnoreCase))
                     return RequestErrors.InvalidRequest;
+                if (previous is not null)
+                {
+                    var oldKey = protector.TryUnprotect(previous.ProtectedKey, PlatformOpenRouterConnection.ProtectionScope);
+                    // Si no podemos descartar que el motivo contenga la clave anterior, solo registrar la recuperación.
+                    if (string.IsNullOrEmpty(oldKey)) reason = "OpenRouter.Recovery";
+                    else if (reason.Contains(oldKey, StringComparison.Ordinal)) return RequestErrors.InvalidRequest;
+                }
 
                 var changes = new SecurityEventChanges();
                 changes.AddUtc("openRouterChangedAtUtc", previous?.ChangedAtUtc, now);

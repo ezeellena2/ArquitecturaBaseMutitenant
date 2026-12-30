@@ -184,6 +184,68 @@ public sealed class OpenRouterConnectionServiceTests
         Assert.Null(f.Current);
     }
 
+    [Theory]
+    [InlineData(2000, false, false)]
+    [InlineData(1000, false, false)]
+    [InlineData(1000, true, false)]
+    [InlineData(999, true, true)]
+    public async Task Replacement_depends_on_provider_expiry_at_the_lock(int delayMs, bool waitAtLock, bool valid)
+    {
+        using var f = new Fixture();
+        Assert.True((await f.Service.SaveAsync(new(0, await f.ProbeAsync(), Reason), Ct)).IsSuccess);
+        var original = f.Current;
+        f.ExpiresAt = f.Clock.GetUtcNow().AddSeconds(1);
+        var id = await f.ProbeAsync("replacement");
+        Assert.Equal(f.ExpiresAt.Value.UtcDateTime, f.Proofs[id].Validity.ExpiresAtUtc);
+        var delay = TimeSpan.FromMilliseconds(delayMs);
+        if (waitAtLock) f.OnLock = () => f.Clock.Advance(delay);
+        else f.Clock.Advance(delay);
+
+        var result = await f.Service.SaveAsync(new(1, id, Reason), Ct);
+        Assert.Equal(valid, result.IsSuccess);
+        Assert.Equal(valid ? 2u : 1u, f.Version);
+        Assert.Equal(valid ? 2 : 1, f.Work.Commits);
+        Assert.Equal(f.Work.Commits, f.Events.Count);
+        if (valid) Assert.NotSame(original, f.Current);
+        else Assert.Same(original, f.Current);
+        Assert.Equal(2, f.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Expiry_while_testing_a_candidate_does_not_issue_a_receipt()
+    {
+        using var f = new Fixture();
+        f.ExpiresAt = f.Clock.GetUtcNow().AddSeconds(1);
+        f.DuringCheck = () => f.Clock.Advance(TimeSpan.FromSeconds(1));
+        var result = (await f.Service.TestAsync(new(0, Candidate), Ct)).Value;
+        Assert.False(result.Success);
+        Assert.Null(result.TestId);
+        Assert.Empty(f.Proofs);
+        Assert.Empty(f.Events);
+    }
+
+    [Fact]
+    public async Task Recovery_after_key_loss_keeps_the_free_text_out_of_the_audit()
+    {
+        using var f = new Fixture();
+        Assert.True((await f.Service.SaveAsync(new(0, await f.ProbeAsync(), Reason), Ct)).IsSuccess);
+        var original = f.Current!;
+        f.Unreadable = original.ProtectedKey;
+        var next = await f.ProbeAsync("replacement");
+        var saved = await f.Service.SaveAsync(new(1, next, $"Recuperación privada {Candidate}"), Ct);
+        Assert.True(saved.IsSuccess);
+        Assert.Equal(2u, saved.Value.Version);
+        Assert.NotEqual(original.ProtectedKey, f.Current!.ProtectedKey);
+        Assert.Equal(2, f.Events.Count);
+        var recovery = f.Events[1];
+        Assert.Equal("OpenRouter.Recovery", recovery.Reason);
+        Assert.False(string.IsNullOrWhiteSpace(recovery.Reason));
+        Assert.DoesNotContain(Candidate, recovery.Reason);
+        Assert.DoesNotContain("Recuperación privada", recovery.Reason);
+        Assert.DoesNotContain(Candidate, recovery.Changes);
+        Assert.DoesNotContain(next.ToString(), recovery.Reason);
+    }
+
     private sealed class Fixture : IDisposable, ICurrentUser, IOpenRouterConnectionRepository, IOpenRouterAccountClient,
         IOpenRouterConnectionProofStore, IPayloadProtector, ISecurityEventRepository, IRequestInfo
     {
@@ -198,6 +260,8 @@ public sealed class OpenRouterConnectionServiceTests
         public bool Recent { get; set; } = true;
         public bool Accept { get; set; } = true;
         public bool CanStore { get; set; } = true;
+        public DateTimeOffset? ExpiresAt { get; set; }
+        public string? Unreadable { get; set; }
         public Action? DuringCheck { get; set; }
         public Action? OnLock { get; set; }
         public uint Version { get; set; }
@@ -255,12 +319,13 @@ public sealed class OpenRouterConnectionServiceTests
             Version++;
         }
 
-        public Task<bool> CheckAsync(string apiKey, CancellationToken ct)
+        public Task<OpenRouterKeyValidity?> CheckAsync(string apiKey, CancellationToken ct)
         {
             Assert.False(Work.InTransaction);
             Calls.Add(apiKey);
+            var accepted = Accept && (ExpiresAt is null || ExpiresAt > Clock.GetUtcNow());
             DuringCheck?.Invoke();
-            return Task.FromResult(Accept);
+            return Task.FromResult<OpenRouterKeyValidity?>(accepted ? new(ExpiresAt?.UtcDateTime) : null);
         }
 
         public Task<bool> StoreAsync(PendingOpenRouterConnection proof, CancellationToken ct) =>
@@ -275,7 +340,9 @@ public sealed class OpenRouterConnectionServiceTests
             keys.Add(token, payload);
             return token;
         }
-        public string Unprotect(string payload, Guid scopeId) => keys[payload];
+        public string Unprotect(string payload, Guid scopeId) => payload == Unreadable
+            ? throw new System.Security.Cryptography.CryptographicException()
+            : keys[payload];
         public string Protect(string payload) => throw new NotSupportedException();
         public string Unprotect(string payload) => throw new NotSupportedException();
         public void Add(SecurityEvent securityEvent)

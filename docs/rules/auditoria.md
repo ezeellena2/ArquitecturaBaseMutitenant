@@ -33,6 +33,7 @@ flowchart TD
 - Un módulo marca sus entidades globales auditadas con `IGlobalSecurityAudited` ([ADR 0050](../decisions/0050-auditoria-global-de-modulos.md)): declara el tipo y el destino del evento, y el interceptor exige evento, destino y motivo en la misma transacción.
 - Esa marca no se combina con una entidad privada, pública ni compartida.
 - El `SecurityEvent` guarda `TargetTenantId` o `TargetAccountId` y un resumen `Changes` (`SecurityEventChanges`) con `before` y `after`: solo booleanos, cantidades, enums y fechas UTC, nunca nombres, contactos ni texto libre. El motivo va aparte y no sale en correos.
+- En conexiones con secretos, el motivo tampoco puede copiar la clave vigente, la candidata ni el comprobante de prueba. Si no se puede abrir la clave anterior, la recuperación debe registrar un motivo fijo seguro y descartar el texto libre. La pérdida de la clave anterior no impide renovar con una candidata válida.
 - La IP queda en `MaskedIpAddress`: una IPv4 sin el último octeto y una IPv6 sin los últimos 80 bits; ausente o inválida, `null`.
 
 ## Prohibido
@@ -48,6 +49,7 @@ flowchart TD
 - `Infrastructure/Persistence/Interceptors/AuditTrailInterceptor.cs`
 
 ## Lo verifica
+- Cada servicio que renueva credenciales debe probar con dobles que los secretos y el comprobante no llegan al evento y que la recuperación con la clave anterior ilegible funciona sin guardar el texto enviado. En Plataforma, `OpenRouterConnectionServiceTests` cubre ambos caminos de OpenRouter.
 - `AuditTrailTests` (E2): las entradas y el diff al crear o editar, con los datos sensibles ocultos y sin lo `[NotAudited]`.
 - `AuditTrailRlsTests` (E2): la política RLS de las contrapartes y el rollback junto con el caso de uso.
 - `OrganizationAuditTests` (E6): un vencimiento que registra el pedido de una persona queda a nombre del Sistema, con la fecha en que pasó, y su cierre, a nombre de quien lo pidió.
