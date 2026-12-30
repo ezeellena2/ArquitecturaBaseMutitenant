@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -12,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Comprueba el módulo, la cuenta y la membresía en la organización activa, sin conservar decisiones entre lecturas.</summary>
 internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser currentUser, IMemberReader members,
-    IPermissionService permissions, ITenantContext tenantContext)
+    IPermissionService permissions, ITenantContext tenantContext, IRequestCacheGenerations generations)
 {
     internal static readonly Error Forbidden = Error.Forbidden("Http.Forbidden", "You do not have permission to access support requests.");
 
@@ -39,7 +40,7 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
         if (currentUser is not { Access: Access.Business, UserId: null, IntegrationCredentialId: { } id }
             || id == Guid.Empty || tenantContext.TenantKind != TenantKind.Business
             || tenantContext.TenantId is not { } tenantId || tenantId == Guid.Empty) return Forbidden;
-        if (!await features.IsEnabledAsync(HelpdeskFeature.Key, ct)) return HelpdeskRequestErrors.NotFound;
+        if (!await IsEnabledForDecisionAsync(ct)) return HelpdeskRequestErrors.NotFound;
         var grants = await permissions.GetIntegrationPermissionsAsync(id, ct);
         return grants.TenantId == tenantId && grants.Assigned.Contains(permission, StringComparer.Ordinal)
             ? id : Forbidden;
@@ -57,7 +58,7 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
         if (currentUser.Access != Access.Business || currentUser.UserId is not { } userId || userId == Guid.Empty
             || currentUser.IntegrationCredentialId is not null || tenantContext.TenantId is not { } tenantId
             || tenantId == Guid.Empty || tenantContext.TenantKind != TenantKind.Business) return Forbidden;
-        if (!await features.IsEnabledAsync(HelpdeskFeature.Key, ct)) return HelpdeskRequestErrors.NotFound;
+        if (!await IsEnabledForDecisionAsync(ct)) return HelpdeskRequestErrors.NotFound;
 
         var member = await members.FindByUserIdAsync(userId, ct);
         if (member is not { Status: MemberStatus.Active, UserStatus: UserStatus.Active, PeriodId: { } periodId }
@@ -69,5 +70,12 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
         return canRequest || canReadAll
             ? new HelpdeskMemberAccess(tenantId, userId, periodId, canRequest, canReadAll)
             : Forbidden;
+    }
+
+    private Task<bool> IsEnabledForDecisionAsync(CancellationToken ct)
+    {
+        // Otra copia pudo revocar el módulo o el rol desde el filtro HTTP, la lectura o la espera del bloqueo.
+        generations.RefreshOnNextRead();
+        return features.IsEnabledAsync(HelpdeskFeature.Key, ct);
     }
 }
