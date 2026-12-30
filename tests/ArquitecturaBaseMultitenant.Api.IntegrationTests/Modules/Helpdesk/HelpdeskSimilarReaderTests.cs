@@ -45,8 +45,8 @@ public sealed class HelpdeskSimilarReaderTests(ApiFactory factory)
         var reader = first.ServiceProvider.GetRequiredService<IHelpdeskSimilarReader>();
         var found = await reader.ListAsync("¡CALCU! | 'papelér':* & !", Ct);
         Assert.Equal(2, found.Count);
-        Assert.Contains(new HelpdeskSimilarItem(byTitle.Id, null, byTitle.Title, HelpdeskRequestStatus.Received), found);
-        Assert.Contains(new HelpdeskSimilarItem(byDescription.Id, "SOP-601", byDescription.Title, HelpdeskRequestStatus.InProgress), found);
+        Assert.Contains(new HelpdeskSimilarRow(byTitle.Id, null, byTitle.Title, HelpdeskRequestStatus.Received), found);
+        Assert.Contains(new HelpdeskSimilarRow(byDescription.Id, "SOP-601", byDescription.Title, HelpdeskRequestStatus.InProgress), found);
         Assert.Equal(foreign.Id, Assert.Single(await other.ServiceProvider.GetRequiredService<IHelpdeskSimilarReader>()
             .ListAsync("calcu", Ct)).Id);
 
@@ -55,7 +55,6 @@ public sealed class HelpdeskSimilarReaderTests(ApiFactory factory)
         var capped = await reader.ListAsync("árbol ARBOL xxx yyy aaa bbb ccc ddd cálcu noven", Ct);
         Assert.Equal(byTitle.Id, Assert.Single(capped).Id);
         Assert.DoesNotContain(byTitle.Title, capped[0].ToString());
-        Assert.DoesNotContain(byTitle.Title, new HelpdeskSimilarResponse(capped).ToString());
     }
 
     [Fact]

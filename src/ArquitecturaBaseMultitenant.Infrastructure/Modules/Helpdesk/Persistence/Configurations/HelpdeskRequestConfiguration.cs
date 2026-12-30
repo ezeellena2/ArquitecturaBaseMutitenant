@@ -27,6 +27,7 @@ internal sealed class HelpdeskRequestConfiguration : IEntityTypeConfiguration<He
         builder.Property(item => item.DeliveryState).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(item => item.Origin).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(item => item.Visibility).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        // HelpdeskSimilarSearch mantiene el índice GIN de título y detalle que EF no representa.
         builder.Property(item => item.Title).HasMaxLength(HelpdeskRequest.TitleMaxLength).IsRequired();
         builder.Property(item => item.Description).HasMaxLength(TextLimits.LongText).IsRequired();
         builder.Property(item => item.ScreenPath).HasMaxLength(TextLimits.WebAddress);

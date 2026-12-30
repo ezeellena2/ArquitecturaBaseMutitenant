@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -71,6 +72,10 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
 
     private static void DescribeConversation(OpenApiDocument document)
     {
+        // Los DTO admiten null para que el validador responda con el error localizado del campo.
+        RequireField(document, nameof(HelpdeskSimilarHttpRequest), "title", JsonSchemaType.String,
+            HelpdeskSimilarRequest.MinimumTitleLength);
+        RequireField(document, nameof(HelpdeskJoinHttpRequest), "version", JsonSchemaType.Integer);
         LimitCollection(document, nameof(HelpdeskSimilarResponse), "items", HelpdeskSimilarResponse.MaxItems);
         LimitCollection(document, nameof(HelpdeskMessagePageResponse), "items", CursorRequest.MaxLimit);
         string[] either = [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll];
@@ -251,6 +256,17 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         Type = JsonSchemaType.String,
         Enum = [.. Enum.GetNames<T>().Select(name => (JsonNode)JsonValue.Create(name)!)],
     };
+
+    private static void RequireField(OpenApiDocument document, string schema, string property, JsonSchemaType type,
+        int? minLength = null)
+    {
+        if (document.Components?.Schemas?.TryGetValue(schema, out var value) != true || value is not OpenApiSchema request
+            || request.Properties?.TryGetValue(property, out var member) != true || member is not OpenApiSchema field) return;
+        request.Required ??= new HashSet<string>(StringComparer.Ordinal);
+        request.Required.Add(property);
+        field.Type = type;
+        if (minLength.HasValue) field.MinLength = minLength.Value;
+    }
 
     private static void LimitCollection(OpenApiDocument document, string schema, string property, int maximum)
     {

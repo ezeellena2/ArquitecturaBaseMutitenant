@@ -37,6 +37,8 @@ Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conserv�
 
 ## Actualizar el modelo en la copia descartable
 
+Los índices `IX_HelpdeskRequests_Similar` y `IX_HelpdeskRequests_SimilarScope` se retiran junto con la tabla. Si se revierte el retiro, restaurá ambos con las expresiones de `HelpdeskSimilarSearch`.
+
 1. Después de quitar el registro y las entidades, compilá la solución. Generá una migración de retiro con los mismos proyectos de inicio y persistencia de la [guía de migraciones](migracion.md). El modelo y su snapshot deben quedar sincronizados.
 2. En una base vacía que acaba de agregar `HelpdeskRequests`, verificá que el retiro solo incluya sus cinco tablas. Aplicá en el alta del retiro las operaciones de reversión de `HelpdeskRequests`, incluidas las guardas, las funciones y la ruta. Para la vuelta usá las operaciones originales de alta. Si hubo cambios posteriores en las funciones compartidas, conservá esas versiones y retirá únicamente la rama de Soporte.
 3. Ejecutá `dotnet ef migrations has-pending-model-changes` con los mismos proyectos. Levantá una base vacía de prueba y recorré el historial completo. Si quedan pedidos, ajustes, turnos, eventos o una ruta activa, frená el retiro y conservá los datos.

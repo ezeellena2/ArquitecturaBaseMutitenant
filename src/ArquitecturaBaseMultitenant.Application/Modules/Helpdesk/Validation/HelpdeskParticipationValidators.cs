@@ -14,7 +14,7 @@ internal sealed class HelpdeskSimilarRequestValidator : AbstractValidator<Helpde
     public HelpdeskSimilarRequestValidator()
     {
         RuleFor(x => x.Title).Required().MaxLength(HelpdeskRequest.TitleMaxLength);
-        RuleFor(x => x.Title).MinimumLength(HelpdeskSimilarRequest.MinimumTitleLength)
+        RuleFor(x => x.Title).Must(title => string.IsNullOrEmpty(title) || title.Length >= HelpdeskSimilarRequest.MinimumTitleLength)
             .WithMessage(_ => HelpdeskTexts.Get("Helpdesk.ShortTitle", CultureInfo.CurrentUICulture));
     }
 }

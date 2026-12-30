@@ -27,7 +27,7 @@ public sealed class HelpdeskSimilarServiceTests : IDisposable
                 Assert.Equal("Turnos", args[0]);
                 calls++;
                 onRead?.Invoke();
-                return Task.FromResult<IReadOnlyList<HelpdeskSimilarItem>>(
+                return Task.FromResult<IReadOnlyList<HelpdeskSimilarRow>>(
                     [new(Guid.CreateVersion7(), null, "Turnos sin asignar", HelpdeskRequestStatus.Received)]);
             },
         });
@@ -41,7 +41,10 @@ public sealed class HelpdeskSimilarServiceTests : IDisposable
             Assert.True((await service.SearchAsync(new(title), Ct)).IsFailure);
         Assert.Equal(0, calls);
         var result = await service.SearchAsync(new(" Turnos "), Ct);
-        Assert.Equal("Turnos sin asignar", Assert.Single(result.Value.Items).Title);
+        var item = Assert.Single(result.Value.Items);
+        Assert.Equal("Turnos sin asignar", item.Title);
+        Assert.DoesNotContain(item.Title, item.ToString());
+        Assert.DoesNotContain(item.Title, result.Value.ToString());
         Assert.Equal(1, calls);
     }
 

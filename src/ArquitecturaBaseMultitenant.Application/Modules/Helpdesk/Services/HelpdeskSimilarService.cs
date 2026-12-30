@@ -23,6 +23,7 @@ internal sealed class HelpdeskSimilarService(HelpdeskAccessGuard access, IHelpde
             var current = await access.CheckRequesterAsync(ct);
             if (current.IsFailure) return current.Error;
             if (!current.Value.SamePeriod(actor.Value)) return HelpdeskRequestErrors.NotFound;
-            return new HelpdeskSimilarResponse(items);
+            return new HelpdeskSimilarResponse(items.Select(row =>
+                new HelpdeskSimilarItem(row.Id, row.Number, row.Title, row.Status)).ToArray());
         });
 }

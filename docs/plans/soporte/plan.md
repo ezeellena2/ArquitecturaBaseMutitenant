@@ -157,11 +157,13 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 
 **B16 y B17.** Con Soporte activo y `helpdesk.request`, la búsqueda del [contrato](spec-parte-contratos-y-pruebas.md#parecidos--s4) devuelve hasta tres coincidencias con id, número opcional, título y estado. La ficha decide `can.join`. Sumarse exige versión y clave de idempotencia y devuelve el mensaje aceptado. En «Míos» se incluyen los pedidos seguidos durante el período actual. Se parte de las novedades vigentes al sumarse, sin convertir al participante en autor. Comprobar aislamiento, reingreso, revocación y cierre concurrente con dos organizaciones. Las [vistas 11 y 12](diseno-v3f.md#11--pedidos-parecidos) conservan el borrador.
 
+**B16 y aislamiento.** `HelpdeskSimilarSearch` agrega dos índices sin cambiar columnas. Con las políticas de aislamiento activas, PostgreSQL puede filtrar el texto después de seleccionar los compartidos abiertos de la organización. Si todos cumplen las condiciones puede leerlos todos. `HelpdeskSimilarMigrationTests` distingue el control de la expresión GIN en una copia temporal del acceso con aislamiento y verifica la reversión.
+
 **Canales y retiro.** La [matriz](spec-parte-matriz-y-auditoria.md) reserva la sugerencia y adhesión a la persona, en la web y después en la tarjeta del Asistente con confirmación. Sin alta automática, WhatsApp ni credencial técnica de MCP. Si se apaga o quita Soporte desaparecen ambas operaciones, también por llamada directa. Se reutilizan el turno, la relectura de permisos y las novedades de S2. No se abre un canal adicional.
 
 | Tarea | Qué hace | Prueba |
 |---|---|---|
-| B16 · S4 · Buscar parecidos | `HelpdeskSimilarReader.cs` con índice GIN, hasta tres | Acentos y comienzos de palabra. Un privado nunca aparece. Lo buscado va en el cuerpo y no queda en los logs |
+| B16 · S4 · Buscar parecidos | `HelpdeskSimilarReader.cs` con índice GIN y un índice parcial por organización para los candidatos visibles, hasta tres | Acentos y comienzos de palabra. Un privado nunca aparece. Lo buscado va en el cuerpo y no queda en los logs |
 | B17 · R · S4 · Sumarse | Participante nuevo y comentario en Jira, bajo el bloqueo del pedido | X3 y D5. Doble toque, cierre a la vez y quien vuelve a entrar |
 | F10 · S4 · Sugerencias | Dentro del alta, sin perder el borrador. La tarjeta del chat ofrece el parecido | Respuestas fuera de orden y cerrado mientras lo lee |
 | B18 · R · S2b · Mandar por el número de la plataforma | `IServiceNoticeSender`, su versión apagada y la de WhatsApp: texto con la ventana abierta, plantilla después | X3 y X5. Ventana que vence en la cola, sin plantilla, sin teléfono y número desconectado |

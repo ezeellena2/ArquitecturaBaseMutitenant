@@ -5,5 +5,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 /// <summary>Sugiere pedidos humanos compartidos y abiertos de la organización actual en orden de relevancia.</summary>
 public interface IHelpdeskSimilarReader
 {
-    Task<IReadOnlyList<HelpdeskSimilarItem>> ListAsync(string title, CancellationToken ct);
+    Task<IReadOnlyList<HelpdeskSimilarRow>> ListAsync(string title, CancellationToken ct);
 }

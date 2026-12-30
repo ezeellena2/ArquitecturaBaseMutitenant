@@ -24,6 +24,44 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Search_and_join_preserve_field_errors_and_accept_the_normalized_title_boundaries()
+    {
+        using var host = HelpdeskTestHost.Installed(factory);
+        using var owner = Client(host);
+        using var member = Client(host);
+        var ticket = await PrepareAsync(host, owner, member);
+        const string search = Requests + "/similar/search";
+        foreach (var body in new object[] { new { }, new { title = (string?)null }, new { title = " ab " }, new { title = new string('x', 121) } })
+        {
+            using var invalid = await member.PostAsJsonAsync(search, body, Ct);
+            await AssertFieldErrorAsync(invalid, "title");
+        }
+        foreach (var title in new[] { " abc ", new string('x', 120) })
+        {
+            using var valid = await member.PostAsJsonAsync(search, new { title }, Ct);
+            Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        }
+        foreach (var body in new object[] { new { }, new { version = (uint?)null } })
+        {
+            using var invalid = await AccountJourney.PostAsync(member, ticket.Path + "/joins", body, Ct);
+            await AssertFieldErrorAsync(invalid, "version");
+        }
+        await AssertCountsAsync(host.Services, ticket, followers: 0, comments: 0);
+        var version = await JoinVersionAsync(member, ticket);
+        using var accepted = await AccountJourney.PostAsync(member, ticket.Path + "/joins", new { version }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+    }
+
+    private static async Task AssertFieldErrorAsync(HttpResponseMessage response, string field)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
+        Assert.Equal(field, error.Name);
+        Assert.False(string.IsNullOrWhiteSpace(Assert.Single(error.Value.EnumerateArray()).GetString()));
+    }
+
+    [Fact]
     public async Task Title_search_needs_no_key_and_returns_only_the_public_summary_of_an_open_shared_request()
     {
         using var host = HelpdeskTestHost.Installed(factory);

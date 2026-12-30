@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistenc
 /// <summary>Busca por comienzos de palabra en los títulos y descripciones visibles de la organización.</summary>
 internal sealed partial class HelpdeskSimilarReader(ApplicationDbContext context, ITenantContext tenant) : IHelpdeskSimilarReader
 {
-    public async Task<IReadOnlyList<HelpdeskSimilarItem>> ListAsync(string title, CancellationToken ct)
+    public async Task<IReadOnlyList<HelpdeskSimilarRow>> ListAsync(string title, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         // Los operadores los aporta el lector. Del título entran solo letras y dígitos, en un parámetro.
@@ -45,7 +45,7 @@ internal sealed partial class HelpdeskSimilarReader(ApplicationDbContext context
             .ThenByDescending(row => row.CreatedAtUtc)
             .ThenByDescending(row => row.Id)
             .Take(HelpdeskSimilarResponse.MaxItems)
-            .Select(row => new HelpdeskSimilarItem(row.Id, row.JiraKey, row.Title, row.Status))
+            .Select(row => new HelpdeskSimilarRow(row.Id, row.JiraKey, row.Title, row.Status))
             .ToListAsync(ct);
     }
 
