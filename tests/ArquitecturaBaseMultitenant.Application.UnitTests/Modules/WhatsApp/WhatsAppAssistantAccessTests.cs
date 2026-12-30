@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -15,13 +16,36 @@ public sealed class WhatsAppAssistantAccessTests
     private readonly Current _current = new();
     private readonly WhatsAppAssistantGrant _grant;
     private readonly WhatsAppAssistantAccessGuard _guard;
+    private readonly IFeatureService _features;
+    private bool _enabled = true;
 
     public WhatsAppAssistantAccessTests()
     {
         _grant = new(_tenant.RequiredTenantId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             _clock.GetUtcNow().UtcDateTime);
         _current.Row = new(_grant, false, false);
-        _guard = new(_tenant, _current, [_current], _clock);
+        _features = InterfaceStub.Of<IFeatureService>(new()
+        {
+            ["IsEnabledAsync"] = args => Task.FromResult(_enabled && args[0] is "whatsapp"),
+        });
+        _guard = new(_tenant, _current, [_current], _features, _clock);
+    }
+
+    [Fact]
+    public async Task Disabling_WhatsApp_before_delivery_denies_the_grant_before_loading_the_chat()
+    {
+        var original = Assert.IsType<WhatsAppAssistantAccessRow>(await CheckAsync());
+        _enabled = false;
+        Assert.Null(await CheckAsync(original.Grant));
+        Assert.Equal(1, _current.Reads);
+    }
+
+    [Fact]
+    public async Task An_unclassified_space_never_authorizes_a_read()
+    {
+        _tenant.TenantKind = null;
+        Assert.Null(await CheckAsync());
+        Assert.Equal(0, _current.Reads);
     }
 
     [Fact]
@@ -66,7 +90,7 @@ public sealed class WhatsAppAssistantAccessTests
         Assert.NotNull(await CheckAsync());
         Assert.Null(await _guard.CheckAsync(_grant.ChatId, Guid.NewGuid(), null, ct));
         Assert.Null(await _guard.CheckAsync(Guid.NewGuid(), _grant.UserId, null, ct));
-        var removed = new WhatsAppAssistantAccessGuard(_tenant, _current, [], _clock);
+        var removed = new WhatsAppAssistantAccessGuard(_tenant, _current, [], _features, _clock);
         Assert.Null(await removed.CheckAsync(_grant.ChatId, _grant.UserId, null, ct));
         _tenant.TenantKind = TenantKind.Personal;
         Assert.Null(await CheckAsync());
@@ -96,7 +120,12 @@ public sealed class WhatsAppAssistantAccessTests
         internal WhatsAppAssistantAccessRow? Row { get; set; }
         internal bool CanUse { get; set; } = true;
         internal Guid? LastUser { get; private set; }
-        public Task<WhatsAppAssistantAccessRow?> FindAsync(Guid chatId, CancellationToken ct) => Task.FromResult(Row);
+        internal int Reads { get; private set; }
+        public Task<WhatsAppAssistantAccessRow?> FindAsync(Guid chatId, CancellationToken ct)
+        {
+            Reads++;
+            return Task.FromResult(Row);
+        }
         public Task<bool> CanUseAsync(Guid userId, CancellationToken ct)
         {
             LastUser = userId;
