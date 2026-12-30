@@ -13,12 +13,15 @@ internal static class HelpdeskParticipationPolicy
         var enabled = member is { CanRequest: true } && member.TenantId == tenantId;
         var userId = member?.UserId;
         var periodId = member?.PeriodId;
+        // Primero acotamos las participaciones por cuenta y período. La consulta correlacionada
+        // busca a lo sumo un pedido por su clave completa y aplica la visibilidad dentro de esa búsqueda.
         return from row in db.Set<HelpdeskParticipant>().AsNoTracking()
-               join request in db.Set<HelpdeskRequest>().AsNoTracking() on row.RequestId equals request.Id
-               where enabled && row.TenantId == tenantId && request.TenantId == tenantId
-                   && row.UserId == userId && row.PeriodId == periodId
-                   && (request.AuthorId == userId && request.AuthorPeriodId == periodId
-                       || request.Visibility == HelpdeskVisibility.Shared && request.Status != HelpdeskRequestStatus.Deleted)
+               where enabled && row.TenantId == tenantId && row.UserId == userId && row.PeriodId == periodId
+               from request in db.Set<HelpdeskRequest>().AsNoTracking()
+                   .Where(item => item.TenantId == row.TenantId && item.Id == row.RequestId
+                       && (item.AuthorId == row.UserId && item.AuthorPeriodId == row.PeriodId
+                           || item.Visibility == HelpdeskVisibility.Shared && item.Status != HelpdeskRequestStatus.Deleted))
+                   .OrderBy(item => item.Id).Take(1)
                select new Row { Request = request, RequestId = row.RequestId, SeenRevision = row.SeenRevision };
     }
 
