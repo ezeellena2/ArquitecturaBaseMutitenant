@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -36,6 +37,7 @@ public sealed class WhatsAppAssistantConsentGuardTests
     private MemberRow _member;
     private bool _active = true;
     private bool _manage;
+    private bool? _requestGrant;
     private Action? _duringPermission;
     private Action? _duringSession;
     private Action? _duringMember;
@@ -72,8 +74,12 @@ public sealed class WhatsAppAssistantConsentGuardTests
                 _duringMember?.Invoke();
                 return Task.FromResult((Guid)args[0]! == _owner ? _member : null);
             },
-            ["ListByPeriodIdsAsync"] = args => Task.FromResult<IReadOnlyList<MemberPeriodRow>>(
-                ((IReadOnlyCollection<Guid>)args[0]!).Contains(_other.PeriodId) ? [_other] : []),
+            ["ListByPeriodIdsAsync"] = args =>
+            {
+                _duringMember?.Invoke();
+                return Task.FromResult<IReadOnlyList<MemberPeriodRow>>(
+                    ((IReadOnlyCollection<Guid>)args[0]!).Contains(_other.PeriodId) ? [_other] : []);
+            },
         });
         var permissions = InterfaceStub.Of<IPermissionService>(new()
         {
@@ -81,13 +87,18 @@ public sealed class WhatsAppAssistantConsentGuardTests
             {
                 Assert.Equal(_owner, args[0]);
                 _duringPermission?.Invoke();
-                return Task.FromResult(new BusinessPermissions(_manage ? [Permissions.Users.Manage] : [],
+                var granted = _requestGrant ??= _manage;
+                return Task.FromResult(new BusinessPermissions(granted ? [Permissions.Users.Manage] : [],
                     new Dictionary<Guid, IReadOnlyList<string>>(), [])
                 { TenantId = _organization });
             },
         });
+        var generations = InterfaceStub.Of<IRequestCacheGenerations>(new()
+        {
+            [nameof(IRequestCacheGenerations.RefreshOnNextRead)] = _ => _requestGrant = null,
+        });
         _guard = new(user, _tenant, InterfaceStub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => _actor }),
-            identity, members, permissions, _clock);
+            identity, members, permissions, generations, _clock);
     }
 
     [Fact]
@@ -194,6 +205,43 @@ public sealed class WhatsAppAssistantConsentGuardTests
         Assert.False(await _guard.CanRevokeMemberAsync(_other, Ct));
         _duringPermission = null;
         Assert.False(await _guard.CanRevokeMemberAsync(_other, Ct));
+    }
+
+    [Fact]
+    public async Task A_second_instance_can_revoke_manage_inside_the_same_request_without_changing_the_session()
+    {
+        var session = _started;
+        _manage = true;
+        Assert.True(await _guard.CanRevokeMemberAsync(_other, Ct));
+        Assert.True(_requestGrant);
+
+        // Otra copia confirmó la baja. La petición conserva la generación que leyó antes.
+        _manage = false;
+        Assert.True(_requestGrant);
+        Assert.False(await _guard.CanRevokeMemberAsync(_other, Ct));
+        Assert.Equal(session, _started);
+        Assert.False(_requestGrant);
+    }
+
+    [Fact]
+    public async Task The_last_check_discards_even_a_generation_read_while_waiting_for_the_member()
+    {
+        _manage = true;
+        _duringMember = () =>
+        {
+            _requestGrant = _manage;
+            _manage = false;
+        };
+        Assert.False(await _guard.CanRevokeMemberAsync(_other, Ct));
+        Assert.False(_requestGrant);
+    }
+
+    [Fact]
+    public async Task A_still_authorized_administrator_can_repeat_the_check_in_the_same_request()
+    {
+        _manage = true;
+        Assert.True(await _guard.CanRevokeMemberAsync(_other, Ct));
+        Assert.True(await _guard.CanRevokeMemberAsync(_other, Ct));
     }
 
     [Fact]

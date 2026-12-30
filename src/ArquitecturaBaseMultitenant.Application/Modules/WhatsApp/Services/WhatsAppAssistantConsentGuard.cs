@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -17,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// No sustituye la elegibilidad del canal ni la aceptación del aviso. El escritor aporta los datos bajo bloqueo.
 /// </summary>
 internal sealed class WhatsAppAssistantConsentGuard(ICurrentUser user, ITenantContext tenant, IExecutionActorContext actors,
-    IExecutionActorFactory identity, IMemberReader members, IPermissionService permissions, TimeProvider clock)
+    IExecutionActorFactory identity, IMemberReader members, IPermissionService permissions,
+    IRequestCacheGenerations generations, TimeProvider clock)
 {
     internal async Task<bool> OwnsPhoneAsync(Guid periodId, Guid phoneId, LoginMethod method, CancellationToken ct)
     {
@@ -56,6 +58,8 @@ internal sealed class WhatsAppAssistantConsentGuard(ICurrentUser user, ITenantCo
             var current = await members.ListByPeriodIdsAsync([target.PeriodId], token);
             token.ThrowIfCancellationRequested();
             if (current is not [var member] || member != target || tenant.TenantId != organization) return false;
+            // Otra réplica pudo retirar users.manage después del primer control de esta petición.
+            generations.RefreshOnNextRead();
             var grants = await permissions.GetBusinessPermissionsAsync(manager, token);
             return grants.TenantId == organization && grants.Organization.Contains(Permissions.Users.Manage, StringComparer.Ordinal);
         }, ct);
