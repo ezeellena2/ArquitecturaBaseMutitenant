@@ -125,9 +125,9 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
                 new HelpdeskRequestCapabilities(true))
             { Version = item.Version }).SingleOrDefaultAsync(ct);
 
-    public Task<HelpdeskConversationState?> ConversationAsync(Guid id, HelpdeskMemberAccess member, CancellationToken ct) =>
+    public Task<HelpdeskConversationStateRow?> ConversationAsync(Guid id, HelpdeskMemberAccess member, CancellationToken ct) =>
         Requests().Where(r => r.Id == id && r.TenantId == member.TenantId)
-            .Select(r => new HelpdeskConversationState(
+            .Select(r => new HelpdeskConversationStateRow(
                 new HelpdeskRequestScope(r.TenantId, r.AuthorId, r.AuthorPeriodId, r.Visibility, r.Status),
                 r.Type, r.Version, r.DeliveryState, r.JiraId != null,
                 context.Set<HelpdeskParticipant>().Any(p => p.TenantId == r.TenantId && p.RequestId == r.Id

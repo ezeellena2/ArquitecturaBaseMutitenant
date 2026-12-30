@@ -66,19 +66,7 @@ public static class DependencyInjection
         services.AddSingleton<IPhoneNumberParser, LibPhoneNumberParser>();
         services.AddScoped<IJiraConnectionProofStore, JiraConnectionProofStore>();
         services.AddScoped<IJiraAccountClient, JiraAccountClient>();
-        services.AddExternalHttpClient(JiraAccountClient.Name, ExternalHttpProfile.ProviderApi,
-            client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(15);
-                client.MaxResponseContentBufferSize = 1024 * 1024;
-            })
-            .ConfigurePrimaryHttpMessageHandler(static (handler, _) =>
-            {
-                if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
-            });
-        services.AddExternalHttpClient<IDnsTxtLookup, CloudflareDnsTxtLookup>(
-            ExternalHttpProfile.PublicLookup,
-            client => client.Timeout = TimeSpan.FromSeconds(15));
+        AddExternalClients(services);
         services.AddOptions<LoginCodeHashOptions>()
             .BindConfiguration(LoginCodeHashOptions.SectionName)
             .ValidateDataAnnotations();
@@ -161,6 +149,23 @@ public static class DependencyInjection
         }
 
         return services;
+    }
+
+    private static void AddExternalClients(IServiceCollection services)
+    {
+        services.AddExternalHttpClient(JiraAccountClient.Name, ExternalHttpProfile.ProviderApi,
+            client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.MaxResponseContentBufferSize = 1024 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(static (handler, _) =>
+            {
+                if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
+            });
+        services.AddExternalHttpClient<IDnsTxtLookup, CloudflareDnsTxtLookup>(
+            ExternalHttpProfile.PublicLookup,
+            client => client.Timeout = TimeSpan.FromSeconds(15));
     }
 
     private static void AddCapabilityScopes(IServiceCollection services)

@@ -124,19 +124,25 @@ public sealed partial class PlatformJiraConnectionTests
             using var manager = Client(host);
             await OperatorAsync(host, manager);
             await AssertUnconfiguredAsync(manager);
-            version = await SaveAsync(manager, 0, SuccessfulTest(await TestAsync(manager, Initial)));
+            var initial = await TestAsync(manager, Initial);
+            Assert.Equal(0u, initial.GetProperty("version").GetUInt32());
+            version = await SaveAsync(manager, 0, SuccessfulTest(initial));
+            Assert.Equal(version, await CurrentVersionAsync(manager));
             var failed = await TestAsync(manager, new { version, apiKey = Invalid });
             Assert.False(failed.GetProperty("success").GetBoolean());
+            Assert.Equal(version, failed.GetProperty("version").GetUInt32());
             Assert.True(!failed.TryGetProperty("testId", out var proof) || proof.ValueKind == JsonValueKind.Null);
 
-            // La comprobación de la conexión vigente puede incrementar la versión del último control.
-            version = await CurrentVersionAsync(manager);
-            Assert.True((await TestAsync(manager, new { version })).GetProperty("success").GetBoolean());
+            var check = await TestAsync(manager, new { version });
+            Assert.True(check.GetProperty("success").GetBoolean());
             Assert.Equal(new[] { First, Invalid, First }, jira.Calls);
-            version = await CurrentVersionAsync(manager);
-            var rotation = SuccessfulTest(await TestAsync(manager, new { version, apiKey = Next }));
+            Assert.NotEqual(version, check.GetProperty("version").GetUInt32());
+            version = check.GetProperty("version").GetUInt32();
             Assert.Equal(version, await CurrentVersionAsync(manager));
-            version = await SaveAsync(manager, version, rotation);
+            var candidate = await TestAsync(manager, new { version, apiKey = Next });
+            Assert.Equal(version, candidate.GetProperty("version").GetUInt32());
+            Assert.Equal(version, await CurrentVersionAsync(manager));
+            version = await SaveAsync(manager, version, SuccessfulTest(candidate));
         }
 
         // Se conserva la base aislada y el anillo de prueba. El nuevo servidor usa otra cuenta y otro cliente.

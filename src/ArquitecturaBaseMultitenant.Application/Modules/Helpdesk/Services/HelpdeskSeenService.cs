@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
@@ -12,13 +11,10 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Avanza la lectura de una sola persona y sincroniza sus pestañas al confirmar la transacción.</summary>
-internal sealed class HelpdeskSeenService(HelpdeskAccessGuard access, ITenantContext tenant, HelpdeskSeenReceiptPolicy receipts,
+internal sealed class HelpdeskSeenService(HelpdeskAccessGuard access, HelpdeskSeenReceiptPolicy receipts,
     IHelpdeskNoticeRepository repository, ILiveNoticeOutbox outbox, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<HelpdeskSeenService> logger) : IHelpdeskSeenService
 {
-    public string IssueReceipt(Guid requestId, Guid userId, Guid periodId, long seenRevision) =>
-        receipts.Issue(tenant.RequiredTenantId, requestId, userId, periodId, seenRevision);
-
     public Task<Result> MarkAsync(Guid requestId, long seenRevision, string receipt, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HelpdeskMarkSeen", async () =>
         {

@@ -1,9 +1,8 @@
-using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
@@ -28,15 +27,20 @@ public sealed class HelpdeskMessageQueryTests
         var service = Service();
         var first = (await service.ListAsync(id, null, 1, Ct)).Value;
         Assert.Equal(2, first.SeenRevision);
-        Assert.Equal("receipt:2", first.Receipt);
+        var receipts = new HelpdeskSeenReceiptPolicy(protector);
+        var member = (await actor.Guard.CheckMemberAsync(Ct)).Value;
+        Assert.NotNull(first.Receipt);
+        Assert.Equal(2, receipts.Read(member, id, first.Receipt));
+        Assert.Null(receipts.Read(member, Guid.CreateVersion7(), first.Receipt));
         Assert.True(first.HasMore);
         Assert.NotNull(first.NextCursor);
-        await Assert.ThrowsAsync<InvalidCursorException>(() => service.ListAsync(id, "bad", 1, Ct));
-        await Assert.ThrowsAsync<InvalidCursorException>(() => service.ListAsync(Guid.NewGuid(), first.NextCursor, 1, Ct));
+        AssertInvalidCursor(await service.ListAsync(id, "bad", 1, Ct));
+        AssertInvalidCursor(await service.ListAsync(Guid.NewGuid(), first.NextCursor, 1, Ct));
         var next = (await service.ListAsync(id, first.NextCursor, 1, Ct)).Value;
         Assert.False(next.HasMore);
         Assert.Equal(5, next.SeenRevision);
-        Assert.Equal("receipt:5", next.Receipt);
+        Assert.NotNull(next.Receipt);
+        Assert.Equal(5, receipts.Read(member, id, next.Receipt));
     }
 
     [Fact]
@@ -55,6 +59,17 @@ public sealed class HelpdeskMessageQueryTests
         Assert.Null(page.Receipt);
     }
 
+    private static void AssertInvalidCursor(Result<HelpdeskMessagePageResponse> result)
+    {
+        Assert.True(result.IsFailure);
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal(ErrorType.Validation, error.Type);
+        Assert.Equal(ValidationError.ErrorCode, error.Code);
+        var field = Assert.Single(error.Errors);
+        Assert.Equal("after", field.Key);
+        Assert.Equal(ValidationTexts.CursorInvalid, Assert.Single(field.Value));
+    }
+
     private HelpdeskMessageQueryService Service(Action? afterLoad = null)
     {
         var scope = new HelpdeskRequestScope(actor.TenantId, actor.UserId, actor.PeriodId,
@@ -62,19 +77,16 @@ public sealed class HelpdeskMessageQueryTests
         var reader = InterfaceStub.Of<IHelpdeskMessageReader>(new()
         {
             [nameof(IHelpdeskMessageReader.ScopeAsync)] = _ =>
-                Task.FromResult<HelpdeskThreadScope?>(new(scope, 5, true)),
+                Task.FromResult<HelpdeskThreadScopeRow?>(new(scope, 5, true)),
             [nameof(IHelpdeskMessageReader.PageAsync)] = args =>
             {
                 afterLoad?.Invoke();
                 return Task.FromResult(args[1] is null
-                    ? new HelpdeskMessageBatch([], "next", 2)
-                    : new HelpdeskMessageBatch([], null, 5));
+                    ? new HelpdeskMessagePageRow([], "next", 2)
+                    : new HelpdeskMessagePageRow([], null, 5));
             },
         });
-        var seen = InterfaceStub.Of<IHelpdeskSeenService>(new()
-        {
-            [nameof(IHelpdeskSeenService.IssueReceipt)] = args => $"receipt:{args[3]}",
-        });
+        var seen = new HelpdeskSeenReceiptPolicy(protector);
         return new(actor.Guard, reader, InterfaceStub.Of<IUserDisplayNameReader>(new()), seen, protector,
             TimeProvider.System, NullLogger<HelpdeskMessageQueryService>.Instance);
     }

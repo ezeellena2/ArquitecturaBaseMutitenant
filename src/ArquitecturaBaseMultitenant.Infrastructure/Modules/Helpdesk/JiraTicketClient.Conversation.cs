@@ -58,7 +58,7 @@ internal sealed partial class JiraTicketClient
         (await SendJsonAsync<T>(HttpMethod.Get, path, null, HttpStatusCode.OK, ct)).Data;
 
     private async Task<bool> ReadPagesAsync<T>(string path, bool history, Func<T, bool> accept, CancellationToken ct)
-        where T : Row
+        where T : class, IRow
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         int? total = null;
@@ -121,9 +121,9 @@ internal sealed partial class JiraTicketClient
         _ => null,
     };
 
-    private abstract record Row(string? Id);
+    private interface IRow { string? Id { get; } }
     private sealed record OffsetPage<T>(int? StartAt, int? MaxResults, int? Total, bool? IsLast, T[]? Comments, T[]? Values);
-    private sealed record Change(string? Id, string? Created, ChangeItem[]? Items) : Row(Id);
+    private sealed record Change(string? Id, string? Created, ChangeItem[]? Items) : IRow;
     private sealed record ChangeItem(string? FieldId, string? To);
     private sealed record IssueType(State[]? Statuses);
     private sealed record State(string? Id, KeyField? StatusCategory);

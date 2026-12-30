@@ -264576,7 +264576,8 @@
           "success",
           "site",
           "email",
-          "testedAtUtc"
+          "testedAtUtc",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -264599,6 +264600,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
           }
         }
       },

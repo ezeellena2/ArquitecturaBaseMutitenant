@@ -1,11 +1,12 @@
-using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -15,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Protege cada continuación por pedido, cuenta, período y revisión. La pérdida de acceso descarta todo el lote.</summary>
 internal sealed class HelpdeskMessageQueryService(HelpdeskAccessGuard access, IHelpdeskMessageReader reader,
-    IUserDisplayNameReader names, IHelpdeskSeenService seen, IPayloadProtector protector, TimeProvider clock,
+    IUserDisplayNameReader names, HelpdeskSeenReceiptPolicy receipts, IPayloadProtector protector, TimeProvider clock,
     ILogger<HelpdeskMessageQueryService> logger) : IHelpdeskMessageQueryService
 {
     public Task<Result<HelpdeskMessagePageResponse>> ListAsync(Guid requestId, string? after, int pageSize, CancellationToken ct) =>
@@ -32,7 +33,8 @@ internal sealed class HelpdeskMessageQueryService(HelpdeskAccessGuard access, IH
             if (after is not null)
             {
                 var payload = protector.TryUnprotect(after, member.TenantId);
-                if (payload is null || !payload.StartsWith(prefix, StringComparison.Ordinal)) throw new InvalidCursorException();
+                if (payload is null || !payload.StartsWith(prefix, StringComparison.Ordinal))
+                    return FieldErrors.Validation(nameof(after), ValidationTexts.CursorInvalid);
                 position = payload[prefix.Length..];
             }
             var page = await reader.PageAsync(requestId, position, pageSize, scope.Revision, ct);
@@ -50,7 +52,7 @@ internal sealed class HelpdeskMessageQueryService(HelpdeskAccessGuard access, IH
             }).ToArray();
             var next = page.NextCursor is null ? null : protector.Protect(prefix + page.NextCursor, member.TenantId);
             long? through = scope.Participates && member.CanRequest ? page.Through : null;
-            var receipt = through is { } revision ? seen.IssueReceipt(requestId, member.UserId, member.PeriodId, revision) : null;
+            var receipt = through is { } revision ? receipts.Issue(member.TenantId, requestId, member.UserId, member.PeriodId, revision) : null;
             return new HelpdeskMessagePageResponse(items, next, next is not null, through, receipt);
         });
 }

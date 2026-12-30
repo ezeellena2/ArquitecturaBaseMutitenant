@@ -7,7 +7,6 @@ using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Security;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -55,7 +54,7 @@ public sealed class HelpdeskSeenServiceTests
     public async Task A_foreign_receipt_or_revocation_while_waiting_never_marks_seen(string loss)
     {
         var fixture = new Fixture();
-        var receipt = loss == "other" ? fixture.Service.IssueReceipt(fixture.Id, Guid.CreateVersion7(), fixture.Actor.PeriodId, 1)
+        var receipt = loss == "other" ? fixture.Receipts.Issue(fixture.Actor.TenantId, fixture.Id, Guid.CreateVersion7(), fixture.Actor.PeriodId, 1)
             : fixture.Issue(1);
         fixture.Absent = loss == "absent";
         fixture.AfterLock = () =>
@@ -77,6 +76,7 @@ public sealed class HelpdeskSeenServiceTests
         public FakeUnitOfWork Unit { get; } = new();
         public HelpdeskParticipant Participant { get; }
         public Guid Id => Participant.RequestId;
+        public HelpdeskSeenReceiptPolicy Receipts { get; }
         public HelpdeskSeenService Service { get; }
         public Action? AfterLock { get; set; }
         public bool Absent { get; set; }
@@ -87,13 +87,12 @@ public sealed class HelpdeskSeenServiceTests
             var request = HelpdeskRequest.Create(Actor.UserId, Actor.PeriodId, HelpdeskRequestOrigin.Web,
                 HelpdeskRequestType.Problem, "Prueba", "Detalle", HelpdeskVisibility.Private, DateTime.UnixEpoch).Value;
             Participant = HelpdeskParticipant.ForAuthor(request);
-            var tenant = new FakeTenantContext { TenantId = Actor.TenantId, TenantKind = TenantKind.Business };
-            var receipts = new HelpdeskSeenReceiptPolicy(new PayloadProtector(new EphemeralDataProtectionProvider()));
-            Service = new(Actor.Guard, tenant, receipts, this, this, Unit, TimeProvider.System,
+            Receipts = new HelpdeskSeenReceiptPolicy(new PayloadProtector(new EphemeralDataProtectionProvider()));
+            Service = new(Actor.Guard, Receipts, this, this, Unit, TimeProvider.System,
                 NullLogger<HelpdeskSeenService>.Instance);
         }
 
-        public string Issue(long revision) => Service.IssueReceipt(Id, Actor.UserId, Actor.PeriodId, revision);
+        public string Issue(long revision) => Receipts.Issue(Actor.TenantId, Id, Actor.UserId, Actor.PeriodId, revision);
 
         public Task<Result> MarkAsync(long revision, string receipt) => Service.MarkAsync(Id, revision, receipt, Ct);
 

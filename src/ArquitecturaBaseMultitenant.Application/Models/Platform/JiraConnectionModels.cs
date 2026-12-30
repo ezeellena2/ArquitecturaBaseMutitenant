@@ -9,7 +9,7 @@ public sealed record JiraConnectionResponse(uint Version, bool Configured, strin
     public override string ToString() => nameof(JiraConnectionResponse);
 }
 
-public sealed record JiraConnectionTestResponse(bool Success, string Site, Email Email, DateTime TestedAtUtc, Guid? TestId)
+public sealed record JiraConnectionTestResponse(bool Success, string Site, Email Email, DateTime TestedAtUtc, Guid? TestId, uint Version)
 {
     public override string ToString() => nameof(JiraConnectionTestResponse);
 }

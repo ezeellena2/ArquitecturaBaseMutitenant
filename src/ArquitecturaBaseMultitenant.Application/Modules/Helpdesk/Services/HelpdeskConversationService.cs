@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
@@ -33,7 +34,7 @@ internal sealed class HelpdeskConversationService(HelpdeskAccessGuard access, IH
             if (await validator.ValidateAsync(request, ct) is { } error) return error;
             var culture = CultureInfo.CurrentUICulture;
             var text = request.Fixed == true ? HelpdeskTexts.Get("Helpdesk.Fixed", culture)
-                : string.Format(culture, HelpdeskTexts.Get("Helpdesk.StillHappening", culture), request.Text);
+                : DisplayFormatter.FormatResource(HelpdeskTexts.Get("Helpdesk.StillHappening", culture), culture, request.Text!);
             var result = await SaveAsync(id, text, request, ct);
             return result.IsFailure ? result.Error : Result.Success();
         });

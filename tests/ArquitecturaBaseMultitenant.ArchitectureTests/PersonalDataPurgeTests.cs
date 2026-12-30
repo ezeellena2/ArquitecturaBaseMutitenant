@@ -62,6 +62,7 @@ public sealed class PersonalDataPurgeTests
         ["platform.SecurityEvents"] = Kept("la auditoría de seguridad es append-only (0015) y guarda la IP enmascarada"),
         ["platform.ModuleRequests"] = Kept("historial de las decisiones con ids de cuentas que la baja anonimiza"),
         ["platform.PlatformPermissionAssignments"] = Kept("los permisos de un operador de Plataforma, mientras lo sea"),
+        ["platform.JiraConnections"] = Kept("conexión vigente de Plataforma con el correo de la cuenta técnica. La renovación reemplaza la clave protegida"),
         ["platform.PlatformSettings"] = Kept("los correos de contacto de la plataforma, que no son de una persona"),
         ["public_site.PublicPages"] = Kept("los datos de contacto que la organización publica en su página"),
         ["platform.OpenIddictApplications"] = Kept("los clientes de OpenIddict, del seed: su nombre es el de la aplicación"),

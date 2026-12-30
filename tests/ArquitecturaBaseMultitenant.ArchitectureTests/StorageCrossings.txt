@@ -113,6 +113,7 @@ transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormReco
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormRecordRowValues | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormRecordValues | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.FormRecords | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskMessages | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskParticipants | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskRequests | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.StoredFileLinks | aparente
@@ -136,6 +137,7 @@ transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.For
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormRecordRowValues | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormRecordValues | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.FormRecords | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskMessages | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskParticipants | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskRequests | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.StoredFileLinks | baja-de-cuenta

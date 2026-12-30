@@ -33,6 +33,7 @@ public sealed class JiraConnectionController(IJiraConnectionService service) : C
 
     [HttpPost("test")]
     [Idempotent]
+    [ResponseVersion(nameof(JiraConnectionTestResponse.Version))]
     [ProducesResponseType<JiraConnectionTestResponse>(200)]
     [ProducesProblem(400)]
     [ProducesProblem(401)]

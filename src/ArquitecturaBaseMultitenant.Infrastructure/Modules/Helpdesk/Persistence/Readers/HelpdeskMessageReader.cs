@@ -12,19 +12,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistenc
 /// <summary>Recorre el hilo en orden de presentación. Una respuesta demorada puede tener una revisión anterior a la última visible.</summary>
 internal sealed class HelpdeskMessageReader(ApplicationDbContext db, ITenantContext tenant) : IHelpdeskMessageReader
 {
-    public Task<HelpdeskThreadScope?> ScopeAsync(Guid requestId, HelpdeskMemberAccess member, CancellationToken ct)
+    public Task<HelpdeskThreadScopeRow?> ScopeAsync(Guid requestId, HelpdeskMemberAccess member, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        if (member.TenantId != tenantId) return Task.FromResult<HelpdeskThreadScope?>(null);
+        if (member.TenantId != tenantId) return Task.FromResult<HelpdeskThreadScopeRow?>(null);
         return db.Set<HelpdeskRequest>().AsNoTracking()
             .Where(r => r.TenantId == tenantId && r.Id == requestId)
-            .Select(r => new HelpdeskThreadScope(new HelpdeskRequestScope(r.TenantId, r.AuthorId, r.AuthorPeriodId,
+            .Select(r => new HelpdeskThreadScopeRow(new HelpdeskRequestScope(r.TenantId, r.AuthorId, r.AuthorPeriodId,
                 r.Visibility, r.Status), r.ConversationRevision, db.Set<HelpdeskParticipant>().Any(p =>
                     p.TenantId == tenantId && p.RequestId == requestId && p.UserId == member.UserId && p.PeriodId == member.PeriodId)))
             .SingleOrDefaultAsync(ct);
     }
 
-    public async Task<HelpdeskMessageBatch> PageAsync(Guid requestId, string? after, int limit, long revision, CancellationToken ct)
+    public async Task<HelpdeskMessagePageRow> PageAsync(Guid requestId, string? after, int limit, long revision, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         var visible = db.Set<HelpdeskMessage>().AsNoTracking()

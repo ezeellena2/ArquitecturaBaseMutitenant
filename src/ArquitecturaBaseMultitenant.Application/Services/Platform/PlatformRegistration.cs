@@ -19,13 +19,7 @@ internal static class PlatformRegistration
         services.AddScoped<IAssistantScreenSource, PlatformScreenSource>();
         services.AddScoped<IReadCapabilitySource, PlatformJobReadSource>();
         services.AddScoped<IAssistantScreenSource, PlatformJobScreenSource>();
-        services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
-        services.AddScoped<PlatformSettingsAuditWriter>();
-        services.AddScoped<JiraConnectionGuard>();
-        services.AddScoped<IJiraConnectionService, JiraConnectionService>();
-        services.AddScoped<IRateLimitService, RateLimitService>();
-        services.AddOptions<RateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName)
-            .ValidateDataAnnotations().ValidateOnStart();
+        AddPlatformSettings(services);
         services.AddScoped<IPlatformFeatureService, PlatformFeatureService>();
         services.AddScoped<PlatformFeatureListBuilder>();
         services.AddScoped<PlatformFeatureWriter>();
@@ -70,5 +64,16 @@ internal static class PlatformRegistration
         services.AddScoped<PlatformTenantCreator>();
         services.AddScoped<PlatformTenantActivator>();
         return services;
+    }
+
+    private static void AddPlatformSettings(IServiceCollection services)
+    {
+        services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
+        services.AddScoped<PlatformSettingsAuditWriter>();
+        services.AddScoped<JiraConnectionGuard>();
+        services.AddScoped<IJiraConnectionService, JiraConnectionService>();
+        services.AddScoped<IRateLimitService, RateLimitService>();
+        services.AddOptions<RateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName)
+            .ValidateDataAnnotations().ValidateOnStart();
     }
 }

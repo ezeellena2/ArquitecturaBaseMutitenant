@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
 /// <summary>Hechos del pedido actual para calcular los botones y verificar la misma decisión al escribir.</summary>
-public sealed record HelpdeskConversationState(HelpdeskRequestScope Scope, HelpdeskRequestType Type, uint Version,
+public sealed record HelpdeskConversationStateRow(HelpdeskRequestScope Scope, HelpdeskRequestType Type, uint Version,
     HelpdeskDeliveryState Delivery, bool Linked, bool Participates, bool HasOutgoing,
     Guid? Resolution, Guid? Confirmed, DateTime? ClosedAtUtc)
 {

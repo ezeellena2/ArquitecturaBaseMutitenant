@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
@@ -35,16 +36,14 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             if (actor.IsFailure) return actor.Error;
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
             var current = await repository.FindAsync(ct);
-            if (request.Version != (current?.Version ?? 0)) return RequestErrors.ConcurrencyConflict;
-            if (current is not null && (request.Site is not null || request.Email is not null)) return RequestErrors.InvalidRequest;
-            var site = PlatformJiraConnection.NormalizeSite(current?.Site ?? request.Site);
-            var address = EmailInput.Parse(current?.AccountEmail.Value ?? request.Email, nameof(request.Email));
-            if (address.IsFailure) return address.Error;
-            if (site is null) return RequestErrors.InvalidRequest;
+            var version = current?.Version ?? 0;
+            if (request.Version != version) return RequestErrors.ConcurrencyConflict;
+            var target = ResolveAccount(request, current);
+            if (target.IsFailure) return target.Error;
+            var (site, email) = target.Value;
             var testingCurrent = current is not null && request.ApiKey is null;
             var key = testingCurrent ? protector.TryUnprotect(current!.ProtectedKey, current.Id) : request.ApiKey;
             if (!testingCurrent && (string.IsNullOrWhiteSpace(key) || key.Any(char.IsWhiteSpace))) return RequestErrors.InvalidRequest;
-            var email = address.Value;
             var account = key is null ? null : await jira.IdentifyAsync(site, email.Value, key, ct);
             var success = account is not null && (current is null || current.AccountId == account);
             var now = clock.GetUtcNow().UtcDateTime;
@@ -54,28 +53,39 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             Guid? id = null;
             if (testingCurrent)
             {
-                var checkedRow = await unitOfWork.ExecuteInTransactionAsync<Result>(async token =>
+                var checkedRow = await unitOfWork.ExecuteInTransactionAsync<Result<PlatformJiraConnection>>(async token =>
                 {
-                    var row = await repository.GetForUpdateAsync(current!.Version, token);
+                    var row = await repository.GetForUpdateAsync(version, token);
                     if (row is null) return RequestErrors.ConcurrencyConflict;
                     var changes = new SecurityEventChanges();
                     changes.AddBoolean("jiraTestSucceeded", row.LastTestSucceeded, success);
                     changes.AddUtc("jiraTestedAtUtc", row.LastTestedAtUtc, now);
                     row.RecordCheck(success, now);
                     audit.Record("Jira.Test", changes);
-                    return Result.Success();
+                    return row;
                 }, CommitPolicy.OnSuccess, ct);
                 if (checkedRow.IsFailure) return checkedRow.Error;
+                version = checkedRow.Value.Version;
             }
             else if (success)
             {
                 id = Guid.CreateVersion7();
-                var candidate = new PendingJiraConnection(id.Value, actor.Value.UserId, actor.Value.SessionId, request.Version!.Value,
+                var candidate = new PendingJiraConnection(id.Value, actor.Value.UserId, actor.Value.SessionId, version,
                     site, email, account!, protector.Protect(key!, PlatformJiraConnection.SingletonId), now);
                 if (!await proofs.StoreAsync(candidate, ct)) return RequestErrors.ConcurrencyConflict;
             }
-            return new JiraConnectionTestResponse(success, site, email, now, id);
+            return new JiraConnectionTestResponse(success, site, email, now, id, version);
         });
+
+    private static Result<(string Site, Email Email)> ResolveAccount(TestJiraConnectionRequest request, PlatformJiraConnection? current)
+    {
+        if (current is not null && (request.Site is not null || request.Email is not null)) return RequestErrors.InvalidRequest;
+        var site = PlatformJiraConnection.NormalizeSite(current?.Site ?? request.Site);
+        var address = EmailInput.Parse(current?.AccountEmail.Value ?? request.Email, nameof(request.Email));
+        if (address.IsFailure) return address.Error;
+        if (site is null) return RequestErrors.InvalidRequest;
+        return (site, address.Value);
+    }
 
     public Task<Result<JiraConnectionResponse>> SaveAsync(SaveJiraConnectionRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<JiraConnectionResponse>(logger, clock, "JiraConnectionSave", async () =>

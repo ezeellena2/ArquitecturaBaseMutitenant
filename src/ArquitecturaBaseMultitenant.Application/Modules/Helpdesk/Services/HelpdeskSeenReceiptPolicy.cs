@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
@@ -8,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 internal sealed class HelpdeskSeenReceiptPolicy(IPayloadProtector protector)
 {
     internal string Issue(Guid tenantId, Guid requestId, Guid userId, Guid periodId, long revision) =>
-        protector.Protect(Prefix(requestId, userId, periodId) + revision.ToString(CultureInfo.InvariantCulture), tenantId);
+        protector.Protect(Prefix(requestId, userId, periodId) + VersionWireFormatter.Format(revision), tenantId);
 
     internal long? Read(HelpdeskMemberAccess member, Guid requestId, string receipt)
     {

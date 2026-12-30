@@ -15,6 +15,6 @@ public sealed record HelpdeskMessageResponse(Guid Id, string? AuthorName, bool F
     public override string ToString() => nameof(HelpdeskMessageResponse);
 }
 
-public sealed record HelpdeskThreadScope(HelpdeskRequestScope Scope, long Revision, bool Participates);
+public sealed record HelpdeskThreadScopeRow(HelpdeskRequestScope Scope, long Revision, bool Participates);
 public sealed record HelpdeskMessageRow(Guid? AuthorId, HelpdeskMessageResponse Item);
-public sealed record HelpdeskMessageBatch(IReadOnlyList<HelpdeskMessageRow> Items, string? NextCursor, long Through);
+public sealed record HelpdeskMessagePageRow(IReadOnlyList<HelpdeskMessageRow> Items, string? NextCursor, long Through);

@@ -190,7 +190,7 @@ public sealed class HelpdeskRequestQueryServiceTests
                 },
                 [nameof(IHelpdeskRequestReader.FindDetailAsync)] = _ => Read<HelpdeskRequestDetailResponse?>(
                     new(item, "detalle", HelpdeskRequestOrigin.Web, null, [], new(false))),
-                [nameof(IHelpdeskRequestReader.ConversationAsync)] = _ => Task.FromResult<HelpdeskConversationState?>(
+                [nameof(IHelpdeskRequestReader.ConversationAsync)] = _ => Task.FromResult<HelpdeskConversationStateRow?>(
                     new(Scope, item.Type, 0, HelpdeskDeliveryState.Delivered, true, true, false, null, null, null)),
                 [nameof(IHelpdeskRequestReader.FindTitleAsync)] = _ => Read<string?>(item.Title),
             });

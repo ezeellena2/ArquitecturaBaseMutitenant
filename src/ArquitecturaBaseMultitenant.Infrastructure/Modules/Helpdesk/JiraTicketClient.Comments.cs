@@ -42,6 +42,6 @@ internal sealed partial class JiraTicketClient
         return true;
     }
 
-    private sealed record Comment(string? Id, Account? Author, string? Created, string? Updated, Node? Body) : Row(Id);
+    private sealed record Comment(string? Id, Account? Author, string? Created, string? Updated, Node? Body) : IRow;
     private sealed record Node(string? Type, int? Version, Node[]? Content, string? Text);
 }
