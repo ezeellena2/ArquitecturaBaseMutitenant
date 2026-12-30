@@ -77,6 +77,49 @@ public sealed class HelpdeskFailureCaptureTests
     }
 
     [Fact]
+    public void A_reentrant_copy_of_the_same_103_fields_cannot_borrow_the_original_event_identity()
+    {
+        using var provider = Provider();
+        var target = provider.CreateLogger(Category);
+        ExceptionLog.Write(new ReentrantLogger(target), "Process", new InvalidOperationException(Private));
+
+        Assert.Equal(typeof(InvalidOperationException).FullName, Read().ExceptionType);
+        Assert.False(queue.TryRead(out _));
+        Assert.Equal(0, queue.Dropped);
+    }
+
+    /// <summary>Reenvía el evento auténtico y una copia de sus campos mientras sigue en curso la misma llamada.</summary>
+    private sealed class ReentrantLogger(ILogger target) : ILogger
+    {
+        public bool IsEnabled(LogLevel logLevel) => target.IsEnabled(logLevel);
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => target.BeginScope(state);
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Assert.Null(exception);
+            Assert.Equal(LogLevel.Error, logLevel);
+            Assert.Equal(103, eventId.Id);
+            Assert.Equal("LogFailure", eventId.Name);
+            var fields = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(state);
+            Assert.Equal(4, fields.Count);
+            var copy = fields.ToArray();
+            Assert.True(ExceptionLog.IsStandalone(state, typeof(InvalidOperationException)));
+            Assert.False(ExceptionLog.IsStandalone(state, typeof(FormatException)));
+            Assert.False(ExceptionLog.IsStandalone(copy, typeof(InvalidOperationException)));
+            var values = copy.ToDictionary(pair => pair.Key, pair => Assert.IsType<string>(pair.Value), StringComparer.Ordinal);
+            Assert.Equal("Process", values["Operation"]);
+            Assert.Equal(nameof(InvalidOperationException), values["ExceptionType"]);
+            Assert.Empty(values["StackTrace"]);
+            Assert.Equal("Failed {Operation}: {ExceptionType}\n{StackTrace}", values["{OriginalFormat}"]);
+            var message = formatter(state, exception);
+            Assert.Equal("Failed Process: InvalidOperationException\n", message);
+            target.Log(logLevel, eventId, copy, null, (_, _) => message);
+            target.Log(logLevel, eventId, state, exception, formatter);
+        }
+    }
+
+    [Fact]
     public void An_aggregate_preserves_each_safe_log_event_in_order_without_leaking_capture_context()
     {
         var logger = new FakeLogger<HelpdeskFailureCaptureTests>();
@@ -95,8 +138,10 @@ public sealed class HelpdeskFailureCaptureTests
             Assert.Null(entry.Exception);
             Assert.DoesNotContain(Private, entry.Message);
         });
-        ExceptionLog.Write(logger, "Process", new InvalidOperationException(Private));
-        Assert.False(ExceptionLog.IsStandalone(typeof(InvalidOperationException)));
+        using var provider = Provider();
+        ExceptionLog.Write(provider.CreateLogger(Category), "Process", new InvalidOperationException(Private));
+        Assert.Equal(typeof(InvalidOperationException).FullName, Read().ExceptionType);
+        Assert.False(queue.TryRead(out _));
     }
 
     [Fact]

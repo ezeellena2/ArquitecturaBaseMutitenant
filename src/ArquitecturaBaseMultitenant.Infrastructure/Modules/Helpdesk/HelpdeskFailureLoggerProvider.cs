@@ -74,11 +74,11 @@ internal sealed class HelpdeskFailureLoggerProvider(HelpdeskFailureQueue queue, 
                 var type = exception?.GetType().FullName;
                 if (exception is null && eventId.Id == 103 && eventId.Name == "LogFailure")
                 {
-                    // Cada parte de una cadena llega por separado. Un fragmento no acredita el origen del conjunto.
+                    // Un fragmento o una copia del mismo registro no acredita el origen de la falla.
                     if (state is not IReadOnlyList<KeyValuePair<string, object?>> fields
                         || fields.FirstOrDefault(pair => pair.Key == "ExceptionType").Value is not string name
                         || !known.TryGetValue(name, out var registered)
-                        || !ExceptionLog.IsStandalone(registered) || Excluded(registered)) return;
+                        || !ExceptionLog.IsStandalone(state, registered) || Excluded(registered)) return;
                     type = registered.FullName;
                 }
                 var text = FormattableString.Invariant($"{category}|{eventId.Id}|{type}|{source.RouteTemplate}");
