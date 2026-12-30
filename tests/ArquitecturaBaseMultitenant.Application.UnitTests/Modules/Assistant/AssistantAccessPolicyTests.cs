@@ -158,6 +158,9 @@ public sealed class AssistantAccessPolicyTests
     /// </summary>
     [Theory]
     [InlineData("nothing", true)]
+    [InlineData("assistant use", false)]
+    [InlineData("nothing without queries", true)]
+    [InlineData("assistant use without queries", false)]
     [InlineData("a permission", false)]
     [InlineData("one of the two companies", false)]
     [InlineData("the module", false)]
@@ -179,6 +182,8 @@ public sealed class AssistantAccessPolicyTests
             new([], [Permissions.Companies.Read, Permissions.Company.Members.Read], null, new HashSet<Guid> { OtherCompany }),
             new([Permissions.Forms.Read], [], "forms", new HashSet<Guid>()),
         ];
+        if (lost is "nothing without queries" or "assistant use without queries") consulted = [];
+        if (lost is "assistant use" or "assistant use without queries") organization.Remove(Permissions.Assistant.Use);
         if (lost == "a permission") organization.Remove(Permissions.Roles.Read);
         if (lost == "one of the two companies") companies.Remove(OtherCompany);
         if (lost == "one of two alternatives") organization.Remove(Permissions.Companies.Read);
