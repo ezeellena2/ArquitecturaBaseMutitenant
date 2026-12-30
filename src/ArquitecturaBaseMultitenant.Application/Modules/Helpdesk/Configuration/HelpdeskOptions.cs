@@ -33,14 +33,17 @@ internal sealed partial class HelpdeskOptionsValidator : IValidateOptions<Helpde
         ArgumentNullException.ThrowIfNull(options);
         var jira = options.Jira;
         var failures = new List<string>();
-        if (!Uri.TryCreate(jira.BaseUrl, UriKind.Absolute, out var site) || site.Scheme != Uri.UriSchemeHttps
-            || site.UserInfo.Length != 0 || site.Query.Length != 0 || site.Fragment.Length != 0 || site.AbsolutePath != "/")
-            failures.Add("Helpdesk:Jira:BaseUrl must be an HTTPS site URL without credentials, path, query or fragment.");
+        if (jira.BaseUrl is not null || jira.AccountEmail is not null || jira.ApiToken is not null)
+        {
+            if (!Uri.TryCreate(jira.BaseUrl, UriKind.Absolute, out var site) || site.Scheme != Uri.UriSchemeHttps
+                || site.UserInfo.Length != 0 || site.Query.Length != 0 || site.Fragment.Length != 0 || site.AbsolutePath != "/")
+                failures.Add("Helpdesk:Jira:BaseUrl must be an HTTPS site URL without credentials, path, query or fragment.");
+            if (Email.Create(jira.AccountEmail).IsFailure) failures.Add("Invalid Helpdesk:Jira:AccountEmail.");
+            if (string.IsNullOrWhiteSpace(jira.ApiToken)) failures.Add("Missing Helpdesk:Jira:ApiToken.");
+        }
         if (jira.ProjectKey != "SOP") failures.Add("Helpdesk:Jira:ProjectKey must identify the support project SOP.");
         if (string.IsNullOrWhiteSpace(jira.ProblemIssueTypeId)) failures.Add("Missing Helpdesk:Jira:ProblemIssueTypeId.");
         if (string.IsNullOrWhiteSpace(jira.ImprovementIssueTypeId)) failures.Add("Missing Helpdesk:Jira:ImprovementIssueTypeId.");
-        if (Email.Create(jira.AccountEmail).IsFailure) failures.Add("Invalid Helpdesk:Jira:AccountEmail.");
-        if (string.IsNullOrWhiteSpace(jira.ApiToken)) failures.Add("Missing Helpdesk:Jira:ApiToken.");
         if (options.CustomerLabel is null || !CustomerLabelFormat().IsMatch(options.CustomerLabel))
             failures.Add("Invalid Helpdesk:CustomerLabel. Use cliente- followed by the short installation name.");
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

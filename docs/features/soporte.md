@@ -46,7 +46,7 @@ Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}]
 
 1. La API comprueba permisos, disponibilidad, formato de las capturas y cupo. Guarda el pedido y el turno de envío en la misma transacción. La clave de idempotencia evita duplicar el alta si se pierde la respuesta.
 2. El turno `helpdesk.sync-requests` actualiza la fila de Plataforma por revisión. El detalle se consulta en la organización de origen. Las capturas se referencian desde el registro común de archivos.
-3. El envío usa la [conexión con Jira](../despliegue/jira.md). Si se pierde el acuse, busca la coincidencia antes de volver a crear. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
+3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md) como informante. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse, busca la coincidencia antes de volver a crear. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
 4. Una señal firmada inicia la relectura. Un borrado confirmado se registra directamente. Los avisos en vivo hacen que el navegador consulte con los permisos actuales.
 5. El trabajo diario contrasta cambios y retira pedidos vencidos. Durante el mantenimiento de una organización espera al siguiente recorrido. Apagar el módulo mantiene la conservación de los datos.
 

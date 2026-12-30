@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 public interface IJiraConnectionRepository
 {
     Task<PlatformJiraConnection?> FindAsync(CancellationToken ct);
+    Task<string?> FindSiteAsync(CancellationToken ct);
     Task<PlatformJiraConnection?> GetForUpdateAsync(uint expectedVersion, CancellationToken ct);
     void Add(PlatformJiraConnection row);
 }

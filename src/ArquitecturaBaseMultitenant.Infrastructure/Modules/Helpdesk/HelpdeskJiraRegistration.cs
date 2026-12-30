@@ -9,9 +9,9 @@ internal static class HelpdeskJiraRegistration
 {
     internal static void AddHelpdeskJira(this IServiceCollection services)
     {
-        services.AddTransient<IHelpdeskTicketClient>(provider => provider.GetRequiredService<JiraTicketClient>());
-        services.AddTransient<IHelpdeskConversationClient>(provider => provider.GetRequiredService<JiraTicketClient>());
-        services.AddExternalHttpClient<JiraTicketClient>(ExternalHttpProfile.ProviderApi,
+        services.AddTransient<IHelpdeskTicketClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
+        services.AddTransient<IHelpdeskConversationClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
+        services.AddExternalHttpClient<HelpdeskPlatformJiraClient>(ExternalHttpProfile.ProviderApi,
             client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(15);

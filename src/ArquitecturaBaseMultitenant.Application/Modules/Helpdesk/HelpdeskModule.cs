@@ -17,7 +17,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 public static partial class HelpdeskModule
 {
     public static bool IsConfigured(IConfiguration configuration) =>
-        !string.IsNullOrWhiteSpace(configuration["Helpdesk:Jira:BaseUrl"]);
+        !string.IsNullOrWhiteSpace(configuration["Helpdesk:Jira:BaseUrl"])
+        || !string.IsNullOrWhiteSpace(configuration["Helpdesk:CustomerLabel"]);
 
     public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, IConfiguration configuration, bool exportContract = false)
     {

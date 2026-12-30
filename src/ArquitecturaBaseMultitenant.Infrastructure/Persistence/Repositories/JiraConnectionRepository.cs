@@ -12,6 +12,10 @@ internal sealed class JiraConnectionRepository(ApplicationDbContext db) : IJiraC
     public Task<PlatformJiraConnection?> FindAsync(CancellationToken ct) =>
         db.Set<PlatformJiraConnection>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == PlatformJiraConnection.SingletonId, ct);
 
+    public Task<string?> FindSiteAsync(CancellationToken ct) =>
+        db.Set<PlatformJiraConnection>().AsNoTracking().Where(row => row.Id == PlatformJiraConnection.SingletonId)
+            .Select(row => row.Site).SingleOrDefaultAsync(ct);
+
     public async Task<PlatformJiraConnection?> GetForUpdateAsync(uint expectedVersion, CancellationToken ct)
     {
         db.RequireTransaction();

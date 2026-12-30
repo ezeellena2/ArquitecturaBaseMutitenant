@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Habla con una instalación fija de Jira. Un fallo nunca devuelve cuerpos, rutas, etiquetas ni secretos.</summary>
-internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock)
+internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock, string? reporterId = null)
     : IHelpdeskTicketClient, IHelpdeskConversationClient
 {
     private const string IssuePath = "rest/api/3/issue";
@@ -56,18 +56,16 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     {
         if (!draft.Target.IsValid || !Enum.IsDefined(draft.Type)) return new(HelpdeskTicketOutcome.Inaccessible);
         var typeId = draft.Type == HelpdeskRequestType.Problem ? Jira.ProblemIssueTypeId : Jira.ImprovementIssueTypeId;
-        var body = new
+        var fields = new Dictionary<string, object>
         {
-            fields = new
-            {
-                project = new { key = Jira.ProjectKey },
-                issuetype = new { id = typeId },
-                summary = draft.Title,
-                description = Description(draft),
-                labels = new[] { Customer, draft.Target.OrganizationLabel, draft.Target.RequestLabel },
-            },
+            ["project"] = new { key = Jira.ProjectKey },
+            ["issuetype"] = new { id = typeId },
+            ["summary"] = draft.Title,
+            ["description"] = Description(draft),
+            ["labels"] = new[] { Customer, draft.Target.OrganizationLabel, draft.Target.RequestLabel },
         };
-        var response = await SendAsync(HttpMethod.Post, IssuePath, body, ct);
+        if (reporterId is not null) fields.Add("reporter", new { id = reporterId });
+        var response = await SendAsync(HttpMethod.Post, IssuePath, new { fields }, ct);
         if (response.Issue is not { } issue) return response.Failure;
         return IdentityMatches(issue) ? new(HelpdeskTicketOutcome.Linked, issue.Id, issue.Key)
             : new(HelpdeskTicketOutcome.Uncertain, RetryAfter: response.Failure.RetryAfter);
