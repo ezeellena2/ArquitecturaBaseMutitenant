@@ -184956,7 +184956,8 @@
                       ],
                       "ownKeyModels": [ ],
                       "providerIssue": "example",
-                      "unsupportedProvider": false
+                      "unsupportedProvider": false,
+                      "employeeWhatsAppEnabled": false
                     }
                   },
                   "ownKeyAllowed": {
@@ -185065,7 +185066,8 @@
                         }
                       ],
                       "providerIssue": "example",
-                      "unsupportedProvider": false
+                      "unsupportedProvider": false,
+                      "employeeWhatsAppEnabled": false
                     }
                   },
                   "noEligibleModels": {
@@ -185085,7 +185087,8 @@
                       "platformKeyModels": [ ],
                       "ownKeyModels": [ ],
                       "providerIssue": "example",
-                      "unsupportedProvider": false
+                      "unsupportedProvider": false,
+                      "employeeWhatsAppEnabled": false
                     }
                   }
                 }
@@ -265547,8 +265550,12 @@
           "unsupportedProvider": {
             "type": "boolean",
             "description": "El proveedor guardado no lo conoce esta versión: la conexión queda pausada; guardar sin clave lo descarta (ADR 0064 §6)."
+          },
+          "employeeWhatsAppEnabled": {
+            "type": "boolean"
           }
-        }
+        },
+        "description": "Presenta los límites y modelos de la organización sin exponer las credenciales del proveedor."
       },
       "OrganizationAuditActorResponse": {
         "required": [
@@ -276462,8 +276469,15 @@
               "integer"
             ],
             "format": "uint32"
+          },
+          "employeeWhatsAppEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
-        }
+        },
+        "description": "Recibe los cambios de configuración de la organización y oculta la clave al registrar el pedido."
       },
       "UpdateOrganizationBrandHttpRequest": {
         "type": "object",

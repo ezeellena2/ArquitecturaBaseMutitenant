@@ -213,7 +213,7 @@ fin-de-membresia | empresas | no | Los accesos a las empresas ya los saca usuari
 fin-de-membresia | pagina-publica | no | Hay una sola página por organización y no guarda nada de cada miembro
 fin-de-membresia | personal | no | El espacio personal es de la persona: dejar un trabajo no tiene que tocarlo
 fin-de-membresia | plataforma | no | Un operador no es miembro de ninguna organización: no tiene una membresía que termine
-fin-de-membresia | WhatsApp | no | Los chats de quien pierde el acceso los suelta WhatsAppMemberAccessObserver, también si solo le sacan el permiso
+fin-de-membresia | WhatsApp | sí | WhatsAppMembershipEndParticipant
 fin-de-membresia | Assistant | sí | AssistantMembershipEndParticipant
 fin-de-membresia | Forms | sí | FormsMembershipEndParticipant, FormsMembershipRetentionParticipant
 fin-de-membresia | Integrations | no | La credencial tiene roles propios y sigue andando aunque se vaya quien la creó: se da de baja a mano

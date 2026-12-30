@@ -24,6 +24,15 @@ public sealed class WhatsAppConversationLink : Entity, IConsumerBusinessShared, 
     public string? ConsumerName { get; private set; }
     public DateTime LinkedAtUtc { get; private set; }
     public WhatsAppConversationLinkState State { get; private set; }
+    public DateTime? AssistantAllowedAtUtc { get; private set; }
+
+    public void AllowAssistant(DateTime allowedAtUtc)
+    {
+        if (allowedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(allowedAtUtc));
+        AssistantAllowedAtUtc ??= allowedAtUtc;
+    }
+
+    public void RevokeAssistant() => AssistantAllowedAtUtc = null;
     [NotAudited]
     public DateTime? LastInboundAtUtc { get; private set; }
     [NotAudited]
@@ -94,6 +103,7 @@ public sealed class WhatsAppConversationLink : Entity, IConsumerBusinessShared, 
 
     public void Unlink()
     {
+        RevokeAssistant();
         State = WhatsAppConversationLinkState.Unlinked;
         ConsumerName = null;
         LastMessageAtUtc = null;

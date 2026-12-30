@@ -80,7 +80,10 @@ internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITen
         var row = await context.Set<AssistantOrganizationSettings>().AsNoTracking().Where(value => value.TenantId == tenantId)
             .Select(value => new AssistantOrganizationSettingsRow(Enum.Parse<AssistantMode>(value.Mode), value.ModelId,
                 Enum.Parse<AssistantEffort>(value.Effort), value.DailyMessageLimit, value.MonthlyBudget, value.RetentionDays,
-                value.EncryptedApiKey != null, value.MaskedKeySuffix, value.Version, null)).SingleOrDefaultAsync(ct);
+                value.EncryptedApiKey != null, value.MaskedKeySuffix, value.Version, null)
+            {
+                EmployeeWhatsAppEnabled = value.EmployeeWhatsAppEnabled,
+            }).SingleOrDefaultAsync(ct);
         if (row is null) return null;
         var issue = await context.Set<AssistantOrganizationProviderIssue>().AsNoTracking().Where(value => value.TenantId == tenantId)
             .Select(value => value.Code).SingleOrDefaultAsync(ct);

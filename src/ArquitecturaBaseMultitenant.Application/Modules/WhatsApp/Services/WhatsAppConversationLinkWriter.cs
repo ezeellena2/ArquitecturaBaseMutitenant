@@ -53,6 +53,12 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
         if (string.IsNullOrWhiteSpace(organization) || channel?.DisplayNumber is not { } number) return;
         if (existing is not null) links.Remove(existing);
         var link = WhatsAppConversationLink.CreateUnlinked(personal, chat.Id, account, organization, number, atUtc);
+        // Owner exige propiedad revalidada bajo bloqueo. OriginalMethod solo se entrega si también se puede iniciar sesión.
+        if (chat.Inbox == WhatsAppInbox.Internal && chat.MemberUserId == account
+            && context.OriginalMethodVerifiedAtUtc <= context.Message.ReceivedAtUtc
+            && context.Contact is { MethodId: { } phoneId } contact && contact.Id == context.Message.ContactId
+            && contact.UserId == account && contact.WaId == chat.WaId && phoneId == context.Message.OriginalMethodId)
+            await links.MoveAssistantAccessAsync(link, chat, phoneId, ct);
         links.Add(link);
         liveNotices.Personal(account, link.Id);
     }
