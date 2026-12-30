@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-16_
 
-**Estado:** en curso · S1. Primer par integrado (#301 y web #122), incluidas la migración sobre Marca, la bandeja de Plataforma, la búsqueda sobre todo el historial y las seis pantallas con sus permisos y ayudas. Jira simulado. Consultas B8a integradas con el Asistente y MCP (#311 y web #129). La comprobación adicional de privacidad sigue aparte. Por WhatsApp espera a E2. B8b y F7 esperan a E3. Faltan los controles de cierre de S1.
+**Estado:** en curso · S1. Primer par integrado (#301 y web #122), incluidas la migración sobre Marca, la bandeja de Plataforma, la búsqueda sobre todo el historial y las seis pantallas con sus permisos y ayudas. Jira simulado. Consultas B8a integradas con el Asistente y MCP (#311 y web #129). Se integraron las pruebas de paridad (#334 y web #135) y la revalidación de permisos al entregar la lista y la ficha (#337). Al retirar la lectura durante la consulta, el Asistente y MCP no entregan el resultado nuevo. La revisión del historial previo queda aparte. Por WhatsApp espera a E2. B8b y F7 esperan a E3. Faltan los controles de cierre de S1.
 
 **Quién:** Codex toma S1 por indicación de coordinación. La revisión independiente sigue la [condición de cierre](../../guides/condicion-de-cierre.md).
 
@@ -15,7 +15,7 @@ _Fecha de origen · 2026-12-16_
 | Entrega | Arranca con |
 |---|---|
 | S1 · Pedir y ver | N0. Los canales, cada parte de la Base de IA. Carpetas ya dejó el menú en `main` |
-| S2 · Conversar | El 30/12 se autorizó trabajar sobre S1 integrada. La integración espera a la verificación de privacidad de #319 y al cierre de S1. B15 espera a los canales. |
+| S2 · Conversar | El 30/12 se autorizó trabajar sobre S1 integrada. El bloqueo de #319 se resolvió. Para integrar queda el cierre de S1. B15 espera a los canales. |
 | S4 · Parecidos | S2 en `main` |
 | S2b · Avisos por WhatsApp | S2 en `main`. La plantilla, solo para después de 24 horas |
 | S6 · Fallas automáticas | S2 en `main` |
