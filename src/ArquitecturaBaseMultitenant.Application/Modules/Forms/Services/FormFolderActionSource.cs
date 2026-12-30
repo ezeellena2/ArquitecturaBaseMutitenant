@@ -480,7 +480,8 @@ internal sealed class FormFolderActionSource(
                 ParentFolderField => previous,
                 _ => view.Before,
             },
-        })]) { References = WithReferences(resolution, byId).References };
+        })])
+        { References = WithReferences(resolution, byId).References };
     }
 
     private async Task<Result<IReadOnlyList<AssistantActionValueView>>> BuildFormViewsAsync(AssistantActionResolution resolution, CancellationToken ct)

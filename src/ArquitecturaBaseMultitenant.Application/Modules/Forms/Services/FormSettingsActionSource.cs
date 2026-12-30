@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Resources;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -18,7 +20,7 @@ using FluentValidation;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>Prepara el cambio del máximo de archivos de la organización activa sin guardar la configuración.</summary>
-internal sealed class FormSettingsActionSource(FormSettingsResolver settings, ITenantContext tenant,
+internal sealed class FormSettingsActionSource(IFormSettingsActionReader settings, ITenantContext tenant,
     IEnumerable<IValidator<UpdateFormSettingsRequest>> validators) : IAssistantActionPreparationSource
 {
     private const string ActionId = "forms.settings.edit";
@@ -122,23 +124,27 @@ internal sealed class FormSettingsActionSource(FormSettingsResolver settings, IT
         {
             var change = Compare(row, value);
             needsScreen |= change.NeedsScreen;
-            views.Add(new(value.Field, value.Value, null, null) { Before = change.Before?.ToString(CultureInfo.InvariantCulture) });
+            views.Add(new(value.Field, value.Value, null, null)
+            {
+                Before = change.Before is { } previous ? DisplayFormatter.FormatResource("{0}", CultureInfo.CurrentCulture, previous) : null,
+            });
         }
         return new AssistantActionReview(new(id, TargetLabel, row.Version), views) { NeedsScreen = needsScreen };
     }
 
-    private static (int? Before, bool NeedsScreen) Compare(FormOrganizationSettingsResponse row, AssistantActionInput input)
+    private static (int? Before, bool NeedsScreen) Compare(FormOrganizationSettingsRow row, AssistantActionInput input)
     {
         var proposed = input.Value.GetInt32();
+        var limits = row.DocumentLimits;
         return input.Field switch
         {
             MaxFileMiBField => (row.MaxFileMiB, false),
-            "loadsPerSpreadsheet" => (row.LoadsPerSpreadsheet, proposed > row.LoadsPerSpreadsheet),
-            "pdfPages" => (row.PdfPages, proposed > row.PdfPages),
-            "rereadsPerPersonPerDay" => (row.RereadsPerPersonPerDay, proposed > row.RereadsPerPersonPerDay),
-            "similarDocumentsToSuggest" => (row.SimilarDocumentsToSuggest, false),
-            "proposedExpiryDays" => (row.ProposedExpiryDays, proposed < row.ProposedExpiryDays),
-            "discardedRetentionDays" => (row.DiscardedRetentionDays, proposed < row.DiscardedRetentionDays),
+            "loadsPerSpreadsheet" => (limits.LoadsPerSpreadsheet, proposed > limits.LoadsPerSpreadsheet),
+            "pdfPages" => (limits.PdfPages, proposed > limits.PdfPages),
+            "rereadsPerPersonPerDay" => (limits.RereadsPerPersonPerDay, proposed > limits.RereadsPerPersonPerDay),
+            "similarDocumentsToSuggest" => (limits.SimilarDocumentsToSuggest, false),
+            "proposedExpiryDays" => (limits.ProposedExpiryDays, proposed < limits.ProposedExpiryDays),
+            "discardedRetentionDays" => (limits.DiscardedRetentionDays, proposed < limits.DiscardedRetentionDays),
             _ => (null, true),
         };
     }

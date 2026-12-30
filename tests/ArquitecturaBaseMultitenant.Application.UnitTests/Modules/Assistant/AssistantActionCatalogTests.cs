@@ -391,8 +391,16 @@ public sealed class AssistantActionCatalogTests
             Fields = [new() { Name = "limit", Type = AssistantActionFieldType.WholeNumber }],
         };
         var stored = new AssistantProposalValues("Nombre privado", [new("limit", Json(12), null, null)]);
-        var seal = new { turnId = Guid.NewGuid(), action = action.Key, targetId = PersonId, baseVersion = 7,
-            needsScreen = false, references = Array.Empty<AssistantActionReference>(), previousNumbers = new { limit = 8 } };
+        var seal = new
+        {
+            turnId = Guid.NewGuid(),
+            action = action.Key,
+            targetId = PersonId,
+            baseVersion = 7,
+            needsScreen = false,
+            references = Array.Empty<AssistantActionReference>(),
+            previousNumbers = new { limit = 8 }
+        };
         var row = AssistantProposal.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), UserId, action.Id, action.Version,
             AssistantTurnJson.Serialize(stored), PersonId, 7, DateTime.UnixEpoch, AssistantTurnJson.Serialize(seal));
         row.MarkApplied(null, DateTime.UnixEpoch.AddMinutes(1));
@@ -435,7 +443,8 @@ public sealed class AssistantActionCatalogTests
         Assert.Equal(2, rows.Count);
         var review = new AssistantActionReview(null,
             [new("email", Json("ana@example.com"), null, null) { FieldName = "Correo" },
-             new("roles", Json("add"), "Ventas", null) { FieldName = "Roles" }]) { References = [role] };
+             new("roles", Json("add"), "Ventas", null) { FieldName = "Roles" }])
+        { References = [role] };
         var outcome = new AssistantActionReviewOutcome(null, Invite, review) { Title = "Invitar" };
         var current = Builder(outcome);
         Assert.Equal(before || after ? "screen" : "chat", (await current.BuildAsync(rows[0], Ct)).Response.ConfirmIn);
@@ -486,7 +495,8 @@ public sealed class AssistantActionCatalogTests
             Outcome = AssistantActionToolData.Accepted,
             ProposalId = Guid.NewGuid(),
             Resolution = new AssistantActionResolution(Invite, null, null,
-                [new("email", Json(email), Json(email), null), new("roles", Json("Ventas"), Json(role.Id), null)]) { References = [role] },
+                [new("email", Json(email), Json(email), null), new("roles", Json("Ventas"), Json(role.Id), null)])
+            { References = [role] },
         };
         var saved = await writer.SaveOf(new("{}", []) { Action = data }, needsScreen)!(turn, Ct);
         Assert.True(saved.IsSuccess);

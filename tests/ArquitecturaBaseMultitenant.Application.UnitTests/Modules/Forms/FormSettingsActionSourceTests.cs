@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Validation;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -106,7 +107,7 @@ public sealed class FormSettingsActionSourceTests
     {
         var tenant = new FakeTenantContext { TenantId = organization, TenantKind = TenantKind.Business };
         var settings = new FormSettingsResolver(reader, new([new FormsModuleLimitContributor(reader)]), tenant);
-        return new FormSettingsActionSource(settings, tenant, [new UpdateFormSettingsRequestValidator()]);
+        return new FormSettingsActionSource(new FormSettingsActionReader(reader, settings), tenant, [new UpdateFormSettingsRequestValidator()]);
     }
 
     private sealed class SettingsReader : IFormSettingsReader

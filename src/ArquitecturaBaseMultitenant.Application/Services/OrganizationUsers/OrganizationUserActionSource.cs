@@ -290,7 +290,8 @@ internal sealed class OrganizationUserActionSource(
                 confirmation.Role(role);
                 var label = RoleTexts.Name(role.Name);
                 views.Add(new(value.Field, JsonSerializer.SerializeToElement(new { op = element.Op, id = role.Id.ToString("D") }),
-                    label, element.Doubt) { Before = current.Contains((role.Id, place)) ? label : null });
+                    label, element.Doubt)
+                { Before = current.Contains((role.Id, place)) ? label : null });
             }
         }
         return new AssistantActionReview(target, views) { NeedsScreen = confirmation.NeedsScreen, References = confirmation.References };

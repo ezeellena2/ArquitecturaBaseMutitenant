@@ -37,7 +37,8 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
         var seal = new AssistantProposalSeal(turn.Id, resolution.Action.Key, resolution.TargetId, resolution.BaseVersion,
             resolution.NeedsScreen || resolution.Action.ConfirmIn != AssistantActionConfirmIn.Chat
             || resolution.Values.Count > AssistantActionLimits.MaxChatFields || resolution.Values.Any(value => value.Doubt is not null),
-            resolution.References) { PreviousNumbers = resolution.PreviousNumbers };
+            resolution.References)
+        { PreviousNumbers = resolution.PreviousNumbers };
         proposals.Add(AssistantProposal.Create(id, turn.ConversationId, turn.AssistantMessageId, Owner, resolution.Action.Id,
             resolution.Action.Version, values, resolution.TargetId, resolution.BaseVersion, Now, AssistantTurnJson.Serialize(seal)));
         return Result.Success();

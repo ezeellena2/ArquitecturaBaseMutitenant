@@ -748,7 +748,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleQuest
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleReferenceGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormRuleTextPolicy.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormSettingsResolver.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormSettingsService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormStructuredAuthoring.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormStructuredAuthoringCreator.cs

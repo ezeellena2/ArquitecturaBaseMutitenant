@@ -252,6 +252,7 @@ public static class FormsModule
     private static void AddDocumentSettings(IServiceCollection services)
     {
         services.AddScoped<FormSettingsResolver>();
+        services.AddScoped<IFormFileLimitPolicy>(provider => provider.GetRequiredService<FormSettingsResolver>());
         services.AddScoped<IFormDocumentRetentionPolicy>(provider => provider.GetRequiredService<FormSettingsResolver>());
     }
 
