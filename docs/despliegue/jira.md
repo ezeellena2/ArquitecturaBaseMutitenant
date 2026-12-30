@@ -6,6 +6,8 @@ La [bandeja de Plataforma](../manual/plataforma/soporte.mdx) permite consultar e
 
 Cada operación toma la conexión vigente de Plataforma. Para renovar la clave, probá la nueva con la misma cuenta y confirmala. Si la prueba falla, sigue vigente la anterior. Volvé a probar si otra persona cambió la versión o si venció la comprobación. La clave guardada nunca se muestra. Los pedidos que siguen pendientes conservan sus referencias y se procesan sin depender de la sesión del operador.
 
+Escribí un motivo sin claves ni identificadores de prueba. Si pegás la clave nueva, la anterior reconocible o el comprobante, se rechaza el guardado. Si la aplicación perdió acceso a la clave anterior, podés recuperar la conexión probando una nueva de la misma cuenta. En ese caso la auditoría conserva el operador, el momento y la acción `Jira.Recovery`, sin guardar el texto libre.
+
 ## Antes de habilitar Soporte
 
 1. Usá un proyecto `SOP` de acceso restringido y una cuenta de servicio que pueda buscar, leer y crear incidencias. Confirmá los identificadores de los tipos de problema y mejora. Mantené separados los datos de prueba de los reales.
