@@ -100,7 +100,12 @@ internal sealed class FormSettingsActionSource(FormSettingsResolver settings, IT
         var row = await settings.ReadOrganizationAsync(cancellationToken);
         return new AssistantActionResolution(draft.Action, id, row.Version,
             [.. draft.Values.Select(value => new AssistantActionResolvedValue(value.Field, value.Value, null, null))])
-        { NeedsScreen = draft.Values.Any(value => Compare(row, value).NeedsScreen) };
+        {
+            NeedsScreen = draft.Values.Any(value => Compare(row, value).NeedsScreen),
+            PreviousNumbers = draft.Values.Select(value => (value.Field, Compare(row, value).Before))
+                .Where(value => value.Before.HasValue).DistinctBy(value => value.Field)
+                .ToDictionary(value => value.Field, value => value.Before!.Value, StringComparer.Ordinal),
+        };
     }
 
     public async Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)

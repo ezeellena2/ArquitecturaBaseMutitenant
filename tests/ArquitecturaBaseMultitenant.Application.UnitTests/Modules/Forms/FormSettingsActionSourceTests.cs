@@ -36,6 +36,7 @@ public sealed class FormSettingsActionSourceTests
         Assert.Equal(screen, proposal.NeedsScreen);
         Assert.Equal(screen, review.NeedsScreen);
         Assert.Equal("8", review.Values[0].Before);
+        Assert.Equal(8, proposal.PreviousNumbers!["maxFileMiB"]);
         if (field == "pdfPages" && !screen)
         {
             reader.Current = new(8, 8) { DocumentLimits = new(3, 2, 5, 3, 30, 30) };

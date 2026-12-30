@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>
 /// Escribe la propuesta adentro de la transacción del llamador (ADR 0068 §8 y §10): la guarda con el mensaje del turno y
-/// reemplaza la nueva anterior de su clase; da la clave de cada intento de guardar y la marca aplicada cuando el servidor lo
+/// reemplaza solo la acción que corrige, da la clave de cada intento de guardar y la marca aplicada cuando el servidor lo
 /// comprueba.
 /// </summary>
 internal sealed class AssistantProposalWriter(IAssistantProposalRepository proposals, AssistantProposalBuilder builder, ICurrentUser user,
@@ -24,18 +24,34 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
     private Domain.Users.Access Access => user.Access ?? throw new InvalidOperationException("An access is required.");
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    /// <summary>La propuesta aceptada del turno, con su mensaje: una por turno, y la nueva anterior de su clase queda reemplazada.</summary>
+    /// <summary>Una propuesta por turno. Conserva las otras propuestas de la conversación aunque sean de la misma acción.</summary>
     internal async Task<Result> SaveAsync(IAssistantTurn turn, AssistantActionToolData accepted, CancellationToken ct)
     {
         if (accepted is not { Outcome: AssistantActionToolData.Accepted, ProposalId: { } id, Resolution: { } resolution })
             throw new InvalidOperationException("Only an accepted proposal is saved.");
         if (await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct)) return AssistantErrors.ActionOnePerTurn;
-        // La nueva anterior se toma con lock y se lee después: un intento de guardarla que la tiene la deja con su clave.
-        foreach (var previous in await proposals.LockNewAsync(turn.ConversationId, [AssistantProposal.ActionKind], ct)) previous.Replace();
+        // Comparar después del lock conserva la clave de un intento que estaba en marcha.
+        foreach (var previous in await proposals.LockNewAsync(turn.ConversationId, [AssistantProposal.ActionKind], ct))
+            if (previous.OwnerUserId == Owner && AssistantProposalCorrectionPolicy.Corrects(previous, resolution)) previous.Replace();
         var values = AssistantTurnJson.Serialize(new AssistantProposalValues(accepted.WrittenTarget, resolution.Values));
+        var seal = new AssistantProposalSeal(turn.Id, resolution.Action.Key, resolution.TargetId, resolution.BaseVersion,
+            resolution.NeedsScreen || resolution.Action.ConfirmIn != AssistantActionConfirmIn.Chat
+            || resolution.Values.Count > AssistantActionLimits.MaxChatFields || resolution.Values.Any(value => value.Doubt is not null),
+            resolution.References) { PreviousNumbers = resolution.PreviousNumbers };
         proposals.Add(AssistantProposal.Create(id, turn.ConversationId, turn.AssistantMessageId, Owner, resolution.Action.Id,
-            resolution.Action.Version, values, resolution.TargetId, resolution.BaseVersion, Now));
+            resolution.Action.Version, values, resolution.TargetId, resolution.BaseVersion, Now, AssistantTurnJson.Serialize(seal)));
         return Result.Success();
+    }
+
+    /// <summary>Una lectura posterior a la propuesta eleva únicamente la de este turno.</summary>
+    internal async Task RequireScreenAsync(IAssistantTurn turn, CancellationToken ct)
+    {
+        var rows = await proposals.LockNewAsync(turn.ConversationId, [AssistantProposal.ActionKind], ct);
+        var row = rows.SingleOrDefault(item => item.MessageId == turn.AssistantMessageId && item.OwnerUserId == Owner);
+        if (row?.SealedJson is not { } json) return;
+        var seal = AssistantTurnJson.Restore<AssistantProposalSeal>(json);
+        if (seal.TurnId == turn.Id && !seal.NeedsScreen)
+            row.RequireScreen(turn.AssistantMessageId, AssistantTurnJson.Serialize(seal with { NeedsScreen = true }));
     }
 
     internal async Task<Result> SaveAuthoringAsync(IAssistantTurn turn, Guid id, StructuredAuthoringDraft accepted, CancellationToken ct)
@@ -123,6 +139,14 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
             return AssistantErrors.ProposalAlreadyApplied(saved.ResponseLocation);
         }
         if (attempts.Unconfirmed) return AssistantErrors.ProposalUnavailable("unconfirmed", null);
+        if (proposal.SealedJson is { } json)
+        {
+            var seal = AssistantTurnJson.Restore<AssistantProposalSeal>(json);
+            var turn = await turns.GetAsync(Owner, Access, seal.TurnId, false, ct);
+            if (turn is not { Status: AssistantTurnStatus.Complete } || turn.ConversationId != proposal.ConversationId
+                || turn.AssistantMessageId != proposal.MessageId || (await builder.BuildAsync(proposal, ct)).Response.State != AssistantProposalState.New)
+                return AssistantErrors.ProposalUnavailable("unavailable", "version");
+        }
         // En curso o sin usar todavía: dos pestañas usan la misma. Terminada sin guardar, va otra.
         if (attempts.Latest is { } latest && attempts.LatestState?.ResponseStatusCode is null)
             return new AssistantProposalAttemptResponse(latest.Key.ToString("D"));

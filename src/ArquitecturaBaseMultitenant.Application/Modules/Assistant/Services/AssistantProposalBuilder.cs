@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using Microsoft.Extensions.Options;
 
@@ -16,7 +17,10 @@ internal sealed record AssistantProposalAttempts(IdempotencyKeyState? Saved, Ass
     bool Unconfirmed);
 
 /// <summary>Una propuesta como la ve quien la pidió ahora, con la acción y lo que la fuente volvió a resolver.</summary>
-internal sealed record AssistantProposalView(AssistantProposalResponse Response, AssistantActionDefinition? Action, AssistantActionReview? Review);
+internal sealed record AssistantProposalView(AssistantProposalResponse Response, AssistantActionDefinition? Action, AssistantActionReview? Review)
+{
+    internal IReadOnlyDictionary<string, int>? PreviousNumbers { get; init; }
+}
 
 /// <summary>
 /// Arma la propuesta como la ve quien la pidió (ADR 0068 §9 y §10). El estado se calcula en cada lectura y nunca se guarda:
@@ -27,12 +31,15 @@ internal sealed record AssistantProposalView(AssistantProposalResponse Response,
 internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly, IIdempotencyStore keys, IAssistantProposalRepository proposals,
     AssistantSnapshotPrivacyGuard privacy, IOptions<IdempotencyOptions> options, TimeProvider clock)
 {
-    internal async Task<AssistantProposalView> BuildAsync(AssistantProposal proposal, CancellationToken ct)
+    internal async Task<AssistantProposalView> BuildAsync(AssistantProposal proposal, CancellationToken ct, uint? appliedVersion = null)
     {
         var stored = AssistantTurnJson.Restore<AssistantProposalValues>(proposal.Values);
         var outcome = await readOnly.RunAsync<AssistantActionCatalog, AssistantActionReviewOutcome>((catalog, c) =>
             catalog.ReviewAsync(proposal.ActionKey, proposal.TargetId, proposal.BaseVersion, stored.Values, c), ct);
         var attempts = await ReadAttemptsAsync(proposal, outcome.Action, ct);
+        var seal = proposal.SealedJson is { } json ? AssistantTurnJson.Restore<AssistantProposalSeal>(json) : null;
+        var expires = seal is null ? (DateTime?)null : proposal.CreatedAtUtc.AddHours(options.Value.ValidityHours);
+        var stale = seal is not null && !Matches(proposal, seal, outcome.Review, appliedVersion);
         // Si una cuenta que nombra la propuesta se dio de baja, ya no se abre (0068 §8).
         var subjectGone = (await privacy.CheckAsync(proposal.OwnerUserId, await proposals.ListSubjectsAsync(proposal, ct), ct)).IsFailure;
         (AssistantProposalState State, AssistantProposalUnavailableReason? Reason, string? Location) shown = proposal.State switch
@@ -43,14 +50,80 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
             _ when attempts.Unconfirmed => (AssistantProposalState.Unconfirmed, null, null),
             _ when subjectGone => (AssistantProposalState.Unavailable, AssistantProposalUnavailableReason.Subject, null),
             _ when outcome.Reason is { } reason => (AssistantProposalState.Unavailable, reason, null),
+            _ when stale || expires <= clock.GetUtcNow().UtcDateTime => (AssistantProposalState.Unavailable, AssistantProposalUnavailableReason.Version, null),
             _ => (AssistantProposalState.New, null, null),
         };
         // Lo que muestra la tarjeta lo resuelve la fuente; nunca es texto del modelo. Sin resolver, no se muestra nada.
-        var review = subjectGone ? null : outcome.Review;
-        var values = review?.Values.Select(value => new AssistantProposalValueResponse(value.Field, value.Value, value.Label, value.Doubt)).ToArray() ?? [];
+        var review = subjectGone || stale || shown.State == AssistantProposalState.Unavailable ? null : outcome.Review;
+        var chat = shown.State == AssistantProposalState.New && seal is { NeedsScreen: false } && CanConfirm(outcome, stored);
+        var view = View(proposal, outcome, review, shown, chat, expires);
+        return shown.State == AssistantProposalState.Applied && !subjectGone
+            ? WithPreviousLimits(view, proposal, seal, outcome, stored) : view;
+    }
+
+    private static AssistantProposalView WithPreviousLimits(AssistantProposalView view, AssistantProposal proposal,
+        AssistantProposalSeal? seal, AssistantActionReviewOutcome outcome, AssistantProposalValues stored)
+    {
+        if (outcome.Reason is not null
+            || seal?.PreviousNumbers is not { Count: > 0 } numbers || outcome.Action is not { } action
+            || outcome.Review?.Target is not { } target || !Matches(proposal, seal, outcome.Review, target.Version)) return view;
+        // Para deshacer solo valen los límites originales de campos que la misma acción todavía permite leer.
+        var allowed = numbers.Where(pair => action.Fields.Any(field => field.Name == pair.Key && field.Type == AssistantActionFieldType.WholeNumber)
+            && outcome.Review.Values.Any(value => value.Field == pair.Key && value.Doubt is null)
+            && stored.Values.Any(value => value.Field == pair.Key && value.Doubt is null));
+        return view with { PreviousNumbers = allowed.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) };
+    }
+
+    private static AssistantProposalView View(AssistantProposal proposal, AssistantActionReviewOutcome outcome, AssistantActionReview? review,
+        (AssistantProposalState State, AssistantProposalUnavailableReason? Reason, string? Location) shown, bool chat, DateTime? expires)
+    {
+        var values = review?.Values.Select(value => new AssistantProposalValueResponse(value.Field, value.Value, value.Label, value.Doubt)
+        {
+            FieldName = value.FieldName,
+            Before = value.Before,
+        }).ToArray() ?? [];
         var target = review?.Target is { } now ? new AssistantProposalTargetResponse(now.Id, now.Label, now.Version, now.Detail) : null;
         return new(new AssistantProposalResponse(proposal.Id, proposal.ConversationId, AssistantProposalKind.Action, proposal.ActionId!,
-            proposal.ActionVersion!.Value, shown.State, shown.Reason, values, target, proposal.BaseVersion, shown.Location), outcome.Action, review);
+            proposal.ActionVersion!.Value, shown.State, shown.Reason, values, target, proposal.BaseVersion, shown.Location)
+        {
+            Title = review is null ? null : outcome.Title,
+            Button = shown.State != AssistantProposalState.New ? null : chat ? outcome.Title : AssistantTexts.Get("Proposal.Review"),
+            Effect = review is null ? null : outcome.Effect ?? (outcome.Action?.Effect switch
+            {
+                AssistantActionEffect.SendsMessage => AssistantTexts.Get("Proposal.Message"),
+                AssistantActionEffect.ChangesWhatsApp => AssistantTexts.Get("Proposal.WhatsApp"),
+                _ => null,
+            }),
+            ConfirmIn = chat ? "chat" : "screen",
+            ExpiresAtUtc = expires,
+        }, outcome.Action, review);
+    }
+
+    private static bool Matches(AssistantProposal proposal, AssistantProposalSeal seal, AssistantActionReview? review, uint? appliedVersion) =>
+        review is not null && seal.Action == proposal.ActionKey && seal.TargetId == proposal.TargetId && seal.BaseVersion == proposal.BaseVersion
+        && seal.TargetId == review.Target?.Id && (seal.BaseVersion == review.Target?.Version
+            || (seal.BaseVersion is null && review.Target?.Version == 0)
+            || (seal.BaseVersion.HasValue && appliedVersion.HasValue && appliedVersion == review.Target?.Version))
+        && seal.References.Count == review.References.Count
+        && seal.References.ToHashSet().SetEquals(review.References);
+
+    private static bool CanConfirm(AssistantActionReviewOutcome outcome, AssistantProposalValues stored)
+    {
+        if (outcome is not { Action: { ConfirmIn: AssistantActionConfirmIn.Chat } action, Review: { NeedsScreen: false } review }
+            || string.IsNullOrWhiteSpace(outcome.Title) || review.Values.Count > AssistantActionLimits.MaxChatFields
+            || CountRows(action, review) > AssistantActionLimits.MaxChatRows
+            || stored.Values.Any(input => !review.Values.Any(value => value.Field == input.Field))) return false;
+        return review.Values.All(value => value.Doubt is null && !string.IsNullOrWhiteSpace(value.FieldName)
+            && (action.Kind != AssistantActionKind.Edit || value.Before is not null)
+            && (value.Value.ValueKind != JsonValueKind.Array || value.Value.GetArrayLength() <= AssistantActionLimits.MaxChatRows));
+    }
+
+    private static int CountRows(AssistantActionDefinition action, AssistantActionReview review)
+    {
+        var lists = action.Fields.Where(field => field.Type is AssistantActionFieldType.Choices or AssistantActionFieldType.Items)
+            .Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
+        return review.Values.Where(value => lists.Contains(value.Field))
+            .Sum(value => value.Value.ValueKind == JsonValueKind.Array ? value.Value.GetArrayLength() : 1);
     }
 
     /// <summary>

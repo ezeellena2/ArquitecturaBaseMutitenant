@@ -40,7 +40,7 @@ internal sealed class AssistantProposalService(IAssistantProposalRepository prop
     public Task<Result<AssistantProposalResponse>> AppliedAsync(Guid proposalId, AssistantProposalAppliedRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<AssistantProposalResponse>(logger, clock, "AssistantProposalApplied", async () =>
         {
-            var view = await ReadAsync(proposalId, ct);
+            var view = await ReadAsync(proposalId, ct, request.Version);
             if (view.IsFailure) return view.Error;
             var shown = view.Value.Response;
             // Al quitar o dar de baja, que el destino ya no se resuelva es la prueba de que se guardó.
@@ -54,14 +54,14 @@ internal sealed class AssistantProposalService(IAssistantProposalRepository prop
             return after.IsFailure ? after.Error : after.Value.Response;
         });
 
-    private async Task<Result<AssistantProposalView>> ReadAsync(Guid proposalId, CancellationToken ct)
+    private async Task<Result<AssistantProposalView>> ReadAsync(Guid proposalId, CancellationToken ct, uint? appliedVersion = null)
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         var proposal = await proposals.FindAsync(user.UserId ?? throw new InvalidOperationException("A session is required."),
             user.Access ?? throw new InvalidOperationException("An access is required."), proposalId, ct);
         if (proposal is not { Kind: AssistantProposal.ActionKind }) return AssistantErrors.ProposalNotFound;
-        return await builder.BuildAsync(proposal, ct);
+        return await builder.BuildAsync(proposal, ct, appliedVersion);
     }
 
     private static Error Unavailable(AssistantProposalResponse shown) => AssistantErrors.ProposalUnavailable(shown.State switch

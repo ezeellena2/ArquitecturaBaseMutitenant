@@ -87,6 +87,15 @@ public sealed partial class AssistantActionContractTests(ApiFactory factory)
         foreach (var (name, @case) in scenario.Cases)
         {
             var proposed = await ProposeAsync(owner, Arguments(action, @case));
+            if (@case.Doubtful.Count > 0)
+            {
+                Assert.Equal(AssistantActionToolData.Rejected, proposed.Outcome);
+                Assert.Null(proposed.ProposalId);
+                Assert.Equal(@case.Doubtful.Order(StringComparer.Ordinal),
+                    proposed.Errors!.Where(error => error.Code == AssistantActionDoubts.Similar)
+                        .Select(error => error.Path).Order(StringComparer.Ordinal));
+                continue;
+            }
             if (@case.RejectedPath is { } rejectedPath)
             {
                 Assert.True(proposed.Outcome == AssistantActionToolData.Rejected, name);

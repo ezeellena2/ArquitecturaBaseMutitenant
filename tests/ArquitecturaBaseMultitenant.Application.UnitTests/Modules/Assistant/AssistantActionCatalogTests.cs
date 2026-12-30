@@ -3,12 +3,16 @@ using System.Resources;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -16,6 +20,7 @@ using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.Extensions.Options;
 using Stub = ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant.AssistantAccessPolicyTests.Stub;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
@@ -353,6 +358,170 @@ public sealed class AssistantActionCatalogTests
             Stub.Of<IPlatformPermissionService>(new()));
     }
 
+    [Fact]
+    public async Task Several_similar_roles_require_a_choice_before_any_proposal()
+    {
+        var source = new FakeSource(Invite) { AmbiguousRoles = true };
+        var tools = new AssistantActionTools(Catalog([Qualified(Invite)], out _, sources: [source]));
+        var data = await tools.ProposeAsync(Propose(Invite.Key), new AssistantActionTurn([Invite.Key], FakeModel, false), Ct);
+
+        Assert.Equal(AssistantActionToolData.Rejected, data.Outcome);
+        Assert.Null(data.ProposalId);
+        Assert.Equal(new AssistantActionToolError("roles", AssistantActionDoubts.Similar), Assert.Single(data.Errors!));
+        Assert.DoesNotContain(PersonId.ToString(), Serialize(data), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_ambiguous_dynamic_field_uses_its_input_name_instead_of_the_persistent_id()
+    {
+        var source = new FakeSource(Invite) { AmbiguousRoles = true, DynamicKey = PersonId.ToString("D") };
+        var tools = new AssistantActionTools(Catalog([Qualified(Invite)], out _, sources: [source]));
+        var data = await tools.ProposeAsync(Propose(Invite.Key), new AssistantActionTurn([Invite.Key], FakeModel, false), Ct);
+        Assert.Null(data.ProposalId);
+        Assert.Equal("roles", Assert.Single(data.Errors!).Path);
+        Assert.DoesNotContain(PersonId.ToString("D"), Serialize(data), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_applied_limit_keeps_the_authorized_original_number_but_not_the_new_value_or_a_label()
+    {
+        var action = Invite with
+        {
+            Kind = AssistantActionKind.Edit,
+            Fields = [new() { Name = "limit", Type = AssistantActionFieldType.WholeNumber }],
+        };
+        var stored = new AssistantProposalValues("Nombre privado", [new("limit", Json(12), null, null)]);
+        var seal = new { turnId = Guid.NewGuid(), action = action.Key, targetId = PersonId, baseVersion = 7,
+            needsScreen = false, references = Array.Empty<AssistantActionReference>(), previousNumbers = new { limit = 8 } };
+        var row = AssistantProposal.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), UserId, action.Id, action.Version,
+            AssistantTurnJson.Serialize(stored), PersonId, 7, DateTime.UnixEpoch, AssistantTurnJson.Serialize(seal));
+        row.MarkApplied(null, DateTime.UnixEpoch.AddMinutes(1));
+        var review = new AssistantActionReview(new(PersonId, "Privado", 9), [new("limit", Json(12), null, null) { Before = "17" }]);
+        var view = await Builder(new(null, action, review)).BuildAsync(row, Ct);
+        var history = AssistantProposalHistoryBuilder.RenderAction(row, view);
+        using var entry = JsonDocument.Parse(history);
+        Assert.Equal("applied", entry.RootElement.GetProperty("state").GetString());
+        Assert.Equal(8, entry.RootElement.GetProperty("before").GetProperty("limit").GetInt32());
+        Assert.DoesNotContain("17", history, StringComparison.Ordinal);
+        Assert.DoesNotContain("Privado", history, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(PersonId.ToString(), history, StringComparison.Ordinal);
+
+        var denied = await Builder(new(AssistantProposalUnavailableReason.Permission, action, null)).BuildAsync(row, Ct);
+        Assert.Equal("{\"state\":\"applied\"}", AssistantProposalHistoryBuilder.RenderAction(row, denied));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Review_follows_the_turn_that_read_external_content_and_checks_the_role_again(bool before, bool after)
+    {
+        var rows = new List<AssistantProposal>();
+        var repo = Stub.Of<IAssistantProposalRepository>(new()
+        {
+            ["ExistsForMessageAsync"] = _ => Task.FromResult(false),
+            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposal>>(rows),
+            ["Add"] = args => { rows.Add(Assert.IsType<AssistantProposal>(args[0])); return null; },
+        });
+        var user = Stub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)UserId });
+        var proposals = new AssistantProposalWriter(repo, null!, user, null!, null!, TimeProvider.System, null!, null!, null!);
+        var writer = new AssistantToolResultWriter(proposals, null!, user, TimeProvider.System);
+        var role = new AssistantActionReference("role", FakeSource.RoleId, 7);
+        var conversation = Guid.NewGuid();
+        var first = await SaveInvitationAsync(writer, conversation, role, "ana@example.com", before);
+        if (after) Assert.True((await writer.SaveOf(new("{}", []), true)!(first, Ct)).IsSuccess);
+        await SaveInvitationAsync(writer, conversation, role, "pedro@example.com", false);
+
+        Assert.Equal(2, rows.Count);
+        var review = new AssistantActionReview(null,
+            [new("email", Json("ana@example.com"), null, null) { FieldName = "Correo" },
+             new("roles", Json("add"), "Ventas", null) { FieldName = "Roles" }]) { References = [role] };
+        var outcome = new AssistantActionReviewOutcome(null, Invite, review) { Title = "Invitar" };
+        var current = Builder(outcome);
+        Assert.Equal(before || after ? "screen" : "chat", (await current.BuildAsync(rows[0], Ct)).Response.ConfirmIn);
+        Assert.Equal("chat", (await current.BuildAsync(rows[1], Ct)).Response.ConfirmIn);
+        var changed = Builder(outcome with { Review = review with { References = [role with { Version = 8 }] } });
+        var denied = (await changed.BuildAsync(rows[0], Ct)).Response;
+        Assert.Equal(AssistantProposalState.Unavailable, denied.State);
+        Assert.Empty(denied.Values);
+        Assert.Null(denied.Button);
+    }
+
+    [Fact]
+    public async Task An_attempt_waits_for_the_finished_turn_and_rechecks_references_inside_the_lock()
+    {
+        var user = Stub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)UserId, ["get_Access"] = _ => (Access?)Access.Business });
+        var turn = AssistantTurn.Create(Guid.NewGuid(), DateTime.UnixEpoch);
+        turn.Bind(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var role = new AssistantActionReference("role", FakeSource.RoleId, 7);
+        var seal = new AssistantProposalSeal(turn.Id, Invite.Key, null, null, false, [role]);
+        var values = new AssistantProposalValues(null, [new("roles", Json("Ventas"), Json(role.Id), null)]);
+        var row = AssistantProposal.Create(Guid.NewGuid(), turn.ConversationId, turn.AssistantMessageId, UserId, Invite.Id, Invite.Version,
+            AssistantTurnJson.Serialize(values), null, null, TimeProvider.System.GetUtcNow().UtcDateTime, AssistantTurnJson.Serialize(seal));
+        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["LockAsync"] = _ => Task.FromResult<AssistantProposal?>(row) });
+        var turns = Stub.Of<IAssistantTurnRepository>(new() { ["GetAsync"] = _ => Task.FromResult<IAssistantTurn?>(turn) });
+        AssistantProposalWriter Writer(uint version)
+        {
+            var review = new AssistantActionReview(null, [new("roles", Json("add"), "Ventas", null) { FieldName = "Roles" }])
+            { References = [role with { Version = version }] };
+            var builder = Builder(new AssistantActionReviewOutcome(null, Invite, review) { Title = "Invitar" });
+            return new(repo, builder, user, null!, null!, TimeProvider.System, null!, turns, null!);
+        }
+
+        Assert.True((await Writer(7).AttemptAsync(row.Id, Invite, Ct)).IsFailure);
+        turn.Finish("Complete");
+        Assert.True((await Writer(8).AttemptAsync(row.Id, Invite, Ct)).IsFailure);
+        Assert.Empty(row.ReadAttemptKeys());
+        Assert.True((await Writer(7).AttemptAsync(row.Id, Invite, Ct)).IsSuccess);
+        Assert.Single(row.ReadAttemptKeys());
+    }
+
+    private static async Task<AssistantTurn> SaveInvitationAsync(AssistantToolResultWriter writer, Guid conversation,
+        AssistantActionReference role, string email, bool needsScreen)
+    {
+        var turn = AssistantTurn.Create(conversation, DateTime.UnixEpoch);
+        turn.Bind(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var data = new AssistantActionToolData
+        {
+            Outcome = AssistantActionToolData.Accepted,
+            ProposalId = Guid.NewGuid(),
+            Resolution = new AssistantActionResolution(Invite, null, null,
+                [new("email", Json(email), Json(email), null), new("roles", Json("Ventas"), Json(role.Id), null)]) { References = [role] },
+        };
+        var saved = await writer.SaveOf(new("{}", []) { Action = data }, needsScreen)!(turn, Ct);
+        Assert.True(saved.IsSuccess);
+        return turn;
+    }
+
+    [Theory]
+    [InlineData(2, 3, "chat")]
+    [InlineData(3, 3, "screen")]
+    public async Task The_row_budget_is_shared_by_all_choice_fields(int own, int company, string expected)
+    {
+        var roles = Invite.Fields.Single(field => field.Name == "roles");
+        var action = Invite with { Fields = [roles, roles with { Name = "other" }] };
+        var seal = new AssistantProposalSeal(Guid.NewGuid(), action.Key, null, null, false, []);
+        var values = new AssistantProposalValues(null,
+            [new("roles", Json("Ventas"), null, null), new("other", Json("Compras"), null, null)]);
+        var row = AssistantProposal.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), UserId, action.Id, action.Version,
+            AssistantTurnJson.Serialize(values), null, null, TimeProvider.System.GetUtcNow().UtcDateTime, AssistantTurnJson.Serialize(seal));
+        var fields = Enumerable.Range(0, own + company).Select(index =>
+            new AssistantActionValueView(index < own ? "roles" : "other", Json("add"), "Lectura", null) { FieldName = "Roles" });
+        var builder = Builder(new AssistantActionReviewOutcome(null, action, new(null, [.. fields])) { Title = "Invitar" });
+        Assert.Equal(expected, (await builder.BuildAsync(row, Ct)).Response.ConfirmIn);
+    }
+
+    private static AssistantProposalBuilder Builder(AssistantActionReviewOutcome outcome)
+    {
+        var scope = Stub.Of<ICapabilityReadOnlyScope>(new() { ["RunAsync"] = _ => Task.FromResult(outcome) });
+        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["ListSubjectsAsync"] = _ => Task.FromResult<IReadOnlyList<Guid>>([]) });
+        var accounts = Stub.Of<IUserStatusReader>(new()
+        {
+            ["ListDeletionStatesAsync"] = _ => Task.FromResult(Result.Success<IReadOnlyList<UserDeletionStateRow>>([new(UserId, false)])),
+        });
+        return new(scope, null!, repo, new AssistantSnapshotPrivacyGuard(accounts), Options.Create(new IdempotencyOptions()), TimeProvider.System);
+    }
+
     private static JsonElement Propose(string action) => Json(new
     {
         action,
@@ -372,6 +541,8 @@ public sealed class AssistantActionCatalogTests
         internal Error? Validation { get; init; }
         internal string? TargetRead { get; private set; }
         internal int ChoiceCount { get; init; } = 1;
+        internal bool AmbiguousRoles { get; init; }
+        internal string? DynamicKey { get; init; }
         public ResourceManager Texts { get; init; } = ActionTexts.ResourceManager;
 
         public IReadOnlyList<AssistantActionDefinition> Definitions => actions;
@@ -383,8 +554,9 @@ public sealed class AssistantActionCatalogTests
 
         public Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken cancellationToken) =>
             Task.FromResult(Result.Success(new AssistantActionResolution(draft.Action, PersonId, 3,
-                draft.Values.Select(value => new AssistantActionResolvedValue(value.Field, value.Value,
-                    JsonSerializer.SerializeToElement(new { id = PersonId, name = "Ana Pérez" }), null)).ToArray())));
+                draft.Values.Select(value => new AssistantActionResolvedValue(value.Field == "roles" ? DynamicKey ?? value.Field : value.Field, value.Value,
+                    JsonSerializer.SerializeToElement(new { id = PersonId, name = "Ana Pérez" }),
+                    AmbiguousRoles && value.Field == "roles" ? AssistantActionDoubts.Similar : null)).ToArray())));
 
         public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target, CancellationToken cancellationToken)
         {

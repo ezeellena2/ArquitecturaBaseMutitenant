@@ -34,6 +34,8 @@ public sealed record AssistantActionResolution(
 
     public IReadOnlyList<Guid> SubjectUserIds { get; init; } = [];
     public IReadOnlyList<AssistantActionSubjectLabel> SubjectLabels { get; init; } = [];
+    /// <summary>Límites enteros previos autorizados por la fuente. No se toman del texto de la propuesta.</summary>
+    internal IReadOnlyDictionary<string, int>? PreviousNumbers { get; init; }
     public bool NeedsScreen { get; init; }
     public IReadOnlyList<AssistantActionReference> References { get; init; } = [];
 }

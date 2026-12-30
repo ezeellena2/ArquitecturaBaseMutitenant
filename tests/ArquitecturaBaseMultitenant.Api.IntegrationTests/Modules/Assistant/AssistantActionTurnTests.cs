@@ -30,6 +30,75 @@ public sealed class AssistantActionTurnTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
+    [InlineData("attachment")]
+    [InlineData("preload")]
+    [InlineData("before")]
+    [InlineData("after")]
+    public async Task Only_the_turn_exposed_to_a_customer_answer_or_an_attachment_requires_the_screen(string source)
+    {
+        await using var stage = new AssistantTurnRevocationTests.Stage();
+        await stage.InitializeAsync();
+        var session = stage.Session;
+        await stage.SwitchAsync("forms", true);
+        var (form, _, records) = await Forms.FormsTestData.SeedPublishedFormAsync(session.Factory, session.TenantId!.Value,
+            session.Account.UserId, "Remito", "REM", 1, new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc));
+        var chat = await session.ConversationAsync();
+        var attachments = new List<Guid>();
+        if (source == "attachment")
+        {
+            using var upload = await AssistantAttachmentsTests.UploadAsync(session.Client, chat.Id, chat.Version,
+                Guid.NewGuid(), SmallPng, "image/png", root: session.Path);
+            Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+            attachments.Add((await upload.Content.ReadFromJsonAsync<AssistantAttachmentSummaryResponse>(AssistantTurnTestSession.Json, Ct))!.Id);
+        }
+        object? screen = source == "attachment" ? null : new
+        {
+            screen = "business.forms.records.detail",
+            record = source == "preload" ? new { type = "formRecord", id = records[0].ToString("D"), parentId = form.ToString("D") } : null,
+        };
+        var readAt = source switch { "before" => 1, "after" => 2, _ => 0 };
+        var first = await InviteAsync(session, chat.Id, "ana@example.test", attachments, screen, readAt,
+            new() { ["formId"] = form.ToString("D"), ["recordId"] = records[0].ToString("D") });
+        if (source == "preload") Assert.Contains("\"status\":\"loaded\"", session.Provider.PreloadedScreenContexts.Last(), StringComparison.Ordinal);
+        Assert.Equal("screen", first);
+        var next = await InviteAsync(session, chat.Id, "juan@example.test", [], null, 0, []);
+        Assert.Equal("chat", next);
+    }
+
+    private static async Task<string?> InviteAsync(AssistantTurnTestSession session, Guid id, string email,
+        IReadOnlyList<Guid> attachmentIds, object? context, int readAt, Dictionary<string, object?> read)
+    {
+        var chat = (await session.HistoryAsync(id, Ct))!.Conversation;
+        var provider = session.Provider;
+        provider.ToolKey = AssistantActionTools.ProposeKey;
+        provider.ToolCycles = readAt == 0 ? 1 : 2;
+        provider.ToolKeyAt = index => index == readAt ? "org_form_record" : AssistantActionTools.ProposeKey;
+        provider.ToolArgumentsAt = index => index == readAt ? read : new()
+        {
+            ["action"] = "users.invite@1",
+            ["values"] = new object[] { new { field = "email", value = email } },
+        };
+        provider.ToolResults.Clear();
+        var text = context is null ? $"Invitá a {email}" : $"Consultá la respuesta del formulario e invitá a {email}";
+        var body = JsonSerializer.Serialize(new { text, attachmentIds, context, conversationVersion = chat.Version });
+        using var request = AssistantTurnTestSession.Request(HttpMethod.Post, session.Path + $"/conversations/{id:D}/messages", body, Guid.NewGuid());
+        using var response = await session.OpenStreamAsync(request, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        var terminal = await stream.TerminalAsync(Ct);
+        Assert.True(terminal.Event == "done", terminal.Data.ToString());
+        if (readAt > 0) Assert.Contains("\"data\"", provider.ToolResults.ElementAt(readAt - 1), StringComparison.Ordinal);
+        var proposal = terminal.Data.GetProperty("message").GetProperty("proposal").GetProperty("id").GetGuid();
+        var detail = await session.Client.GetFromJsonAsync<JsonElement>($"{session.Path}/proposals/{proposal:D}", Ct);
+        foreach (var key in new[] { "title", "button", "effect" })
+            Assert.False(string.IsNullOrWhiteSpace(detail.GetProperty(key).GetString()));
+        Assert.Equal(DateTimeKind.Utc, detail.GetProperty("expiresAtUtc").GetDateTime().Kind);
+        var field = Assert.Single(detail.GetProperty("values").EnumerateArray());
+        Assert.False(string.IsNullOrWhiteSpace(field.GetProperty("fieldName").GetString()));
+        Assert.False(detail.TryGetProperty("sealedJson", out _));
+        return detail.TryGetProperty("confirmIn", out var where) ? where.GetString() : null;
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task The_turn_seals_the_qualified_actions_and_the_provider_gets_only_their_ids_and_names(bool qualified)
@@ -112,8 +181,9 @@ public sealed class AssistantActionTurnTests
         using var created = await client.SendAsync(create, Ct);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var conversation = (await created.Content.ReadFromJsonAsync<AssistantConversationSummaryResponse>(AssistantTurnTestSession.Json, Ct))!;
-        var resolvedTarget = Guid.NewGuid();
-        var resolvedPermission = Guid.NewGuid().ToString("D");
+        var role = Domain.Authorization.Role.Create("Comercial reservado", null, Domain.Authorization.RoleScope.Organization, null,
+            [Domain.Authorization.Permissions.Assistant.Use]).Value;
+        const string resolvedPermission = Domain.Authorization.Permissions.Users.Read;
         using (var scope = session.Factory.Services.CreateScope())
         {
             var services = scope.ServiceProvider;
@@ -122,14 +192,16 @@ public sealed class AssistantActionTurnTests
                 services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddMinutes(-2));
             var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
             {
-                services.GetRequiredService<ApplicationDbContext>().Add(asked);
+                services.GetRequiredService<ApplicationDbContext>().AddRange(asked, role);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(saved.IsSuccess, saved.Error.Code);
         }
         await AssistantTestData.ProposalAsync(session.Factory, session.TenantId!.Value, conversation.Id, session.Account.UserId, "roles.edit", 1,
-            new AssistantProposalValues("Rol de ventas", [AssistantTestData.Written("permissions", "ver usuarios", resolvedPermission)]),
-            resolvedTarget, 7);
+            new AssistantProposalValues("Rol de ventas", [AssistantTestData.Written("permissions", "ver usuarios") with
+            {
+                Resolved = JsonSerializer.SerializeToElement(new[] { new { op = "add", id = resolvedPermission } }),
+            }]), role.Id, role.Version);
         var history = await session.HistoryAsync(conversation.Id, Ct);
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post, session.Path + $"/conversations/{conversation.Id:D}/messages",
             JsonSerializer.Serialize(new { text = "Sumale también ver roles", attachmentIds = Array.Empty<Guid>(), conversationVersion = history!.Conversation.Version }),
@@ -145,6 +217,7 @@ public sealed class AssistantActionTurnTests
         var written = Assert.Single(texts, text => text.StartsWith("{\"propose_action\":", StringComparison.Ordinal));
         using var proposal = JsonDocument.Parse(written);
         Assert.Equal("accepted", proposal.RootElement.GetProperty("outcome").GetString());
+        Assert.Equal("new", proposal.RootElement.GetProperty("state").GetString());
         var call = proposal.RootElement.GetProperty("propose_action");
         Assert.Equal("roles.edit@1", call.GetProperty("action").GetString());
         Assert.Equal("Rol de ventas", call.GetProperty("target").GetString());
@@ -154,7 +227,8 @@ public sealed class AssistantActionTurnTests
         Assert.Equal(new[] { "action", "target", "values" }, call.EnumerateObject().Select(property => property.Name));
         Assert.Equal(new[] { "field", "value" }, value.EnumerateObject().Select(property => property.Name));
         var everything = string.Join(' ', texts);
-        Assert.DoesNotContain(resolvedTarget.ToString(), everything, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(role.Id.ToString(), everything, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(role.Name, everything, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(resolvedPermission, everything, StringComparison.OrdinalIgnoreCase);
         // Va en el mensaje del asistente que la propuso, después de la pregunta.
         var holder = Assert.Single(request, message => message.Contents.OfType<TextContent>().Any(content => content.Text == written));
