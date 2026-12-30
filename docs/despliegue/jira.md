@@ -2,19 +2,25 @@
 
 La [bandeja de Plataforma](../manual/plataforma/soporte.mdx) permite consultar el pedido aunque todavía no tenga número en Jira. La conexión se configura por instalación. Los [topes de pedidos y capturas](../manual/plataforma/soporte-topes.mdx) se administran en la aplicación.
 
+## Cuenta técnica compartida
+
+Cada operación toma la conexión vigente de Plataforma. Para renovar la clave, probá la nueva con la misma cuenta y confirmala. Si la prueba falla, sigue vigente la anterior. Volvé a probar si otra persona cambió la versión o si venció la comprobación. La clave guardada nunca se muestra. Los pedidos que siguen pendientes conservan sus referencias y se procesan sin depender de la sesión del operador.
+
+Escribí un motivo sin claves ni identificadores de prueba. Si pegás la clave nueva, la anterior reconocible o el comprobante, se rechaza el guardado. Si la aplicación perdió acceso a la clave anterior, podés recuperar la conexión probando una nueva de la misma cuenta. En ese caso la auditoría conserva el operador, el momento y la acción `Jira.Recovery`, sin guardar el texto libre.
+
 ## Antes de habilitar Soporte
 
 1. Usá un proyecto `SOP` de acceso restringido y una cuenta de servicio que pueda buscar, leer y crear incidencias. Confirmá los identificadores de los tipos de problema y mejora. Mantené separados los datos de prueba de los reales.
-2. En el [inventario de configuración](referencia.md) buscá `Helpdesk`. Cargá las credenciales en el almacén de secretos del entorno. Evitá copiarlas en el repositorio, registros o capturas.
+2. Entrá en [Configuración de Plataforma](../manual/plataforma/configuracion.mdx) → Integraciones → Jira con permiso para administrar la configuración. Ingresá el sitio de Jira Cloud, el correo técnico y la clave. Probá la conexión y confirmá el cambio con un motivo y el segundo factor de Plataforma. Podés hacerlo aunque Soporte no esté instalado. La prueba comprueba la identidad técnica. Para Soporte comprobá además el proyecto, los tipos, los permisos y que la cuenta pueda informar los pedidos.
 3. Aplicá la migración `HelpdeskRequests` después de `OrganizationBrands` y comprobá la ruta de cola `helpdesk` con la [guía de base y mensajería](base-de-datos.md). Esperá a que todas las copias reconozcan esa ruta antes de activar el módulo.
 4. Habilitá Soporte solo en las organizaciones que lo necesiten. Probá con datos ficticios. Para las pruebas automatizadas usá el cliente simulado y deshabilitá el consumidor que saldría al proveedor.
 
 | Clave | Valor esperado |
 | --- | --- |
-| `Helpdesk:Jira:BaseUrl` | Origen HTTPS del sitio, sin ruta adicional, credenciales, consulta ni fragmento. Sin esta clave el servidor omite la entrada de Soporte. |
+| `Helpdesk:Jira:BaseUrl` | Solo para la transición desde una instalación anterior. La conexión de Plataforma tiene prioridad. Una instalación con etiqueta y tipos de SOP puede arrancar sin esta dirección. |
 | `Helpdesk:Jira:ProjectKey` | `SOP`. |
 | `Helpdesk:Jira:ProblemIssueTypeId` y `Helpdesk:Jira:ImprovementIssueTypeId` | Identificadores de los dos tipos del proyecto. |
-| `Helpdesk:Jira:AccountEmail` y `Helpdesk:Jira:ApiToken` | Correo y token de la cuenta técnica. |
+| `Helpdesk:Jira:AccountEmail` y `Helpdesk:Jira:ApiToken` | Solo para instalaciones anteriores durante la transición. Después de guardar la conexión común, una clave ilegible bloquea el envío e impide volver a usar las credenciales anteriores. |
 | `Helpdesk:CustomerLabel` | Etiqueta única de la instalación. Después de `cliente-` usá de 2 a 12 letras minúsculas sin acentos o dígitos. Empezá con una letra. |
 | `Helpdesk:Jira:WebhookSecret` | Secreto de firma de los avisos entrantes, independiente del token. Sin él no se habilita la recepción. |
 | `Helpdesk:SyncWorkerEnabled` | Controla el consumo de turnos de esta copia. Apagarlo mantiene el guardado de pedidos y la tarea diaria. |

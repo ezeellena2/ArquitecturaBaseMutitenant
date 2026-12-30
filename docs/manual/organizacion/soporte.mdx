@@ -36,7 +36,7 @@ Revisá las imágenes antes de adjuntarlas. Evitá incluir contraseñas o datos 
 El equipo de soporte recibe el título y la descripción en Jira, incluso si marcaste **Privado**. Las capturas quedan en la aplicación. Evitá escribir contraseñas o datos personales innecesarios. El vencimiento del pedido en la aplicación no borra automáticamente el texto enviado a Jira.
 
 <Frame caption="Revisá la privacidad y las capturas antes de enviar.">
-  <img src="/manual/organizacion/img/soporte-nuevo.jpg" alt="Nuevo pedido con Privado marcado y una captura adjunta junto a los datos que recibe soporte." />
+  <img src="/manual/organizacion/img/soporte-nuevo.jpg" alt="Nuevo pedido con Privado marcado, el botón Adjuntar y los datos que recibe Soporte." />
 </Frame>
 
 Si un aviso de error ofrece **Reportar el problema**, podés abrir el formulario sin salir de la pantalla. El tipo ya es **Problema**. Usá **Sumar capturas** y revisá si se incluyen la pantalla, su ruta y el código de la falla. Tocá **Enviar a soporte** para confirmar o cancelá para volver a lo que estabas haciendo.
@@ -51,9 +51,48 @@ Si cambiás el ancho de la ventana o volvés de la vista de impresión, se conse
 
 **Recibido** indica que la aplicación ya guardó el pedido. El número puede aparecer después. Evitá enviarlo otra vez. Al abrir el título, podés consultar la descripción, la visibilidad y la fecha del último cambio de estado. Si hay imágenes disponibles, tocá **Ver captura 1** para abrir la primera.
 
-<Frame caption="Abrí solo la captura que quieras consultar.">
-  <img src="/manual/organizacion/img/soporte-detalle.jpg" alt="Detalle del pedido con su descripción, visibilidad y el botón Ver captura 1." />
+<Frame caption="Leé la conversación debajo de la descripción y abrí solo las capturas que necesites.">
+  <img src="/manual/organizacion/img/soporte-detalle.jpg" alt="Detalle de un pedido privado con una pregunta de Soporte y el espacio para responder." />
 </Frame>
+
+## Responder a Soporte
+
+En **Míos**, buscá **Con novedades** y abrí el pedido. La lectura es personal. Abrir la campana o consultar el estado desde el Asistente no marca la conversación como vista. Si aparece **Cargar más**, usalo para leer la tanda siguiente. Si una parte no se carga, tocá **Reintentar**. Los mensajes que faltan siguen pendientes.
+
+El contador **Con novedades** incluye todos tus pedidos con novedades, aunque hayas hecho una búsqueda o aplicado filtros. Si superan los 1.000, indica **más de 1.000**. En **De todos** no se muestra ese contador personal.
+
+<Frame caption="La búsqueda acota la lista. El contador de novedades sigue mostrando el total de Míos.">
+  <img src="/manual/organizacion/img/soporte-novedades.jpg" alt="Búsqueda de un pedido por PDF con más de 1.000 pedidos con novedades en Míos." />
+</Frame>
+
+Cuando veas **Respuesta**, escribí hasta 4.000 caracteres y tocá **Enviar**. El equipo recibe el texto en Jira. Evitá incluir claves o datos personales innecesarios. Si falla la conexión y el texto sigue en el campo, podés volver a tocar **Enviar** sin escribirlo de nuevo. Si la respuesta ya figura en la conversación con envío pendiente o incierto, evitá repetirla. Usá **Actualizar** cuando esté disponible.
+
+Leer un pedido de otra persona no te da permiso para responder en su nombre. Al cambiar de cuenta u organización o perder acceso al pedido, se descarta el texto sin enviar.
+
+## Confirmar una solución
+
+Si hiciste el pedido y aparece **¿Se arregló?**, revisá la fecha límite y probá la solución.
+
+- Si ya funciona, tocá **Se arregló**.
+- Si falla, elegí **Sigue pasando**, explicá qué ocurre y tocá **Reabrir**. Podés escribir hasta 3.985 caracteres.
+
+<Frame caption="Cada solución tiene su propio plazo para contestar.">
+  <img src="/manual/organizacion/img/soporte-resolucion.jpg" width="390" alt="Pregunta ¿Se arregló? con la fecha límite y las dos respuestas en el celular." />
+</Frame>
+
+Si el pedido cambió mientras lo tenías abierto, leé la última respuesta antes de decidir. Al vencer el plazo desaparecen las opciones para contestar esa solución. Podés seguir recibiendo novedades mientras se conserve el pedido.
+
+Si el pedido está cerrado y aparece **Borrar pedido**, revisá la organización, el número y el título antes de confirmar. El borrado quita la conversación y sus archivos de la aplicación. El pedido en Jira se conserva.
+
+## Consultar desde el Asistente
+
+Con **Pedir ayuda a Soporte**, preguntá «¿En qué quedó mi pedido de la planilla?» o «¿Cuántas capturas puedo adjuntar?». En la ficha de un pedido, el Asistente vuelve a consultar su estado. Para leer la descripción o ver las imágenes, abrí el pedido en Soporte.
+
+Con **Ver todos los pedidos de soporte**, podés preguntar «¿Qué sigue abierto?» y pedir un recuento por estado, tipo, origen, persona o fecha. El recuento incluye los pedidos que se conservan. Si buscás por título y no aparece, probá con el número o sin el filtro. El Asistente muestra los privados de otras personas como **Pedido privado** y oculta sus títulos incluso al buscar.
+
+Si el pedido figura como **Recibido** pero todavía no tiene número, no lo envíes otra vez. El número se agrega cuando termina el envío a Soporte. El estado indica desde cuándo está así. No confirma que alguien haya leído el pedido ni fija un plazo de respuesta.
+
+Si usás una integración como Claude por MCP, se aplican los permisos de esa conexión. Puede consultar topes o ver la lista y los recuentos de la organización según su rol. La conexión no tiene lista **Míos** ni abre fichas individuales.
 
 ## Encontrar un pedido anterior
 
@@ -85,6 +124,14 @@ Si estás revisando el pedido en el celular y cambia el espacio disponible, al e
 
 ## Para probar
 
+- Con dos pestañas, abrí primero la campana y después el pedido. Comprobá que solo se marquen como vistos los mensajes mostrados. Si falla la segunda tanda, recuperala con **Reintentar**.
+- Escribí una respuesta de prueba y cambiá de organización antes de enviarla. Verificá que desaparezca el borrador.
+- Con un pedido de prueba resuelto, elegí **Sigue pasando**. Comprobá que **Reabrir** exija una explicación. Si llega otra solución, revisá que se muestre el nuevo plazo.
+- Con un pedido cerrado de prueba, abrí **Borrar pedido**, cotejá los datos y cancelá. Comprobá que el pedido siga disponible.
+
+- Preguntá por el estado de un pedido propio y comparalo con la ficha. Probá también la consulta con otra cuenta que tenga lectura de todos. Si es privado, el título real no debe aparecer en su respuesta ni al buscarlo por título.
+- Con lectura de todos, pedí el total por tipo en un período y comparalo con **De todos** usando las mismas fechas. Al retirar el permiso, repetí la pregunta. No debe revelar los totales de la organización.
+
 - En el celular, dejá un pedido con captura en la revisión. Si al actualizar los topes ya no hay lugar para la imagen, tocá **Enviar**. Comprobá que vuelvas al formulario con el motivo y el borrador intacto, sin crear el pedido.
 - Con datos de prueba, adjuntá una imagen y probá agregarla otra vez. Comprobá que quede una sola. Quitala, volvé a agregarla y marcá **Privado**. En el celular, revisá el envío, volvé a editar y comprobá que se conserven la captura y la privacidad.
 - Enviá el pedido y abrí la captura desde el detalle. Verificá que aparezca una sola vez en **Míos**. Desde otra cuenta sin lectura total, el enlace privado no debe mostrar el pedido ni la imagen. Repetí con un pedido compartido abierto y comprobá que ese enlace sí funcione en la misma organización.
@@ -92,6 +139,8 @@ Si estás revisando el pedido en el celular y cambia el espacio disponible, al e
 - Si aparece un aviso de error, cambiá de organización antes de tocar **Reportar el problema**. Verificá que el aviso anterior no abra el formulario ni traslade el código del error.
 - Desde **Reportar el problema**, cancelá y comprobá que se conserve lo que estabas haciendo. En otro intento, cambiá de organización con el borrador abierto y verificá que no se trasladen ni el texto ni las imágenes.
 - En una lista con 1.000 resultados, comprobá el total exacto. Agregá otro y comprobá que indique **Más de 1.000 pedidos**.
+- Con 1.000 pedidos con novedades en **Míos**, buscá uno por su título. El contador de novedades tiene que seguir en 1.000. Sumá una novedad en otro pedido ya leído y comprobá que diga **más de 1.000**. Pasá a **De todos** y verificá que desaparezca el contador personal.
+- Abrí la campana en una pestaña y la conversación en otra. Revisá que el aviso no muestre el título ni el mensaje privado y que abrir la campana no dé por leída la respuesta. Cuando la segunda pestaña muestre la respuesta, comprobá que se actualice la campana de la primera.
 - Sin tocar **Ver más**, buscá un pedido anterior a esos 1.000 y abrilo. Comprobá que el título, el estado y el detalle correspondan al pedido que buscaste.
 - Borrá la búsqueda, tocá **Ver más** y comprobá que sigan los pedidos anteriores sin repetir el último. Probalo también desde el teléfono.
 - Cambiá de organización mientras se carga la siguiente tanda. Comprobá que desaparezcan los pedidos y el total de la organización anterior.

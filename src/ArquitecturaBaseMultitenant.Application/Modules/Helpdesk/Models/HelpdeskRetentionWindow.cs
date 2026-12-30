@@ -10,5 +10,6 @@ public readonly record struct HelpdeskRetentionWindow(DateTime InactiveBeforeUtc
             nowUtc.AddDays(-(settings?.ClosedRetentionDays ?? HelpdeskSettingsLimits.DefaultClosedRetentionDays)), reconciled);
 
     public bool Expired(HelpdeskRequest row) => row.LastChangedAtUtc <= InactiveBeforeUtc
-        || row.ClosedAtUtc <= ClosedBeforeUtc && row.RefreshPendingSinceUtc is null && (Reconciled || row.JiraId is null);
+        || row.ClosedAtUtc <= ClosedBeforeUtc && row.RefreshPendingSinceUtc is null
+            && row.DeliveryState != HelpdeskDeliveryState.Stopped && (Reconciled || row.JiraId is null);
 }

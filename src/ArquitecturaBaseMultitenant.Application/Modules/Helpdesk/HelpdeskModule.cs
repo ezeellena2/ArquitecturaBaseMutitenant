@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabiliti
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
@@ -13,9 +14,13 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 
-/// <summary>Registra los servicios de Soporte y solo habilita las rutas y el catálogo si hay conexión configurada con Jira.</summary>
+/// <summary>La instalación de Soporte habilita sus rutas. La conexión de Plataforma puede completarse después.</summary>
 public static partial class HelpdeskModule
 {
+    public static bool IsConfigured(IConfiguration configuration) =>
+        !string.IsNullOrWhiteSpace(configuration["Helpdesk:Jira:BaseUrl"])
+        || !string.IsNullOrWhiteSpace(configuration["Helpdesk:CustomerLabel"]);
+
     public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, IConfiguration configuration, bool exportContract = false)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -23,10 +28,13 @@ public static partial class HelpdeskModule
         services.AddSingleton<IAuditTextSource, HelpdeskAuditTextSource>();
         services.AddScoped<IHelpdeskSettingsService, HelpdeskSettingsService>();
         services.AddRequestServices();
-        var configured = !string.IsNullOrWhiteSpace(configuration["Helpdesk:Jira:BaseUrl"]);
-        // El contrato publicado incluye la capacidad instalable. El servidor sin Jira no la registra.
+        services.AddHelpdeskNotices();
+        var configured = IsConfigured(configuration);
+        // El contrato publicado incluye la capacidad instalable. El servidor sin Soporte no la registra.
         if (configured || exportContract)
         {
+            services.AddScoped<IReadCapabilitySource, HelpdeskReadSource>();
+            services.AddScoped<IReadCapabilitySource, PlatformHelpdeskReadSource>();
             services.AddScoped<IAssistantActionSource, HelpdeskActionSource>();
             services.AddSingleton<IAssistantScreenSource, HelpdeskScreenSource>();
         }
@@ -35,6 +43,7 @@ public static partial class HelpdeskModule
 
         services.AddSingleton<IValidateOptions<HelpdeskOptions>, HelpdeskOptionsValidator>();
         services.AddOptions<HelpdeskOptions>().Bind(configuration.GetSection(HelpdeskOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IJiraStartupKeyGuard, HelpdeskJiraStartupKeyGuard>();
         services.AddSingleton(provider =>
         {
             var jira = provider.GetRequiredService<IOptions<HelpdeskOptions>>().Value.Jira;

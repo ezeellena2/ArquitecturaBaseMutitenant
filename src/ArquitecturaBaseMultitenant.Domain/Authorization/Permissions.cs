@@ -92,6 +92,7 @@ public static class Permissions
     {
         public const string Request = "helpdesk.request";
         public const string ReadAll = "helpdesk.readall";
+        public const string Delete = "helpdesk.delete";
     }
 
     public static class Company
@@ -141,6 +142,7 @@ public static class Permissions
         Integrations.Manage,
         Helpdesk.Request,
         Helpdesk.ReadAll,
+        Helpdesk.Delete,
     ];
 
     public static IReadOnlyCollection<string> CompanyScoped { get; } =
@@ -164,6 +166,7 @@ public static class Permissions
             [Users.Invite] = [Users.Read],
             [Users.Manage] = [Users.Read],
             [Roles.Manage] = [Roles.Read],
+            [Helpdesk.Delete] = [Helpdesk.ReadAll],
             [Roles.Assign] = [Roles.Read],
             [Companies.Manage] = [Companies.Read],
             [Modules.Manage] = [Modules.Read],

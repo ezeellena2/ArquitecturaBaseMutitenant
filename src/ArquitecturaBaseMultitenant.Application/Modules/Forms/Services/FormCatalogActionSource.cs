@@ -40,7 +40,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormCatalogActionSource(
     IFormCatalogReader catalogs,
     IEnumerable<IValidator<UpdateFormCatalogRequest>> updateValidators,
-    FormCatalogFieldOptionPolicy fieldOptions) : IAssistantActionSaveSource
+    FormCatalogFieldOptionPolicy fieldOptions, IFormReader forms) : IAssistantActionSaveSource
 {
     internal const string OptionsField = "options";
     internal const string CodeField = "code";
@@ -134,7 +134,8 @@ internal sealed class FormCatalogActionSource(
         }
 
         if (errors.Count > 0) return new ValidationError(errors);
-        return new AssistantActionResolution(draft.Action, catalog.Id, catalog.Version, values);
+        var resolution = new AssistantActionResolution(draft.Action, catalog.Id, catalog.Version, values);
+        return resolution with { NeedsScreen = await NeedsScreenAsync(catalog.Id, OpsOf(resolution), cancellationToken) };
     }
 
     /// <summary>
@@ -156,9 +157,33 @@ internal sealed class FormCatalogActionSource(
         var views = ops.Where(op => op.Id is not { } id || saved.ContainsKey(id)).Select(op => op.Id is { } id
             ? new AssistantActionValueView(OptionsField, JsonSerializer.SerializeToElement(new RowView(op.Op, id.ToString("D"),
                 RowOf(op.Row, catalog.ValueType, fields)), AssistantActionInputs.Json), saved[id].Text, op.Doubt)
+            { FieldName = saved[id].Text, Before = Before(saved[id], op.Row) }
             : new AssistantActionValueView(OptionsField, JsonSerializer.SerializeToElement(new RowView(op.Op, op.Row!.Code!,
-                RowOf(op.Row, catalog.ValueType, fields)), AssistantActionInputs.Json), null, null));
-        return new AssistantActionReview(new(catalog.Id, catalog.Name, catalog.Version), [.. views]);
+                RowOf(op.Row, catalog.ValueType, fields)), AssistantActionInputs.Json), null, null)
+            { FieldName = op.Row.Text, Before = FormsTexts.Get("Proposal.Empty") });
+        return new AssistantActionReview(new(catalog.Id, catalog.Name, catalog.Version), [.. views])
+        { NeedsScreen = await NeedsScreenAsync(catalog.Id, ops, cancellationToken) };
+    }
+
+    // Las celdas dinámicas pueden guardar identidades de otra fuente. Solo el editor reconstruye la fila completa.
+    private async Task<bool> NeedsScreenAsync(Guid catalogId, OptionOp[] ops, CancellationToken ct) =>
+        ops.Length is 0 or > AssistantActionLimits.MaxChatRows
+        || ops.Any(op => op.Op == AssistantActionInputs.Remove || op.Row is { Active: false } or { Fields.Count: > 0 })
+        || await forms.IsCatalogPublishedAsync(catalogId, ct);
+
+    private static string? Before(FormCatalogStoredItemRow item, OptionRow? row)
+    {
+        if (row is null) return item.Text;
+        if (row.Fields is { Count: > 0 }) return null;
+        var values = new List<(string Field, string? Value)>();
+        if (row.Code is not null) values.Add((CodeField, item.Code));
+        if (row.Text is not null) values.Add((TextField, item.Text));
+        if (row.Detail is not null) values.Add((DetailField, item.Detail));
+        if (row.Value is not null) values.Add((ValueField, item.Value));
+        if (row.Active.HasValue) values.Add((ActiveField,
+            FormsTexts.Get(item.IsActive ? "Report.form_catalogs@1.Value.status.Active" : "Report.form_catalogs@1.Value.status.Inactive")));
+        return values.Count == 1 ? values[0].Value : string.Join(" · ", values.Select(value =>
+            $"{FormsTexts.Get("Action.catalogoptions.edit@1.Field.options." + value.Field)}: {value.Value}"));
     }
 
     /// <summary>
@@ -327,7 +352,7 @@ internal sealed class FormCatalogActionSource(
     }
 
     // La opción de la fuente que nombra el modelo en un campo «De un catálogo», por su código o su texto: los parecidos de cada fuente
-    // se leen juntos, en una sola consulta por fuente. Sin parecidos vuelve al modelo; con varios, o ninguno igual, queda con su duda.
+    // se leen juntos, en una sola consulta por fuente. Sin parecidos vuelve al modelo. Una coincidencia exacta o única despeja la duda.
     private async Task<HashSet<OptionRow>> ResolveRecordsAsync(List<RecordValue> records, Dictionary<string, string[]> errors,
         bool requireExact, CancellationToken cancellationToken)
     {

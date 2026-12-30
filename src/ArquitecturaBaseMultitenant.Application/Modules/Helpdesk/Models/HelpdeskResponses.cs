@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -7,7 +8,8 @@ public sealed record HelpdeskLimitsResponse(int RequestsPerHour, int MaxCaptures
     IReadOnlyList<string> CaptureTypes, bool StorageAvailable);
 
 public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
-    int ClosedRetentionDays, int InactiveRetentionDays, uint Version);
+    int ClosedRetentionDays, int InactiveRetentionDays, uint Version,
+    int ConfirmationDays = HelpdeskSettingsLimits.DefaultConfirmationDays);
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)
 {
@@ -16,7 +18,7 @@ public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequ
 
 /// <summary>El límite solo afecta al contador. El cursor recorre todos los pedidos autorizados.</summary>
 public sealed record HelpdeskRequestPageResponse(IReadOnlyList<HelpdeskRequestListItemResponse> Items, string? NextCursor,
-    bool HasMore, int TotalCount, bool TotalCapped)
+    bool HasMore, int TotalCount, bool TotalCapped, int Unseen = 0)
 {
     public const int CountLimit = 1_000;
 
@@ -25,19 +27,29 @@ public sealed record HelpdeskRequestPageResponse(IReadOnlyList<HelpdeskRequestLi
 
 public sealed record HelpdeskRequestListItemResponse(Guid Id, string? Number, HelpdeskRequestType Type,
     string Title, HelpdeskRequestStatus Status, DateTime StatusChangedAtUtc, DateTime CreatedAtUtc,
-    bool IsPrivate, string? RequestedBy)
+    bool IsPrivate, string? RequestedBy, bool Unseen = false)
 {
     public override string ToString() => nameof(HelpdeskRequestListItemResponse);
 }
 
 public sealed record HelpdeskCaptureResponse(Guid FileId, int Position);
 
-public sealed record HelpdeskRequestCapabilities(bool ViewCaptures);
+public sealed record HelpdeskRequestCapabilities(bool ViewCaptures)
+{
+    public bool Reply { get; init; }
+    public bool Confirm { get; init; }
+    public bool Delete { get; init; }
+    public bool Refresh { get; init; }
+}
 
 public sealed record HelpdeskRequestDetailResponse(HelpdeskRequestListItemResponse Request, string Description,
     HelpdeskRequestOrigin Origin, string? Screen, IReadOnlyList<HelpdeskCaptureResponse> Captures,
     HelpdeskRequestCapabilities Can)
 {
+    public uint Version { get; init; }
+    public Guid? Resolution { get; init; }
+    public DateTime? ConfirmUntilUtc { get; init; }
+
     public override string ToString() => nameof(HelpdeskRequestDetailResponse);
 }
 
@@ -53,6 +65,10 @@ public sealed record PlatformHelpdeskRequestResponse(Guid Id, Guid OrganizationI
     string Title, HelpdeskRequestType Type, HelpdeskRequestStatus Status, string? Number,
     DateTime ReceivedAtUtc, bool IsPrivate, HelpdeskDeliveryState DeliveryState, string? JiraLink)
 {
+    // Fecha del último estado que puede informar el Asistente, sin ampliar la respuesta HTTP.
+    [JsonIgnore]
+    public DateTime StatusChangedAtUtc { get; init; }
+
     public override string ToString() => nameof(PlatformHelpdeskRequestResponse);
 }
 

@@ -1,9 +1,12 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -12,14 +15,32 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Autoriza cada consulta y vuelve a comprobar el acceso antes de devolver resultados privados o sus totales.</summary>
 internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IHelpdeskRequestReader reader,
-    IUserDisplayNameReader names, IRequestValidator validator, TimeProvider clock,
+    IUserDisplayNameReader names, IHelpdeskSettingsReader settings, IRequestValidator validator, TimeProvider clock,
     ILogger<HelpdeskRequestQueryService> logger) : IHelpdeskRequestQueryService
 {
     public Task<Result<HelpdeskRequestPageResponse>> ListOwnAsync(HelpdeskRequestsQuery query, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "HelpdeskListOwn", () => ReadPageAsync(query, own: true, ct));
+        OperationLog.RunAsync(logger, clock, "HelpdeskListOwn", () => ScreenPageAsync(query, own: true, ct));
 
     public Task<Result<HelpdeskRequestPageResponse>> ListAsync(HelpdeskRequestsQuery query, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "HelpdeskListAll", () => ReadPageAsync(query, own: false, ct));
+        OperationLog.RunAsync(logger, clock, "HelpdeskListAll", () => ScreenPageAsync(query, own: false, ct));
+
+    public Task<Result<HelpdeskChannelPage>> ListForChannelAsync(HelpdeskRequestsQuery query, bool own, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "HelpdeskListForChannel", () => ReadPageAsync(query, own, channel: true, ct));
+
+    public Task<Result<HelpdeskRequestListItemResponse>> GetSummaryAsync(Guid id, CancellationToken ct) =>
+        OperationLog.RunAsync<HelpdeskRequestListItemResponse>(logger, clock, "HelpdeskSummary", async () =>
+        {
+            var actor = await access.CheckRequesterAsync(ct);
+            if (actor.IsFailure) return actor.Error;
+            if (await reader.FindScopeAsync(id, ct) is not { Scope: var scope } || !actor.Value.Policy.CanRead(scope))
+                return HelpdeskRequestErrors.NotFound;
+            var summary = await reader.FindSummaryAsync(id, scope, ct);
+            var current = await access.CheckRequesterAsync(ct);
+            if (current.IsFailure) return current.Error;
+            if (summary is null || !current.Value.SamePeriod(actor.Value) || !current.Value.Policy.CanRead(scope)
+                || (await reader.FindScopeAsync(id, ct))?.Scope != scope) return HelpdeskRequestErrors.NotFound;
+            return summary with { Title = Title(summary, scope, current.Value.Policy, PrivateTitle), RequestedBy = null };
+        });
 
     public Task<Result<HelpdeskRequestDetailResponse>> GetAsync(Guid id, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskRequestDetailResponse>(logger, clock, "HelpdeskGet", async () =>
@@ -34,11 +55,17 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
             if (member.Value.CanReadAll && scope.AuthorId is { } authorId)
                 author = (await names.FindAsync([authorId], ct)).GetValueOrDefault(authorId);
 
+            var days = scope.Status == HelpdeskRequestStatus.Resolved
+                ? (await settings.FindAsync(ct))?.ConfirmationDays ?? HelpdeskSettingsLimits.DefaultConfirmationDays
+                : HelpdeskSettingsLimits.DefaultConfirmationDays;
+            var authorActive = await access.AuthorActiveAsync(scope, member.Value, ct);
+            var state = await reader.ConversationAsync(id, member.Value, ct);
             var current = await access.CheckMemberAsync(ct);
             if (current.IsFailure) return current.Error;
             if (!current.Value.SamePeriod(member.Value) || !current.Value.Policy.CanRead(scope)
-                || (await reader.FindScopeAsync(id, ct))?.Scope != scope) return HelpdeskRequestErrors.NotFound;
-            return detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
+                || state?.Scope != scope || state.Version != detail.Version) return HelpdeskRequestErrors.NotFound;
+            var visible = detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
+            return state.Present(visible, current.Value, clock.GetUtcNow().UtcDateTime, days, authorActive);
         });
 
     public Task<Result<HelpdeskCreatedResponse>> GetOwnReceiptAsync(Guid id, CancellationToken ct) =>
@@ -55,32 +82,70 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
             return new HelpdeskCreatedResponse(id, title, HelpdeskRequestStatus.Received);
         });
 
-    private async Task<Result<HelpdeskRequestPageResponse>> ReadPageAsync(HelpdeskRequestsQuery query,
+    private static string PrivateTitle => HelpdeskTexts.Get("Request.PrivateTitle", CultureInfo.CurrentUICulture);
+
+    private static string Title(HelpdeskRequestListItemResponse item, HelpdeskRequestScope scope,
+        HelpdeskAccessPolicy policy, string? privateTitle) =>
+        privateTitle is not null && scope.Visibility == HelpdeskVisibility.Private && !policy.IsOwn(scope)
+            ? privateTitle : item.Title;
+
+    private async Task<Result<HelpdeskRequestPageResponse>> ScreenPageAsync(HelpdeskRequestsQuery query,
         bool own, CancellationToken ct)
     {
-        var member = await access.CheckMemberAsync(ct);
-        if (member.IsFailure) return member.Error;
-        if (own ? !member.Value.CanRequest : !member.Value.CanReadAll) return HelpdeskAccessGuard.Forbidden;
+        var result = await ReadPageAsync(query, own, channel: false, ct);
+        return result.IsFailure ? result.Error : result.Value.Page;
+    }
+
+    private async Task<Result<HelpdeskChannelPage>> ReadPageAsync(HelpdeskRequestsQuery query,
+        bool own, bool channel, CancellationToken ct)
+    {
+        var actor = await access.CheckReadAsync(all: !own, allowIntegration: channel && !own, ct);
+        if (actor.IsFailure) return actor.Error;
         if (await validator.ValidateAsync(query, ct) is { } invalid) return invalid;
 
-        var batch = await reader.ListAsync(query, member.Value, own, ct);
+        var showUnseen = own && !channel;
+        if (!showUnseen && query.OnlyUnseen) return RequestErrors.InvalidRequest;
+        var privateTitle = channel ? PrivateTitle : null;
+        var batch = await reader.ListAsync(query, actor.Value, own, privateTitle, ct);
         var page = batch.Page;
-        var policy = member.Value.Policy;
+        var policy = actor.Value.Policy;
         if (page.Items.Any(row => own ? !policy.IsOwn(row.Scope) : !policy.CanRead(row.Scope)))
             return HelpdeskRequestErrors.NotFound;
 
         Guid[] authors = own ? [] : [.. page.Items.Select(row => row.Scope.AuthorId).OfType<Guid>().Distinct()];
         var labels = authors.Length == 0 ? null : await names.FindAsync(authors, ct);
-        var current = await access.CheckMemberAsync(ct);
+        var retention = channel ? await settings.FindAsync(ct) : null;
+        var current = await access.CheckReadAsync(all: !own, allowIntegration: channel && !own, ct);
         if (current.IsFailure) return current.Error;
-        if (!current.Value.SamePeriod(member.Value)) return HelpdeskRequestErrors.NotFound;
-        if (own ? !current.Value.CanRequest : !current.Value.CanReadAll) return HelpdeskAccessGuard.Forbidden;
+        if (!current.Value.SameActor(actor.Value) || current.Value.Member?.CanRequest != actor.Value.Member?.CanRequest)
+            return HelpdeskRequestErrors.NotFound;
+        var closedDays = retention?.ClosedRetentionDays ?? HelpdeskSettingsLimits.DefaultClosedRetentionDays;
+        var inactiveDays = retention?.InactiveRetentionDays ?? HelpdeskSettingsLimits.DefaultInactiveRetentionDays;
+        var incomplete = channel && MayOmitHistory(query, closedDays, inactiveDays);
+        return new HelpdeskChannelPage(PresentPage(batch, policy, privateTitle, showUnseen, labels),
+            labels, closedDays, inactiveDays, incomplete);
+    }
+
+    private static HelpdeskRequestPageResponse PresentPage(HelpdeskRequestPageRow batch, HelpdeskAccessPolicy policy,
+        string? privateTitle, bool showUnseen, IReadOnlyDictionary<Guid, string>? labels)
+    {
+        var page = batch.Page;
         var items = page.Items.Select(row => row.Item with
         {
+            Title = Title(row.Item, row.Scope, policy, privateTitle),
+            Unseen = showUnseen && row.Item.Unseen,
             RequestedBy = row.Scope.AuthorId is { } id ? labels?.GetValueOrDefault(id) : null,
         }).ToArray();
         const int cap = HelpdeskRequestPageResponse.CountLimit;
-        return new HelpdeskRequestPageResponse(items, page.NextCursor, page.HasMore,
-            Math.Min(batch.BoundedCount, cap), batch.BoundedCount > cap);
+        return new(items, page.NextCursor, page.HasMore, Math.Min(batch.BoundedCount, cap),
+            batch.BoundedCount > cap, showUnseen ? Math.Clamp(batch.Unseen, 0, cap + 1) : 0);
+    }
+
+    // Un pedido que todavía sigue abierto solo puede faltar por el plazo sin cambios.
+    private bool MayOmitHistory(HelpdeskRequestsQuery query, int closedDays, int inactiveDays)
+    {
+        var days = query.Status is "Open" or nameof(HelpdeskRequestStatus.Received) or nameof(HelpdeskRequestStatus.InProgress)
+            ? inactiveDays : closedDays;
+        return query.CreatedFromUtc is null || query.CreatedFromUtc <= clock.GetUtcNow().UtcDateTime.AddDays(-days);
     }
 }

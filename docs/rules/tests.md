@@ -38,7 +38,8 @@ flowchart TD
 - **PostgreSQL compartido.** Cada `ApiFactory` recibe una copia de una plantilla ya migrada. En la PC la plantilla queda guardada en Docker (`TemplateImage`) y se vuelve a armar si cambia lo que la forma; con `ABMT_PRUEBAS_SIN_PLANTILLA=1`, o en el CI, migra siempre. En el servidor compartido usá `factory.DatabaseName` y filtrá por la base al consultar `pg_stat_activity` o `pg_locks`. Va sin autovacuum: la prueba de un plan que necesita estadísticas corre su `ANALYZE`. Las pruebas de servidor propio tienen excepciones explícitas en `SharedPostgresRulesTests`.
 - La prueba que cambia roles del servidor o corre el bootstrap usa `ApiFactory.WithOwnServer()` u `OwnServerFixture`, y va en `DevelopmentHostTestGroup`, en serie. Un servidor propio corre todas las migraciones, unos 10 s en el CI. Si alcanza con una base propia usá `ApiFactory`, que la copia. Los roles del transporte salen de `SharedRabbit.EnsureRolesAsync`.
 - **Lo que llega un instante después** se espera por su condición y con un tope. Un consumidor que el broker agrega o saca, o una copia recién levantada que todavía se conecta, fallan de a ratos si se afirman al toque. El arnés avisa ante `ConsumerCountAsync` dentro de `Assert.Equal`. Si medís una sola sonda de `/health`, dejá solo esa con `KeepOnlyHealthCheck`.
-- Las clases de `ApiTestGroup` corren en colecciones paralelas (`ApiTestCollectionFactory`): no comparten datos, pero sí el proceso, así que una escucha de trazas o métricas elige lo suyo por un id del escenario.
+- Las colecciones de `ApiTestGroup` comparten el proceso. Una escucha de trazas o métricas elige lo suyo por un identificador del escenario. Dentro de cada colección, varias clases comparten la fábrica y la base de prueba. Cuando simules consumir un aviso, procesá solo el identificador que devolvió la operación. Un barrido puede tomar reintentos de otro caso con un doble distinto. Para publicar formularios, pasá el `publicationId` aceptado a `IFormPublicationRunner.RunAsync`. El barrido queda privado en `FormPublicationsTests` para probar el trabajo en lote.
+- Cerrá cada servidor auxiliar al terminar el caso, incluso si falla. Usá `await using` o `IAsyncDisposable` en la instancia de prueba. Si dos organizaciones comparten el servidor, lo cierra una sola vez quien lo creó. La fábrica de la colección sigue disponible para el caso siguiente.
 - Los códigos de los correos se leen con `Support/PickupCodeReader`, por destinatario. Las tablas de prueba del aislamiento (`Widget`, `Poster`, `Deal`) las crea `TestFeatures/Isolation/IsolationSchema.cs` con las plantillas de `RlsSql`.
 - **Con la app abierta en el IDE,** `dotnet build` y `dotnet test` llevan `--artifacts-path .local/artifacts`; nunca el temporal del sistema, porque los ArchitectureTests buscan la solución subiendo desde su ensamblado.
 - El E2E real del front (`npm run test:e2e:real`) recorre front, Api y una base PostgreSQL propia con Playwright, sin dobles de API, sesión, correo ni base.
@@ -51,6 +52,7 @@ flowchart TD
 | Una ruta de negocio sin su caso de aislamiento | una fuga entre organizaciones no la vería nadie | `RouteIsolationMatrixTests` |
 | Fijar `appdb` en una prueba de servidor compartido o leer vistas globales sin filtrar por la base | se mezclan los datos de distintas colecciones | `SharedPostgresRulesTests` |
 | Sustituir la API, sesión, correo o base del recorrido Playwright real por dobles | el flujo debe comprobar la aplicación en el entorno aislado | el arnés del front avisa por `fulfill` y `routeFromHAR`. Revisá la procedencia de los datos. Se admiten los proveedores externos simulados y los cortes para probar reintentos |
+| Buscar sufijos de teléfono o identificación fiscal en todo el JSON o borrarlos globalmente | Pueden coincidir en correos, identificadores o fechas. Verificá valores completos y parciales por campo, incluso en listas. Admití solo la ruta y el valor o formato esperados. | `AssistantSnapshotPrivacyTests` reproduce la coincidencia fija y detecta la fuga incluso enmascarada en otro campo. |
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`
 ## Lo verifica
@@ -59,9 +61,10 @@ flowchart TD
 - `BuildConfigurationTests` (E10): el CI publica la cobertura y los mutantes corren solo por semana o a pedido.
 - `RouteIsolationMatrixTests` (E9): toda ruta con identificadores tiene su caso, y los de otra organización, persona u operador dan 404.
 - `ExplicitRouteInventoryTests` (E1): la lista de rutas de la Api es exactamente la declarada.
-- `SharedPostgresRulesTests` (E14): ninguna prueba nombra `appdb` ni lee vistas del servidor sin filtrar por su base.
+- `WhatsAppFlowDeprecationTests` (E10) comprueba que el servidor auxiliar compartido se detiene aunque falle el caso y que se conserva el error original.
+- `SharedPostgresRulesTests` (E14) controla el nombre de la base, el filtro de las vistas del servidor y las referencias al barrido de publicaciones fuera de `FormPublicationsTests`, incluso en utilidades. En los demás consumidores se revisa que cada aviso use su identificador. `WhatsAppFlowBindingsTests` comprueba que publicar con otro cliente deja intacta una verificación vencida de otra organización.
 - `CallSitesTests` (E25): la lectura compartida del IL no mezcla nombres entre métodos y `GroupedTypes` encuentra lo mismo que NetArchTest. Que un lector nuevo suelte cada cuerpo se mira en la revisión.
-- `calidad.test.mjs` (E10): el arnés avisa si una prueba afirma con `Assert.Equal` los consumidores de una cola. Otro estado que llega un instante después se mira en la revisión.
+- `calidad.test.mjs` (E10): el arnés avisa si una prueba afirma con `Assert.Equal` los consumidores de una cola. Revisá los cambios de estado posteriores. También verifica que `pruebas.mjs` avise sobre sufijos sensibles en el JSON completo en líneas tocadas. Revisá las rutas y nombres de variables que el detector no reconozca.
 - `HarnessTests` (E0): los tests nombrados en las fichas existen.
 ## Detalle
 [backend.md §4.6](../architecture/backend-capas.md#46-tests)

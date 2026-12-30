@@ -49,7 +49,7 @@ Antes de fijar el contrato [ubicá la tarea en el manual](../../../docs/rules/do
    - al usuario se le preguntan solo las decisiones de producto: lo que ve o puede hacer una persona. Las técnicas las decide quien planifica y las anota en una línea del plan. Si una de producto tiene una parte técnica, primero explicá qué es, para qué sirve y un ejemplo real del repo;
    - anotá cada respuesta en el plan, y también en una ADR si cambia una regla;
    - commiteá solo esos archivos.
-8. **Entregá el orden de los chats y sus textos:** primero el Contrato; después Back y Front a la vez. La revisión, los arreglos, el cierre y la verificación no llevan chat propio: los corren el conductor y `verificar-etapa.js`. Los chats son sesiones de Claude Code: la Guía las abre con esos textos, con tres o cuatro programando a la vez, y archiva las que terminaron solo con el visto bueno del usuario. Antes de abrirlas mira el cupo de la semana (`AGENTS.md`, «Sesiones y cupo»).
+8. **Entregá el orden de los chats y sus textos.** Primero el Contrato. Después Back y Front pueden avanzar en paralelo con reservas compatibles. El conductor y `verificar-etapa.js` mantienen a su cargo la revisión, los arreglos, el cierre y la verificación. La Guía abre las sesiones de Claude Code con esos textos. Para coordinar los chats, seguí [«Sesiones y cupo»](../../../AGENTS.md#forma-de-trabajo) de `AGENTS.md`. Revisá el cupo semanal antes de abrirlos y archivá los que terminaron solo con el visto bueno del usuario.
 
 ## Nunca
 

@@ -47,7 +47,8 @@ public sealed class BusinessHelpdeskController(IHelpdeskRequestService requests,
     [ProducesProblem(500)]
     public async Task<IActionResult> ListOwn([FromQuery] OwnHelpdeskRequestsHttpQuery query, CancellationToken ct) =>
         (await queries.ListOwnAsync(new HelpdeskRequestsQuery(query.Search, query.Type, query.Status?.ToString(),
-            query.CreatedFromUtc, query.CreatedToUtc, query.After, query.Limit), ct)).ToActionResult(this);
+            query.CreatedFromUtc, query.CreatedToUtc, query.After, query.Limit,
+            onlyUnseen: query.OnlyUnseen == true), ct)).ToActionResult(this);
 
     [HttpGet("requests")]
     [HasPermission(Permissions.Helpdesk.ReadAll)]

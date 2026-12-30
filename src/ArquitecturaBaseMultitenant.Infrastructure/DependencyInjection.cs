@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Speech;
@@ -63,9 +64,9 @@ public static class DependencyInjection
         services.AddSingleton<ITimeZoneService, TimeZoneService>();
         services.AddSingleton<IPhoneNumberDisplayFormatter, LibPhoneNumberDisplayFormatter>();
         services.AddSingleton<IPhoneNumberParser, LibPhoneNumberParser>();
-        services.AddExternalHttpClient<IDnsTxtLookup, CloudflareDnsTxtLookup>(
-            ExternalHttpProfile.PublicLookup,
-            client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddScoped<IJiraConnectionProofStore, JiraConnectionProofStore>();
+        services.AddScoped<IJiraAccountClient, JiraAccountClient>();
+        AddExternalClients(services);
         services.AddOptions<LoginCodeHashOptions>()
             .BindConfiguration(LoginCodeHashOptions.SectionName)
             .ValidateDataAnnotations();
@@ -148,6 +149,23 @@ public static class DependencyInjection
         }
 
         return services;
+    }
+
+    private static void AddExternalClients(IServiceCollection services)
+    {
+        services.AddExternalHttpClient(JiraAccountClient.Name, ExternalHttpProfile.ProviderApi,
+            client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.MaxResponseContentBufferSize = 1024 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(static (handler, _) =>
+            {
+                if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
+            });
+        services.AddExternalHttpClient<IDnsTxtLookup, CloudflareDnsTxtLookup>(
+            ExternalHttpProfile.PublicLookup,
+            client => client.Timeout = TimeSpan.FromSeconds(15));
     }
 
     private static void AddCapabilityScopes(IServiceCollection services)

@@ -4,6 +4,12 @@
 
 La configuración global del servicio: registro y altas, contacto, nombre y correos, retención, vigencia de la cola de salida y límites de uso. El panorama del área está en el [resumen](plataforma.md).
 
+## Integraciones · Jira
+
+En `/api/platform/settings/integrations/jira`, el permiso `platform.settings.manage` habilita la consulta de estado, la prueba de identidad y la renovación. Las dos últimas requieren una prueba reciente del segundo factor. El `POST /test` devuelve una referencia temporal para la misma cuenta, sesión y versión. El `PUT` confirma con esa referencia y el motivo. El estado nunca contiene la clave ni el resultado completo del proveedor.
+
+La conexión queda disponible aunque se retire Soporte. Cada módulo comprueba los permisos de su proyecto. Para probar la rotación sin afectar a los pedidos, seguí la [guía de la conexión](../despliegue/jira.md).
+
 ## Configuración global
 
 - **Rutas:** `GET /api/platform/settings` (`platform.settings.read`) y `PUT` (`platform.settings.manage`, con prueba reciente). El PUT pide motivo y versión, sin Idempotency-Key.

@@ -23,6 +23,7 @@ public sealed class IdentitySupportModelTests
         using var context = CreateContext();
 
         AssertSchema<PlatformSettings>(context, Schemas.Platform);
+        AssertSchema<PlatformJiraConnection>(context, Schemas.Platform);
         AssertSchema<SecurityEvent>(context, Schemas.Platform);
         AssertSchema<OutboxMessage>(context, Schemas.Platform);
         AssertSchema<LegalDocument>(context, Schemas.Platform);
@@ -58,7 +59,7 @@ public sealed class IdentitySupportModelTests
         Assert.NotNull(outbox);
         Assert.Contains(outbox.GetIndexes(), index =>
             index.Properties.Select(property => property.Name).SequenceEqual(["Status", "NextAttemptAtUtc", "Id"]));
-        foreach (var entity in new[] { typeof(PlatformSettings), typeof(SecurityEvent), typeof(OutboxMessage),
+        foreach (var entity in new[] { typeof(PlatformSettings), typeof(PlatformJiraConnection), typeof(SecurityEvent), typeof(OutboxMessage),
                      typeof(LegalDocument), typeof(LegalDocumentContent), typeof(LegalAcceptance) })
         {
             Assert.Empty(context.Model.FindEntityType(entity)!.GetDeclaredQueryFilters());

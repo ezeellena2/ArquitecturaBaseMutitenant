@@ -21,10 +21,13 @@ internal sealed partial class AssistantTurnWriter(IAssistantTurnRepository turns
     // Lo que consultó la respuesta en curso: cada guardado de texto, cada llamada nueva al modelo y el cierre vuelven a mirar que quien
     // pregunta lo siga pudiendo ver. Vive con el alcance del turno: uno retomado después de una caída no tiene texto nuevo que guardar.
     private readonly List<AssistantReadRequirement> _consulted = [];
+    internal bool NeedsScreen { get; private set; }
 
     internal void Remember(AssistantReadRequirement? consulted)
     {
-        if (consulted is not null) _consulted.Add(consulted);
+        if (consulted is null) return;
+        _consulted.Add(consulted);
+        NeedsScreen |= consulted.ExternalText;
     }
 
     private async Task<Result<(IAssistantTurn Turn, AssistantTurnWork Work)>> LoadAsync(Guid id, Guid? lease, bool authorize, CancellationToken ct,

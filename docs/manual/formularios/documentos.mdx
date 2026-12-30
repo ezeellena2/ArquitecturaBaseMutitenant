@@ -60,7 +60,7 @@ Desde el detalle, el armado o la carga de un documento, podés preguntarle al As
   <Accordion title="Los plazos">
     Una propuesta vencida figura como **Venció**. El plazo para conservar el original cuenta desde el vencimiento de la propuesta o desde el descarte manual. Mientras dure ese plazo, podés elegir **Volver a abrir** en la bandeja. Si quien la mandó vuelve a mandar el archivo, ya no se le pide por WhatsApp que complete la propuesta vencida.
 
-    Volver a abrirlo no repite la lectura con IA ni crea una respuesta.
+    Volver a abrirlo no repite la lectura con IA ni crea una respuesta. El plazo para revisarlo vuelve a contar desde la reapertura. Si vuelve como propuesta, se aplica **Vencer los propuestos sin revisar**. Si queda **Sin clasificar**, se aplica **Borrar los descartados**.
 
     Al terminar la conservación, el documento deja de aparecer y ya no se puede descargar ni reabrir, aunque la limpieza siga pendiente. Si más adelante llega otra vez el mismo archivo, entra como un documento nuevo. Consultá los plazos en [Configuración de Formularios](/manual/formularios/configuracion).
   </Accordion>
@@ -106,7 +106,7 @@ Ordená la lista por **Llegó**, abrí un documento desde su nombre y comprobá 
 5. En una hoja sin tabla, sumá los dos cobros en B4 con `SUM(B2,B3)` o `ROUND(SUM(B2:B3),2)`. Los dos cobros siguen válidos y el resultado de **300** queda **Para revisar**.
 
 6. Mandá de nuevo por WhatsApp, con la misma cuenta, el archivo de una propuesta vencida: no llega el pedido de completarla. Después abrí esa propuesta, que aún se conserva. Confirmá la reapertura y verificá que vuelve a revisión sin crear una respuesta. En [Configuración de Formularios](/manual/formularios/configuracion), poné **Borrar los descartados** en 1 y descartá otro documento. Al día siguiente deja de aparecer y el enlace anterior de descarga ya no sirve. Mandá de nuevo ese archivo: entra como un documento nuevo, sin el aviso de que está repetido. Volvé el plazo a su valor.
-7. Pedile al Asistente que vuelva a abrir un documento descartado que aún se conserva. Comprobá el nombre del documento en la tarjeta. Si te quitan el permiso **Ver respuestas** antes de confirmar, verificá que aparezca el aviso de pérdida de permiso y que el documento siga descartado.
+7. Pedile al Asistente que vuelva a abrir un documento descartado que aún se conserva. Comprobá el nombre del documento en la tarjeta. Si la vista incluye el plazo, comparalo con la configuración que corresponde al estado al que vuelve. Si te quitan el permiso **Ver respuestas** antes de confirmar, verificá que aparezca el aviso de pérdida de permiso y que el documento siga descartado.
 
 Con un operador que tenga **Ver trabajos**, buscá la limpieza de documentos y comprobá que el historial no muestre el contenido de las respuestas. Compará una ejecución con cero documentos borrados y otra sin resultado registrado. Solo la primera debe decir que no borró ninguno.
 

@@ -17,7 +17,7 @@ preguntar | WhatsApp | sí | WhatsAppReadSource, WhatsAppUnansweredTopicReadSour
 preguntar | Assistant | sí | HelpArticleReadSource, AssistantUsageReadSource
 preguntar | Forms | sí | FormApprovalReadSource, FormReadSource, FormRecordReadSource, FormFolderReadSource, FormManagementReadSource, FormMissingTopicReadSource
 preguntar | Integrations | no | Es el canal por el que otros preguntan: una credencial no debe ver a las demás
-preguntar | Helpdesk | pendiente | B8a permite consultar pedidos con sus permisos: docs/plans/soporte/plan.md
+preguntar | Helpdesk | sí | HelpdeskReadSource, PlatformHelpdeskReadSource
 
 # hacer: que la IA lo prepare y la persona lo confirme.
 hacer | cuenta | no | Cambiar cómo entrás, aceptar los términos o pedir la baja lo hace la propia persona, con su sesión y su código
@@ -47,7 +47,7 @@ reportes | WhatsApp | sí | WhatsAppChatDatasetSource
 reportes | Assistant | no | Su consumo ya viene sumado por mes en su pantalla de uso: otro reporte repetiría lo mismo
 reportes | Forms | sí | FormSubmissionDatasetSource, FormCatalogDatasetSource
 reportes | Integrations | no | Son pocas credenciales y se ven enteras en su pantalla: lo que cambian se busca en la auditoría
-reportes | Helpdesk | pendiente | B8a cuenta pedidos por tipo y estado sin compartir el texto: docs/plans/soporte/plan.md
+reportes | Helpdesk | sí | HelpdeskRequestDatasetSource
 
 # ayuda: que el Asistente explique cómo se usa. Se nombra el artículo de Help/Articles/<área>/index.json.
 ayuda | cuenta | sí | identity.signin, identity.more, identity.notices, personal.account, business.account, platform.account, personal.dataExport, business.dataExport
@@ -124,7 +124,7 @@ resolver | WhatsApp | sí | WhatsAppNumberPendingItems, WhatsAppBroadcastPending
 resolver | Assistant | pendiente | Ver en la campana que el gasto del mes llegó al 80 %, antes de que se corte: docs/backlog.md, Asistente
 resolver | Forms | sí | FormApprovalPendingItems, FormApprovalsNotificationSource, FormPublicationNotificationSource, FormRuleNoticeNotificationSource, FormDocumentNotificationSource
 resolver | Integrations | sí | IntegrationCredentialExpiryNotificationSource
-resolver | Helpdesk | sí | HelpdeskDeliveryNotificationSource
+resolver | Helpdesk | sí | HelpdeskDeliveryNotificationSource, HelpdeskNotificationSource
 
 # inicio: su tarjeta en el Inicio, o lo de la persona con cada organización.
 inicio | cuenta | no | La cuenta es de la persona y no de la organización: si le falta algo, se lo dice la campana
@@ -258,7 +258,7 @@ auditoria | usuarios | sí | Member, Role, RoleAssignment, Invitation, Invitatio
 auditoria | empresas | sí | Company, CompanyMembership
 auditoria | pagina-publica | sí | PublicPageEditor
 auditoria | personal | no | No tiene datos ni acciones propias que registrar: lo que comparta con una empresa se registra solo
-auditoria | plataforma | sí | PlatformAuditWriter, PlatformSettingsAuditWriter, PlatformSettings, TenantFeature, ModuleOffer, PlatformSeeder
+auditoria | plataforma | sí | PlatformAuditWriter, PlatformSettingsAuditWriter, PlatformSettings, PlatformJiraConnection, TenantFeature, ModuleOffer, PlatformSeeder
 auditoria | WhatsApp | sí | WhatsAppAuditTextSource, WhatsAppChannelAuditWriter, PlatformWhatsAppAuditWriter
 auditoria | Assistant | sí | AssistantAgent, AssistantSettingsAuditWriter
 auditoria | Forms | sí | FormsAuditTextSource, FormDefinition, FormCatalog, FormFolder, FormTemplateAuditWriter

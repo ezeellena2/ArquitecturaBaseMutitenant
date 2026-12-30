@@ -14,12 +14,12 @@
  * sin commitear, un rebase a medias o commits sin entregar); 3 si el rebase chocó (resolvelo en la copia y volvé a
  * entregar); 5 si lo de main rompió la verificación de la copia; 6 si main tiene cambios ajenos en esos archivos.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { capacidad, conTurno, copiaDe, estadoFila, tipoDeComando, vivo, esSuiteEntera } from './fila.mjs';
+import { capacidad, conTurno, copiaDe, estadoFila, perfilPesado, tipoDeComando, vivo, esSuiteEntera } from './fila.mjs';
 
 const DISCO_MINIMO = 15 * 1024 ** 3;
 const CONFIG_QUE_SE_COPIA = /^(user\.name|user\.email|core\.autocrlf|core\.eol|core\.safecrlf|core\.longpaths|core\.hookspath)=/i;
@@ -181,16 +181,76 @@ export async function entregar(copia, { verificar = VERIFICAR, avisar = () => {}
 // Los pasos rápidos que coinciden se reparten los núcleos. Sin tope, cada Vitest los pide todos y las pruebas vencen.
 const REPARTO = { VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(availableParallelism() / capacidad.rapida))) };
 
+// La sonda corre fuera de SQLite y solo para el candidato a segundo lugar.
+const sonda = `
+  const {cpus,availableParallelism,freemem}=require('node:os');
+  const datos=()=>cpus().map(c=>c.times);
+  const antes=datos();
+  setTimeout(()=>{
+    const despues=datos();
+    if (!antes.length || antes.length!==despues.length) return;
+    let total=0, libre=0;
+    for (const [i,cpu] of despues.entries()) {
+      for (const campo of ['user','nice','sys','irq','idle']) {
+        const delta=cpu[campo]-antes[i][campo];
+        if (!Number.isFinite(delta) || delta<0) return;
+        total+=delta;
+        if (campo==='idle') libre+=delta;
+      }
+    }
+    const {bavail,bsize}=require('node:fs').statfsSync('.');
+    console.log(JSON.stringify({total,libre,hilos:availableParallelism(),memoria:freemem(),disco:bavail*bsize}));
+  },400);
+`;
+
+function medir(dir, fin) {
+  execFile(process.execPath, ['-e', sonda], { cwd:dir, windowsHide:true, timeout:1500 }, fin);
+}
+
+export function hayMargen(dir, tomar = medir, plazo = 1500, informar = () => {}) {
+  return new Promise(resolve => {
+    let listo = false;
+    function finalizar(motivo) {
+      if (listo) return;
+      listo = true;
+      clearTimeout(vence);
+      if (motivo) informar(motivo);
+      resolve(!motivo);
+    }
+    const vence = setTimeout(() => finalizar('muestra vencida'), plazo);
+    function terminar(error, salida) {
+      if (error) return finalizar('sin muestra');
+      try {
+        const {total,libre,hilos,memoria,disco} = JSON.parse(salida);
+        if (![total,libre,hilos,memoria,disco].every(Number.isFinite) || total <= 0 || libre < 0 || libre > total)
+          return finalizar('muestra inválida');
+        if (libre / total < 0.30) return finalizar('CPU superior al 70 %');
+        if (hilos < 16) return finalizar('menos de 16 procesadores lógicos');
+        if (memoria < 16 * 1024 ** 3) return finalizar('menos de 16 GiB de memoria disponible');
+        if (disco < DISCO_MINIMO) return finalizar('menos de 15 GiB de disco libre');
+        finalizar();
+      } catch { finalizar('sin muestra'); }
+    }
+    try { tomar(dir, terminar); } catch { finalizar('sin muestra'); }
+  });
+}
+
 export function enFila(main, comando, { cwd = process.cwd(), tipo = tipoDeComando(comando), ...opciones } = {}) {
-  const turno = { ...opciones, copia: copiaDe(cwd), tipo };
-  const env = tipo === 'rapida' ? { ...REPARTO, ...process.env } : process.env;
+  if (tipo === 'visual' && tipoDeComando(comando, tipo) !== 'visual')
+    throw new ErrorDeCarril(1, '--tipo visual solo admite capturas propias con datos simulados y puerto libre.');
+  const copia = copiaDe(cwd);
+  const perfil = tipo === 'pesada' ? perfilPesado(comando, copia) : null;
+  const turno = { ...opciones, copia, tipo, perfil, margen: informar => hayMargen(copia, medir, 1500, informar) };
+  const env = perfil ? { ...process.env, DOTNET_PROCESSOR_COUNT: '2', VITEST_MAX_WORKERS: '2' }
+    : tipo === 'rapida' ? { ...REPARTO, ...process.env } : process.env;
   const correr = registrar => new Promise((res, rechazar) => {
     const p = spawn(comando, { cwd, env, shell: true, stdio: 'inherit', windowsHide: true });
     p.once('error', rechazar);
     p.once('close', (codigo) => res(codigo ?? 1));
     if (p.pid) registrar(p.pid);
   });
-  return tipo === 'pesada' || tipo === 'exclusiva'
+  // El candado histórico es único. Los perfiles acotados se excluyen en SQLite con TODA pesada sin perfil.
+  return (tipo === 'pesada' && !perfil) || tipo === 'exclusiva'
     ? conCandado(main, 'pesada', correr, turno)
     : conTurno(main, tipo, correr, turno);
 }
@@ -241,7 +301,7 @@ export async function ejecutar(argv, { cwd = process.cwd(), escribir = (s) => pr
       for (const f of filas) {
         const estado = f.inicio ? 'ejecutando' : 'esperando';
         const segundos = Math.floor((Date.now() - (f.inicio ?? f.desde)) / 1000);
-        escribir(`#${f.id} PID ${f.pid} · ${f.tipo}${f.alta ? ' alta' : ''} · ${estado} ${segundos} s · ${f.copia}`);
+        escribir(`#${f.id} PID ${f.pid} · ${f.tipo}${f.perfil ? ' '+f.perfil : ''}${f.alta ? ' alta' : ''} · ${estado} ${segundos} s · ${f.copia}`);
       }
     } else if (orden === 'fila' && resto.length) {
       // El candado es el de main (el de los carriles) aunque el comando corra en otra carpeta, como las copias de la

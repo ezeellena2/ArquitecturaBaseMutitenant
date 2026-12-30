@@ -23,8 +23,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 public sealed class FormPersonDataActionSourceTests
 {
     private static readonly Guid Zones = Guid.NewGuid();
-    private static readonly FormPersonDataActiveRow Zone = new(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, Zones, "zona");
-    private static readonly FormPersonDataActiveRow File = new(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null, "legajo");
+    private static readonly FormPersonDataActiveRow Zone = new(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, Zones, "zona") { Version = 7 };
+    private static readonly FormPersonDataActiveRow File = new(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null, "legajo") { Version = 9 };
     private static readonly FormPersonDataChoiceRow North = new(Guid.NewGuid(), "Norte");
     private static readonly FormPersonDataChoiceRow NorthWest = new(Guid.NewGuid(), "Norte y oeste");
     private static readonly OrganizationUserRow Ana = new(Guid.NewGuid(), Guid.NewGuid(), "Ana Pérez", null, false,
@@ -35,6 +35,52 @@ public sealed class FormPersonDataActionSourceTests
     private static AssistantActionDefinition Create => FormPersonDataActionSource.Actions.Single(action => action.Id == "formpersondata.create");
 
     private static AssistantActionDefinition Values => FormPersonDataActionSource.Actions.Single(action => action.Id == "formpersondata.values.edit");
+
+    [Theory]
+    [InlineData("name", "\"Nueva zona\"", false)]
+    [InlineData("type", "\"Text\"", true)]
+    [InlineData("type", "\"Catalog\"", false)]
+    [InlineData("isActive", "false", true)]
+    [InlineData("catalog", "\"Otras zonas\"", true)]
+    public async Task Definition_edits_check_loss_of_values_at_resolution_and_review(string key, string input, bool screen)
+    {
+        var source = Source();
+        var edit = source.Definitions.Single(action => action.Id == "formpersondata.edit");
+        var draft = new AssistantActionDraft(edit, "Zona", [new(key, JsonSerializer.Deserialize<JsonElement>(input))]);
+        var resolution = (await source.ResolveAsync(draft, Ct)).Value;
+        var review = (await source.ReviewAsync(resolution, Ct)).Value;
+        Assert.Equal(screen, resolution.NeedsScreen);
+        Assert.Equal(screen, review.NeedsScreen);
+        if (key == "name") Assert.Equal("Zona", Assert.Single(review.Values).Before);
+        if (key == "catalog") Assert.Equal("Zonas", Assert.Single(review.Values).Before);
+    }
+
+    [Fact]
+    public async Task Clearing_a_value_rechecks_if_there_is_now_something_to_erase()
+    {
+        var draft = new AssistantActionDraft(Values, "Ana", [new("zona", Json(""))]);
+        var blank = (await Source().ResolveAsync(draft, Ct)).Value;
+        Assert.False(blank.NeedsScreen);
+        var loaded = Source(stored: North.Id);
+        Assert.True((await loaded.ResolveAsync(draft, Ct)).Value.NeedsScreen);
+        var review = (await loaded.ReviewAsync(blank, Ct)).Value;
+        Assert.True(review.NeedsScreen);
+        Assert.Equal("Norte", Assert.Single(review.Values).Before);
+    }
+
+    [Theory]
+    [InlineData(8, false)]
+    [InlineData(9, true)]
+    public async Task A_person_change_has_room_for_eight_fields(int count, bool screen)
+    {
+        FormPersonDataActiveRow[] fields = [.. Enumerable.Range(1, count)
+            .Select(i => new FormPersonDataActiveRow(Guid.NewGuid(), $"Dato {i}", FormPersonDataType.Text, null, $"campo{i}"))];
+        var source = Source(fields: fields);
+        var draft = new AssistantActionDraft(Values, "Ana", [.. fields.Select(item => new AssistantActionInput(item.Key, Json("A")))]);
+        var proposed = (await source.ResolveAsync(draft, Ct)).Value;
+        Assert.Equal(screen, proposed.NeedsScreen);
+        Assert.Equal(screen, (await source.ReviewAsync(proposed, Ct)).Value.NeedsScreen);
+    }
 
     [Fact]
     public async Task The_fields_of_a_person_are_the_active_data_by_key_with_a_text_limit_and_a_catalog_as_a_record()
@@ -69,7 +115,7 @@ public sealed class FormPersonDataActionSourceTests
     }
 
     [Fact]
-    public async Task The_values_resolve_by_the_identity_of_each_data_and_an_option_among_similar_ones_is_doubtful()
+    public async Task The_values_resolve_by_identity_and_a_single_exact_option_wins_over_other_similar_ones()
     {
         var source = Source();
         var draft = new AssistantActionDraft(Values, "Ana", [new("zona", Json("norte")), new("legajo", Json("  A-12  "))]);
@@ -79,9 +125,8 @@ public sealed class FormPersonDataActionSourceTests
         Assert.True(resolved.IsSuccess, resolved.IsFailure ? resolved.Error.Code : null);
         Assert.Equal((Ana.MemberId, (uint?)5), (resolved.Value.TargetId, resolved.Value.BaseVersion));
         Assert.Equal([Zone.Id.ToString("D"), File.Id.ToString("D")], resolved.Value.Values.Select(value => value.Field));
-        // «Norte» es la igual, y «Norte y oeste» también se parece: queda la igual y la persona la revisa.
-        Assert.Equal((North.Id.ToString("D"), AssistantActionDoubts.Similar),
-            (resolved.Value.Values[0].Resolved!.Value.GetString(), resolved.Value.Values[0].Doubt));
+        Assert.Equal(North.Id.ToString("D"), resolved.Value.Values[0].Resolved!.Value.GetString());
+        Assert.Null(resolved.Value.Values[0].Doubt);
         Assert.Equal("A-12", resolved.Value.Values[1].Resolved!.Value.GetString());
         Assert.Equal([Ana.UserId!.Value], resolved.Value.SubjectUserIds);
 
@@ -90,6 +135,10 @@ public sealed class FormPersonDataActionSourceTests
         Assert.True(review.IsSuccess, review.IsFailure ? review.Error.Code : null);
         Assert.Equal((Ana.MemberId, "Ana Pérez", 5u), (review.Value.Target!.Id, review.Value.Target.Label, review.Value.Target.Version));
         var zone = review.Value.Values[0];
+        Assert.Equal("Zona", zone.FieldName);
+        Assert.Equal([new AssistantActionReference("personData", Zone.Id, 7), new("personData", File.Id, 9),
+            new("catalog", Zones, 11)], resolved.Value.References);
+        Assert.Equal(resolved.Value.References, review.Value.References);
         Assert.Equal((Zone.Id.ToString("D"), North.Id.ToString("D"), "Norte"), (zone.Field, zone.Value.GetString(), zone.Label));
         Assert.True((await source.ValidateAsync(resolved.Value, Ct)).IsSuccess);
     }
@@ -124,15 +173,21 @@ public sealed class FormPersonDataActionSourceTests
 
     private static JsonElement Json(string value) => JsonSerializer.SerializeToElement(value);
 
-    private static FormPersonDataActionSource Source(bool northActive = true, Guid? stored = null)
+    private static FormPersonDataActionSource Source(bool northActive = true, Guid? stored = null, FormPersonDataActiveRow[]? fields = null)
     {
-        IReadOnlyList<FormPersonDataActiveRow> active = [Zone, File];
+        IReadOnlyList<FormPersonDataActiveRow> active = fields ?? [Zone, File];
+        var definition = new FormPersonDataRow(Zone.Id, Zone.Key, Zone.Name, Zone.Type, Zones, "Zonas", true, [], 0, 1, 9);
+        var other = Guid.NewGuid();
         var values = stored is { } id
             ? new Dictionary<Guid, FormPersonDataValueResponse> { [Zone.Id] = new(id.ToString("D"), "Norte", !northActive) }
             : [];
         var personData = InterfaceStub.Of<IFormPersonDataReader>(new()
         {
             [nameof(IFormPersonDataReader.ListActiveAsync)] = _ => Task.FromResult(active),
+            [nameof(IFormPersonDataReader.ListAsync)] = _ => Task.FromResult(new PagedResult<FormPersonDataRow>([definition], 1, 10, 1)),
+            [nameof(IFormPersonDataReader.FindAsync)] = _ => Task.FromResult<FormPersonDataRow?>(definition),
+            [nameof(IFormPersonDataReader.ListCatalogsAsync)] = _ =>
+                Task.FromResult(new PagedResult<FormPersonDataCatalogRow>([new(other, "Otras zonas", 1)], 1, 10, 1)),
             [nameof(IFormPersonDataReader.FindMemberAsync)] = args => Task.FromResult<FormMemberPersonDataResponse?>(
                 (Guid)args[0]! == Ana.MemberId ? new([], values, 5) : null),
             [nameof(IFormPersonDataReader.ListChoicesAsync)] = args =>
@@ -143,6 +198,12 @@ public sealed class FormPersonDataActionSourceTests
         });
         var catalogs = InterfaceStub.Of<IFormCatalogReader>(new()
         {
+            [nameof(IFormCatalogReader.ListEntryCatalogsAsync)] = args => Task.FromResult<IReadOnlyList<FormEntryCatalogRow>>(
+                [.. ((IReadOnlyCollection<Guid>)args[0]!).Select(id => new FormEntryCatalogRow(
+                    new(id, id == Zones ? "Zonas" : "Otras zonas", null, FormCatalogSource.Manual, FormCatalogValueType.Text,
+                        null, true, 1, 1, new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc), null, 11), null))]),
+            [nameof(IFormCatalogReader.ListFieldSourcesAsync)] = _ => Task.FromResult<IReadOnlyList<FormCatalogFieldSourceRow>>(
+                [new(other, "Otras zonas", FormCatalogSource.Manual, true)]),
             [nameof(IFormCatalogReader.ListOptionsByIdsAsync)] = args => Task.FromResult<IReadOnlyList<FormCatalogOptionRow>>(
                 [.. ((IReadOnlyCollection<Guid>)args[1]!).Where(id => id == North.Id).Select(id => new FormCatalogOptionRow(id, "N", "n", "Norte", 0, northActive))]),
         });

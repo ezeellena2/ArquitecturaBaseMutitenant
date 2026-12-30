@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -14,6 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 /// <summary>La cuenta activa de los casos de Soporte. Permite cambiar su acceso durante la operación.</summary>
 internal sealed class HelpdeskAccessFixture
 {
+    // Dos lecturas de la petición conservan los permisos hasta renovar las generaciones.
+    private IReadOnlyList<string>? snapshot;
     public Guid UserId { get; } = Guid.CreateVersion7();
     public Guid? CredentialId { get; set; }
     public Guid TenantId { get; } = Guid.CreateVersion7();
@@ -41,7 +44,7 @@ internal sealed class HelpdeskAccessFixture
         }),
         InterfaceStub.Of<IPermissionService>(new()
         {
-            [nameof(IPermissionService.GetOrganizationPermissionsAsync)] = _ => Task.FromResult(Granted),
+            [nameof(IPermissionService.GetOrganizationPermissionsAsync)] = _ => Task.FromResult(snapshot ??= Granted),
             [nameof(IPermissionService.GetIntegrationPermissionsAsync)] = args =>
             {
                 Assert.Equal(CredentialId, args[0]);
@@ -49,5 +52,9 @@ internal sealed class HelpdeskAccessFixture
                 { TenantId = TenantId });
             },
         }),
-        new FakeTenantContext { TenantId = TenantId, TenantKind = TenantKind.Business });
+        new FakeTenantContext { TenantId = TenantId, TenantKind = TenantKind.Business },
+        InterfaceStub.Of<IRequestCacheGenerations>(new()
+        {
+            [nameof(IRequestCacheGenerations.RefreshOnNextRead)] = _ => snapshot = null,
+        }));
 }

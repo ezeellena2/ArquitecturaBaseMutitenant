@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 
@@ -7,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>El turno separa las llamadas al proveedor de las dos transacciones de entrega.</summary>
 internal sealed class HelpdeskDeliveryStep(IHelpdeskDeliveryService delivery, HelpdeskTicketIssuer issuer,
-    HelpdeskSyncGuard guard, IHelpdeskInboxService inbox, ILogger<HelpdeskDeliveryStep> logger, TimeProvider clock)
+    HelpdeskSyncGuard guard, IHelpdeskInboxService inbox, IHelpdeskConversationClient conversation, ILogger<HelpdeskDeliveryStep> logger, TimeProvider clock)
     : IHelpdeskSyncStep
 {
     public Task<Result> ExecuteAsync(Guid requestId, CancellationToken ct) =>
@@ -24,6 +26,9 @@ internal sealed class HelpdeskDeliveryStep(IHelpdeskDeliveryService delivery, He
                 { JiraId: { } id } => await issuer.ReadAsync(work.Target, id, ct),
                 _ => await issuer.FindAsync(work.Target, ct),
             };
+            if (work.Refresh && reply.Outcome == HelpdeskTicketOutcome.Linked && work.JiraId is { } jiraId
+                && reply.JiraId == jiraId && await guard.IsEnabledAsync(ct))
+                reply = reply with { Conversation = await conversation.ReadConversationAsync(work.Target, jiraId, ct) };
             var saved = await delivery.RecordAsync(work, reply, ct);
             return saved.IsFailure ? saved.Error : await inbox.PublishAsync(requestId, ct);
         });

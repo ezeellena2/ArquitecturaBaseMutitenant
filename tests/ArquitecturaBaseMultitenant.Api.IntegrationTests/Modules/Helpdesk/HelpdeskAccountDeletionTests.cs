@@ -51,9 +51,14 @@ public sealed class HelpdeskAccountDeletionTests(ApiFactory factory)
         var links = db.Set<HelpdeskParticipant>().AsNoTracking().Where(row => row.TenantId == tenantId);
         Assert.Equal(2, await requests.CountAsync(row => row.AuthorId == account.UserId, Ct));
         Assert.Equal(2, await links.CountAsync(row => row.UserId == account.UserId, Ct));
+        var messages = db.Set<HelpdeskMessage>().AsNoTracking().Where(row => row.TenantId == tenantId);
+        Assert.Equal(2, await messages.CountAsync(row => row.AuthorId == account.UserId, Ct));
         await CheckMembershipEndAsync(services, deletion, rows, links, requests);
         Assert.True((await ExecuteAsync(true)).IsSuccess);
         Assert.True((await ExecuteAsync(true)).IsSuccess);
+        Assert.Equal(2, await messages.CountAsync(row => row.AuthorId == null && row.AuthorPeriodId == null
+            && row.DeliveryState == HelpdeskDeliveryState.Stopped && row.Text == "Prueba", Ct));
+        Assert.Equal(rows[2].AuthorId, (await messages.SingleAsync(row => row.AuthorId != null, Ct)).AuthorId);
         var actual = await requests.ToDictionaryAsync(row => row.Id, Ct);
         Assert.Equal(rows.Length, actual.Count);
         foreach (var expected in rows)
@@ -96,7 +101,12 @@ public sealed class HelpdeskAccountDeletionTests(ApiFactory factory)
         Assert.True(rows[1].LinkTicket("10555", "SOP-5", deletion.NowUtc));
         var result = await work.ExecuteInTransactionAsync(_ =>
         {
-            foreach (var row in rows) requests.Add(row, HelpdeskParticipant.ForAuthor(row));
+            foreach (var row in rows)
+            {
+                requests.Add(row, HelpdeskParticipant.ForAuthor(row));
+                services.GetRequiredService<ApplicationDbContext>().Add(HelpdeskMessage.Reply(row, row.AuthorId!.Value,
+                    row.AuthorPeriodId!.Value, "Prueba", deletion.NowUtc).Value);
+            }
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(result.IsSuccess);

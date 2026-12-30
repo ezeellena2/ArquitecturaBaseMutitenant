@@ -1,0 +1,60 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using Microsoft.Extensions.Options;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
+
+/// <summary>Cada operación usa una sola versión de la cuenta de Plataforma. Una rotación no cambia la identidad a mitad de un envío.</summary>
+internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock,
+    IJiraConnectionRepository connections, IPayloadProtector protector) : IHelpdeskTicketClient, IHelpdeskConversationClient
+{
+    private static readonly HelpdeskTicketResult Unavailable = new(HelpdeskTicketOutcome.Unavailable);
+
+    public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.FindAsync(target, ct) : Unavailable;
+
+    public async Task<HelpdeskTicketResult> CreateAsync(HelpdeskTicketDraft draft, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.CreateAsync(draft, ct) : Unavailable;
+
+    public async Task<HelpdeskTicketResult> ReadAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.ReadAsync(target, jiraId, ct) : Unavailable;
+
+    public async Task<HelpdeskTicketChanges> ChangesAsync(string? nextPageToken, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.ChangesAsync(nextPageToken, ct) : new(HelpdeskTicketOutcome.Unavailable, []);
+
+    public async Task<HelpdeskConversationResult> ReadConversationAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.ReadConversationAsync(target, jiraId, ct) : new(HelpdeskTicketOutcome.Unavailable, [], [], false);
+
+    public async Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, string text, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.CommentAsync(target, jiraId, messageId, text, ct) : Unavailable;
+
+    public async Task<HelpdeskTicketResult> ReopenAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.ReopenAsync(target, jiraId, messageId, ct) : Unavailable;
+
+    private async Task<JiraTicketClient?> OpenAsync(CancellationToken ct)
+    {
+        var current = await connections.FindAsync(ct);
+        var config = options.Value;
+        var jira = config.Jira;
+        // Durante la convivencia solo se admite el origen anterior si aún no se guardó ninguna conexión.
+        if (current is null) return string.IsNullOrWhiteSpace(jira.BaseUrl) ? null : new JiraTicketClient(http, options, clock);
+        if (protector.TryUnprotect(current.ProtectedKey, current.Id) is not { Length: > 0 } key) return null;
+        var active = new HelpdeskOptions
+        {
+            CustomerLabel = config.CustomerLabel,
+            Jira = new()
+            {
+                BaseUrl = current.Site,
+                AccountEmail = current.AccountEmail.Value,
+                ApiToken = key,
+                ProjectKey = jira.ProjectKey,
+                ProblemIssueTypeId = jira.ProblemIssueTypeId,
+                ImprovementIssueTypeId = jira.ImprovementIssueTypeId,
+            },
+        };
+        return new JiraTicketClient(http, Options.Create(active), clock, current.AccountId);
+    }
+}

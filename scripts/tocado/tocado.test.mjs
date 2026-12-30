@@ -28,6 +28,8 @@ test('los scripts tocados corren las pruebas de su carpeta', () => {
   const hay = (carpeta) => carpeta === 'carga';
   assert.deepEqual(pruebasDeScripts(['scripts/carga/lib/x.mjs', 'scripts/datos-de-referencia/x.mjs'], hay), ['scripts/carga/*.test.mjs']);
   assert.deepEqual(pruebasDeScripts(['.agents/skills/pr/SKILL.md'], hay), ['scripts/arneses/arnes.test.mjs']);
+  assert.deepEqual(pruebasDeScripts(['AGENTS.md'], hay), ['scripts/arneses/arnes.test.mjs']);
+  assert.deepEqual(pruebasDeScripts(['docs/AGENTS.md'], hay), []);
   assert.deepEqual(pruebasDeScripts(['scripts/arneses/fila.mjs', 'scripts/arneses/reglas/http.mjs'], hay), ['scripts/arneses/*.test.mjs', 'scripts/arneses/reglas/**/*.test.mjs']);
   assert.deepEqual(pruebasDeScripts(['scripts/arneses/comun/git.mjs'], hay), ['scripts/arneses/**/*.test.mjs']);
   assert.deepEqual(pruebasDeScripts(['scripts/tocado.mjs', '.github/workflows/ci.yml'], hay), ['scripts/tocado/*.test.mjs']);

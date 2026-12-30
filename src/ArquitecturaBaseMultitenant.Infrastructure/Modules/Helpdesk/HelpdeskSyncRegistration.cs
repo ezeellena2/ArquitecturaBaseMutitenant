@@ -19,7 +19,7 @@ internal static class HelpdeskSyncRegistration
     internal static void AddHelpdeskSyncInfrastructure(this IServiceCollection services)
     {
         services.AddScoped<IHelpdeskSyncRepository, HelpdeskSyncRepository>();
-        services.AddSingleton<IHelpdeskWebhookReader, HelpdeskWebhookReader>();
+        services.AddScoped<IHelpdeskWebhookReader, HelpdeskWebhookReader>();
         services.AddOrganizationTurn<SyncHelpdeskRequests>();
         services.AddQueuedMessageListener(HelpdeskFeature.Key, 2, static provider =>
             provider.GetRequiredService<HelpdeskAvailability>().IsEnabled

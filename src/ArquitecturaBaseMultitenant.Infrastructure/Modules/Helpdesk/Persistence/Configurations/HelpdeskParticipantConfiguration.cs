@@ -11,6 +11,7 @@ internal sealed class HelpdeskParticipantConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<HelpdeskParticipant> builder)
     {
         builder.ToTable("HelpdeskParticipants", Schemas.Tenant);
+        builder.Property(item => item.SeenRevision).HasDefaultValue(0L);
         builder.HasKey(item => new { item.TenantId, item.RequestId, item.UserId, item.PeriodId });
         builder.HasOne<HelpdeskRequest>().WithMany().HasForeignKey(item => new { item.TenantId, item.RequestId })
             .OnDelete(DeleteBehavior.Restrict);

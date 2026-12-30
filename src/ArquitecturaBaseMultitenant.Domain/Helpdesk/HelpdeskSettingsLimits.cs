@@ -15,6 +15,10 @@ public static class HelpdeskSettingsLimits
     public const int MinCaptureMegabytes = 1;
     public const int MaxCaptureMegabytes = 10;
 
+    public const int DefaultConfirmationDays = 7;
+    public const int MinConfirmationDays = 1;
+    public const int MaxConfirmationDays = 90;
+
     public const int DefaultClosedRetentionDays = 90;
     public const int MinClosedRetentionDays = 30;
     public const int MaxClosedRetentionDays = 365;

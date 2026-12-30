@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -132,6 +135,11 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         try
         {
             result = await execute(parsed, cancellationToken);
+        }
+        catch (InvalidCursorException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // El lector comprueba la posición. El rechazo indica el nombre del argumento de la herramienta.
+            return FieldErrors.Validation("cursor", ValidationTexts.CursorInvalid);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested && readOnly.IsStatementTimeout(exception))
         {

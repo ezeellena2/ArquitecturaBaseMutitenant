@@ -53,6 +53,21 @@ public sealed class HelpdeskRequestServiceTests
     }
 
     [Fact]
+    public async Task Integration_limits_require_the_explicit_request_grant_before_and_after_reading()
+    {
+        using var fixture = new Fixture();
+        fixture.Actor.CredentialId = Guid.CreateVersion7();
+        fixture.Actor.Granted = [Permissions.Helpdesk.ReadAll];
+        Assert.Equal(ErrorType.Forbidden, (await fixture.Service.GetLimitsAsync(Ct)).Error.Type);
+        fixture.Actor.Granted = [Permissions.Helpdesk.Request];
+        fixture.Settings = new(3, 2, 1, 180, 365, 1);
+        Assert.Equal(3, (await fixture.Service.GetLimitsAsync(Ct)).Value.RequestsPerHour);
+        fixture.OnSettingsRead = () => fixture.Actor.Granted = [];
+        Assert.Equal(ErrorType.Forbidden, (await fixture.Service.GetLimitsAsync(Ct)).Error.Type);
+        Assert.Equal(0, fixture.Unit.Transactions);
+    }
+
+    [Fact]
     public async Task Reject_invalid_input_before_opening_a_transaction()
     {
         using var fixture = new Fixture();

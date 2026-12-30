@@ -58,6 +58,8 @@ public enum HelpdeskTicketOutcome { Unavailable, Linked, Missing, Rejected, Unce
 public sealed record HelpdeskTicketResult(HelpdeskTicketOutcome Outcome, string? JiraId = null, string? JiraKey = null,
     DateTime? UpdatedAtUtc = null, HelpdeskRequestStatus? Status = null, TimeSpan? RetryAfter = null)
 {
+    public HelpdeskConversationResult? Conversation { get; init; }
+
     public override string ToString() => nameof(HelpdeskTicketResult);
 }
 

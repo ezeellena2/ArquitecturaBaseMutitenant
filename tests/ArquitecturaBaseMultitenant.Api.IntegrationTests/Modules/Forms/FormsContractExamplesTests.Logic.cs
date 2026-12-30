@@ -139,7 +139,7 @@ public sealed partial class FormsContractExamplesTests
             Assert.True(check.GetProperty("componentCount").GetInt32() > 0);
         }
         var publicationId = await StartSilentPublicationAsync(formId, contentHash);
-        await FormPublicationsTests.RunWorkerIterationAsync(services);
+        await FormPublicationsTests.RunPublicationAsync(services, publicationId);
         await GetAsync(label, LogicPublications + "/{publicationId}", $"{LogicForms}/{formId}/publications/{publicationId}");
         var current = await FormDetailAsync(formId);
         var active = current.GetProperty("activeVersion");
@@ -268,7 +268,7 @@ public sealed partial class FormsContractExamplesTests
             [new StructuredFormIssue(null, null, null, "channel", WhatsAppErrors.FlowValidationUnlocatedCode)]);
         var check = await PostEmptyAsync(null, LogicChecks, $"{LogicForms}/{rejection}/publication-checks");
         var publication = await StartSilentPublicationAsync(rejection, check.GetProperty("contentHash").GetString()!);
-        await FormPublicationsTests.RunWorkerIterationAsync(services);
+        await FormPublicationsTests.RunPublicationAsync(services, publication);
         var rejected = await GetAsync("WhatsApp rechazó el Flow sin indicar una pregunta", LogicPublications + "/{publicationId}",
             $"{LogicForms}/{rejection}/publications/{publication}");
         Assert.Equal(WhatsAppErrors.FlowValidationUnlocatedCode, rejected.GetProperty("errorCode").GetString());

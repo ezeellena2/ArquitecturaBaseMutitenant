@@ -58,6 +58,7 @@ public sealed class DataClassificationTests
         typeof(ModuleRequest).FullName!, // Pedidos por organización con lectura global de Plataforma.
         typeof(TenantDomain).FullName!, // Verificación de dominios global, administrada desde cada organización.
         typeof(PlatformSettings).FullName!,
+        typeof(PlatformJiraConnection).FullName!, // Una cuenta técnica de Plataforma independiente de Soporte.
         typeof(ModuleOffer).FullName!, // Decisión global de Plataforma para todo el catálogo.
         typeof(TenantFeature).FullName!, // Habilitaciones administradas globalmente por Plataforma.
         typeof(PlatformPermissionAssignment).FullName!, // Autorización global de operadores, independiente de una organización.

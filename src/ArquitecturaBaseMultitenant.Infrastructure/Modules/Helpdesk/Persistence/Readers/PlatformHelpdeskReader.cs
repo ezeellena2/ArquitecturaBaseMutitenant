@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
@@ -15,7 +16,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 
 /// <summary>La bandeja solo lee datos centrales. Los topes limitan los conteos y nunca el historial.</summary>
-internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOptions<HelpdeskOptions> options) : IPlatformHelpdeskReader
+internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOptions<HelpdeskOptions> options, IJiraConnectionRepository connection) : IPlatformHelpdeskReader
 {
     public async Task<IReadOnlyList<HelpdeskDelayedDeliveryRow>> ListDelayedAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
@@ -35,12 +36,13 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
         if (row is null) return null;
         var name = await context.Set<Tenant>().AsNoTracking().Where(x => x.Id == row.OrganizationId)
             .Select(x => x.Name).SingleOrDefaultAsync(ct);
-        return name is null ? null : Response(row, name);
+        return name is null ? null : Response(row, name, await connection.FindSiteAsync(ct) ?? options.Value.Jira.BaseUrl);
     }
 
     public async Task<PlatformHelpdeskPageResponse> ListAsync(PlatformHelpdeskQuery query, CancellationToken ct)
     {
         var tickets = Tickets();
+        if (query.RequestId is { } id) tickets = tickets.Where(x => x.Id == id);
         if (query.OrganizationId is { } org) tickets = tickets.Where(x => x.OrganizationId == org);
         if (query.DeliveryState is { } delivery) tickets = tickets.Where(x => x.DeliveryState == delivery);
         if (query.Filters.Type is { } type) tickets = tickets.Where(x => x.Type == type);
@@ -52,7 +54,10 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
             var exact = Enum.Parse<HelpdeskRequestStatus>(status);
             tickets = tickets.Where(x => x.Status == exact);
         }
-        tickets = tickets.ApplySearch(query.Filters.Search, x => x.Title, x => x.JiraKey);
+        // Un acierto en un título oculto revelaría su contenido aun si solo se entregara el contador.
+        tickets = query.HidePrivateTitles
+            ? tickets.ApplySearch(query.Filters.Search, x => x.IsPrivate ? null : x.Title, x => x.JiraKey)
+            : tickets.ApplySearch(query.Filters.Search, x => x.Title, x => x.JiraKey);
         const int cap = HelpdeskRequestPageResponse.CountLimit;
         var total = await tickets.Take(cap + 1).CountAsync(ct);
         var open = await Open(tickets).Take(cap + 1).CountAsync(ct);
@@ -64,7 +69,8 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
         var ids = page.Items.Select(ticket => ticket.OrganizationId).Distinct().ToArray();
         var names = await context.Set<Tenant>().AsNoTracking().Where(org => ids.Contains(org.Id))
             .ToDictionaryAsync(org => org.Id, org => org.Name, ct);
-        var items = page.Items.Select(row => Response(row, names[row.OrganizationId])).ToArray();
+        var site = await connection.FindSiteAsync(ct) ?? options.Value.Jira.BaseUrl;
+        var items = page.Items.Select(row => Response(row, names[row.OrganizationId], site)).ToArray();
         return new(new(items, page.NextCursor, page.HasMore, Math.Min(cap, total), total > cap),
             Math.Min(cap, open), Math.Min(cap, pending), open > cap, pending > cap);
     }
@@ -74,12 +80,13 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
 
     private IQueryable<HelpdeskTicket> Tickets() => context.Set<HelpdeskTicket>().AsNoTracking();
 
-    private PlatformHelpdeskRequestResponse Response(HelpdeskTicket row, string organizationName)
+    private static PlatformHelpdeskRequestResponse Response(HelpdeskTicket row, string organizationName, string? site)
     {
-        var link = row.JiraKey is { Length: > 0 } key && options.Value.Jira.BaseUrl is { } site
+        var link = row.JiraKey is { Length: > 0 } key && site is not null
             ? $"{site.TrimEnd('/')}/browse/{Uri.EscapeDataString(key)}" : null;
         return new(row.Id, row.OrganizationId, organizationName, row.Title, row.Type, row.Status, row.JiraKey,
-            row.CreatedAtUtc, row.IsPrivate, row.DeliveryState, link);
+            row.CreatedAtUtc, row.IsPrivate, row.DeliveryState, link)
+        { StatusChangedAtUtc = row.StatusChangedAtUtc };
     }
 
     // El cursor no expone el título. El punto de partida se busca bajo los mismos filtros, sin contar offsets.

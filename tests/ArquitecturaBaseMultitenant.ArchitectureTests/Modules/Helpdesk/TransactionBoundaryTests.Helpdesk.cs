@@ -10,5 +10,7 @@ public sealed partial class TransactionBoundaryTests
         const string cleanup = "ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Repositories.HelpdeskAccountDeletionCleanupRepository";
         operations.Add((cleanup, "ExecuteUpdateAsync"));
         operations.Add((cleanup, "ExecuteDeleteAsync"));
+        // La misma baja quita la atribución y detiene los mensajes no entregados en esa organización.
+        operations.Add(("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Repositories.HelpdeskMessageRepository", "ExecuteUpdateAsync"));
     }
 }

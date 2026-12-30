@@ -19,13 +19,14 @@ public sealed class HelpdeskModuleTests
         using var provider = new ServiceCollection().AddHelpdeskModule(configuration).BuildServiceProvider();
         Assert.Empty(provider.GetServices<IFeatureDefinitionContributor>());
         Assert.Empty(provider.GetServices<IAssistantScreenSource>());
+        Assert.Empty(provider.GetServices<IReadCapabilitySource>());
         var availability = provider.GetRequiredService<HelpdeskAvailability>();
         Assert.False(availability.IsEnabled);
         Assert.False(availability.IsWebhookEnabled);
     }
 
     [Fact]
-    public void Installed_screens_offer_help_with_the_same_permissions_as_the_routes_without_loading_private_records()
+    public void Installed_screens_only_reread_the_authorized_summary_from_a_detail()
     {
         using var provider = new ServiceCollection().AddHelpdeskModule(HelpdeskTestConfiguration.Create()).BuildServiceProvider();
         var screens = Assert.Single(provider.GetServices<IAssistantScreenSource>()).Screens;
@@ -33,7 +34,20 @@ public sealed class HelpdeskModuleTests
         Assert.Equal(4, screens.SelectMany(screen => screen.HelpTopics).Distinct(StringComparer.Ordinal).Count());
         foreach (var screen in screens)
         {
-            Assert.Null(screen.Record);
+            if (screen.Key == "business.helpdesk.detail")
+            {
+                Assert.Equal("my_helpdesk_request", screen.Record?.Read);
+                Assert.Equal(Permissions.Helpdesk.Request, screen.Record?.RequiredPermission);
+                Assert.Equal("id", screen.Record?.Parameter);
+            }
+            else if (screen.Key == "platform.helpdesk.detail")
+            {
+                Assert.Equal("platform_helpdesk_requests", screen.Record?.Read);
+                Assert.Equal("requestId", screen.Record?.Parameter);
+                Assert.Equal(PlatformPermissions.Helpdesk.Read, screen.Record?.RequiredPermission);
+            }
+            else
+                Assert.Null(screen.Record);
             Assert.Single(screen.HelpTopics);
             if (screen.Key is "business.helpdesk" or "business.helpdesk.detail")
                 Assert.Equal([Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll], screen.AnyOfPermissions);
@@ -61,6 +75,21 @@ public sealed class HelpdeskModuleTests
         var availability = provider.GetRequiredService<HelpdeskAvailability>();
         Assert.True(availability.IsEnabled);
         Assert.Equal(webhook, availability.IsWebhookEnabled);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Support_can_start_before_platform_connects_Jira(string? empty)
+    {
+        var configuration = HelpdeskTestConfiguration.Create();
+        configuration["Helpdesk:Jira:BaseUrl"] = empty;
+        configuration["Helpdesk:Jira:AccountEmail"] = empty;
+        configuration["Helpdesk:Jira:ApiToken"] = empty;
+        using var provider = new ServiceCollection().AddHelpdeskModule(configuration).BuildServiceProvider();
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        Assert.True(provider.GetRequiredService<HelpdeskAvailability>().IsEnabled);
     }
 
     [Theory]

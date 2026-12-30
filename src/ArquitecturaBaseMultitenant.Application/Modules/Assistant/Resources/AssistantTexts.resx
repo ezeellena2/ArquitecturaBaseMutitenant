@@ -249,4 +249,7 @@
   <data name="Catalog.PlatformMcp" xml:space="preserve"><value>Las operaciones de Plataforma que identifican personas solo están disponibles en la web.</value></data>
   <data name="Runtime.ReadLimits" xml:space="preserve"><value>Lecturas, nivel raíz salvo indicación expresa: page 1..{0}, search hasta {1} caracteres.</value></data>
   <data name="Channel.MissingInformation" xml:space="preserve"><value>No tengo ese dato confirmado. Podés darme más detalles o hacer otra pregunta.</value></data>
+  <data name="Proposal.Review" xml:space="preserve"><value>Revisar en pantalla</value></data>
+  <data name="Proposal.Message" xml:space="preserve"><value>Al guardar se envía un mensaje.</value></data>
+  <data name="Proposal.WhatsApp" xml:space="preserve"><value>Al guardar cambia lo publicado en WhatsApp.</value></data>
 </root>

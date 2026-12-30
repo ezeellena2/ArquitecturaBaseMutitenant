@@ -58,14 +58,33 @@
       "es": [
         "mis pedidos",
         "ver más",
-        "buscar pedidos"
+        "buscar pedidos",
+        "por qué mi pedido no tiene número",
+        "pedido sin número",
+        "qué me contestaron",
+        "respuestas de soporte",
+        "cuánto tarda",
+        "lo leyó alguien",
+        "plazo de respuesta",
+        "me equivoqué borralo",
+        "borrar un pedido"
       ],
       "en": [
         "my requests",
         "show more",
-        "search requests"
+        "search requests",
+        "why doesn't my request have a number",
+        "missing request number",
+        "what did support reply",
+        "support replies",
+        "how long does it take",
+        "has anyone read it",
+        "response time",
+        "I made a mistake delete it",
+        "delete a request"
       ]
-    }
+    },
+    "forIntegrations": true
   },
   {
     "topicKey": "helpdesk.inbox",

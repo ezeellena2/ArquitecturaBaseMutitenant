@@ -34,6 +34,8 @@ public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersione
     public string? Content { get; private set; }
     /// <summary>JSON: lo que escribió el modelo (el destino y cada campo), el id resuelto y la duda; nunca un nombre.</summary>
     public string Values { get; private set; } = "{}";
+    /// <summary>Referencias, versiones y condiciones al proponer. Las propuestas anteriores se revisan en pantalla.</summary>
+    public string? SealedJson { get; private set; }
     public Guid? TargetId { get; private set; }
     public uint? BaseVersion { get; private set; }
     public AssistantProposalStatus State { get; private set; }
@@ -70,7 +72,7 @@ public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersione
     }
 
     public static AssistantProposal Create(Guid id, Guid conversationId, Guid messageId, Guid ownerUserId, string actionId, int actionVersion,
-        string values, Guid? targetId, uint? baseVersion, DateTime nowUtc)
+        string values, Guid? targetId, uint? baseVersion, DateTime nowUtc, string? sealedJson = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(actionId);
         if (actionId.Length > ActionIdLength) throw new ArgumentException("The action id is too long.", nameof(actionId));
@@ -80,7 +82,17 @@ public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersione
         var proposal = New(id, conversationId, messageId, ownerUserId, nowUtc);
         (proposal.ActionId, proposal.ActionVersion, proposal.Values, proposal.TargetId, proposal.BaseVersion) =
             (actionId, actionVersion, values, targetId, baseVersion);
+        proposal.SealedJson = sealedJson;
         return proposal;
+    }
+
+    /// <summary>Solo el turno dueño puede elevar una propuesta nueva a revisión en pantalla.</summary>
+    public void RequireScreen(Guid messageId, string seal)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(seal);
+        if (Kind != ActionKind || MessageId != messageId || State != AssistantProposalStatus.New || SealedJson is null)
+            throw new InvalidOperationException("Only an open proposal of the originating turn can require review.");
+        SealedJson = seal;
     }
 
     private static AssistantProposal New(Guid id, Guid conversationId, Guid messageId, Guid ownerUserId, DateTime nowUtc)

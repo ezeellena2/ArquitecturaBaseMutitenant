@@ -92,7 +92,6 @@ src/ArquitecturaBaseMultitenant.Application/Services/Identity/LoginMethodLinker.
 src/ArquitecturaBaseMultitenant.Application/Services/Invitations/InvitationAcceptanceWriter.cs | InvitationAcceptanceWriter.AcceptAsync(InvitationAcceptanceContext, CancellationToken) | 26 | -
 src/ArquitecturaBaseMultitenant.Application/Services/Invitations/InvitationPreviewBuilder.cs | InvitationPreviewBuilder.BuildAsync(InvitationTokenData, string, CancellationToken) | 47 | 66
 src/ArquitecturaBaseMultitenant.Application/Services/Invitations/LoginInvitationAcceptanceWriter.cs | LoginInvitationAcceptanceWriter.AcceptAsync(LoginInvitationsContext, CancellationToken) | 31 | -
-src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserActionSource.cs | OrganizationUserActionSource.ResolveAsync(AssistantActionDraft, CancellationToken) | - | 64
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserAdministratorGuard.cs | OrganizationUserAdministratorGuard.ProtectAsync(Member, UserStatus?, OrganizationUserAssignmentSnapshot, DesiredOrganizationUserAssignments?, bool, bool, CancellationToken) | 27 | -
 src/ArquitecturaBaseMultitenant.Application/Services/OrganizationUsers/OrganizationUserAssignmentWriter.cs | OrganizationUserAssignmentWriter.SetAsync(Guid, DesiredOrganizationUserAssignments, CancellationToken, OrganizationUserAssignmentSnapshot?, Member?) | - | 71
 src/ArquitecturaBaseMultitenant.Application/Services/Roles/RoleActionSource.cs | RoleActionSource.IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 31 | -
@@ -111,7 +110,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Identity/IdentityRegistration.cs 
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/OpenIddictRegistration.cs | OpenIddictRegistration.AddOpenIddictServer(IServiceCollection, IConfiguration, IHostEnvironment) | - | 69
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 69
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Readers/AssistantUsageReader.cs | AssistantUsageReader.ListPlatformAsync(DateOnly, int, int, CancellationToken) | 34 | 65
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 69
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 68
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Configurations/FormDocumentConfiguration.cs | FormDocumentConfiguration.Configure(EntityTypeBuilder<FormDocument>) | - | 62
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormPersonDataReader.cs | FormPersonDataReader.CountOfferOptionsAsync(FormOfferOptionCountQuery, CancellationToken) | - | 83
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormReader.cs | FormReader.ListRecordsByIdsAsync(IReadOnlyCollection<Guid>, CancellationToken) | - | 93

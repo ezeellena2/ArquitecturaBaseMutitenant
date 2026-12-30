@@ -77,7 +77,7 @@ Las consultas nuevas usan la clave, el modelo y los topes guardados, sin reinici
 
 ## Funcionamiento
 
-Esta sección de Plataforma se guarda aparte, con un **Motivo del cambio**.
+Esta sección de Plataforma se guarda aparte, con un **Motivo del cambio**. Escribí por qué hacés el cambio y pegá la clave solo en **Clave de OpenAI**. Si el motivo incluye la clave de transcripción vigente o la nueva, el registro de seguridad guarda una descripción fija. También la usa si la clave guardada es ilegible, para que puedas reemplazarla sin guardar el texto del motivo.
 
 <Frame caption="Funcionamiento, en la configuración de Plataforma.">
   <img src="/manual/asistente/img/configurar-funcionamiento.jpg" alt="Funcionamiento, con los modelos por tarea, la transcripción de audios, los ajustes avanzados y el motivo del cambio." />
@@ -147,6 +147,8 @@ Los precios por millón conservan la precisión de la tarifa. Por ejemplo, si ca
 En el entorno de prueba, compará un modelo con precio de entrada 0,125 en el catálogo, el editor y el selector de modelos. Verificá que los tres muestren 0,125.
 
 Usá una organización y una Plataforma de prueba. Ninguno de estos pasos necesita una clave real.
+
+- **Motivo de transcripción.** En **Funcionamiento**, usá una clave ficticia y repetila dentro del motivo. Guardá y comprobá en el registro de seguridad que no figure la clave ni el texto enviado. Volvé a guardar con un motivo sin la clave y verificá que se conserve.
 
 - **Clave rechazada.** En una organización con la clave propia permitida, elegí **La nuestra**, tocá **Agregar**, pegá una clave inválida y guardá: el diálogo tiene que decir «Anthropic rechazó la clave.» y la configuración anterior queda como estaba.
 - **Topes compartidos.** Elegí **La de la plataforma** y guardá: los topes tienen que decir «Los topes los fija Plataforma.»

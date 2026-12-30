@@ -4,6 +4,8 @@ En una organización, la persona puede [pedir ayuda y seguir un pedido](../manua
 
 ## Quién puede ver un pedido
 
+Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `HelpdeskAccessGuard` renueva las generaciones antes de consultar el módulo y los permisos. Así descarta el contenido si otra copia revoca la lectura durante la consulta, aunque Redis conserve la entrada anterior. `HelpdeskReadPermissionChangeTests` lo comprueba para la lista y el detalle privado.
+
 | Acceso | Qué permite |
 | --- | --- |
 | Organización con `helpdesk.request` | Crear y consultar los pedidos propios de la membresía actual. Un enlace compartido permite abrir un pedido de otra persona de la misma organización mientras siga abierto. |
@@ -19,15 +21,44 @@ La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acce
 
 ## Canales
 
-El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. La entrega de pantallas no habilita las consultas por chat ni el envío por WhatsApp.
+El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar. WhatsApp y la creación desde el chat esperan a E2 y E3.
+
+| Consulta | Asistente | MCP de la organización |
+| --- | --- | --- |
+| Pedidos propios y ficha | `my_helpdesk_requests@1` y `my_helpdesk_request@1` con `helpdesk.request`, período vigente y visibilidad del pedido | Sin identidad de miembro, no se ofrecen |
+| Lista y recuento de la organización | `org_helpdesk_requests@1` y reporte `helpdesk_requests@1` con `helpdesk.readall` | Mismo alcance con permiso asignado a la credencial |
+| Topes | `org_helpdesk_limits@1` con `helpdesk.request` | Mismo permiso, sin consultar pedidos |
+| Bandeja y resumen | `platform_helpdesk_requests@1` y `platform_helpdesk_summary@1` con `platform.helpdesk.read`. La ficha relee una fila de bandeja | Sin acceso a Plataforma |
+
+Los canales omiten descripción y capturas. Un título privado ajeno se reemplaza por «Pedido privado» y no se busca por el título real. La lista conserva los plazos de retención. El reporte agrupa sobre todos los pedidos visibles y devuelve hasta 50 filas. Las cantidades reflejan lo conservado.
+
+### `org_helpdesk_limits_v1`
+
+Llamada `{"name":"org_helpdesk_limits_v1","arguments":{}}`. Respuesta `{"value":{"requestsPerHour":3,"maxCaptures":5,"maxCaptureMegabytes":5,"captureTypes":["image/png","image/jpeg"],"storageAvailable":true}}`.
+
+### `org_helpdesk_requests_v1`
+
+Llamada `{"name":"org_helpdesk_requests_v1","arguments":{"status":"Open","search":"planilla"}}`. Respuesta `{"value":{"items":[],"hasMore":false,"totalCount":0,"totalCapped":false}}`.
+
+### `helpdesk_requests_v1`
+
+Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}],"groupBy":[{"dimension":"type"}]}}`. Respuesta `{"columns":[{"key":"type"},{"key":"count"}],"rows":[["Problem",3]],"totalRows":1,"truncated":false}`.
 
 ## Cómo se guarda y se entrega
 
 1. La API comprueba permisos, disponibilidad, formato de las capturas y cupo. Guarda el pedido y el turno de envío en la misma transacción. La clave de idempotencia evita duplicar el alta si se pierde la respuesta.
 2. El turno `helpdesk.sync-requests` actualiza la fila de Plataforma por revisión. El detalle se consulta en la organización de origen. Las capturas se referencian desde el registro común de archivos.
-3. El envío usa la [conexión con Jira](../despliegue/jira.md). Si se pierde el acuse, busca la coincidencia antes de volver a crear. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
+3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md) como informante. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse, busca la coincidencia antes de volver a crear. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
 4. Una señal firmada inicia la relectura. Un borrado confirmado se registra directamente. Los avisos en vivo hacen que el navegador consulte con los permisos actuales.
 5. El trabajo diario contrasta cambios y retira pedidos vencidos. Durante el mantenimiento de una organización espera al siguiente recorrido. Apagar el módulo mantiene la conservación de los datos.
+
+## Conversación y lectura en S2
+
+El trabajo está en curso. El pedido conserva las respuestas dentro de la organización. Una baja de cuenta retira la identificación del autor y frena las respuestas que todavía no se entregaron. Al eliminar el pedido se eliminan también sus mensajes y novedades.
+
+Para publicar una respuesta, Soporte empieza el comentario con `#cliente` y un espacio. Las notas internas quedan fuera de la conversación. Si una página llega incompleta, se conserva el último historial confirmado. Una respuesta a la que se le quitó la marca deja de verse en cuanto se verifica el retiro. Los comentarios de la cuenta técnica sirven para reconocer envíos propios con identificador coincidente.
+
+La lectura se registra por pedido, persona y período de membresía. Un comprobante viejo no retrocede la lectura. Las resoluciones y reaperturas tienen identificadores propios. La confirmación del autor corresponde a la resolución vigente y tiene un plazo inicial de siete días, configurable entre uno y noventa.
 
 ## Rutas y pruebas
 
@@ -50,4 +81,4 @@ El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de
 
 ## Lo verifica
 
-Probá dos organizaciones, el retiro de permisos con el detalle abierto, una baja y reingreso, la última plaza simultánea y la pérdida de confirmación. Los casos de referencia están en `HelpdeskRequestPersistenceTests`, `HelpdeskInboxTests`, `HelpdeskDeliveryTests` y `HelpdeskRetentionTests`. Para sacar el módulo completo seguí la [guía de retiro](../guides/quitar-soporte.md).
+Para SP-13, `HelpdeskMcpReadTests`, `AssistantToolsExecutionTests` y `HelpdeskRequestDatasetTests` comprueban las lecturas, las denegaciones y los totales. Probá dos organizaciones, el retiro de permisos con el detalle abierto, una baja y reingreso, la última plaza simultánea y la pérdida de confirmación. Los casos de referencia están en `HelpdeskRequestPersistenceTests`, `HelpdeskInboxTests`, `HelpdeskDeliveryTests` y `HelpdeskRetentionTests`. Para sacar el módulo completo seguí la [guía de retiro](../guides/quitar-soporte.md).

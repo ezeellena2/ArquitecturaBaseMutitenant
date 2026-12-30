@@ -12,9 +12,54 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Request.PrivateTitle" xml:space="preserve"><value>Pedido privado</value></data>
+  <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Mis pedidos de soporte</value></data>
+  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá tus pedidos por estado, tipo, fechas, título o número. Si no hay coincidencias, probá sin el texto de búsqueda.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Tus pedidos de soporte. Sin coincidencias, buscá sin texto. Si el historial puede estar incompleto, explicá los plazos.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Subject" xml:space="preserve"><value>tus pedidos de soporte</value></data>
+  <data name="Read.my_helpdesk_requests@1.Example" xml:space="preserve"><value>¿Cómo sigue mi pedido sobre la planilla?</value></data>
+  <data name="Read.my_helpdesk_request@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.my_helpdesk_request@1.CatalogDescription" xml:space="preserve"><value>Un pedido de soporte</value></data>
+  <data name="Read.my_helpdesk_request@1.Description" xml:space="preserve"><value>Consultá el estado de un pedido que podés abrir. Para leer el detalle, usá el enlace al pedido.</value></data>
+  <data name="Read.my_helpdesk_request@1.Prompt" xml:space="preserve"><value>Estado y enlace de un pedido de soporte.</value></data>
+  <data name="Read.my_helpdesk_request@1.Subject" xml:space="preserve"><value>el pedido de soporte</value></data>
+  <data name="Read.my_helpdesk_request@1.Example" xml:space="preserve"><value>¿Desde cuándo está en curso este pedido?</value></data>
+  <data name="Read.org_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.org_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Pedidos de soporte de la organización</value></data>
+  <data name="Read.org_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá quién pidió ayuda y cuándo. Los títulos privados de otras personas quedan ocultos. Si totalCapped es verdadero, hay más de 1.000. Si historyMayBeIncomplete es verdadero, pueden faltar pedidos por los plazos de conservación.</value></data>
+  <data name="Read.org_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Pedidos de todos. Sin coincidencias, buscá sin texto. Si totalCapped, más de 1.000. Aclará si el historial puede estar incompleto.</value></data>
+  <data name="Read.org_helpdesk_requests@1.Subject" xml:space="preserve"><value>los pedidos de soporte de la organización</value></data>
+  <data name="Read.org_helpdesk_requests@1.Example" xml:space="preserve"><value>¿Qué pedidos siguen abiertos y desde cuándo?</value></data>
+  <data name="Read.org_helpdesk_limits@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.org_helpdesk_limits@1.CatalogDescription" xml:space="preserve"><value>Topes de Soporte</value></data>
+  <data name="Read.org_helpdesk_limits@1.Description" xml:space="preserve"><value>Consultá cuántos pedidos podés enviar por hora y cuántas capturas podés adjuntar, en qué formatos y de qué tamaño.</value></data>
+  <data name="Read.org_helpdesk_limits@1.Prompt" xml:space="preserve"><value>Topes por hora y límites de capturas de Soporte.</value></data>
+  <data name="Read.org_helpdesk_limits@1.Subject" xml:space="preserve"><value>los topes de Soporte</value></data>
+  <data name="Read.org_helpdesk_limits@1.Example" xml:space="preserve"><value>¿Cuántas capturas puedo adjuntar?</value></data>
   <data name="Module.helpdesk.Name" xml:space="preserve"><value>Soporte</value></data>
   <data name="Module.helpdesk.Description" xml:space="preserve"><value>Enviá pedidos con capturas al equipo de soporte y consultá su estado.</value></data>
   <data name="Module.helpdesk.WhenOff" xml:space="preserve"><value>Mientras esté apagado, nadie en la organización puede enviar ni consultar pedidos de soporte.</value></data>
+  <data name="Report.helpdesk_requests@1.Name" xml:space="preserve"><value>Pedidos de soporte</value></data>
+  <data name="Report.helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Report.helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Contá los pedidos que se conservan por estado, tipo, origen, persona o fecha.</value></data>
+  <data name="Report.helpdesk_requests@1.Example" xml:space="preserve"><value>¿Cuántos pedidos de soporte abrimos este mes por tipo?</value></data>
+  <data name="Report.helpdesk_requests@1.Column.status" xml:space="preserve"><value>Estado</value></data>
+  <data name="Report.helpdesk_requests@1.Column.type" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Report.helpdesk_requests@1.Column.origin" xml:space="preserve"><value>Origen</value></data>
+  <data name="Report.helpdesk_requests@1.Column.person" xml:space="preserve"><value>Quién lo pidió</value></data>
+  <data name="Report.helpdesk_requests@1.Column.created_at" xml:space="preserve"><value>Fecha de alta</value></data>
+  <data name="Report.helpdesk_requests@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.Received" xml:space="preserve"><value>Recibido</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.InProgress" xml:space="preserve"><value>En curso</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.Resolved" xml:space="preserve"><value>Resuelto</value></data>
+  <data name="Report.helpdesk_requests@1.Value.status.Deleted" xml:space="preserve"><value>Borrado</value></data>
+  <data name="Report.helpdesk_requests@1.Value.type.Problem" xml:space="preserve"><value>Problema</value></data>
+  <data name="Report.helpdesk_requests@1.Value.type.Improvement" xml:space="preserve"><value>Mejora</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.Web" xml:space="preserve"><value>Web</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.Assistant" xml:space="preserve"><value>Asistente</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.WhatsApp" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.Mcp" xml:space="preserve"><value>Integración MCP</value></data>
   <data name="Helpdesk.Request.NotFound" xml:space="preserve"><value>No encontramos el pedido de soporte.</value></data>
   <data name="Helpdesk.Request.HourlyLimitReached" xml:space="preserve"><value>Alcanzaste el límite de pedidos por hora. Volvé a intentarlo más tarde.</value></data>
   <data name="Helpdesk.Request.UploadBusy" xml:space="preserve"><value>Ya hay una carga en curso. Esperá un momento y volvé a intentarlo.</value></data>
@@ -62,10 +107,27 @@
   <data name="Screen.business.helpdesk.Ask.1" xml:space="preserve"><value>¿Cómo busco un pedido anterior?</value></data>
   <data name="Screen.business.helpdesk.detail.Name" xml:space="preserve"><value>Detalle del pedido de soporte</value></data>
   <data name="Screen.business.helpdesk.detail.Ask.1" xml:space="preserve"><value>¿Dónde veo el estado del pedido?</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Description" xml:space="preserve"><value>Busca pedidos de la bandeja de Soporte por organización, llegada, tipo, estado, entrega, número o título visible. Relee una fila sin abrir el detalle.</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Pedidos de soporte. Si una búsqueda no da resultados, consultá sin el texto.</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Subject" xml:space="preserve"><value>pedidos de soporte recibidos</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Example" xml:space="preserve"><value>¿Qué pedidos de soporte siguen abiertos y desde cuándo?</value></data>
+  <data name="Read.platform_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.platform_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Muestra los pedidos recibidos y su estado. Oculta los títulos privados.</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Description" xml:space="preserve"><value>Cuenta los pedidos recibidos, abiertos y pendientes de pasar a Jira por organización y fecha. Solo incluye pedidos que se conservan.</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Prompt" xml:space="preserve"><value>Totales de soporte conservados. Desglose por organización en cada tanda. Capped indica más del total mostrado.</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Subject" xml:space="preserve"><value>totales de la bandeja de Soporte</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Example" xml:space="preserve"><value>¿Cuántos pedidos llegaron hoy de cada organización y cuántos faltan pasar a Jira?</value></data>
+  <data name="Read.platform_helpdesk_summary@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.platform_helpdesk_summary@1.CatalogDescription" xml:space="preserve"><value>Cuenta los pedidos recibidos, abiertos y pendientes de pasar a Jira.</value></data>
   <data name="Screen.platform.helpdesk.Name" xml:space="preserve"><value>Bandeja de Soporte</value></data>
   <data name="Screen.platform.helpdesk.Ask.1" xml:space="preserve"><value>¿Cómo filtro los pedidos por estado?</value></data>
   <data name="Screen.platform.helpdesk.detail.Name" xml:space="preserve"><value>Pedido de soporte de una organización</value></data>
   <data name="Screen.platform.helpdesk.detail.Ask.1" xml:space="preserve"><value>¿Qué significa una entrega sin confirmar?</value></data>
   <data name="Screen.platform.helpdesk.settings.Name" xml:space="preserve"><value>Configuración de Soporte</value></data>
   <data name="Screen.platform.helpdesk.settings.Ask.1" xml:space="preserve"><value>¿A quiénes se aplican estos topes?</value></data>
+  <data name="Helpdesk.Request.SeenAhead" xml:space="preserve"><value>Actualizá la conversación antes de marcarla como leída.</value></data>
+  <data name="Notice.Source.helpdeskUpdates" xml:space="preserve"><value>las novedades de Soporte</value></data>
+  <data name="Notice.helpdeskUpdates" xml:space="preserve"><value>Hay novedades en un pedido de soporte.</value></data>
+  <data name="Helpdesk.Fixed" xml:space="preserve"><value>Se arregló.</value></data>
+  <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Sigue pasando: {0}</value></data>
 </root>
