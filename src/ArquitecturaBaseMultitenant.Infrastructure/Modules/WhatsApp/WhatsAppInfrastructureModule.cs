@@ -211,6 +211,8 @@ public static class WhatsAppInfrastructureModule
             [WhatsAppSendFailures.Unavailable, WhatsAppSendFailures.RateLimited,
                 WhatsAppSendFailures.TokenInvalid, WhatsAppSendFailures.PermissionMissing]));
         services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
+        services.AddScoped<WhatsAppAssistantChatReader>();
+        services.AddScoped<IWhatsAppAssistantAccessReader, WhatsAppAssistantAccessReader>();
         services.AddScoped<IWhatsAppAccountReader, WhatsAppFlowAccountReader>();
     }
 
