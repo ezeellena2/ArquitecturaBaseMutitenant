@@ -443,7 +443,7 @@ public sealed class AssistantActionCatalogTests
             ["Add"] = args => { rows.Add(Assert.IsType<AssistantProposal>(args[0])); return null; },
         });
         var user = Stub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)UserId });
-        var proposals = new AssistantProposalWriter(repo, null!, user, null!, null!, TimeProvider.System, null!, null!, null!, []);
+        var proposals = new AssistantProposalWriter(repo, user, null!, null!, TimeProvider.System, null!, null!, null!);
         var writer = new AssistantToolResultWriter(proposals, null!, user, TimeProvider.System);
         var role = new AssistantActionReference("role", FakeSource.RoleId, 7);
         var conversation = Guid.NewGuid();
@@ -467,6 +467,22 @@ public sealed class AssistantActionCatalogTests
         Assert.Null(denied.Button);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_confirmation_without_a_user_or_access_does_not_lock_any_proposal(bool hasUser)
+    {
+        var user = Stub.Of<ICurrentUser>(new()
+        {
+            ["get_UserId"] = _ => hasUser ? UserId : (Guid?)null,
+            ["get_Access"] = _ => (Access?)null,
+        });
+        var writer = new AssistantProposalConfirmationWriter(null!, null!, user, null!, TimeProvider.System, []);
+        var id = Guid.NewGuid();
+        Assert.Equal(AssistantErrors.ProposalNotFoundCode, (await writer.AttemptAsync(id, Invite, Ct)).Error.Code);
+        Assert.Equal(AssistantErrors.ProposalNotFoundCode, (await writer.ApplyAsync(id, new(1), null!, Ct)).Error.Code);
+    }
+
     [Fact]
     public async Task An_attempt_waits_for_the_finished_turn_and_rechecks_references_inside_the_lock()
     {
@@ -480,12 +496,12 @@ public sealed class AssistantActionCatalogTests
             AssistantTurnJson.Serialize(values), null, null, TimeProvider.System.GetUtcNow().UtcDateTime, AssistantTurnJson.Serialize(seal));
         var repo = Stub.Of<IAssistantProposalRepository>(new() { ["LockAsync"] = _ => Task.FromResult<AssistantProposal?>(row) });
         var turns = Stub.Of<IAssistantTurnRepository>(new() { ["GetAsync"] = _ => Task.FromResult<IAssistantTurn?>(turn) });
-        AssistantProposalWriter Writer(uint version)
+        AssistantProposalConfirmationWriter Writer(uint version)
         {
             var review = new AssistantActionReview(null, [new("roles", Json("add"), "Ventas", null) { FieldName = "Roles" }])
             { References = [role with { Version = version }] };
             var builder = Builder(new AssistantActionReviewOutcome(null, Invite, review) { Title = "Invitar" });
-            return new(repo, builder, user, null!, null!, TimeProvider.System, null!, turns, null!, []);
+            return new(repo, builder, user, turns, TimeProvider.System, []);
         }
 
         Assert.True((await Writer(7).AttemptAsync(row.Id, Invite, Ct)).IsFailure);

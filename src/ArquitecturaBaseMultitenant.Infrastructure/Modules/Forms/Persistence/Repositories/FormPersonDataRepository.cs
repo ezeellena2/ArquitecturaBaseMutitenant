@@ -112,6 +112,7 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
         return context.Set<FormPersonDataValues>().FromSql($"""
                 SELECT *, xmin FROM tenant."FormPersonDataValues"
                 WHERE "TenantId" = {tenantId} AND "MemberId" = {memberId}
+                ORDER BY "Id"
                 FOR UPDATE
                 """)
             .AsNoTracking().SingleOrDefaultAsync(ct);

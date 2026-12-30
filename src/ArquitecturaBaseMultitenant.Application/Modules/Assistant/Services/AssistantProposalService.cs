@@ -15,8 +15,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// estado se calcula afuera de la transacción, con la fuente en el alcance de solo lectura; adentro se bloquea la propuesta, se
 /// vuelve a mirar su estado guardado y sus claves, y se escribe.
 /// </summary>
-internal sealed class AssistantProposalService(IAssistantProposalRepository proposals, AssistantProposalBuilder builder, AssistantProposalWriter writer,
-    AssistantConversationPolicy policy, ICurrentUser user, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantProposalService> logger)
+internal sealed class AssistantProposalService(IAssistantProposalRepository proposals, AssistantProposalBuilder builder,
+    AssistantProposalConfirmationWriter writer, AssistantConversationPolicy policy, ICurrentUser user, IUnitOfWork unitOfWork,
+    TimeProvider clock, ILogger<AssistantProposalService> logger)
     : IAssistantProposalService
 {
     public Task<Result<AssistantProposalResponse>> GetAsync(Guid proposalId, CancellationToken ct) =>
