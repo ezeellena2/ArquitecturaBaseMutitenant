@@ -122,7 +122,20 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
                     .Where(file => file.TenantId == item.TenantId && file.RequestId == item.Id)
                     .OrderBy(file => file.Position).Take(HelpdeskSettingsLimits.MaxCaptures)
                     .Select(file => new HelpdeskCaptureResponse(file.FileId, file.Position)).ToArray(),
-                new HelpdeskRequestCapabilities(true))).SingleOrDefaultAsync(ct);
+                new HelpdeskRequestCapabilities(true))
+            { Version = item.Version }).SingleOrDefaultAsync(ct);
+
+    public Task<HelpdeskConversationState?> ConversationAsync(Guid id, HelpdeskMemberAccess member, CancellationToken ct) =>
+        Requests().Where(r => r.Id == id && r.TenantId == member.TenantId)
+            .Select(r => new HelpdeskConversationState(
+                new HelpdeskRequestScope(r.TenantId, r.AuthorId, r.AuthorPeriodId, r.Visibility, r.Status),
+                r.Type, r.Version, r.DeliveryState, r.JiraId != null,
+                context.Set<HelpdeskParticipant>().Any(p => p.TenantId == r.TenantId && p.RequestId == r.Id
+                    && p.UserId == member.UserId && p.PeriodId == member.PeriodId),
+                context.Set<HelpdeskMessage>().Any(m => m.TenantId == r.TenantId && m.RequestId == r.Id
+                    && (m.DeliveryState == HelpdeskDeliveryState.Pending || m.DeliveryState == HelpdeskDeliveryState.Uncertain)),
+                r.Resolution, r.ConfirmedResolution, r.ClosedAtUtc))
+            .SingleOrDefaultAsync(ct);
 
     private IQueryable<HelpdeskRequest> Requests()
     {

@@ -21,7 +21,7 @@ _Fecha de origen · 2026-12-16_
 | S6 · Fallas automáticas | S2 en `main` |
 | S7 · Por el número de la plataforma | S1 y S2b en `main`: tocan el mismo WhatsApp |
 | S3 · Video | S1 en `main`. Va después por prioridad |
-| S5 · Clasificación | S1 en `main` y permiso para gastar en probarla |
+| S5 · Clasificación | S1 en `main` y conexión general de OpenRouter en Plataforma → Configuración → Integraciones, independiente del Asistente. Soporte no guarda credenciales propias. Cada organización puede usar su clave con permisos, titular, límites y consumo aislados. El ensayo ficticio se imputa a Plataforma, sin reservas ni débitos a organizaciones. Gasto sujeto a autorización. Producción y prepago quedan por decidir. |
 
 Cada entrega pasa por PR en los repositorios que cambia. En S1 se separan las pantallas (K1 a B7, B9 y F1 a F6), las consultas por Asistente y MCP (B8a) y los canales que esperan E2 y E3 (WhatsApp, B8b y F7). S4 y S2b van a la par; S6 y S7, también.
 

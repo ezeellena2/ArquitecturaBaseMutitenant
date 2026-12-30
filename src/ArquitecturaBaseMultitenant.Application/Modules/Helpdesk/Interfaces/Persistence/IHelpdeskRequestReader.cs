@@ -12,5 +12,6 @@ public interface IHelpdeskRequestReader
     Task<HelpdeskRequestAccessRow?> FindScopeAsync(Guid id, CancellationToken ct);
     Task<HelpdeskRequestAccessRow?> FindCaptureScopeAsync(Guid id, Guid fileId, CancellationToken ct);
     Task<HelpdeskRequestDetailResponse?> FindDetailAsync(Guid id, HelpdeskRequestScope scope, CancellationToken ct);
+    Task<HelpdeskConversationState?> ConversationAsync(Guid id, HelpdeskMemberAccess member, CancellationToken ct);
     Task<string?> FindTitleAsync(Guid id, HelpdeskRequestScope scope, CancellationToken ct);
 }

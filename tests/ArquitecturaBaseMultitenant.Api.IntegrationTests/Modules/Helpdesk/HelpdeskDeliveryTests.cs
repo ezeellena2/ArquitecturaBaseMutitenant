@@ -9,8 +9,10 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Servic
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 
@@ -25,9 +27,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
     {
         var jira = new LocalClient();
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = installed.WithWebHostBuilder(builder => builder
-            .UseSetting("Authentication:Issuer", "https://localhost")
-            .ConfigureTestServices(services => services.AddSingleton<IHelpdeskTicketClient>(jira)));
+        using var host = jira.Attach(installed);
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Reentrega");
@@ -61,10 +61,61 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         }
     }
 
-    private sealed class LocalClient : IHelpdeskTicketClient
+    internal sealed class LocalClient : IHelpdeskTicketClient, IHelpdeskConversationClient
     {
         public List<string> Calls { get; } = [];
         public HelpdeskTicketTarget Target { get; private set; }
+
+        private Guid? expectedId;
+        private string? expectedText;
+        private Func<Task>? beforePost;
+        private HelpdeskComment? accepted;
+        public int Posts { get; private set; }
+
+        internal WebApplicationFactory<Program> Attach(WebApplicationFactory<Program> host) =>
+            host.WithWebHostBuilder(builder => builder
+                .UseSetting("Authentication:Issuer", "https://localhost")
+                .ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<IHelpdeskTicketClient>();
+                    services.RemoveAll<IHelpdeskConversationClient>();
+                    services.AddSingleton<IHelpdeskTicketClient>(this);
+                    services.AddSingleton<IHelpdeskConversationClient>(this);
+                }));
+
+        internal void ExpectReply(Guid tenant, Guid request, Guid message, string text, Func<Task> check)
+        {
+            Target = new HelpdeskTicketTarget(tenant, request);
+            expectedId = message;
+            expectedText = text;
+            beforePost = check;
+        }
+
+        public Task<HelpdeskConversationResult> ReadConversationAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct)
+        {
+            Assert.Equal(Target, target);
+            Assert.Equal("4123516", jiraId);
+            return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Linked,
+                accepted is null ? [] : [accepted], [], true));
+        }
+
+        public async Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId,
+            string text, CancellationToken ct)
+        {
+            Assert.Equal(Target, target);
+            Assert.Equal("4123516", jiraId);
+            Assert.Equal(expectedId, messageId);
+            Assert.Equal(expectedText, text);
+            Assert.Equal(1, ++Posts);
+            Assert.NotNull(beforePost);
+            await beforePost();
+            var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+            accepted = new HelpdeskComment("901", null, now, now, messageId);
+            return new HelpdeskTicketResult(HelpdeskTicketOutcome.Uncertain);
+        }
+
+        public Task<HelpdeskTicketResult> ReopenAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId,
+            CancellationToken ct) => throw new InvalidOperationException("Unexpected reopening.");
 
         public Task<HelpdeskTicketResult> CreateAsync(HelpdeskTicketDraft draft, CancellationToken ct)
         {

@@ -34,12 +34,22 @@ public sealed record HelpdeskRequestListItemResponse(Guid Id, string? Number, He
 
 public sealed record HelpdeskCaptureResponse(Guid FileId, int Position);
 
-public sealed record HelpdeskRequestCapabilities(bool ViewCaptures);
+public sealed record HelpdeskRequestCapabilities(bool ViewCaptures)
+{
+    public bool Reply { get; init; }
+    public bool Confirm { get; init; }
+    public bool Delete { get; init; }
+    public bool Refresh { get; init; }
+}
 
 public sealed record HelpdeskRequestDetailResponse(HelpdeskRequestListItemResponse Request, string Description,
     HelpdeskRequestOrigin Origin, string? Screen, IReadOnlyList<HelpdeskCaptureResponse> Captures,
     HelpdeskRequestCapabilities Can)
 {
+    public uint Version { get; init; }
+    public Guid? Resolution { get; init; }
+    public DateTime? ConfirmUntilUtc { get; init; }
+
     public override string ToString() => nameof(HelpdeskRequestDetailResponse);
 }
 

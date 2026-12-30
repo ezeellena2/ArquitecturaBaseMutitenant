@@ -14,6 +14,9 @@ public static partial class HelpdeskModule
     private static void AddRequestServices(this IServiceCollection services)
     {
         services.AddScoped<HelpdeskAccessGuard>();
+        services.AddScoped<IHelpdeskDeletionService, HelpdeskDeletionService>();
+        services.AddScoped<IHelpdeskConversationService, HelpdeskConversationService>();
+        services.AddScoped<IDurableIdempotencyContributor, HelpdeskMessageIdempotencyContributor>();
         services.AddScoped<HelpdeskSubmissionGuard>();
         services.AddScoped<IFileUseContributor, HelpdeskFileUseContributor>();
         services.AddScoped<HelpdeskCaptureWriter>();

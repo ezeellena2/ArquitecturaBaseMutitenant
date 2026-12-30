@@ -6,5 +6,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 public interface IHelpdeskMessageRepository
 {
     void Add(HelpdeskMessage message);
+    Task<HelpdeskMessage?> FindOwnAsync(Guid messageId, Guid userId, Guid periodId, CancellationToken ct);
     Task ForgetAuthorAsync(Guid userId, CancellationToken ct);
 }

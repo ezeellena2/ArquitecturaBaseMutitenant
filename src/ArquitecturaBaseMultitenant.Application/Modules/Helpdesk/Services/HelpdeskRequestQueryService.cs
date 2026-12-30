@@ -55,11 +55,17 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
             if (member.Value.CanReadAll && scope.AuthorId is { } authorId)
                 author = (await names.FindAsync([authorId], ct)).GetValueOrDefault(authorId);
 
+            var days = scope.Status == HelpdeskRequestStatus.Resolved
+                ? (await settings.FindAsync(ct))?.ConfirmationDays ?? HelpdeskSettingsLimits.DefaultConfirmationDays
+                : HelpdeskSettingsLimits.DefaultConfirmationDays;
+            var authorActive = await access.AuthorActiveAsync(scope, member.Value, ct);
+            var state = await reader.ConversationAsync(id, member.Value, ct);
             var current = await access.CheckMemberAsync(ct);
             if (current.IsFailure) return current.Error;
             if (!current.Value.SamePeriod(member.Value) || !current.Value.Policy.CanRead(scope)
-                || (await reader.FindScopeAsync(id, ct))?.Scope != scope) return HelpdeskRequestErrors.NotFound;
-            return detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
+                || state?.Scope != scope || state.Version != detail.Version) return HelpdeskRequestErrors.NotFound;
+            var visible = detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
+            return state.Present(visible, current.Value, clock.GetUtcNow().UtcDateTime, days, authorActive);
         });
 
     public Task<Result<HelpdeskCreatedResponse>> GetOwnReceiptAsync(Guid id, CancellationToken ct) =>

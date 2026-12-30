@@ -16,6 +16,14 @@ internal sealed class HelpdeskMessageRepository(ApplicationDbContext db, ITenant
         db.Add(message);
     }
 
+    public Task<HelpdeskMessage?> FindOwnAsync(Guid messageId, Guid userId, Guid periodId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return db.Set<HelpdeskMessage>().AsNoTracking()
+            .SingleOrDefaultAsync(m => m.TenantId == tenantId && m.Id == messageId && m.AuthorId == userId
+                && m.AuthorPeriodId == periodId && !m.FromSupport && m.Text != null, ct);
+    }
+
     public Task ForgetAuthorAsync(Guid userId, CancellationToken ct)
     {
         db.RequireTransaction();
