@@ -790,7 +790,8 @@
   <data name="Read.org_form_record@2.Area" xml:space="preserve"><value>Respuestas y documentos</value></data>
   <data name="Report.form_submissions@2.CatalogDescription" xml:space="preserve"><value>Contá las respuestas vigentes que podés consultar y agrupá los resultados por estado, formulario, fecha, empresa o persona.</value></data>
   <data name="Report.form_submissions@2.Area" xml:space="preserve"><value>Respuestas y documentos</value></data>
-  <data name="Action.formdocuments.reopen@1.Effect" xml:space="preserve"><value>El documento se conserva {0} días más.</value></data>
+  <data name="Proposal.ReopenDay" xml:space="preserve"><value>Tenés {0} día más para revisar el documento.</value></data>
+  <data name="Proposal.ReopenDays" xml:space="preserve"><value>Tenés {0} días más para revisar el documento.</value></data>
   <data name="Proposal.Empty" xml:space="preserve"><value>Sin valor</value></data>
   <data name="Folder.Assigned" xml:space="preserve"><value>Con asignación</value></data>
   <data name="Folder.Unassigned" xml:space="preserve"><value>Sin asignación</value></data>

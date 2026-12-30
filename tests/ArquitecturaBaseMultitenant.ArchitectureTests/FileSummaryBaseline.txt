@@ -532,7 +532,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormAutoLoadHistoryReader.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormBankEntityReader.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormCatalogDeletionReader.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormDocumentActionReader.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormDocumentCaptureFileReader.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormDocumentCorrectionRepository.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Interfaces/Persistence/IFormDocumentFileReader.cs
@@ -1269,7 +1268,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormAutoLoadHistoryReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormBankEntityReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormCatalogProposalReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentActionReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentCaptureFileReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentFileReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentReader.cs
