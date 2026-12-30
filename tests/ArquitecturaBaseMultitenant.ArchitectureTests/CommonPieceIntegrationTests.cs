@@ -74,6 +74,7 @@ public sealed partial class CommonPieceIntegrationTests
         ["Idempotency"] = Common,
         ["Messaging"] = Common,
         ["Notifications"] = Common,
+        ["OpenRouter"] = Common,
         ["ReferenceData"] = Common,
     };
 
