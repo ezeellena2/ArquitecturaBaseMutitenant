@@ -156,7 +156,7 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     internal static bool SavedBy(AssistantActionDefinition? action, string route, IReadOnlyList<AssistantActionResolvedValue> values,
         string? location = null)
     {
-        if (action is not { Kind: AssistantActionKind.Create }) return true;
+        if (action is not { Kind: AssistantActionKind.Create }) return false;
         var path = "/" + action.SaveRoute[(action.SaveRoute.IndexOf(' ', StringComparison.Ordinal) + 1)..];
         if (!path.Contains('{')) return string.Equals(route, path, StringComparison.Ordinal);
 

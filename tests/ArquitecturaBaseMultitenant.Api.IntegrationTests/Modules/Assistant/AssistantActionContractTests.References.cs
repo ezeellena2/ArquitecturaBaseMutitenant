@@ -24,6 +24,52 @@ public sealed partial class AssistantActionContractTests
     private const string PersonalValues = "formpersondata.values.edit@1";
 
     [Theory]
+    [InlineData(PersonalValues, false)]
+    [InlineData(PersonalValues, true)]
+    [InlineData("roles.remove@1", false)]
+    [InlineData("formdocuments.discard@1", false)]
+    [InlineData("formpersondata.create@1", false)]
+    public async Task A_different_post_using_the_attempt_key_cannot_apply_a_proposal(string action, bool revoke)
+    {
+        var scenario = await Scenarios.Single(source => source.Actions.Contains(action)).PrepareAsync(factory, action, Ct);
+        using var client = scenario.Client;
+        var (actor, proposal) = await SealedProposalAsync(scenario, existing: false);
+        var path = Root + proposal.Id.ToString("D");
+        var key = Guid.Parse(await AttemptAsync(client, path));
+        using var created = await AssistantActionRequests.PostAsync(client, "/api/roles", new
+        {
+            name = "Consulta de avisos",
+            scope = "Organization",
+            permissions = new[] { Permissions.Assistant.Use },
+        }, key, Ct);
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        Assert.NotNull(created.Headers.Location);
+        if (revoke) await FormPublicationExecutionTests.SetFormsEnabledAsync(factory.Services, scenario.TenantId, false);
+
+        using var shown = await ReadAsync(client, path);
+        var history = await HistoryStateAsync(actor, proposal);
+        using var attempt = await client.PostAsJsonAsync(path + "/attempts", new { }, Ct);
+        var stored = await FormFolderTestData.InTenantAsync(factory, scenario.TenantId, db => db.Set<AssistantProposal>()
+            .AsNoTracking().SingleAsync(row => row.Id == proposal.Id, Ct));
+        var expected = revoke ? "unavailable" : "new";
+        Assert.Equal((expected, expected, revoke ? HttpStatusCode.Conflict : HttpStatusCode.OK, AssistantProposalStatus.New),
+            (shown.RootElement.GetProperty("state").GetString(), history, attempt.StatusCode, stored.State));
+        Assert.Null(stored.AppliedLocation);
+        Assert.DoesNotContain(created.Headers.Location.OriginalString, shown.RootElement.GetRawText(), StringComparison.Ordinal);
+        if (revoke)
+        {
+            await AssertProblemAsync(attempt, HttpStatusCode.Conflict, AssistantErrors.ProposalUnavailableCode);
+            Assert.Single(stored.ReadAttemptKeys());
+            return;
+        }
+        using var next = JsonDocument.Parse(await attempt.Content.ReadAsStringAsync(Ct));
+        var nextKey = next.RootElement.GetProperty("idempotencyKey").GetString();
+        Assert.NotEqual(key.ToString("D"), nextKey);
+        Assert.Equal(nextKey, await AttemptAsync(client, path));
+        await AssertStateAsync(client, path, "new", null);
+    }
+
+    [Theory]
     [InlineData("formcatalogs.folders.assign@1")]
     [InlineData("forms.folders.assign@1")]
     [InlineData("formfolders.forms.assign@1")]

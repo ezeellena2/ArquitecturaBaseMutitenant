@@ -38,6 +38,17 @@ public sealed class AssistantActionCatalogTests
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-AR");
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public void Only_a_known_creation_can_be_acknowledged_by_its_attempt_key()
+    {
+        const string route = "/api/things";
+        Assert.True(AssistantProposalBuilder.SavedBy(Invite, route, []));
+        Assert.False(AssistantProposalBuilder.SavedBy(Invite, "/api/roles", []));
+        Assert.False(AssistantProposalBuilder.SavedBy(null, route, []));
+        foreach (var kind in Enum.GetValues<AssistantActionKind>().Where(kind => kind != AssistantActionKind.Create))
+            Assert.False(AssistantProposalBuilder.SavedBy(Invite with { Kind = kind }, route, []));
+    }
+
     private static readonly AssistantActionDefinition Invite = new()
     {
         Id = "things.invite",
