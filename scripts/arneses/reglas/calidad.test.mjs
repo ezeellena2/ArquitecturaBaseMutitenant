@@ -24,6 +24,19 @@ test('xUnit detecta pruebas omitidas y async void, sin aplicar reglas de producc
   assert.deepEqual(revisar('using Moq;','','tests/App/obj/Generated.cs'),[]);
 });
 
+test('privacidad avisa por sufijos contra el JSON completo solo en líneas tocadas', () => {
+  for (const codigo of ['Assert.DoesNotContain(phone[^4..], raw, StringComparison.Ordinal);',
+    'Assert.DoesNotContain(taxDigits[^8..], body);',
+    'Assert.DoesNotContain(secretPhone [ ^4 .. ], projection.Raw);',
+    'Assert.DoesNotContain(phone[^8..], JsonSerializer.Serialize(data));'])
+    assert.deepEqual(revisar(codigo),[['tests',true,1]],codigo);
+  const viejo = 'Assert.DoesNotContain(phone[^4..], raw);';
+  assert.deepEqual(revisar(viejo+'\n// otra cosa','@@ -2 +2 @@\n-antes\n+ahora'),[]);
+  for (const codigo of ['// '+viejo, 'Assert.DoesNotContain(phone[^8..], shown);',
+    'Assert.DoesNotContain(phone[^4..], displayName);','Assert.DoesNotContain(phone, raw);'])
+    assert.deepEqual(revisar(codigo),[],codigo);
+});
+
 test('el reloj, la cancelación y la cuenta de consumidores avisan, sin impedir esperas cancelables o dobles de prueba', () => {
   for (const texto of ['Thread.Sleep(50);','var now = DateTime.UtcNow;','await service.RunAsync(CancellationToken.None);',
     'Assert.Equal(0u, await channel.ConsumerCountAsync("dispatch.files", ct));'])
