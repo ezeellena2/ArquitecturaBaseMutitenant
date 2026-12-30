@@ -12,8 +12,8 @@ En **Configuración** de Plataforma decidís para todo el servicio si cualquiera
 
 **Plataforma → Configuración**. Los módulos instalados suman sus propias secciones en la misma pantalla.
 
-<Frame caption="Elegí la sección que querés revisar. Los cambios quedan pendientes hasta que los guardás.">
-  <img src="/manual/plataforma/img/configuracion.jpg" alt="Configuración de todo el servicio con Registro, Contacto, Correos, Retención, Cola de salida, WhatsApp y Límites." />
+<Frame caption="Elegí la sección que querés revisar. Jira tiene su propio botón para guardar.">
+  <img src="/manual/plataforma/img/configuracion.jpg" alt="Configuración de Plataforma con la barra de secciones y la opción Integraciones." />
 </Frame>
 
 ## Antes de empezar
@@ -40,6 +40,21 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 <Frame caption="Antes de guardar, revisá qué cambia y escribí el motivo.">
   <img src="/manual/plataforma/img/configuracion-confirmar.jpg" alt="Confirmación de la configuración con el campo que cambia, el aviso de que vale para todo el servicio y el motivo." />
 </Frame>
+
+## Conectar Jira
+
+Entrá en **Plataforma → Configuración → Integraciones → Conexión con Jira**. Necesitás **Cambiar la configuración** para ver este bloque, incluso la primera vez. La conexión pertenece a Plataforma. Soporte la usa para enviar y consultar pedidos con una cuenta técnica independiente de la tuya.
+
+1. En **Sin configurar**, tocá **Configurar conexión**. Ingresá la dirección del sitio de Jira Cloud, por ejemplo `https://equipo.atlassian.net`, sin la ruta de un proyecto. Completá el correo de la cuenta técnica y la clave de API.
+2. Tocá **Probar conexión**. La prueba comprueba el acceso al sitio sin crear pedidos. Si aparece **Confirmá que sos vos**, usá tu segundo factor. También puede pedírtelo al guardar.
+3. Cuando veas **Prueba correcta**, revisá el sitio y la cuenta. Escribí el **Motivo** y tocá **Revisar y guardar**. Se registra quién hizo el cambio, cuándo y por qué. Los demás ajustes de la pantalla se guardan por separado.
+4. Comprobá que diga **Conectada**. Podés volver a probar el acceso sin ingresar la clave. Para cambiarla, tocá **Renovar clave**, ingresá la nueva y el motivo, probala y confirmá el cambio. La anterior se mantiene hasta que guardes.
+
+<Frame caption="La clave se ingresa solo para probar la conexión y nunca vuelve a mostrarse.">
+  <img src="/manual/plataforma/img/jira-alta.jpg" alt="Alta de la cuenta técnica de Jira con el sitio, el correo y el campo de clave vacío." />
+</Frame>
+
+Si aparece **Revisar acceso**, comprobá el sitio, la cuenta y sus permisos. Si la prueba venció o alguien cambió la configuración, tocá **Volver a leer** y hacé otra prueba antes de guardar.
 
 ## Qué podés cambiar
 
