@@ -52,6 +52,7 @@ flowchart TD
 | Una ruta de negocio sin su caso de aislamiento | una fuga entre organizaciones no la vería nadie | `RouteIsolationMatrixTests` |
 | Fijar `appdb` en una prueba de servidor compartido o leer vistas globales sin filtrar por la base | se mezclan los datos de distintas colecciones | `SharedPostgresRulesTests` |
 | Sustituir la API, sesión, correo o base del recorrido Playwright real por dobles | el flujo debe comprobar la aplicación en el entorno aislado | el arnés del front avisa por `fulfill` y `routeFromHAR`. Revisá la procedencia de los datos. Se admiten los proveedores externos simulados y los cortes para probar reintentos |
+| Buscar sufijos de teléfono o identificación fiscal en todo el JSON o borrarlos globalmente | Pueden coincidir en correos, identificadores o fechas. Verificá valores completos y parciales por campo, incluso en listas. Admití solo la ruta y el valor o formato esperados. | `AssistantSnapshotPrivacyTests` reproduce la coincidencia fija y detecta la fuga incluso enmascarada en otro campo. |
 ## Copiá de
 - `Application.UnitTests/Services/Roles/RoleServiceWriteTests.cs` y `Api.IntegrationTests/Organization/RolesTests.cs`
 ## Lo verifica
@@ -63,7 +64,7 @@ flowchart TD
 - `WhatsAppFlowDeprecationTests` (E10) comprueba que el servidor auxiliar compartido se detiene aunque falle el caso y que se conserva el error original.
 - `SharedPostgresRulesTests` (E14): ninguna prueba nombra `appdb` ni lee vistas del servidor sin filtrar por su base.
 - `CallSitesTests` (E25): la lectura compartida del IL no mezcla nombres entre métodos y `GroupedTypes` encuentra lo mismo que NetArchTest. Que un lector nuevo suelte cada cuerpo se mira en la revisión.
-- `calidad.test.mjs` (E10): el arnés avisa si una prueba afirma con `Assert.Equal` los consumidores de una cola. Otro estado que llega un instante después se mira en la revisión.
+- `calidad.test.mjs` (E10): el arnés avisa si una prueba afirma con `Assert.Equal` los consumidores de una cola. Revisá los cambios de estado posteriores. También verifica que `pruebas.mjs` avise sobre sufijos sensibles en el JSON completo en líneas tocadas. Revisá las rutas y nombres de variables que el detector no reconozca.
 - `HarnessTests` (E0): los tests nombrados en las fichas existen.
 ## Detalle
 [backend.md §4.6](../architecture/backend-capas.md#46-tests)
