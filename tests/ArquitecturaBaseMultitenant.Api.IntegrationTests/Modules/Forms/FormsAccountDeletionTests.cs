@@ -130,9 +130,8 @@ public sealed partial class FormsAccountDeletionTests(ApiFactory factory)
             pubReq.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
             using var pubRes = await owner.SendAsync(pubReq, Ct);
             Assert.Equal(HttpStatusCode.Accepted, pubRes.StatusCode);
+            await FormPublicationsTests.RunPublicationAsync(host.Services, pubRes);
         }
-
-        await FormPublicationsTests.RunWorkerIterationAsync(host.Services);
 
         var detail = await owner.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formId}", Ct);
         var versionId = detail.GetProperty("activeVersion").GetProperty("id").GetGuid();

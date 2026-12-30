@@ -45,6 +45,38 @@ public sealed partial class SharedPostgresRulesTests
         Assert.Empty(offenders);
     }
 
+    [Fact]
+    public void Only_publication_worker_tests_may_discover_other_ready_publications()
+    {
+        var offenders = Sources()
+            .Where(source => SweepsPublications(source.Path, source.Text))
+            .Select(source => source.Path);
+
+        Assert.Empty(offenders);
+    }
+
+    [Theory]
+    [InlineData("await FormPublicationsTests.RunWorkerIterationAsync(services);", true)]
+    [InlineData("Task Forward() => FormPublicationsTests.\n    RunWorkerIterationAsync(services);", true)]
+    [InlineData("Func<IServiceProvider, Task> drain = FormPublicationsTests.RunWorkerIterationAsync;", true)]
+    [InlineData("var ready = repository.ReadyWorks(now, now);", true)]
+    [InlineData("var discover = repository\n    .ReadyWorks;", true)]
+    [InlineData("await otherWorker.RunWorkerIterationAsync(services);", false)]
+    [InlineData("const string label = \"ReadyWorks\";", false)]
+    [InlineData("await runner.RunAsync(publicationId, Ct);", false)]
+    [InlineData("await repository.FindReadyAsync(publicationId, now, Ct);", false)]
+    public void Publication_isolation_covers_forwarders_and_preserves_the_worker_fixture(string source, bool sweeps)
+    {
+        Assert.Equal(sweeps, SweepsPublications("Support/PublicationHelper.cs", source));
+        Assert.False(SweepsPublications("Modules/Forms/FormPublicationsTests.cs", source));
+    }
+
+    private static bool SweepsPublications(string path, string source) =>
+        path != "Modules/Forms/FormPublicationsTests.cs" && PublicationSweep().IsMatch(source);
+
+    [GeneratedRegex(@"\bFormPublicationsTests\s*\.\s*RunWorkerIterationAsync\b|\.\s*ReadyWorks\b")]
+    private static partial Regex PublicationSweep();
+
     private static IEnumerable<(string Path, string Text)> Sources()
     {
         var project = Path.Combine(RepositoryRoot(), "tests", "ArquitecturaBaseMultitenant.Api.IntegrationTests");
