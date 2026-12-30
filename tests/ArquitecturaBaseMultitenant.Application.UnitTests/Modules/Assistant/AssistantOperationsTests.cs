@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Validation;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -96,9 +97,10 @@ public sealed class AssistantOperationsTests
             [nameof(IRequestValidator.ValidateAsync)] = _ => Task.FromResult<ValidationError?>(null),
         });
         var protector = CreateProtector(canUnprotect: true);
-        var writer = CreateWriter(repository, reader, protector);
+        var speech = Options.Create(new AssistantSpeechOptions { ApiKey = "fixture-startup-1111" });
+        var writer = CreateWriter(repository, reader, protector, speech);
         var service = new AssistantOperationsService(reader, writer, validator, uow, CreateModels(),
-            Options.Create(new AssistantOptions()), Options.Create(new AssistantSpeechOptions { ApiKey = "fixture-startup-1111" }),
+            Options.Create(new AssistantOptions()), speech,
             protector, NullLogger<AssistantOperationsService>.Instance, new FakeTimeProvider());
 
         var result = await service.UpdateAsync(Valid() with { Version = 10u, TurnTimeoutSeconds = 240 },
@@ -163,8 +165,119 @@ public sealed class AssistantOperationsTests
         Assert.True(result.Value.IsSpeechKeyUnreadable);
     }
 
+    private const string Candidate = "fixture-new-2034";
+    private const string Current = "fixture-current-2045";
+    private const string Startup = "fixture-startup-2056";
+
+    [Theory]
+    [InlineData(AssistantKeyAction.Replace, Candidate, true)]
+    [InlineData(AssistantKeyAction.Replace, Current, true)]
+    [InlineData(AssistantKeyAction.Keep, Current, true)]
+    [InlineData(AssistantKeyAction.Clear, Current, true)]
+    [InlineData(AssistantKeyAction.Keep, Startup, false)]
+    [InlineData(AssistantKeyAction.Replace, Startup, false)]
+    [InlineData(AssistantKeyAction.Keep, Startup, true)]
+    [InlineData(AssistantKeyAction.Clear, Startup, true)]
+    [InlineData(AssistantKeyAction.Replace, Startup, true)]
+    public async Task Speech_credentials_never_reach_the_security_event(AssistantKeyAction action, string credential, bool stored)
+    {
+        var audit = await SaveWithAuditAsync(action, $"Maintenance ({credential}) requested", stored);
+        Assert.DoesNotContain(credential, audit.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(credential, audit.Changes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_readable_speech_key_preserves_a_safe_reason_even_with_a_matching_suffix()
+    {
+        const string reason = "Maintenance ticket 2045";
+        var audit = await SaveWithAuditAsync(AssistantKeyAction.Replace, reason);
+        Assert.Equal(reason, audit.Reason);
+    }
+
+    [Fact]
+    public async Task Replacing_an_unreadable_speech_key_succeeds_without_retaining_free_text()
+    {
+        var audit = await SaveWithAuditAsync(AssistantKeyAction.Replace, $"Private note ({Current})", unreadable: true);
+        Assert.DoesNotContain(Current, audit.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("Private note", audit.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(Current, audit.Changes, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(AssistantKeyAction.Keep)]
+    [InlineData(AssistantKeyAction.Clear)]
+    [InlineData(AssistantKeyAction.Replace)]
+    public async Task An_unreadable_previous_speech_key_precludes_any_free_text_in_the_event(AssistantKeyAction action)
+    {
+        const string note = "Maintenance ticket 711";
+        var audit = await SaveWithAuditAsync(action, note, unreadable: true);
+        Assert.DoesNotContain(note, audit.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(note, audit.Changes, StringComparison.Ordinal);
+    }
+
+    private static async Task<SecurityEvent> SaveWithAuditAsync(AssistantKeyAction action, string reason,
+        bool stored = true, bool unreadable = false)
+    {
+        var row = AssistantPlatformSettings.CreateDefaults(CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value);
+        SetVersion(row, 10u);
+        if (stored) row.ReplaceSpeechKey([1], Current[^4..]);
+        var previous = AssistantOperationsResponse.Project(row.Version, new AssistantOperationPolicy(), false,
+            stored, row.MaskedSpeechKeySuffix, row.HasSpeechKeyOverride, Startup);
+        var reader = InterfaceStub.Of<IAssistantOperationsReader>(new()
+        {
+            [nameof(IAssistantOperationsReader.ReadAsync)] = _ => Task.FromResult(previous),
+            [nameof(IAssistantOperationsReader.Invalidate)] = _ => null,
+        });
+        var repository = InterfaceStub.Of<IAssistantSettingsRepository>(new()
+        {
+            [nameof(IAssistantSettingsRepository.GetPlatformAsync)] = _ => Task.FromResult<AssistantPlatformSettings?>(row),
+            [nameof(IAssistantSettingsRepository.MarkUpdated)] = _ => null,
+        });
+        static bool IsReplacement(object? value) => value is byte[] bytes && bytes[0] == 2;
+        var protector = InterfaceStub.Of<IAssistantSpeechKeyProtector>(new()
+        {
+            [nameof(IAssistantSpeechKeyProtector.ProtectSpeech)] = _ => new byte[] { 2 },
+            [nameof(IAssistantSpeechKeyProtector.CanUnprotectSpeech)] = args => IsReplacement(args[0]) || !unreadable,
+            [nameof(IAssistantSpeechKeyProtector.UnprotectSpeech)] = args => IsReplacement(args[0]) ? Candidate
+                : unreadable ? throw new System.Security.Cryptography.CryptographicException() : Current,
+        });
+        var validator = InterfaceStub.Of<IRequestValidator>(new()
+        {
+            [nameof(IRequestValidator.ValidateAsync)] = _ => Task.FromResult<ValidationError?>(null),
+        });
+        var events = new List<SecurityEvent>();
+        var speech = Options.Create(new AssistantSpeechOptions { ApiKey = Startup });
+        var writer = CreateWriter(repository, reader, protector, speech, events);
+        var uow = new FakeUnitOfWork { OnCommit = () => SetVersion(row, 11u) };
+        var service = new AssistantOperationsService(reader, writer, validator, uow, CreateModels(),
+            Options.Create(new AssistantOptions()), speech,
+            protector, NullLogger<AssistantOperationsService>.Instance, new FakeTimeProvider());
+        var request = Valid() with
+        {
+            Version = row.Version,
+            TurnTimeoutSeconds = 240,
+            SpeechKeyAction = action,
+            SpeechApiKey = action == AssistantKeyAction.Replace ? Candidate : null,
+            Reason = reason,
+        };
+        Assert.True(new UpdateAssistantOperationsRequestValidator().Validate(request).IsValid);
+
+        var result = await service.UpdateAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, uow.Commits);
+        Assert.Equal(unreadable && action == AssistantKeyAction.Keep, result.Value.IsSpeechKeyUnreadable);
+        Assert.Equal(action != AssistantKeyAction.Clear, result.Value.HasSpeechKey);
+        if (action == AssistantKeyAction.Replace) Assert.Equal(Candidate[^4..], result.Value.MaskedSpeechKeySuffix);
+        var audit = Assert.Single(events);
+        Assert.Equal(SecurityEventType.PlatformSettingsChanged, audit.Type);
+        Assert.False(string.IsNullOrWhiteSpace(audit.Reason));
+        return audit;
+    }
+
     private static AssistantOperationsWriter CreateWriter(IAssistantSettingsRepository repository,
-        IAssistantOperationsReader reader, IAssistantSpeechKeyProtector? protector = null)
+        IAssistantOperationsReader reader, IAssistantSpeechKeyProtector? protector = null,
+        IOptions<AssistantSpeechOptions>? speech = null, List<SecurityEvent>? captured = null)
     {
         var user = InterfaceStub.Of<ICurrentUser>(new()
         {
@@ -173,14 +286,19 @@ public sealed class AssistantOperationsTests
         });
         var events = InterfaceStub.Of<ISecurityEventRepository>(new()
         {
-            [nameof(ISecurityEventRepository.Add)] = _ => null,
+            [nameof(ISecurityEventRepository.Add)] = args =>
+            {
+                captured?.Add((SecurityEvent)args[0]!);
+                return null;
+            },
         });
         var requestInfo = InterfaceStub.Of<IRequestInfo>(new()
         {
             ["get_" + nameof(IRequestInfo.IpAddress)] = _ => "127.0.0.1",
         });
         var audit = new AssistantSettingsAuditWriter(user, events, new FakeTimeProvider(), requestInfo);
-        return new AssistantOperationsWriter(repository, CreateModels(), protector ?? CreateProtector(canUnprotect: true), audit, reader);
+        return new AssistantOperationsWriter(repository, CreateModels(), protector ?? CreateProtector(canUnprotect: true), audit, reader,
+            speech ?? Options.Create(new AssistantSpeechOptions()));
     }
 
     private static IAssistantSpeechKeyProtector CreateProtector(bool canUnprotect) =>
@@ -188,6 +306,8 @@ public sealed class AssistantOperationsTests
         {
             [nameof(IAssistantSpeechKeyProtector.ProtectSpeech)] = args => System.Text.Encoding.UTF8.GetBytes((string)args[0]!),
             [nameof(IAssistantSpeechKeyProtector.CanUnprotectSpeech)] = _ => canUnprotect,
+            [nameof(IAssistantSpeechKeyProtector.UnprotectSpeech)] = _ => canUnprotect
+                ? Current : throw new System.Security.Cryptography.CryptographicException(),
         });
 
     private static IAssistantModelReader CreateModels()
