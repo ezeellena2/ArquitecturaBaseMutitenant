@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 
@@ -25,6 +26,15 @@ internal static class TestRateLimits
         Max(PlatformRateLimits.Initial.AssistantConversation), Max(PlatformRateLimits.Initial.AssistantNewKey),
         Max(PlatformRateLimits.Initial.WhatsAppWebhook))
     { IntegrationCall = Max(PlatformRateLimits.Initial.IntegrationCall) };
+
+    /// <summary>Fija el último milisegundo de la próxima ventana para que la clave de Redis venza en el futuro.</summary>
+    internal static FakeTimeProvider BeforeWindowEnd(IServiceProvider services, RateLimitProfile profile)
+    {
+        var quota = PlatformRateLimits.Initial.For(profile);
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var endUtc = RateLimitWindow.Of(nowUtc, quota).EndUtc.AddSeconds(quota.WindowSeconds);
+        return new FakeTimeProvider(new DateTimeOffset(endUtc, TimeSpan.Zero).AddMilliseconds(-1));
+    }
 
     /// <summary>Las opciones de arranque con el tope máximo, para la configuración de un host de prueba.</summary>
     internal static IEnumerable<KeyValuePair<string, string?>> Settings =>

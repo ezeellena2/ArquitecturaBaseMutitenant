@@ -48,7 +48,7 @@ flowchart TD
 |---|---|---|
 | Moq, NSubstitute o FluentAssertions | los dobles se escriben a mano y las aserciones son las de xUnit | el arnés frena los `using` de esas bibliotecas en `tests/` |
 | Omitir una prueba con `Skip` incondicional o declarar una prueba `async void` | se puede perder una falla | el arnés detecta `Fact` y `Theory` en C#. Para pruebas asincrónicas devolvé `Task` o `ValueTask` |
-| Tests que dependen del orden o del reloj real | fallan según la máquina y la corrida | el arnés avisa ante `Thread.Sleep` y lecturas directas del reloj en `*Tests.cs`. Revisá el orden y las esperas de integración según el escenario |
+| Tests que dependen del orden o del reloj real | Al cambiar la ventana de una cuota, un pedido puede entrar aunque la prueba espere un rechazo. | El arnés avisa ante `Thread.Sleep` y lecturas directas del reloj en `*Tests.cs`. Revisá el orden y las esperas. Para comprobar una cuota de ventana fija, congelá el reloj del servidor de prueba hasta el rechazo y avanzalo hasta el límite para comprobar la renovación. |
 | Una ruta de negocio sin su caso de aislamiento | una fuga entre organizaciones no la vería nadie | `RouteIsolationMatrixTests` |
 | Fijar `appdb` en una prueba de servidor compartido o leer vistas globales sin filtrar por la base | se mezclan los datos de distintas colecciones | `SharedPostgresRulesTests` |
 | Sustituir la API, sesión, correo o base del recorrido Playwright real por dobles | el flujo debe comprobar la aplicación en el entorno aislado | el arnés del front avisa por `fulfill` y `routeFromHAR`. Revisá la procedencia de los datos. Se admiten los proveedores externos simulados y los cortes para probar reintentos |
@@ -62,6 +62,7 @@ flowchart TD
 - `RouteIsolationMatrixTests` (E9): toda ruta con identificadores tiene su caso, y los de otra organización, persona u operador dan 404.
 - `ExplicitRouteInventoryTests` (E1): la lista de rutas de la Api es exactamente la declarada.
 - `WhatsAppFlowDeprecationTests` (E10) comprueba que el servidor auxiliar compartido se detiene aunque falle el caso y que se conserva el error original.
+- `WhatsAppWebhookTests` e `InvitationsHttpTests` (E9) comprueban el rechazo, el tiempo de espera y la renovación en el límite exacto de la ventana. En otros casos, revisá que solo cambie el reloj del servidor de prueba correspondiente.
 - `SharedPostgresRulesTests` (E14) controla el nombre de la base, el filtro de las vistas del servidor y las referencias al barrido de publicaciones fuera de `FormPublicationsTests`, incluso en utilidades. En los demás consumidores se revisa que cada aviso use su identificador. `WhatsAppFlowBindingsTests` comprueba que publicar con otro cliente deja intacta una verificación vencida de otra organización.
 - `CallSitesTests` (E25): la lectura compartida del IL no mezcla nombres entre métodos y `GroupedTypes` encuentra lo mismo que NetArchTest. Que un lector nuevo suelte cada cuerpo se mira en la revisión.
 - `calidad.test.mjs` (E10) verifica los avisos de `pruebas.mjs` sobre sufijos sensibles en el JSON completo, `Assert.Equal` con `ConsumerCountAsync` y aserciones modificadas de `ReleasedAtUtc` con `SingleAsync` sin cola controlada. Revisá a mano los nombres, los auxiliares y el orden de entrega. `StoredFileLifecycleTests` comprueba la liberación y el consumo.
