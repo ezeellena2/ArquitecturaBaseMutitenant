@@ -7,7 +7,6 @@ using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Security;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -21,7 +20,7 @@ public sealed class OpenRouterConnectionProofStoreTests : IDisposable
     private readonly ServiceProvider meters = new ServiceCollection().AddMetrics().BuildServiceProvider();
     private readonly FakeTimeProvider clock = new();
     private readonly EphemeralDataProtectionProvider ring = new();
-    private readonly Cache cache = new();
+    private readonly OpenRouterProofCacheDouble cache = new();
 
     [Fact]
     public async Task A_second_instance_can_recover_only_the_original_proof_with_the_same_session_and_ring()
@@ -142,39 +141,4 @@ public sealed class OpenRouterConnectionProofStoreTests : IDisposable
             NullLogger<ResilientDistributedCache>.Instance, clock), new PayloadProtector(provider ?? ring), new SecureTokenGenerator(), clock);
 
     public void Dispose() => meters.Dispose();
-
-    private sealed class Cache : IDistributedCache
-    {
-        public string? Key { get; set; }
-        public byte[]? Value { get; set; }
-        public TimeSpan? Lifetime { get; private set; }
-        public bool ReadTimeout { get; set; }
-        public bool WriteTimeout { get; set; }
-        public Action? BeforeRead { get; set; }
-
-        public Task<byte[]?> GetAsync(string key, CancellationToken token = default)
-        {
-            token.ThrowIfCancellationRequested();
-            if (ReadTimeout) throw new TimeoutException();
-            BeforeRead?.Invoke();
-            return Task.FromResult(Key is null || Key == key ? Value : null);
-        }
-
-        public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
-        {
-            token.ThrowIfCancellationRequested();
-            if (WriteTimeout) throw new TimeoutException();
-            Key = key;
-            Value = value;
-            Lifetime = options.AbsoluteExpirationRelativeToNow;
-            return Task.CompletedTask;
-        }
-
-        public byte[]? Get(string key) => throw new NotSupportedException();
-        public void Set(string key, byte[] value, DistributedCacheEntryOptions options) => throw new NotSupportedException();
-        public void Refresh(string key) => throw new NotSupportedException();
-        public Task RefreshAsync(string key, CancellationToken token = default) => throw new NotSupportedException();
-        public void Remove(string key) => throw new NotSupportedException();
-        public Task RemoveAsync(string key, CancellationToken token = default) => throw new NotSupportedException();
-    }
 }

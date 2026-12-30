@@ -21,6 +21,12 @@ export function revisarPruebas(archivo,codigo,buscar,marcar) {
     'Si el resultado depende del instante, fijá el reloj con FakeTimeProvider.',true);
   buscar(/\bAssert\s*\.\s*Equal\s*\([^;]*\bConsumerCountAsync\s*\(/g,'tests',
     'El broker agrega o saca al consumidor un instante después. Esperá la cuenta por su condición y con un tope.',true);
+  // Una fila liberada es transitoria. Revisar solo las aserciones sobre la marca, no las de archivos activos.
+  if (archivo.includes('.Api.IntegrationTests/') &&
+      /\bSet\s*<\s*(?:Platform)?StoredFile\s*>\s*\(\s*\)[^;]*\bSingleAsync\s*\(/.test(codigo) &&
+      !/\bSignalQueue\s*\.\s*Install\s*\([^;]*\btypeof\s*\(\s*DeleteStoredFiles\s*\)/.test(codigo))
+    buscar(/\bAssert\s*\.\s*(?:NotNull|Equal)\s*\([^;]*\.\s*ReleasedAtUtc\b[^;]*\)/g,'tests',
+      'Si exigís la fila liberada, controlá DeleteStoredFiles con SignalQueue y comprobá la marca antes de entregar el mensaje.',true);
   // Limitá el aviso a llamadas esperadas directamente. Una expresión de Hangfire o
   // una llamada que prueba argumentos inválidos puede tener un token vacío deliberado.
   buscar(/\bawait\s+(?!Assert\b)[\w.]+\s*\([^;()]*\bCancellationToken\s*\.\s*None\b/g,'tests',
