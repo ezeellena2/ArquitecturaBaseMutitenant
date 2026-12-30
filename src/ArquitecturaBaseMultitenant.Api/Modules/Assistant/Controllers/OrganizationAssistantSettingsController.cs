@@ -41,5 +41,9 @@ public sealed class OrganizationAssistantSettingsController(IAssistantSettingsSe
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     public async Task<IActionResult> UpdateOrganization([FromBody] UpdateOrganizationAssistantSettingsHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.UpdateOrganizationAsync(new UpdateOrganizationAssistantSettingsRequest(request.Mode, request.ModelId, request.Effort, request.DailyMessageLimit, request.MonthlyBudget, request.KeyAction, request.ApiKey, request.Version), cancellationToken)).ToActionResult(this);
+        (await service.UpdateOrganizationAsync(new UpdateOrganizationAssistantSettingsRequest(request.Mode, request.ModelId,
+            request.Effort, request.DailyMessageLimit, request.MonthlyBudget, request.KeyAction, request.ApiKey, request.Version)
+        {
+            EmployeeWhatsAppEnabled = request.EmployeeWhatsAppEnabled,
+        }, cancellationToken)).ToActionResult(this);
 }

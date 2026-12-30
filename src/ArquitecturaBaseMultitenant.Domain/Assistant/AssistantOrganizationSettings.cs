@@ -18,12 +18,14 @@ public sealed class AssistantOrganizationSettings : Entity, ITenantOwned, IAudit
     public int DailyMessageLimit { get; private set; } = AssistantFeature.DefaultDailyMessageLimit;
     public int RetentionDays { get; private set; } = AssistantFeature.DefaultRetentionDays;
     public Money? MonthlyBudget { get; private set; }
+    public bool EmployeeWhatsAppEnabled { get; private set; }
     [NotAudited] public byte[]? EncryptedApiKey { get; private set; }
     [NotAudited] public string? MaskedKeySuffix { get; private set; }
 
     public static AssistantOrganizationSettings Create() => new();
 
-    public void Update(string mode, Guid modelId, string effort, int dailyMessageLimit, Money? monthlyBudget, int retentionDays)
+    public void Update(string mode, Guid modelId, string effort, int dailyMessageLimit, Money? monthlyBudget, int retentionDays,
+        bool? employeeWhatsAppEnabled = null)
     {
         Mode = mode;
         ModelId = modelId;
@@ -31,6 +33,7 @@ public sealed class AssistantOrganizationSettings : Entity, ITenantOwned, IAudit
         DailyMessageLimit = dailyMessageLimit;
         MonthlyBudget = monthlyBudget is null ? null : new Money(monthlyBudget.Amount, monthlyBudget.Currency);
         RetentionDays = retentionDays;
+        if (employeeWhatsAppEnabled is { } enabled) EmployeeWhatsAppEnabled = enabled;
     }
 
     public void ReplaceKey(byte[]? encryptedKey, string? suffix)

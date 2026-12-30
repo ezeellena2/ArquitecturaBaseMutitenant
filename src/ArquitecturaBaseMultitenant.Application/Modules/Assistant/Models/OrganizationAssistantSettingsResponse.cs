@@ -9,4 +9,6 @@ public sealed record OrganizationAssistantSettingsResponse(AssistantMode Mode, G
 
     /// <summary>El proveedor guardado no lo conoce esta versión: la conexión queda pausada (ADR 0064 §6, B13).</summary>
     public bool UnsupportedProvider { get; init; }
+
+    public bool EmployeeWhatsAppEnabled { get; init; }
 }
