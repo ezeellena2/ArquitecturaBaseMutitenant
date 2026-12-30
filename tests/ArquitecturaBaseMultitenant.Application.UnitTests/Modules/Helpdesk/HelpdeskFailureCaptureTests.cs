@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
@@ -31,6 +32,71 @@ public sealed class HelpdeskFailureCaptureTests
         Assert.Equal(typeof(InvalidOperationException).FullName, failure.ExceptionType);
         Assert.DoesNotContain(Private, JsonSerializer.Serialize(failure));
         Assert.False(queue.TryRead(out _));
+    }
+
+    [Theory]
+    [InlineData("wrapped")]
+    [InlineData("aggregate")]
+    [InlineData("cancelled")]
+    [InlineData("excluded-root")]
+    public void The_server_exception_event_excludes_the_whole_chain_before_capturing_a_single_safe_failure(string cause)
+    {
+        using var provider = Provider();
+        var logger = provider.CreateLogger(Category);
+        var ordinary = new InvalidOperationException(Private);
+        Exception failure = cause switch
+        {
+            "wrapped" => new InvalidOperationException(Private, new DatabaseFailure()),
+            "aggregate" => new AggregateException(Private, ordinary, new DatabaseFailure()),
+            "cancelled" => new InvalidOperationException(Private, new OperationCanceledException()),
+            "excluded-root" => new OperationCanceledException(Private, ordinary),
+            _ => throw new ArgumentOutOfRangeException(nameof(cause)),
+        };
+
+        ExceptionLog.Write(logger, Private, failure);
+        Assert.False(queue.TryRead(out _));
+        Assert.Equal(0, queue.Dropped);
+
+        ExceptionLog.Write(logger, Private, ordinary);
+        var captured = Read();
+        Assert.Equal(103, captured.EventId);
+        Assert.Equal(typeof(InvalidOperationException).FullName, captured.ExceptionType);
+        Assert.DoesNotContain(Private, JsonSerializer.Serialize(captured));
+        Assert.False(queue.TryRead(out _));
+    }
+
+    [Fact]
+    public void An_unverified_103_with_a_registered_type_name_cannot_create_an_incident()
+    {
+        using var provider = Provider();
+        var logger = provider.CreateLogger(Category);
+        KeyValuePair<string, object?>[] fields = [new("ExceptionType", nameof(InvalidOperationException))];
+        logger.Log(LogLevel.Error, new EventId(103, "LogFailure"), fields, null, (_, _) => Private);
+        Assert.False(queue.TryRead(out _));
+        Assert.Equal(0, queue.Dropped);
+    }
+
+    [Fact]
+    public void An_aggregate_preserves_each_safe_log_event_in_order_without_leaking_capture_context()
+    {
+        var logger = new FakeLogger<HelpdeskFailureCaptureTests>();
+        var failure = new AggregateException(Private, new InvalidOperationException(Private), new DatabaseFailure());
+        ExceptionLog.Write(logger, "Process", failure);
+
+        var records = logger.Collector.GetSnapshot();
+        Assert.Collection(records,
+            entry => Assert.StartsWith("Failed Process: AggregateException", entry.Message, StringComparison.Ordinal),
+            entry => Assert.StartsWith("Failed Process: InvalidOperationException", entry.Message, StringComparison.Ordinal),
+            entry => Assert.StartsWith("Failed Process: DatabaseFailure", entry.Message, StringComparison.Ordinal));
+        Assert.All(records, entry =>
+        {
+            Assert.Equal(103, entry.Id.Id);
+            Assert.Equal(LogLevel.Error, entry.Level);
+            Assert.Null(entry.Exception);
+            Assert.DoesNotContain(Private, entry.Message);
+        });
+        ExceptionLog.Write(logger, "Process", new InvalidOperationException(Private));
+        Assert.False(ExceptionLog.IsStandalone(typeof(InvalidOperationException)));
     }
 
     [Fact]

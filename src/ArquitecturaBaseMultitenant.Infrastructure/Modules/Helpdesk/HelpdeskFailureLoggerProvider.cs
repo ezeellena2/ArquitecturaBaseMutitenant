@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -73,9 +74,11 @@ internal sealed class HelpdeskFailureLoggerProvider(HelpdeskFailureQueue queue, 
                 var type = exception?.GetType().FullName;
                 if (exception is null && eventId.Id == 103 && eventId.Name == "LogFailure")
                 {
+                    // Cada parte de una cadena llega por separado. Un fragmento no acredita el origen del conjunto.
                     if (state is not IReadOnlyList<KeyValuePair<string, object?>> fields
                         || fields.FirstOrDefault(pair => pair.Key == "ExceptionType").Value is not string name
-                        || !known.TryGetValue(name, out var registered) || Excluded(registered)) return;
+                        || !known.TryGetValue(name, out var registered)
+                        || !ExceptionLog.IsStandalone(registered) || Excluded(registered)) return;
                     type = registered.FullName;
                 }
                 var text = FormattableString.Invariant($"{category}|{eventId.Id}|{type}|{source.RouteTemplate}");
