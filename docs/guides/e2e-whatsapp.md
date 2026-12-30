@@ -61,6 +61,18 @@ Con `MT_E2E_ISOLATED=1`, el AppHost corre `RealE2ESetup --recorrido-host` como e
 - **Escenarios y cuotas.** `begin`, `code`, `inbound`, `bot`, `events` y `recoveryNotice` aceptan escenarios `walkthrough-*` con el mismo formato. El correo de respaldo usa los `.eml` y no necesita `methodEmailCode`. El perfil conserva los topes de códigos de WhatsApp de la fixture, una ventana de 100 pedidos y todas las cuotas de `RateLimitProfile` con el tope máximo (`TestRateLimits`), solo en Testing. La espera entre reenvíos es la real, **60 segundos**: el recorrido pide el código por correo de Empresa, prueba un intento erróneo (400 `Auth.LoginCode.Invalid`, `attemptsLeft: 4`) y vuelve a pedirlo enseguida, que da 429 `Auth.LoginCode.ResendTooSoon` con `retryAfter` y `Retry-After`. Los reenvíos de WhatsApp de este host esperan ese plazo; la fixture independiente sigue con 0.
 - **Quitar un módulo en una copia.** `E7Preparation` y `TestFeatures/Recorrido` tienen el núcleo de la preparación, el correo y la configuración. `RecorridoWhatsAppModule`, `WhatsAppFileBridge` y su llamada en `RecorridoHost` son lo de WhatsApp que se retira. La referencia de la herramienta a la integración no se quita a ciegas: también sostiene el host del núcleo.
 
+## Probar un rechazo aislado del asistente
+
+Para verificar la evaluación de respuestas sin abrir WhatsApp, ejecutá desde el back esta prueba con datos ficticios. El doble local reemplaza al agente y usa el mismo bucle de evaluación. No requiere claves ni consume crédito.
+
+```sh
+dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj -- --filter-method "*.WhatsAppChannelEvaluationTests.Batch_*"
+```
+
+El primer caso se califica. Si el segundo devuelve `NoAction`, queda registrado como `SecondInconclusive` sin puntaje. El tercero se procesa y se califica. La tanda informa los casos inconclusos al final. La prueba pasa cuando comprueba ese resultado y detecta también una respuesta incorrecta en el tercer caso.
+
+Una cancelación, un presupuesto agotado o una falla compartida detienen la tanda. Solo se registra el nombre de prueba y el estado del rechazo. Para verificar la entrega de mensajes usá el recorrido de WhatsApp.
+
 ## Probar el menú de WhatsApp en la PC
 
 Usá copias hermanas del back y el front que incluyan el lector, el proveedor simulado del recorrido y el guion `menu-whatsapp`. Instalá las dependencias del front y comprobá que los puertos del recorrido estén libres. Si están ocupados, esperá el turno sin interrumpir la aplicación en uso.
