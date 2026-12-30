@@ -2,3 +2,9 @@
 
 1. En **Soporte**, **Míos** muestra los pedidos que hiciste durante tu período actual en la organización. **De todos** requiere permiso para ver todos los pedidos, incluidos los privados. Si tenés un solo permiso, se abre la vista que te corresponde.
 2. Buscá por título o número. La búsqueda incluye los pedidos anteriores aunque no hayas tocado **Ver más**. Abrí el pedido para consultar su estado. Si el total dice **más de 1.000**, podés seguir buscando.
+3. Si figura **Recibido**, el pedido ya se guardó aunque todavía no tenga número. El número se agrega solo. No hace falta mandarlo de nuevo.
+4. Revisá el estado y desde cuándo está así. **Recibido** no indica si alguien lo leyó. Cuando el equipo lo toma, figura **En curso**. No hay un plazo fijo de respuesta. Las respuestas de Soporte todavía no se pueden leer acá.
+
+Si ya enviaste el pedido, no podés editarlo ni borrarlo. Si te equivocaste y decidís hacer otro pedido para aclararlo, mencioná el anterior.
+
+Una integración puede consultar esta guía sin acceder a tus pedidos. Para consultar la lista de la organización necesita permiso para ver todos los pedidos. La consulta no incluye la descripción ni las capturas.

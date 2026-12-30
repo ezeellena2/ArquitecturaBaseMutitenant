@@ -15,6 +15,23 @@ public sealed record HelpdeskMemberAccess(Guid TenantId, Guid UserId, Guid Perio
         other is not null && other.TenantId == TenantId && other.UserId == UserId && other.PeriodId == PeriodId;
 }
 
+/// <summary>Una integración no tiene cuenta, período ni pedidos propios. Nunca se inventa una membresía para ella.</summary>
+public sealed record HelpdeskReadAccess(Guid TenantId, HelpdeskMemberAccess? Member, Guid? CredentialId, bool CanReadAll)
+{
+    public HelpdeskAccessPolicy Policy => Member?.Policy
+        ?? HelpdeskAccessPolicy.ForIntegration(TenantId, CredentialId.GetValueOrDefault(), isActive: true, canReadAll: CanReadAll);
+
+    internal bool SameActor(HelpdeskReadAccess other) => TenantId == other.TenantId
+        && CredentialId == other.CredentialId && (Member?.SamePeriod(other.Member) ?? other.Member is null);
+}
+
+/// <summary>Los nombres se asocian a sus cuentas para borrar las referencias guardadas cuando se inicia una baja.</summary>
+public sealed record HelpdeskChannelPage(HelpdeskRequestPageResponse Page, IReadOnlyDictionary<Guid, string>? Authors,
+    int ClosedRetentionDays, int InactiveRetentionDays, bool HistoryMayBeIncomplete)
+{
+    public override string ToString() => nameof(HelpdeskChannelPage);
+}
+
 /// <summary>Primera consulta de un enlace. No trae datos del pedido antes de autorizarlo.</summary>
 public sealed record HelpdeskRequestAccessRow(HelpdeskRequestScope Scope);
 

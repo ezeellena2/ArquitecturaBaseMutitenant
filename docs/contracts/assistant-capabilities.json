@@ -118,6 +118,66 @@
       ]
     },
     {
+      "key": "my_helpdesk_request",
+      "version": 1,
+      "access": "business",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.request"
+      ],
+      "routes": [
+        "GET api/organization/helpdesk/requests/{id}"
+      ],
+      "screen": "business.helpdesk.detail",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
+      "key": "my_helpdesk_requests",
+      "version": 1,
+      "access": "business",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.request"
+      ],
+      "routes": [
+        "GET api/organization/helpdesk/own-requests"
+      ],
+      "screen": "business.helpdesk",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
       "key": "my_interactions",
       "version": 1,
       "access": "consumer",
@@ -939,6 +999,64 @@
       ]
     },
     {
+      "key": "org_helpdesk_limits",
+      "version": 1,
+      "access": "business",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.request"
+      ],
+      "routes": [
+        "GET api/organization/helpdesk/limits"
+      ],
+      "screen": "business.helpdesk.new",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_helpdesk_requests",
+      "version": 1,
+      "access": "business",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.readall"
+      ],
+      "routes": [
+        "GET api/organization/helpdesk/requests"
+      ],
+      "screen": "business.helpdesk",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_invitations",
       "version": 1,
       "access": "business",
@@ -1395,6 +1513,64 @@
       ]
     },
     {
+      "key": "platform_helpdesk_requests",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.helpdesk.read"
+      ],
+      "routes": [
+        "GET api/platform/helpdesk/requests"
+      ],
+      "screen": "platform.helpdesk",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_helpdesk_summary",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.helpdesk.read"
+      ],
+      "routes": [
+        "GET api/platform/helpdesk/requests"
+      ],
+      "screen": "platform.helpdesk",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El operador requiere la vinculaci\u00F3n de Plataforma de E5."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "El operador requiere E5 y la autorizaci\u00F3n personal de P5."
+        }
+      ]
+    },
+    {
       "key": "platform_job",
       "version": 1,
       "access": "platform",
@@ -1815,6 +1991,35 @@
         {
           "channel": "whatsapp",
           "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "helpdesk_requests",
+      "version": 1,
+      "access": "business",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.readall"
+      ],
+      "routes": [
+        "GET api/organization/helpdesk/requests"
+      ],
+      "screen": "business.helpdesk",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El reporte de soporte requiere validar el acceso de la persona vinculada antes de entregarlo por WhatsApp."
         },
         {
           "channel": "mcp",

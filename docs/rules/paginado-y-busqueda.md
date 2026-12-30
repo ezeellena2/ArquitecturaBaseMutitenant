@@ -39,7 +39,7 @@ var page = await ordered.ToPagedResultAsync(request, cancellationToken);
 - Los textos los ordena la collation ICU `es-AR` de la base, sin `ToLower` ni `COLLATE` a mano ([persistencia-ef](persistencia-ef.md)).
 
 ### Cuándo cambia algo
-- **Por cursor.** `ToCursorResultAsync` ordena por instante UTC e `Id` descendentes. Lee una fila extra para saber si hay más, sin calcular el total. Un cursor inválido devuelve 400 `Validation.Failed` con `errors.after`.
+- **Por cursor.** `ToCursorResultAsync` ordena por instante UTC e `Id` descendentes. Lee una fila extra para saber si hay más, sin calcular el total. Un cursor inválido devuelve 400 `Validation.Failed` con `errors.after`. Al consultar una herramienta, `CapabilityInvoker` devuelve el mismo error de validación con el argumento `cursor`. El turno puede continuar sin datos de esa lectura.
 - **Tandas con tope.** `MemberDirectoryReader` y `WhatsAppContactReader` usan `Skip(query.Offset).Take(query.Limit + 1)` para detectar si hay más. También son válidos los topes de lotes internos.
 - **Filtros privados** (las respuestas de un formulario) van en el cuerpo de un `POST …/search`, nunca en la dirección: solo lee, responde 200 y no lleva `[Idempotent]`. El `ToString` del pedido no muestra los filtros, y la dirección que se comparte lleva solo el orden, las columnas y lo que no es privado (en el front, los filtros quedan en memoria).
 - **Un arreglo viejo** de un recurso que crece devuelve solo la primera página de 10, lleva `BoundedLegacyCollection` con su ruta paginada sucesora y se publica como `deprecated`.
@@ -58,6 +58,7 @@ var page = await ordered.ToPagedResultAsync(request, cancellationToken);
 - `Infrastructure/Persistence/Readers/RoleReader.cs` y `Application/Models/Roles/ListRolesRequest.cs`; `Infrastructure/Persistence/Readers/CompanyReader.cs` para un listado con sus conteos por filtro.
 
 ## Lo verifica
+- `AssistantToolsExecutionTests` (E1) y `HelpdeskMcpCursorTests` (E1) prueban un cursor truncado en Soporte, Auditoría y MCP. La ruta HTTP sigue señalando `after`.
 - `PaginationContractsTests` (E1): `Map`, `WithItems`, `Empty` y `Slice` conservan la página y el total, y `Slice` rechaza un rango inválido.
 - `SortIndexTests` (E2): cada campo de cada `SortMap` tiene su índice y corre en PostgreSQL en los dos sentidos.
 - `SearchIndexTests` (E2): cada columna buscable, también en SQL y en los módulos, tiene su índice trigram con la misma expresión.

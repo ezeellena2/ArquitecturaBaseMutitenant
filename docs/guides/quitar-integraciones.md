@@ -41,4 +41,11 @@ En el front retirá `src/modules/integrations` y `integrationsRegistration` de `
 
 ## Cruce con Soporte
 
+Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conservá las pruebas de los demás canales instalados.
+
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskChannelHelpTests.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskMcpCursorTests.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskMcpReadTests.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskReportRevocationTests.cs`
+
 Si Soporte está instalado, retirá `Api.IntegrationTests/Modules/Helpdesk/HelpdeskMcpTests.cs` junto con los preparadores de credenciales técnicas de Integraciones. Conservá las pruebas de acceso de los miembros y de la bandeja de Plataforma.

@@ -19,7 +19,28 @@ La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acce
 
 ## Canales
 
-El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. La entrega de pantallas no habilita las consultas por chat ni el envío por WhatsApp.
+El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar. WhatsApp y la creación desde el chat esperan a E2 y E3.
+
+| Consulta | Asistente | MCP de la organización |
+| --- | --- | --- |
+| Pedidos propios y ficha | `my_helpdesk_requests@1` y `my_helpdesk_request@1` con `helpdesk.request`, período vigente y visibilidad del pedido | Sin identidad de miembro, no se ofrecen |
+| Lista y recuento de la organización | `org_helpdesk_requests@1` y reporte `helpdesk_requests@1` con `helpdesk.readall` | Mismo alcance con permiso asignado a la credencial |
+| Topes | `org_helpdesk_limits@1` con `helpdesk.request` | Mismo permiso, sin consultar pedidos |
+| Bandeja y resumen | `platform_helpdesk_requests@1` y `platform_helpdesk_summary@1` con `platform.helpdesk.read`. La ficha relee una fila de bandeja | Sin acceso a Plataforma |
+
+Los canales omiten descripción y capturas. Un título privado ajeno se reemplaza por «Pedido privado» y no se busca por el título real. La lista conserva los plazos de retención. El reporte agrupa sobre todos los pedidos visibles y devuelve hasta 50 filas. Las cantidades reflejan lo conservado.
+
+### `org_helpdesk_limits_v1`
+
+Llamada `{"name":"org_helpdesk_limits_v1","arguments":{}}`. Respuesta `{"value":{"requestsPerHour":3,"maxCaptures":5,"maxCaptureMegabytes":5,"captureTypes":["image/png","image/jpeg"],"storageAvailable":true}}`.
+
+### `org_helpdesk_requests_v1`
+
+Llamada `{"name":"org_helpdesk_requests_v1","arguments":{"status":"Open","search":"planilla"}}`. Respuesta `{"value":{"items":[],"hasMore":false,"totalCount":0,"totalCapped":false}}`.
+
+### `helpdesk_requests_v1`
+
+Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}],"groupBy":[{"dimension":"type"}]}}`. Respuesta `{"columns":[{"key":"type"},{"key":"count"}],"rows":[["Problem",3]],"totalRows":1,"truncated":false}`.
 
 ## Cómo se guarda y se entrega
 
@@ -50,4 +71,4 @@ El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de
 
 ## Lo verifica
 
-Probá dos organizaciones, el retiro de permisos con el detalle abierto, una baja y reingreso, la última plaza simultánea y la pérdida de confirmación. Los casos de referencia están en `HelpdeskRequestPersistenceTests`, `HelpdeskInboxTests`, `HelpdeskDeliveryTests` y `HelpdeskRetentionTests`. Para sacar el módulo completo seguí la [guía de retiro](../guides/quitar-soporte.md).
+Para SP-13, `HelpdeskMcpReadTests`, `AssistantToolsExecutionTests` y `HelpdeskRequestDatasetTests` comprueban las lecturas, las denegaciones y los totales. Probá dos organizaciones, el retiro de permisos con el detalle abierto, una baja y reingreso, la última plaza simultánea y la pérdida de confirmación. Los casos de referencia están en `HelpdeskRequestPersistenceTests`, `HelpdeskInboxTests`, `HelpdeskDeliveryTests` y `HelpdeskRetentionTests`. Para sacar el módulo completo seguí la [guía de retiro](../guides/quitar-soporte.md).

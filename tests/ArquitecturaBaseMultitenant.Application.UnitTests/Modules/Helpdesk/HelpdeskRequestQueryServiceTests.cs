@@ -165,7 +165,8 @@ public sealed class HelpdeskRequestQueryServiceTests
                     return Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string> { [Scope.AuthorId!.Value] = "Lucía" });
                 },
             });
-            Service = new(Access.Guard, reader, names, Fixture.Validator, Fixture.TimeProvider, Fixture.Logger);
+            Service = new(Access.Guard, reader, names, InterfaceStub.Of<IHelpdeskSettingsReader>(new()),
+                Fixture.Validator, Fixture.TimeProvider, Fixture.Logger);
         }
 
         private Task<T> Read<T>(T value)
