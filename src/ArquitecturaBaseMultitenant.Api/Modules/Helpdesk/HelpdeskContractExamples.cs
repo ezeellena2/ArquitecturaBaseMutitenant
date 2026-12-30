@@ -36,6 +36,23 @@ internal static class HelpdeskContractExamples
         Own.Id, Guid.Parse("11000000-0000-4000-8000-000000000003"), "Organización de ejemplo", Own.Title,
         Own.Type, Own.Status, Own.Number, CreatedAtUtc, Own.IsPrivate, HelpdeskDeliveryState.Pending, null)], null, false, 1, false), 1, 1, false, false);
 
+    public static HelpdeskMessageResponse Reply => new(Guid.Parse("11000000-0000-4000-8000-000000000004"),
+        null, false, "Pude volver a entrar.", CreatedAtUtc, null, HelpdeskDeliveryState.Pending);
+    public static HelpdeskMessagePageResponse Messages => new([Reply], null, false, null, null);
+
+    public static IReadOnlyDictionary<string, JsonNode>? ConversationBody(string path)
+    {
+        object? body = path.Split('/')[^1] switch
+        {
+            "replies" => new HelpdeskReplyHttpRequest(Reply.Text),
+            "confirmation" => new HelpdeskConfirmationHttpRequest(false, Guid.Parse("11000000-0000-4000-8000-000000000005"),
+                "Todavía no se guarda."),
+            "seen" => new HelpdeskSeenHttpRequest(1, "comprobante-de-ejemplo"),
+            _ => null,
+        };
+        return body is null ? null : new Dictionary<string, JsonNode> { ["s2"] = JsonSerializer.SerializeToNode(body, Options)! };
+    }
+
     public static HelpdeskSettingsResponse Settings => new(10, 5, 5, 90, 365, 7);
     public static HelpdeskSettingsResponse UpdatedSettings => Settings with { MaxCaptures = 4, Version = 8 };
 

@@ -6,13 +6,13 @@ _Fecha de origen · 2026-12-24_
 
 Inventario del [plan de E10-H](plan.md) según la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md): en qué base va a vivir cada tabla, qué operaciones tocan las dos y cómo se recuperan si se cortan a la mitad. Hoy todo sigue en una sola base y nada de esto cambia lo que hace el sistema.
 
-El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario con los pedidos, las conversaciones y la configuración de Soporte reúne 208 tablas.
+El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario con los pedidos, las conversaciones y la configuración de Soporte y la conexión general con Jira reúne 209 tablas.
 
 ## Cómo leerlo
 
 | Ubicación | Qué quiere decir | Tablas |
 |---|---|---|
-| `central` | Una sola para toda la instalación | 101 |
+| `central` | Una sola para toda la instalación | 102 |
 | `operativa` | Vive en la base asignada a la organización y se muda con ella | 81 |
 | `quien confirma` | La tabla existe en las dos. Cada fila queda en la base que guarda el cambio que la origina | 14 |
 | `referencia` | Manda la central y cada operativa tiene su copia de solo lectura | 12 |
@@ -103,6 +103,7 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 
 | Tabla | Ubicación | Motivo | Datos personales |
 |---|---|---|---|
+| `platform.JiraConnections` | central | Una conexión técnica de Plataforma independiente de Soporte, con clave protegida | `técnico` · cuenta técnica y operador del cambio |
 | `platform.HelpdeskTickets` | central | Bandeja por revisión, sin detalle, capturas ni autor | `autoría` · título del pedido |
 | `platform.HelpdeskSettings` | central | Límites de la instalación compartidos por las organizaciones | — |
 | `tenant.HelpdeskRequests` | operativa | El pedido y su estado se mudan con la organización. La central no guarda el detalle | `autoría` · título, descripción y contexto que comunicó la persona |
