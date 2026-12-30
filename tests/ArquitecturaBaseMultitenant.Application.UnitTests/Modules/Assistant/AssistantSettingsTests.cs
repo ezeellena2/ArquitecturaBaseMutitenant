@@ -24,7 +24,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
-public sealed class AssistantSettingsTests
+public sealed partial class AssistantSettingsTests
 {
     [Fact]
     public async Task Authoring_selects_the_qualified_model_with_the_same_own_key_and_limits()
