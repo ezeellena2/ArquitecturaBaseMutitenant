@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
+/// <summary>Aplica los cambios de configuración del Asistente y conserva las opciones que el cliente omitió.</summary>
 internal sealed class AssistantSettingsWriter(IAssistantSettingsRepository repository, IAssistantSettingsReader reader,
     AssistantSettingsBuilder builder, AssistantSettingsSelectionPolicy selection, AssistantConnectionPolicy connection,
     IAssistantKeyProtector protector, AssistantSettingsAuditWriter audit, TimeProvider clock)
@@ -30,7 +31,7 @@ internal sealed class AssistantSettingsWriter(IAssistantSettingsRepository repos
         row ??= AssistantOrganizationSettings.Create();
         row.Update(request.Mode!.Value.ToString(), request.ModelId!.Value, request.Effort!.Value.ToString(),
             own ? request.DailyMessageLimit ?? row.DailyMessageLimit : row.DailyMessageLimit,
-            own ? request.MonthlyBudget ?? row.MonthlyBudget : row.MonthlyBudget, platform.RetentionDays);
+            own ? request.MonthlyBudget ?? row.MonthlyBudget : row.MonthlyBudget, platform.RetentionDays, request.EmployeeWhatsAppEnabled);
         if (request.KeyAction == AssistantKeyAction.Replace) row.ReplaceKey(protector.ProtectOrganization(request.ApiKey!), Suffix(request.ApiKey!));
         if (request.KeyAction == AssistantKeyAction.Clear || discard) row.ReplaceKey(null, null);
         // Quien guarda la configuración ya vio la falla: la próxima vuelve a quedar si el proveedor la repite (B13).

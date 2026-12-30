@@ -907,6 +907,8 @@ public sealed partial class WhatsAppFormSendServiceTests
 
     private sealed class NoConversationLinks : IWhatsAppConversationLinkRepository
     {
+        public Task MoveAssistantAccessAsync(WhatsAppConversationLink link, WhatsAppChat chat, Guid phoneId, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<WhatsAppConversationLink?> GetByChatAsync(Guid chatId, CancellationToken ct) => Task.FromResult<WhatsAppConversationLink?>(null);
         public Task<bool> IsLinkedAsync(Guid chatId, Guid accountId, DateTime receivedAtUtc, CancellationToken ct) => Task.FromResult(false);
         public Task<WhatsAppConversationLink?> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
