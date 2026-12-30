@@ -54,13 +54,22 @@ Entrá en **Plataforma → Configuración → Integraciones → Conexión con Ji
   <img src="/manual/plataforma/img/jira-alta.jpg" alt="Alta de la cuenta técnica de Jira con el sitio, el correo y el campo de clave vacío." />
 </Frame>
 
-Si aparece **Revisar acceso**, comprobá el sitio, la cuenta y sus permisos. Si corregiste los permisos en Jira, tocá **Volver a probar**. Vas a ver el resultado sin recargar la página. Si la prueba venció o alguien cambió la configuración, tocá **Volver a leer** y hacé otra prueba antes de guardar.
+Si aparece **Revisar acceso**, comprobá el sitio, la cuenta y sus permisos.
 
-<Frame caption="Si falla la prueba de la conexión vigente, podés revisar los datos o volver a probar el acceso.">
-  <img src="/manual/plataforma/img/jira-rechazo.jpg" alt="En el celular, Conexión con Jira muestra Revisar acceso y ofrece volver a probar." />
+- Para probar una clave distinta, elegí **Revisar conexión**, volvé a ingresar la clave y probala antes de guardar.
+- **Volver a probar** comprueba solo la clave guardada. Si falló la renovación, una prueba correcta con ese botón confirma que la clave anterior sigue funcionando. En el primer intento de conexión todavía no hay una clave guardada y ese botón no aparece.
+
+<Frame caption="Si se rechaza una clave nueva, todavía podés probar la que está guardada.">
+  <img src="/manual/plataforma/img/jira-rechazo.jpg" alt="En el celular, Revisar acceso indica cómo probar otra clave y cómo comprobar la guardada." />
 </Frame>
 
-Si intentás salir y elegís **Seguir editando**, conservás el sitio, el correo y el motivo. Por seguridad, volvé a ingresar la clave y probá la conexión otra vez.
+Si otra persona cambió la conexión, podés enterarte al volver a la pestaña, al probar la clave o al guardar. **Seguir editando** conserva tu borrador. **Ver lo nuevo** te pide confirmar antes de descartarlo y cargar los datos actuales. Si falla la consulta, podés reintentar sin perder lo que escribiste. Si la prueba venció, elegí **Volver a leer** y hacé otra prueba antes de guardar.
+
+Por seguridad, después de un cambio de versión, un error de consulta o un intento de salir, volvé a ingresar la clave y probá la conexión otra vez. Si perdés el permiso para configurar Jira, se cierra la edición.
+
+<Frame caption="Si cambia la conexión mientras editás, se conserva el motivo y se vacía el campo de la clave.">
+  <img src="/manual/plataforma/img/jira-cambio.jpg" alt="El aviso ofrece Seguir editando o Ver lo nuevo antes de descartar el borrador." />
+</Frame>
 
 <Frame caption="Desde el celular podés comprobar el acceso o renovar la clave de la cuenta técnica.">
   <img src="/manual/plataforma/img/jira-estado.jpg" alt="Conexión de Jira activa con la última prueba correcta y el último cambio en Integraciones." />
@@ -120,7 +129,15 @@ Si intentás salir y elegís **Seguir editando**, conservás el sitio, el correo
 
 En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
 
-Completá el alta con un motivo y recargá la página. Buscá **Conectada**, la fecha de la prueba y el último cambio. Comprobá que la clave no aparezca. Hacé que el simulador rechace una renovación y verificá que puedas seguir usando la conexión anterior. Si falla la prueba de la clave vigente, entrá en **Revisar conexión** y cancelá. El estado debe seguir en **Revisar acceso** hasta que la prueba dé bien. Permití el acceso en el simulador, tocá **Volver a probar** y comprobá que vuelva a **Conectada** sin recargar. Repetilo en el celular.
+Simulá un rechazo en el alta. Verificá que aparezca **Revisar conexión** sin **Volver a probar**. Ingresá otra clave ficticia, probala, completá el alta con un motivo y recargá la página. Buscá **Conectada**, la fecha de la prueba y el último cambio. Comprobá que la clave no aparezca.
+
+Hacé que el simulador rechace la clave nueva al renovar. Comprobá que **Volver a probar** use solo la guardada y que **Revisar conexión** pida ingresar otra vez la nueva. Si falla la prueba de la vigente, entrá en **Revisar conexión** y cancelá. El estado debe seguir en **Revisar acceso** hasta que la prueba dé bien. Repetilo en el celular.
+
+Demorá una consulta de estado hasta después de una prueba fallida y después de un guardado correcto. Al llegar la respuesta anterior, el resultado de cada operación tiene que seguir visible.
+
+Mientras editás, cambiá la conexión desde otra pestaña. Volvé y elegí **Seguir editando**. Comprobá que se conserve el motivo y se retire la clave. Intentá probar otra clave. Aunque se avise del cambio antes de que llegue la consulta de estado, el motivo tiene que seguir ahí. Probá **Ver lo nuevo** y confirmá el descarte.
+
+Simulá un error temporal al volver a la pestaña. Comprobá que se conserven los datos del borrador, incluidos el sitio y el correo durante el alta, y que se pida la clave otra vez. Si se retira el permiso, la edición debe cerrarse.
 
 Simulá que la prueba de una clave nueva corresponde a otra versión de la conexión. Comprobá que aparezca **Volver a leer** y que no se pueda guardar con ese resultado.
 
