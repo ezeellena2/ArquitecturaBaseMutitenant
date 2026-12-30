@@ -4,12 +4,15 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -69,6 +72,139 @@ public sealed partial class AssistantActionContractTests
         await AssertObsoleteAsync(client, path);
         Assert.Equal("unavailable", await HistoryStateAsync(actor, proposal));
     }
+
+    [Theory]
+    [InlineData(false, "owner")]
+    [InlineData(false, "other")]
+    [InlineData(true, "owner")]
+    [InlineData(true, "other")]
+    [InlineData(false, "noSave")]
+    [InlineData(false, "renamed")]
+    [InlineData(false, "corrected")]
+    [InlineData(true, "corrected")]
+    [InlineData(false, "later")]
+    [InlineData(false, "empty")]
+    [InlineData(true, "unchanged")]
+    [InlineData(false, "during")]
+    public async Task Only_the_proposers_save_can_mark_person_values_as_applied(bool existing, string change)
+    {
+        var scenario = await Scenarios.Single(source => source.Actions.Contains(PersonalValues)).PrepareAsync(factory, PersonalValues, Ct);
+        using var client = scenario.Client;
+        var seed = scenario with
+        {
+            SaveAsync = (sender, review, key, ct) => scenario.SaveAsync(sender, WithFileNumber(review, "Inicial"), key, ct),
+        };
+        var (actor, proposal) = await SealedProposalAsync(seed, existing);
+        var path = Root + proposal.Id.ToString("D");
+        if (change == "noSave")
+        {
+            Assert.Null(proposal.BaseVersion);
+            using var premature = await client.PostAsJsonAsync(path + "/applied", new { version = 0 }, Ct);
+            using var persisted = await ReadAsync(client, path);
+            Assert.Equal((HttpStatusCode.Conflict, "new"), (premature.StatusCode, persisted.RootElement.GetProperty("state").GetString()));
+            Assert.Equal("new", await HistoryStateAsync(actor, proposal));
+            Assert.True(Guid.TryParse(await AttemptAsync(client, path), out _));
+            return;
+        }
+        var accepted = await ProposeAsync(actor, Arguments(PersonalValues, scenario.Valid));
+        var current = await ReviewAsync(actor, accepted.Resolution!);
+        Assert.Equal(proposal.BaseVersion ?? 0, current.Target!.Version);
+        using var other = change == "other" ? await FormsTestData.MemberAsync(factory, scenario.TenantId, Permissions.Users.Manage) : null;
+        var submitted = change switch
+        {
+            "corrected" => WithFileNumber(current, "Corregido"),
+            "empty" => current with { Values = [] },
+            "unchanged" => WithFileNumber(current, "Inicial"),
+            _ => current,
+        };
+        using var saved = await scenario.SaveAsync(other ?? client, submitted, null, Ct);
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+        using var result = JsonDocument.Parse(await saved.Content.ReadAsStringAsync(Ct));
+        var version = result.RootElement.GetProperty("version").GetUInt32();
+        if (change is "empty" or "unchanged")
+        {
+            Assert.Equal(current.Target.Version, version);
+            using var unchanged = await client.PostAsJsonAsync(path + "/applied", new { version }, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, unchanged.StatusCode);
+            await AssertStateAsync(client, path, "new", null);
+            return;
+        }
+        Assert.NotEqual(current.Target.Version, version);
+        if (change == "during")
+        {
+            await AssertConcurrentRenameAsync(scenario, current, path, version);
+            return;
+        }
+        if (change == "owner" && !existing)
+        {
+            using var switched = await FormsTestData.MemberAsync(factory, scenario.TenantId, Permissions.Users.Manage, Permissions.Assistant.Use);
+            await AssistantExecutionActorTests.AcceptNoticeAsync(switched, "/api/organization/assistant/notice");
+            using var foreign = await switched.PostAsJsonAsync(path + "/applied", new { version }, Ct);
+            await AssertProblemAsync(foreign, HttpStatusCode.NotFound, AssistantErrors.ProposalNotFoundCode);
+            await AssertStateAsync(client, path, "unavailable", "version");
+        }
+
+        // El aviso de la pantalla lleva la versión que acaba de devolver el PUT. Otra cuenta puede guardar incluso los mismos valores.
+        if (change == "renamed")
+        {
+            var affected = await FormFolderTestData.InTenantAsync(factory, scenario.TenantId, db => db.Set<FormPersonDataDefinition>()
+                .Where(row => row.Key == "legajo").ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, "Nombre posterior"), Ct));
+            Assert.Equal(1, affected);
+        }
+        if (change == "later")
+        {
+            var next = WithFileNumber(current, "Posterior") with { Target = current.Target with { Version = version } };
+            using var later = await scenario.SaveAsync(client, next, null, Ct);
+            Assert.True(later.IsSuccessStatusCode, await later.Content.ReadAsStringAsync(Ct));
+            using var old = await client.PostAsJsonAsync(path + "/applied", new { version }, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, old.StatusCode);
+            using var updated = JsonDocument.Parse(await later.Content.ReadAsStringAsync(Ct));
+            version = updated.RootElement.GetProperty("version").GetUInt32();
+        }
+        var permitted = change is "owner" or "corrected";
+        if (permitted)
+        {
+            using var unrelated = await client.PostAsJsonAsync(path + "/applied", new { version = version + 1 }, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, unrelated.StatusCode);
+        }
+        using var applied = await client.PostAsJsonAsync(path + "/applied", new { version }, Ct);
+        using var retry = await client.PostAsJsonAsync(path + "/applied", new { version }, Ct);
+        using var shown = await ReadAsync(client, path);
+        var state = shown.RootElement.GetProperty("state").GetString();
+        Assert.Equal(permitted ? (HttpStatusCode.OK, "applied") : (HttpStatusCode.Conflict, "unavailable"), (applied.StatusCode, state));
+        Assert.Equal(applied.StatusCode, retry.StatusCode);
+        if (!permitted) await AssertObsoleteAsync(client, path);
+        Assert.Equal(state, await HistoryStateAsync(actor, proposal));
+    }
+
+    private async Task AssertConcurrentRenameAsync(AssistantActionScenario scenario, AssistantActionReview current, string path, uint version)
+    {
+        var definition = Guid.Parse(current.Values.Single(value => value.FieldName == "Legajo").Field);
+        var key = AdvisoryLockKeys.For(scenario.TenantId, "forms-person-data", definition);
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, key);
+        Task<HttpResponseMessage> marking;
+        await using (connection)
+        await using (transaction)
+        {
+            marking = scenario.Client.PostAsJsonAsync(path + "/applied", new { version }, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 1);
+            Assert.False(marking.IsCompleted);
+            var changed = await FormFolderTestData.InTenantAsync(factory, scenario.TenantId, db => db.Set<FormPersonDataDefinition>()
+                .Where(row => row.Id == definition).ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, "Nombre posterior"), Ct));
+            Assert.Equal(1, changed);
+            await transaction.CommitAsync(Ct);
+        }
+        using var response = await marking;
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await AssertObsoleteAsync(scenario.Client, path);
+    }
+
+    private static AssistantActionReview WithFileNumber(AssistantActionReview review, string number) =>
+        review with
+        {
+            Values = review.Values.Select(value => value.FieldName == "Legajo"
+                ? value with { Value = JsonSerializer.SerializeToElement(number) } : value).ToArray(),
+        };
 
     private async Task<(ExecutionActor Actor, AssistantProposal Proposal)> SealedProposalAsync(AssistantActionScenario scenario, bool existing)
     {

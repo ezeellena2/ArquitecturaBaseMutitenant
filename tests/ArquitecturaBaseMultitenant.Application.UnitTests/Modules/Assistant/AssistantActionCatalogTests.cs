@@ -432,7 +432,7 @@ public sealed class AssistantActionCatalogTests
             ["Add"] = args => { rows.Add(Assert.IsType<AssistantProposal>(args[0])); return null; },
         });
         var user = Stub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)UserId });
-        var proposals = new AssistantProposalWriter(repo, null!, user, null!, null!, TimeProvider.System, null!, null!, null!);
+        var proposals = new AssistantProposalWriter(repo, null!, user, null!, null!, TimeProvider.System, null!, null!, null!, []);
         var writer = new AssistantToolResultWriter(proposals, null!, user, TimeProvider.System);
         var role = new AssistantActionReference("role", FakeSource.RoleId, 7);
         var conversation = Guid.NewGuid();
@@ -474,7 +474,7 @@ public sealed class AssistantActionCatalogTests
             var review = new AssistantActionReview(null, [new("roles", Json("add"), "Ventas", null) { FieldName = "Roles" }])
             { References = [role with { Version = version }] };
             var builder = Builder(new AssistantActionReviewOutcome(null, Invite, review) { Title = "Invitar" });
-            return new(repo, builder, user, null!, null!, TimeProvider.System, null!, turns, null!);
+            return new(repo, builder, user, null!, null!, TimeProvider.System, null!, turns, null!, []);
         }
 
         Assert.True((await Writer(7).AttemptAsync(row.Id, Invite, Ct)).IsFailure);

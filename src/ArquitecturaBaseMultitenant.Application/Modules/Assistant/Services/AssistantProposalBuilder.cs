@@ -106,7 +106,8 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     private static bool Matches(AssistantProposal proposal, AssistantProposalSeal seal, AssistantActionReview? review, uint? appliedVersion) =>
         review is not null && seal.Action == proposal.ActionKey && seal.TargetId == proposal.TargetId && seal.BaseVersion == proposal.BaseVersion
         && seal.TargetId == review.Target?.Id && (MatchesBaseVersion(seal.BaseVersion, review.Target?.Version)
-            || (seal.BaseVersion.HasValue && appliedVersion.HasValue && appliedVersion == review.Target?.Version))
+            || (appliedVersion.HasValue && appliedVersion == review.Target?.Version
+                && (seal.BaseVersion.HasValue || (review.RequiresWriteGuard && appliedVersion > 0))))
         && seal.References.Count == review.References.Count
         && seal.References.ToHashSet().SetEquals(review.References);
 

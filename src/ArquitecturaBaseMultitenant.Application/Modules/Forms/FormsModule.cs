@@ -216,6 +216,7 @@ public static class FormsModule
         services.AddScoped<IFormPersonDataService, FormPersonDataService>();
         services.AddScoped<FormPersonDataEditor>();
         services.AddScoped<FormPersonDataValueEditor>();
+        services.AddScoped<IAssistantActionWriteGuard, FormPersonDataWriteGuard>();
         services.AddScoped<IMembershipEndParticipant, FormsMembershipEndParticipant>();
         services.AddScoped<IMembershipRetentionParticipant, FormsMembershipRetentionParticipant>();
     }

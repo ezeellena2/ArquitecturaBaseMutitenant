@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -18,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// </summary>
 internal sealed class AssistantProposalWriter(IAssistantProposalRepository proposals, AssistantProposalBuilder builder, ICurrentUser user,
     IStructuredAuthoring authoring, IAssistantAttachmentRepository attachments, TimeProvider clock, AssistantAccessPolicy access,
-    IAssistantTurnRepository turns, AssistantHomeAuthoringPolicy homeAuthoring)
+    IAssistantTurnRepository turns, AssistantHomeAuthoringPolicy homeAuthoring, IEnumerable<IAssistantActionWriteGuard> writeGuards)
 {
     private Guid Owner => user.UserId ?? throw new InvalidOperationException("A session is required.");
     private Domain.Users.Access Access => user.Access ?? throw new InvalidOperationException("An access is required.");
@@ -183,11 +184,29 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
             case AssistantActionKind.Edit or AssistantActionKind.Other:
                 if (request.Version is not { } version || view.Review?.Target?.Version != version || version == proposal.BaseVersion)
                     return AssistantErrors.ProposalNotApplied;
+                if (!await CheckWriteAsync(proposal, view.Review, version, ct))
+                    return AssistantErrors.ProposalNotApplied;
                 proposal.MarkApplied(null, Now);
                 return Result.Success();
             default:
                 return AssistantErrors.ProposalUnavailable("unavailable", "version");
         }
+    }
+
+    // La revisión previa a la transacción solo identifica qué bloquear. Bajo esos bloqueos se vuelve a autorizar y a
+    // contrastar el sello antes de marcar, también si la UoW reintenta la operación.
+    private async Task<bool> CheckWriteAsync(AssistantProposal proposal, AssistantActionReview review, uint version, CancellationToken ct)
+    {
+        var guards = writeGuards.Where(guard => guard.ActionKey == proposal.ActionKey).ToArray();
+        if (!review.RequiresWriteGuard) return guards.Length == 0;
+        if (version == 0 || proposal.TargetId is not { } targetId || review.Target?.Id != targetId) return false;
+        if (guards.Length != 1 || !await guards[0].CheckAsync(targetId, proposal.BaseVersion, version, proposal.OwnerUserId,
+                proposal.CreatedAtUtc, review.References, ct)) return false;
+
+        var current = await builder.BuildAsync(proposal, ct, version);
+        return current.Response.State == AssistantProposalState.New && current.Action?.Key == proposal.ActionKey
+            && current.Review is { RequiresWriteGuard: true, Target: { } target } verified && target.Id == targetId && target.Version == version
+            && review.References.Count == verified.References.Count && review.References.ToHashSet().SetEquals(verified.References);
     }
 
     private static Error? Closed(AssistantProposal proposal) => proposal.State switch

@@ -57,7 +57,7 @@ internal sealed class FormPersonDataActionSource(
     private const string TargetPath = "target";
     private const string CreateId = "formpersondata.create";
     private const string EditId = "formpersondata.edit";
-    private const string ValuesId = "formpersondata.values.edit";
+    internal const string ValuesId = "formpersondata.values.edit";
     private const string Route = "api/organization/forms/person-data";
 
     private static readonly FormPersonDataType[] Types = [FormPersonDataType.Text, FormPersonDataType.Catalog];
@@ -419,7 +419,7 @@ internal sealed class FormPersonDataActionSource(
         }
         var check = await CheckValuesAsync(proposed.Values, current, cancellationToken);
         return new AssistantActionReview(MemberActionResolver.TargetOf(member, current.Version ?? 0), views)
-        { NeedsScreen = check.NeedsScreen, References = check.References };
+        { NeedsScreen = check.NeedsScreen, References = check.References, RequiresWriteGuard = true };
     }
 
     // Arma el pedido de la pestaña (el cambio por la identidad de cada dato y la versión que mostró la propuesta), corre su
