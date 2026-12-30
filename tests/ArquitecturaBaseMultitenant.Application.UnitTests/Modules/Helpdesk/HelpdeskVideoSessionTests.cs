@@ -154,6 +154,38 @@ public sealed class HelpdeskVideoSessionTests : IDisposable
         Assert.False(stream.CanRead);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Revoked_session_during_final_read_disposes_open_content_even_when_interrupted(bool platform, bool cancel)
+    {
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var service = Service(platform);
+        var issued = await service.IssueAsync(request, file, TimeSpan.FromSeconds(20), Ct);
+        Assert.True(issued.IsSuccess);
+        whileOpening = () => onRefresh = () =>
+        {
+            Assert.NotNull(stream);
+            Assert.True(stream.CanRead);
+            current = null;
+            if (!cancel) throw new IOException("Session read interrupted");
+            source.Cancel();
+            source.Token.ThrowIfCancellationRequested();
+        };
+
+        Task OpenAsync() => service.OpenAsync(request, file, issued.Value.Proof, source.Token);
+        if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(OpenAsync);
+        else await Assert.ThrowsAsync<IOException>(OpenAsync);
+        Assert.Null(current);
+        Assert.Equal(1, opens);
+        Assert.NotNull(stream);
+        Assert.False(stream.CanRead);
+        if (platform) Assert.Equal(["audit", "enter", "exit", "audit", "enter", "exit"], order);
+        else Assert.Empty(order);
+    }
+
     public void Dispose() => stream?.Dispose();
 
     private HelpdeskVideoPlaybackService Service(bool platform)
