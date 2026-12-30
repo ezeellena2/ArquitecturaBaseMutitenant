@@ -322,6 +322,6 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Pruebas que pueden fallar](../../../../rules/tests.md) | Sí | H5-fallo · Simular tres casos, rechazo en el segundo | `WhatsAppChannelEvaluationTests.cs` | Continúa con el tercero sin calificar el inconcluso |  |
+| ★ [Pruebas que pueden fallar](../../../../rules/tests.md) | Sí | H5-fallo · Fila 51. Simular tres casos desde la entrada del proveedor con el adaptador de `AssistantRealProviderFixture.WhatsAppChannel.cs` | `WhatsAppChannelEvaluationTests.cs` | Pendiente. El doble que devuelve `NoAction` directamente solo comprueba el bucle. Sin `BurstDueAtUtc` y con identificadores distintos, probar la propuesta mixta cuando `RecoveryKey` y `DiscardId` son nulos. El rechazo del segundo deja ese caso sin calificar y continúa con el tercero. Un fallo global conserva `ProviderFailed`. |  |
 | ★ [Manual y documentación](../../../../rules/documentacion.md) | Sí | Menu-06 · Actualizar fichas, guías, índices y manual al habilitar | `asistentes.mdx` | Enlaces y «Para probar» reflejan disponibilidad real |  |
 | ★ [Qué se le muestra a Ezequiel](../../../../rules/tests.md) | Sí | H5-ensayo · Recorrer el caso del 8/1/2027 | `spec-parte-casos.md` | Solo tramos verificados al corte, con denegación cruzada |  |
