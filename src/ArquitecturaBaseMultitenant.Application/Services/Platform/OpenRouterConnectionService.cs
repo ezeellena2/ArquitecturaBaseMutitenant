@@ -51,34 +51,15 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
             Guid? testId = null;
             if (candidate is null)
             {
-                var recorded = await work.ExecuteInTransactionAsync<Result>(async token =>
-                {
-                    var locked = await repository.LockAsync(token);
-                    var check = await guard.AuthorizeAsync(true, token, actor);
-                    if (check.IsFailure) return check.Error;
-                    if (locked.Version != version || locked.Connection is not { } row || row.LastTestedAtUtc > tested)
-                        return RequestErrors.ConcurrencyConflict;
-                    var changes = new SecurityEventChanges();
-                    changes.AddUtc("openRouterTestedAtUtc", row.LastTestedAtUtc, tested);
-                    changes.AddBoolean("openRouterTestSucceeded", row.LastTestSucceeded, success);
-                    repository.Set(row with { LastTestedAtUtc = tested, LastTestSucceeded = success });
-                    audit.Record("OpenRouter.Test", changes);
-                    return Result.Success();
-                }, CommitPolicy.OnSuccess, ct);
+                var recorded = await work.ExecuteInTransactionAsync<Result>(
+                    token => RecordCurrentTestAsync(actor, version, tested, success, token), CommitPolicy.OnSuccess, ct);
                 if (recorded.IsFailure) return recorded.Error;
             }
             else
             {
-                var check = await guard.AuthorizeAsync(true, ct, actor);
-                if (check.IsFailure) return check.Error;
-                if ((await repository.ReadAsync(ct)).Version != version) return RequestErrors.ConcurrencyConflict;
-                if (success && validity is not null && validity.IsValidAt(clock.GetUtcNow().UtcDateTime))
-                {
-                    var proof = new PendingOpenRouterConnection(Guid.CreateVersion7(), actor.OperatorId, actor.SessionId,
-                        version, protector.Protect(candidate, PlatformOpenRouterConnection.ProtectionScope), tested, validity);
-                    if (!await proofs.StoreAsync(proof, ct)) return RequestErrors.ConcurrencyConflict;
-                    testId = proof.Id;
-                }
+                var issued = await IssueProofAsync(actor, version, candidate, tested, success ? validity : null, ct);
+                if (issued.IsFailure) return issued.Error;
+                testId = issued.Value;
             }
 
             var delivery = await guard.AuthorizeAsync(true, ct, actor);
@@ -114,28 +95,64 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
                     || !PlatformOpenRouterConnection.IsUsableKey(key))
                     return RequestErrors.ConcurrencyConflict;
 
-                var reason = request.Reason!;
-                if (reason.Contains(key, StringComparison.Ordinal)
-                    || reason.Replace("-", "").Contains(proof.Id.ToString("N"), StringComparison.OrdinalIgnoreCase))
-                    return RequestErrors.InvalidRequest;
-                if (previous is not null)
-                {
-                    var oldKey = protector.TryUnprotect(previous.ProtectedKey, PlatformOpenRouterConnection.ProtectionScope);
-                    // Si no podemos descartar que el motivo contenga la clave anterior, solo registrar la recuperación.
-                    if (string.IsNullOrEmpty(oldKey)) reason = "OpenRouter.Recovery";
-                    else if (reason.Contains(oldKey, StringComparison.Ordinal)) return RequestErrors.InvalidRequest;
-                }
+                var reason = AuditReason(request.Reason!, key, proof.Id, previous);
+                if (reason.IsFailure) return reason.Error;
 
                 var changes = new SecurityEventChanges();
                 changes.AddUtc("openRouterChangedAtUtc", previous?.ChangedAtUtc, now);
                 changes.AddBoolean("openRouterConfigured", previous is not null, true);
                 repository.Set(new(proof.ProtectedKey, actor.OperatorId, now, proof.TestedAtUtc, true));
-                audit.Record(reason, changes);
+                audit.Record(reason.Value, changes);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
             if (saved.IsFailure) return saved.Error;
             return await StatusAsync(actor, ct);
         });
+
+    private async Task<Result> RecordCurrentTestAsync(OpenRouterConnectionGuard.Actor actor, uint version,
+        DateTime testedAtUtc, bool success, CancellationToken ct)
+    {
+        var locked = await repository.LockAsync(ct);
+        var check = await guard.AuthorizeAsync(true, ct, actor);
+        if (check.IsFailure) return check.Error;
+        if (locked.Version != version || locked.Connection is not { } row || row.LastTestedAtUtc > testedAtUtc)
+            return RequestErrors.ConcurrencyConflict;
+
+        var changes = new SecurityEventChanges();
+        changes.AddUtc("openRouterTestedAtUtc", row.LastTestedAtUtc, testedAtUtc);
+        changes.AddBoolean("openRouterTestSucceeded", row.LastTestSucceeded, success);
+        repository.Set(row with { LastTestedAtUtc = testedAtUtc, LastTestSucceeded = success });
+        audit.Record("OpenRouter.Test", changes);
+        return Result.Success();
+    }
+
+    private async Task<Result<Guid?>> IssueProofAsync(OpenRouterConnectionGuard.Actor actor, uint version,
+        string candidate, DateTime testedAtUtc, OpenRouterKeyValidity? validity, CancellationToken ct)
+    {
+        var check = await guard.AuthorizeAsync(true, ct, actor);
+        if (check.IsFailure) return check.Error;
+        if ((await repository.ReadAsync(ct)).Version != version) return RequestErrors.ConcurrencyConflict;
+        if (validity is null || !validity.IsValidAt(clock.GetUtcNow().UtcDateTime)) return Result.Success<Guid?>(null);
+
+        var proof = new PendingOpenRouterConnection(Guid.CreateVersion7(), actor.OperatorId, actor.SessionId,
+            version, protector.Protect(candidate, PlatformOpenRouterConnection.ProtectionScope), testedAtUtc, validity);
+        if (!await proofs.StoreAsync(proof, ct)) return RequestErrors.ConcurrencyConflict;
+        return Result.Success<Guid?>(proof.Id);
+    }
+
+    private Result<string> AuditReason(string reason, string key, Guid proofId, PlatformOpenRouterConnection? previous)
+    {
+        if (reason.Contains(key, StringComparison.Ordinal)
+            || reason.Replace("-", "").Contains(proofId.ToString("N"), StringComparison.OrdinalIgnoreCase))
+            return RequestErrors.InvalidRequest;
+        if (previous is null) return reason;
+
+        var oldKey = protector.TryUnprotect(previous.ProtectedKey, PlatformOpenRouterConnection.ProtectionScope);
+        // Si no podemos descartar que el motivo contenga la clave anterior, solo registrar la recuperación.
+        if (string.IsNullOrEmpty(oldKey)) return "OpenRouter.Recovery";
+        if (reason.Contains(oldKey, StringComparison.Ordinal)) return RequestErrors.InvalidRequest;
+        return reason;
+    }
 
     private async Task<Result<OpenRouterConnectionResponse>> StatusAsync(OpenRouterConnectionGuard.Actor actor, CancellationToken ct)
     {
