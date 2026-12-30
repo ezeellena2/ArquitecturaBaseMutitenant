@@ -45,8 +45,8 @@ export function pruebasDeScripts(rutas, hay) {
   for (const ruta of rutas) {
     const arnes = /^scripts\/arneses\/(?:([^/]+)\/)?/.exec(ruta);
     if (arnes) patrones.add(arnes[1] === 'comun' ? 'scripts/arneses/**/*.test.mjs' : `scripts/arneses/${arnes[1] ? `${arnes[1]}/**/` : ''}*.test.mjs`);
-    // Las skills las revisa arnes.test.mjs, y los planes, sus detectores.
-    if (/^\.(?:agents|claude)\//.test(ruta)) patrones.add('scripts/arneses/arnes.test.mjs');
+    // El índice de instrucciones y las skills los revisa arnes.test.mjs. Los planes tienen sus detectores.
+    if (ruta === 'AGENTS.md' || /^\.(?:agents|claude)\//.test(ruta)) patrones.add('scripts/arneses/arnes.test.mjs');
     if (ruta.startsWith('docs/plans/')) patrones.add('scripts/arneses/alinear-etapas/**/*.test.mjs');
     if (/^(?:scripts\/tocado|\.github\/workflows\/|src\/|tests\/)/.test(ruta)) patrones.add('scripts/tocado/*.test.mjs');
     if (ruta.startsWith('.github/bot/')) patrones.add('.github/bot/tests/*.test.mjs');
