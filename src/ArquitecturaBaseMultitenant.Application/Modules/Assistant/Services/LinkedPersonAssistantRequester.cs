@@ -24,8 +24,11 @@ internal sealed class LinkedPersonAssistantRequester(IExecutionActorContext acto
             || string.IsNullOrWhiteSpace(question.Text) || !await AuthorizedAsync(actor, question.Origin, ct)
             || requests.Request != request) return AccessErrors.Wrong;
 
+        ct.ThrowIfCancellationRequested();
         var admitted = await turns.AdmitAsync(actor, question, request, ct);
+        ct.ThrowIfCancellationRequested();
         if (!await AuthorizedAsync(actor, question.Origin, ct) || requests.Request != request) return AccessErrors.Wrong;
+        ct.ThrowIfCancellationRequested();
         if (admitted.IsFailure) return admitted.Error;
         var turn = admitted.Value;
         if (!Matches(actor, turn) || turn.RequestId != request.Key || turn.Origin != question.Origin) return AccessErrors.Wrong;
@@ -39,29 +42,38 @@ internal sealed class LinkedPersonAssistantRequester(IExecutionActorContext acto
         if (actors.Actor is not { } actor || !Matches(actor, turn) || !await AuthorizedAsync(actor, turn.Origin, ct))
             return AccessErrors.Wrong;
 
+        ct.ThrowIfCancellationRequested();
         var reply = await turns.FindAsync(actor, turn.TurnId, ct);
-        if (reply is null || reply.Receipt != turn || !SameActor(actor))
+        ct.ThrowIfCancellationRequested();
+        if (reply is null || reply.Receipt != turn || !await AuthorizedAsync(actor, turn.Origin, ct))
             return AccessErrors.Wrong;
+        ct.ThrowIfCancellationRequested();
         var answer = reply.Answer;
         if (answer.State is LinkedPersonAnswerState.Pending or LinkedPersonAnswerState.Failed
             or LinkedPersonAnswerState.Stopped or LinkedPersonAnswerState.Expired)
-        {
-            if (!await AuthorizedAsync(actor, turn.Origin, ct)) return AccessErrors.Wrong;
             return answer with { Text = null };
-        }
 
-        // Los nombres de las consultas no acreditan el alcance de las lecturas del turno.
+        // Las empresas pueden cambiar durante la comprobación del vínculo. La última espera verifica todas las lecturas.
         if (answer.State != LinkedPersonAnswerState.Complete || string.IsNullOrWhiteSpace(answer.Text)
-            || reply.Reads is null || !await access.StillMeetsAsync(reply.Reads, ct)
-            || !await AuthorizedAsync(actor, turn.Origin, ct)) return AccessErrors.Wrong;
+            || reply.Reads is null) return AccessErrors.Wrong;
+        var allowed = await access.StillMeetsAsync(reply.Reads, ct);
+        ct.ThrowIfCancellationRequested();
+        if (!allowed || !SameActor(actor)) return AccessErrors.Wrong;
         return answer;
     }
 
-    private async Task<bool> AuthorizedAsync(ExecutionActor actor, LinkedPersonOrigin origin, CancellationToken ct) =>
-        SameActor(actor) && origin is not null && origin.ChatId != Guid.Empty && origin.MessageId != Guid.Empty
-        && origin.PeriodId != Guid.Empty && origin.PhoneId != Guid.Empty && origin.AllowedAtUtc.Kind == DateTimeKind.Utc
-        && origin.AllowedAtUtc > DateTime.MinValue && await turns.IsCurrentAsync(actor, origin, ct)
-        && await access.CanExecuteAsync(Access.Business, [], null, ct) && SameActor(actor);
+    private async Task<bool> AuthorizedAsync(ExecutionActor actor, LinkedPersonOrigin origin, CancellationToken ct)
+    {
+        if (!SameActor(actor) || origin is null || origin.ChatId == Guid.Empty || origin.MessageId == Guid.Empty
+            || origin.PeriodId == Guid.Empty || origin.PhoneId == Guid.Empty || origin.AllowedAtUtc.Kind != DateTimeKind.Utc
+            || origin.AllowedAtUtc <= DateTime.MinValue) return false;
+        var current = await turns.IsCurrentAsync(actor, origin, ct);
+        ct.ThrowIfCancellationRequested();
+        if (!current || !SameActor(actor)) return false;
+        var allowed = await access.CanExecuteAsync(Access.Business, [], null, ct);
+        ct.ThrowIfCancellationRequested();
+        return allowed && SameActor(actor);
+    }
 
     private bool SameActor(ExecutionActor actor) =>
         actors.Actor == actor && actor.Channel == CapabilityChannel.WhatsApp

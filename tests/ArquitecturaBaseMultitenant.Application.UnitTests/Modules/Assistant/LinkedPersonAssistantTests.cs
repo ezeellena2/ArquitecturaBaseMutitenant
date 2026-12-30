@@ -164,6 +164,93 @@ public sealed class LinkedPersonAssistantTests
         Assert.Equal(new LinkedPersonAnswer(state, null), result.Value);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Delivery_rechecks_both_companies_after_the_last_link_lookup(bool revoke)
+    {
+        var f = new Fixture();
+        var turn = (await f.Port.AskAsync(f.Question, Ct)).Value;
+        var checkedAfterRead = false;
+        f.AfterRead = () => f.DuringLinkCheck = () =>
+        {
+            checkedAfterRead = true;
+            if (revoke) f.Companies.Remove(f.Company);
+        };
+
+        var result = await f.Port.ReadAsync(turn, Ct);
+
+        Assert.True(checkedAfterRead);
+        Assert.True(f.Use);
+        if (revoke)
+        {
+            Assert.Single(f.Companies);
+            Assert.Equal(AccessErrors.Wrong, result.Error);
+        }
+        else
+        {
+            Assert.Equal(2, f.Companies.Count);
+            Assert.Equal("privado", result.Value.Text);
+        }
+    }
+
+    [Fact]
+    public async Task A_new_session_cannot_take_over_the_original_actor_during_admission_or_delivery()
+    {
+        var f = new Fixture();
+        var started = f.Origin.AllowedAtUtc.AddMinutes(-1);
+        f.UserSession = started;
+        f.Actor = f.Actor! with { SessionStartedAtUtc = started };
+        var turn = (await f.Port.AskAsync(f.Question, Ct)).Value;
+        Assert.Equal("privado", (await f.Port.ReadAsync(turn, Ct)).Value.Text);
+
+        f.AfterRead = () => f.UserSession = started.AddSeconds(1);
+        Assert.Equal(AccessErrors.Wrong, (await f.Port.ReadAsync(turn, Ct)).Error);
+        Assert.Equal(AccessErrors.Wrong, (await f.Port.AskAsync(f.Question, Ct)).Error);
+        Assert.Equal(1, f.Attempts);
+    }
+
+    [Theory]
+    [InlineData("entry", 0)]
+    [InlineData("notice", 0)]
+    [InlineData("admission", 1)]
+    [InlineData("receipt", 1)]
+    public async Task Cancellation_prevents_admission_or_withholds_the_receipt_even_when_the_source_finishes(string at, int attempts)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var f = new Fixture();
+        if (at == "entry") f.DuringLinkCheck = stop.Cancel;
+        if (at == "notice") f.DuringNoticeCheck = stop.Cancel;
+        if (at == "admission") f.AfterAdmission = stop.Cancel;
+        if (at == "receipt") f.AfterAdmission = () => f.DuringLinkCheck = stop.Cancel;
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Port.AskAsync(f.Question, stop.Token));
+        Assert.Equal(stop.Token, error.CancellationToken);
+        Assert.Equal(attempts, f.Attempts);
+        Assert.Equal(attempts, f.Receipts.Count);
+    }
+
+    [Theory]
+    [InlineData("entry", LinkedPersonAnswerState.Complete)]
+    [InlineData("read", LinkedPersonAnswerState.Complete)]
+    [InlineData("link", LinkedPersonAnswerState.Complete)]
+    [InlineData("link", LinkedPersonAnswerState.Pending)]
+    [InlineData("scope", LinkedPersonAnswerState.Complete)]
+    public async Task Cancellation_withholds_the_answer_even_when_readers_finish(string at, LinkedPersonAnswerState state)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var f = new Fixture { State = state };
+        var turn = (await f.Port.AskAsync(f.Question, Ct)).Value;
+        if (at == "entry") f.DuringLinkCheck = stop.Cancel;
+        if (at == "read") f.AfterRead = stop.Cancel;
+        if (at == "link") f.AfterRead = () => f.DuringLinkCheck = stop.Cancel;
+        if (at == "scope") f.DuringScopeCheck = stop.Cancel;
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Port.ReadAsync(turn, stop.Token));
+        Assert.Equal(stop.Token, error.CancellationToken);
+        Assert.Equal(at == "entry" ? 0 : 1, f.Lookups);
+    }
+
     private sealed class Fixture : ILinkedPersonTurnSource
     {
         private readonly Guid _user = Guid.NewGuid();
@@ -178,9 +265,14 @@ public sealed class LinkedPersonAssistantTests
         internal ExecutionActor? Actor { get; set; }
         internal IdempotentRequest? Request { get; set; } = new(Guid.NewGuid(), "first", "fixture");
         internal Guid? Credential { get; set; }
+        internal DateTime? UserSession { get; set; }
         internal LinkedPersonAssistantRequester Port { get; }
         internal Error? Limit { get; init; }
         internal int Attempts { get; private set; }
+        internal int Lookups { get; private set; }
+        internal Action? DuringLinkCheck { get; set; }
+        internal Action? DuringNoticeCheck { get; set; }
+        internal Action? DuringScopeCheck { get; set; }
         internal bool Active { get; set; } = true;
         internal bool Module { get; set; } = true;
         internal bool Forms { get; set; } = true;
@@ -206,7 +298,7 @@ public sealed class LinkedPersonAssistantTests
                 ["get_UserId"] = _ => _user,
                 ["get_Access"] = _ => Access.Business,
                 ["get_IntegrationCredentialId"] = _ => Credential,
-                ["get_SessionStartedAtUtc"] = _ => null,
+                ["get_SessionStartedAtUtc"] = _ => UserSession,
             });
             Port = new LinkedPersonAssistantRequester(
                 InterfaceStub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => Actor }),
@@ -224,7 +316,12 @@ public sealed class LinkedPersonAssistantTests
                 }));
             return new(user, session, InterfaceStub.Of<IFeatureService>(new()
             {
-                ["IsEnabledAsync"] = args => Task.FromResult((string?)args[0] == "forms" ? Forms : Module),
+                ["IsEnabledAsync"] = args =>
+                {
+                    if ((string?)args[0] != "forms") return Task.FromResult(Module);
+                    DuringScopeCheck?.Invoke();
+                    return Task.FromResult(Forms);
+                },
             }), InterfaceStub.Of<IPermissionService>(new()
             {
                 ["GetBusinessPermissionsAsync"] = _ => Task.FromResult(new BusinessPermissions(
@@ -233,12 +330,19 @@ public sealed class LinkedPersonAssistantTests
             }), InterfaceStub.Of<IPlatformPermissionService>(new()), InterfaceStub.Of<IAssistantNoticeReader>(new()
             {
                 ["get_CurrentVersion"] = _ => "v1",
-                ["ExistsAsync"] = _ => Task.FromResult(Notice),
+                ["ExistsAsync"] = _ =>
+                {
+                    DuringNoticeCheck?.Invoke();
+                    return Task.FromResult(Notice);
+                },
             }));
         }
 
-        public Task<bool> IsCurrentAsync(ExecutionActor actor, LinkedPersonOrigin origin, CancellationToken ct) =>
-            Task.FromResult(actor == Actor && origin == Origin);
+        public Task<bool> IsCurrentAsync(ExecutionActor actor, LinkedPersonOrigin origin, CancellationToken ct)
+        {
+            DuringLinkCheck?.Invoke();
+            return Task.FromResult(actor == Actor && origin == Origin);
+        }
 
         public Task<Result<LinkedPersonTurn>> AdmitAsync(ExecutionActor actor, LinkedPersonQuestion question,
             IdempotentRequest request, CancellationToken ct)
@@ -253,6 +357,7 @@ public sealed class LinkedPersonAssistantTests
 
         public Task<LinkedPersonReply?> FindAsync(ExecutionActor actor, Guid turnId, CancellationToken ct)
         {
+            Lookups++;
             var receipt = Receipts.Values.SingleOrDefault(turn => turn.TurnId == turnId);
             AfterRead?.Invoke();
             return Task.FromResult(receipt is null ? null : new LinkedPersonReply(receipt, new(State, "privado"), Reads));
