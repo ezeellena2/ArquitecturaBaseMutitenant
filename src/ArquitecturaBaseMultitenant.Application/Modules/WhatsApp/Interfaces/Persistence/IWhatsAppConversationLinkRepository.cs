@@ -15,6 +15,8 @@ public interface IWhatsAppConversationLinkRepository
     /// <summary>Un vínculo visible para la parte activa, bajo lock hasta el commit.</summary>
     Task<WhatsAppConversationLink?> GetAsync(Guid id, CancellationToken ct);
     void Add(WhatsAppConversationLink link);
+    /// <summary>Consume el permiso de Empresa al crear el primer vínculo del teléfono verificado dentro de la misma transacción.</summary>
+    Task MoveAssistantAccessAsync(WhatsAppConversationLink link, WhatsAppChat chat, Guid phoneId, CancellationToken ct);
     void Add(WhatsAppLinkedMessage message);
     /// <summary>El número del chat en la organización activa, para comprobar si la cuenta vinculada sigue siendo su dueña.</summary>
     Task<string?> FindChatWaIdAsync(Guid chatId, CancellationToken ct);

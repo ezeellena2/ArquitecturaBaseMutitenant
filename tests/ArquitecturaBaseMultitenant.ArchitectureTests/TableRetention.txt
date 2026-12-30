@@ -162,6 +162,7 @@ tenant.WhatsAppCustomers | pendiente
 tenant.WhatsAppFlowBindings | pendiente
 tenant.WhatsAppFlowSessions | pendiente
 tenant.WhatsAppInboxAttention | pendiente
+tenant.WhatsAppMemberAssistantAccesses | se conserva | Permiso por teléfono hasta cortarlo, terminar el período o trasladarlo al vínculo. De un método retirado se conserva la terminación hasta permitir otro.
 tenant.WhatsAppOrganizationSettings | pendiente
 tenant.WhatsAppTeamNotices | pendiente
 tenant.WhatsAppTeams | pendiente

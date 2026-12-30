@@ -4,11 +4,17 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 /// <summary>Permiso de una persona sin espacio Personal. Conserva el método verificado y solo su terminación.</summary>
-public sealed class WhatsAppMemberAssistantAccess : Entity, ITenantOwned
+public sealed class WhatsAppMemberAssistantAccess : Entity, ITenantOwned, IAuditable
 {
+    public const int EndingLength = 4;
+
     private WhatsAppMemberAssistantAccess() { }
 
     public Guid TenantId { get; private set; }
+    public DateTime CreatedAtUtc { get; private set; }
+    public Guid? CreatedBy { get; private set; }
+    public DateTime? ModifiedAtUtc { get; private set; }
+    public Guid? ModifiedBy { get; private set; }
     public Guid UserId { get; private set; }
     [NotAudited] public Guid PeriodId { get; private set; }
     [NotAudited] public Guid PhoneId { get; private set; }
@@ -29,7 +35,7 @@ public sealed class WhatsAppMemberAssistantAccess : Entity, ITenantOwned
             UserId = userId,
             PeriodId = periodId,
             PhoneId = phone.Id,
-            Ending = phone.Value[^4..],
+            Ending = phone.Value[^EndingLength..],
             NoticeVersion = noticeVersion,
             AllowedAtUtc = nowUtc,
         };
