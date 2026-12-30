@@ -40,6 +40,14 @@ test('una carpeta nueva no queda sin probar en silencio: corre todo hasta que se
   assert.equal(destinoDe('src/ArquitecturaBaseMultitenant.Pagos/X.cs').todo, true);
 });
 
+test('OpenRouter comprueba organización y Plataforma sin pedir toda la integración', () => {
+  for (const ruta of ['Application/Models/OpenRouter/OpenRouterUsageModels.cs', 'Application/Services/OpenRouter/OpenRouterUsagePolicy.cs']) {
+    const destino = destinoDe(src + ruta);
+    assert.deepEqual(destino.areas, ['Organization', 'Platform'], ruta);
+    assert.ok(!destino.todo, ruta);
+  }
+});
+
 test('cada módulo y cada área va a sus pruebas en las cuatro capas', () => {
   for (const ruta of ['Domain/Forms/FormDefinition.cs', 'Application/Modules/Forms/Services/X.cs', 'Infrastructure/Modules/Forms/Persistence/X.cs', 'Api/Modules/Forms/X.cs']) {
     assert.deepEqual(destinoDe(src + ruta).areas, ['Modules.Forms'], ruta);
