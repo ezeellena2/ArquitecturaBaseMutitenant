@@ -195,6 +195,14 @@ public sealed class AssistantOperationsTests
     }
 
     [Fact]
+    public async Task A_blank_startup_speech_key_preserves_a_safe_reason_with_spaces()
+    {
+        const string reason = "Cambio de modelo";
+        var audit = await SaveWithAuditAsync(AssistantKeyAction.Keep, reason, stored: false, startupKey: " ");
+        Assert.Equal(reason, audit.Reason);
+    }
+
+    [Fact]
     public async Task Replacing_an_unreadable_speech_key_succeeds_without_retaining_free_text()
     {
         var audit = await SaveWithAuditAsync(AssistantKeyAction.Replace, $"Private note ({Current})", unreadable: true);
@@ -216,13 +224,13 @@ public sealed class AssistantOperationsTests
     }
 
     private static async Task<SecurityEvent> SaveWithAuditAsync(AssistantKeyAction action, string reason,
-        bool stored = true, bool unreadable = false)
+        bool stored = true, bool unreadable = false, string startupKey = Startup)
     {
         var row = AssistantPlatformSettings.CreateDefaults(CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value);
         SetVersion(row, 10u);
         if (stored) row.ReplaceSpeechKey([1], Current[^4..]);
         var previous = AssistantOperationsResponse.Project(row.Version, new AssistantOperationPolicy(), false,
-            stored, row.MaskedSpeechKeySuffix, row.HasSpeechKeyOverride, Startup);
+            stored, row.MaskedSpeechKeySuffix, row.HasSpeechKeyOverride, startupKey);
         var reader = InterfaceStub.Of<IAssistantOperationsReader>(new()
         {
             [nameof(IAssistantOperationsReader.ReadAsync)] = _ => Task.FromResult(previous),
@@ -246,7 +254,7 @@ public sealed class AssistantOperationsTests
             [nameof(IRequestValidator.ValidateAsync)] = _ => Task.FromResult<ValidationError?>(null),
         });
         var events = new List<SecurityEvent>();
-        var speech = Options.Create(new AssistantSpeechOptions { ApiKey = Startup });
+        var speech = Options.Create(new AssistantSpeechOptions { ApiKey = startupKey });
         var writer = CreateWriter(repository, reader, protector, speech, events);
         var uow = new FakeUnitOfWork { OnCommit = () => SetVersion(row, 11u) };
         var service = new AssistantOperationsService(reader, writer, validator, uow, CreateModels(),
@@ -267,7 +275,8 @@ public sealed class AssistantOperationsTests
         Assert.True(result.IsSuccess);
         Assert.Equal(1, uow.Commits);
         Assert.Equal(unreadable && action == AssistantKeyAction.Keep, result.Value.IsSpeechKeyUnreadable);
-        Assert.Equal(action != AssistantKeyAction.Clear, result.Value.HasSpeechKey);
+        Assert.Equal(action == AssistantKeyAction.Replace || (action == AssistantKeyAction.Keep && previous.HasSpeechKey),
+            result.Value.HasSpeechKey);
         if (action == AssistantKeyAction.Replace) Assert.Equal(Candidate[^4..], result.Value.MaskedSpeechKeySuffix);
         var audit = Assert.Single(events);
         Assert.Equal(SecurityEventType.PlatformSettingsChanged, audit.Type);

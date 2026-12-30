@@ -43,7 +43,7 @@ internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository rep
     {
         const string fallback = "Assistant operations updated";
         var reason = request.Reason!;
-        bool ContainsKey(string? key) => !string.IsNullOrEmpty(key) && reason.Contains(key, StringComparison.Ordinal);
+        bool ContainsKey(string? key) => !string.IsNullOrWhiteSpace(key) && reason.Contains(key, StringComparison.Ordinal);
 
         if (ContainsKey(request.SpeechApiKey) || ContainsKey(speech.Value.ApiKey)) return fallback;
         if (previousKey is null) return reason;
