@@ -790,4 +790,9 @@
   <data name="Read.org_form_record@2.Area" xml:space="preserve"><value>Responses and documents</value></data>
   <data name="Report.form_submissions@2.CatalogDescription" xml:space="preserve"><value>Count current submissions you can access and group them by status, form, date, company or person.</value></data>
   <data name="Report.form_submissions@2.Area" xml:space="preserve"><value>Responses and documents</value></data>
+  <data name="Proposal.ReopenDay" xml:space="preserve"><value>You can review the document for another {0} day.</value></data>
+  <data name="Proposal.ReopenDays" xml:space="preserve"><value>You can review the document for another {0} days.</value></data>
+  <data name="Proposal.Empty" xml:space="preserve"><value>No value</value></data>
+  <data name="Folder.Assigned" xml:space="preserve"><value>Assigned</value></data>
+  <data name="Folder.Unassigned" xml:space="preserve"><value>Not assigned</value></data>
 </root>

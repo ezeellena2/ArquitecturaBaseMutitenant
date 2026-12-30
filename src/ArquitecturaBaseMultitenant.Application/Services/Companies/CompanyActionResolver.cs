@@ -39,7 +39,7 @@ internal sealed class CompanyActionResolver(ICompanyReader companies)
     }
 
     /// <summary>Resuelve una empresa por su id exacto o por el nombre de una propuesta.</summary>
-    internal async Task<Result<(Guid Id, AssistantActionResolvedValue Resolved)>> ResolveValueAsync(PermissionsByPlace held, AssistantActionInput input,
+    internal async Task<Result<(Guid Id, AssistantActionResolvedValue Resolved, uint Version)>> ResolveValueAsync(PermissionsByPlace held, AssistantActionInput input,
         Guid? companyId, CancellationToken cancellationToken)
     {
         if (input.Value.ValueKind != JsonValueKind.String) return CompanyErrors.NotFound;
@@ -49,7 +49,8 @@ internal sealed class CompanyActionResolver(ICompanyReader companies)
         if (match.IsFailure) return match.Error;
 
         var id = match.Value.Company.Id;
-        return (id, new AssistantActionResolvedValue(input.Field, input.Value, JsonSerializer.SerializeToElement(id), match.Value.Doubt));
+        return (id, new AssistantActionResolvedValue(input.Field, input.Value, JsonSerializer.SerializeToElement(id), match.Value.Doubt),
+            match.Value.Company.Version);
     }
 
     /// <summary>La empresa activa de una propuesta guardada, por su id; sin el permiso, null, como si ya no estuviera.</summary>

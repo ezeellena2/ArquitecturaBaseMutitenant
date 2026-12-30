@@ -58,7 +58,7 @@ internal sealed class OrganizationUserActionScenarios : IAssistantActionScenario
                 Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { "Gerencia" }))
                     with
                 { RejectedPath = "roles[0]" },
-                Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { "ventas" }))
+                Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { "venta" }))
                     with
                 { Doubtful = [OrganizationUserActionSource.RolesField], ShownLabel = "Ventas" },
                 Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { HiddenRole }))
@@ -81,7 +81,7 @@ internal sealed class OrganizationUserActionScenarios : IAssistantActionScenario
                 })) with
                 { ShownLabel = "Ventas mayoristas" },
                 Case("Nadie Inexistente", (OrganizationUserActionSource.RolesField, new[] { "Ventas mayoristas" })) with { RejectedPath = "target" },
-                Case("martin paz", (OrganizationUserActionSource.RolesField, new[] { "Ventas" }))
+                Case("martin paz", (OrganizationUserActionSource.RolesField, new[] { "Venta" }))
                     with
                 { Doubtful = [OrganizationUserActionSource.RolesField], ShownLabel = "Martín Paz" },
                 Case("Martín Paz", (OrganizationUserActionSource.RolesField, new[] { HiddenRole })) with { ShownLabel = HiddenRole },

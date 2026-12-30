@@ -128,6 +128,8 @@ public sealed record FormPersonDataValuesRow(Guid MemberId, string Name, IReadOn
 /// </summary>
 public sealed record FormPersonDataActiveRow(Guid Id, string Name, FormPersonDataType Type, Guid? CatalogId, string Key)
 {
+    public uint Version { get; init; }
+
     public override string ToString() => nameof(FormPersonDataActiveRow);
 }
 

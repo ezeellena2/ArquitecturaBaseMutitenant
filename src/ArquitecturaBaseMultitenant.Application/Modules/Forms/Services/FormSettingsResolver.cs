@@ -7,7 +7,9 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormSettingsResolver(IFormSettingsReader reader, ModuleLimitResolver limits, ITenantContext tenant) : IFormDocumentRetentionPolicy
+/// <summary>Calcula los límites de la organización con los topes del módulo y los valores elegidos.</summary>
+internal sealed class FormSettingsResolver(IFormSettingsReader reader, ModuleLimitResolver limits, ITenantContext tenant)
+    : IFormDocumentRetentionPolicy, IFormFileLimitPolicy
 {
     private static readonly string[] DocumentKeys =
     [
