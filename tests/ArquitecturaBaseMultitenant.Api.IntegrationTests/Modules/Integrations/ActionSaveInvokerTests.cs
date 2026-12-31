@@ -5,10 +5,14 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
 using static ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations.McpActionInvokerTests;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
@@ -17,6 +21,30 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 public sealed class ActionSaveInvokerTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Recovering_the_receipt_preserves_the_original_audit_entry()
+    {
+        var f = new Fixture();
+        var tenant = new CurrentTenant();
+        using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql("Host=localhost;Database=audit_model_test").Options, tenant);
+        f.DuringWrite = binding =>
+        {
+            new AuditLog(db, tenant, f, TimeProvider.System, binding)
+                .Record(AuditAction.Custom, "Role", f.Request.Key, new Dictionary<string, object?>());
+            return Task.CompletedTask;
+        };
+
+        Assert.True((await f.InvokeAsync()).IsSuccess);
+        var original = Assert.Single(db.ChangeTracker.Entries<AuditEntry>()).Entity;
+        Assert.Equal(AuditActorKind.User, original.ActorKind);
+        Assert.Equal(f.UserId, original.ActorId);
+        f.Source.Version++;
+        Assert.True((await f.InvokeAsync()).IsSuccess);
+        Assert.Same(original, Assert.Single(db.ChangeTracker.Entries<AuditEntry>()).Entity);
+        Assert.Equal(1, f.Writes);
+    }
 
     [Theory]
     [InlineData(false)]
@@ -42,7 +70,7 @@ public sealed class ActionSaveInvokerTests
     public async Task The_second_copy_cannot_write_while_the_first_owns_the_key()
     {
         var f = new Fixture();
-        f.DuringWrite = async () => Assert.Equal(RequestErrors.InProgress, (await f.InvokeAsync()).Error);
+        f.DuringWrite = async _ => Assert.Equal(RequestErrors.InProgress, (await f.InvokeAsync()).Error);
 
         Assert.True((await f.InvokeAsync()).IsSuccess);
         Assert.Equal(1, f.Writes);
@@ -65,7 +93,7 @@ public sealed class ActionSaveInvokerTests
     public async Task Losing_access_after_commit_hides_the_response_but_keeps_the_receipt(string change)
     {
         var f = new Fixture();
-        f.DuringWrite = () =>
+        f.DuringWrite = _ =>
         {
             if (change == "permission") f.Caller.Allowed = false;
             else f.Caller.DisabledModule = "extra";
@@ -111,7 +139,7 @@ public sealed class ActionSaveInvokerTests
         internal Caller Caller { get; } = new() { Channel = CapabilityChannel.WhatsApp };
         internal IdempotentRequest Request { get; } = new(Guid.CreateVersion7(), "test-body", "test:roles.edit");
         internal int Writes { get; private set; }
-        internal Func<Task>? DuringWrite { get; set; }
+        internal Func<IdempotentRequestContext, Task>? DuringWrite { get; set; }
         public Guid? UserId { get; set; } = Guid.CreateVersion7();
         public Access? Access => Domain.Users.Access.Business;
 
@@ -138,7 +166,7 @@ public sealed class ActionSaveInvokerTests
             {
                 Assert.Equal(owner.Request, binding.Request);
                 owner.Writes++;
-                if (owner.DuringWrite is not null) await owner.DuringWrite();
+                if (owner.DuringWrite is not null) await owner.DuringWrite(binding);
                 var receipt = IntegrationWriteReceipts.RoleCreated(owner.target);
                 binding.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
                 return AssistantActionWriteResult.FromReceipt(receipt);
