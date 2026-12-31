@@ -113,10 +113,14 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 ReadMedia(message, contentType), point)
             {
                 LocationAddress = point is null ? null : ReadLocationAddress(message),
+                QuotedWamid = QuotedId(message),
                 SharedContact = type == WhatsAppMessage.ContactContentType ? ReadSharedContact(message) : null,
             });
         }
     }
+
+    private static string? QuotedId(JsonElement message) =>
+        Property(message, "context", out var context) && context.ValueKind == JsonValueKind.Object ? Id(context) : null;
 
     private static StructuredRecordLocation? ReadLocation(JsonElement message)
     {

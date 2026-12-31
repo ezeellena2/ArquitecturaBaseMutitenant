@@ -116,6 +116,12 @@
     ]
   },
   {
+    "path": "/org/avisos/preferencias",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
     "path": "/org/configuracion",
     "accesses": [
       "business"

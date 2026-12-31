@@ -70,9 +70,11 @@ public sealed partial class TenantScopeUsageTests
             "ArquitecturaBaseMultitenant.Infrastructure.Identity.PersonalDataExportSource",
         };
         ContributeClassifiedTenantScopeCallers(declared);
+        ContributeHelpdeskClassifiedTenantScopeCallers(declared);
         return declared;
     }
     static partial void ContributeClassifiedTenantScopeCallers(HashSet<string> declared);
+    static partial void ContributeHelpdeskClassifiedTenantScopeCallers(HashSet<string> declared);
 
     [Fact]
     public void Only_declared_adapters_and_signup_services_enter_a_tenant_scope()

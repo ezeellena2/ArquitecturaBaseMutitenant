@@ -19,13 +19,15 @@ public sealed class HelpdeskChannelHelpTests(ApiFactory factory)
 
     [Theory]
     [InlineData("es", "¿Por qué mi pedido no tiene número?", "No hace falta mandarlo de nuevo")]
-    [InlineData("es", "¿Qué me contestaron?", "todavía no se pueden leer")]
+    [InlineData("es", "¿Qué me contestaron?", "leé las respuestas")]
     [InlineData("es", "¿Cuánto tarda? ¿Lo leyó alguien?", "No hay un plazo")]
-    [InlineData("es", "Me equivoqué, borralo", "no podés editarlo ni borrarlo")]
+    [InlineData("es", "Me equivoqué, borralo", "Si está cerrado y aparece **Borrar pedido**")]
+    [InlineData("es", "¿Cómo silencio los avisos de un solo pedido?", "activá **Silenciar WhatsApp**")]
     [InlineData("en", "Why doesn't my request have a number?", "No need to send it again")]
-    [InlineData("en", "What did support reply?", "cannot read replies")]
+    [InlineData("en", "What did support reply?", "read the replies")]
     [InlineData("en", "How long does it take? Has anyone read it?", "no set response time")]
-    [InlineData("en", "I made a mistake, delete it", "cannot edit or delete it")]
+    [InlineData("en", "I made a mistake, delete it", "If the request is closed and **Delete request** appears")]
+    [InlineData("en", "How do I mute notifications for just one request?", "turn on **Mute WhatsApp**")]
     public async Task Assistant_search_explains_sent_requests_only_with_the_module_and_either_permission(
         string language, string question, string expected)
     {

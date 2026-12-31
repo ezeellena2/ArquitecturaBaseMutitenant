@@ -58,4 +58,5 @@ internal sealed class WhatsAppTemplateOptions
     public string OrganizationApproved { get; init; } = "organizacion_aprobada";
     public string OrganizationRejected { get; init; } = "organizacion_rechazada";
     public string PublicPageModerated { get; init; } = "pagina_publica_moderada";
+    public string HelpdeskUpdate { get; init; } = "soporte_novedad";
 }

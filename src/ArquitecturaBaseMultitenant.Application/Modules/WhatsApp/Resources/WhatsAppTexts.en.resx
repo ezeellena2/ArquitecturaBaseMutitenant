@@ -1124,4 +1124,8 @@
   <data name="Menu.MonthlyLimit" xml:space="preserve"><value>I can't answer that question right now. You can choose another option or ask for help.</value></data>
   <data name="Menu.Failure" xml:space="preserve"><value>I couldn't look that up. You can choose another option or ask for help.</value></data>
   <data name="Menu.AuthoringUnclear" xml:space="preserve"><value>I couldn't tell what you want to create. Could you give me more details?</value></data>
+  <data name="Template.HelpdeskUpdate.Title" xml:space="preserve"><value>Support updates</value></data>
+  <data name="Template.HelpdeskUpdate.Body" xml:space="preserve"><value>There is an update on a support request from {{1}} in ArquitecturaBase. You can view it using the button.</value></data>
+  <data name="ServiceNotice.Body" xml:space="preserve"><value>There is an update on a support request.</value></data>
+  <data name="ServiceNotice.Link" xml:space="preserve"><value>View request</value></data>
 </root>

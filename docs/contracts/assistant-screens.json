@@ -1035,6 +1035,32 @@
       }
     },
     {
+      "key": "business.helpdesk.noticePreferences",
+      "access": "business",
+      "route": "/org/avisos/preferencias",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.request"
+      ],
+      "helpTopics": [
+        "helpdesk.requests"
+      ],
+      "texts": {
+        "es": {
+          "name": "Avisos de soporte por WhatsApp",
+          "asks": [
+            "\u00BFC\u00F3mo silencio los avisos de un solo pedido?"
+          ]
+        },
+        "en": {
+          "name": "WhatsApp support notifications",
+          "asks": [
+            "How do I mute notifications for just one request?"
+          ]
+        }
+      }
+    },
+    {
       "key": "business.integrations",
       "access": "business",
       "route": "/org/configuracion/integraciones",

@@ -27,10 +27,10 @@ public sealed class WhatsAppTemplateTests
         var culture = await new CultureProfiles(new JsonReferenceDataCatalog()).LoadAsync(cultureCode, Ct);
         var renderer = Renderer();
         var catalog = new WhatsAppTemplateCatalog(Options.Create(new WhatsAppOptions()));
-        Assert.Equal(16, catalog.Definitions.Count);
+        Assert.Equal(17, catalog.Definitions.Count);
         var expectedKeys = new[] { "LoginCode", "Invitation", "LoginMethodChanged", "ReviewLoginMethods", "DeletionRequested",
             "DeletionRequestedByPlatform", "DeletionRequestedSuspended", "DeletionCancelled", "AccountDeleted", "RecoveryReceived",
-            "RecoveryApproved", "RecoveryRejected", "RecoveryRequested", "OrganizationApproved", "OrganizationRejected", "PublicPageModerated" };
+            "RecoveryApproved", "RecoveryRejected", "RecoveryRequested", "OrganizationApproved", "OrganizationRejected", "PublicPageModerated", "HelpdeskUpdate" };
         Assert.Equal(expectedKeys.Order(StringComparer.Ordinal), catalog.Definitions.Select(value => value.Key).Order(StringComparer.Ordinal));
         Assert.Equal(expectedKeys.Order(StringComparer.Ordinal), typeof(WhatsAppTemplateOptions).GetProperties().Select(value => value.Name).Order(StringComparer.Ordinal));
         var root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -38,7 +38,12 @@ public sealed class WhatsAppTemplateTests
         using var configured = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(root.FullName, "src", "ArquitecturaBaseMultitenant.Api", "appsettings.json"), Ct));
         Assert.Equal(expectedKeys.Order(StringComparer.Ordinal), configured.RootElement.GetProperty("WhatsApp").GetProperty("Templates")
             .EnumerateObject().Select(value => value.Name).Order(StringComparer.Ordinal));
-        Assert.Equal(16, catalog.Definitions.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(17, catalog.Definitions.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count());
+        var helpdesk = catalog.Get("HelpdeskUpdate");
+        Assert.Equal("soporte_novedad", helpdesk.Name);
+        Assert.Equal(["Organization"], helpdesk.Variables);
+        Assert.False(helpdesk.HasUrlButton); // La dirección es fija en Meta. No recibe sufijo.
+        Assert.Contains("{{1}}", WhatsAppTemplateCatalog.Body(helpdesk.Key, culture));
         var messages = new List<WhatsAppOutboundMessage>
         {
             await renderer.RenderCodeAsync(Phone, "483920", 10, culture, Ct),
