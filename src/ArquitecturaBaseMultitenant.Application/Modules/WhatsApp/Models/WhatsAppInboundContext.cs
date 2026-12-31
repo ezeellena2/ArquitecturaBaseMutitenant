@@ -13,6 +13,7 @@ public sealed record WhatsAppInboundContext(WhatsAppMessage Message, WhatsAppCon
     bool OriginalMethodOwned = false, DateTime? OriginalMethodVerifiedAtUtc = null)
 {
     internal (WhatsAppChatBase Chat, Guid? PreviousTeamId, DateTime? PreviousWaitingSinceUtc)? WaitingChange { get; set; }
+    internal bool ServiceNoticeHandled { get; set; }
 
     internal WhatsAppAuthoringSender? AuthoringSender => Message.OriginalUserId is { } owner && OriginalMethodOwned
         && OriginalMethodVerifiedAtUtc is { } verified && OriginalAccount is { Status: UserStatus.Active, IsPlatformOperator: false } account

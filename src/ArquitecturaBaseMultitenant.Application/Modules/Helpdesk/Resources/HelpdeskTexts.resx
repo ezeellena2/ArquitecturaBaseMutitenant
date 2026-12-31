@@ -105,6 +105,8 @@
   <data name="Notice.helpdeskDeliveryDelayed" xml:space="preserve"><value>Un pedido de Soporte lleva más de una hora sin llegar a Jira.</value></data>
   <data name="Screen.business.helpdesk.Name" xml:space="preserve"><value>Pedidos de soporte</value></data>
   <data name="Screen.business.helpdesk.Ask.1" xml:space="preserve"><value>¿Cómo busco un pedido anterior?</value></data>
+  <data name="Screen.business.helpdesk.noticePreferences.Name" xml:space="preserve"><value>Avisos de soporte por WhatsApp</value></data>
+  <data name="Screen.business.helpdesk.noticePreferences.Ask.1" xml:space="preserve"><value>¿Cómo silencio los avisos de un solo pedido?</value></data>
   <data name="Screen.business.helpdesk.detail.Name" xml:space="preserve"><value>Detalle del pedido de soporte</value></data>
   <data name="Screen.business.helpdesk.detail.Ask.1" xml:space="preserve"><value>¿Dónde veo el estado del pedido?</value></data>
   <data name="Read.platform_helpdesk_requests@1.Description" xml:space="preserve"><value>Busca pedidos de la bandeja de Soporte por organización, llegada, tipo, estado, entrega, número o título visible. Relee una fila sin abrir el detalle.</value></data>

@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 
+/// <summary>Agrupa los mensajes, las citas y los cambios de estado de una notificación de WhatsApp.</summary>
 public sealed record WhatsAppWebhookBatch(IReadOnlyList<WhatsAppWebhookMessage> Messages, IReadOnlyList<WhatsAppWebhookStatus> Statuses,
     IReadOnlyList<WhatsAppWebhookTemplate>? Templates = null, IReadOnlyList<WhatsAppWebhookEcho>? Echoes = null,
     IReadOnlyList<WhatsAppWebhookAccountUpdate>? Accounts = null, IReadOnlyList<WhatsAppWebhookQualityUpdate>? Qualities = null)
@@ -21,6 +22,7 @@ public sealed record WhatsAppWebhookMessage(string PhoneNumberId, string Wamid, 
     string? FlowResponse = null, WhatsAppWebhookMedia? Media = null, StructuredRecordLocation? Location = null)
 {
     public string? LocationAddress { get; init; }
+    public string? QuotedWamid { get; init; }
     public WhatsAppSharedContact? SharedContact { get; init; }
     public override string ToString() => nameof(WhatsAppWebhookMessage);
 }

@@ -87,6 +87,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppChatMediaResolver>();
         services.AddScoped<IFileUseContributor, WhatsAppChatFileUseContributor>();
         services.AddScoped<WhatsAppContactRemover>();
+        AddServiceNotices(services);
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppBotWriter>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppOrganizationInboundWriter>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, PlatformWhatsAppInboundWriter>();
@@ -144,7 +145,6 @@ public static class WhatsAppModule
         AddFlowRetirement(services);
         services.AddScoped<IInvitationChannel, WhatsAppInvitationChannel>();
         services.AddScoped<IAccountNoticeChannel, WhatsAppAccountNoticeChannel>();
-        services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();
         services.AddScoped<IOutboxAcceptanceContinuation, WhatsAppAudioCaptionIssuer>();
         services.AddScoped<IOutboxRetentionParticipant, WhatsAppOutboxRetentionParticipant>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity.IPhoneLinkObserver, WhatsAppPhoneLinkObserver>();
@@ -376,6 +376,17 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppInboundGuard>();
         services.AddScoped<WhatsAppAssistantAccessGuard>();
         services.AddScoped<WhatsAppInboundRetryWriter>();
+    }
+
+    private static void AddServiceNotices(IServiceCollection services)
+    {
+        services.Replace(ServiceDescriptor.Scoped<IServiceNoticeAvailability, WhatsAppServiceNoticeAvailability>());
+        services.Replace(ServiceDescriptor.Scoped<IServiceNoticeSender, WhatsAppServiceNoticeSender>());
+        services.AddScoped<WhatsAppDeliveryObserver>();
+        services.AddScoped<IOutboxDeliveryObserver>(provider => provider.GetRequiredService<WhatsAppDeliveryObserver>());
+        services.AddScoped<IOutboxDeliveryObserver, WhatsAppServiceNoticeObserver>();
+        services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppServiceNoticeReplyIssuer>();
+        services.AddScoped<Interfaces.Integrations.IWhatsAppServiceNoticeReplyBuilder, WhatsAppServiceNoticeReplyBuilder>();
     }
 
     private static void AddTemplateSync(IServiceCollection services)

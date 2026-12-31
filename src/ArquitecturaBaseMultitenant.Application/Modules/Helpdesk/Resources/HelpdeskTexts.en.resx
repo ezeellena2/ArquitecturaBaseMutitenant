@@ -105,6 +105,8 @@
   <data name="Notice.helpdeskDeliveryDelayed" xml:space="preserve"><value>A support request has been waiting for delivery to Jira for over an hour.</value></data>
   <data name="Screen.business.helpdesk.Name" xml:space="preserve"><value>Support requests</value></data>
   <data name="Screen.business.helpdesk.Ask.1" xml:space="preserve"><value>How do I find an older request?</value></data>
+  <data name="Screen.business.helpdesk.noticePreferences.Name" xml:space="preserve"><value>WhatsApp support notifications</value></data>
+  <data name="Screen.business.helpdesk.noticePreferences.Ask.1" xml:space="preserve"><value>How do I mute notifications for just one request?</value></data>
   <data name="Screen.business.helpdesk.detail.Name" xml:space="preserve"><value>Support request details</value></data>
   <data name="Screen.business.helpdesk.detail.Ask.1" xml:space="preserve"><value>Where can I see the status of my request?</value></data>
   <data name="Read.platform_helpdesk_requests@1.Description" xml:space="preserve"><value>Searches the support inbox by organization, date received, type, status, delivery, number or visible title. Reads a single row without opening its details.</value></data>

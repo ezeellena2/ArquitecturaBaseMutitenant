@@ -149,7 +149,7 @@ public sealed class CapabilityCoverageTests
             }).ToHashSet(Routes);
     }
 
-    // S2 y S4. Buscar para adherirse, participar, confirmar y borrar son operaciones personales.
+    // S2, S2b y S4. La participación, los avisos y las decisiones sobre el pedido son personales.
     private static IReadOnlyList<string> HelpdeskPersonalWrites() =>
     [
         "POST api/organization/helpdesk/requests/similar/search",
@@ -157,6 +157,8 @@ public sealed class CapabilityCoverageTests
         "POST api/organization/helpdesk/requests/{id}/replies",
         "POST api/organization/helpdesk/requests/{id}/confirmation",
         "PUT api/organization/helpdesk/requests/{id}/seen",
+        "PUT api/organization/helpdesk/notice-preferences",
+        "PUT api/organization/helpdesk/requests/{id}/mute",
         "POST api/organization/helpdesk/requests/{id}/refresh",
         "DELETE api/organization/helpdesk/requests/{id}",
     ];

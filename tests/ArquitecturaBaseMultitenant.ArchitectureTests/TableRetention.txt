@@ -140,6 +140,8 @@ tenant.FormVersions | pendiente
 tenant.FormWorkLeases | pendiente
 tenant.HelpdeskFacts | purga: HelpdeskDailyJob | El borrado del pedido vencido elimina en cascada sus novedades y retiros.
 tenant.HelpdeskMessages | purga: HelpdeskDailyJob | La conversación se borra en cascada con el pedido vencido. La baja de cuenta quita antes la autoría.
+tenant.HelpdeskNoticeDeliveries | purga: HelpdeskAccountDeletionCleanupRepository | El fin del período o la baja retira los vínculos. También se eliminan en cascada con la participación o el hecho.
+tenant.HelpdeskNoticePreferences | purga: HelpdeskAccountDeletionCleanupRepository | Se borran al salir de la organización o dar de baja la cuenta.
 tenant.HelpdeskParticipants | purga: HelpdeskDailyJob | Retira los vínculos del pedido vencido junto con el pedido.
 tenant.HelpdeskRequestFiles | purga: HelpdeskDailyJob | Retira los vínculos y entrega los identificadores a la limpieza de archivos.
 tenant.HelpdeskRequests | purga: HelpdeskDailyJob | Vencimiento por cierre o inactividad según los plazos de la instalación.
