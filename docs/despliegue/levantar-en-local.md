@@ -25,9 +25,10 @@ flowchart TD
 - **Los dos repositorios, uno al lado del otro y con su nombre exacto** (`Mutitenant`, sin la «l»): el AppHost busca el front en la carpeta hermana y lo corre con npm.
 
   ```powershell
-  git clone https://github.com/ezeellena2/ArquitecturaBaseMutitenant.git
-  git clone https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront.git
+  git clone -c core.longpaths=true https://github.com/ezeellena2/ArquitecturaBaseMutitenant.git && pwsh ./ArquitecturaBaseMutitenant/scripts/hooks/instalar.ps1 -ClonarFront
   ```
+
+  Este comando para PowerShell 7 descarga el back, ejecuta su instalador de confianza y descarga el front. En cada carpeta activa los controles de Git. Si ya tenés ambos repositorios, desde el back usá `pwsh scripts/hooks/instalar.ps1`. [Qué se activa y cómo comprobarlo](../../scripts/hooks/README.md#instalación).
 
 - **El certificado de desarrollo de .NET**, porque todo se sirve por HTTPS. Cubre `localhost` y no `localtest.me`: la primera vez el navegador avisa. Podés seguir igual o [sacar el aviso](#sacar-el-aviso-del-certificado).
 

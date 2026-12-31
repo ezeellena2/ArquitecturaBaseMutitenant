@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Mantiene main local igual a GitHub, sin tocar el trabajo sin commitear de ninguna sesión.
 #   bash scripts/hooks/sincronizar-main.sh [carpeta del repo]
-# Lo corren el hook post-commit (después de cada commit) y la tarea programada (cada 15 minutos), en el back y en el
-# front. Ver scripts/hooks/README.md.
+# Solo a mano o con la tarea opcional de Windows. Ver scripts/hooks/README.md.
 #
 # - GitHub adelante y main local sin commits propios: adelanta main (`merge --ff-only`; git se niega si pisaría un
 #   archivo sin commitear).

@@ -2,5 +2,4 @@
 /src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Seed/ReferenceData/*.json text eol=lf
 # Los hooks y el script de sincronización los corre bash: con CRLF fallan.
 /scripts/hooks/pre-commit text eol=lf
-/scripts/hooks/post-commit text eol=lf
 /scripts/hooks/*.sh text eol=lf

@@ -4,7 +4,7 @@ Usá esta guía para pasar de un pedido a una implementación comprobable. En Co
 
 ## Premisas del plan
 
-En un clon nuevo, verificá que tu IA lea `AGENTS.md`. Claude lo importa desde `CLAUDE.md`. Si tu herramienta no lo carga, adjuntalo como instrucciones del proyecto. Desde el back, comprobá que `git config --get core.hooksPath` devuelva `scripts/hooks`. Para activar los controles antes del commit usá `pwsh scripts/hooks/instalar.ps1 -SoloHooks` una vez para ambos clones vecinos o `git config --local core.hooksPath scripts/hooks` en cada clon.
+En un clon nuevo, verificá que tu IA lea `AGENTS.md`. Claude lo importa desde `CLAUDE.md`. Si tu herramienta no lo carga, adjuntalo como instrucciones del proyecto. En cada copia verificá el aviso «Hooks de calidad activos». Si falta, ejecutá `node scripts/hooks/activar.mjs` en la raíz de ese clon. [La preparación automática](../../scripts/hooks/README.md#instalación) conserva los controles personalizados y te avisa si hay que combinarlos.
 
 Después de consultar el manual, toda funcionalidad nueva empieza con el plan de su área, incluso para una spec o ficha nueva o un desarrollo de front. Enlazá el plan desde cada ficha principal nueva aunque el cambio incluya otros planes. Las subpáginas pueden compartir el plan de la ficha principal. Bugs y arreglos puntuales quedan fuera. En el back, adaptá la ruta y el título del ejemplo.
 
