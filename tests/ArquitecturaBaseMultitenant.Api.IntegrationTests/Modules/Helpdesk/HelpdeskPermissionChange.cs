@@ -4,10 +4,12 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -31,12 +33,16 @@ internal sealed class HelpdeskPermissionChange(ApiFactory factory)
 
     internal async Task RunAsync(string[] permissions, string? revoked,
         Func<HttpClient, IServiceProvider, Guid, Task<Guid>> seed,
-        Func<Pending, Task> check)
+        Func<Pending, Task> check, bool holdFinalMember = false)
     {
         var gate = new AuthorGate();
         using var installed = HelpdeskTestHost.Installed(factory);
         using var host = installed.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddScoped<IUserDisplayNameReader>(provider => new HeldNames(provider.GetRequiredService<UserDisplayNameReader>(), gate))));
+        {
+            services.AddScoped<IUserDisplayNameReader>(provider => new HeldNames(provider.GetRequiredService<UserDisplayNameReader>(), gate));
+            if (holdFinalMember)
+                services.AddScoped<IMemberReader>(provider => new HeldMember(ActivatorUtilities.CreateInstance<MemberReader>(provider), gate));
+        }));
         using var actor = Client(host);
         var scenario = await PrepareAsync(host, actor, permissions, seed);
         var path = $"/api/organization/helpdesk/requests/{scenario.Request}";
@@ -62,6 +68,7 @@ internal sealed class HelpdeskPermissionChange(ApiFactory factory)
             Assert.NotNull(await cache.GetAsync(key, Ct));
         }
 
+        if (holdFinalMember) gate.Actor = scenario.User;
         await check(new(scenario, actor, host.Services, gate, WhileHeldAsync));
         await using var scope = Open(host.Services, scenario.Tenant);
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -79,7 +86,7 @@ internal sealed class HelpdeskPermissionChange(ApiFactory factory)
         try
         {
             await Task.WhenAny(gate.Reached.Task, reading).WaitAsync(Timeout, Ct);
-            Assert.True(gate.Reached.Task.IsCompleted, "No se llegó a resolver el autor tras leer el contenido privado.");
+            Assert.True(gate.Reached.Task.IsCompleted, "No se alcanzó la barrera posterior a la lectura del contenido privado.");
             await whileHeld();
         }
         finally
@@ -92,6 +99,8 @@ internal sealed class HelpdeskPermissionChange(ApiFactory factory)
     internal sealed class AuthorGate
     {
         public bool Armed { get; set; }
+        public Guid? Actor { get; set; }
+        public bool AuthorResolved { get; set; }
         public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -101,13 +110,38 @@ internal sealed class HelpdeskPermissionChange(ApiFactory factory)
         public async Task<IReadOnlyDictionary<Guid, string>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
         {
             var result = await inner.FindAsync(userIds, cancellationToken);
-            if (gate.Armed && userIds.Count > 0 && gate.Reached.TrySetResult())
-                await gate.Release.Task.WaitAsync(Timeout, cancellationToken);
+            if (gate.Armed && userIds.Count > 0)
+            {
+                gate.AuthorResolved = true;
+                if (gate.Actor is null && gate.Reached.TrySetResult())
+                    await gate.Release.Task.WaitAsync(Timeout, cancellationToken);
+            }
             return result;
         }
 
         public Task<IReadOnlyDictionary<Guid, string>> FindLabelsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
             inner.FindLabelsAsync(userIds, cancellationToken);
+    }
+
+    // Tras resolver el nombre, el detalle también consulta al autor. Solo se retiene al lector del pedido.
+    private sealed class HeldMember(IMemberReader inner, AuthorGate gate) : IMemberReader
+    {
+        public async Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            var member = await inner.FindByUserIdAsync(userId, cancellationToken);
+            if (gate.AuthorResolved && userId == gate.Actor && gate.Reached.TrySetResult())
+                await gate.Release.Task.WaitAsync(Timeout, cancellationToken);
+            return member;
+        }
+
+        public Task<Guid?> FindUserIdAsync(Guid memberId, CancellationToken cancellationToken) => inner.FindUserIdAsync(memberId, cancellationToken);
+        public Task<IReadOnlyList<MemberRow>> ListCurrentTenantAsync(CancellationToken cancellationToken) => inner.ListCurrentTenantAsync(cancellationToken);
+        public Task<IReadOnlyList<MemberPeriodRow>> ListByPeriodIdsAsync(IReadOnlyCollection<Guid> periodIds, CancellationToken cancellationToken) =>
+            inner.ListByPeriodIdsAsync(periodIds, cancellationToken);
+        public Task<IReadOnlyDictionary<Guid, Guid>> ListUserIdsByMemberIdAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken) =>
+            inner.ListUserIdsByMemberIdAsync(memberIds, cancellationToken);
+        public Task<IReadOnlyList<MemberSubjectStateRow>> ListSubjectStatesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken) =>
+            inner.ListSubjectStatesAsync(memberIds, cancellationToken);
     }
 
     private async Task<Scenario> PrepareAsync(WebApplicationFactory<Program> host, HttpClient actor,
