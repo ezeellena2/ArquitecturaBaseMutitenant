@@ -9,7 +9,7 @@ public sealed record FileUploadOwner(Guid TenantId, Guid UserId, Guid PeriodId, 
 /// <summary>Reserva del servidor para un archivo. Una renovación incompleta requiere otro identificador y otras partes.</summary>
 public sealed record FileUploadGrant(Guid GrantId, FileUploadOwner Owner, long ByteLength, string MediaType, DateTime ExpiresAtUtc)
 {
-    private const int BlockSize = 4 * 1024 * 1024;
+    internal const int BlockSize = 4 * 1024 * 1024;
     public Guid? CompletedFileId { get; init; }
 
     public int? BlockLength(int index)
