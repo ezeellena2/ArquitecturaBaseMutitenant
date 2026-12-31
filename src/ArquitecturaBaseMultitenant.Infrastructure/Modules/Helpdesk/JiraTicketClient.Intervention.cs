@@ -15,11 +15,7 @@ internal sealed partial class JiraTicketClient
             maxResults = PageSize,
         };
         var response = await SendAsync(HttpMethod.Post, SearchPath, body, ct);
-        if (response.Page is not { Issues: { } issues, IsLast: true, NextPageToken: null } page
-            || page.WarningMessages is { Length: > 0 } || page.ErrorMessages is { Length: > 0 } || page.Errors is { Count: > 0 }
-            || page.StartAt is not (null or 0) || issues.Length > PageSize
-            || page.MaxResults is { } max && (max <= 0 || issues.Length > max)
-            || page.Total is { } total && total != issues.Length) return null;
+        if (response.Page is not { Issues: { } issues } page || !IsCompleteSearch(page)) return null;
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var keys = new HashSet<string>(StringComparer.Ordinal);

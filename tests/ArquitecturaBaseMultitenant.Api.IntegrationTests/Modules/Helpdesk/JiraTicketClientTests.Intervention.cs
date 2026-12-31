@@ -64,8 +64,34 @@ public sealed partial class JiraTicketClientTests
     [Fact]
     public async Task Intervention_distinguishes_proven_absence_from_partial_or_denied_searches()
     {
+        using var scene = new Scene(SearchResponse);
+        Assert.Null(await scene.Client.FindMatchesAsync(default, Ct));
+        Assert.Equal(0, scene.Calls);
+        var missing = await scene.Client.FindMatchesAsync(Target, Ct);
+        Assert.NotNull(missing);
+        Assert.Empty(missing);
+        for (var i = 0; i < 10; i++) Assert.Null(await scene.Client.FindMatchesAsync(Target, Ct));
+        Assert.Equal(11, scene.Calls);
+    }
+
+    [Theory]
+    [InlineData(1, HelpdeskTicketOutcome.Missing)]
+    [InlineData(6, HelpdeskTicketOutcome.Unavailable)]
+    [InlineData(7, HelpdeskTicketOutcome.Unavailable)]
+    [InlineData(8, HelpdeskTicketOutcome.Unavailable)]
+    [InlineData(9, HelpdeskTicketOutcome.Unavailable)]
+    public async Task Delivery_only_accepts_a_reliable_empty_search_as_missing(int scenario, HelpdeskTicketOutcome expected)
+    {
+        using var scene = new Scene(_ => SearchResponse(scenario));
+        var result = await scene.Client.FindAsync(Target, Ct);
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal(1, scene.Calls);
+    }
+
+    private static HttpResponseMessage SearchResponse(int scenario)
+    {
         var empty = Array.Empty<object>();
-        using var scene = new Scene(call => call switch
+        return scenario switch
         {
             1 => Json(new { issues = empty, isLast = true }),
             2 => Json(new { issues = empty }),
@@ -78,14 +104,7 @@ public sealed partial class JiraTicketClientTests
             9 => Json(new { issues = empty, isLast = true, maxResults = 0 }),
             10 => new HttpResponseMessage(HttpStatusCode.Forbidden),
             _ => throw new HttpRequestException("Corte"),
-        });
-        Assert.Null(await scene.Client.FindMatchesAsync(default, Ct));
-        Assert.Equal(0, scene.Calls);
-        var missing = await scene.Client.FindMatchesAsync(Target, Ct);
-        Assert.NotNull(missing);
-        Assert.Empty(missing);
-        for (var i = 0; i < 10; i++) Assert.Null(await scene.Client.FindMatchesAsync(Target, Ct));
-        Assert.Equal(11, scene.Calls);
+        };
     }
 
     private static object Candidate(string id = "123", string key = "SOP-4", string? self = null, string project = "SOP",

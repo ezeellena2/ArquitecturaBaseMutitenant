@@ -33,6 +33,13 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     private string RequestQuery(HelpdeskTicketTarget target) =>
         $"{ProjectQuery} AND labels = \"{target.OrganizationLabel}\" AND labels = \"{target.RequestLabel}\"";
 
+    private static bool IsCompleteSearch(Page page) =>
+        page is { Issues: { Length: <= PageSize } issues, IsLast: true, NextPageToken: null, StartAt: null or 0 }
+        && page.WarningMessages is not { Length: > 0 } && page.ErrorMessages is not { Length: > 0 }
+        && page.Errors is not { Count: > 0 }
+        && (page.MaxResults is null || page.MaxResults > 0 && issues.Length <= page.MaxResults)
+        && (page.Total is null || page.Total == issues.Length);
+
     public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct)
     {
         if (!target.IsValid) return new(HelpdeskTicketOutcome.Inaccessible);
@@ -46,8 +53,7 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         if (response.Page is not { Issues: { } issues } page) return response.Failure;
         if (issues.Length > 1 || page.Total > 1 || (issues.Length == 1 && page.IsLast == false))
             return new(HelpdeskTicketOutcome.Ambiguous);
-        if (page.IsLast != true || page.NextPageToken is not null || page.Total is { } total && total != issues.Length)
-            return new(HelpdeskTicketOutcome.Unavailable);
+        if (!IsCompleteSearch(page)) return new(HelpdeskTicketOutcome.Unavailable);
         if (issues.Length == 0) return new(HelpdeskTicketOutcome.Missing);
         var item = issues[0];
         return Match(item, out var actual) && actual == target
