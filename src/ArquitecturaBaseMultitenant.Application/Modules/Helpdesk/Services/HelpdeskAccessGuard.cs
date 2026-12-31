@@ -74,6 +74,8 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
         if (member is not { Status: MemberStatus.Active, UserStatus: UserStatus.Active, PeriodId: { } periodId }
             || periodId == Guid.Empty || member.TenantId != tenantId || member.UserId != userId) return Forbidden;
 
+        // El módulo precargó las generaciones de roles antes de la espera por la membresía.
+        generations.RefreshOnNextRead();
         var granted = await permissions.GetOrganizationPermissionsAsync(userId, ct);
         var canRequest = granted.Contains(Permissions.Helpdesk.Request);
         var canReadAll = granted.Contains(Permissions.Helpdesk.ReadAll);
