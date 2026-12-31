@@ -90,6 +90,12 @@ Con **Cambiar la configuración**, entrá en **Plataforma → Configuración →
 2. Cuando veas **Prueba correcta**, escribí el **Motivo** sin incluir la clave. Revisá que la cuenta sea la de Plataforma y tocá **Revisar y guardar**. Puede volver a pedirse el segundo factor.
 3. Comprobá que figure **Conectada**. Vas a ver las fechas de la última prueba y del último cambio. La clave guardada no vuelve a mostrarse.
 
+<Frame caption="En el celular, usá Probar conexión dentro del bloque de OpenRouter.">
+  <img src="/manual/plataforma/img/openrouter-alta.jpg" alt="Configuración de Plataforma en el celular, con el campo de clave de OpenRouter vacío y el botón Probar conexión." />
+</Frame>
+
+Si intentás salir mientras editás, vas a tener que ingresar y probar la clave otra vez aunque elijas quedarte. **Descartar cambios** también borra el motivo. El botón **Guardar cambios** de la configuración general no guarda la clave.
+
 <Frame caption="La prueba confirma el acceso. Todavía falta revisar el motivo y guardar.">
   <img src="/manual/plataforma/img/openrouter-prueba.jpg" alt="En Integraciones, el panel de OpenRouter muestra Prueba correcta y el motivo del cambio. Jira se configura por separado." />
 </Frame>
@@ -156,6 +162,8 @@ Para verificar la clave guardada, tocá **Probar conexión**. Para cambiarla, el
 ## Para probar
 
 En el simulador de OpenRouter, repetí el alta en computadora y celular. Con **Ver la configuración** solamente, la conexión debe quedar oculta. Con **Cambiar la configuración**, cancelá la verificación de identidad y comprobá que no se guarde nada. Completá el alta con una clave ficticia. Deben verse el estado y las fechas sin revelar la clave ni modificar Jira.
+
+Durante una renovación, completá el motivo y probá la clave. Intentá salir y elegí seguir editando. Comprobá que se pida otra prueba. Tocá **Descartar cambios** y volvé a entrar en **Renovar clave**. Los dos campos deben estar vacíos.
 
 Simulá un rechazo al renovar y comprobá que se conserve la conexión anterior. Hacé vencer una prueba antes de guardar y verificá que se pida volver a leer la configuración. Al cambiar de cuenta o perder el permiso, el borrador debe desaparecer.
 
