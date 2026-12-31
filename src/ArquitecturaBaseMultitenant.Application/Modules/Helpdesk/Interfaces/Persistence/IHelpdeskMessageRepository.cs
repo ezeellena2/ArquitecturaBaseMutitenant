@@ -7,6 +7,7 @@ public interface IHelpdeskMessageRepository
 {
     const int BatchSize = 100;
     void Add(HelpdeskMessage message);
+    void AddParticipant(HelpdeskParticipant participant);
     void AddFact(HelpdeskFact fact);
     Task<IReadOnlyList<(HelpdeskFact Fact, HelpdeskMessage Message)>> PublishedAsync(Guid requestId, Guid? after, CancellationToken ct);
     Task<string[]> KnownAsync(Guid requestId, string[] sourceIds, CancellationToken ct);

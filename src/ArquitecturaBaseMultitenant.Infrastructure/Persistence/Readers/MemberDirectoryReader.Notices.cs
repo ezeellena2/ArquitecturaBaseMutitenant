@@ -100,7 +100,20 @@ internal sealed partial class MemberDirectoryReader
                 && organizationsGrants.Any(grant => grant.Id == assignment.RoleId)), ct);
     }
 
-    private IQueryable<NoticeMemberRow> ActiveNoticeMembers(Guid tenantId) =>
+    /// <summary>Identificadores para cruzar participantes con membresías activas sin exponer datos de contacto al módulo.</summary>
+    internal static IQueryable<NoticePeriod> ActiveNoticePeriods(ApplicationDbContext db, Guid tenantId) =>
+        ActiveNoticeMembers(db, tenantId).Where(row => row.PeriodId != null)
+            .Select(row => new NoticePeriod { UserId = row.UserId, PeriodId = row.PeriodId!.Value });
+
+    internal sealed class NoticePeriod
+    {
+        public required Guid UserId { get; init; }
+        public required Guid PeriodId { get; init; }
+    }
+
+    private IQueryable<NoticeMemberRow> ActiveNoticeMembers(Guid tenantId) => ActiveNoticeMembers(context, tenantId);
+
+    private static IQueryable<NoticeMemberRow> ActiveNoticeMembers(ApplicationDbContext context, Guid tenantId) =>
         from member in context.Members.AsNoTracking()
         join user in context.Users.AsNoTracking() on member.UserId equals user.Id
         where member.TenantId == tenantId && member.Status == MemberStatus.Active

@@ -33,6 +33,7 @@ internal sealed class HelpdeskConversationDeliveryStep(IHelpdeskOutgoingService 
             if (!await guard.IsEnabledAsync(ct))
                 return await writer.FinishAsync(work, new(HelpdeskTicketOutcome.Unavailable), ct);
             var result = work.CheckOnly ? await FindAsync(work, ct)
+                : work.IsJoin ? await client.JoinCommentAsync(work.Target, work.JiraId, work.MessageId, work.Text, ct)
                 : await client.CommentAsync(work.Target, work.JiraId, work.MessageId, work.Text, ct);
             return await writer.FinishAsync(work, result, ct);
         });
@@ -42,7 +43,7 @@ internal sealed class HelpdeskConversationDeliveryStep(IHelpdeskOutgoingService 
         var page = await client.ReadConversationAsync(work.Target, work.JiraId, ct);
         if (!page.Complete || page.Outcome != HelpdeskTicketOutcome.Linked)
             return new(page.Outcome == HelpdeskTicketOutcome.Linked ? HelpdeskTicketOutcome.Unavailable : page.Outcome);
-        var matches = page.Comments.Where(c => c.MessageId == work.MessageId).Take(2).ToArray();
+        var matches = page.Comments.Where(c => c.MessageId == work.MessageId && c.JoinReceipt == work.IsJoin).Take(2).ToArray();
         return matches.Length switch
         {
             1 => new(HelpdeskTicketOutcome.Linked, matches[0].Id),

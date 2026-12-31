@@ -47,6 +47,10 @@ Exigir autenticación reciente para probar y guardar. Proteger el secreto. Vincu
 
 `OpenRouterUsagePolicy.Resolve(request, current)` devuelve un `Result<OpenRouterUsageBinding>`. El pedido indica finalidad, modelo y opción explícita. El servidor aporta identidad, organización y período cuando corresponda, permisos del consumidor, canal, disponibilidad, titular, revisión y límites. El vínculo guarda las referencias necesarias sin secreto. `Revalidate(binding, current)` devuelve un `Result` antes de usar, reintentar o entregar. La pérdida de acceso impide exponer el resultado. No redirigir el cargo, repetir una llamada de resultado incierto ni sustituir proveedor o clave.
 
+**B5 · Uso reservado.** Para iniciar, exigir cupo y presupuesto libres. Una vez hecha la reserva, el servidor identifica la operación y cada intento con `OpenRouterUsageAttempt`. En cada fase relee el ámbito y la reserva vigente de esa operación. `OpenRouterReservedUsagePolicy.Revalidate` exige el vínculo original completo y cobertura de cuota y presupuesto aunque el saldo libre haya llegado a cero. El vencimiento es exclusivo. Antes de despachar, exigir una reserva sin tomar. Para entregar, incluso en diferido, exigir que la haya tomado ese intento. La apertura debe comprobar la misma conexión que va a usar, con titular, ámbito, identificador, versión y permiso de inferencia vigentes.
+
+Dos intentos pueden pasar la comprobación previa. B6 debe resolver la toma atómica antes de enviar, conservar la atribución original y conciliar una sola vez. Una toma incierta impide repetir el envío. La comprobación de B5 por sí sola no habilita llamadas.
+
 ### Privacidad y consumo
 
 **Aceptación T23 · 28/12/2026.** Para OpenRouter separar catálogo público, destinos y modelos permitidos de las credenciales. Lectura del gasto real independiente, con su propio error y fecha. El catálogo no espera por el saldo. Probar cuota diaria por pagador, proveedores sin dato, dos réplicas y clave de organización revocada. No mostrar gasto de Plataforma a la organización.

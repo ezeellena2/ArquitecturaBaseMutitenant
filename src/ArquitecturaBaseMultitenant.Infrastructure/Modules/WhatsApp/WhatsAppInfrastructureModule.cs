@@ -206,10 +206,13 @@ public static class WhatsAppInfrastructureModule
 
     private static void AddChannelReaders(IServiceCollection services)
     {
+        services.AddScoped<IWhatsAppAssistantAccessRepository, WhatsAppAssistantAccessRepository>();
         services.AddSingleton(new ChannelServiceFailures("whatsapp",
             [WhatsAppSendFailures.Unavailable, WhatsAppSendFailures.RateLimited,
                 WhatsAppSendFailures.TokenInvalid, WhatsAppSendFailures.PermissionMissing]));
         services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
+        services.AddScoped<WhatsAppAssistantChatReader>();
+        services.AddScoped<IWhatsAppAssistantAccessReader, WhatsAppAssistantAccessReader>();
         services.AddScoped<IWhatsAppAccountReader, WhatsAppFlowAccountReader>();
     }
 

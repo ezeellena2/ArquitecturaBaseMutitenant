@@ -28,6 +28,7 @@ consulta | FormPersonDataReader -> tenant.RoleAssignments | orden-y-filtro
 consulta | FormPersonDataReader -> tenant.Roles | orden-y-filtro
 consulta | FormPublicationRepository -> platform.TenantFeatures | descubrimiento
 consulta | FormsAccountDeletionCleanupRepository -> tenant.Members | baja-de-cuenta
+consulta | HelpdeskRequestReader -> tenant.Members | orden-y-filtro
 consulta | OrganizationAuditReader -> tenant.AuditEntries | auditoria
 consulta | OrganizationUserReader -> platform.OutboxMessages | aparente
 consulta | OutboxRetentionRepository -> platform.OutboxMessages | purga-de-envios
@@ -257,6 +258,7 @@ transacción | WhatsAppFormSendService.SendFormAsync -> engagement.WhatsAppLinke
 transacción | WhatsAppInboundService.ProcessAsync -> engagement.WhatsAppConversationLinks | entrada-whatsapp
 transacción | WhatsAppInboundService.ProcessAsync -> engagement.WhatsAppLinkedMessages | entrada-whatsapp
 transacción | WhatsAppInboundService.ProcessAsync -> identity.WhatsAppMessages | entrada-whatsapp
+transacción | WhatsAppInboundService.ProcessAsync -> tenant.WhatsAppMemberAssistantAccesses | entrada-whatsapp
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync -> tenant.StoredFiles | aparente

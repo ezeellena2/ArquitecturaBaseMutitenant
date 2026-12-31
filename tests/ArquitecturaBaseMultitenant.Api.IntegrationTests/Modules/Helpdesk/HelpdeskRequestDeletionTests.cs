@@ -4,6 +4,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -48,7 +49,8 @@ public sealed class HelpdeskRequestDeletionTests(ApiFactory factory)
     {
         var jira = new HelpdeskDeliveryTests.LocalClient();
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = jira.Attach(installed);
+        using var connected = jira.Attach(installed);
+        using var host = connected.WithWebHostBuilder(builder => SignalQueue.Install(builder, TimeSpan.Zero, typeof(DeleteStoredFiles)));
         using var owner = Client(host);
         var admin = await AccountJourney.RegisterAsync(host, owner, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, owner, admin, "Borrado");
@@ -100,6 +102,10 @@ public sealed class HelpdeskRequestDeletionTests(ApiFactory factory)
         }
         var removed = expected == HttpStatusCode.NoContent;
         await AssertStorageAsync(host.Services, tenant, id, fileId, scenario, present: !removed);
+        if (removed)
+            await HelpdeskFileDeletion.DeliverAsync(host, tenant, fileId, Ct);
+        else
+            Assert.Empty(SignalQueue.Of(host).Pending);
         using var after = await actor.GetAsync(path, Ct);
         Assert.Equal(removed || expected == HttpStatusCode.NotFound ? HttpStatusCode.NotFound : HttpStatusCode.OK, after.StatusCode);
         Assert.Empty(jira.Calls);
@@ -209,6 +215,7 @@ public sealed class HelpdeskRequestDeletionTests(ApiFactory factory)
         Assert.Equal(present, await db.Set<HelpdeskFact>().AnyAsync(r => r.RequestId == id, Ct));
         Assert.Equal(present, await db.Set<HelpdeskRequestFile>().AnyAsync(r => r.RequestId == id && r.FileId == fileId, Ct));
         var file = await db.Set<StoredFile>().AsNoTracking().SingleAsync(r => r.Id == fileId, Ct);
+        Assert.Equal(tenant, file.TenantId);
         Assert.Equal(present, file.ReleasedAtUtc is null);
         var states = await db.Set<HelpdeskMessage>().Where(r => r.RequestId == id).Select(r => r.DeliveryState).ToListAsync(Ct);
         if (present)

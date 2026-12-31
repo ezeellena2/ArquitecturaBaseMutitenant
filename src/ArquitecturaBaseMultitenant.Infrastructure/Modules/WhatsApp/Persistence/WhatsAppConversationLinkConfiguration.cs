@@ -22,6 +22,8 @@ internal sealed class WhatsAppConversationLinkConfiguration : IEntityTypeConfigu
         builder.Property(value => value.LastFormName).HasMaxLength(WhatsAppFlowLimits.ScreenTitle);
         builder.Property(value => value.State).HasConversion<short>().HasDefaultValue(WhatsAppConversationLinkState.Linked);
         builder.HasIndex(value => new { value.BusinessTenantId, value.ChatId }).IsUnique();
+        builder.HasIndex(value => new { value.BusinessTenantId, value.AccountId })
+            .HasFilter("\"AssistantAllowedAtUtc\" IS NOT NULL");
         builder.HasIndex(value => new { value.ConsumerTenantId, value.LastMessageAtUtc, value.Id });
         // KAN-456: descubrimiento y purga de vistas previas vinculadas retenidas; CONCURRENTLY en migración.
         builder.HasIndex(value => new { value.BusinessTenantId, value.LastMessageAtUtc, value.Id })

@@ -10,3 +10,5 @@ POST api/organization/helpdesk/requests/{id}/replies	todos	S2: Responder requier
 POST api/organization/helpdesk/requests/{id}/confirmation	todos	S2: Solo el autor puede confirmar su resolución. Una credencial MCP no es el autor. B15 prepara la acción asistida.
 POST api/organization/helpdesk/requests/{id}/refresh	todos	S2: El botón actualiza la conversación abierta. Las consultas del asistente no inician una sincronización externa.
 PUT api/organization/helpdesk/requests/{id}/seen	todos	S2: Solo la vista que mostró los mensajes puede acreditar lectura hasta el último mensaje visible.
+POST api/organization/helpdesk/requests/similar/search	todos	S4: La sugerencia usa el título del borrador personal antes del alta. Solo la pantalla actual puede ofrecerla. La tarjeta asistida requiere F7 y F10.
+POST api/organization/helpdesk/requests/{id}/joins	todos	S4: Sumarse requiere revisar el pedido y confirmar la participación personal. Una credencial técnica no participa. La tarjeta asistida requiere F7 y F10.

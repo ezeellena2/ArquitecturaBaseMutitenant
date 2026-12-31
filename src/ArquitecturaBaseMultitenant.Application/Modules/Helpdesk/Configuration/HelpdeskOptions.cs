@@ -11,6 +11,9 @@ public sealed class HelpdeskOptions
     public HelpdeskJiraOptions Jira { get; set; } = new();
     public string? CustomerLabel { get; set; }
     public bool SyncWorkerEnabled { get; set; } = true;
+
+    /// <summary>Habilitar en el despliegue siguiente, cuando todos los despachadores reconozcan IsJoin (ADR 0060).</summary>
+    public bool JoinWritesEnabled { get; set; }
 }
 
 /// <summary>La cuenta de servicio y la firma entrante usan secretos distintos y no se imprimen.</summary>

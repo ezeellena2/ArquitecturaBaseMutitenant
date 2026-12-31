@@ -371,8 +371,10 @@ public static class WhatsAppModule
 
     private static void AddInboundProcessing(IServiceCollection services)
     {
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant, WhatsAppMembershipEndParticipant>();
         services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
         services.AddScoped<WhatsAppInboundGuard>();
+        services.AddScoped<WhatsAppAssistantAccessGuard>();
         services.AddScoped<WhatsAppInboundRetryWriter>();
     }
 

@@ -26,7 +26,7 @@ internal sealed class HelpdeskMessageQueryService(HelpdeskAccessGuard access, IH
             if (actor.IsFailure) return actor.Error;
             var member = actor.Value;
             var scope = await reader.ScopeAsync(requestId, member, ct);
-            if (scope is null || !member.Policy.CanRead(scope.Scope)) return HelpdeskRequestErrors.NotFound;
+            if (scope is null || !member.Policy.CanRead(scope.Scope, scope.Participates)) return HelpdeskRequestErrors.NotFound;
             if (pageSize is < 1 or > CursorRequest.MaxLimit) return RequestErrors.InvalidRequest;
             var prefix = FormattableString.Invariant($"helpdesk.messages.v1:{requestId:N}:{member.UserId:N}:{member.PeriodId:N}:{scope.Revision}:");
             string? position = null;
@@ -43,7 +43,7 @@ internal sealed class HelpdeskMessageQueryService(HelpdeskAccessGuard access, IH
 
             var latest = await reader.ScopeAsync(requestId, member, ct);
             var current = await access.CheckMemberAsync(ct);
-            if (current.IsFailure || current.Value != member || latest is null || !current.Value.Policy.CanRead(latest.Scope))
+            if (current.IsFailure || current.Value != member || latest is null || !current.Value.Policy.CanRead(latest.Scope, latest.Participates))
                 return HelpdeskRequestErrors.NotFound;
             if (latest != scope) return RequestErrors.ConcurrencyConflict;
             var items = page.Items.Select(row => row.Item with

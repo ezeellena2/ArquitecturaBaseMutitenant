@@ -181,6 +181,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantOperationsService, AssistantOperationsService>();
         services.AddScoped<AssistantOperationsWriter>();
         services.AddScoped<AssistantRuntimePolicy>();
+        services.AddScoped<IEmployeeAssistantAccess, EmployeeAssistantAccessPolicy>();
         services.AddScoped<AssistantSettingsBuilder>();
         services.AddScoped<AssistantSettingsSelectionPolicy>();
         services.AddScoped<AssistantSettingsWriter>();

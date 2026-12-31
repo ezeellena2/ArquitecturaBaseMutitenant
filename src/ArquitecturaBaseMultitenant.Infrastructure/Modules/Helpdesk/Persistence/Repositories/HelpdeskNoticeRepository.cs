@@ -15,10 +15,11 @@ internal sealed class HelpdeskNoticeRepository(ApplicationDbContext db, ITenantC
     {
         var tenantId = tenant.RequiredTenantId;
         if (member.TenantId != tenantId || !member.CanRequest ||
-            await requests.LockAsync(requestId, ct) is not { } request || !member.Policy.IsOwn(request.GetScope())) return null;
+            await requests.LockAsync(requestId, ct) is not { } request) return null;
 
         var participant = await db.Set<HelpdeskParticipant>().AsTracking().SingleOrDefaultAsync(row =>
             row.TenantId == tenantId && row.RequestId == requestId && row.UserId == member.UserId && row.PeriodId == member.PeriodId, ct);
-        return participant is null ? null : new(participant, request.ConversationRevision);
+        return participant is not null && member.Policy.CanFollow(request.GetScope(), participates: true)
+            ? new(participant, request.ConversationRevision) : null;
     }
 }

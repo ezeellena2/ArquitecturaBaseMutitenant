@@ -45,6 +45,8 @@ export const catalogo = [
     integracion, 'Modules/WhatsApp/WhatsAppInboxTests.Files.cs'),
   prueba(2, [...permisos,...etiquetas,'Domain/Authorization/Role','Domain/Authorization/RoleAssignment'],
     'Platform.RolePermissionCacheIsolationTests.Changing_a_role_refreshes_every_member_of_the_organization'),
+  prueba(2, ['Application/Modules/Helpdesk/Services/HelpdeskAccessGuard'],
+    'Modules.Helpdesk.HelpdeskPermissionChangeTests.Private_content_requires_read_all_after_the_final_member_read'),
   prueba(2, ['Application/Services/Roles/PermissionService','Application/Interfaces/Integrations/Caching/IRequestCacheGenerations',
     'Infrastructure/Caching/SharedCache'],
     'Persistence.DistributedCacheTests.Worker_permissions_read_generations_once_per_decision_and_refresh_the_next_one'),
