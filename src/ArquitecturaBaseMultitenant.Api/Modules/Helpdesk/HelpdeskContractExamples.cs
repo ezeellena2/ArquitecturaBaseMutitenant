@@ -41,6 +41,8 @@ internal static class HelpdeskContractExamples
     public static HelpdeskMessageResponse Reply => new(Guid.Parse("11000000-0000-4000-8000-000000000004"),
         null, false, "Pude volver a entrar.", CreatedAtUtc, null, HelpdeskDeliveryState.Pending);
     public static HelpdeskMessagePageResponse Messages => new([Reply], null, false, null, null);
+    public static HelpdeskNoticePreferencesResponse NoticePreferences => new(true, true, true, 3, true, true, true, false, null, null);
+    public static HelpdeskNoticePreferencesResponse UpdatedNoticePreferences => NoticePreferences with { Reply = false, Version = 4 };
 
     public static IReadOnlyDictionary<string, JsonNode>? ConversationBody(string path)
     {
@@ -52,6 +54,8 @@ internal static class HelpdeskContractExamples
             "confirmation" => new HelpdeskConfirmationHttpRequest(false, Guid.Parse("11000000-0000-4000-8000-000000000005"),
                 "Todavía no se guarda."),
             "seen" => new HelpdeskSeenHttpRequest(1, "comprobante-de-ejemplo"),
+            "notice-preferences" => new UpdateHelpdeskNoticePreferencesHttpRequest(false, true, true, NoticePreferences.Version),
+            "mute" => new MuteHelpdeskHttpRequest(null, 2),
             _ => null,
         };
         return body is null ? null : new Dictionary<string, JsonNode> { ["s2"] = JsonSerializer.SerializeToNode(body, Options)! };

@@ -27,6 +27,12 @@ internal sealed class HelpdeskScreenSource : IAssistantScreenSource
             Permissions = [Permissions.Helpdesk.Request],
             HelpTopics = ["helpdesk.new"],
         },
+        new("business.helpdesk.noticePreferences", Access.Business, "/org/avisos/preferencias")
+        {
+            Module = HelpdeskFeature.Key,
+            Permissions = [Permissions.Helpdesk.Request],
+            HelpTopics = ["helpdesk.requests"],
+        },
         new("business.helpdesk.detail", Access.Business, "/org/soporte/{id}")
         {
             Record = new("helpdeskRequest", HelpdeskReadSource.Detail, 1, "id") { RequiredPermission = Permissions.Helpdesk.Request },

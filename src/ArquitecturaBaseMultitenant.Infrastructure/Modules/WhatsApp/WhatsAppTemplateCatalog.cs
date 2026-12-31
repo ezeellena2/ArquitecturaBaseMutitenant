@@ -10,7 +10,7 @@ internal sealed record WhatsAppTemplateDefinition(string Key, string Name, IRead
     public int BodyParameters => Variables.Count;
 }
 /// <summary>
-/// Las 16 plantillas de la E8 (<c>docs/operations/whatsapp-plantillas.md</c>), con el nombre de Meta de la configuración y
+/// Las plantillas del sistema (<c>docs/operations/whatsapp-plantillas.md</c>), con el nombre de Meta de la configuración y
 /// los idiomas de sus textos. La invitación española es Marketing (decisión del usuario del 12/10, ADR 0038); el código,
 /// Authentication; las demás, Utility.
 /// </summary>
@@ -45,5 +45,6 @@ internal sealed class WhatsAppTemplateCatalog(IOptions<WhatsAppOptions> options)
         new("OrganizationApproved", templates.OrganizationApproved, ["Organization"]),
         new("OrganizationRejected", templates.OrganizationRejected, ["Organization"]),
         new("PublicPageModerated", templates.PublicPageModerated, ["Organization", "PageStatus"]),
+        new("HelpdeskUpdate", templates.HelpdeskUpdate, ["Organization"]),
     ];
 }
