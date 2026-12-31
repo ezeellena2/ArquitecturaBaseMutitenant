@@ -28,6 +28,19 @@ Para que quien hizo el pedido reciba tu respuesta en la aplicación, empezá el 
   <img src="/manual/plataforma/img/soporte-bandeja.jpg" alt="Bandeja de Soporte con los totales, la columna Jira y el botón Ver más al pie de los pedidos." />
 </Frame>
 
+## Revisar una entrega a Jira
+
+Necesitás **Gestionar entregas a Jira**, que incluye **Ver la bandeja de Soporte**. Si solo tenés lectura, podés consultar la entrega. En la computadora usá el panel de detalle y en el celular desplazate hasta el final del pedido.
+
+1. Revisá la organización y el pedido. Si aparece **Revisá el vínculo con Jira**, compará los números y las fechas. Ninguna coincidencia viene elegida. Seleccioná una solo si pudiste verificarla. Si tenés dudas, tocá **Cancelar**. Vincular aprovecha el pedido que ya existe en Jira.
+2. Si aparece **Revisá el envío**, comprobá que se haya corregido la causa del rechazo. Al reanudar, la aplicación vuelve a comprobar si el pedido ya llegó a Jira.
+3. Escribí el **Motivo** y elegí **Revisar vínculo** o **Revisar envío**. Comprobá la organización, el título, el motivo y, si corresponde, el número de Jira. Si algo no coincide, tocá **Cancelar** para volver sin enviar.
+4. Ingresá el código de seis cifras de tu aplicación de autenticación y elegí **Confirmar y vincular** o **Confirmar y reanudar**. Quedan registrados el operador, el motivo y la intervención. Revisá la entrega en el detalle actualizado. Reanudar no garantiza que Jira ya lo haya recibido.
+
+<Frame caption="Compará las coincidencias antes de elegir el pedido de Jira.">
+  <img src="/manual/plataforma/img/soporte-entrega-jira.jpg" alt="Detalle del pedido con dos números de Jira, sus fechas y el campo para explicar la intervención." />
+</Frame>
+
 ## Consultar desde el Asistente
 
 Con **Ver la bandeja de Soporte**, preguntá «¿Qué llegó hoy?» o «¿Cuántos pedidos siguen abiertos?». Podés acotar la consulta a una organización y un período. Para ver el último estado de un pedido, abrí la ficha y preguntá desde ahí.
@@ -55,6 +68,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 | Mensaje | Qué hacer |
 |---|---|
+| «Cambió la entrega» o «No pudimos confirmar el resultado» | Tocá **Volver a leer** y comprobá el estado antes de decidir si todavía hace falta intervenir. Evitá volver a cargar el pedido. |
 | «No hay pedidos con esos filtros» | Revisá las fechas y quitá los filtros de estado y entrega. |
 | «No encontramos el pedido de soporte.» | Volvé a la bandeja y buscá el pedido otra vez. Si abriste un enlace anterior, comprobá si el pedido sigue disponible. |
 
@@ -67,6 +81,8 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 - En los permisos de un operador, buscá **Soporte de Plataforma**. Comprobá que **Ver la bandeja de Soporte** indique que incluye los pedidos privados y las capturas. En una instalación sin Soporte, verificá que el panel de trabajos siga abriendo con su propio permiso.
 - Con un operador que solo puede administrar la configuración, abrí el enlace a un pedido. Comprobá que no se muestren ni la descripción ni las capturas. Con **Ver la bandeja de Soporte** y sin **Ver organizaciones**, verificá que puedas consultar pedidos pero no usar el filtro de organizaciones.
 - Con 1.000 resultados, verificá el total exacto. Con 1.001, buscá un pedido anterior al primer millar y abrilo. Quitá la búsqueda, tocá **Ver más** y comprobá que no se repita la última fila. Cambiá el orden y verificá que vuelva a la primera tanda.
+- Con Jira simulado y solo lectura, abrí un pedido frenado y otro sin confirmar. Verificá que no se ofrezcan acciones ni coincidencias. Con gestión, probá en computadora y celular dos coincidencias sin elección previa. Sin motivo o sin elegir una, no debe ser posible revisar el vínculo.
+- Cancelá en la revisión, probá un código rechazado y quitá la gestión durante la verificación. Ninguno debe cambiar la entrega. Probá vincular y reanudar con un motivo y un código válido. Ante dos clics, verificá una sola intervención, su registro y la actualización del detalle. Si cambia la versión o se corta la respuesta, comprobá que se pida volver a leer sin repetir el envío.
 - En una bandeja de prueba, compará **Falta pasarlo a Jira**, **Sin confirmar** y **Frenado**. Los dos primeros deben sumar al total que falta pasar. Ninguno debe ofrecer un enlace a Jira.
 - Abrí una captura de un pedido privado y retirale al operador el permiso de lectura desde otra sesión. Al actualizarse el acceso, deben desaparecer la imagen, el detalle y la lista. Probalo también mientras se carga la tanda siguiente.
 
