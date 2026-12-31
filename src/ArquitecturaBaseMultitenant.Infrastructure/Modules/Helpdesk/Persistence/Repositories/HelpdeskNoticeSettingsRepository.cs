@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -52,10 +53,14 @@ internal sealed class HelpdeskNoticeSettingsRepository(ApplicationDbContext db, 
             row.UserId == actor.UserId && row.PeriodId == actor.PeriodId);
         var settings = await (forUpdate && requestId is null ? choices.AsTracking() : choices.AsNoTracking())
             .SingleOrDefaultAsync(ct);
-        return new(settings?.Reply ?? false, settings?.Resolution ?? false, settings?.Reopening ?? false,
+        return Response(settings, participant, channel);
+    }
+
+    private static HelpdeskNoticePreferencesResponse Response(HelpdeskNoticePreference? settings,
+        HelpdeskParticipant? participant, ServiceNoticeAvailability channel) =>
+        new(settings?.Reply ?? false, settings?.Resolution ?? false, settings?.Reopening ?? false,
             settings?.Version ?? 0, channel.PhoneVerified, channel.WhatsappAvailable, channel.WindowOpen,
             channel.TemplateAvailable, participant?.MutedUntilUtc, participant?.Version);
-    }
 
     public IVersioned SetChoices(HelpdeskMemberAccess actor, HelpdeskNoticeChoices choices)
     {

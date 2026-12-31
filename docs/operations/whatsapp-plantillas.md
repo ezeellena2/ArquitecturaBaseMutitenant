@@ -79,7 +79,7 @@ En `pagina_publica_moderada`, cuando la plataforma permite volver a publicar, {{
 
 **El código** (`codigo_ingreso`) usa los componentes oficiales de Authentication: recomendación de seguridad, pie de vencimiento de **10 minutos** y botón Copiar código. Su único parámetro va igual en el cuerpo y en el botón, y el código nunca se copia a la tabla de mensajes. La vigencia del código está fija en 10 minutos (`WhatsAppOptionsValidator`) para coincidir con el pie aprobado.
 
-**Los botones con enlace** son solo dos, en el índice 0: la invitación y la recuperación aprobada. Al cargarlos se fija el origen público HTTPS de la instalación y `{{1}}` como sufijo variable (por ejemplo `https://app.example.com/{{1}}`, con muestras `invitacion/ejemplo-de-carga` y `login`). Al mandar se usa el enlace del aviso, separando su origen del resto; nunca se fabrica otra ruta ni token. El origen aprobado tiene que ser el de la instalación: desarrollo y producción se aprueban por separado.
+Solo los botones de `invitacion_organizacion` y `recuperacion_aprobada` usan **URL con sufijo variable**. En ambos casos, el botón ocupa el índice 0. Al cargarlos se fija el origen público HTTPS de la instalación y `{{1}}` como sufijo variable (por ejemplo `https://app.example.com/{{1}}`, con muestras `invitacion/ejemplo-de-carga` y `login`). Al enviar, se separa el origen del resto del enlace del aviso, sin crear otra ruta ni otro token. El origen aprobado debe coincidir con el de la instalación. Desarrollo y producción se aprueban por separado.
 
 **Los datos** de fecha y hora salen de `DisplayFormatter` con cultura y zona explícitas, y el método de ingreso va enmascarado. Si no hay correo de soporte configurado, la variable usa la instrucción localizada de contacto con soporte, sin inventar una dirección. El aviso de recuperación a la cuenta anterior nunca muestra el método nuevo.
 
@@ -111,7 +111,7 @@ Con la plantilla aprobada, el PDF recibido y el código del paso 4, se prende el
 
 1. En [Meta Business Suite](https://business.facebook.com/), WhatsApp Manager › Administrar plantillas, elegí la cuenta de WhatsApp correcta: desarrollo comparte la de ArquitecturaBase y producción tiene la propia ([WhatsApp y Meta](../despliegue/whatsapp-y-meta.md#1-la-app-de-meta)).
 2. Creá cada nombre de la tabla: Authentication solo para el código, Utility para los demás.
-3. Cargá español e inglés por separado, con el cuerpo, el orden de variables y las muestras de arriba. Los enlaces van en un botón URL con el origen público y el sufijo variable.
+3. Cargá español e inglés por separado, con el cuerpo, el orden de variables y las muestras de arriba. Configurá el botón URL con sufijo variable para `invitacion_organizacion` y `recuperacion_aprobada`. Para `soporte_novedad`, usá la URL pública fija de la instalación.
 4. Mandalas a revisión antes de programar un envío nuevo, así la aprobación avanza en paralelo. Comprobá que las dos variantes estén activas en la cuenta usada: creada, aprobada y entregada son estados distintos, y pueden cambiar; mirá el estado antes de cada prueba con Meta.
 5. Los tests del catálogo verifican los 17 nombres, las dos culturas, la variante elegida y el orden de los parámetros. No acreditan aprobación ni entrega.
 
