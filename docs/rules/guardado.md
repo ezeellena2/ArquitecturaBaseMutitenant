@@ -47,6 +47,7 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 ### Cuándo cambia algo
 - **`CommitPolicy.OnAnyResult`:** solo si también hay que guardar cuando la regla falla (intentos, códigos consumidos, auditoría de seguridad).
 - **Locks:** `AdvisoryLockKeys.For(tenantId, recurso, id)` o `FOR NO KEY UPDATE`, siempre dentro de la transacción. Si hace falta leer para saber qué bloquear, se lee una proyección sin tracking y se relee la entidad después del lock.
+- **Comprobantes temporales.** Si leés el comprobante antes de tomar el bloqueo, volvé a consultar el reloj con el bloqueo tomado. Protegé el plazo original si puede variar entre réplicas. Usá el vencimiento más temprano entre el de emisión, el de la política vigente y el del proveedor. Al alcanzarlo, rechazá la operación sin guardar ni registrar un cambio.
 - **Helpers:** trabajan dentro de la transacción que abrió el método público y nunca reciben `IUnitOfWork`. El tope de 8 dependencias cuenta solo las de negocio ([ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md)).
 - **Mensajes de fondo:** se encolan con `IMessageQueue` dentro del límite y salen con el commit ([trabajos-de-fondo](trabajos-de-fondo.md)). El correo y WhatsApp salen por el outbox, y cada envío dice hasta cuándo sirve (`DiscardAfterUtc`): lo vencido no sale ([ADR 0066](../decisions/0066-lo-que-no-se-sabe-si-salio.md)).
 - **Robustez proporcional al efecto:** leases, reconciliación y estado incierto son solo para lo que sale del sistema (Meta, correo, almacenamiento, un LLM). Guardar algo interno usa esta forma, con versión y 409 ([concurrencia](concurrencia.md)).
@@ -64,6 +65,7 @@ public Task<Result<VersionResponse>> UpdateAsync(UpdateRoleRequest request, Canc
 ## Copiá de
 - `Application/Services/Roles/RoleService.cs`, métodos `UpdateAsync` y `UpdateCoreAsync`.
 ## Lo verifica
+- En `OrganizationOpenRouterConnectionServiceTests` (E0, P2/318), `Saving_checks_the_earliest_deadline_after_acquiring_the_lock` comprueba los tres vencimientos y el instante anterior. `Changing_the_issued_lifetime_invalidates_the_protected_candidate_even_before_expiry` rechaza un plazo alterado. Al conectar cada almacén, revisá que conserve el plazo emitido al pasar de una réplica a otra.
 - `TransactionBoundaryTests` (E0): un solo límite por método público, sin `SaveChanges` sueltos y con las excepciones declaradas.
 - `NoExternalCallInsideTransactionTests` (E18): nada espera a un proveedor dentro del límite. `OutboxValidityArchitectureTests` (E18): ningún envío se encola sin su vencimiento.
 - `AfterCommitInterceptorTests` (E13): lo que corre después del commit no deshace lo guardado.
