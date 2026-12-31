@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
@@ -24,6 +25,23 @@ internal sealed class WhatsAppConversationLinkRepository(ApplicationDbContext co
                 SELECT * FROM engagement."WhatsAppConversationLinks"
                 WHERE "BusinessTenantId" = {tenantId} AND "ChatId" = {chatId} FOR UPDATE
                 """).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task MoveAssistantAccessAsync(WhatsAppConversationLink link, WhatsAppChat chat, Guid phoneId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        var rows = context.Set<WhatsAppMemberAssistantAccess>();
+        var grant = await rows.FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppMemberAssistantAccesses"
+            WHERE "TenantId" = {tenantId} AND "UserId" = {link.AccountId} AND "PhoneId" = {phoneId}
+            ORDER BY "Id" FOR UPDATE
+            """).SingleOrDefaultAsync(ct);
+        if (grant is null) return;
+        var period = await context.Members.AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.UserId == link.AccountId && row.Status == MemberStatus.Active)
+            .Select(row => row.PeriodId).SingleOrDefaultAsync(ct);
+        if (period is { } active && grant.MoveTo(link, chat, active, phoneId)) rows.Remove(grant);
     }
 
     public Task<bool> IsLinkedAsync(Guid chatId, Guid accountId, DateTime receivedAtUtc, CancellationToken ct)

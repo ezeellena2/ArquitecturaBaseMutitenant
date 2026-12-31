@@ -105,6 +105,9 @@ test('cambios de réplicas, transporte y MCP solo convocan sus pruebas directas'
 
 test('la invalidación y la lectura de permisos eligen su propia prueba de caché', () => {
   const metodos = ruta => seleccionar([fuente(ruta)]).map(p=>p.metodo);
+  assert.deepEqual(metodos('Application/Modules/Helpdesk/Services/HelpdeskAccessGuard'),
+    ['Modules.Helpdesk.HelpdeskPermissionChangeTests.Private_content_requires_read_all_after_the_final_member_read']);
+  assert.deepEqual(metodos('Application/Modules/Helpdesk/Services/PlatformHelpdeskAccessGuard'), []);
   assert.deepEqual(metodos('Infrastructure/Caching/CacheTagInvalidator'),
     ['Persistence.DistributedCacheTests.Warm_common_entries_need_no_SQL_and_a_commit_evicts_the_other_replica']);
   assert.deepEqual(metodos('Application/Services/Roles/PermissionService'),

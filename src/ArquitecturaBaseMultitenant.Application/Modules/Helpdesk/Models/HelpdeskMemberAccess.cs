@@ -33,12 +33,12 @@ public sealed record HelpdeskChannelPage(HelpdeskRequestPageResponse Page, IRead
 }
 
 /// <summary>Primera consulta de un enlace. No trae datos del pedido antes de autorizarlo.</summary>
-public sealed record HelpdeskRequestAccessRow(HelpdeskRequestScope Scope);
+public sealed record HelpdeskRequestAccessRow(HelpdeskRequestScope Scope, bool Participates = false);
 
 /// <summary>Datos de la página y alcance para aplicar D1 antes de nombrar al autor y entregar la fila.</summary>
 public sealed record HelpdeskRequestPageRow(CursorResult<HelpdeskRequestRow> Page, int BoundedCount, int Unseen = 0);
 
-public sealed record HelpdeskRequestRow(HelpdeskRequestListItemResponse Item, HelpdeskRequestScope Scope)
+public sealed record HelpdeskRequestRow(HelpdeskRequestListItemResponse Item, HelpdeskRequestScope Scope, bool Participates = false)
 {
     public override string ToString() => nameof(HelpdeskRequestRow);
 }

@@ -24,6 +24,7 @@ flowchart TD
 
 ### Cuándo cambia algo
 - **Respuesta compuesta:** si el contrato devuelve el recurso dentro de una respuesta mayor, la acción declara `[ResponseVersion("Conversation.Version")]`. Exige 200 y una ruta de propiedades que exista y termine en `uint`.
+- **Sumarse a un pedido de Soporte** (`POST …/requests/{id}/joins`) compara la versión del pedido, crea la participación una sola vez y responde 202 con el mensaje aceptado. La adhesión no se edita. La ficha relee el pedido. `VersionedContractTests` controla esa acción y su idempotencia.
 - **Revocar una credencial de integración** (`POST …/integrations/{id}/revoke`, de Organización y de Plataforma) compara la versión y responde 204, como un borrado: la credencial ya no se edita.
 - **Guardar sin cambios también compara la versión.** Una entidad `IAuditable` escribe `ModifiedAtUtc`; sin ninguna columna escrita, EF no manda el `UPDATE` y no compara nada.
 - **Guardar sin cambios sin escribir ni auditar** (los valores de una persona en Formularios): el servicio compara la versión leída con la pedida antes de las reglas. Una fila que puede no existir lleva `version` nula; dos primeras filas a la vez chocan en su índice único, que se traduce a `ConcurrencyConflictException` (`FormPersonDataValueEditor`).

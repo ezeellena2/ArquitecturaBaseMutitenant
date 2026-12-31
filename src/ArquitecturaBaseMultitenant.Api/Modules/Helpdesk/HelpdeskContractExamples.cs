@@ -23,6 +23,8 @@ internal static class HelpdeskContractExamples
     private static readonly HelpdeskRequestListItemResponse WithAuthor = Own with { RequestedBy = "Ana Ejemplo" };
 
     public static HelpdeskLimitsResponse Limits => new(10, 5, 5, ["image/png", "image/jpeg"], true);
+    public static HelpdeskSimilarResponse Similar => new([
+        new(Guid.Parse("11000000-0000-4000-8000-000000000006"), null, "Falla al guardar", HelpdeskRequestStatus.InProgress)]);
     public static HelpdeskCreatedResponse Created => new(Own.Id, Own.Title, Own.Status);
     public static HelpdeskRequestPageResponse OwnPage => new([Own], null, false, 1, false);
     public static HelpdeskRequestPageResponse AllPage => new([WithAuthor], null, false, 1, false);
@@ -44,6 +46,8 @@ internal static class HelpdeskContractExamples
     {
         object? body = path.Split('/')[^1] switch
         {
+            "search" => new HelpdeskSimilarHttpRequest("guardar"),
+            "joins" => new HelpdeskJoinHttpRequest(Reply.Text, 5),
             "replies" => new HelpdeskReplyHttpRequest(Reply.Text),
             "confirmation" => new HelpdeskConfirmationHttpRequest(false, Guid.Parse("11000000-0000-4000-8000-000000000005"),
                 "Todavía no se guarda."),

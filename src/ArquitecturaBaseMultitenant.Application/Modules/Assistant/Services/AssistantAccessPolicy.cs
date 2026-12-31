@@ -81,9 +81,9 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
     }
 
     /// <summary>
-    /// Si quien pregunta sigue pudiendo ver todo lo que la respuesta ya consultó, con las reglas de <c>CapabilityInvoker</c>: sus
-    /// permisos, su módulo prendido y las empresas de donde salió. Lee los permisos una sola vez para toda la lista, porque se mira en
-    /// cada guardado de texto. La sesión, el aviso y el uso del Asistente los comprueba antes quien llama.
+    /// Revalida los módulos, permisos y empresas de todas las consultas según las reglas de <c>CapabilityInvoker</c>.
+    /// En Empresa, la misma lectura final de permisos exige <c>assistant.use</c> incluso si no hubo consultas.
+    /// Quien llama comprueba antes la sesión, el aviso y el acceso al Asistente.
     /// </summary>
     internal async Task<bool> StillMeetsAsync(IReadOnlyCollection<AssistantReadRequirement> consulted, CancellationToken ct)
     {
@@ -96,7 +96,8 @@ internal sealed class AssistantAccessPolicy(ICurrentUser user, AssistantSessionP
         if (current == Access.Business)
         {
             var granted = await organization.GetBusinessPermissionsAsync(id, ct);
-            return consulted.All(item => item.IsMet(permission => HoldsIn(granted, permission, item.CompanyIds)));
+            return HasGate(granted)
+                && consulted.All(item => item.IsMet(permission => HoldsIn(granted, permission, item.CompanyIds)));
         }
         var held = current == Access.Platform ? await platform.GetPermissionsAsync(id, ct) : [];
         return consulted.All(item => item.IsMet(permission => held.Contains(permission, StringComparer.Ordinal)));

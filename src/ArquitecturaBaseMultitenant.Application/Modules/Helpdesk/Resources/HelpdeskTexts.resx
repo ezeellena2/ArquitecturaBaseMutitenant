@@ -128,6 +128,8 @@
   <data name="Helpdesk.Request.SeenAhead" xml:space="preserve"><value>Actualizá la conversación antes de marcarla como leída.</value></data>
   <data name="Notice.Source.helpdeskUpdates" xml:space="preserve"><value>las novedades de Soporte</value></data>
   <data name="Notice.helpdeskUpdates" xml:space="preserve"><value>Hay novedades en un pedido de soporte.</value></data>
+  <data name="Helpdesk.ShortTitle" xml:space="preserve"><value>Escribí al menos 3 caracteres para buscar pedidos parecidos.</value></data>
+  <data name="Helpdesk.Joined" xml:space="preserve"><value>A mí también me pasa.</value></data>
   <data name="Helpdesk.Fixed" xml:space="preserve"><value>Se arregló.</value></data>
   <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Sigue pasando: {0}</value></data>
 </root>

@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Domain.Helpdesk;
 
-/// <summary>Participación del autor en «Míos», limitada a su período de membresía original.</summary>
+/// <summary>Participación del autor o de quien se suma en «Míos», limitada a un período de membresía.</summary>
 public sealed class HelpdeskParticipant : ITenantOwned
 {
     private HelpdeskParticipant() { }
@@ -28,5 +28,23 @@ public sealed class HelpdeskParticipant : ITenantOwned
             throw new InvalidOperationException("The request has no member author.");
 
         return new HelpdeskParticipant { RequestId = request.Id, UserId = userId, PeriodId = periodId };
+    }
+
+    /// <summary>El servicio ya autorizó la adhesión bajo bloqueo. Las novedades anteriores no se heredan.</summary>
+    public static HelpdeskParticipant ForFollower(HelpdeskRequest request, Guid userId, Guid periodId)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (userId == Guid.Empty || periodId == Guid.Empty || request.Visibility != HelpdeskVisibility.Shared
+            || request.Status is not (HelpdeskRequestStatus.Received or HelpdeskRequestStatus.InProgress)
+            || request.AuthorId == userId && request.AuthorPeriodId == periodId)
+            throw new InvalidOperationException("Expected an eligible follower of an open shared request.");
+
+        return new HelpdeskParticipant
+        {
+            RequestId = request.Id,
+            UserId = userId,
+            PeriodId = periodId,
+            SeenRevision = request.ConversationRevision,
+        };
     }
 }

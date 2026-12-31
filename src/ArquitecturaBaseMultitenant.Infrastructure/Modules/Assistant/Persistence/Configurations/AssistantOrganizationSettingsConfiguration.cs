@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Configurations;
 
+/// <summary>Define cómo se guarda la configuración privada del Asistente de cada organización.</summary>
 internal sealed class AssistantOrganizationSettingsConfiguration : IEntityTypeConfiguration<AssistantOrganizationSettings>
 {
     public void Configure(EntityTypeBuilder<AssistantOrganizationSettings> builder)
@@ -18,6 +19,7 @@ internal sealed class AssistantOrganizationSettingsConfiguration : IEntityTypeCo
         builder.Property(value => value.Effort).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.MaskedKeySuffix).HasMaxLength(TextLimits.ShortName);
         builder.HasIndex(value => value.TenantId).IsUnique();
+        builder.Property(value => value.EmployeeWhatsAppEnabled).HasDefaultValue(false);
         builder.OwnsOne(value => value.MonthlyBudget, money =>
         {
             money.Property(value => value.Amount).HasColumnName("MonthlyBudgetAmount").HasPrecision(18, 6);
