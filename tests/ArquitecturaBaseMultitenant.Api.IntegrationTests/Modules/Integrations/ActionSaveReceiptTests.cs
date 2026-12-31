@@ -12,9 +12,11 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -28,13 +30,12 @@ public sealed class ActionSaveReceiptTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Theory]
-    [InlineData("users.invite@1")]
-    [InlineData("forms.settings.edit@1")]
-    public Task A_second_host_recovers_the_committed_action_only_for_the_authorized_owner(string action) =>
-        VerifyAsync(action);
+    [Fact]
+    public Task A_second_host_recovers_the_invitation_without_a_second_audit_entry() =>
+        VerifyAsync("users.invite@1");
 
     [Theory]
+    [InlineData("forms.settings.edit@1")]
     [InlineData("forms.settings.edit@2")]
     [InlineData("catalogoptions.edit@1")]
     [InlineData("formfolders.create@1")]
@@ -79,6 +80,7 @@ public sealed class ActionSaveReceiptTests(ApiFactory factory)
         Assert.Equal(data.TenantId, saved.TenantId);
         Assert.Null(await ReceiptAsync(second.Services, data.OtherTenantId, request.Key));
 
+        var auditId = invite ? await InvitationAuditAsync(second.Services, saved) : (Guid?)null;
         caller.Allowed = false;
         Assert.Equal(CapabilityErrors.NotAvailable, (await ExecuteAsync(second.Services, request)).Error);
         caller.Allowed = true;
@@ -88,6 +90,7 @@ public sealed class ActionSaveReceiptTests(ApiFactory factory)
         Assert.Equal(RequestErrors.IdempotencyKeyReused,
             (await ExecuteAsync(second.Services, request with { BodyHash = new string('b', 64) })).Error);
         Assert.Equal(1, writes);
+        if (invite) Assert.Equal(auditId, await InvitationAuditAsync(factory.Services, saved));
 
         async Task<Result<object>> ExecuteAsync(IServiceProvider host, IdempotentRequest operation, bool restrictedRole = false)
         {
@@ -139,6 +142,18 @@ public sealed class ActionSaveReceiptTests(ApiFactory factory)
                     return result;
                 }, Ct);
         }
+    }
+
+    private static async Task<Guid> InvitationAuditAsync(IServiceProvider host, DurableIdempotencyBinding receipt)
+    {
+        await using var scope = host.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(receipt.TenantId);
+        var entry = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AuditEntry>()
+            .AsNoTracking().SingleAsync(row => row.EntityType == nameof(Invitation) && row.EntityId == receipt.TargetId, Ct);
+        Assert.Equal(AuditAction.Created, entry.Action);
+        Assert.Equal(AuditActorKind.User, entry.ActorKind);
+        Assert.Equal(receipt.OwnerUserId, entry.ActorId);
+        return entry.Id;
     }
 
     private static async Task<DurableIdempotencyBinding?> ReceiptAsync(IServiceProvider host, Guid tenantId, Guid key)
