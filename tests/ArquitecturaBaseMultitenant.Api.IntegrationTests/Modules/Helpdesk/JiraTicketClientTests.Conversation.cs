@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 public sealed partial class JiraTicketClientTests
 {
     private const string Ticket = "/rest/api/3/issue/123";
-    private const string Comments = Ticket + "/comment?startAt=";
+    private const string Comments = Ticket + "/comment?expand=properties&startAt=";
     private const string Changes = Ticket + "/changelog?startAt=";
     private const string FirstComments = Comments + "0&maxResults=100";
     private const string FirstChanges = Changes + "0&maxResults=100";
@@ -122,6 +122,32 @@ public sealed partial class JiraTicketClientTests
         Assert.Null(withdrawn.Text);
         Assert.Null(withdrawn.MessageId);
         Assert.DoesNotContain(result.Comments, c => c.Id == "22");
+    }
+
+    internal static async Task CheckJoinPayloadAsync(Guid id, string text)
+    {
+        var posts = 0;
+        using var scene = Conversation(call =>
+        {
+            Assert.Equal(HttpMethod.Post, call.Method);
+            Assert.Equal(Ticket + "/comment", call.Path);
+            Assert.Equal(1, ++posts);
+            using var actual = JsonDocument.Parse(call.Body);
+            Assert.DoesNotContain("[soporte:", actual.RootElement.GetProperty("body").GetRawText(), StringComparison.Ordinal);
+            var content = text.Split('\n').Select(line =>
+                new { type = "paragraph", content = new[] { new { type = "text", text = line } } }).ToArray();
+            var expected = JsonSerializer.SerializeToElement(new
+            {
+                body = new { type = "doc", version = 1, content },
+                properties = new[] { new { key = "helpdesk.join", value = new { messageId = id.ToString("N") } } },
+            });
+            Assert.True(JsonElement.DeepEquals(expected, actual.RootElement),
+                "El comentario no coincide con el conjunto de campos previsto para el contraste.");
+            return Json(new { id = "901" }, HttpStatusCode.Created);
+        });
+        var sent = await scene.Client.JoinCommentAsync(Target, "123", id, text, Ct);
+        Assert.Equal(HelpdeskTicketOutcome.Linked, sent.Outcome);
+        Assert.Equal(1, posts);
     }
 
     [Fact]

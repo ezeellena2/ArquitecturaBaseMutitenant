@@ -145,6 +145,21 @@ public sealed class HelpdeskAccessPolicyTests
     }
 
     [Fact]
+    public void A_current_follower_can_answer_a_resolved_shared_request_without_becoming_its_author()
+    {
+        var follower = Person(Guid.CreateVersion7(), Guid.CreateVersion7());
+        var closed = Shared with { Status = HelpdeskRequestStatus.Resolved };
+
+        Assert.True(follower.CanReply(closed, participates: true, authorActive: true));
+        Assert.False(follower.IsOwn(closed));
+        Assert.False(follower.CanReply(closed, participates: false, authorActive: true));
+        Assert.False(follower.CanReply(Private, participates: true, authorActive: true));
+        Assert.False(follower.CanReply(closed with { TenantId = Guid.CreateVersion7() }, true, true));
+        Assert.False(follower.CanReply(closed with { Status = HelpdeskRequestStatus.Deleted }, true, true));
+        Assert.False(Person(author, period, request: false).CanReply(closed, true, true));
+    }
+
+    [Fact]
     public void Delete_includes_read_all_but_read_all_does_not_imply_delete()
     {
         Assert.Contains(Permissions.Helpdesk.ReadAll, Permissions.Inclusions.Effective([Permissions.Helpdesk.Delete]));

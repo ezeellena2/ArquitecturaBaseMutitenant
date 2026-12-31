@@ -160,8 +160,17 @@ public sealed class HelpdeskRequestPersistenceTests(ApiFactory factory)
         foreach (var route in new[] { Requests, Base + "own-requests" })
         {
             var path = route + "?search=catalogo&type=Problem&status=Open";
-            await ConstantQueryCount.AssertAsync(recorder, "GET " + route,
+            var (_, large) = await ConstantQueryCount.AssertAsync(recorder, "GET " + route,
                 size => ConstantQueryCount.GetPageAsync(client, path, size, Ct, "limit"));
+            if (route == Base + "own-requests")
+            {
+                // Incluso el contador de novedades debe llegar al pedido por id, no solo por organización.
+                var pending = large.First(command => command.Sql.Contains("HelpdeskFacts", StringComparison.Ordinal)
+                    && command.Sql.Contains("HelpdeskRequests", StringComparison.Ordinal));
+                Assert.NotNull(pending.Plan);
+                Assert.Contains(pending.Plan.Split('\n'), line => line.Contains("Index Cond", StringComparison.Ordinal)
+                    && line.Contains("RequestId", StringComparison.Ordinal) && line.Contains("\\\"Id\\\"", StringComparison.Ordinal));
+            }
             using var page = await client.GetAsync(path, Ct);
             var exact = await ReadAsync(page);
             Assert.Equal(1000, exact.GetProperty("totalCount").GetInt32());

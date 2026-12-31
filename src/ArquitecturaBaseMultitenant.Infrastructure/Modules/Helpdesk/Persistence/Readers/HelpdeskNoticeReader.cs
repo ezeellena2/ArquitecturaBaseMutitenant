@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 
-/// <summary>Agrupa los hechos vigentes antes del límite de campana. En S2 solo participa el autor de su período.</summary>
+/// <summary>Agrupa los hechos vigentes del autor o seguidor de este período antes del límite de campana.</summary>
 internal sealed class HelpdeskNoticeReader(ApplicationDbContext db, ITenantContext tenant) : IHelpdeskNoticeReader
 {
     public async Task<IReadOnlyList<HelpdeskNoticeRow>> ListUnseenAsync(HelpdeskMemberAccess member, int limit, CancellationToken ct)
@@ -17,13 +17,9 @@ internal sealed class HelpdeskNoticeReader(ApplicationDbContext db, ITenantConte
         var facts = db.Set<HelpdeskFact>().AsNoTracking()
             .Where(fact => fact.TenantId == tenantId && fact.WithdrawnAtUtc == null);
         var unseen =
-            from participant in db.Set<HelpdeskParticipant>().AsNoTracking()
-            join request in db.Set<HelpdeskRequest>().AsNoTracking() on participant.RequestId equals request.Id
-            join fact in facts on request.Id equals fact.RequestId
-            where participant.TenantId == tenantId && request.TenantId == tenantId
-                && participant.UserId == member.UserId && participant.PeriodId == member.PeriodId
-                && request.AuthorId == member.UserId && request.AuthorPeriodId == member.PeriodId
-                && fact.Revision > participant.SeenRevision
+            from participant in HelpdeskParticipationPolicy.Current(db, tenantId, member)
+            join fact in facts on participant.RequestId equals fact.RequestId
+            where fact.Revision > participant.SeenRevision
             group fact by new { fact.RequestId, fact.Episode } into episode
             select new { episode.Key.RequestId, episode.Key.Episode, Revision = episode.Max(row => row.Revision) };
         var latest =

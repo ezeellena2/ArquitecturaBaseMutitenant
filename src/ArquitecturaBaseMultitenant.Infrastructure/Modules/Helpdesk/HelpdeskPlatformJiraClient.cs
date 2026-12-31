@@ -31,6 +31,9 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
     public async Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, string text, CancellationToken ct) =>
         await OpenAsync(ct) is { } client ? await client.CommentAsync(target, jiraId, messageId, text, ct) : Unavailable;
 
+    public async Task<HelpdeskTicketResult> JoinCommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, string text, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.JoinCommentAsync(target, jiraId, messageId, text, ct) : Unavailable;
+
     public async Task<HelpdeskTicketResult> ReopenAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, CancellationToken ct) =>
         await OpenAsync(ct) is { } client ? await client.ReopenAsync(target, jiraId, messageId, ct) : Unavailable;
 

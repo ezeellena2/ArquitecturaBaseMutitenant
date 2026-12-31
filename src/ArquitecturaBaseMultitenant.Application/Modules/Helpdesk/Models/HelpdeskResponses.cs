@@ -36,6 +36,7 @@ public sealed record HelpdeskCaptureResponse(Guid FileId, int Position);
 
 public sealed record HelpdeskRequestCapabilities(bool ViewCaptures)
 {
+    public bool Join { get; init; }
     public bool Reply { get; init; }
     public bool Confirm { get; init; }
     public bool Delete { get; init; }

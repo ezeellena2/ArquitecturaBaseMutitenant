@@ -178,7 +178,7 @@ flowchart TD
 | Caso | Cambio de ejemplo | Resultado que se exige |
 |---|---|---|
 | 1 · [Archivos privados](../rules/archivos.md) | Descarga en Formularios o WhatsApp | Sin sesión se recibe 401. Otra organización no puede abrir el adjunto. La descarga exige el vínculo correcto. |
-| 2 · [Permisos en caché](../rules/cache.md) | Etiquetas o permisos de roles | Dos miembros ven los permisos nuevos después del commit. Un worker comparte la lectura de permisos dentro de una decisión y la renueva en la siguiente. |
+| 2 · [Permisos en caché](../rules/cache.md) | Etiquetas, permisos de roles o `HelpdeskAccessGuard` | Dos miembros ven los permisos nuevos después del commit. Un worker comparte la lectura de permisos dentro de una decisión y la renueva en la siguiente. En Soporte, retirar la lectura durante la última comprobación de membresía impide entregar contenido privado en lista y detalle. |
 | 3 · [Carga fallida](../rules/cache.md) | Carga de caché compartida | Tras una excepción se vuelve a consultar. La siguiente lectura reutiliza la respuesta exitosa. |
 | 4 · [Generaciones](../rules/cache.md) | Lectura de versiones de caché | Una escritura sin confirmar queda fuera de la lectura. Una carga que cruza un commit descarta el valor anterior. Los datos comunes se reutilizan sin SQL y se invalidan en la otra réplica. |
 | 5 · [Dos versiones](../rules/cache.md) | Etiquetas y claves de roles | Una escritura que omite la etiqueta deja el valor anterior. Avanzarla permite leer el nuevo. Revisá el orden del despliegue. |

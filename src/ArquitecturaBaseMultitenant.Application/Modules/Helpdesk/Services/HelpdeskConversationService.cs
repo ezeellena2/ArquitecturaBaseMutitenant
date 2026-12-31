@@ -50,10 +50,11 @@ internal sealed class HelpdeskConversationService(HelpdeskAccessGuard access, IH
             var actor = await access.CheckMemberAsync(token);
             if (actor.IsFailure) return actor.Error;
             var member = actor.Value;
-            if (!member.SamePeriod(initial.Value) || row is null || !member.Policy.CanRead(row.GetScope()))
+            if (!member.SamePeriod(initial.Value) || row is null)
                 return HelpdeskRequestErrors.NotFound;
             var state = await reader.ConversationAsync(id, member, token);
-            if (state is null || state.Scope != row.GetScope()) return HelpdeskRequestErrors.NotFound;
+            if (state is null || state.Scope != row.GetScope() || !member.Policy.CanRead(state.Scope, state.Participates))
+                return HelpdeskRequestErrors.NotFound;
             if (confirmation is not null && !member.Policy.IsOwn(state.Scope)) return HelpdeskAccessGuard.Forbidden;
             if (row.Status == HelpdeskRequestStatus.Deleted || row.DeliveryState == HelpdeskDeliveryState.Stopped)
                 return RequestErrors.ConcurrencyConflict;
@@ -75,7 +76,8 @@ internal sealed class HelpdeskConversationService(HelpdeskAccessGuard access, IH
         if (result.IsFailure) return result.Error;
         var recipient = await access.CheckMemberAsync(ct);
         if (recipient.IsFailure || !initial.Value.SamePeriod(recipient.Value)
-            || await reader.FindScopeAsync(id, ct) is not { Scope: var scope } || !recipient.Value.Policy.CanRead(scope))
+            || await reader.FindScopeAsync(id, ct, recipient.Value) is not { } saved
+            || !recipient.Value.Policy.CanRead(saved.Scope, saved.Participates))
             return HelpdeskRequestErrors.NotFound;
         return result;
     }
@@ -90,7 +92,9 @@ internal sealed class HelpdeskConversationService(HelpdeskAccessGuard access, IH
                 var row = await requests.LockAsync(id, token);
                 var current = await access.CheckMemberAsync(token);
                 if (current.IsFailure) return current.Error;
-                if (!current.Value.SamePeriod(initial.Value) || row is null || !current.Value.Policy.CanRead(row.GetScope()))
+                if (!current.Value.SamePeriod(initial.Value) || row is null
+                    || await reader.FindScopeAsync(id, token, current.Value) is not { } saved
+                    || saved.Scope != row.GetScope() || !current.Value.Policy.CanRead(saved.Scope, saved.Participates))
                     return HelpdeskRequestErrors.NotFound;
                 if (row.JiraId is null || row.Status == HelpdeskRequestStatus.Deleted) return RequestErrors.ConcurrencyConflict;
                 if (row.RequestRefresh(clock.GetUtcNow().UtcDateTime)) await turns.SendAsync(token);
