@@ -32,6 +32,15 @@ flowchart TD
 - **Desconocido en el bot de Plataforma:** un desconocido recibe «Crear mi cuenta» hacia `/registro?channel=whatsapp` (sin teléfono en la URL) o, con el registro cerrado o su país fuera de la lista, los botones `bot.sign-in` y `bot.recover`. Con las consultas prendidas, el menú empieza por «Entrar a mi cuenta», que ocupa un lugar de los diez. Los textos usan el nombre de la app que guarda Plataforma (`PlatformSettings.AppName`). Detalle del ingreso: [Identidad](identidad.md#sin-enlaces-de-ingreso).
 - El bot decide con la cuenta y el método originales de la entrada (`OriginalUserId`, `OriginalMethodId`), tomados bajo lock; nunca se apropia de historia de otro dueño del número.
 
+### Soporte en el menú de Plataforma
+
+Con Consultas habilitadas, la opción editable `Support` inicia el recorrido guiado solo al elegir la fila vigente del menú. Escribir «soporte» sigue siendo una consulta normal. «Entrar a mi cuenta» conserva el primer lugar y un operador que tomó el chat conserva la atención. La respuesta a un aviso de Soporte sigue el [circuito de avisos](soporte.md#avisos-de-soporte-por-whatsapp) y solo puede devolver el enlace autorizado.
+
+- El permiso `platform.whatsapp.manage` permite configurar el rótulo. La opción no admite equipo ni respuesta fija. El bot de una organización la rechaza. Al cambiar entre este destino y otro se renueva el identificador para que una elección anterior no abra un pedido.
+- `supportAvailable` en la respuesta del editor indica si está disponible el recorrido. Sin él se pueden conservar o quitar las opciones existentes y editar las demás. WhatsApp oculta esas filas. La disponibilidad del recorrido no concede permisos sobre ninguna organización.
+- Antes de copiar el mensaje a Consultas, el canal entrega al puerto `IServiceRequestIntake` la identidad verificada y el identificador de entrada bajo el bloqueo del chat. El recorrido reconoce también sus pasos vencidos o revocados. Consultas solo conserva «Pedido de soporte» en el hilo y en la vista previa, sin foto ni vínculo de descarga. El ingreso no usa IA. La creación y la respuesta diferida requieren nueva autorización.
+- **Convivencia de versiones.** Mantener la admisión apagada hasta que todos los lectores del menú y de las respuestas reconozcan el destino y los botones. Para quitar el módulo, dejar de admitir inicios y proteger los borradores pendientes hasta que se agoten antes de retirar el lector. Ver [ADR 0060](../decisions/0060-dos-versiones-conviven.md) y [H7](../plans/soporte/spec-parte-contratos-y-pruebas.md#h7--entrada-de-plataforma--s7).
+
 ## Equipos y atención
 
 **Orden del hilo.** En Chats, Consultas y Mensajes, la API devuelve primero lo más reciente y desempata por identificador. La web acumula las páginas sin duplicar mensajes e invierte el conjunto para mostrar primero lo más antiguo. Conserva el orden del servidor aunque una hora llegue con segundos enteros y otra incluya fracciones. Lo comprueban `conversation.test.ts` y el recorrido simulado `fotos-whatsapp`, que compara cada intercambio con la posición de los mensajes en pantalla.

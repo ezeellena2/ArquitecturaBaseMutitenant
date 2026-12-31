@@ -88,7 +88,7 @@ public sealed record UpdateWhatsAppBotRequest(string? Welcome, string? OutOfHour
     IReadOnlyList<WhatsAppBotMenuOptionInput>? Menu, bool? AskPromotions, bool? OfferAccountLink, Guid? EmployeesTeamId, uint? Version);
 
 public sealed record PlatformWhatsAppBotResponse(string Welcome, string OutOfHours, WhatsAppBotSchedule Schedule,
-    IReadOnlyList<WhatsAppBotMenuOption> Menu, uint Version);
+    IReadOnlyList<WhatsAppBotMenuOption> Menu, uint Version, bool SupportAvailable);
 
 public sealed record UpdatePlatformWhatsAppBotRequest(string? Welcome, string? OutOfHours, WhatsAppBotScheduleInput? Schedule,
     IReadOnlyList<WhatsAppBotMenuOptionInput>? Menu, uint? Version);

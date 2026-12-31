@@ -355,7 +355,7 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
     private static JsonElement Consultation(JsonElement list, string waId) =>
         list.GetProperty("conversations").GetProperty("items").EnumerateArray().Single(row => row.GetProperty("displayNumber").GetString() == waId);
 
-    private static async Task<Guid> VerifiedPhoneAccountAsync(WebApplicationFactory<Program> host, string phone)
+    internal static async Task<Guid> VerifiedPhoneAccountAsync(WebApplicationFactory<Program> host, string phone, DateTime? verifiedAtUtc = null)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var user = Guid.Empty;
@@ -364,14 +364,14 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
             user = (await scope.ServiceProvider.GetRequiredService<Application.Interfaces.Persistence.IUserRepository>()
                 .CreateAsync("Persona", "es-AR", "America/Argentina/Buenos_Aires", ct)).Id;
             var method = Domain.Authentication.LoginMethod.CreatePhone(user, Domain.ValueObjects.PhoneNumber.Create(phone).Value);
-            method.Verify(scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+            method.Verify(verifiedAtUtc ?? scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
             scope.ServiceProvider.GetRequiredService<Application.Interfaces.Persistence.ILoginMethodRepository>().Add(method);
             return Domain.Results.Result.Success();
         }, Application.Interfaces.Persistence.CommitPolicy.OnSuccess, Ct);
         return user;
     }
 
-    private static object Bot(object[] menu, uint version) => new
+    internal static object Bot(object[] menu, uint version) => new
     {
         welcome = "Bienvenidos",
         outOfHours = "Estamos cerrados",
@@ -384,7 +384,7 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
         version,
     };
 
-    private static async Task InboundAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from, object content)
+    internal static async Task InboundAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from, object content)
     {
         var message = new Dictionary<string, object>
         {
@@ -408,7 +408,7 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
         await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct);
     }
 
-    private static async Task<IReadOnlyList<WhatsAppOutboundMessage>> OutboxAsync(WebApplicationFactory<Program> host, string to)
+    internal static async Task<IReadOnlyList<WhatsAppOutboundMessage>> OutboxAsync(WebApplicationFactory<Program> host, string to)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var protector = scope.ServiceProvider.GetRequiredService<IPayloadProtector>();
