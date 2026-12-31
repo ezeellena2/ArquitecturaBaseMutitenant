@@ -59,7 +59,7 @@ flowchart TD
 - `Infrastructure/Caching/RolePermissionCache.cs` para una clave privada y una carga con seguridad por fila.
 
 ## Lo verifica
-- `HelpdeskPermissionChangeTests.Private_content_requires_read_all_after_the_final_member_read` retira solo el permiso de leer todos los pedidos durante la comprobación final de la membresía. Verifica la lista y el detalle privados con y sin revocación. El caso 2 del arnés lo ejecuta al cambiar `HelpdeskAccessGuard`. En otros guardas revisá qué esperas separan la carga de generaciones de la decisión.
+- `HelpdeskPermissionChangeTests.Private_content_requires_read_all_after_the_final_member_read` (E9) retira solo el permiso de leer todos los pedidos durante la comprobación final de la membresía. Verifica la lista y el detalle privados con y sin revocación. El caso 2 del arnés lo ejecuta al cambiar `HelpdeskAccessGuard`. En otros guardas revisá qué esperas separan la carga de generaciones de la decisión.
 - El [selector del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) vincula los contadores HTTP, las reservas y la autorización del Asistente con pruebas de caída, pérdida de titularidad y revocación entre copias. `WhatsAppAssistantConsentGuardTests` (E2) simula dos decisiones en una petición con el permiso vigente y con una revocación entre ambas. Falta comprobar el corte por HTTP al conectar la ruta.
 - `DistributedRateLimitTests` (E9) cubre cuotas entre dos API con caída y vuelta de Redis. `RedisExclusiveSlotsTests` (E18) cubre pérdida de la reserva. La conmutación entre nodos se verifica aparte en la topología del despliegue.
 - `CacheArchitectureTests` (E9): solo `Infrastructure/Caching` toca Redis, toda lectura sale del inventario, guarda DTO y no arma claves a mano.
