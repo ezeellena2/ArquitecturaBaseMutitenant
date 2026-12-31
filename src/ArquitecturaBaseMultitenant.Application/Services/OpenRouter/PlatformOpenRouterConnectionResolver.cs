@@ -22,23 +22,29 @@ internal sealed class PlatformOpenRouterConnectionResolver(IOpenRouterConnection
         if (binding.Account.Owner != OpenRouterOwner.Platform || binding.ConnectionId != PlatformOpenRouterConnection.SingletonId)
             return AccessErrors.Wrong;
 
-        var (current, reservation) = await source.ReadAsync(attempt, OpenRouterUsagePhase.Dispatch, ct);
-        var authorized = resolver.Resolve(attempt, current, reservation, current?.Connection, ct);
+        var authorized = await CheckAsync(attempt, null, ct);
         if (authorized.IsFailure) return authorized.Error;
 
         var (version, row) = await repository.ReadAsync(ct);
         ct.ThrowIfCancellationRequested();
         if (row is null || version != authorized.Value.Version) return AccessErrors.Wrong;
         var opened = new OpenRouterUsageConnection(PlatformOpenRouterConnection.SingletonId, null, version, authorized.Value.CanInfer);
-        var valid = resolver.Resolve(attempt, current, reservation, opened, ct);
+        // La autorización inicial no cubre una revocación mientras se esperaba la fila.
+        var valid = await CheckAsync(attempt, opened, ct);
         if (valid.IsFailure) return valid.Error;
 
         var usable = CanOpen(row);
         ct.ThrowIfCancellationRequested();
         if (!usable) return AccessErrors.Wrong;
 
-        (current, reservation) = await source.ReadAsync(attempt, OpenRouterUsagePhase.Dispatch, ct);
-        return resolver.Resolve(attempt, current, reservation, opened, ct);
+        return await CheckAsync(attempt, opened, ct);
+    }
+
+    private async Task<Result<OpenRouterUsageConnection>> CheckAsync(OpenRouterUsageAttempt attempt,
+        OpenRouterUsageConnection? opened, CancellationToken ct)
+    {
+        var (current, reservation) = await source.ReadAsync(attempt, OpenRouterUsagePhase.Dispatch, ct);
+        return resolver.Resolve(attempt, current, reservation, opened ?? current?.Connection, ct);
     }
 
     private bool CanOpen(PlatformOpenRouterConnection row) =>

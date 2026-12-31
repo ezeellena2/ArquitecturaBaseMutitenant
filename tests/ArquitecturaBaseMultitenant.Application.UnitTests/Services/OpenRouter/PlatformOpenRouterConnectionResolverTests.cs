@@ -30,7 +30,7 @@ public sealed class PlatformOpenRouterConnectionResolverTests
         Assert.NotEqual(PlatformOpenRouterConnection.ProtectionScope, opened.Id);
         Assert.Equal(1, f.RepositoryReads);
         Assert.Equal(1, f.Openings);
-        Assert.Equal(2, f.Authorizations);
+        Assert.Equal(3, f.Authorizations);
         Assert.Equal(nameof(OpenRouterUsageConnection), opened.ToString());
     }
 
@@ -68,6 +68,17 @@ public sealed class PlatformOpenRouterConnectionResolverTests
         Assert.Equal(AccessErrors.Wrong, (await f.Resolver.OpenAsync(f.Attempt, Ct)).Error);
         Assert.Equal(1, f.RepositoryReads);
         Assert.Equal(reason is "invalid" or "unreadable" ? 1 : 0, f.Openings);
+    }
+
+    [Fact]
+    public async Task Revoking_inference_while_reading_the_row_blocks_even_the_local_opening()
+    {
+        var f = new Fixture();
+        f.DuringRepositoryRead = () => f.Scope = f.Scope with { Connection = f.Scope.Connection! with { CanInfer = false } };
+
+        Assert.Equal(AccessErrors.Wrong, (await f.Resolver.OpenAsync(f.Attempt, Ct)).Error);
+        Assert.Equal(0, f.Openings);
+        Assert.Equal(1, f.RepositoryReads);
     }
 
     [Theory]
@@ -145,7 +156,7 @@ public sealed class PlatformOpenRouterConnectionResolverTests
         {
             Assert.Equal(Attempt, attempt);
             Assert.Equal(OpenRouterUsagePhase.Dispatch, phase);
-            if (++Authorizations == 2) DuringFinalRead?.Invoke();
+            if (++Authorizations == 3) DuringFinalRead?.Invoke();
             return Task.FromResult<(OpenRouterUsageScope?, OpenRouterUsageReservation?)>((Scope, Reservation));
         }
 
