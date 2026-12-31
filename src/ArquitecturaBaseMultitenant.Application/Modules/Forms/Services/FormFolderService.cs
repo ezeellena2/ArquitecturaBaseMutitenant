@@ -129,7 +129,7 @@ internal sealed partial class FormFolderService(
         var folder = created.Value;
         repository.Add(folder);
         if (parent is not null) repository.MarkUpdated(parent);
-        idempotency?.BindIntegration(FormFolderWriteReceipts.ReferenceKind, folder.Id);
+        idempotency?.BindReceipt(FormFolderWriteReceipts.ReferenceKind, folder.Id);
         if (formIds.Length > 0)
         {
             var nowUtc = clock.GetUtcNow().UtcDateTime;

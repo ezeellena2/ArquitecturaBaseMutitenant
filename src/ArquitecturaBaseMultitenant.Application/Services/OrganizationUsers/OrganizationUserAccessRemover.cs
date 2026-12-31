@@ -87,7 +87,7 @@ internal sealed class OrganizationUserAccessRemover(
         assignments.Clear(snapshot);
     }
 
-    internal void RecordRemoval(Guid memberId) => idempotency.BindIntegration(IntegrationWriteReceipts.MemberRemoval, memberId);
+    internal void RecordRemoval(Guid memberId) => idempotency.BindReceipt(IntegrationWriteReceipts.MemberRemoval, memberId);
 
     /// <summary>Avisa el fin de la membresía a cada módulo, en el alcance de su organización y sin abrir otra UoW.</summary>
     internal async Task NotifyEndedAsync(Member member, Guid? periodId, CancellationToken cancellationToken)

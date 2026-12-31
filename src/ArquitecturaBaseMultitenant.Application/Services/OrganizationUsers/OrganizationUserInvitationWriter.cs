@@ -43,7 +43,7 @@ internal sealed class OrganizationUserInvitationWriter(
         var assigned = await assignmentManager.SetAsync(issued.Value.MemberId, desired, ct,
             memberInUnitOfWork: issued.Value.Member);
         if (assigned.IsFailure) return assigned.Error;
-        idempotency.BindIntegration(IntegrationWriteReceipts.Invitation, issued.Value.InvitationId);
+        idempotency.BindReceipt(IntegrationWriteReceipts.Invitation, issued.Value.InvitationId);
         return new OrganizationInvitationIssuedResponse(issued.Value.InvitationId, issued.Value.ExpiresAtUtc);
     }
 

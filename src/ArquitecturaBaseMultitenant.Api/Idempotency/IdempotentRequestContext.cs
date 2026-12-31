@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 
@@ -24,6 +25,23 @@ internal sealed class IdempotentRequestContext(IHttpContextAccessor? http = null
 
     (string Kind, Guid TargetId)? IIdempotentRequestScope.CommittedBinding => CommittedBinding;
 
+    public ICapabilityCaller? ActionCaller { get; private set; }
+
+    public (Guid TenantId, Guid OwnerId)? ActionOwner { get; private set; }
+
+    internal IDisposable EnterAction(ICapabilityCaller caller, Guid tenantId, Guid ownerId)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        lock (_gate)
+        {
+            if (ActionCaller is not null || Request is not null || ReservationId is not null || HasReference || CommittedBinding is not null)
+                throw new InvalidOperationException("An action cannot replace an existing caller or receipt.");
+            ActionCaller = caller;
+            ActionOwner = (tenantId, ownerId);
+            return new Attempt(this, action: true);
+        }
+    }
+
     public IDisposable Enter(IdempotentRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -39,7 +57,7 @@ internal sealed class IdempotentRequestContext(IHttpContextAccessor? http = null
         }
     }
 
-    private sealed class Attempt(IdempotentRequestContext owner) : IDisposable
+    private sealed class Attempt(IdempotentRequestContext owner, bool action = false) : IDisposable
     {
         private bool _disposed;
 
@@ -49,7 +67,12 @@ internal sealed class IdempotentRequestContext(IHttpContextAccessor? http = null
             {
                 if (_disposed) return;
                 _disposed = true;
-                owner.Request = null;
+                if (action)
+                {
+                    owner.ActionCaller = null;
+                    owner.ActionOwner = null;
+                }
+                else owner.Request = null;
             }
         }
     }

@@ -1,0 +1,111 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.AssistantActions;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantActions;
+using ArquitecturaBaseMultitenant.Api.Modules.Forms;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
+
+/// <summary>Dos servidores comparten el comprobante de la persona, sin repetir la escritura.</summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class ActionSaveReceiptTests(ApiFactory factory)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("users.invite@1")]
+    [InlineData("forms.settings.edit@1")]
+    public async Task A_second_host_recovers_the_committed_action_only_for_the_authorized_owner(string action)
+    {
+        var edit = action == "forms.settings.edit@1";
+        IAssistantActionScenarioSource scenarios = edit ? new FormSettingsActionScenarios() : new OrganizationUserActionScenarios();
+        var data = await scenarios.PrepareAsync(factory, action, Ct);
+        using var client = data.Client;
+        await using var second = factory.WithWebHostBuilder(_ => { });
+        var request = new IdempotentRequest(Guid.NewGuid(), new string('a', 64), "test:" + action);
+        var caller = new McpActionInvokerTests.Caller { Channel = CapabilityChannel.WhatsApp };
+        var writes = 0;
+
+        if (!edit)
+        {
+            // El rol de Configuración exige la pantalla. La invitación permitida solo otorga lectura de empresas.
+            var restricted = await ExecuteAsync(factory.Services, request with { Key = Guid.NewGuid() }, restrictedRole: true);
+            Assert.Equal(CapabilityErrors.NotAvailable, restricted.Error);
+            Assert.Equal(0, writes);
+        }
+        var first = await ExecuteAsync(factory.Services, request);
+        Assert.True(first.IsSuccess, first.Error.Code);
+        var saved = await ReceiptAsync(second.Services, data.TenantId, request.Key);
+        Assert.NotNull(saved);
+        Assert.Equal(data.Requester.UserId, saved.OwnerUserId);
+        Assert.Equal(data.TenantId, saved.TenantId);
+        Assert.Null(await ReceiptAsync(second.Services, data.OtherTenantId, request.Key));
+
+        caller.Allowed = false;
+        Assert.Equal(CapabilityErrors.NotAvailable, (await ExecuteAsync(second.Services, request)).Error);
+        caller.Allowed = true;
+        var repeated = await ExecuteAsync(second.Services, request);
+        Assert.True(repeated.IsSuccess, repeated.Error.Code);
+        Assert.Equal(JsonSerializer.Serialize(first.Value), JsonSerializer.Serialize(repeated.Value));
+        Assert.Equal(RequestErrors.IdempotencyKeyReused,
+            (await ExecuteAsync(second.Services, request with { BodyHash = new string('b', 64) })).Error);
+        Assert.Equal(1, writes);
+
+        async Task<Result<object>> ExecuteAsync(IServiceProvider host, IdempotentRequest operation, bool restrictedRole = false)
+        {
+            await using var parent = host.CreateAsyncScope();
+            var services = parent.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(data.TenantId);
+            return await services.GetRequiredService<ILinkedAccountScope>().RunForLinkedAccountAsync<IServiceProvider, object>(
+                data.Requester.UserId, async (inner, token) =>
+                {
+                    var source = inner.GetServices<IAssistantActionSource>().OfType<IAssistantActionSaveSource>()
+                        .Single(candidate => candidate.Definitions.Any(definition => definition.Key == action));
+                    var definition = source.Definitions.Single(item => item.Key == action);
+                    var inputs = restrictedRole ? data.Valid.Values.Where(v => v.Field is "email" or "roles").ToArray()
+                        : edit ? data.Valid.Values : data.Hidden.Values;
+                    var draft = new AssistantActionDraft(definition, data.Valid.Target, inputs);
+                    var binding = inner.GetRequiredService<IdempotentRequestContext>();
+                    var invoker = ActivatorUtilities.CreateInstance<ActionSaveInvoker>(inner);
+                    IAssistantActionWriter writer = edit
+                        ? new FormSettingsActionWriter(inner.GetRequiredService<IFormSettingsService>(), inner.GetRequiredService<ITenantContext>())
+                        : new OrganizationUserActionWriter(inner.GetRequiredService<IOrganizationUserService>());
+                    var destination = new ActionSaveInvoker.Destination(writer.SaveRoutes, (prepared, ct) =>
+                    {
+                        writes++;
+                        return writer.WriteAsync(prepared, ct);
+                    });
+                    var result = await invoker.InvokeAsync(source, destination, draft, edit ? 0u : null, caller, operation, token);
+                    Assert.Null(binding.ActionCaller);
+                    Assert.Null(binding.ActionOwner);
+                    Assert.Null(binding.Request);
+                    Assert.Null(binding.CommittedBinding);
+                    return result;
+                }, Ct);
+        }
+    }
+
+    private static async Task<DurableIdempotencyBinding?> ReceiptAsync(IServiceProvider host, Guid tenantId, Guid key)
+    {
+        await using var scope = host.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<DurableIdempotencyBinding>()
+            .AsNoTracking().SingleOrDefaultAsync(row => row.Key == key, Ct);
+    }
+}

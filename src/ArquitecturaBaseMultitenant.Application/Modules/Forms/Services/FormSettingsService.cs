@@ -2,6 +2,8 @@ using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -18,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 internal sealed class FormSettingsService(IFormSettingsReader reader, IFormSettingsRepository repository, FormSettingsResolver resolver,
     IUnitOfWork unitOfWork, IRequestValidator validator, PlatformSettingsAuditWriter audit, TimeProvider clock,
-    ILogger<FormSettingsService> logger) : IFormSettingsService
+    IDurableIdempotencyWriter idempotency, ITenantContext tenant, ILogger<FormSettingsService> logger) : IFormSettingsService
 {
     public Task<Result<FormOrganizationSettingsResponse>> GetOrganizationAsync(CancellationToken ct) =>
         OperationLog.RunAsync<FormOrganizationSettingsResponse>(logger, clock, "FormSettingsGetOrganization",
@@ -59,6 +61,7 @@ internal sealed class FormSettingsService(IFormSettingsReader reader, IFormSetti
                     if (documentsUpdated.IsFailure) return Result.Failure<FormOrganizationSettings>(documentsUpdated.Error);
                 }
                 if (existing is null) repository.Add(row); else repository.MarkUpdated(row);
+                idempotency.BindReceipt(FormSettingsWriteReceipts.ReferenceKind, tenant.RequiredTenantId);
                 return row;
             }, CommitPolicy.OnSuccess, ct);
             return VersionResponse.Of(saved);

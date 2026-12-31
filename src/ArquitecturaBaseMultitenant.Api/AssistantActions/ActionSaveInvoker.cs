@@ -49,6 +49,7 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         if (initial is not null) return initial;
 
         if (request is null) return await ExecuteAsync(source, writer, input, null, ct);
+        using var authorization = binding.EnterAction(caller, tenantId, owner);
         var recovered = await RecoverAsync(input, request, ct);
         if (recovered is not null) return recovered;
 
