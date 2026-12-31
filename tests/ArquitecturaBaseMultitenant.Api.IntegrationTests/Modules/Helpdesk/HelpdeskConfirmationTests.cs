@@ -188,6 +188,9 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
             return ReadAsync(target, jiraId, ct);
         }
 
+        public Task<HelpdeskTicketResult> JoinCommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, string text, CancellationToken ct) =>
+            throw new InvalidOperationException("Unexpected join.");
+
         public Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, string text,
             CancellationToken ct)
         {

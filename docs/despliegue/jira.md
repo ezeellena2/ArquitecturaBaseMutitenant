@@ -24,10 +24,19 @@ Escribí un motivo sin claves ni identificadores de prueba. Si pegás la clave n
 | `Helpdesk:CustomerLabel` | Etiqueta única de la instalación. Después de `cliente-` usá de 2 a 12 letras minúsculas sin acentos o dígitos. Empezá con una letra. |
 | `Helpdesk:Jira:WebhookSecret` | Secreto de firma de los avisos entrantes, independiente del token. Sin él no se habilita la recepción. |
 | `Helpdesk:SyncWorkerEnabled` | Controla el consumo de turnos de esta copia. Apagarlo mantiene el guardado de pedidos y la tarea diaria. |
+| `Helpdesk:JoinWritesEnabled` | Permite guardar adhesiones. Por defecto está apagado, incluso con Soporte activo. |
+
+## Cómo habilitar adhesiones entre versiones
+
+1. Aplicá `HelpdeskJoinMessage` después de `HelpdeskSimilarSearch`. Dejá apagada la escritura de adhesiones. La búsqueda y la lectura siguen disponibles. Las copias nuevas ya reconocen los acuses de adhesión.
+2. Retirá todas las copias anteriores que puedan procesar turnos, incluidas las que podrían volver ante una reversión. Verificá que la imagen de respaldo también reconozca `IsJoin` y la propiedad `helpdesk.join`.
+3. Recién en el despliegue siguiente se puede habilitar `Helpdesk__JoinWritesEnabled`. Para frenar nuevas adhesiones, apagá la escritura y mantené lectores compatibles para procesar las pendientes. La migración impide perder la distinción si existen adhesiones.
 
 ## Qué sale del sistema
 
 El alta envía título, descripción, tipo, nombre de la organización y un enlace al detalle autorizado de Plataforma. Agrega etiquetas de instalación, organización y pedido. Cuando corresponda incluye pantalla, ruta, versión y referencia técnica del error. Los archivos quedan en la aplicación. Quien abre el enlace necesita su propio acceso a la bandeja.
+
+Al sumarse, el comentario contiene solo el aviso y la aclaración opcional. La propiedad técnica `helpdesk.join`, legible por API, identifica el mensaje para recuperar el acuse sin duplicarlo. La aplicación no agrega la identidad de quien se suma.
 
 El texto que escriba la persona puede contener datos personales. La marca **Privado** restringe la lectura en la organización. El equipo con acceso a Jira puede leer la copia enviada. Borrar el pedido por vencimiento en la aplicación no elimina por sí solo la copia externa.
 

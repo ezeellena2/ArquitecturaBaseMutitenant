@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -11,6 +12,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
@@ -194,7 +196,7 @@ public sealed class HelpdeskReadSourceTests
                     Task.FromResult<HelpdeskSettingsResponse?>(new(4, 2, 1, ClosedDays, 500, 1)),
             });
             var queries = new HelpdeskRequestQueryService(Actor.Guard, reader, names, settings, fixture.Validator,
-                fixture.TimeProvider, fixture.Logger);
+                fixture.TimeProvider, fixture.Logger, Options.Create(new HelpdeskOptions()));
             Source = new(queries, InterfaceStub.Of<IHelpdeskRequestService>(new()));
         }
 
