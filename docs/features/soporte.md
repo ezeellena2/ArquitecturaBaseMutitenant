@@ -10,6 +10,7 @@ Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `Helpde
 | --- | --- |
 | Organización con `helpdesk.request` | Crear y consultar los pedidos propios y seguidos de la membresía actual. Un enlace compartido permite abrir un pedido de otra persona de la misma organización mientras siga abierto. |
 | Organización con `helpdesk.readall` | Consultar todos los pedidos de la organización, incluidos los privados. |
+| Plataforma con `platform.helpdesk.manage` | Incluye lectura. Puede elegir el pedido correcto entre coincidencias verificadas o reanudar un envío frenado. Ambas decisiones exigen motivo, versión, segundo factor reciente y evento de seguridad. Solo desde la bandeja web, porque la elección requiere intervención humana. |
 | Plataforma con `platform.helpdesk.read` | Leer la bandeja de todas las organizaciones. Abrir el detalle y cada captura registra por separado quién accedió, la organización, el pedido y su privacidad. |
 | Plataforma con permiso de configuración | Ajustar [topes y conservación](../manual/plataforma/soporte-topes.mdx). Guardar requiere segundo factor reciente, motivo y versión vigente. |
 
@@ -74,6 +75,7 @@ La lectura se registra por pedido, persona y período de membresía. Un comproba
 | --- | --- |
 | `/api/organization/helpdesk` | Límites, pedidos propios, todos los autorizados, alta, detalle y capturas. |
 | `/api/platform/helpdesk/requests` | Bandeja, detalle y capturas. |
+| `/api/platform/helpdesk/requests/{id}/intervention` | [Consultar la acción disponible y confirmarla](../plans/soporte/spec-parte-contratos-y-pruebas.md#intervención-en-la-bandeja). El trabajo pendiente vuelve a la cola común sin repetir el alta. |
 | `/api/platform/helpdesk/settings` | Lectura y actualización de topes. |
 | `/webhooks/helpdesk/jira` | Recepción técnica de señales firmadas. |
 

@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Habla con una instalación fija de Jira. Un fallo nunca devuelve cuerpos, rutas, etiquetas ni secretos.</summary>
 internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock, string? reporterId = null)
-    : IHelpdeskTicketClient, IHelpdeskConversationClient
+    : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient
 {
     private const string IssuePath = "rest/api/3/issue";
     private const string SearchPath = "rest/api/3/search/jql";
@@ -30,12 +30,15 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     private string Customer => options.Value.CustomerLabel!;
     private string ProjectQuery => $"project = SOP AND labels = \"{Customer}\"";
 
+    private string RequestQuery(HelpdeskTicketTarget target) =>
+        $"{ProjectQuery} AND labels = \"{target.OrganizationLabel}\" AND labels = \"{target.RequestLabel}\"";
+
     public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct)
     {
         if (!target.IsValid) return new(HelpdeskTicketOutcome.Inaccessible);
         var body = new
         {
-            jql = $"{ProjectQuery} AND labels = \"{target.OrganizationLabel}\" AND labels = \"{target.RequestLabel}\"",
+            jql = RequestQuery(target),
             fields = new[] { "project", "labels" },
             maxResults = 2,
         };
@@ -216,9 +219,10 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     }
 
     private sealed record Reply(HelpdeskTicketResult Failure, Issue? Issue = null, Page? Page = null);
-    private sealed record Page(Issue[]? Issues, bool? IsLast, string? NextPageToken, int? Total);
+    private sealed record Page(Issue[]? Issues, bool? IsLast, string? NextPageToken, int? Total,
+        int? StartAt, int? MaxResults, string[]? WarningMessages, string[]? ErrorMessages, Dictionary<string, string>? Errors);
     private sealed record Issue(string? Id, string? Key, string? Self, IssueFields? Fields);
-    private sealed record IssueFields(KeyField? Project, string[]? Labels, string? Updated, StatusField? Status);
+    private sealed record IssueFields(KeyField? Project, string[]? Labels, string? Updated, StatusField? Status, string? Created);
     private sealed record StatusField(KeyField? StatusCategory);
     private sealed record KeyField(string? Key);
 }
