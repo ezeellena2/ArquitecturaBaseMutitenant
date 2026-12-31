@@ -22,7 +22,7 @@ flowchart TD
 5. **Una caché nueva** entra en la lista `Inventory` de `CacheArchitectureTests` y en la tabla de la ADR 0052, con su clave, su vencimiento y sus etiquetas.
 
 - Marca de Plataforma, preferencias de organización y los cinco catálogos de referencia usan claves estables por ambiente, base y alcance. Solo la primera lectura común de una copia necesita conocer la identidad fija de la base. Una vez cargada la entrada, leerla no consulta PostgreSQL. `CacheKeys.InvalidatedBy` define las claves que `CacheTagInvalidator` elimina al confirmar una escritura. Ante una invalidación perdida o una carga concurrente que termine tarde, los valores comunes pueden durar hasta 5 minutos (marca y preferencias) o 1 hora (catálogos). El vencimiento es absoluto. La próxima lectura vuelve a cargar el dato.
-- Para accesos y el resto del inventario se conservan las generaciones. En los workers, `BeginAuthorization` agrupa las lecturas de vigencia de permisos y del Asistente dentro de **una decisión**. El alcance termina antes de la siguiente autorización. Nunca se guarda el resultado de acceso para todo el turno.
+- Para accesos y el resto del inventario se conservan las generaciones. En los workers, `BeginAuthorization` agrupa las lecturas de vigencia de permisos y del Asistente dentro de **una decisión**. El alcance termina antes de la siguiente autorización. Nunca se guarda el resultado de acceso para todo el turno. Si una petición HTTP vuelve a decidir después del filtro, una lectura o un bloqueo, llamá a `IRequestCacheGenerations.RefreshOnNextRead()` antes de resolver el permiso. Otra copia pudo revocarlo sin cambiar la sesión.
 
 ### Varias réplicas
 - Todas las API y consumidores comparten una autoridad lógica por clave y ambiente. No repartas una misma cuota o exclusión entre Redis independientes. Probá cambio de primario si hay varios nodos, pérdida de conexión de una sola copia, recuperación y lectura tras revocar permisos en otra copia.
@@ -58,7 +58,7 @@ flowchart TD
 - `Infrastructure/Caching/RolePermissionCache.cs` para una clave privada y una carga con seguridad por fila.
 
 ## Lo verifica
-- El [selector del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) vincula los contadores HTTP, las reservas y la autorización del Asistente con pruebas de caída, pérdida de titularidad y revocación entre copias.
+- El [selector del cambio](../guides/reglas-del-cambio.md#seis-casos-de-réplicas-mcp-y-colas) vincula los contadores HTTP, las reservas y la autorización del Asistente con pruebas de caída, pérdida de titularidad y revocación entre copias. `WhatsAppAssistantConsentGuardTests` (E2) simula dos decisiones en una petición con el permiso vigente y con una revocación entre ambas. Falta comprobar el corte por HTTP al conectar la ruta.
 - `DistributedRateLimitTests` (E9) cubre cuotas entre dos API con caída y vuelta de Redis. `RedisExclusiveSlotsTests` (E18) cubre pérdida de la reserva. La conmutación entre nodos se verifica aparte en la topología del despliegue.
 - `CacheArchitectureTests` (E9): solo `Infrastructure/Caching` toca Redis, toda lectura sale del inventario, guarda DTO y no arma claves a mano.
 - `BannedSymbols.txt` (E12): las cachés en memoria rompen el build.
