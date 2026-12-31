@@ -5819,6 +5819,68 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskNoticeDelivery", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "UserId", "PeriodId", "FactId");
+
+                    b.HasIndex("TenantId", "FactId");
+
+                    b.HasIndex("TenantId", "MessageId");
+
+                    b.HasIndex("TenantId", "RequestId", "UserId", "PeriodId");
+
+                    b.ToTable("HelpdeskNoticeDeliveries", "tenant");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskNoticePreference", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Reopening")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Reply")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Resolution")
+                        .HasColumnType("boolean");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "UserId", "PeriodId");
+
+                    b.ToTable("HelpdeskNoticePreferences", "tenant");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskParticipant", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -5833,10 +5895,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PeriodId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("MutedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("SeenRevision")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
                         .HasDefaultValue(0L);
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("TenantId", "RequestId", "UserId", "PeriodId");
 
@@ -14729,6 +14800,21 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskRequest", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskNoticeDelivery", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskFact", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FactId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskParticipant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RequestId", "UserId", "PeriodId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

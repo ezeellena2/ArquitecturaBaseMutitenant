@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.Helpdesk;
 
 /// <summary>Participación del autor o de quien se suma en «Míos», limitada a un período de membresía.</summary>
-public sealed class HelpdeskParticipant : ITenantOwned
+public sealed class HelpdeskParticipant : ITenantOwned, IVersioned
 {
     private HelpdeskParticipant() { }
 
@@ -12,6 +12,16 @@ public sealed class HelpdeskParticipant : ITenantOwned
     public Guid UserId { get; private set; }
     public Guid PeriodId { get; private set; }
     public long SeenRevision { get; private set; }
+    public DateTime? MutedUntilUtc { get; private set; }
+    public uint Version { get; private set; }
+
+    /// <summary>El silencio afecta solo los avisos salientes del participante, sin avanzar su acuse de lectura.</summary>
+    public void SetMute(DateTime? untilUtc)
+    {
+        if (untilUtc is { Kind: not DateTimeKind.Utc })
+            throw new ArgumentException("Expected a UTC instant.", nameof(untilUtc));
+        MutedUntilUtc = untilUtc is { } until ? StoredInstant.Truncate(until) : null;
+    }
 
     /// <summary>El servicio valida período, pedido y comprobante antes de avanzar. Otra pestaña no retrocede el acuse.</summary>
     public bool MarkSeen(long revision)

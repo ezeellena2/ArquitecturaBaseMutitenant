@@ -391,7 +391,7 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
 }
 
 /// <summary>
-/// B6 de la E11, plantillas de Plataforma: «Para consultas» son solo Utility; las 16 del sistema se leen con sus dos idiomas
+/// B6 de la E11, plantillas de Plataforma: «Para consultas» son solo Utility; las 17 del sistema se leen con sus dos idiomas
 /// (la invitación es Marketing en español y Utility en inglés) y con el estado que trae la sincronización con Meta. Base
 /// propia: el número de Plataforma es global.
 /// </summary>
@@ -438,7 +438,7 @@ public sealed class PlatformWhatsAppTemplateManagementTests(ApiFactory factory) 
         Assert.Null(templates.Created.Single().Submission.UnsubscribeButton);
 
         var consultations = await JsonAsync(await client.GetAsync("/api/platform/whatsapp/templates", Ct));
-        Assert.Equal((1, 16), (consultations.GetProperty("consultations").GetInt32(), consultations.GetProperty("system").GetInt32()));
+        Assert.Equal((1, 17), (consultations.GetProperty("consultations").GetInt32(), consultations.GetProperty("system").GetInt32()));
         Assert.Equal("Seguimiento", Assert.Single(consultations.GetProperty("templates").GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
 
         // Meta tiene el código aprobado en sus dos idiomas y la invitación en español: la sincronización lo trae.
@@ -453,7 +453,9 @@ public sealed class PlatformWhatsAppTemplateManagementTests(ApiFactory factory) 
 
         var system = await JsonAsync(await client.GetAsync("/api/platform/whatsapp/templates?group=System&pageSize=50", Ct));
         var items = system.GetProperty("templates").GetProperty("items").EnumerateArray().ToArray();
-        Assert.Equal(16, items.Length);
+        Assert.Equal(17, items.Length);
+        var notice = items.Single(item => item.GetProperty("name").GetString() == "soporte_novedad");
+        Assert.Equal([("es-AR", "Utility"), ("en-US", "Utility")], WhatsAppTemplateManagementTests.Languages(notice));
         Assert.All(items, item => Assert.True(item.GetProperty("isSystem").GetBoolean()));
         var code = items.Single(item => item.GetProperty("name").GetString() == "codigo_ingreso");
         Assert.Equal("Approved", code.GetProperty("status").GetString());
@@ -477,7 +479,7 @@ public sealed class PlatformWhatsAppTemplateManagementTests(ApiFactory factory) 
         Assert.Equal(["codigo_ingreso", .. pending], byStatusDescending);
         Assert.Equal(byTitle.Reverse(), byTitleDescending);
         foreach (var sort in WhatsAppTemplateListRequest.SortableFields.SelectMany(field => new[] { field, "-" + field }))
-            Assert.Equal(16, (await SortedSystemAsync(sort)).Length);
+            Assert.Equal(17, (await SortedSystemAsync(sort)).Length);
         using (var systemDetail = await client.GetAsync($"/api/platform/whatsapp/templates/{code.GetProperty("id").GetGuid()}", Ct))
             Assert.Equal(HttpStatusCode.OK, systemDetail.StatusCode);
         using (var systemDelete = await client.DeleteAsync($"/api/platform/whatsapp/templates/{code.GetProperty("id").GetGuid()}?version=0", Ct))

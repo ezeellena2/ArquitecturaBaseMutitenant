@@ -77,6 +77,7 @@ public sealed partial class RouteIsolationMatrixTests
         const string request = HelpdeskRequests + "/{id:guid}";
         static string Theirs(World w) => $"{HelpdeskRequests}/{w.B("helpdesk-request")}";
         cases[$"GET {request}/messages"] = Foreign(w => Business(Theirs(w) + "/messages"));
+        cases[$"PUT {request}/mute"] = Foreign(w => Business(Theirs(w) + "/mute", new { untilUtc = (DateTime?)null, version = 0u }));
         cases[$"POST {request}/joins"] = Foreign(w => Business(Theirs(w) + "/joins", new
         {
             text = "Me pasa al guardar",
@@ -108,7 +109,7 @@ public sealed partial class RouteIsolationMatrixTests
         var temporary = new Dictionary<string, RouteCase>();
         AddHelpdeskCases(temporary);
         var routes = Endpoints().Where(route => temporary.ContainsKey(route.Key)).ToArray();
-        Assert.Equal(11, routes.Length);
+        Assert.Equal(12, routes.Length);
         Assert.All(routes, route =>
         {
             Assert.NotEmpty(temporary[route.Key].Probes);

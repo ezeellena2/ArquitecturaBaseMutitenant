@@ -873,7 +873,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Models/WhatsAppForm
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Models/WhatsAppMediaModels.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Models/WhatsAppSharedContact.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Models/WhatsAppSharedLocation.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Models/WhatsAppWebhookBatch.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Resources/WhatsAppTexts.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/DisabledWhatsAppAssistantFormOfferIssuer.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/IConversationAction.cs
@@ -944,7 +943,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSu
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppSuggestionWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppUnansweredTopicService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppWebhookService.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppWebhookWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Validation/AddWhatsAppNoteRequestValidator.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Validation/CancelWhatsAppBroadcastRequestValidator.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Validation/CheckWhatsAppNumberRequestValidator.cs

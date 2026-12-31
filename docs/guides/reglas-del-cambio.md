@@ -193,7 +193,7 @@ flowchart TD
 | 14 · [Reintento en el front](../rules/idempotencia.md) | Mutación o alta de un rol | Reintentar tras un corte conserva la clave. Corregir la operación puede requerir una nueva. |
 | 15 · [Reserva](../rules/idempotencia.md) | Índice, filtro o servicio durable | La reserva es única. Dos pedidos con la misma clave en el mismo alcance ejecutan una vez y el concurrente recibe 409. |
 | 16 · [Repetición desde otro cliente](../rules/idempotencia.md) | Almacén de idempotencia | El segundo cliente recupera el resultado y la ubicación de la creación. El efecto se produce una sola vez. |
-| 17 · [Ventana de WhatsApp](../rules/modulos.md) | Chat o envío en cola | La ventana está abierta justo antes de las 24 horas. Al cumplirse el plazo, el envío libre se rechaza sin llamar a Meta. |
+| 17 · [Ventana de WhatsApp](../rules/modulos.md) y [teléfono verificado](../rules/telefonos.md) | Chat, envío en cola o autorización de un aviso | Al cumplirse 24 horas se rechaza el envío libre. Para los avisos se comprueba con dobles que ni el texto ni la plantilla salgan si cambia el vínculo del número durante la autorización o se revoca el permiso al verificarlo. |
 | 18 · [Porcentajes](../rules/numeros-y-moneda.md) | Campo, formateador o presupuesto del asistente | Para 12,5 % se emite `0.125`. La API devuelve el gasto guardado dividido por el presupuesto, incluso si supera el 100 %. |
 | 19 · [Paginado](../rules/paginado-y-busqueda.md) | Consulta común por cursor | Cada una de las tres páginas emite una consulta sin `COUNT`, incluida la primera. |
 | 20 · [Último cupo](../rules/rendimiento.md) | Reservas de Formularios o códigos de WhatsApp | Dos pedidos compiten por el último lugar y solo uno lo obtiene. |

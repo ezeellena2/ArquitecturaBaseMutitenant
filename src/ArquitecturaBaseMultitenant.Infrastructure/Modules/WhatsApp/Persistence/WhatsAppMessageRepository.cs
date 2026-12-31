@@ -278,6 +278,13 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
             ORDER BY m."NextAttemptAtUtc", m."ReceivedAtUtc", m."OccurredAtUtc", m."Id" LIMIT 1 FOR UPDATE OF m SKIP LOCKED
             """).ToArrayAsync(ct)).SingleOrDefault();
 
+    public Task<Guid?> FindServiceNoticeAsync(string phoneNumberId, string quotedWamid, CancellationToken ct) =>
+        (from message in context.Set<WhatsAppMessage>().AsNoTracking()
+         join sent in context.OutboxMessages.AsNoTracking() on message.OutboxMessageId equals sent.Id
+         where message.PhoneNumberId == phoneNumberId && message.Wamid == quotedWamid && message.EventType == "accepted"
+             && sent.Channel == WhatsAppServiceNoticeReply.Channel && sent.Status == Domain.Messaging.OutboxStatus.Sent
+         select message.OutboxMessageId).SingleOrDefaultAsync(ct);
+
     public Task<Guid?> GetOutboxUserIdAsync(Guid outboxMessageId, CancellationToken ct)
     {
         context.RequireTransaction();
