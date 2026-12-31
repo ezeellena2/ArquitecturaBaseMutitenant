@@ -80,6 +80,21 @@ Por seguridad, después de un cambio de versión, un error de consulta o un inte
   <img src="/manual/plataforma/img/jira-estado.jpg" alt="Conexión de Jira activa con la última prueba correcta y el último cambio en Integraciones." />
 </Frame>
 
+## Probar la conexión con OpenRouter en el simulador
+
+Este recorrido solo está disponible en el entorno de prueba. Usá una clave ficticia. La simulación no envía conversaciones ni genera respuestas o cargos.
+
+Con **Cambiar la configuración**, entrá en **Plataforma → Configuración → Integraciones → Conexión con OpenRouter**, junto a Jira. La cuenta de Plataforma se comparte entre los módulos que usan IA para tareas a cargo de Plataforma. Las claves y los límites de cada organización se administran por separado.
+
+1. En **Sin configurar**, tocá **Configurar conexión**. Completá **Clave de API** y tocá **Probar conexión**. Si se te pide verificar tu identidad, usá el segundo factor de la cuenta de prueba.
+2. Cuando veas **Prueba correcta**, escribí el **Motivo** sin incluir la clave. Revisá que la cuenta sea la de Plataforma y tocá **Revisar y guardar**. Puede volver a pedirse el segundo factor.
+3. Comprobá que figure **Conectada**. Vas a ver las fechas de la última prueba y del último cambio. La clave guardada no vuelve a mostrarse.
+
+Para verificar la clave guardada, tocá **Probar conexión**. Para cambiarla, elegí **Renovar clave**, completá **Nueva clave de API** y **Motivo** y tocá **Probar nueva clave**. La anterior sigue vigente hasta que guardes el cambio.
+
+- Si aparece **Revisar acceso** al renovar, tocá **Revisar clave** y volvé a probar.
+- Si aparece **Volvé a probar**, tocá **Volver a leer**. Revisá el estado actual antes de volver a ingresar la clave. La prueba anterior pudo haber vencido o alguien pudo haber cambiado la configuración.
+
 ## Qué podés cambiar
 
 | Sección | Campo | Qué decide |
@@ -131,6 +146,8 @@ Por seguridad, después de un cambio de versión, un error de consulta o un inte
 | «Usá un tiempo de 1 segundo a 24 horas.» | Corregí el **Cada** de ese límite. |
 
 ## Para probar
+
+En el simulador de OpenRouter, repetí el alta en computadora y celular. Con **Ver la configuración** solamente, la conexión debe quedar oculta. Con **Cambiar la configuración**, cancelá la verificación de identidad y comprobá que no se guarde nada. Completá el alta con una clave ficticia y verificá que solo se muestre el estado y las fechas. Simulá un rechazo al renovar y comprobá que se conserve la conexión anterior. Hacé vencer una prueba antes de guardar y verificá que se pida volver a leer la configuración. Al cambiar de cuenta o perder el permiso, el borrador debe desaparecer.
 
 En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
 
