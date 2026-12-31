@@ -18,7 +18,7 @@ internal sealed record HelpdeskFailureIncident(HelpdeskFailureKey Key, long Occu
     Guid? Resolution, Guid? ReopenedResolution);
 
 /// <summary>La decisión solo propone el siguiente cambio. El guardado debe volver a comprobar el ámbito.</summary>
-internal enum HelpdeskFailureAction { Reject, QuotaExceeded, Create, Count, Reopen }
+public enum HelpdeskFailureAction { Reject, QuotaExceeded, Create, Count, Reopen }
 
 /// <summary>El contador y la resolución se aplican juntos en la misma transacción que la decisión.</summary>
 internal sealed record HelpdeskFailureDecision(HelpdeskFailureAction Action, long Occurrences, Guid? ReopenResolution = null);
