@@ -20,30 +20,35 @@ internal sealed class PlatformWhatsAppServiceRequestWriter(IEnumerable<IServiceR
     {
         var message = context.Message;
         var reply = message.ReplyId;
-        if (reply is BotButtons.SignIn or BotButtons.Recover || BotButtons.ParseOption(reply) == PlatformWhatsAppBot.SignInOptionId
-            || selected is { Action: WhatsAppBotAction.Team or WhatsAppBotAction.Reply }) return false;
+        if (BelongsToMenu(reply, selected)) return false;
 
         var start = selected?.Action == WhatsAppBotAction.Support;
         var choice = BotButtons.IsServiceChoice(reply);
         if (_intake is null) return start || choice;
 
         var sender = context.AuthoringSender;
-        var advance = IsAvailable && !chat.IsAttended && CanAdvance(context, sender, nowUtc);
+        var active = IsAvailable && !chat.IsAttended && IsCurrent(context, nowUtc, start, choice);
+        var advance = active && sender is not null && message.OriginalMethodId is not null
+            && sender.VerifiedAtUtc <= message.OccurredAtUtc;
+        var type = message.Kind == WhatsAppMessageKind.Text ? "text" : message.ContentType;
         var input = new ServiceRequestInput(message.Id, chat.ChannelId, chat.Id, message.OccurredAtUtc,
             sender?.UserId, sender is null ? null : message.OriginalMethodId, sender?.VerifiedAtUtc,
-            start && advance, advance, choice ? reply : null, advance ? message.EncryptedText : null,
-            message.ContentType, advance ? message.MediaId : null, advance ? message.MediaMimeType : null,
+            start && active && (advance || sender is null), advance, choice ? reply : null, advance ? message.EncryptedText : null,
+            type, advance ? message.MediaId : null, advance ? message.MediaMimeType : null,
             advance ? message.MediaSha256 : null);
         return await _intake.TryAcceptAsync(input, ct) || start || choice;
     }
 
-    private static bool CanAdvance(WhatsAppInboundContext context, WhatsAppAuthoringSender? sender, DateTime nowUtc)
+    private static bool BelongsToMenu(string? reply, WhatsAppBotOption? selected) =>
+        reply is BotButtons.SignIn or BotButtons.Recover || BotButtons.ParseOption(reply) == PlatformWhatsAppBot.SignInOptionId
+        || selected is { Action: WhatsAppBotAction.Team or WhatsAppBotAction.Reply };
+
+    private static bool IsCurrent(WhatsAppInboundContext context, DateTime nowUtc, bool start, bool choice)
     {
         var message = context.Message;
-        return sender is not null && message.OriginalMethodId is not null
-            && context.Channel is { Status: WhatsAppNumberStatus.Connected } channel
+        return (message.ReplyId is null || start || choice)
+            && context.Channel is { Status: WhatsAppNumberStatus.Connected, OrganizationId: null, ConsultationsEnabled: true } channel
             && channel.Id == message.ChannelId && channel.PhoneNumberId == message.PhoneNumberId
-            && sender.VerifiedAtUtc <= message.OccurredAtUtc && message.OccurredAtUtc <= nowUtc
-            && message.OccurredAtUtc + WhatsAppChatBase.Window > nowUtc;
+            && message.OccurredAtUtc <= nowUtc && message.OccurredAtUtc + WhatsAppChatBase.Window > nowUtc;
     }
 }
