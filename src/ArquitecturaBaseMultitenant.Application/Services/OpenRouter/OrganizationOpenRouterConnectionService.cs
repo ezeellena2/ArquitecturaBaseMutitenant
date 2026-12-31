@@ -37,7 +37,7 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
             var row = await repository.ReadAsync(ct);
             if (!Matches(row, actor, request.Version)) return RequestErrors.ConcurrencyConflict;
             if (request.ApiKey is null && row.ProtectedKey is null) return RequestErrors.InvalidRequest;
-            var key = request.ApiKey ?? OpenCurrent(row);
+            var key = request.ApiKey ?? OrganizationOpenRouterKeyResolver.OpenCurrent(protector, row);
             if (key is not null && !PlatformOpenRouterConnection.IsUsableKey(key)) return RequestErrors.InvalidRequest;
 
             var before = await guard.AuthorizeAsync(true, ct, actor);
@@ -128,12 +128,12 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
 
         if (row.ProtectedKey is not null)
         {
-            var old = OpenCurrent(row);
+            var old = OrganizationOpenRouterKeyResolver.OpenCurrent(protector, row);
             if (string.IsNullOrEmpty(old)) reason = "OpenRouter.Recovery";
             else if (reason.Contains(old, StringComparison.Ordinal)) return RequestErrors.InvalidRequest;
         }
 
-        var next = protector.Protect(CurrentPrefix(row.OrganizationId) + candidate, row.OrganizationId);
+        var next = OrganizationOpenRouterKeyResolver.ProtectCurrent(protector, row.OrganizationId, candidate);
         repository.Set(row with
         {
             ProtectedKey = next,
@@ -171,16 +171,6 @@ internal sealed class OrganizationOpenRouterConnectionService(IOrganizationOpenR
         return Within(currentLifetime) && (!originalLifetime.HasValue || Within(originalLifetime.Value))
             && (!readerLifetime.HasValue || Within(readerLifetime.Value));
     }
-
-    private string? OpenCurrent(OrganizationOpenRouterConnection row)
-    {
-        if (row.ProtectedKey is null) return null;
-        var clear = protector.TryUnprotect(row.ProtectedKey, row.OrganizationId);
-        var prefix = CurrentPrefix(row.OrganizationId);
-        return clear?.StartsWith(prefix, StringComparison.Ordinal) == true ? clear[prefix.Length..] : null;
-    }
-
-    private static string CurrentPrefix(Guid organization) => $"OpenRouter:Organization:{organization:N}:";
 
     private static string ProofPrefix(OrganizationOpenRouterActor actor, Guid id, uint version, DateTime testedAtUtc,
         OpenRouterKeyValidity validity, TimeSpan originalLifetime) => FormattableString.Invariant(
