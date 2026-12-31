@@ -286,6 +286,10 @@ public static class FormsModule
         services.AddScoped<IFormFolderQueryService, FormFolderQueryService>();
         services.AddScoped<IFormFolderAssignmentService, FormFolderAssignmentService>();
         services.AddScoped<IDurableIdempotencyContributor, FormFolderCreateIdempotencyContributor>();
+        foreach (var kind in FormEditReceipts.Kinds)
+            services.AddScoped<IDurableIdempotencyContributor>(provider => new FormEditReplayContributor(kind,
+                provider.GetRequiredService<IIdempotentRequestContext>(), provider.GetRequiredService<IFormFolderReader>(),
+                provider.GetRequiredService<IFormCatalogReader>()));
         services.AddScoped<FormTemplateFolderWriter>();
         services.AddScoped<IAssistantActionSource, FormFolderActionSource>();
         services.AddScoped<IReadCapabilitySource, FormFolderReadSource>();

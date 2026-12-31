@@ -31,10 +31,31 @@ public sealed class ActionSaveReceiptTests(ApiFactory factory)
     [Theory]
     [InlineData("users.invite@1")]
     [InlineData("forms.settings.edit@1")]
-    public async Task A_second_host_recovers_the_committed_action_only_for_the_authorized_owner(string action)
+    public Task A_second_host_recovers_the_committed_action_only_for_the_authorized_owner(string action) =>
+        VerifyAsync(action);
+
+    [Theory]
+    [InlineData("forms.settings.edit@2")]
+    [InlineData("catalogoptions.edit@1")]
+    [InlineData("formfolders.create@1")]
+    [InlineData("formfolders.edit@1")]
+    [InlineData("formfolders.move@1")]
+    [InlineData("formfolders.forms.assign@1")]
+    [InlineData("forms.folders.assign@1")]
+    [InlineData("formcatalogs.folders.assign@1")]
+    public Task Forms_buttons_recover_their_receipt_before_checking_the_old_version(string action) =>
+        VerifyAsync(action);
+
+    private async Task VerifyAsync(string action)
     {
-        var edit = action == "forms.settings.edit@1";
-        IAssistantActionScenarioSource scenarios = edit ? new FormSettingsActionScenarios() : new OrganizationUserActionScenarios();
+        var invite = action == "users.invite@1";
+        IAssistantActionScenarioSource scenarios = action switch
+        {
+            "users.invite@1" => new OrganizationUserActionScenarios(),
+            "forms.settings.edit@1" or "forms.settings.edit@2" => new FormSettingsActionScenarios(),
+            "catalogoptions.edit@1" => new FormCatalogActionScenarios(),
+            _ => new FormFolderActionScenarios(),
+        };
         var data = await scenarios.PrepareAsync(factory, action, Ct);
         using var client = data.Client;
         await using var second = factory.WithWebHostBuilder(_ => { });
@@ -42,7 +63,8 @@ public sealed class ActionSaveReceiptTests(ApiFactory factory)
         var caller = new McpActionInvokerTests.Caller { Channel = CapabilityChannel.WhatsApp };
         var writes = 0;
 
-        if (!edit)
+        uint? version = null;
+        if (invite)
         {
             // El rol de Configuración exige la pantalla. La invitación permitida solo otorga lectura de empresas.
             var restricted = await ExecuteAsync(factory.Services, request with { Key = Guid.NewGuid() }, restrictedRole: true);
@@ -79,19 +101,37 @@ public sealed class ActionSaveReceiptTests(ApiFactory factory)
                         .Single(candidate => candidate.Definitions.Any(definition => definition.Key == action));
                     var definition = source.Definitions.Single(item => item.Key == action);
                     var inputs = restrictedRole ? data.Valid.Values.Where(v => v.Field is "email" or "roles").ToArray()
-                        : edit ? data.Valid.Values : data.Hidden.Values;
+                        : invite ? data.Hidden.Values
+                        : action == "catalogoptions.edit@1"
+                            ? RoleActionScenarios.Case(data.Valid.Target, ("options", new[] { new { op = "change", key = "ROJ", row = new { text = "Rubí" } } })).Values
+                            : data.Valid.Values;
                     var draft = new AssistantActionDraft(definition, data.Valid.Target, inputs);
                     var binding = inner.GetRequiredService<IdempotentRequestContext>();
                     var invoker = ActivatorUtilities.CreateInstance<ActionSaveInvoker>(inner);
-                    IAssistantActionWriter writer = edit
-                        ? new FormSettingsActionWriter(inner.GetRequiredService<IFormSettingsService>(), inner.GetRequiredService<ITenantContext>())
-                        : new OrganizationUserActionWriter(inner.GetRequiredService<IOrganizationUserService>());
+                    if (writes == 0 && definition.Kind == AssistantActionKind.Edit)
+                    {
+                        var proposal = await source.ResolveAsync(draft, token);
+                        Assert.True(proposal.IsSuccess, proposal.Error.Code);
+                        Assert.False(proposal.Value.NeedsScreen);
+                        version = proposal.Value.BaseVersion;
+                        Assert.NotNull(version);
+                    }
+                    IAssistantActionWriter writer = scenarios switch
+                    {
+                        OrganizationUserActionScenarios => new OrganizationUserActionWriter(inner.GetRequiredService<IOrganizationUserService>()),
+                        FormSettingsActionScenarios => new FormSettingsActionWriter(inner.GetRequiredService<IFormSettingsService>(),
+                            inner.GetRequiredService<ITenantContext>()),
+                        FormCatalogActionScenarios => new FormCatalogActionWriter(inner.GetRequiredService<IFormCatalogService>()),
+                        FormFolderActionScenarios => new FormFolderActionWriter(inner.GetRequiredService<IFormFolderService>(),
+                            inner.GetRequiredService<IFormFolderAssignmentService>()),
+                        _ => throw new InvalidOperationException(action),
+                    };
                     var destination = new ActionSaveInvoker.Destination(writer.SaveRoutes, (prepared, ct) =>
                     {
                         writes++;
                         return writer.WriteAsync(prepared, ct);
                     });
-                    var result = await invoker.InvokeAsync(source, destination, draft, edit ? 0u : null, caller, operation, token);
+                    var result = await invoker.InvokeAsync(source, destination, draft, version, caller, operation, token);
                     Assert.Null(binding.ActionCaller);
                     Assert.Null(binding.ActionOwner);
                     Assert.Null(binding.Request);

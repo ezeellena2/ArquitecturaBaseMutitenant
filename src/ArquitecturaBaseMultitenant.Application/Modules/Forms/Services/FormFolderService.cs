@@ -159,6 +159,7 @@ internal sealed partial class FormFolderService(
         if (updated.IsFailure) return updated.Error;
 
         repository.MarkUpdated(folder);
+        idempotency?.BindReceipt(FormEditReceipts.Folder, folder.Id);
         StageLiveNotice(folder.Id);
         return folder;
     }
@@ -197,6 +198,7 @@ internal sealed partial class FormFolderService(
             if (folder.ParentFolderId is { } entered) repository.MarkUpdated(folders[entered]);
         }
 
+        idempotency?.BindReceipt(FormEditReceipts.Move, folder.Id);
         StageLiveNotice(folder.Id);
         return folder;
     }
