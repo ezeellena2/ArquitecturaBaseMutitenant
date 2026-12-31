@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -11,6 +12,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
@@ -18,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 internal sealed class HelpdeskJoinService(HelpdeskAccessGuard access, IHelpdeskSyncRepository requests,
     IHelpdeskRequestReader reader, IHelpdeskMessageRepository messages, IHelpdeskTurnWriter turns,
     IDurableIdempotencyWriter binding, IRequestValidator validator, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<HelpdeskJoinService> logger) : IHelpdeskJoinService
+    TimeProvider clock, ILogger<HelpdeskJoinService> logger, IOptions<HelpdeskOptions> options) : IHelpdeskJoinService
 {
     public Task<Result<HelpdeskMessageResponse>> JoinAsync(Guid id, HelpdeskJoinRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskMessageResponse>(logger, clock, "HelpdeskJoin", async () =>
@@ -39,7 +41,8 @@ internal sealed class HelpdeskJoinService(HelpdeskAccessGuard access, IHelpdeskS
                 var member = authorized.Value;
                 if (!initial.SamePeriod(member) || state is null || state.Scope != row.GetScope())
                     return HelpdeskRequestErrors.NotFound;
-                if (row.Version != request.Version || state.Version != row.Version || !state.CanJoin(member))
+                if (row.Version != request.Version || state.Version != row.Version
+                    || !state.CanJoin(member, options.Value.JoinWritesEnabled))
                     return RequestErrors.ConcurrencyConflict;
 
                 var prefix = HelpdeskTexts.Get("Helpdesk.Joined", CultureInfo.CurrentUICulture);

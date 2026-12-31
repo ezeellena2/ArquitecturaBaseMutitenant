@@ -1,5 +1,6 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
@@ -10,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
@@ -23,6 +25,7 @@ public sealed class HelpdeskJoinServiceTests : IDisposable
     private readonly List<string> events = [];
     private readonly FakeUnitOfWork unit;
     private readonly HelpdeskJoinService service;
+    private readonly HelpdeskOptions deployment = new() { JoinWritesEnabled = true };
     private readonly HelpdeskRequest row;
     private HelpdeskMessage? message;
     private HelpdeskParticipant? follower;
@@ -90,7 +93,7 @@ public sealed class HelpdeskJoinServiceTests : IDisposable
             },
         });
         service = new(actor.Guard, requests, reader, Messages(), turns, binding, services.Validator,
-            unit, services.TimeProvider, services.Logger);
+            unit, services.TimeProvider, services.Logger, Options.Create(deployment));
     }
 
     [Theory]
@@ -117,6 +120,18 @@ public sealed class HelpdeskJoinServiceTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(prefix));
         Assert.Equal(includeNote ? $"{prefix}\n{note}" : prefix, message.Text);
         Assert.Equal(message.Text, result.Value.Text);
+    }
+
+    [Fact]
+    public async Task A_reader_only_release_rejects_the_direct_call_without_binding_or_scheduling()
+    {
+        deployment.JoinWritesEnabled = false;
+        Assert.Equal(RequestErrors.ConcurrencyConflict, (await JoinAsync()).Error);
+        Assert.Equal(["lock"], events);
+        Assert.Null(follower);
+        Assert.Null(message);
+        Assert.Equal(0, unit.Commits);
+        Assert.Equal(1, unit.Rollbacks);
     }
 
     [Fact]

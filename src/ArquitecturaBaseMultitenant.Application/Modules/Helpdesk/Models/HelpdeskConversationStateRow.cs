@@ -15,15 +15,16 @@ public sealed record HelpdeskConversationStateRow(HelpdeskRequestScope Scope, He
     public bool CanReply(HelpdeskMemberAccess member, bool authorActive) =>
         Delivery != HelpdeskDeliveryState.Stopped && member.Policy.CanReply(Scope, Participates, authorActive);
 
-    public bool CanJoin(HelpdeskMemberAccess member) =>
-        Human && member.CanRequest && member.Policy.CanRead(Scope) && !member.Policy.IsOwn(Scope) && !Participates
+    public bool CanJoin(HelpdeskMemberAccess member, bool joinWritesEnabled) =>
+        joinWritesEnabled && Human && member.CanRequest && member.Policy.CanRead(Scope)
+        && !member.Policy.IsOwn(Scope) && !Participates
         && Scope.Visibility == HelpdeskVisibility.Shared && Delivery != HelpdeskDeliveryState.Stopped
         && Scope.Status is HelpdeskRequestStatus.Received or HelpdeskRequestStatus.InProgress;
 
     public bool CanRefresh => Linked && Scope.Status != HelpdeskRequestStatus.Deleted;
 
     public HelpdeskRequestDetailResponse Present(HelpdeskRequestDetailResponse detail, HelpdeskMemberAccess member,
-        DateTime nowUtc, int days, bool authorActive)
+        DateTime nowUtc, int days, bool authorActive, bool joinWritesEnabled)
     {
         var until = ClosedAtUtc?.AddDays(days);
         var confirm = Delivery != HelpdeskDeliveryState.Stopped && member.Policy.IsOwn(Scope)
@@ -36,7 +37,7 @@ public sealed record HelpdeskConversationStateRow(HelpdeskRequestScope Scope, He
             ConfirmUntilUtc = confirm ? until : null,
             Can = detail.Can with
             {
-                Join = CanJoin(member),
+                Join = CanJoin(member, joinWritesEnabled),
                 Reply = CanReply(member, authorActive),
                 Confirm = confirm,
                 Delete = CanDelete(member),

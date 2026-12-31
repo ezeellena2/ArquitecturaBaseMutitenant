@@ -23,6 +23,42 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     private const string Note = "También me pasa al guardar";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public async Task Only_the_next_rollout_can_join_after_all_dispatchers_understand_the_receipt()
+    {
+        var jira = new HelpdeskDeliveryTests.LocalClient();
+        using var installed = HelpdeskTestHost.Installed(factory);
+        using var first = jira.Attach(installed);
+        using var owner = Client(first);
+        using var member = Client(first);
+        var ticket = await PrepareAsync(first, owner, member);
+        var detail = await member.GetFromJsonAsync<JsonElement>(ticket.Path, Ct);
+        var version = detail.GetProperty("version").GetUInt32();
+        var key = Guid.NewGuid().ToString("N");
+        using var denied = await JoinAsync(member, ticket, version, key);
+        Assert.Equal((false, HttpStatusCode.Conflict),
+            (detail.GetProperty("can").GetProperty("join").GetBoolean(), denied.StatusCode));
+        await AssertCountsAsync(first.Services, ticket, followers: 0, comments: 0);
+        Assert.Equal(0, jira.Posts);
+
+        using var next = first.WithWebHostBuilder(builder => builder.UseSetting("Helpdesk:JoinWritesEnabled", "true"));
+        using var current = Client(next);
+        current.DefaultRequestHeaders.Authorization = member.DefaultRequestHeaders.Authorization;
+        Assert.Equal(version, await JoinVersionAsync(current, ticket));
+        using var accepted = await JoinAsync(current, ticket, version, key);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var message = await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var id = message.GetProperty("id").GetGuid();
+        var text = Assert.IsType<string>(message.GetProperty("text").GetString());
+        jira.ExpectReply(ticket.Tenant, ticket.Id, id, text, () => Task.CompletedTask, join: true);
+        // La versión lectora ya entiende la adhesión aunque todavía no permita crearla.
+        await DeliverAsync(first.Services, ticket);
+        await DeliverAsync(next.Services, ticket);
+        Assert.Equal(1, jira.Posts);
+        await AssertCountsAsync(first.Services, ticket, followers: 1, comments: 1);
+        await AssertLocalIdentityAsync(first.Services, ticket, id);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("También me pasa al guardar")]
@@ -30,7 +66,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     public async Task Join_releases_only_the_reviewed_comment_to_the_simulated_transport(string? note)
     {
         var jira = new HelpdeskDeliveryTests.LocalClient();
-        using var installed = HelpdeskTestHost.Installed(factory);
+        using var installed = JoiningEnabled();
         using var host = jira.Attach(installed);
         using var owner = Client(host);
         using var member = Client(host);
@@ -71,7 +107,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     [Fact]
     public async Task Search_and_join_preserve_field_errors_and_accept_the_normalized_title_boundaries()
     {
-        using var host = HelpdeskTestHost.Installed(factory);
+        using var host = JoiningEnabled();
         using var owner = Client(host);
         using var member = Client(host);
         var ticket = await PrepareAsync(host, owner, member);
@@ -109,7 +145,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     [Fact]
     public async Task Title_search_needs_no_key_and_returns_only_the_public_summary_of_an_open_shared_request()
     {
-        using var host = HelpdeskTestHost.Installed(factory);
+        using var host = JoiningEnabled();
         using var owner = Client(host);
         using var member = Client(host);
         var ticket = await PrepareAsync(host, owner, member);
@@ -133,7 +169,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     {
         var jira = new HelpdeskDeliveryTests.LocalClient();
         var hold = new CommitHold(db => db.ChangeTracker.Entries<HelpdeskParticipant>().Any());
-        using var installed = HelpdeskTestHost.Installed(factory);
+        using var installed = JoiningEnabled();
         using var replica = jira.Attach(installed);
         using var host = replica.WithWebHostBuilder(hold.Install);
         using var owner = Client(host);
@@ -179,7 +215,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     public async Task Closing_while_a_member_joins_rechecks_the_locked_request_without_leaving_a_comment_or_a_participant()
     {
         var hold = new CommitHold(db => db.ChangeTracker.Entries<HelpdeskFact>().Any());
-        using var installed = HelpdeskTestHost.Installed(factory);
+        using var installed = JoiningEnabled();
         using var host = installed.WithWebHostBuilder(hold.Install);
         using var owner = Client(host);
         using var member = Client(installed);
@@ -206,7 +242,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     [Fact]
     public async Task A_private_request_is_indistinguishable_from_a_missing_one_even_with_the_current_version()
     {
-        using var host = HelpdeskTestHost.Installed(factory);
+        using var host = JoiningEnabled();
         using var owner = Client(host);
         using var member = Client(host);
         var ticket = await PrepareAsync(host, owner, member, HelpdeskVisibility.Private);
@@ -229,7 +265,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     [Fact]
     public async Task A_new_membership_cannot_replay_the_old_join_but_can_follow_the_open_request_again()
     {
-        using var host = HelpdeskTestHost.Installed(factory);
+        using var host = JoiningEnabled();
         using var owner = Client(host);
         using var member = Client(host);
         var ticket = await PrepareAsync(host, owner, member);
@@ -367,6 +403,13 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
         await AccountJourney.AuthorizeAsync(member, "business", Ct, tenant);
         return id;
     }
+
+    private WebApplicationFactory<Program> JoiningEnabled() =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            HelpdeskTestHost.Configure(builder, syncWorker: false);
+            builder.UseSetting("Helpdesk:JoinWritesEnabled", "true");
+        });
 
     private static HttpClient Client(WebApplicationFactory<Program> host) =>
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

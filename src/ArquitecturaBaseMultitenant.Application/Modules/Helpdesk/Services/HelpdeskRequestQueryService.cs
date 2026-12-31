@@ -2,6 +2,7 @@ using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -10,13 +11,14 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Autoriza cada consulta y vuelve a comprobar el acceso antes de devolver resultados privados o sus totales.</summary>
 internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IHelpdeskRequestReader reader,
     IUserDisplayNameReader names, IHelpdeskSettingsReader settings, IRequestValidator validator, TimeProvider clock,
-    ILogger<HelpdeskRequestQueryService> logger) : IHelpdeskRequestQueryService
+    ILogger<HelpdeskRequestQueryService> logger, IOptions<HelpdeskOptions> options) : IHelpdeskRequestQueryService
 {
     public Task<Result<HelpdeskRequestPageResponse>> ListOwnAsync(HelpdeskRequestsQuery query, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HelpdeskListOwn", () => ScreenPageAsync(query, own: true, ct));
@@ -67,7 +69,8 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
             if (!current.Value.SamePeriod(member.Value) || state?.Scope != scope
                 || !current.Value.Policy.CanRead(scope, state.Participates) || state.Version != detail.Version) return HelpdeskRequestErrors.NotFound;
             var visible = detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
-            return state.Present(visible, current.Value, clock.GetUtcNow().UtcDateTime, days, authorActive);
+            return state.Present(visible, current.Value, clock.GetUtcNow().UtcDateTime, days, authorActive,
+                options.Value.JoinWritesEnabled);
         });
 
     public Task<Result<HelpdeskCreatedResponse>> GetOwnReceiptAsync(Guid id, CancellationToken ct) =>
