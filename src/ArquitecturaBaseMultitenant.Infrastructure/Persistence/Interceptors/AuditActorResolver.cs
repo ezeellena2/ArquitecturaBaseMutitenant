@@ -15,6 +15,14 @@ internal static class AuditActorResolver
     {
         if (bySystem) return (AuditActorKind.System, null, null);
         var (kind, id) = Resolve(currentUser);
+        if (operation?.UnreservedMcpOwner is { } mcp)
+        {
+            if (operation.Request is not null || operation.ActionCaller is not null || operation.ActionOwner is not null
+                || tenantId == Guid.Empty || tenantId != mcp.TenantId || currentUser.Access != Access.Business
+                || kind != AuditActorKind.Integration || id != mcp.CredentialId)
+                throw new InvalidOperationException("The MCP write does not match the authenticated integration.");
+            return (kind, id, CapabilityChannel.Mcp);
+        }
         if (operation?.ActionCaller is null && operation?.ActionOwner is null) return (kind, id, null);
 
         if (operation?.ActionCaller is not { Access: Access.Business } caller || operation.Request is null

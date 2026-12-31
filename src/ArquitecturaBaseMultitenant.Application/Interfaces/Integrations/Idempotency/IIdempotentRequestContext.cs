@@ -12,5 +12,8 @@ public interface IIdempotentRequestContext
 
     (Guid TenantId, Guid OwnerId)? ActionOwner => null;
 
+    /// <summary>Solo durante la escritura autorizada de MCP que no usa una clave de idempotencia.</summary>
+    (Guid TenantId, Guid CredentialId)? UnreservedMcpOwner => null;
+
     void CommitBinding(string kind, Guid targetId);
 }

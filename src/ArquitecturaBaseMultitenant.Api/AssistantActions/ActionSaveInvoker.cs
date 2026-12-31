@@ -101,6 +101,8 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         {
             try
             {
+                using var mcp = reserved is null
+                    ? binding.EnterUnreservedMcpWrite(input.Caller, input.TenantId, input.Owner) : null;
                 result = await writer.WriteAsync(prepared.Value.Request, ct);
             }
             catch (ConcurrencyConflictException) when (binding.CommittedBinding is null)

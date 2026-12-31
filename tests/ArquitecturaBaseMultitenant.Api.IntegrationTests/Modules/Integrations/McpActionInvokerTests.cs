@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 
@@ -173,6 +174,67 @@ public sealed class McpActionInvokerTests
         ["name"] = [ValidationError.ErrorCode],
     });
 
+    [Theory]
+    [InlineData("success")]
+    [InlineData("error")]
+    [InlineData("exception")]
+    [InlineData("cancel")]
+    public async Task Only_the_authorized_versioned_write_has_a_channel_without_a_key(string outcome)
+    {
+        var action = Action("roles.edit", "PUT api/roles/{id}", AssistantActionKind.Edit, AssistantActionEffect.None);
+        var source = new Source(action);
+        var actor = new CurrentIntegration();
+        var binding = new IdempotentRequestContext();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var checks = 0;
+        var caller = new Caller
+        {
+            DuringCheck = () =>
+            {
+                Assert.Null(AuditActorResolver.ForWrite(actor, TenantId, binding).Channel);
+                checks++;
+            },
+        };
+        var writer = new Writer(action.SaveRoute)
+        {
+            DuringWrite = async ct =>
+            {
+                Assert.Equal(2, checks);
+                await Task.Yield();
+                Assert.Null(binding.Request);
+                Assert.Null(binding.ActionCaller);
+                Assert.Null(binding.ActionOwner);
+                var audited = AuditActorResolver.ForWrite(actor, TenantId, binding);
+                Assert.Equal(CredentialId, audited.Id);
+                Assert.Equal(CapabilityChannel.Mcp, audited.Channel);
+                if (outcome == "exception") throw new StatementTimeout();
+                if (outcome == "error") return TestValidationError;
+                if (outcome == "cancel") await stop.CancelAsync();
+                ct.ThrowIfCancellationRequested();
+                return new McpActionWriteResult(new { version = 20 });
+            },
+        };
+        var store = new Store();
+        var invoker = new McpActionInvoker([writer], new ReadOnly(source), store, actor, new CurrentTenant(), store, binding);
+        Task<Result<object>> SaveAsync() => invoker.InvokeAsync(source, action, ToolName(action), ArgumentsOf(action), caller, stop.Token);
+
+        if (outcome == "exception") await Assert.ThrowsAsync<StatementTimeout>(SaveAsync);
+        else if (outcome == "cancel") await Assert.ThrowsAnyAsync<OperationCanceledException>(SaveAsync);
+        else
+        {
+            var result = await SaveAsync();
+            if (outcome == "error") Assert.Equal(TestValidationError, result.Error);
+            else Assert.True(result.IsSuccess, result.Error.Code);
+        }
+
+        Assert.Equal(outcome == "success" ? 3 : 2, checks);
+        Assert.Equal(1, writer.Writes);
+        Assert.Equal(Guid.Empty, store.Scope.Key);
+        Assert.Null(binding.CommittedBinding);
+        Assert.Null(binding.UnreservedMcpOwner);
+        Assert.Null(AuditActorResolver.ForWrite(actor, TenantId, binding).Channel);
+    }
+
     private static McpActionInvoker Create(Source source, Writer writer, Store store)
     {
         var binding = new IdempotentRequestContext();
@@ -217,11 +279,16 @@ public sealed class McpActionInvokerTests
         public Access? Access => Domain.Users.Access.Business;
         internal string? DisabledModule { get; set; }
         internal bool Allowed { get; set; } = true;
+        internal Action? DuringCheck { get; init; }
         public CapabilityChannel Channel { get; init; } = CapabilityChannel.Mcp;
         public Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
             CancellationToken cancellationToken) => Task.FromResult<IReadOnlySet<Guid>?>(null);
         public Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
-            CancellationToken cancellationToken) => Task.FromResult(Allowed && (module is null || module != DisabledModule) && (companyId is null || companyId == AllowedCompany));
+            CancellationToken cancellationToken)
+        {
+            DuringCheck?.Invoke();
+            return Task.FromResult(Allowed && (module is null || module != DisabledModule) && (companyId is null || companyId == AllowedCompany));
+        }
     }
 
     internal sealed class ReadOnly(Source source) : ICapabilityReadOnlyScope
@@ -279,19 +346,23 @@ public sealed class McpActionInvokerTests
         public IReadOnlyList<string> SaveRoutes { get; } = [route];
         internal int Writes { get; private set; }
         internal IdempotentRequestContext? Binding { get; set; }
+        internal Func<CancellationToken, Task<Result<McpActionWriteResult>>>? DuringWrite { get; init; }
         internal Exception? FailNext { get; set; }
         internal int Commits { get; private set; }
         public Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct)
         {
             Writes++;
+            if (DuringWrite is not null) return DuringWrite(ct);
             if (FailNext is { } failure)
             {
                 FailNext = null;
                 throw failure;
             }
             Commits++;
+            if (Binding?.Request is null)
+                return Task.FromResult<Result<McpActionWriteResult>>(new McpActionWriteResult(new { version = 20 }));
             var receipt = IntegrationWriteReceipts.RoleCreated(TargetId);
-            Binding?.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
+            Binding.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
             return Task.FromResult<Result<McpActionWriteResult>>(McpActionWriteResult.FromReceipt(receipt));
         }
     }

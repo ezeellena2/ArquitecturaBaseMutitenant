@@ -72,6 +72,68 @@ public sealed class ActionAuditTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Unreserved_mcp_audit_requires_the_same_business_credential_and_tenant(bool automatic)
+    {
+        var tenant = Guid.NewGuid();
+        var credential = Guid.NewGuid();
+        var actor = new Actor(null, credential);
+        var binding = new IdempotentRequestContext();
+        Assert.Null(AuditActorResolver.ForWrite(actor, tenant, binding).Channel);
+        using (binding.EnterUnreservedMcpWrite(new Caller(CapabilityChannel.Mcp), tenant, credential))
+        {
+            var entry = Record(automatic, actor, tenant, binding);
+            Assert.Equal(AuditActorKind.Integration, entry.ActorKind);
+            Assert.Equal(credential, entry.ActorId);
+            Assert.Equal(CapabilityChannel.Mcp, AuditActorResolver.ForWrite(actor, tenant, binding).Channel);
+            Assert.Null(AuditActorResolver.ForWrite(actor, tenant, binding, bySystem: true).Channel);
+            Assert.Throws<InvalidOperationException>(() => Record(automatic, actor, Guid.NewGuid(), binding));
+            Assert.Throws<InvalidOperationException>(() => Record(automatic, new Actor(null, Guid.NewGuid()), tenant, binding));
+            Assert.Throws<InvalidOperationException>(() => Record(automatic, new Actor(credential, null), tenant, binding));
+            Assert.Throws<InvalidOperationException>(() => Record(automatic, actor with { Access = Access.Platform }, tenant, binding));
+        }
+        Assert.Null(AuditActorResolver.ForWrite(actor, tenant, binding).Channel);
+    }
+
+    [Fact]
+    public void The_unreserved_write_is_exclusive_with_reservation_and_recovery_in_both_orders()
+    {
+        var tenant = Guid.NewGuid();
+        var credential = Guid.NewGuid();
+        var caller = new Caller(CapabilityChannel.Mcp);
+        var binding = new IdempotentRequestContext();
+        IDisposable Begin() => binding.EnterUnreservedMcpWrite(caller, tenant, credential);
+        Assert.Throws<InvalidOperationException>(() => binding.EnterUnreservedMcpWrite(caller, Guid.Empty, credential));
+        Assert.Throws<InvalidOperationException>(() => binding.EnterUnreservedMcpWrite(caller, tenant, Guid.Empty));
+        Assert.Throws<InvalidOperationException>(() => binding.EnterUnreservedMcpWrite(
+            new Caller(CapabilityChannel.WhatsApp), tenant, credential));
+        using (binding.EnterAction(caller, tenant, credential))
+        {
+            Assert.Throws<InvalidOperationException>(Begin);
+            using var reserved = binding.Enter(Operation());
+            Assert.Throws<InvalidOperationException>(Begin);
+        }
+        using (binding.Enter(Operation())) Assert.Throws<InvalidOperationException>(Begin);
+        using (Begin())
+        {
+            Assert.Throws<InvalidOperationException>(Begin);
+            Assert.Throws<InvalidOperationException>(() => binding.EnterAction(caller, tenant, credential));
+            Assert.Throws<InvalidOperationException>(() => binding.Enter(Operation()));
+            Assert.Throws<InvalidOperationException>(() => binding.Request = Operation());
+            Assert.Throws<InvalidOperationException>(() => binding.ReservationId = Guid.NewGuid());
+            Assert.Throws<InvalidOperationException>(() => binding.HasReference = true);
+            Assert.Throws<InvalidOperationException>(() => binding.CommitBinding("test", Guid.NewGuid()));
+        }
+        Assert.Null(binding.UnreservedMcpOwner);
+        Assert.Null(binding.CommittedBinding);
+        Assert.Null(binding.Request);
+        using var next = binding.EnterAction(caller, tenant, credential);
+        using var attempt = binding.Enter(Operation());
+        Assert.NotNull(binding.Request);
+    }
+
     private static IdempotentRequest Operation() => new(Guid.NewGuid(), "body", "test:action", "whatsapp");
 
     private static AuditEntry Record(bool automatic, Actor current, Guid tenantId, IdempotentRequestContext binding)
