@@ -23,6 +23,51 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     private const string Note = "También me pasa al guardar";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("También me pasa al guardar")]
+    [InlineData("Al guardar\nAl volver a entrar")]
+    public async Task Join_releases_only_the_reviewed_comment_to_the_simulated_transport(string? note)
+    {
+        var jira = new HelpdeskDeliveryTests.LocalClient();
+        using var installed = HelpdeskTestHost.Installed(factory);
+        using var host = jira.Attach(installed);
+        using var owner = Client(host);
+        using var member = Client(host);
+        var ticket = await PrepareAsync(host, owner, member);
+        var version = await JoinVersionAsync(member, ticket);
+        using var accepted = await JoinAsync(member, ticket, version, text: note);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var message = await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var id = message.GetProperty("id").GetGuid();
+        var text = Assert.IsType<string>(message.GetProperty("text").GetString());
+        var suffix = note is null ? string.Empty : "\n" + note;
+        Assert.True(text == "A mí también me pasa." + suffix || text == "This happens to me too." + suffix,
+            "El mensaje tiene contenido fuera del conjunto previsto para el contraste.");
+        jira.ExpectReply(ticket.Tenant, ticket.Id, id, text,
+            () => JiraTicketClientTests.CheckJoinPayloadAsync(id, text), join: true);
+        await DeliverAsync(host.Services, ticket);
+        await DeliverAsync(host.Services, ticket);
+        Assert.Equal(1, jira.Posts);
+        await AssertCountsAsync(host.Services, ticket, followers: 1, comments: 1);
+        await AssertLocalIdentityAsync(host.Services, ticket, id);
+    }
+
+    private static async Task AssertLocalIdentityAsync(IServiceProvider services, Ticket ticket, Guid id)
+    {
+        await using var scope = HelpdeskPermissionChange.Open(services, ticket.Tenant);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var author = await db.Set<HelpdeskParticipant>().SingleAsync(row =>
+            row.RequestId == ticket.Id && row.UserId == ticket.Member.UserId, Ct);
+        var saved = await db.Set<HelpdeskMessage>().SingleAsync(row => row.Id == id, Ct);
+        Assert.True(saved.IsJoin);
+        Assert.Equal(author.UserId, saved.AuthorId);
+        Assert.Equal(author.PeriodId, saved.AuthorPeriodId);
+        Assert.DoesNotContain(id, new[] { author.UserId, author.PeriodId, ticket.MemberId, ticket.Tenant, ticket.Id });
+        Assert.Equal(HelpdeskDeliveryState.Delivered, saved.DeliveryState);
+        Assert.Equal("901", saved.CommentId);
+    }
+
     [Fact]
     public async Task Search_and_join_preserve_field_errors_and_accept_the_normalized_title_boundaries()
     {
@@ -122,7 +167,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, anotherKey.StatusCode);
         await AssertCountsAsync(host.Services, ticket, followers: 1, comments: 1);
 
-        jira.ExpectReply(ticket.Tenant, ticket.Id, id, text, () => Task.CompletedTask);
+        jira.ExpectReply(ticket.Tenant, ticket.Id, id, text, () => Task.CompletedTask, join: true);
         await DeliverAsync(host.Services, ticket);
         await DeliverAsync(replica.Services, ticket);
         Assert.Equal(1, jira.Posts);

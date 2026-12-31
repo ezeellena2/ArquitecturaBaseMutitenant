@@ -12,6 +12,7 @@ public sealed class HelpdeskMessage : Entity, ITenantOwned, IGrowsWithoutBound
     public Guid RequestId { get; private set; }
     public Guid? AuthorId { get; private set; }
     public Guid? AuthorPeriodId { get; private set; }
+    public bool IsJoin { get; private set; }
     public bool FromSupport { get; private set; }
     public long? FactRevision { get; private set; }
     public string? CommentId { get; private set; }
@@ -59,6 +60,7 @@ public sealed class HelpdeskMessage : Entity, ITenantOwned, IGrowsWithoutBound
         {
             RequestId = request.Id,
             AuthorId = authorId,
+            IsJoin = prefix is not null,
             AuthorPeriodId = periodId,
             Text = text,
             CreatedAtUtc = StoredInstant.Truncate(nowUtc),

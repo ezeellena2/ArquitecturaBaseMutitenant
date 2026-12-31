@@ -84,8 +84,11 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
                     services.AddSingleton<IHelpdeskConversationClient>(this);
                 }));
 
-        internal void ExpectReply(Guid tenant, Guid request, Guid message, string text, Func<Task> check)
+        private bool expectJoin;
+
+        internal void ExpectReply(Guid tenant, Guid request, Guid message, string text, Func<Task> check, bool join = false)
         {
+            expectJoin = join;
             Target = new HelpdeskTicketTarget(tenant, request);
             expectedId = message;
             expectedText = text;
@@ -98,12 +101,23 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
             Assert.Equal("4123516", jiraId);
             if (Inaccessible) return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Inaccessible, [], [], false));
             return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Linked,
-                accepted is null ? [] : [accepted], [], true));
+                accepted is null ? [] : Receipts(accepted), [], true));
         }
 
-        public async Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId,
-            string text, CancellationToken ct)
+        // Una marca de respuesta ordinaria con el mismo id no confirma una adhesión ni la vuelve ambigua.
+        private static HelpdeskComment[] Receipts(HelpdeskComment receipt) =>
+            receipt.JoinReceipt ? [receipt with { Id = "900", JoinReceipt = false }, receipt] : [receipt];
+
+        public Task<HelpdeskTicketResult> JoinCommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, string text, CancellationToken ct) =>
+            PostAsync(target, jiraId, messageId, text, true, ct);
+
+        public Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, string text, CancellationToken ct) =>
+            PostAsync(target, jiraId, messageId, text, false, ct);
+
+        private async Task<HelpdeskTicketResult> PostAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId,
+            string text, bool join, CancellationToken ct)
         {
+            Assert.Equal(expectJoin, join);
             Assert.Equal(Target, target);
             Assert.Equal("4123516", jiraId);
             Assert.Equal(expectedId, messageId);
@@ -112,7 +126,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
             Assert.NotNull(beforePost);
             await beforePost();
             var now = TimeProvider.System.GetUtcNow().UtcDateTime;
-            accepted = new HelpdeskComment("901", null, now, now, messageId);
+            accepted = new HelpdeskComment("901", null, now, now, messageId) { JoinReceipt = join };
             return new HelpdeskTicketResult(HelpdeskTicketOutcome.Uncertain);
         }
 

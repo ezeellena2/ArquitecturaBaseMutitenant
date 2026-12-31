@@ -12,6 +12,7 @@ public sealed record HelpdeskConversationResult(HelpdeskTicketOutcome Outcome, I
 /// <summary>Solo se conserva el texto público. La marca de una salida propia se acepta de la cuenta de servicio.</summary>
 public sealed record HelpdeskComment(string Id, string? Text, DateTime CreatedAtUtc, DateTime UpdatedAtUtc, Guid? MessageId)
 {
+    public bool JoinReceipt { get; init; }
     public override string ToString() => nameof(HelpdeskComment);
 }
 
