@@ -13,6 +13,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Servic
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -92,30 +93,44 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task Webhook_rate_limit_uses_module_code_localized_detail_and_retry_metadata()
     {
+        var clock = TestRateLimits.BeforeWindowEnd(factory.Services, RateLimitProfile.WhatsAppWebhook);
         // E9: el webhook cuenta en su cuota compartida, de arranque en esta base, y conserva su código al llegar al tope.
         await using var app = Host(configure: builder =>
         {
             builder.UseSetting("RateLimiting:WhatsAppWebhook:PermitLimit", "2");
+            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
             builder.UseSetting("Cache:Environment", "wh-" + Guid.NewGuid().ToString("N")[..20]);
         });
         using var client = app.CreateClient();
         client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
         for (var index = 0; index < 2; index++)
-        { using var response = await SendAsync(client, Envelope([]), true); Assert.Equal(HttpStatusCode.OK, response.StatusCode); }
+        {
+            using var response = await SendAsync(client, Envelope([]), true);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
         using var rejected = await SendAsync(client, Envelope([]), true);
         Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
         var problem = await rejected.Content.ReadFromJsonAsync<JsonObject>(Ct);
         Assert.Equal("WhatsApp.Webhook.TooManyRequests", problem?["code"]?.GetValue<string>());
-        Assert.NotNull(problem?["traceId"]); Assert.True(problem?["retryAfter"]?.GetValue<int>() > 0);
-        Assert.NotNull(rejected.Headers.RetryAfter); Assert.Contains("requests", problem?["detail"]?.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
+        Assert.NotNull(problem?["traceId"]);
+        Assert.Equal(1, problem?["retryAfter"]?.GetValue<int>());
+        Assert.Equal(TimeSpan.FromSeconds(1), rejected.Headers.RetryAfter?.Delta);
+        Assert.Contains("requests", problem?["detail"]?.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        using var renewed = await SendAsync(client, Envelope([]), true);
+        Assert.Equal(HttpStatusCode.OK, renewed.StatusCode);
     }
 
     [Fact]
     public async Task Webhook_verify_get_enforces_login_verify_quota_with_module_rejection()
     {
+        var clock = TestRateLimits.BeforeWindowEnd(factory.Services, RateLimitProfile.LoginVerify);
         await using var app = Host(configure: builder =>
         {
             builder.UseSetting("RateLimiting:LoginVerify:PermitLimit", "2");
+            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
             builder.UseSetting("Cache:Environment", "wh-get-" + Guid.NewGuid().ToString("N")[..16]);
         });
         using var client = app.CreateClient();
@@ -132,8 +147,13 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
         var problem = await rejected.Content.ReadFromJsonAsync<JsonObject>(Ct);
         Assert.Equal("WhatsApp.Webhook.TooManyRequests", problem?["code"]?.GetValue<string>());
         Assert.NotNull(problem?["traceId"]);
-        Assert.True(problem?["retryAfter"]?.GetValue<int>() > 0);
-        Assert.NotNull(rejected.Headers.RetryAfter);
+        Assert.Equal(1, problem?["retryAfter"]?.GetValue<int>());
+        Assert.Equal(TimeSpan.FromSeconds(1), rejected.Headers.RetryAfter?.Delta);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        using var renewed = await client.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.OK, renewed.StatusCode);
+        Assert.Equal("ok", await renewed.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]

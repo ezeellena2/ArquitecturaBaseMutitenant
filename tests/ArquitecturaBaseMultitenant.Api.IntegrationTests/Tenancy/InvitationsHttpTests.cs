@@ -4,8 +4,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.Contracts.Auth;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Domain.Settings;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 
@@ -55,10 +58,12 @@ public sealed class InvitationsHttpTests(ApiFactory factory)
     {
         await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
+        var clock = TestRateLimits.BeforeWindowEnd(isolated.Services, RateLimitProfile.InvitationAccept);
         // Su base no tiene configuración de Plataforma: cuenta con la cuota de arranque, en un ambiente de Redis propio.
         await using var limitedFactory = isolated.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("RateLimiting:InvitationAccept:PermitLimit", "4");
+            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
             builder.UseSetting("Cache:Environment", "inv-" + Guid.NewGuid().ToString("N")[..20]);
         });
         using var client = limitedFactory.CreateClient(new()
@@ -97,8 +102,14 @@ public sealed class InvitationsHttpTests(ApiFactory factory)
         Assert.Equal((HttpStatusCode)429, limited.StatusCode);
         Assert.Equal("Security.RateLimit.Exceeded", limitedDocument.RootElement.GetProperty("code").GetString());
         var retryAfter = limitedDocument.RootElement.GetProperty("retryAfter").GetInt32();
-        Assert.True(retryAfter > 0);
+        Assert.Equal(1, retryAfter);
         Assert.Equal(retryAfter, int.Parse(limited.Headers.GetValues("Retry-After").Single(), CultureInfo.InvariantCulture));
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        using var nextRequest = CreateAcceptRequest(Guid.NewGuid().ToString("D"), antiforgery.RequestToken);
+        using var renewed = await client.SendAsync(nextRequest, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, renewed.StatusCode);
+        Assert.Equal("Invitations.Invitation.Invalid", await ProblemCodeAsync(renewed));
     }
 
     private static HttpRequestMessage CreateAcceptRequest(string? idempotencyKey, string? antiforgeryToken)
