@@ -19,6 +19,10 @@ Trae cuatro módulos que se pueden sacar: WhatsApp, Asistente, Formularios e Int
 
 La misma documentación, con buscador y con el manual de uso: <https://arquitectura-base-multitenant.mintlify.site>.
 
+## Preparar Git
+
+La [descarga guiada](docs/despliegue/levantar-en-local.md#requisitos) prepara ambos clones. Al compilar el AppHost local también se verifican los [hooks de calidad](scripts/hooks/README.md#instalación). Cada copia conserva su propia configuración.
+
 ## Probar
 
 ```powershell

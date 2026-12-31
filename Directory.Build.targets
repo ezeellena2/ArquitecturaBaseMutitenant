@@ -1,0 +1,9 @@
+<Project>
+  <!-- Una sola vez por compilación local de la solución o del AppHost de Aspire. -->
+  <Target Name="ActivarHooksLocales" BeforeTargets="PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'ArquitecturaBaseMultitenant.AppHost' and
+                     '$(DesignTimeBuild)' != 'true' and '$(CI)' != 'true' and
+                     Exists('$(MSBuildThisFileDirectory).git')">
+    <Exec WorkingDirectory="$(MSBuildThisFileDirectory)" Command="node scripts/hooks/activar.mjs --auto" />
+  </Target>
+</Project>
