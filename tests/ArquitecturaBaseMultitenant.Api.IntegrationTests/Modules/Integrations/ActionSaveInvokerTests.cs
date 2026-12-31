@@ -1,0 +1,148 @@
+using ArquitecturaBaseMultitenant.Api.AssistantActions;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using static ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations.McpActionInvokerTests;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
+
+/// <summary>El consumidor usa la identidad autenticada y un comprobante de prueba. No activa el canal.</summary>
+public sealed class ActionSaveInvokerTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_edit_replays_before_version_check_on_another_copy(bool onlyReservation)
+    {
+        var f = new Fixture();
+        var first = await f.InvokeAsync();
+        Assert.True(first.IsSuccess, first.Error.Code);
+        Assert.Equal(f.UserId, f.Store.Scope.Actor);
+        Assert.Equal(f.Request.Key, f.Store.Scope.Key);
+        f.Source.Version++;
+        f.Store.SkipDurable = onlyReservation;
+        var second = await f.InvokeAsync();
+        Assert.True(second.IsSuccess, second.Error.Code);
+        Assert.Equal(first.Value, second.Value);
+        Assert.Equal(1, f.Writes);
+        Assert.Equal(1, f.Source.ValidationCalls);
+        Assert.Equal(0, f.Store.Releases);
+    }
+
+    [Fact]
+    public async Task The_second_copy_cannot_write_while_the_first_owns_the_key()
+    {
+        var f = new Fixture();
+        f.DuringWrite = async () => Assert.Equal(RequestErrors.InProgress, (await f.InvokeAsync()).Error);
+
+        Assert.True((await f.InvokeAsync()).IsSuccess);
+        Assert.Equal(1, f.Writes);
+        Assert.Equal(0, f.Store.Releases);
+    }
+
+    [Fact]
+    public async Task A_stale_edit_releases_its_unused_reservation_and_never_writes()
+    {
+        var f = new Fixture();
+        f.Source.Version++;
+        Assert.Equal(RequestErrors.ConcurrencyConflict, (await f.InvokeAsync()).Error);
+        Assert.Equal(1, f.Store.Releases);
+        Assert.Equal(0, f.Writes);
+    }
+
+    [Theory]
+    [InlineData("permission")]
+    [InlineData("module")]
+    public async Task Losing_access_after_commit_hides_the_response_but_keeps_the_receipt(string change)
+    {
+        var f = new Fixture();
+        f.DuringWrite = () =>
+        {
+            if (change == "permission") f.Caller.Allowed = false;
+            else f.Caller.DisabledModule = "extra";
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal(CapabilityErrors.NotAvailable, (await f.InvokeAsync()).Error);
+        Assert.Equal(CapabilityErrors.NotAvailable, (await f.InvokeAsync()).Error);
+        f.Caller.Allowed = true;
+        f.Caller.DisabledModule = null;
+        Assert.True((await f.InvokeAsync()).IsSuccess);
+        Assert.Equal(1, f.Writes);
+        Assert.Equal(0, f.Store.Releases);
+    }
+
+    [Theory]
+    [InlineData("screen")]
+    [InlineData("version")]
+    [InlineData("key")]
+    [InlineData("identity")]
+    [InlineData("module")]
+    public async Task A_button_cannot_bypass_the_screen_identity_or_edit_requirements(string missing)
+    {
+        var f = new Fixture();
+        if (missing == "screen") f.Source.NeedsScreen = true;
+        if (missing == "identity") f.UserId = null;
+        if (missing == "module") f.Caller.DisabledModule = "extra";
+        Assert.Equal(CapabilityErrors.NotAvailable, (await f.InvokeAsync(missing)).Error);
+        Assert.Equal(0, f.Writes);
+    }
+
+    private sealed class Fixture : ICurrentUser
+    {
+        private readonly AssistantActionDefinition action = Action("roles.edit", "PUT api/roles/{id}",
+            AssistantActionKind.Edit, AssistantActionEffect.None) with
+        {
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            AlsoRequires = ["extra"],
+        };
+        private readonly Guid target = Guid.CreateVersion7();
+        internal Source Source { get; }
+        internal Store Store { get; } = new();
+        internal Caller Caller { get; } = new() { Channel = CapabilityChannel.WhatsApp };
+        internal IdempotentRequest Request { get; } = new(Guid.CreateVersion7(), "test-body", "test:roles.edit");
+        internal int Writes { get; private set; }
+        internal Func<Task>? DuringWrite { get; set; }
+        public Guid? UserId { get; set; } = Guid.CreateVersion7();
+        public Access? Access => Domain.Users.Access.Business;
+
+        internal Fixture() => Source = new Source(action);
+
+        internal async Task<Result<object>> InvokeAsync(string? missing = null)
+        {
+            var binding = new IdempotentRequestContext();
+            var save = new ActionSaveInvoker(new ReadOnly(Source), Store, this, new CurrentTenant(), Store, binding);
+            var draft = new AssistantActionDraft(action, null, []) { TargetId = target };
+            var result = await save.InvokeAsync(Source, new ActionSaveInvoker.Destination(new Writer(this, binding)),
+                draft, missing == "version" ? null : 19u,
+                Caller, missing == "key" ? null : Request, Ct);
+            Assert.Null(binding.Request);
+            Assert.Null(binding.CommittedBinding);
+            return result;
+        }
+
+        private sealed class Writer(Fixture owner, IdempotentRequestContext binding) : IAssistantActionWriter
+        {
+            public IReadOnlyList<string> SaveRoutes => [owner.action.SaveRoute];
+
+            public async Task<Result<AssistantActionWriteResult>> WriteAsync(object request, CancellationToken cancellationToken)
+            {
+                Assert.Equal(owner.Request, binding.Request);
+                owner.Writes++;
+                if (owner.DuringWrite is not null) await owner.DuringWrite();
+                var receipt = IntegrationWriteReceipts.RoleCreated(owner.target);
+                binding.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
+                return AssistantActionWriteResult.FromReceipt(receipt);
+            }
+        }
+    }
+}
