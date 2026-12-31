@@ -66,6 +66,23 @@ public sealed class HelpdeskPermissionChangeTests(ApiFactory factory)
             });
     }
 
+    [Theory]
+    [InlineData(Operation.S1List, true, HttpStatusCode.Forbidden)]
+    [InlineData(Operation.S1List, false, HttpStatusCode.OK)]
+    [InlineData(Operation.S1Detail, true, HttpStatusCode.NotFound)]
+    [InlineData(Operation.S1Detail, false, HttpStatusCode.OK)]
+    public async Task Private_content_requires_read_all_after_the_final_member_read(Operation operation, bool revoke, HttpStatusCode expected)
+    {
+        await new HelpdeskPermissionChange(factory).RunAsync([Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll],
+            revoke ? Permissions.Helpdesk.ReadAll : null, (_, services, author) => SeedAsync(services, author), async pending =>
+            {
+                var path = operation == Operation.S1List ? Requests : $"{Requests}/{pending.Data.Request}";
+                using var result = await pending.ReadAsync(path);
+                await AssertContentAsync(result, operation, revoke);
+                Assert.Equal(expected, result.StatusCode);
+            }, holdFinalMember: true);
+    }
+
     private static async Task AssertContentAsync(HttpResponseMessage result, Operation operation, bool denied)
     {
         var body = await result.Content.ReadAsStringAsync(Ct);

@@ -23,7 +23,7 @@ internal sealed class HelpdeskOutgoingService(IHelpdeskSyncRepository requests, 
                 var check = message.DeliveryState == HelpdeskDeliveryState.Uncertain;
                 if (!check && !message.RequiresReopening && !message.BeginPost()) return Result.Success<HelpdeskOutgoing?>(null);
                 return Result.Success<HelpdeskOutgoing?>(new(new(row!.TenantId, requestId), row.JiraId!, message.Id,
-                    message.RequiresReopening, check, message.Text!));
+                    message.RequiresReopening, check, message.Text!, message.IsJoin));
             }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<HelpdeskOutgoing?>> ReopenedAsync(HelpdeskOutgoing sent, CancellationToken ct) =>

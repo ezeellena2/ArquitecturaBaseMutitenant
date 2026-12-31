@@ -128,6 +128,8 @@
   <data name="Helpdesk.Request.SeenAhead" xml:space="preserve"><value>Refresh the conversation before marking it as read.</value></data>
   <data name="Notice.Source.helpdeskUpdates" xml:space="preserve"><value>support request updates</value></data>
   <data name="Notice.helpdeskUpdates" xml:space="preserve"><value>There are updates on a support request.</value></data>
+  <data name="Helpdesk.ShortTitle" xml:space="preserve"><value>Enter at least 3 characters to search for similar requests.</value></data>
+  <data name="Helpdesk.Joined" xml:space="preserve"><value>This happens to me too.</value></data>
   <data name="Helpdesk.Fixed" xml:space="preserve"><value>It’s fixed.</value></data>
   <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Still happens: {0}</value></data>
 </root>

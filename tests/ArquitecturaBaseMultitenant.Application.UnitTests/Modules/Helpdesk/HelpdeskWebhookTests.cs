@@ -172,7 +172,7 @@ public sealed class HelpdeskWebhookTests
             [nameof(IHelpdeskTurnWriter.SendAsync)] = _ => { Assert.True(entered); signals++; return Task.CompletedTask; },
         });
         var notices = new HelpdeskLiveNoticeIssuer(InterfaceStub.Of<ILiveNoticeOutbox>(new()), InterfaceStub.Of<IMemberNoticeReader>(new()),
-            new FakeTenantContext { TenantId = organization });
+            new FakeTenantContext { TenantId = organization }, InterfaceStub.Of<IHelpdeskRequestReader>(new()));
         var access = InterfaceStub.Of<ITenantAvailability>(new()
         {
             [nameof(ITenantAvailability.GetAsync)] = args =>

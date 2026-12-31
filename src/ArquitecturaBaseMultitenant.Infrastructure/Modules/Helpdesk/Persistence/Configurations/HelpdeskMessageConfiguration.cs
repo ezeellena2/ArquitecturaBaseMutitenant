@@ -21,6 +21,7 @@ internal sealed class HelpdeskMessageConfiguration : IEntityTypeConfiguration<He
         builder.HasKey(item => new { item.TenantId, item.Id });
         builder.HasOne<HelpdeskRequest>().WithMany().HasForeignKey(item => new { item.TenantId, item.RequestId })
             .OnDelete(DeleteBehavior.Cascade);
+        builder.Property(item => item.IsJoin).HasDefaultValue(false);
         builder.Property(item => item.CommentId).HasMaxLength(TextLimits.ShortName);
         builder.Property(item => item.DeliveryState).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.HasIndex(item => new { item.TenantId, item.RequestId, item.CreatedAtUtc, item.Id });

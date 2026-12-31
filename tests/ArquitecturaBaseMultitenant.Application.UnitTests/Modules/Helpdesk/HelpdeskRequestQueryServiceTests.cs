@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
@@ -9,6 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
@@ -203,7 +205,7 @@ public sealed class HelpdeskRequestQueryServiceTests
                 },
             });
             Service = new(Access.Guard, reader, names, InterfaceStub.Of<IHelpdeskSettingsReader>(new()),
-                Fixture.Validator, Fixture.TimeProvider, Fixture.Logger);
+                Fixture.Validator, Fixture.TimeProvider, Fixture.Logger, Options.Create(new HelpdeskOptions()));
         }
 
         private Task<T> Read<T>(T value)
