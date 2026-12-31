@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
-using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
@@ -46,19 +45,16 @@ internal sealed class WhatsAppServiceNoticeSender(IWhatsAppServiceNoticeReader r
     {
         var language = route.Language;
         if (language is not ("es" or "en")) return null;
-        if (route.LastInboundAtUtc is { Kind: DateTimeKind.Utc } inbound && inbound <= nowUtc &&
-            inbound + WhatsAppChatBase.Window > nowUtc)
+        if (route.WindowEnd(nowUtc) is { } end)
         {
-            if (route.PublicOrigin.Scheme != Uri.UriSchemeHttps || !notice.Path.StartsWith('/') ||
-                !Uri.TryCreate(route.PublicOrigin, notice.Path, out var link) || link.Authority != route.PublicOrigin.Authority ||
-                link.Scheme != Uri.UriSchemeHttps || link.UserInfo.Length > 0) return null;
+            if (WhatsAppServiceNoticeRouteRow.Link(route.PublicOrigin, notice.Path) is not { } link) return null;
             var culture = CultureInfo.GetCultureInfo(language);
             return new(route.PhoneNumberId!, route.VerifiedPhone!, string.Empty, language, [],
                 Body: WhatsAppTexts.ResourceManager.GetString("ServiceNotice.Body", culture), LinkLabel: WhatsAppTexts.ResourceManager.GetString("ServiceNotice.Link", culture),
-                LinkUrl: link.AbsoluteUri, ReplyExpiresAtUtc: inbound + WhatsAppChatBase.Window);
+                LinkUrl: link, ReplyExpiresAtUtc: end, ChannelId: route.ChannelId);
         }
         return route.TemplateAvailable
-            ? new(route.PhoneNumberId!, route.VerifiedPhone!, "soporte_novedad", language, [notice.Organization])
+            ? new(route.PhoneNumberId!, route.VerifiedPhone!, route.TemplateName, language, [notice.Organization], ChannelId: route.ChannelId)
             : null;
     }
 

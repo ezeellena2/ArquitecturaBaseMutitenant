@@ -1,4 +1,4 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -8,7 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Messaging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Ni leer todos ni el aviso anterior permiten recibir novedades de otro participante.</summary>
-internal sealed class HelpdeskNoticePolicy(IHelpdeskNoticeAudienceReader reader, TimeProvider clock) : IServiceNoticePreference
+internal sealed class HelpdeskNoticePolicy(IHelpdeskNoticeAudienceReader reader, TimeProvider clock) : IHelpdeskNoticePolicy
 {
     public async Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, Guid phoneMethodId, CancellationToken ct)
     {
@@ -27,10 +27,10 @@ internal sealed class HelpdeskNoticePolicy(IHelpdeskNoticeAudienceReader reader,
 
     // El adaptador correlaciona el mensaje citado con el envío aceptado y verifica la cuenta de quien contesta.
     // La respuesta entrante nunca se copia al pedido. Tampoco se amplía el acceso por conocer el enlace.
-    internal async Task<string?> ReplyLinkAsync(ServiceNoticeTarget target, Guid verifiedUserId, CancellationToken ct)
+    public async Task<string?> ReplyLinkAsync(ServiceNoticeTarget target, Guid verifiedUserId, CancellationToken ct, Guid? phoneMethodId = null)
     {
         if (verifiedUserId != target.UserId) return null;
-        var row = await reader.ReadCurrentAsync(target, null, ct);
+        var row = await reader.ReadCurrentAsync(target, phoneMethodId, ct);
         return row is { State: OutboxStatus.Sent } && row.Target == target && CanRead(row)
             ? ReturnUrls.Request(target.RequestId) : null;
     }
@@ -42,7 +42,7 @@ internal sealed class HelpdeskNoticePolicy(IHelpdeskNoticeAudienceReader reader,
         return target.MessageId != Guid.Empty && target.RequestId != Guid.Empty && target.Episode != Guid.Empty &&
             row.Enabled && row.Participates && member.CanRequest && member.TenantId == target.TenantId &&
             member.UserId == target.UserId && member.PeriodId == target.PeriodId &&
-            row.Scope.Status != HelpdeskRequestStatus.Deleted && member.Policy.CanRead(row.Scope) &&
+            row.Scope.Status != HelpdeskRequestStatus.Deleted && member.Policy.CanRead(row.Scope, row.Participates) &&
             (row.Scope.Visibility == HelpdeskVisibility.Shared || member.Policy.IsOwn(row.Scope));
     }
 }

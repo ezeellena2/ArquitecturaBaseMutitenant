@@ -4,7 +4,7 @@ Las plantillas son los mensajes que Meta deja mandar fuera de las 24 horas poste
 
 ## Plantillas del sistema
 
-Son 16 nombres en español y en inglés (32 variantes): una Authentication y quince Utility, salvo `invitacion_organizacion` en español, que Meta aprobó como Marketing y quedó así ([ADR 0038](../decisions/0038-whatsapp-de-atencion.md)): cuesta algo más y no le llega a quien apagó las promociones de esa empresa. Ninguna otra va como Marketing. Las claves y sus nombres predeterminados están en `WhatsAppTemplateOptions` (`Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs`) y el orden de los parámetros en `WhatsAppTemplateCatalog.cs`; una instalación puede cambiar un nombre con `WhatsApp:Templates:<Clave>`. Eso configura el envío, no crea ni aprueba nada en Meta. [ADR 0043](../decisions/0043-las-pantallas-dicen-si-hay-cuenta.md), [0045](../decisions/0045-mi-cuenta-sin-codigo-de-confirmacion.md) y [0049](../decisions/0049-precisiones-whatsapp-y-asistente.md) fijan qué avisos existen.
+Son 17 nombres en español y en inglés (34 variantes): una Authentication y dieciséis Utility, salvo `invitacion_organizacion` en español, que Meta aprobó como Marketing y quedó así ([ADR 0038](../decisions/0038-whatsapp-de-atencion.md)): cuesta algo más y no le llega a quien apagó las promociones de esa empresa. Ninguna otra va como Marketing. Las claves y sus nombres predeterminados están en `WhatsAppTemplateOptions` (`Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs`) y el orden de los parámetros en `WhatsAppTemplateCatalog.cs`; una instalación puede cambiar un nombre con `WhatsApp:Templates:<Clave>`. Eso configura el envío, no crea ni aprueba nada en Meta. [ADR 0043](../decisions/0043-las-pantallas-dicen-si-hay-cuenta.md), [0045](../decisions/0045-mi-cuenta-sin-codigo-de-confirmacion.md) y [0049](../decisions/0049-precisiones-whatsapp-y-asistente.md) fijan qué avisos existen.
 
 | Nombre en Meta | Categoría | Cuándo sale y qué datos lleva |
 |---|---|---|
@@ -24,6 +24,7 @@ Son 16 nombres en español y en inglés (32 variantes): una Authentication y qui
 | `organizacion_aprobada` | Utility | Plataforma aprobó el alta de la organización. |
 | `organizacion_rechazada` | Utility | Plataforma rechazó el alta de la organización. |
 | `pagina_publica_moderada` | Utility | Plataforma despublicó la página pública o permitió volver a publicarla. |
+| `soporte_novedad` | Utility | Novedades de un pedido de soporte fuera de la ventana. Solo el nombre de la organización y el botón con dirección fija. |
 
 **Cómo se elige.** El núcleo emite un aviso de la cuenta por `IAccountNoticeChannel` y WhatsApp elige el nombre según el tipo; el pedido de borrar la cuenta tiene tres plantillas según quién lo pidió y si se puede cancelar. No hay una variante del aviso por cada nombre de Meta. Los avisos de organización aprobada, rechazada y página moderada no llevan enlace ni botón.
 
@@ -69,6 +70,10 @@ Los cuerpos definitivos, con el orden de las variables y muestras ficticias. En 
 | organizacion_rechazada / en | We did not approve the application to create {{1}}. Your account and personal space continue to work. | {{1}}: South Workshop | None |
 | pagina_publica_moderada / es | La página pública de {{1}}: {{2}}. Tu organización y sus accesos siguen funcionando. | {{1}}: Taller del Sur; {{2}}: la plataforma la despublicó; quedó en borrador y no se puede publicar hasta que la plataforma lo permita | Ninguno |
 | pagina_publica_moderada / en | The public page of {{1}}: {{2}}. Your organization and its access continue to work. | {{1}}: South Workshop; {{2}}: the platform unpublished it; it is a draft and cannot be published until the platform allows it | None |
+| soporte_novedad / es | Hay novedades en un pedido de soporte de {{1}} en ArquitecturaBase. Podés verlas con el botón. | {{1}} Grupo Delta | Ver pedido |
+| soporte_novedad / en | There is an update on a support request from {{1}} in ArquitecturaBase. You can view it using the button. | {{1}} Delta Group | View request |
+
+En `soporte_novedad` configurá la dirección pública fija de cada instalación. Prueba y producción necesitan aprobación por separado. Si falta la variante Utility aprobada para el idioma y la cuenta del número de Plataforma, fuera de la ventana solo queda el aviso en la campana. La plantilla nunca incluye el asunto, la conversación ni archivos.
 
 En `pagina_publica_moderada`, cuando la plataforma permite volver a publicar, {{2}} es «la plataforma permitió volver a publicarla; podés revisarla y publicarla desde tu organización» / “the platform allowed publishing it again; you can review and publish it from your organization”: habilita la acción, no republica sola.
 
@@ -80,14 +85,7 @@ En `pagina_publica_moderada`, cuando la plataforma permite volver a publicar, {{
 
 ## Aviso de Soporte por Plataforma (S2b)
 
-La prueba aislada usa el contrato de `soporte_novedad` con dobles. Todavía no se registra en el catálogo activo de la instalación. Antes de habilitarlo hay que comprobar la aprobación del idioma y del botón para la dirección pública de esa instalación. La aprobación de prueba no habilita producción.
-
-| Idioma | Categoría | Texto | Botón de dirección fija |
-|---|---|---|---|
-| es | Utility | Hay novedades en un pedido de soporte de `{{1}}` en ArquitecturaBase. Podés verlas con el botón. | Ver pedido |
-| en | Utility | There is an update on a support request from `{{1}}` in ArquitecturaBase. You can view it using the button. | View request |
-
-El único parámetro es el nombre de la organización. Se excluyen el título del pedido, el contenido, las capturas y los datos de quien respondió. Dentro de las 24 horas desde el último mensaje entrante se prepara texto con un enlace al pedido. Al cumplirse el plazo se necesita la plantilla. Sin teléfono verificado, número conectado o plantilla cuando hace falta, queda la campana. El acuse incierto requiere conciliación antes de cualquier reenvío.
+El catálogo incluye `soporte_novedad` en ambos idiomas. La prueba usa dobles y no habilita envíos. Verificá en cada instalación el idioma y la aprobación del botón antes de habilitarlos. El único parámetro es el nombre de la organización. Se excluyen el título del pedido, el contenido, las capturas y los datos de quien respondió. Dentro de las 24 horas desde el último mensaje entrante se prepara texto con un enlace al pedido. Al cumplirse el plazo se necesita la plantilla. Sin teléfono verificado, número conectado o plantilla cuando hace falta, queda la campana. El acuse incierto requiere conciliación antes de cualquier reenvío.
 
 ## Plantillas de las organizaciones
 
@@ -115,7 +113,7 @@ Con la plantilla aprobada, el PDF recibido y el código del paso 4, se prende el
 2. Creá cada nombre de la tabla: Authentication solo para el código, Utility para los demás.
 3. Cargá español e inglés por separado, con el cuerpo, el orden de variables y las muestras de arriba. Los enlaces van en un botón URL con el origen público y el sufijo variable.
 4. Mandalas a revisión antes de programar un envío nuevo, así la aprobación avanza en paralelo. Comprobá que las dos variantes estén activas en la cuenta usada: creada, aprobada y entregada son estados distintos, y pueden cambiar; mirá el estado antes de cada prueba con Meta.
-5. Los tests del catálogo verifican los 16 nombres, las dos culturas, la variante elegida y el orden de los parámetros. No acreditan aprobación ni entrega.
+5. Los tests del catálogo verifican los 17 nombres, las dos culturas, la variante elegida y el orden de los parámetros. No acreditan aprobación ni entrega.
 
 ## Reglas
 

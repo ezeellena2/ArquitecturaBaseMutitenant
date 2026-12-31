@@ -104,6 +104,50 @@ public sealed class HelpdeskNoticePreferenceTests
     }
 
     [Fact]
+    public async Task A_participant_without_read_all_receives_the_shared_resolution_unless_muted()
+    {
+        var scene = Scene.JoinedResolution();
+        var row = scene.Row;
+        scene.Row = row with { MutedUntilUtc = scene.Clock.GetUtcNow().UtcDateTime.AddMinutes(1) };
+        Assert.Null(await scene.AuthorizeAsync(row.Target, Ct));
+
+        scene.Row = row;
+        var notice = await scene.AuthorizeAsync(row.Target, Ct);
+        Assert.NotNull(notice);
+        Assert.Equal(row.Target, notice.Target);
+        Assert.Equal(row.Facts[0].Id, Assert.Single(notice.FactIds));
+        Assert.Equal(ReturnUrls.Request(row.Target.RequestId), notice.Path);
+    }
+
+    [Fact]
+    public async Task A_participant_without_read_all_can_reply_to_the_shared_resolution_for_its_link()
+    {
+        var scene = Scene.JoinedResolution();
+        var key = scene.Row.Target;
+        scene.Row = scene.Row with { State = OutboxStatus.Sent };
+        Assert.Equal(ReturnUrls.Request(key.RequestId), await scene.Policy.ReplyLinkAsync(key, key.UserId, Ct));
+    }
+
+    [Theory]
+    [InlineData(HelpdeskVisibility.Private, true)]
+    [InlineData(HelpdeskVisibility.Shared, false)]
+    public async Task Read_all_cannot_replace_participation_or_expose_another_private_resolution(
+        HelpdeskVisibility visibility, bool participates)
+    {
+        var scene = Scene.JoinedResolution();
+        var row = scene.Row;
+        scene.Row = row with
+        {
+            Member = row.Member with { CanReadAll = true },
+            Scope = row.Scope with { Visibility = visibility },
+            Participates = participates
+        };
+        Assert.Null(await scene.AuthorizeAsync(row.Target, Ct));
+        scene.Row = scene.Row with { State = OutboxStatus.Sent };
+        Assert.Null(await scene.Policy.ReplyLinkAsync(row.Target, row.Target.UserId, Ct));
+    }
+
+    [Fact]
     public async Task Reply_only_returns_the_link_for_the_verified_recipient_of_that_accepted_message()
     {
         var scene = new Scene();
@@ -169,6 +213,20 @@ public sealed class HelpdeskNoticePreferenceTests
 
         internal Task<ServiceNotice?> AuthorizeAsync(ServiceNoticeTarget target, CancellationToken ct) =>
             Policy.AuthorizeAsync(target, Row.VerifiedRecipient!.MethodId, ct);
+
+        internal static Scene JoinedResolution()
+        {
+            var scene = new Scene();
+            var row = scene.Row;
+            scene.Row = row with
+            {
+                Scope = new(row.Target.TenantId, Guid.NewGuid(), Guid.NewGuid(),
+                    HelpdeskVisibility.Shared, HelpdeskRequestStatus.Resolved),
+                Facts = [row.Facts[0] with { Kind = HelpdeskFactKind.Resolution }],
+                Choices = new(false, true, false)
+            };
+            return scene;
+        }
 
         internal static HelpdeskNoticeAudienceRow Create(Guid user)
         {

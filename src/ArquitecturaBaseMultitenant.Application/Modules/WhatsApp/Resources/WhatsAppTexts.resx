@@ -1124,6 +1124,8 @@
   <data name="Menu.MonthlyLimit" xml:space="preserve"><value>Ahora no puedo responder esa consulta. Podés elegir otra opción o pedir ayuda.</value></data>
   <data name="Menu.Failure" xml:space="preserve"><value>No pude consultar ese dato. Podés elegir otra opción o pedir ayuda.</value></data>
   <data name="Menu.AuthoringUnclear" xml:space="preserve"><value>No pude entender qué querés crear. ¿Podés contarme un poco más?</value></data>
+  <data name="Template.HelpdeskUpdate.Title" xml:space="preserve"><value>Novedades de soporte</value></data>
+  <data name="Template.HelpdeskUpdate.Body" xml:space="preserve"><value>Hay novedades en un pedido de soporte de {{1}} en ArquitecturaBase. Podés verlas con el botón.</value></data>
   <data name="ServiceNotice.Body" xml:space="preserve"><value>Hay novedades en un pedido de soporte.</value></data>
   <data name="ServiceNotice.Link" xml:space="preserve"><value>Ver pedido</value></data>
 </root>

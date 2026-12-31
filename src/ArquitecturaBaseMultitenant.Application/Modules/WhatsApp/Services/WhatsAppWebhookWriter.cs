@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Registra los eventos de números vigentes y vincula las respuestas con el aviso citado.</summary>
 internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages, IPayloadProtector protector,
     WhatsAppChannelUsageWriter usage, WhatsAppDeliveryStatusWriter deliveryStatuses, WhatsAppModulePolicy module,
     WhatsAppWebhookContactWriter contactWriter, WhatsAppFlowReplyLossWriter replyLoss, TimeProvider clock)
@@ -92,17 +93,26 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
                 ? protector.Protect(inbound.FlowResponse, orgId)
                 : null;
             var original = owners[inbound.Sender];
+            var replyId = await ResolveReplyAsync(inbound, route, ct);
             var kind = inbound.Text is not null && text is null ? WhatsAppMessageKind.Authentication : inbound.Kind;
             var encryptedText = ProtectInbound(inbound, route.OrganizationId, text);
             var message = WhatsAppMessage.Create(inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType, WhatsAppMessageDirection.Inbound,
                 kind, WhatsAppMessageStatus.Pending, inbound.OccurredAtUtc, nowUtc, contact.Id,
                 encryptedText, originalUserId: original?.UserId,
-                originalMethodId: original?.MethodId, replyId: inbound.ReplyId, channelId: route.Id, contentType: inbound.ContentType,
+                originalMethodId: original?.MethodId, replyId: replyId, channelId: route.Id, contentType: inbound.ContentType,
                 encryptedProfileName: profileName is null ? null : protector.Protect(profileName),
                 protectedFlowResponse: protectedFlowResponse);
             RecordMedia(message, inbound.Media, route.OrganizationId);
             messages.Add(message);
         }
+    }
+
+    private async Task<string?> ResolveReplyAsync(WhatsAppWebhookMessage inbound, WhatsAppChannel channel, CancellationToken ct)
+    {
+        if (channel.OrganizationId is null && inbound.QuotedWamid is { } quote &&
+            await messages.FindServiceNoticeAsync(channel.PhoneNumberId, quote, ct) is { } id)
+            return WhatsAppServiceNoticeReply.Mark(id);
+        return inbound.ReplyId;
     }
 
     private string? ProtectInbound(WhatsAppWebhookMessage inbound, Guid? organizationId, string? text)

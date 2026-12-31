@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 /// consulta el titular e Id del LoginMethod solicitado de tipo Phone y verificado. Sin vínculo, VerifiedRecipient es null.
 /// La respuesta por enlace no solicita un método.
 /// </summary>
-internal interface IHelpdeskNoticeAudienceReader
+public interface IHelpdeskNoticeAudienceReader
 {
     Task<HelpdeskNoticeAudienceRow?> ReadCurrentAsync(ServiceNoticeTarget target, Guid? phoneMethodId, CancellationToken ct);
 }
