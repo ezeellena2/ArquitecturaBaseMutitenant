@@ -5780,6 +5780,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<bool>("FromSupport")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsJoin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid");
 

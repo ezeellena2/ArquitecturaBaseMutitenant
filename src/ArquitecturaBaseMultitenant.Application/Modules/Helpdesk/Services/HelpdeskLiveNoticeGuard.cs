@@ -20,12 +20,13 @@ internal sealed class HelpdeskLiveNoticeGuard(HelpdeskAccessGuard accessGuard, I
 
         var member = await accessGuard.CheckMemberAsync(cancellationToken);
         if (member.IsFailure || member.Value.TenantId != tenantId || member.Value.UserId != userId
-            || await requests.FindScopeAsync(delivery.Notice.Id, cancellationToken) is not { Scope: var scope }) return false;
+            || await requests.FindScopeAsync(delivery.Notice.Id, cancellationToken, member.Value) is not { } request) return false;
 
         var current = await accessGuard.CheckMemberAsync(cancellationToken);
         if (current.IsFailure || !current.Value.SamePeriod(member.Value)) return false;
         var policy = current.Value.Policy;
         // Poder abrir un enlace compartido no convierte al lector en participante.
-        return policy.CanRead(scope) && (current.Value.CanReadAll || policy.IsOwn(scope));
+        return policy.CanRead(request.Scope, request.Participates)
+            && (current.Value.CanReadAll || policy.CanFollow(request.Scope, request.Participates));
     }
 }

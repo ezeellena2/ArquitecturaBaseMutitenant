@@ -82,6 +82,9 @@ public sealed partial class HelpdeskAutomaticRecoveryTests
             return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Uncertain, RetryAfter: TimeSpan.FromSeconds(5)));
         }
 
+        public Task<HelpdeskTicketResult> JoinCommentAsync(HelpdeskTicketTarget requested, string jiraId, Guid messageId,
+            string text, CancellationToken ct) => throw new InvalidOperationException("No se solicitó una adhesión.");
+
         public Task<HelpdeskConversationResult> ReadConversationAsync(HelpdeskTicketTarget requested, string jiraId, CancellationToken ct)
         {
             Assert.Equal(target, requested);

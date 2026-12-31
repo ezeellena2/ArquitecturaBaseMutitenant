@@ -38,7 +38,7 @@ internal sealed class HelpdeskFileUseContributor(HelpdeskAccessGuard access, IHe
 
         if (user.Access != Access.Business) return false;
         var member = await access.CheckMemberAsync(ct);
-        return member.IsSuccess && await reader.FindCaptureScopeAsync(target.ResourceId, target.FileId, ct) is { } request
-            && member.Value.Policy.CanRead(request.Scope);
+        return member.IsSuccess && await reader.FindCaptureScopeAsync(target.ResourceId, target.FileId, ct, member.Value) is { } request
+            && member.Value.Policy.CanRead(request.Scope, request.Participates);
     }
 }

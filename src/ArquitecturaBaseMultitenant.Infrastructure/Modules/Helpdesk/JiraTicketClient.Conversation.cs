@@ -26,15 +26,27 @@ internal sealed partial class JiraTicketClient
             comments.Where(c => c.Text is null && c.MessageId is null).ToArray(), [], false);
     }
 
-    public async Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId,
-        Guid messageId, string text, CancellationToken ct)
+    public Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget target, string jiraId,
+        Guid messageId, string text, CancellationToken ct) =>
+        PostCommentAsync(target, jiraId, messageId, text, false, ct);
+
+    public Task<HelpdeskTicketResult> JoinCommentAsync(HelpdeskTicketTarget target, string jiraId,
+        Guid messageId, string text, CancellationToken ct) =>
+        PostCommentAsync(target, jiraId, messageId, text, true, ct);
+
+    private async Task<HelpdeskTicketResult> PostCommentAsync(HelpdeskTicketTarget target, string jiraId,
+        Guid messageId, string text, bool isJoin, CancellationToken ct)
     {
         if (messageId == Guid.Empty || string.IsNullOrWhiteSpace(text)) return new(HelpdeskTicketOutcome.Rejected);
         var issue = await ReadAsync(target, jiraId, ct);
         if (issue.Outcome != HelpdeskTicketOutcome.Linked) return issue;
 
-        var lines = TextLines(text).Prepend(Paragraph($"[soporte:{messageId:N}]"));
-        var request = new { body = new { type = "doc", version = 1, content = lines } };
+        var content = TextLines(text);
+        if (!isJoin) content = content.Prepend(Paragraph($"[soporte:{messageId:N}]"));
+        var body = new { type = "doc", version = 1, content };
+        object request = isJoin
+            ? new { body, properties = new[] { new { key = JoinProperty, value = new { messageId = messageId.ToString("N") } } } }
+            : new { body };
         var response = await SendJsonAsync<CreatedComment>(HttpMethod.Post, $"{IssuePath}/{jiraId}/comment", request,
             HttpStatusCode.Created, ct);
         return NumericId(response.Data?.Id) ? new(HelpdeskTicketOutcome.Linked, response.Data!.Id) : response.Failure;
@@ -64,7 +76,8 @@ internal sealed partial class JiraTicketClient
         int? total = null;
         do
         {
-            var url = FormattableString.Invariant($"{path}?startAt={seen.Count}&maxResults={PageSize}");
+            var expand = history ? string.Empty : "expand=properties&";
+            var url = FormattableString.Invariant($"{path}?{expand}startAt={seen.Count}&maxResults={PageSize}");
             var page = await GetAsync<OffsetPage<T>>(url, ct);
             if (page is not { Total: >= 0, MaxResults: > 0 } || page.StartAt != seen.Count) return false;
             total ??= page.Total;

@@ -99,10 +99,19 @@ public sealed partial class VersionedContractTests
             && declared.All(attribute => attribute.StatusCode != StatusCodes.Status204NoContent);
     }
 
-    private static bool CompletesWithoutNewVersion(MethodInfo method) =>
-        TerminalVersionedActions.Contains(method) && method.GetCustomAttributes<ProducesResponseTypeAttribute>(inherit: true)
-            .Where(attribute => attribute.StatusCode is >= 200 and < 300).ToArray()
-            is [{ StatusCode: StatusCodes.Status204NoContent, Type: var type }] && type == typeof(void);
+    private static bool CompletesWithoutNewVersion(MethodInfo method)
+    {
+        var success = method.GetCustomAttributes<ProducesResponseTypeAttribute>(inherit: true)
+            .Where(attribute => attribute.StatusCode is >= 200 and < 300).ToArray();
+        if (TerminalVersionedActions.Contains(method))
+            return success is [{ StatusCode: StatusCodes.Status204NoContent, Type: var type }] && type == typeof(void);
+
+        var accepted = false;
+        CheckHelpdeskParticipation(method, success, ref accepted);
+        return accepted;
+    }
+
+    static partial void CheckHelpdeskParticipation(MethodInfo method, ProducesResponseTypeAttribute[] success, ref bool accepted);
 
     private static Type? VersionType(Type response, string propertyPath)
     {

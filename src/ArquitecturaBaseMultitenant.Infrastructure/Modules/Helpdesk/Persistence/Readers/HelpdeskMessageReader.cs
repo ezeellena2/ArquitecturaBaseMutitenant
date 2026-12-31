@@ -16,11 +16,11 @@ internal sealed class HelpdeskMessageReader(ApplicationDbContext db, ITenantCont
     {
         var tenantId = tenant.RequiredTenantId;
         if (member.TenantId != tenantId) return Task.FromResult<HelpdeskThreadScopeRow?>(null);
+        var participation = HelpdeskParticipationPolicy.Current(db, tenantId, member);
         return db.Set<HelpdeskRequest>().AsNoTracking()
             .Where(r => r.TenantId == tenantId && r.Id == requestId)
             .Select(r => new HelpdeskThreadScopeRow(new HelpdeskRequestScope(r.TenantId, r.AuthorId, r.AuthorPeriodId,
-                r.Visibility, r.Status), r.ConversationRevision, db.Set<HelpdeskParticipant>().Any(p =>
-                    p.TenantId == tenantId && p.RequestId == requestId && p.UserId == member.UserId && p.PeriodId == member.PeriodId)))
+                r.Visibility, r.Status), r.ConversationRevision, participation.Any(row => row.RequestId == r.Id)))
             .SingleOrDefaultAsync(ct);
     }
 

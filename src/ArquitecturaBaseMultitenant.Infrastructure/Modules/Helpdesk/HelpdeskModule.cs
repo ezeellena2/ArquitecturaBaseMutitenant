@@ -21,6 +21,7 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskMessageReader, HelpdeskMessageReader>();
         services.AddScoped<IHelpdeskMessageRepository, HelpdeskMessageRepository>();
         services.AddScoped<IHelpdeskRequestReader, HelpdeskRequestReader>();
+        services.AddScoped<IHelpdeskSimilarReader, HelpdeskSimilarReader>();
         services.AddScoped<IHelpdeskRequestRepository, HelpdeskRequestRepository>();
         services.AddScoped<IPlatformHelpdeskReader, PlatformHelpdeskReader>();
         services.AddScoped<IHelpdeskInboxRepository, HelpdeskInboxRepository>();
