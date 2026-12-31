@@ -90,10 +90,18 @@ Con **Cambiar la configuración**, entrá en **Plataforma → Configuración →
 2. Cuando veas **Prueba correcta**, escribí el **Motivo** sin incluir la clave. Revisá que la cuenta sea la de Plataforma y tocá **Revisar y guardar**. Puede volver a pedirse el segundo factor.
 3. Comprobá que figure **Conectada**. Vas a ver las fechas de la última prueba y del último cambio. La clave guardada no vuelve a mostrarse.
 
+<Frame caption="La prueba confirma el acceso. Todavía falta revisar el motivo y guardar.">
+  <img src="/manual/plataforma/img/openrouter-prueba.jpg" alt="En Integraciones, el panel de OpenRouter muestra Prueba correcta y el motivo del cambio. Jira se configura por separado." />
+</Frame>
+
 Para verificar la clave guardada, tocá **Probar conexión**. Para cambiarla, elegí **Renovar clave**, completá **Nueva clave de API** y **Motivo** y tocá **Probar nueva clave**. La anterior sigue vigente hasta que guardes el cambio.
 
 - Si aparece **Revisar acceso** al renovar, tocá **Revisar clave** y volvé a probar.
 - Si aparece **Volvé a probar**, tocá **Volver a leer**. Revisá el estado actual antes de volver a ingresar la clave. La prueba anterior pudo haber vencido o alguien pudo haber cambiado la configuración.
+
+<Frame caption="Si se rechaza la clave nueva, la anterior sigue vigente.">
+  <img src="/manual/plataforma/img/openrouter-rechazo.jpg" alt="En el celular, Revisar acceso permite cancelar la renovación o revisar la clave de OpenRouter." />
+</Frame>
 
 ## Qué podés cambiar
 
@@ -147,7 +155,9 @@ Para verificar la clave guardada, tocá **Probar conexión**. Para cambiarla, el
 
 ## Para probar
 
-En el simulador de OpenRouter, repetí el alta en computadora y celular. Con **Ver la configuración** solamente, la conexión debe quedar oculta. Con **Cambiar la configuración**, cancelá la verificación de identidad y comprobá que no se guarde nada. Completá el alta con una clave ficticia y verificá que solo se muestre el estado y las fechas. Simulá un rechazo al renovar y comprobá que se conserve la conexión anterior. Hacé vencer una prueba antes de guardar y verificá que se pida volver a leer la configuración. Al cambiar de cuenta o perder el permiso, el borrador debe desaparecer.
+En el simulador de OpenRouter, repetí el alta en computadora y celular. Con **Ver la configuración** solamente, la conexión debe quedar oculta. Con **Cambiar la configuración**, cancelá la verificación de identidad y comprobá que no se guarde nada. Completá el alta con una clave ficticia. Deben verse el estado y las fechas sin revelar la clave ni modificar Jira.
+
+Simulá un rechazo al renovar y comprobá que se conserve la conexión anterior. Hacé vencer una prueba antes de guardar y verificá que se pida volver a leer la configuración. Al cambiar de cuenta o perder el permiso, el borrador debe desaparecer.
 
 En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
 
