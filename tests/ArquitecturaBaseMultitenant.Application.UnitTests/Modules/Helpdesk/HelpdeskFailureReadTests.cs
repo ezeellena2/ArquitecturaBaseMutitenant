@@ -167,11 +167,15 @@ public sealed class HelpdeskFailureReadTests
                 new(Id, new(Organization, "S-7", Utc, HelpdeskRequestStatus.Received)));
         }
 
+        public Task<PlatformHelpdeskIncidentsResponse> ListAsync(PlatformHelpdeskIncidentsQuery query, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<HelpdeskFailureRow?> FindIncidentAsync(Guid id, CancellationToken ct)
         {
             PlatformReads++;
             DuringRead?.Invoke();
-            return Task.FromResult<HelpdeskFailureRow?>(new(Id, null, Utc, 1, Diagnosis));
+            return Task.FromResult<HelpdeskFailureRow?>(new(
+                new(Id, null, null, "S-7", Utc, HelpdeskRequestStatus.Received, 1), Diagnosis));
         }
     }
 }

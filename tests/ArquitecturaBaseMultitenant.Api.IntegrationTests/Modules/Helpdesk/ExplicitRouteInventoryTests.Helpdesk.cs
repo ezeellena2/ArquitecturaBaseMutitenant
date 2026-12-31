@@ -5,6 +5,7 @@ public sealed partial class ExplicitRouteInventoryTests
 {
     static partial void AddHelpdeskRoutes(List<string> routes) => routes.AddRange(
     [
+        "GET /api/organization/helpdesk/incidents/{id:guid}",
         "GET /api/organization/helpdesk/limits",
         "GET /api/organization/helpdesk/notice-preferences",
         "PUT /api/organization/helpdesk/notice-preferences",
@@ -22,6 +23,8 @@ public sealed partial class ExplicitRouteInventoryTests
         "PUT /api/organization/helpdesk/requests/{id:guid}/seen",
         "PUT /api/organization/helpdesk/requests/{id:guid}/mute",
         "GET /api/organization/helpdesk/requests/{id:guid}/captures/{fileid:guid}",
+        "GET /api/platform/helpdesk/incidents",
+        "GET /api/platform/helpdesk/incidents/{id:guid}",
         "GET /api/platform/helpdesk/requests",
         "GET /api/platform/helpdesk/requests/{id:guid}",
         "GET /api/platform/helpdesk/requests/{id:guid}/captures/{fileid:guid}",

@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 
 /// <summary>Serializa las altas del día y las repeticiones de una misma huella dentro de la transacción del llamador.</summary>
-internal interface IHelpdeskFailureRepository
+public interface IHelpdeskFailureRepository
 {
     /// <summary>
     /// Bloquea primero el cupo del ámbito y día UTC, después la clave del incidente incluso si falta.

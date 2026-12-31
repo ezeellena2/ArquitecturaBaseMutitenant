@@ -23,6 +23,19 @@ public sealed class HelpdeskSettingsTests
         Assert.Null(audited.SecurityEventTargetTenantId);
     }
 
+    [Fact]
+    public void Daily_incident_limit_allows_zero_and_an_older_edit_preserves_the_saved_value()
+    {
+        var settings = HelpdeskSettings.Create();
+        Assert.Equal(20, settings.DailyIncidentLimit);
+        Assert.True(settings.Update(10, 5, 5, 90, 365, dailyIncidentLimit: 0).IsSuccess);
+        Assert.True(settings.Update(12, 5, 5, 90, 365, confirmationDays: 8).IsSuccess);
+        Assert.Equal(0, settings.DailyIncidentLimit);
+
+        Assert.True(settings.Update(13, 5, 5, 90, 365, dailyIncidentLimit: -1).IsFailure);
+        Assert.Equal((12, 8, 0), (settings.RequestsPerHour, settings.ConfirmationDays, settings.DailyIncidentLimit));
+    }
+
     [Theory]
     [InlineData(1, 0, 1, 30, 180)]
     [InlineData(100, 10, 10, 365, 730)]

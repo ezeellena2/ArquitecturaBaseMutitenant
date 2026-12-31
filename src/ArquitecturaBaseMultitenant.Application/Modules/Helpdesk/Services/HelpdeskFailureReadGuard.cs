@@ -25,8 +25,8 @@ internal sealed class HelpdeskFailureReadGuard(IHelpdeskFailureReader reader, He
         var initial = await platform.CheckAsync(ct);
         if (initial.IsFailure) return null;
         var row = await reader.FindIncidentAsync(id, ct);
-        if (row?.Id != id || row.OrganizationId == Guid.Empty || row.OccurredAtUtc.Kind != DateTimeKind.Utc
-            || row.Occurrences < 1) return null;
+        if (row?.Incident.Id != id || row.Incident.OrganizationId == Guid.Empty
+            || row.Incident.OccurredAtUtc.Kind != DateTimeKind.Utc || row.Incident.Occurrences < 1) return null;
         var current = await platform.CheckAsync(ct);
         ct.ThrowIfCancellationRequested();
         return current.IsSuccess && current.Value == initial.Value ? row : null;

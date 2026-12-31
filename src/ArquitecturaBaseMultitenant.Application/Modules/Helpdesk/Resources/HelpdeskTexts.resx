@@ -13,6 +13,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Request.PrivateTitle" xml:space="preserve"><value>Pedido privado</value></data>
+  <data name="Request.SystemFailureTitle" xml:space="preserve"><value>No se pudo procesar la solicitud</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
   <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Mis pedidos de soporte</value></data>
   <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá tus pedidos por estado, tipo, fechas, título o número. Si no hay coincidencias, probá sin el texto de búsqueda.</value></data>
@@ -60,6 +61,7 @@
   <data name="Report.helpdesk_requests@1.Value.origin.Assistant" xml:space="preserve"><value>Asistente</value></data>
   <data name="Report.helpdesk_requests@1.Value.origin.WhatsApp" xml:space="preserve"><value>WhatsApp</value></data>
   <data name="Report.helpdesk_requests@1.Value.origin.Mcp" xml:space="preserve"><value>Integración MCP</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.System" xml:space="preserve"><value>Sistema</value></data>
   <data name="Helpdesk.Request.NotFound" xml:space="preserve"><value>No encontramos el pedido de soporte.</value></data>
   <data name="Helpdesk.Request.HourlyLimitReached" xml:space="preserve"><value>Alcanzaste el límite de pedidos por hora. Volvé a intentarlo más tarde.</value></data>
   <data name="Helpdesk.Request.UploadBusy" xml:space="preserve"><value>Ya hay una carga en curso. Esperá un momento y volvé a intentarlo.</value></data>

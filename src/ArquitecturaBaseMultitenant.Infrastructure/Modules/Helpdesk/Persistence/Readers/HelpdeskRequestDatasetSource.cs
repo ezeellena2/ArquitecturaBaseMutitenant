@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistenc
 /// Una integración y una cuenta eliminada no identifican a una persona en el reporte.
 /// </summary>
 internal sealed class HelpdeskRequestDatasetSource(ApplicationDbContext context, ITenantContext tenant, IUserDisplayNameReader people)
-    : ReportDatasetQuery<HelpdeskRequest>, IReportDatasetSource
+    : ReportDatasetQuery<HelpdeskRequestDatasetSource.Row>, IReportDatasetSource
 {
     private const string Person = "person";
 
@@ -53,16 +53,45 @@ internal sealed class HelpdeskRequestDatasetSource(ApplicationDbContext context,
     protected override IReadOnlyDictionary<string, LambdaExpression> Fields { get; } = new Dictionary<string, LambdaExpression>
     {
         ["status"] = Field(request => request.Status),
-        ["type"] = Field(request => request.Type),
+        ["type"] = Field(request => request.Improvement ? HelpdeskRequestType.Improvement : HelpdeskRequestType.Problem),
         ["origin"] = Field(request => request.Origin),
         [Person] = Field(request => request.AuthorId),
         ["created_at"] = Field(request => request.CreatedAtUtc),
     };
 
-    protected override IQueryable<HelpdeskRequest> Query()
+    protected override IQueryable<Row> Query()
     {
         var tenantId = tenant.RequiredTenantId;
-        return context.Set<HelpdeskRequest>().AsNoTracking().Where(request => request.TenantId == tenantId);
+        var requests = context.Set<HelpdeskRequest>().AsNoTracking().Where(request => request.TenantId == tenantId)
+            .Select(request => new Row
+            {
+                Status = request.Status,
+                Improvement = request.Type == HelpdeskRequestType.Improvement,
+                Origin = request.Origin.ToString(),
+                AuthorId = request.AuthorId,
+                CreatedAtUtc = request.CreatedAtUtc,
+            });
+        var incidents = context.Set<HelpdeskIncidentSummary>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.Status != HelpdeskRequestStatus.Deleted)
+            .Select(row => new Row
+            {
+                Status = row.Status,
+                Improvement = false,
+                Origin = "System",
+                AuthorId = null,
+                CreatedAtUtc = row.OccurredAtUtc,
+            });
+        return requests.Concat(incidents);
+    }
+
+    /// <summary>El origen Sistema solo existe en el reporte. No es un canal de alta del pedido.</summary>
+    internal sealed class Row
+    {
+        public HelpdeskRequestStatus Status { get; init; }
+        public bool Improvement { get; init; }
+        public required string Origin { get; init; }
+        public Guid? AuthorId { get; init; }
+        public DateTime CreatedAtUtc { get; init; }
     }
 
     protected override async Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,

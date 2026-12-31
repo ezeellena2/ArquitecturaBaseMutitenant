@@ -3,10 +3,12 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -104,7 +106,21 @@ public sealed class HelpdeskFailureServiceTests
         });
         var availability = new HelpdeskAvailability(installed, false);
         return new(new(repository, _clock), new(_tenant, tenants, features, availability),
-            availability, _unit, _clock, NullLogger<HelpdeskFailureService>.Instance);
+            availability, _unit, _clock, NullLogger<HelpdeskFailureService>.Instance, new Projection(_unit));
+    }
+
+    private sealed class Projection(FakeUnitOfWork unit) : IHelpdeskIncidentProjectionService
+    {
+        public Task<Result<HelpdeskIncidentWorkRow?>> ProjectAsync(HelpdeskFailureKey key, bool cleanup, CancellationToken ct)
+        {
+            Assert.False(unit.InTransaction);
+            Assert.Equal(1, unit.Commits);
+            Assert.NotNull(key.OrganizationId);
+            return Task.FromResult(Result.Success<HelpdeskIncidentWorkRow?>(null));
+        }
+
+        public Task<Result> ConfirmAsync(HelpdeskIncidentWorkRow expected, CancellationToken ct) =>
+            throw new InvalidOperationException();
     }
 
     /// <summary>Registra intenciones dentro de la transacción. El doble de unidad decide su confirmación.</summary>

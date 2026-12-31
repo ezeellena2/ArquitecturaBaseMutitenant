@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Procesa una captura ya aislada en su ámbito. El lector de la cola debe suprimir la captura recursiva.</summary>
 internal sealed class HelpdeskFailureService(HelpdeskFailureWriter writer, HelpdeskSyncGuard guard,
-    HelpdeskAvailability availability, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<HelpdeskFailureService> logger)
+    HelpdeskAvailability availability, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<HelpdeskFailureService> logger,
+    IHelpdeskIncidentProjectionService projection)
     : IHelpdeskFailureService
 {
     public Task<Result<HelpdeskFailureAction>> ConsumeAsync(HelpdeskFailure failure, CancellationToken ct) =>
@@ -20,7 +21,7 @@ internal sealed class HelpdeskFailureService(HelpdeskFailureWriter writer, Helpd
             var organization = failure.Key.OrganizationId;
             if (!await AvailableAsync(organization, ct)) return HelpdeskRequestErrors.NotFound;
 
-            return await unitOfWork.ExecuteInTransactionAsync<Result<HelpdeskFailureAction>>(async token =>
+            var saved = await unitOfWork.ExecuteInTransactionAsync<Result<HelpdeskFailureAction>>(async token =>
             {
                 var action = await writer.ApplyAsync(failure, token);
                 if (action == HelpdeskFailureAction.Reject || !await AvailableAsync(organization, token))
@@ -28,6 +29,17 @@ internal sealed class HelpdeskFailureService(HelpdeskFailureWriter writer, Helpd
                 token.ThrowIfCancellationRequested();
                 return action;
             }, CommitPolicy.OnSuccess, ct);
+            if (saved.IsSuccess && organization.HasValue && saved.Value is HelpdeskFailureAction.Create or HelpdeskFailureAction.Reopen)
+            {
+                var result = await projection.ProjectAsync(failure.Key, false, ct);
+                if (result.IsFailure) return result.Error;
+                if (result.Value is { } work)
+                {
+                    var published = await projection.ConfirmAsync(work, ct);
+                    if (published.IsFailure) return published.Error;
+                }
+            }
+            return saved;
         });
 
     private async Task<bool> AvailableAsync(Guid? organization, CancellationToken ct) =>
