@@ -1,6 +1,6 @@
 // Corrección de extensión de una ficha web ya publicada. El comprobante original queda intacto.
-import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { constants, lstat, mkdtemp, open, readFile, writeFile } from 'node:fs/promises';
+import { join, normalize, resolve } from 'node:path';
 import { OWNER, REPOS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
 import { conCandado } from '../carril.mjs';
@@ -84,15 +84,41 @@ export async function reservarFicha(roots,dir,key,args,runner,tipo) {
 }
 
 async function dirigido(front,runner) {
-  const cmd=[process.execPath,'node_modules/vitest/vitest.mjs','run','src/test/harness.test.ts',
-    '-t',caso+'$','--reporter=json'];
+  // Vitest anuncia el informe por stdout. conCopia retira también esta carpeta privada.
+  const prueba='src/test/harness.test.ts';
+  const dir=await mkdtemp(resolve(front,'.vitest-ficha-'));
+  const inicial=await lstat(dir,{bigint:true});
+  const salida=join(dir,'informe.json');
+  const cmd=[process.execPath,'node_modules/vitest/vitest.mjs','run',prueba,
+    '-t',caso+'$','--reporter=json','--outputFile='+salida];
   const env={...process.env,NO_COLOR:'1'};
   for (const k of ['NODE_TEST_CONTEXT','JIRA_EMAIL','JIRA_TOKEN','GITHUB_TOKEN','GH_TOKEN']) delete env[k];
   const r=await runner(cmd,{cwd:front,timeoutMs:600000,env});
   if (r.codigo!==0 || r.cortado) throw new Error('Falló el dirigido de fichas. Revisá '+caso+'.');
-  const informe=JSON.parse(r.stdout);
-  const casos=informe.testResults?.flatMap(t=>t.assertionResults).filter(t=>t.status==='passed');
-  if (informe.success!==true || casos?.length!==1 || casos[0].title!==caso)
+  let informe;
+  try {
+    const actual=await lstat(dir,{bigint:true});
+    if (!actual.isDirectory() || actual.dev!==inicial.dev || actual.ino!==inicial.ino)
+      throw new Error('Cambió la carpeta del informe.');
+    const archivo=await lstat(salida,{bigint:true});
+    if (!archivo.isFile() || archivo.nlink!==1n || archivo.mtimeNs<inicial.mtimeNs)
+      throw new Error('El informe no es un archivo nuevo y exclusivo.');
+    const fd=await open(salida,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    try {
+      const abierto=await fd.stat({bigint:true});
+      if (abierto.dev!==archivo.dev || abierto.ino!==archivo.ino) throw new Error('Cambió el informe.');
+      informe=JSON.parse(await fd.readFile('utf8'));
+    } finally { await fd.close(); }
+  } catch (cause) {
+    throw new Error('Falta el informe válido del dirigido de fichas de esta ejecución.',{cause});
+  }
+  const suite=informe?.testResults?.[0];
+  const casos=suite?.assertionResults;
+  const dirigidos=Array.isArray(casos) ? casos.filter(t=>t?.title===caso || t?.status!=='skipped') : [];
+  if (informe?.success!==true || informe.numPassedTests!==1 || informe.numFailedTests!==0 ||
+      informe.numFailedTestSuites!==0 || !Array.isArray(informe.testResults) || informe.testResults.length!==1 ||
+      suite?.status!=='passed' || typeof suite.name!=='string' || normalize(suite.name)!==resolve(front,prueba) ||
+      dirigidos.length!==1 || dirigidos[0]?.status!=='passed' || dirigidos[0].title!==caso)
     throw new Error('Falta el caso dirigido de fichas aprobado.');
 }
 

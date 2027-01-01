@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, rm, cp, readFile, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, cp, readFile, access, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { git } from '../comun/git.mjs';
@@ -381,7 +381,8 @@ test('ficha publicada: reserva única, entrega intacta y dirigido solo en el ár
   const reservar=['reservar-ficha',key,'12',padre,ruta];
   const pr={headRefOid:padre,baseRefName:'main',baseRefOid:base,state:'OPEN',isCrossRepository:false};
   const validar=hijo=>['validar-ficha',key,hijo];
-  let casos=0,alProbar=()=>{};
+  const informes=new Set();
+  let casos=0,alProbar=()=>{}, escenario='válido';
   const simular=async (cmd,{cwd})=>{
     if(cmd[0]==='gh') {
       assert.ok(cmd.includes('12'));
@@ -393,9 +394,28 @@ test('ficha publicada: reserva única, entrega intacta y dirigido solo en el ár
     assert.equal((await git(cwd,['rev-parse','HEAD'])).trim(),hijo);
     assert.equal((await readFile(join(cwd,ruta.slice(6)),'utf8')).replaceAll('\r',''),ajustada);
     casos++;
+    const archivo=cmd.find(s=>s.startsWith('--outputFile='))?.slice('--outputFile='.length);
+    assert.ok(archivo && !informes.has(archivo));
+    informes.add(archivo);
+    await assert.rejects(access(archivo),{code:'ENOENT'});
+    const resultado={success:true,numPassedTests:1,numFailedTests:0,numFailedTestSuites:0,testResults:[{
+      name:join(cwd,'src/test/harness.test.ts').replaceAll('\\','/'),status:'passed',
+      assertionResults:[{title:'mantiene completas todas las fichas',status:'passed'},{title:'otra',status:'skipped'}],
+    }]};
+    // Vitest 5.1.2 escribe un archivo. Ni un informe anterior ni uno en la consola acreditan la ejecución.
+    if (escenario==='ausente') {
+      await writeFile(join(cwd,'output.json'),JSON.stringify(resultado));
+      return {codigo:0,stdout:JSON.stringify(resultado)};
+    }
+    const suite=resultado.testResults[0];
+    if (escenario==='otro archivo') suite.name=join(cwd,'src/test/otro.test.ts');
+    if (escenario==='otro caso') suite.assertionResults[0].title+=' adicional';
+    if (escenario==='caso fallido') suite.assertionResults[0].status='failed';
+    if (escenario==='fallo') resultado.success=false;
+    await writeFile(archivo,escenario==='incompleto' ? '{' : JSON.stringify(resultado),{flag:'wx'});
+    if (escenario==='anterior') await utimes(archivo,1,1);
     await alProbar(cwd);
-    return {codigo:0,stdout:JSON.stringify({success:true,testResults:[{assertionResults:[
-      {title:'mantiene completas todas las fichas',status:'passed'}]}]})};
+    return {codigo:0,stdout:'JSON report written to '+archivo+'\n'};
   };
   await assert.rejects(ejecutar(validar(padre),simular),/reserva/i);
   pr.baseRefOid=padre;
@@ -425,7 +445,9 @@ test('ficha publicada: reserva única, entrega intacta y dirigido solo en el ár
   await assert.rejects(ejecutar(validar(await variante(ajustada.replace('uno\n\n','uno\n').replace('Listas\n','Listas\n\n'))),simular),/vacías/i);
   await assert.rejects(ejecutar(validar(await variante(ajustada,true)),simular),/ficha/i);
   assert.equal(casos,0);
-  await assert.rejects(ejecutar(validar(hijo),async (cmd,op)=>cmd[0]==='gh'?simular(cmd,op):{codigo:0,stdout:'{}'}),/dirigido/i);
+  for (escenario of ['ausente','anterior','otro archivo','otro caso','caso fallido','fallo','incompleto'])
+    await assert.rejects(ejecutar(validar(hijo),simular),/dirigido/i,escenario);
+  escenario='válido';
   alProbar=cwd=>writeFile(join(cwd,ruta.slice(6)),'alterada');
   await assert.rejects(ejecutar(validar(hijo),simular),/árbol/i);
   alProbar=()=>{pr.headRefOid=hijo;};
