@@ -156,14 +156,14 @@ public sealed partial class TenantAvailabilityContractTests(SimulatedAvailabilit
         select new ApiRoute(new HttpMethod(method), "/" + RouteParameter().Replace(template, "{$1}"),
             "/" + RouteParameter().Replace(template, parameter => parameter.Groups[1].Value == "companyId" ? companyId.ToString("D")
                 : parameter.Value.Contains(":guid", StringComparison.Ordinal) ? Guid.NewGuid().ToString("D") : "1"),
-            endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.ContentTypes.Any(type => type.StartsWith("multipart/", StringComparison.Ordinal)) == true,
+            endpoint.Metadata.GetMetadata<IAcceptsMetadata>(),
             endpoint.Metadata.GetMetadata<UploadSlotAttribute>() is not null);
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, ApiRoute route)
     {
         using var request = new HttpRequestMessage(route.Method, route.Path);
-        if (route.IsMultipart) request.Content = new MultipartFormDataContent();
-        else if (route.Method != HttpMethod.Get) request.Content = JsonContent.Create(new { });
+        request.Content = ContractRequestBody.EmptyUpload(route.Accepts);
+        if (route.Method != HttpMethod.Get) request.Content ??= JsonContent.Create(new { });
         if (route.Method == HttpMethod.Post) request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
         return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct);
     }
@@ -192,7 +192,7 @@ public sealed partial class TenantAvailabilityContractTests(SimulatedAvailabilit
     [GeneratedRegex(@"\{(\w+)[^}]*\}", RegexOptions.CultureInvariant)]
     private static partial Regex RouteParameter();
 
-    private sealed record ApiRoute(HttpMethod Method, string Template, string Path, bool IsMultipart, bool TakesUploadSlot)
+    private sealed record ApiRoute(HttpMethod Method, string Template, string Path, IAcceptsMetadata? Accepts, bool TakesUploadSlot)
     {
         internal string Key => $"{Method.Method} {Template}";
     }

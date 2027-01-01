@@ -65,7 +65,7 @@ public sealed class HelpdeskContractTests
     {
         var actions = typeof(BusinessHelpdeskController).GetMethods()
             .Where(method => method.IsDefined(typeof(HttpMethodAttribute))).ToArray();
-        Assert.Equal(6, actions.Length);
+        Assert.Equal(7, actions.Length);
         foreach (var action in actions)
         {
             var route = action.GetCustomAttribute<HttpMethodAttribute>()!;

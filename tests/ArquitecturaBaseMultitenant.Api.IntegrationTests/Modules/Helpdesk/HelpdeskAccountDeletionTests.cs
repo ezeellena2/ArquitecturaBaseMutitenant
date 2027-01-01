@@ -53,9 +53,15 @@ public sealed class HelpdeskAccountDeletionTests(ApiFactory factory)
         Assert.Equal(2, await links.CountAsync(row => row.UserId == account.UserId, Ct));
         var messages = db.Set<HelpdeskMessage>().AsNoTracking().Where(row => row.TenantId == tenantId);
         Assert.Equal(2, await messages.CountAsync(row => row.AuthorId == account.UserId, Ct));
+        var grants = db.Set<HelpdeskVideoGrant>().AsNoTracking().Where(row => row.TenantId == tenantId);
+        Assert.Equal(2, await grants.CountAsync(row => row.UserId == account.UserId && row.PeriodId != Guid.Empty, Ct));
         await CheckMembershipEndAsync(services, deletion, rows, links, requests);
+        Assert.Single(await grants.Where(row => row.UserId == account.UserId && row.PeriodId == Guid.Empty).ToListAsync(Ct));
+        Assert.True(await grants.AnyAsync(row => row.PeriodId == rows[1].AuthorPeriodId && row.UserId == account.UserId, Ct));
         Assert.True((await ExecuteAsync(true)).IsSuccess);
         Assert.True((await ExecuteAsync(true)).IsSuccess);
+        Assert.Equal(2, await grants.CountAsync(row => row.UserId == Guid.Empty && row.PeriodId == Guid.Empty, Ct));
+        Assert.True(await grants.AnyAsync(row => row.UserId == rows[2].AuthorId && row.PeriodId == rows[2].AuthorPeriodId, Ct));
         Assert.Equal(2, await messages.CountAsync(row => row.AuthorId == null && row.AuthorPeriodId == null
             && row.DeliveryState == HelpdeskDeliveryState.Stopped && row.Text == "Prueba", Ct));
         Assert.Equal(rows[2].AuthorId, (await messages.SingleAsync(row => row.AuthorId != null, Ct)).AuthorId);
@@ -104,6 +110,8 @@ public sealed class HelpdeskAccountDeletionTests(ApiFactory factory)
             foreach (var row in rows)
             {
                 requests.Add(row, HelpdeskParticipant.ForAuthor(row));
+                services.GetRequiredService<ApplicationDbContext>().Add(HelpdeskVideoGrant.Create(Guid.NewGuid(),
+                    row.AuthorId!.Value, row.AuthorPeriodId!.Value, 1024, deletion.NowUtc, deletion.NowUtc.AddHours(1), null));
                 services.GetRequiredService<ApplicationDbContext>().Add(HelpdeskMessage.Reply(row, row.AuthorId!.Value,
                     row.AuthorPeriodId!.Value, "Prueba", deletion.NowUtc).Value);
             }

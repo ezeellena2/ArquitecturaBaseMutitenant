@@ -177,6 +177,8 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
             {
                 Assert.True(byName.TryGetValue("tenant_scope", out var scope), $"{table} is missing tenant_scope.");
                 AssertStandardPolicy(table, scope, "ALL", TenantOwnsExpression, TenantOwnsExpression);
+                if (table == "tenant.HelpdeskVideoGrants")
+                    Assert.Contains("helpdesk_video_discovery", byName.Keys);
                 standardNames = ["tenant_scope"];
             }
             else if (table.StartsWith("public_site.", StringComparison.Ordinal))
@@ -359,6 +361,14 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Null(withCheck);
                 break;
 
+            case ("tenant.HelpdeskVideoGrants", "helpdesk_video_discovery"):
+                Assert.Equal("PERMISSIVE", policy.Permissive);
+                Assert.Equal("SELECT", policy.Command);
+                Assert.Equal(["mt_owner"], policy.Roles);
+                Assert.Equal("\"expiresatutc\" <= current_timestamp", qual);
+                Assert.Null(withCheck);
+                break;
+
             case ("tenant.StoredFiles", "stored_file_cleanup_discovery"):
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("SELECT", policy.Command);
@@ -436,6 +446,15 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
 
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy("tenant.Members", widenedRead));
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy("tenant.AuditEntries", widenedInsert));
+
+        const string grants = "tenant.HelpdeskVideoGrants";
+        var discovery = new PolicyRow("helpdesk_video_discovery", "PERMISSIVE", ["mt_owner"], "SELECT",
+            "(\"ExpiresAtUtc\" <= CURRENT_TIMESTAMP)", null);
+        AssertDeclaredExtraPolicy(grants, discovery);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy(grants, discovery with { Qual = null }));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy(grants, discovery with { Qual = "true" }));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy(grants, discovery with { Roles = ["mt_app"] }));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy("tenant.HelpdeskVideoBlocks", discovery));
     }
 
     private static string AccountDeletionPersonalQual(string relation) =>

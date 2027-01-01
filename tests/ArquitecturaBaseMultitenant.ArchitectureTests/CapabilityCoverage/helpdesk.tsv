@@ -2,6 +2,11 @@
 GET api/organization/helpdesk/requests/{id}/captures/{fileid}	todos	S1: La captura puede incluir datos de terceros. Solo se abre en la pantalla autorizada.
 GET api/platform/helpdesk/requests/{id}	todos	S1: Abrir el detalle requiere registro de seguridad y el ingreso del operador en pantalla.
 GET api/platform/helpdesk/requests/{id}/captures/{fileid}	todos	S1: Cada apertura debe auditarse por separado, solo en pantalla.
+POST api/organization/helpdesk/videos	todos	S3: La persona elige el video o permite grabar su pantalla antes de reservar la carga privada.
+PUT api/organization/helpdesk/videos/{grantid}/blocks/{n}	todos	S3: Las partes contienen bytes privados de la persona. Solo el navegador los entrega al destino de su reserva.
+POST api/organization/helpdesk/videos/{grantid}/complete	todos	S3: Solo quien hizo la carga desde la pantalla puede cerrarla antes de adjuntarla.
+POST api/organization/helpdesk/requests/{id}/captures/{fileid}/playback	todos	S3: El permiso queda ligado a la sesión humana y a la captura en el navegador.
+POST api/platform/helpdesk/requests/{id}/captures/{fileid}/playback	todos	S3: La sesión del operador autorizado recibe una cookie solo para esa captura. Se registra cada apertura.
 GET api/platform/helpdesk/settings	todos	S1: B8c necesita una sesión del operador, no credenciales de organización.
 PUT api/platform/helpdesk/settings	todos	S1: B8c solo prepara el cambio. El operador confirma con motivo, versión y segundo factor.
 DELETE api/organization/helpdesk/requests/{id}	todos	S2: El borrado de la conversación cerrada exige revisar el pedido y su versión en pantalla.

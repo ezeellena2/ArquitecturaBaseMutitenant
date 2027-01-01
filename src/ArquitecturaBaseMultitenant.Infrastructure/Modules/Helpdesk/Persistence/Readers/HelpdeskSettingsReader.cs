@@ -14,6 +14,6 @@ internal sealed class HelpdeskSettingsReader(ApplicationDbContext context) : IHe
             .Where(row => row.Id == HelpdeskSettings.SingletonId)
             .Select(row => new HelpdeskSettingsResponse(row.RequestsPerHour, row.MaxCaptures,
                 row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version, row.ConfirmationDays,
-                row.DailyIncidentLimit))
+                row.DailyIncidentLimit, row.VideoMaxBytes, row.VideoMaxDurationSeconds, row.VideoGrantsPerHour))
             .SingleOrDefaultAsync(ct);
 }

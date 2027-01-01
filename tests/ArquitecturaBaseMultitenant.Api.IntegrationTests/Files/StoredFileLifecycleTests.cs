@@ -480,6 +480,9 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
             }
 
             var recent = await InterruptedUpload.BeforeTheJournalAsync(store, root, FileJournal.Category, organization.Id, nowUtc.AddHours(-23), Ct);
+            await InterruptedUpload.BeforeTheJournalAsync(store, root, "upload-block", organization.Id, overdueUtc, Ct);
+            await InterruptedUpload.WhileWritingAsync(store, root, "upload-block", other.Id, overdueUtc, Ct);
+            var active = await InterruptedUpload.BeforeTheJournalAsync(store, root, "upload-block", other.Id, nowUtc.AddHours(-1), Ct);
             var foreign = await InterruptedUpload.BeforeTheJournalAsync(store, root, "assistant", null, overdueUtc, Ct);
             using var content = new MemoryStream([1, 2, 3]);
             var saved = await store.PutAsync(new FileObject(Guid.NewGuid(), FileMediaTypes.Pdf, 3, FileJournal.Category, organization.Id), content, Ct);
@@ -490,7 +493,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
 
             await RunSafetyNetAsync(host.Services);
 
-            Assert.Equal(new[] { foreign, linked, recent }.Order(StringComparer.Ordinal), Directory.GetFiles(root).Order(StringComparer.Ordinal));
+            Assert.Equal(new[] { active, foreign, linked, recent }.Order(StringComparer.Ordinal), Directory.GetFiles(root).Order(StringComparer.Ordinal));
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
@@ -662,6 +665,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         }
 
         public Task<IReadOnlyList<string>> ListUnconfirmedAsync(string category, DateTime cutoffUtc, CancellationToken ct) =>
+            category == "upload-block" ? Task.FromResult<IReadOnlyList<string>>([]) :
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<UnconfirmedFile>> ListUnconfirmedFilesAsync(DateTime cutoffUtc, CancellationToken ct) =>
@@ -689,7 +693,7 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
 
         public Task DiscardInterruptedAsync(string category, DateTime cutoffUtc, CancellationToken ct)
         {
-            Assert.Equal(FileJournal.Category, category);
+            Assert.Contains(category, new[] { FileJournal.Category, "upload-block" });
             return Task.CompletedTask;
         }
     }

@@ -44,5 +44,5 @@ public sealed class PlatformHelpdeskSettingsController(IHelpdeskSettingsService 
         (await settings.UpdateAsync(new UpdateHelpdeskSettingsRequest(
             request.RequestsPerHour, request.MaxCaptures, request.MaxCaptureMegabytes, request.ClosedRetentionDays,
             request.InactiveRetentionDays, request.Version, request.Reason, request.ConfirmationDays,
-            request.DailyIncidentLimit), ct)).ToActionResult(this);
+            request.DailyIncidentLimit, request.VideoMaxBytes, request.VideoMaxDurationSeconds, request.VideoGrantsPerHour), ct)).ToActionResult(this);
 }

@@ -147,6 +147,8 @@ tenant.HelpdeskNoticePreferences | purga: HelpdeskAccountDeletionCleanupReposito
 tenant.HelpdeskParticipants | purga: HelpdeskDailyJob | Retira los vínculos del pedido vencido junto con el pedido.
 tenant.HelpdeskRequestFiles | purga: HelpdeskDailyJob | Retira los vínculos y entrega los identificadores a la limpieza de archivos.
 tenant.HelpdeskRequests | purga: HelpdeskDailyJob | Vencimiento por cierre o inactividad según los plazos de la instalación.
+tenant.HelpdeskVideoBlocks | purga: HelpdeskDailyJob | Cada manifiesto se retira con su reserva. El diario de Archivos descarta las partes.
+tenant.HelpdeskVideoGrants | purga: HelpdeskDailyJob | Al día de vencer la reserva, libera solo el archivo que no se vinculó al pedido.
 tenant.IntegrationCredentialRoles | pendiente
 tenant.IntegrationCredentials | pendiente
 tenant.IntegrationFeedback | pendiente

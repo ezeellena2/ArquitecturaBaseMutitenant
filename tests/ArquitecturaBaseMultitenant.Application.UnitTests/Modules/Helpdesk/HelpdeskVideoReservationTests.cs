@@ -48,7 +48,7 @@ public sealed class HelpdeskVideoReservationTests
         Assert.Equal(next.Value, retry.Value);
         Assert.Equal([old, current, current], receipts);
         Assert.Equal(2, rows.Count);
-        var replay = await new HelpdeskVideoIdempotencyContributor(Service()).ReplayAsync(current, Ct);
+        var replay = await Contributor().ReplayAsync(current, Ct);
         Assert.Equal(next.Value, replay.Value);
         Assert.Equal(3, receipts.Count);
         var denied = await Service().ReserveAsync(12, FileMediaTypes.VideoMp4, null, Ct);
@@ -68,7 +68,7 @@ public sealed class HelpdeskVideoReservationTests
         Assert.Equal(id, recovered.Value.Value.GrantId);
         actor.PeriodId = Guid.CreateVersion7();
         Assert.True((await Service().ReserveAsync(9, FileMediaTypes.VideoMp4, id, Ct)).IsFailure);
-        Assert.True((await Service().GetReceiptAsync(id, Ct)).IsFailure);
+        Assert.True((await Contributor().ReplayAsync(id, Ct)).IsFailure);
         Assert.Single(rows);
         Assert.Equal(2, receipts.Count);
     }
@@ -95,7 +95,7 @@ public sealed class HelpdeskVideoReservationTests
         var id = Assert.Single(receipts);
         actor.Granted = [Permissions.Helpdesk.Request];
         onRead = () => actor.PeriodId = Guid.CreateVersion7();
-        Assert.True((await Service().GetReceiptAsync(id, Ct)).IsFailure);
+        Assert.True((await Contributor().ReplayAsync(id, Ct)).IsFailure);
         Assert.Single(rows);
     }
 
@@ -121,6 +121,17 @@ public sealed class HelpdeskVideoReservationTests
         Assert.Equal(2, rows.Count);
         Assert.Equal(3, receipts.Count);
     }
+
+    private HelpdeskVideoIdempotencyContributor Contributor() =>
+        new(actor.Guard, InterfaceStub.Of<IHelpdeskVideoRepository>(new()
+        {
+            [nameof(IHelpdeskVideoRepository.FindAsync)] = args =>
+            {
+                Assert.False((bool)args[1]!);
+                onRead?.Invoke();
+                return Task.FromResult(rows.GetValueOrDefault((Guid)args[0]!));
+            },
+        }));
 
     private HelpdeskVideoReservationService Service(Func<Task>? waitForLock = null)
     {

@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using FluentValidation;
 
@@ -15,6 +16,9 @@ internal sealed class CreateHelpdeskRequestValidator : AbstractValidator<CreateH
             .IsInEnum().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Title).Required().MaxLength(HelpdeskRequest.TitleMaxLength);
         RuleFor(request => request.Description).Required().LongText();
+        RuleFor(request => request.VideoGrantId).Must((request, grant) => grant != Guid.Empty
+            && (request.VideoGrantCount is null || request.VideoGrantCount == (grant.HasValue ? 1 : 0)))
+            .WithMessage(_ => ErrorTexts.Get(RequestErrors.InvalidRequestCode));
         RuleFor(request => request.Visibility).NotNull().WithMessage(_ => ValidationTexts.Required)
             .IsInEnum().WithMessage(_ => ValidationTexts.Required);
     }

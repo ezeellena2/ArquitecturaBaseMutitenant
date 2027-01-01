@@ -95,6 +95,36 @@ public sealed class HelpdeskSettingsServiceTests
     }
 
     [Fact]
+    public async Task Video_limits_require_whole_units_are_audited_and_survive_an_older_client()
+    {
+        using var fixture = new ServiceFixture<HelpdeskSettingsService>(new UpdateHelpdeskSettingsRequestValidator());
+        var store = new Store();
+        var transaction = new FakeUnitOfWork();
+        var service = Create(fixture, store, transaction);
+        const int unit = 1024 * 1024;
+        foreach (var invalid in new[] { Change with { VideoMaxBytes = unit + 1 }, Change with { VideoMaxBytes = 101 * unit },
+            Change with { VideoMaxDurationSeconds = 61 }, Change with { VideoMaxDurationSeconds = 660 },
+            Change with { VideoGrantsPerHour = 0 }, Change with { VideoGrantsPerHour = 101 } })
+            Assert.True((await service.UpdateAsync(invalid, Ct)).IsFailure);
+        Assert.Equal(0, transaction.Transactions);
+        var updated = await service.UpdateAsync(Change with
+        {
+            VideoMaxBytes = unit,
+            VideoMaxDurationSeconds = 600,
+            VideoGrantsPerHour = 3,
+        }, Ct);
+        Assert.True(updated.IsSuccess);
+        using var changes = JsonDocument.Parse(Assert.Single(store.Events).Changes);
+        Assert.Equal(unit, changes.RootElement.GetProperty("helpdeskVideoMaxBytes").GetProperty("after").GetInt32());
+        Assert.Equal(600, changes.RootElement.GetProperty("helpdeskVideoMaxDurationSeconds").GetProperty("after").GetInt32());
+        Assert.Equal(3, changes.RootElement.GetProperty("helpdeskVideoGrantsPerHour").GetProperty("after").GetInt32());
+        var older = await service.UpdateAsync(Change with { RequestsPerHour = 26 }, Ct);
+        Assert.Equal(unit, older.Value.VideoMaxBytes);
+        Assert.Equal(600, older.Value.VideoMaxDurationSeconds);
+        Assert.Equal(3, older.Value.VideoGrantsPerHour);
+    }
+
+    [Fact]
     public async Task No_writes_or_event_on_a_bad_request_and_forward_the_version_to_the_repository()
     {
         using var fixture = new ServiceFixture<HelpdeskSettingsService>(new UpdateHelpdeskSettingsRequestValidator());

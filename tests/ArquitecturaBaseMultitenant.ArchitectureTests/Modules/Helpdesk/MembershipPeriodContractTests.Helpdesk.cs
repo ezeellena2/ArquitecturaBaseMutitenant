@@ -9,6 +9,7 @@ public sealed partial class MembershipPeriodContractTests
         consumers.Add("tenant.HelpdeskRequests", participant);
         consumers.Add("tenant.HelpdeskMessages", participant);
         consumers.Add("tenant.HelpdeskParticipants", participant);
+        consumers.Add("tenant.HelpdeskVideoGrants", participant);
         consumers.Add("tenant.HelpdeskNoticeDeliveries", participant);
         consumers.Add("tenant.HelpdeskNoticePreferences", participant);
     }

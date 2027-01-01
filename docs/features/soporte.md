@@ -79,6 +79,12 @@ Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}]
 4. Una señal firmada inicia la relectura. Un borrado confirmado se registra directamente. Los avisos en vivo hacen que el navegador consulte con los permisos actuales.
 5. El trabajo diario contrasta cambios y retira pedidos vencidos. Durante el mantenimiento de una organización espera al siguiente recorrido. Apagar el módulo mantiene la conservación de los datos.
 
+## Video de un pedido
+
+La persona puede [revisar y subir un MP4](../manual/organizacion/soporte.mdx#revisar-y-subir-el-video) además de las capturas. La reserva pertenece a una organización, una cuenta y un período de acceso. La versión saneada se vincula una sola vez al confirmar el pedido. Las partes y las cargas abandonadas se limpian por separado. El archivo vinculado se retira con el pedido.
+
+La reproducción exige una sesión vigente y un permiso breve para ese archivo. Cada tramo vuelve a consultar el acceso al pedido, también en la [bandeja de Plataforma](../manual/plataforma/soporte.mdx). El aviso de un pedido no habilita la reproducción.
+
 ## Conversación y lectura en S2
 
 El trabajo está en curso. El pedido conserva las respuestas dentro de la organización. Una baja de cuenta retira la identificación del autor y frena las respuestas que todavía no se entregaron. Al eliminar el pedido se eliminan también sus mensajes y novedades.
