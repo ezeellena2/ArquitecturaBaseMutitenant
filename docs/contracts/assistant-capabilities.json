@@ -2915,6 +2915,38 @@
       ]
     },
     {
+      "id": "helpdesk.create",
+      "version": 2,
+      "kind": "create",
+      "access": "business",
+      "module": "helpdesk",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "saveRoute": "POST api/organization/helpdesk/requests",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.helpdesk.new",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "La propuesta personal se confirma en la aplicaci\u00F3n."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "La integraci\u00F3n solo puede crear pedidos compartidos con la versi\u00F3n 1."
+        }
+      ]
+    },
+    {
       "id": "missingforms.dismiss",
       "version": 1,
       "kind": "other",

@@ -55,9 +55,31 @@ function accesoMcp(tipo,acceso,habilitado) {
   return 'Sin conexión compatible';
 }
 
-export function matriz({api,acciones,catalogo,pantallas,fuentes:tsv}) {
+// La ruta sigue cubierta por MCP. Solo la versión que exige otra identidad queda excluida.
+function exclusionesPorVersion(reglas,acciones,errores) {
+  const porClave=new Map(acciones.map(a=>[clave(a),a]));
+  const excluidas=new Set();
+  for (const regla of reglas) {
+    const personal=porClave.get(regla.accion), tecnica=porClave.get(regla.mcp);
+    if (!personal || !tecnica || personal.id!==tecnica.id || personal.version===tecnica.version
+      || personal.saveRoute!==regla.ruta || tecnica.saveRoute!==regla.ruta
+      || personal.kind!==tecnica.kind || personal.module!==tecnica.module
+      || !isDeepStrictEqual(personal.requirement,tecnica.requirement)
+      || !motivo(regla.motivo) || excluidas.has(regla.accion)
+      || !personal.channels?.some(c=>c.channel==='mcp' && c.on===false && c.reason===regla.motivo)
+      || !tecnica.channels?.some(c=>c.channel==='mcp' && c.on===true)) {
+      errores.push(regla.accion+' · exclusión MCP por versión inválida en CapabilityCoverage');
+      continue;
+    }
+    excluidas.add(regla.accion);
+  }
+  return excluidas;
+}
+
+export function matriz({api,acciones,catalogo,pantallas,fuentes:tsv,porVersion=[]}) {
   const filas=[], errores=[], usadas=new Set();
   const motivos = antecedentes(tsv);
+  const excluidas = exclusionesPorVersion(porVersion,catalogo.actions,errores);
   const rutas = new Map();
   for (const [path,metodos] of Object.entries(api.paths)) {
     for (const [verbo,operacion] of Object.entries(metodos))
@@ -100,7 +122,7 @@ export function matriz({api,acciones,catalogo,pantallas,fuentes:tsv}) {
         }
         const vetos=publicados.filter(r=>r.canal==='todos' || r.canal===nombre ||
           (nombre==='mcp' && r.canal==='pendiente-mcp'));
-        if (accion && nombre==='mcp' && !canal.on && !vetos.some(v=>motivo(v.razon)))
+        if (accion && nombre==='mcp' && !canal.on && !excluidas.has(funcion) && !vetos.some(v=>motivo(v.razon)))
           errores.push(funcion+' · falta motivo MCP en CapabilityCoverage');
         if (canal.on) for (const veto of vetos)
           errores.push(funcion+' · '+nombre+' contradice '+veto.nombre+' · '+veto.ruta);
@@ -127,11 +149,14 @@ export function matriz({api,acciones,catalogo,pantallas,fuentes:tsv}) {
 
 export async function desdeGit(raiz,revision='') {
   const ruta = revision ? ['ls-tree','-r','--name-only',revision,'--',fuentes] : ['ls-files','--',fuentes];
-  const nombres = (await git(raiz,ruta)).split(/\r?\n/).filter(p=>p.endsWith('.tsv'));
+  const entradas = (await git(raiz,ruta)).split(/\r?\n/);
+  const nombres = entradas.filter(p=>p.endsWith('.tsv'));
   const datos = {fuentes:{}};
   const leer = p=>leerRecurso(raiz,revision,p);
   for (const [clave,nombre] of Object.entries(archivos))
     datos[clave]=JSON.parse(await leer(contratos+nombre+'.json'));
+  const versiones=fuentes+'acciones.json';
+  if (entradas.includes(versiones)) datos.porVersion=JSON.parse(await leer(versiones));
   for (const archivo of nombres) datos.fuentes[archivo.slice(fuentes.length)]=await leer(archivo);
   return matriz(datos);
 }
