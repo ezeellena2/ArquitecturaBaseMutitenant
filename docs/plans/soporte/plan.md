@@ -182,6 +182,8 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 | B26 · R · S5 · Ordenar el pedido | El puerto neutral, su versión apagada y la del Asistente, con su cupo y su libro de gasto | Sin IA, sin cupo, tarde o con una opción inventada: sale igual y una sola vez |
 | F16 · S5 · «Lo ordena» | Una línea en lo que recibe soporte | Nunca muestra prioridad, componente ni motivo |
 
+**B24 · Quitar ubicación.** El inspector común reconoce MP4 pero no quita los metadatos. `LocalVideoSanitizer` usa [FFmpeg](https://ffmpeg.org/ffmpeg.html) y [FFprobe](https://ffmpeg.org/ffprobe.html) por ruta local de confianza. Reconstruye imagen y audio, descarta otras pistas, capítulos y metadatos de origen, comprueba formato y duración, y recién entonces entrega al puerto común. Cuesta CPU y espacio temporal. Copiar las pistas sin recodificar podría conservar datos de la cámara. `LocalVideoSanitizerTests` prueba un MP4 ficticio con ubicación. Si falta el procesador, la limpieza falla o no se puede acotar, no ofrecer la carga o rechazarla. Antes del montaje comprobar herramientas, aislamiento y limpieza de temporales en el destino.
+
 ## Para usarlo en serio
 
 No frena la programación. Lo hace o lo autoriza Ezequiel.
