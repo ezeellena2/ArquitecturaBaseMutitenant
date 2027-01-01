@@ -18,7 +18,7 @@ internal sealed class ModulePriceWriter(IModulePriceRepository repository, Modul
         ImmutableArray<ModuleLimitCeiling> limits, string reason, CancellationToken ct)
     {
         if (!module.Supports(TenantKind.Business)) return TenantFeatureErrors.NotFound;
-        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || limits.IsDefault
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > TextLimits.Description || limits.IsDefault
             || amount.Currency.Value != ModuleCalendarPolicy.BillingCurrency
             || amount.Amount is <= 0 or >= 10_000_000_000_000_000m
             || await currencies.FindAsync(amount.Currency.Value, ct) is not { IsEnabled: true, MinorUnits: int minorUnits }
@@ -37,18 +37,6 @@ internal sealed class ModulePriceWriter(IModulePriceRepository repository, Modul
         repository.Add(new ModulePublishedPriceRow(price, dates.TimeZoneId, dates.NoticeDays, dates.NoticeDueAtUtc,
             terms.Version), reason.Trim());
         return price.Id;
-    }
-
-    internal async Task<Result> ChangeTermsAsync(int trialDays, int noticeDays, uint version, string reason, CancellationToken ct)
-    {
-        if (!ModuleTermsRow.InRange(trialDays) || !ModuleTermsRow.InRange(noticeDays)
-            || string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
-            return RequestErrors.InvalidRequest;
-
-        var current = await repository.LockTermsAsync(ct);
-        if (current.Version != version) return RequestErrors.ConcurrencyConflict;
-        repository.UpdateTerms(trialDays, noticeDays, version, reason.Trim());
-        return Result.Success();
     }
 
     private async Task<bool> LimitsFitAsync(string key, ImmutableArray<ModuleLimitCeiling> proposed, CancellationToken ct)

@@ -8,9 +8,11 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Features;
 public sealed record ModuleLimitDefinition(string Key, ModuleLimitKind Kind, int? Default, int? Minimum)
 {
     // La clave de una feature puede contener puntos. Solo el último separa el nombre de su campo.
-    internal static bool BelongsTo(string key, string featureKey)
+    internal static bool BelongsTo(string key, string featureKey) => FeatureKeyOf(key) is { Length: > 0 } name && name == featureKey;
+
+    internal static string FeatureKeyOf(string key)
     {
         var separator = key.LastIndexOf('.');
-        return separator > 0 && separator < key.Length - 1 && key[..separator] == featureKey;
+        return separator > 0 && separator < key.Length - 1 ? key[..separator] : string.Empty;
     }
 }

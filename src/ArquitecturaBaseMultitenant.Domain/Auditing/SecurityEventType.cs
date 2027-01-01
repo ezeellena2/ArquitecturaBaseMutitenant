@@ -47,4 +47,6 @@ public enum SecurityEventType
     ModuleOfferChanged,
     ModuleRequestApproved,
     ModuleRequestRejected,
+    ModulePricePublished,
+    TenantLimitOverrideChanged,
 }

@@ -1,10 +1,16 @@
 using System.Collections.Immutable;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.Extensions.Logging.Abstractions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
-using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
@@ -66,29 +72,15 @@ public sealed class ModulePriceStorageTests
         Assert.Equal(confirmed.Price.StartsAtUtc.AddDays(-30), confirmed.NoticeDueAtUtc);
         Assert.Equal("America/Argentina/Buenos_Aires", confirmed.TimeZoneId);
 
-        var changed = await Writer.ChangeTermsAsync(1, 90, original.Version, "Nueva política", Ct);
-        Assert.True(changed.IsSuccess);
-        Assert.Equal(RequestErrors.ConcurrencyConflict,
-            (await Writer.ChangeTermsAsync(14, 30, original.Version, "Versión vieja", Ct)).Error);
+        // P17 es la única escritura de plazos. PlatformSettingsServiceTests cubre sus rechazos y la versión.
+        store.Terms = new(1, 90, original.Version + 1);
         var current = (await Reader.ReadAsync(Module.Key, Ct)).Value;
         Assert.Equal(1, current.Terms.TrialDays);
         Assert.Equal(90, current.Window.NoticeDays);
         Assert.Equal(confirmed, current.Next);
         Assert.True((await Writer.PublishAsync(Module, Amount, Start.AddDays(1), [], "Sin aviso", Ct)).IsFailure);
         Assert.Single(store.Prices);
-        Assert.Equal(1, store.Updates);
-    }
-
-    [Theory]
-    [InlineData(0, 30, "inválido")]
-    [InlineData(91, 30, "inválido")]
-    [InlineData(14, 0, "inválido")]
-    [InlineData(14, 91, "inválido")]
-    [InlineData(14, 30, " ")]
-    public async Task Invalid_terms_never_change_the_settings(int trial, int notice, string reason)
-    {
-        Assert.True((await Writer.ChangeTermsAsync(trial, notice, store.Terms.Version, reason, Ct)).IsFailure);
-        Assert.Equal(0, store.Updates);
+        Assert.Equal(original.Version + 1, current.Terms.Version);
     }
 
     [Fact]
@@ -146,11 +138,53 @@ public sealed class ModulePriceStorageTests
             Task.FromResult(key == Days ? new ModuleLimitValue(50, null) : new ModuleLimitValue(null, new Money(200, Pesos)));
     }
 
+    [Fact]
+    public async Task Publication_requires_permission_and_commits_the_corresponding_event_once()
+    {
+        var actor = new Operator();
+        var work = new FakeUnitOfWork();
+        var service = new ModulePriceService(actor, Writer, actor, actor, actor, actor, work, clock, NullLogger<ModulePriceService>.Instance);
+        Assert.True((await service.PublishAsync(Module.Key, Amount, Start, [], "Sin acceso", Ct)).IsFailure);
+        actor.Allowed = true;
+        Assert.True((await service.PublishAsync(Module.Key, Amount, Start, [], " ", Ct)).IsFailure);
+        Assert.Equal(0, work.Transactions);
+        Assert.Empty(store.Prices);
+        var saved = await service.PublishAsync(Module.Key, Amount, Start, [], " Precio publicado ", Ct);
+        Assert.True(saved.IsSuccess);
+        Assert.Equal(1, work.Commits);
+        var entry = Assert.Single(actor.Events);
+        Assert.Equal(SecurityEventType.ModulePricePublished, entry.Type);
+        Assert.Equal(actor.UserId, entry.ActorId);
+        Assert.Null(entry.TargetTenantId);
+        Assert.Equal("Precio publicado", entry.Reason);
+        Assert.Contains(saved.Value.ToString(), entry.Changes, StringComparison.Ordinal);
+        Assert.Equal(ModulePriceErrors.Duplicate,
+            (await service.PublishAsync(Module.Key, Amount, Start, [], "Repetida", Ct)).Error);
+        Assert.Single(actor.Events);
+        Assert.Single(store.Prices);
+        Assert.Equal(1, work.Rollbacks);
+    }
+
+    private sealed class Operator : ICurrentUser, IRequestInfo, IPlatformPermissionService, ISecurityEventRepository, IFeatureCatalog
+    {
+        internal bool Allowed { get; set; }
+        internal List<SecurityEvent> Events { get; } = [];
+        public Guid? UserId { get; } = Guid.CreateVersion7();
+        public Access? Access => Domain.Users.Access.Platform;
+        public string? IpAddress => "203.0.113.27";
+        public string? UserAgent => null;
+        public IReadOnlyList<FeatureDefinition> All => [Module];
+        public void Add(SecurityEvent item) => Events.Add(item);
+        public Task<IReadOnlyList<string>> GetPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
+            Task.FromResult(Allowed && userId == UserId && permission == PlatformPermissions.Modules.Manage);
+    }
+
     private sealed class Store : IModulePriceRepository, IModulePriceReader
     {
-        internal ModuleTermsRow Terms { get; private set; } = new(14, 30, 7);
+        internal ModuleTermsRow Terms { get; set; } = new(14, 30, 7);
         internal int Reads { get; private set; }
-        internal int Updates { get; private set; }
         internal List<(ModulePublishedPriceRow Publication, string Reason)> Prices { get; } = [];
 
         public Task<ModuleTermsRow> LockTermsAsync(CancellationToken ct) => Task.FromResult(Terms);
@@ -159,13 +193,6 @@ public sealed class ModulePriceStorageTests
             Task.FromResult(Prices.Any(x => x.Publication.Price.FeatureKey == key && x.Publication.Price.StartsOn == startsOn));
 
         public void Add(ModulePublishedPriceRow publication, string reason) => Prices.Add((publication, reason));
-
-        public void UpdateTerms(int trialDays, int noticeDays, uint version, string reason)
-        {
-            Assert.Equal(Terms.Version, version);
-            Terms = new(trialDays, noticeDays, version + 1);
-            Updates++;
-        }
 
         public Task<ModulePriceSnapshotRow> ReadAsync(string key, DateTime nowUtc, CancellationToken ct)
         {
