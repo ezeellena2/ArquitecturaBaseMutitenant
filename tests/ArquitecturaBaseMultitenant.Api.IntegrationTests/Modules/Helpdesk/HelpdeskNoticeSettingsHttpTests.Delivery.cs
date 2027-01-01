@@ -97,7 +97,7 @@ public sealed partial class HelpdeskNoticeSettingsHttpTests
     }
 
     private static async Task<Guid> PrepareDeliveryAsync(IServiceProvider services, PhoneProbe probe, Guid author,
-        Guid[] followers, Guid outsider)
+        Guid[] followers, Guid outsider, string jiraId = "98031")
     {
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var db = services.GetRequiredService<ApplicationDbContext>();
@@ -107,7 +107,7 @@ public sealed partial class HelpdeskNoticeSettingsHttpTests
             periods[user] = (await reader.FindByUserIdAsync(user, Ct))!.PeriodId!.Value;
         var request = HelpdeskRequest.Create(author, periods[author], HelpdeskRequestOrigin.Web, HelpdeskRequestType.Problem,
             "Pedido compartido", "Detalle interno", HelpdeskVisibility.Shared, now.AddHours(-1)).Value;
-        Assert.True(request.LinkTicket("98031", "SOP-98031", now.AddMinutes(-5)));
+        Assert.True(request.LinkTicket(jiraId, "SOP-" + jiraId, now.AddMinutes(-5)));
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             services.GetRequiredService<IHelpdeskRequestRepository>().Add(request, HelpdeskParticipant.ForAuthor(request));
