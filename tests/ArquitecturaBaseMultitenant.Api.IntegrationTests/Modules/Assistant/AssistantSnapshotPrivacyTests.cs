@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Encodings.Web;
@@ -6,6 +5,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
@@ -242,7 +242,8 @@ public sealed class AssistantSnapshotPrivacyTests
             AssertNoSensitiveLeak(companyMembers.Json, secretPhone, secretTaxDigits, "items[].email", bruno.Email);
 
             // Uso del Asistente de la organización.
-            var month = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var month = AssistantTurnTestSession.OrganizationUsageMonth(services.GetRequiredService<ITimeZoneService>(),
+                services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
             var orgUsage = await ExecuteProjectionAsync(catalog, "org_assistant_usage", new { month, page = 1, pageSize = 20 });
             Assert.Equal(month, orgUsage.Json.GetProperty("month").GetString());
             AssertNoSensitiveLeak(orgUsage.Json, secretPhone, secretTaxDigits);
