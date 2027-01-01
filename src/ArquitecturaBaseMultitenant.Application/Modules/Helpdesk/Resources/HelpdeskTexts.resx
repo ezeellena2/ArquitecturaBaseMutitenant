@@ -52,8 +52,8 @@ Fotos · {4}</value></data>
   <data name="Request.SystemFailureTitle" xml:space="preserve"><value>No se pudo procesar la solicitud</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
   <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Mis pedidos de soporte</value></data>
-  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá tus pedidos por estado, tipo, fechas, título o número. Si no hay coincidencias, probá sin el texto de búsqueda.</value></data>
-  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Tus pedidos de soporte. Sin coincidencias, buscá sin texto. Si el historial puede estar incompleto, explicá los plazos.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá tus pedidos por novedades, estado, tipo, fechas, título o número. Si no hay coincidencias, probá sin el texto de búsqueda.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Tus pedidos. onlyUnseen filtra novedades. Sin coincidencias, buscá sin texto. Si el historial puede estar incompleto, explicá los plazos.</value></data>
   <data name="Read.my_helpdesk_requests@1.Subject" xml:space="preserve"><value>tus pedidos de soporte</value></data>
   <data name="Read.my_helpdesk_requests@1.Example" xml:space="preserve"><value>¿Cómo sigue mi pedido sobre la planilla?</value></data>
   <data name="Read.my_helpdesk_request@1.Area" xml:space="preserve"><value>Soporte</value></data>
@@ -62,6 +62,18 @@ Fotos · {4}</value></data>
   <data name="Read.my_helpdesk_request@1.Prompt" xml:space="preserve"><value>Estado y enlace de un pedido de soporte.</value></data>
   <data name="Read.my_helpdesk_request@1.Subject" xml:space="preserve"><value>el pedido de soporte</value></data>
   <data name="Read.my_helpdesk_request@1.Example" xml:space="preserve"><value>¿Desde cuándo está en curso este pedido?</value></data>
+  <data name="Read.my_helpdesk_messages@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.my_helpdesk_messages@1.CatalogDescription" xml:space="preserve"><value>Respuestas a mi pedido</value></data>
+  <data name="Read.my_helpdesk_messages@1.Description" xml:space="preserve"><value>Consultá hasta cinco respuestas recientes de Soporte a un pedido que creaste, sin marcarlas como leídas.</value></data>
+  <data name="Read.my_helpdesk_messages@1.Prompt" xml:space="preserve"><value>Pedido propio. Indicá la última respuesta y fecha o que aún no hay respuestas. Para actuar, enlazá al pedido.</value></data>
+  <data name="Read.my_helpdesk_messages@1.Subject" xml:space="preserve"><value>las respuestas a tu pedido</value></data>
+  <data name="Read.my_helpdesk_messages@1.Example" xml:space="preserve"><value>¿Qué me contestaron en Soporte?</value></data>
+  <data name="Read.org_helpdesk_request@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.org_helpdesk_request@1.CatalogDescription" xml:space="preserve"><value>Respuestas a un pedido compartido</value></data>
+  <data name="Read.org_helpdesk_request@1.Description" xml:space="preserve"><value>Consultá hasta cinco respuestas recientes de Soporte a un pedido compartido de la organización, sin adjuntos ni acuses.</value></data>
+  <data name="Read.org_helpdesk_request@1.Prompt" xml:space="preserve"><value>Solo respuestas de un pedido compartido.</value></data>
+  <data name="Read.org_helpdesk_request@1.Subject" xml:space="preserve"><value>las respuestas al pedido compartido</value></data>
+  <data name="Read.org_helpdesk_request@1.Example" xml:space="preserve"><value>¿Qué contestó Soporte al pedido compartido?</value></data>
   <data name="Read.org_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
   <data name="Read.org_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Pedidos de soporte de la organización</value></data>
   <data name="Read.org_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá quién pidió ayuda y cuándo. Los títulos privados de otras personas quedan ocultos. Si totalCapped es verdadero, hay más de 1.000. Si historyMayBeIncomplete es verdadero, pueden faltar pedidos por los plazos de conservación.</value></data>

@@ -3,14 +3,20 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -111,6 +117,56 @@ public sealed partial class AssistantToolsExecutionTests
             Assert.False(await tool.IsAvailableAsync(ct));
             Assert.True((await tool.ExecuteAsync(Args(new { organizationId }), ct)).IsFailure);
         }
+    }
+
+    [Fact]
+    public async Task Own_unread_replies_are_rechecked_for_edits_and_never_acknowledged_by_the_assistant()
+    {
+        var ct = AssistantTestData.Ct;
+        using var installed = HelpdeskTestHost.Installed(factory);
+        using var owner = installed.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(installed, owner, ct);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(installed, owner, account, "Novedades propias");
+        await AssistantTestData.EnableAsync(factory, tenant);
+        using var quiet = await HelpdeskRequestPersistenceTests.SubmitAsync(owner, Guid.NewGuid().ToString("N"), "Sin novedades");
+        quiet.EnsureSuccessStatusCode();
+        using var host = installed.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<ICurrentUser>(new Actor(account.UserId, Access.Business)));
+            services.Replace(ServiceDescriptor.Singleton<IChatClientFactory>(new NoChat()));
+        }));
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(services);
+        var request = await HelpdeskReplyReaderTests.SeedAsync(services, account.UserId, HelpdeskVisibility.Private);
+        var catalog = services.GetRequiredService<AssistantToolCatalog>();
+        var technical = catalog.Find("org_helpdesk_request")!;
+        Assert.DoesNotContain(await catalog.ListAsync(ct), tool => tool.Key == technical.Key);
+        Assert.False(await technical.IsAvailableAsync(ct));
+        Assert.True((await technical.ExecuteAsync(Args(new { id = request.Id }), ct)).IsFailure);
+        var pending = await AskHelpdeskAsync(catalog, "my_helpdesk_requests", new { onlyUnseen = true });
+        Assert.Equal(request.Id, Assert.Single(pending.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        var answer = await catalog.Find("my_helpdesk_messages")!.ExecuteAsync(Args(new { id = request.Id }), ct);
+        Assert.True(answer.IsSuccess);
+        var page = Projection(answer.Value);
+        Assert.Equal(5, page.GetProperty("items").GetArrayLength());
+        Assert.Equal("Editada", page.GetProperty("items")[0].GetProperty("text").GetString());
+        Assert.DoesNotContain("Respuesta local", page.ToString());
+        var guard = services.GetRequiredService<AssistantReadScopeGuard>();
+        var requirement = answer.Value.Requirement!;
+        Assert.True(await guard.StillVisibleAsync([requirement], account.UserId, Access.Business, ct));
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var unit = services.GetRequiredService<IUnitOfWork>();
+        Assert.True((await unit.ExecuteInTransactionAsync(async token =>
+        {
+            var message = await db.Set<HelpdeskMessage>().SingleAsync(m => m.RequestId == request.Id && m.Text == "Editada", token);
+            Assert.True(message.SyncText("Nueva", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddMinutes(1)));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct)).IsSuccess);
+        Assert.False(await guard.StillVisibleAsync([requirement], account.UserId, Access.Business, ct));
+        Assert.Equal(1, await db.Set<HelpdeskParticipant>().AsNoTracking().Where(p => p.RequestId == request.Id)
+            .Select(p => p.SeenRevision).SingleAsync(ct));
     }
 
     private static async Task<JsonElement> AskHelpdeskAsync(AssistantToolCatalog catalog, string key, object input)

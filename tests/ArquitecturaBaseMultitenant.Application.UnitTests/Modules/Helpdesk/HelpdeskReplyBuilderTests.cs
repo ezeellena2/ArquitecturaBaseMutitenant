@@ -127,6 +127,48 @@ public sealed class HelpdeskReplyBuilderTests
         Assert.True((await ReadAsync()).IsFailure);
     }
 
+    [Theory]
+    [InlineData("allowed")]
+    [InlineData("private")]
+    [InlineData("foreign")]
+    [InlineData("member")]
+    [InlineData("requestOnly")]
+    [InlineData("rotated")]
+    [InlineData("revoked")]
+    [InlineData("module")]
+    [InlineData("revision")]
+    [InlineData("withdrawn")]
+    public async Task Technical_details_require_the_same_live_credential_and_shared_request(string scenario)
+    {
+        actor.CredentialId = scenario == "member" ? null : Guid.CreateVersion7();
+        actor.Granted = scenario == "requestOnly" ? [Permissions.Helpdesk.Request] : [Permissions.Helpdesk.ReadAll];
+        scope = scope with
+        {
+            Scope = scope.Scope with
+            {
+                Visibility = scenario == "private" ? HelpdeskVisibility.Private : HelpdeskVisibility.Shared,
+                TenantId = scenario == "foreign" ? Guid.CreateVersion7() : actor.TenantId,
+            },
+            Participates = false,
+        };
+        rows.Add(Reply(1));
+        var result = await ReadAsync(() =>
+        {
+            if (scenario == "rotated") actor.CredentialId = Guid.CreateVersion7();
+            if (scenario == "revoked") actor.Granted = [];
+            if (scenario == "module") actor.Enabled = false;
+            if (scenario == "revision") scope = scope with { Revision = scope.Revision + 1 };
+            if (scenario == "withdrawn") scope = scope with { Scope = scope.Scope with { Status = HelpdeskRequestStatus.Deleted } };
+        }, technical: true);
+
+        Assert.Equal(scenario is "private" or "foreign" or "member" or "requestOnly" ? 0 : 1, loads);
+        Assert.Equal(scenario == "allowed", result.IsSuccess);
+        if (result.IsFailure) return;
+        Assert.Null(result.Value.AssistantProjection);
+        var page = Assert.IsType<CapabilityValue<HelpdeskReplyPage>>(result.Value).Value;
+        Assert.Equal("Respuesta 1", Assert.Single(page.Items).Text);
+    }
+
     private void Revoke(string change)
     {
         switch (change)
@@ -160,7 +202,7 @@ public sealed class HelpdeskReplyBuilderTests
     private HelpdeskMessageRow Reply(int index) => new(null, new(Guid.CreateVersion7(), "interno", true,
         $"Respuesta {index}", nowUtc.AddMinutes(index), nowUtc.AddMinutes(index + 1), HelpdeskDeliveryState.Delivered));
 
-    private Task<Result<CapabilityData>> ReadAsync(Action? afterLoad = null)
+    private Task<Result<CapabilityData>> ReadAsync(Action? afterLoad = null, bool technical = false)
     {
         var messages = InterfaceStub.Of<IHelpdeskMessageReader>(new()
         {
@@ -172,6 +214,12 @@ public sealed class HelpdeskReplyBuilderTests
         });
         var replies = InterfaceStub.Of<IHelpdeskReplyReader>(new()
         {
+            [nameof(IHelpdeskReplyReader.SharedScopeAsync)] = args =>
+            {
+                Assert.True(technical);
+                Assert.Equal(id, args[0]);
+                return Task.FromResult<HelpdeskThreadScopeRow?>(scope);
+            },
             [nameof(IHelpdeskReplyReader.LatestAsync)] = args =>
             {
                 Assert.Equal(id, args[0]);
@@ -181,7 +229,9 @@ public sealed class HelpdeskReplyBuilderTests
                 return Task.FromResult<IReadOnlyList<HelpdeskMessageRow>>(rows);
             },
         });
-        return new HelpdeskReplyBuilder(actor.Guard, messages, replies).BuildAsync(
-            new(JsonSerializer.SerializeToElement(new { id })), TestContext.Current.CancellationToken);
+        var builder = new HelpdeskReplyBuilder(actor.Guard, messages, replies);
+        var args = new CapabilityArguments(JsonSerializer.SerializeToElement(new { id }));
+        var ct = TestContext.Current.CancellationToken;
+        return technical ? builder.ForOrganizationAsync(args, ct) : builder.BuildAsync(args, ct);
     }
 }

@@ -61,6 +61,7 @@ Por WhatsApp no se pueden consultar pedidos ni crearlos escribiendo un mensaje l
 | Consulta | Asistente | MCP de la organización |
 | --- | --- | --- |
 | Pedidos propios y ficha | `my_helpdesk_requests@1` y `my_helpdesk_request@1` con `helpdesk.request`, período vigente y visibilidad del pedido | Sin identidad de miembro, no se ofrecen |
+| Novedades y respuestas | `my_helpdesk_requests@1` con `onlyUnseen` para Míos, hasta cinco por consulta. `my_helpdesk_messages@1` para hasta cinco respuestas de Soporte a un pedido propio de la membresía actual | `org_helpdesk_request@1` con `helpdesk.readall` solo para un pedido compartido de la organización |
 | Lista y recuento de la organización | `org_helpdesk_requests@1` y reporte `helpdesk_requests@1` con `helpdesk.readall` | Mismo alcance con permiso asignado a la credencial |
 | Topes | `org_helpdesk_limits@1` con `helpdesk.request` | Mismo permiso, sin consultar pedidos |
 | Bandeja y resumen | `platform_helpdesk_requests@1` y `platform_helpdesk_summary@1` con `platform.helpdesk.read`. La ficha relee una fila de bandeja | Sin acceso a Plataforma |
@@ -70,6 +71,12 @@ Los canales omiten descripción y capturas. Un título privado ajeno se reemplaz
 ### `org_helpdesk_limits_v1`
 
 Llamada `{"name":"org_helpdesk_limits_v1","arguments":{}}`. Respuesta `{"value":{"requestsPerHour":3,"maxCaptures":5,"maxCaptureMegabytes":5,"captureTypes":["image/png","image/jpeg"],"storageAvailable":true}}`.
+
+### `org_helpdesk_request_v1`
+
+Devuelve el enlace y hasta cinco respuestas vigentes que Soporte publicó para el cliente, de más reciente a más antigua. Si aún no hay respuestas, la lista está vacía. No devuelve comentarios de participantes, datos de autor, adjuntos ni comprobantes de lectura. Consultar no modifica las novedades. Abrir el enlace requiere una sesión autorizada en la app.
+
+Llamada `{"name":"org_helpdesk_request_v1","arguments":{"id":"12345678-1234-4234-8234-123456789abc"}}`. Respuesta `{"value":{"url":"/org/soporte/12345678-1234-4234-8234-123456789abc","items":[{"text":"Ya podés volver a descargar el informe.","createdAtUtc":"2026-12-30T15:00:00Z"}]}}`.
 
 ### `org_helpdesk_requests_v1`
 

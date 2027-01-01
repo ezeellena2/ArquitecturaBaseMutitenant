@@ -28,7 +28,7 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
                 || access.TenantId != member.TenantId || member.TenantId != tenant.RequiredTenantId)
                 return new(new([], null, false), 0);
             var (mine, pending) = OwnInbox(member);
-            inbox = mine.Select(item => new { Request = item, Unseen = privateTitle == null && pending.Contains(item.Id) });
+            inbox = mine.Select(item => new { Request = item, Unseen = (privateTitle == null || query.OnlyUnseen) && pending.Contains(item.Id) });
             // El contador web precede incluso a la búsqueda y al filtro de novedades.
             if (privateTitle is null)
                 unseen = await pending.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
