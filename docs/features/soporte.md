@@ -48,7 +48,9 @@ La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acce
 
 ## Canales
 
-Los [permisos de lectura](#quién-puede-ver-un-pedido) determinan qué pedidos podés [consultar desde el Asistente](../manual/organizacion/soporte.mdx#consultar-desde-el-asistente) y cuáles se incluyen en los reportes. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar. Todavía no se pueden consultar pedidos por WhatsApp ni crear pedidos desde el chat.
+Los [permisos de lectura](#quién-puede-ver-un-pedido) determinan qué pedidos podés [consultar desde el Asistente](../manual/organizacion/soporte.mdx#consultar-desde-el-asistente) y cuáles se incluyen en los reportes. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar.
+
+Por WhatsApp no se pueden consultar pedidos ni crearlos escribiendo un mensaje libre. Si Plataforma habilitó la opción, la persona puede [iniciar un pedido guiado desde el menú](../manual/whatsapp/whatsapp-de-la-plataforma.mdx#paso-a-paso). Necesita una cuenta activa, el teléfono verificado, una membresía activa en la organización y el permiso `helpdesk.request`. Contestar un aviso solo devuelve el enlace al pedido si todavía tiene acceso.
 
 | Consulta | Asistente | MCP de la organización |
 | --- | --- | --- |
