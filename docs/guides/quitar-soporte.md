@@ -24,6 +24,7 @@ Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conserv�
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskReplyParityTests.cs`
 
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.Helpdesk.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantReportTests.HelpdeskExport.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.HelpdeskCursor.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantTurnRoomTests.Helpdesk.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskChannelHelpTests.cs`
