@@ -246,6 +246,8 @@
   <data name="Conversation.Agent.NoAction" xml:space="preserve"><value>Se descartó la propuesta sin realizar ninguna acción.</value></data>
   <data name="Branding.Brand.ColorInvalid" xml:space="preserve"><value>Escribí un código de color válido, como #1D5FBF.</value></data>
   <data name="Branding.Brand.FontUnknown" xml:space="preserve"><value>Elegí una letra de la lista disponible.</value></data>
+  <data name="Features.Price.Invalid" xml:space="preserve"><value>Revisá el importe, los topes y la fecha de vigencia del precio.</value></data>
+  <data name="Features.Price.Duplicate" xml:space="preserve"><value>Ya hay un precio para ese módulo desde esa fecha.</value></data>
   <data name="Features.Request.NotFound" xml:space="preserve"><value>No encontramos el pedido.</value></data>
   <data name="Features.Request.NotAllowed" xml:space="preserve"><value>Este módulo ya no se ofrece.</value></data>
   <data name="Features.Request.AlreadyPending" xml:space="preserve"><value>Ya hay un pedido pendiente para este módulo.</value></data>

@@ -37,13 +37,18 @@ internal sealed class ModuleCalendarPolicy(ITimeZoneService zones, ITimeZoneCata
         return new ModuleTrialPreview(today, new ModuleTrialOffer(days, current.TimeZoneId, endsOn));
     }
 
-    internal async Task<Result<ModulePriceWindow>> PriceWindowAsync(int noticeDays, CancellationToken ct)
+    internal static string? BillingCurrency => PriceData.GetString("Currency", CultureInfo.InvariantCulture);
+
+    internal Task<Result<ModulePriceWindow>> PriceWindowAsync(int noticeDays, CancellationToken ct) =>
+        PriceWindowAtAsync(noticeDays, null, ct);
+
+    internal async Task<Result<ModulePriceWindow>> PriceWindowAtAsync(int noticeDays, DateTime? nowUtc, CancellationToken ct)
     {
         var zoneId = PriceData.GetString("TimeZoneId", CultureInfo.InvariantCulture);
         if (noticeDays < 1 || zoneId is null || await catalog.FindAsync(zoneId, ct) is not { IsEnabled: true } zone)
             return RequestErrors.InvalidRequest;
 
-        var (_, first) = FirstFullDay(clock.GetUtcNow().UtcDateTime, zone.Id);
+        var (_, first) = FirstFullDay(nowUtc ?? clock.GetUtcNow().UtcDateTime, zone.Id);
         return new ModulePriceWindow(zone.Id, noticeDays, first.AddDays(noticeDays));
     }
 

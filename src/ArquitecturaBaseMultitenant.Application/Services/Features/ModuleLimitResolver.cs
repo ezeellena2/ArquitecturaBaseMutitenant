@@ -70,6 +70,9 @@ internal sealed class ModuleLimitResolver
         return result;
     }
 
+    internal ModuleLimitDefinition? FindForModule(string featureKey, string key) =>
+        ModuleLimitDefinition.BelongsTo(key, featureKey) && limits.TryGetValue(key, out var item) ? item.Definition : null;
+
     private (IModuleLimitContributor Contributor, ModuleLimitDefinition Definition) Find(string key) =>
         limits.TryGetValue(key, out var limit) ? limit
             : throw new ArgumentException($"Module limit key '{key}' is not declared by any module.", nameof(key));

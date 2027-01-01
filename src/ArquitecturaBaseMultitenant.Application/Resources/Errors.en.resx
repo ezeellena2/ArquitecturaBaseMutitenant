@@ -246,6 +246,8 @@
   <data name="Conversation.Agent.NoAction" xml:space="preserve"><value>The proposal was discarded without taking action.</value></data>
   <data name="Branding.Brand.ColorInvalid" xml:space="preserve"><value>Enter a valid color code, such as #1D5FBF.</value></data>
   <data name="Branding.Brand.FontUnknown" xml:space="preserve"><value>Choose a font from the available list.</value></data>
+  <data name="Features.Price.Invalid" xml:space="preserve"><value>Check the price amount, limits, and effective date.</value></data>
+  <data name="Features.Price.Duplicate" xml:space="preserve"><value>A price for this module already starts on that date.</value></data>
   <data name="Features.Request.NotFound" xml:space="preserve"><value>The module request was not found.</value></data>
   <data name="Features.Request.NotAllowed" xml:space="preserve"><value>This module is no longer offered.</value></data>
   <data name="Features.Request.AlreadyPending" xml:space="preserve"><value>There is already a pending request for this module.</value></data>
