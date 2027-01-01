@@ -67,6 +67,23 @@ public sealed partial class JiraTicketClientTests
         Assert.DoesNotContain("privado", Draft.ToString());
     }
 
+    [Fact]
+    public async Task A_classification_can_only_add_the_two_option_ids_after_authorization()
+    {
+        using var scene = new Scene(_ => Json(new { id = "123", key = "SOP-4", self = Self }, HttpStatusCode.Created));
+        var draft = Draft with { Classification = new("21", "43") };
+        Assert.Equal(HelpdeskTicketOutcome.Inaccessible, (await scene.Issuer.CreateAsync(draft, Ct)).Outcome);
+        Assert.Equal(0, scene.Calls);
+        Assert.Equal(HelpdeskTicketOutcome.Linked, (await scene.Client.CreateAsync(draft, Ct)).Outcome);
+        Assert.Equal(1, scene.Calls);
+        using var document = JsonDocument.Parse(scene.Body);
+        var fields = document.RootElement.GetProperty("fields");
+        Assert.Equal(["components", "description", "issuetype", "labels", "priority", "project", "summary"],
+            fields.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("21", fields.GetProperty("priority").GetProperty("id").GetString());
+        Assert.Equal("43", Assert.Single(fields.GetProperty("components").EnumerateArray()).GetProperty("id").GetString());
+    }
+
     [Theory]
     [InlineData(400, HelpdeskTicketOutcome.Rejected)]
     [InlineData(401, HelpdeskTicketOutcome.Unavailable)]

@@ -37,6 +37,10 @@ internal sealed class UpdateHelpdeskSettingsRequestValidator : AbstractValidator
             .Must(value => value.GetValueOrDefault() % Limits.VideoMinute == 0).WithMessage(_ => ValidationTexts.NumberRange);
         RuleFor(request => request.VideoGrantsPerHour)
             .InclusiveBetween(Limits.MinRequestsPerHour, Limits.MaxRequestsPerHour).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.DailyClassificationBudget)
+            .Must(value => value is null || value.Amount >= 0).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.MonthlyClassificationBudget)
+            .Must(value => value is null || value.Amount >= 0).WithMessage(_ => ValidationTexts.NumberRange);
         RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Reason).Required().Description();
     }

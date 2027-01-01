@@ -153,7 +153,7 @@ public sealed class OrganizationOpenRouterConnectionResolverTests
     }
 
     /// <summary>Comparte el almacén ficticio de administración y permite retirar acceso en los dos cortes de la lectura.</summary>
-    private sealed class Scenario : IOpenRouterReservedUsageSource, IPayloadProtector, IDisposable
+    internal sealed class Scenario : IOpenRouterReservedUsageSource, IPayloadProtector, IDisposable
     {
         private readonly FakeTimeProvider _clock = new();
         public OrganizationOpenRouterConnectionFixture Store { get; } = new();

@@ -80,6 +80,8 @@ public sealed class DataClassificationTests
         typeof(OpenIddictEntityFrameworkCoreToken<Guid>).FullName!,
         "ArquitecturaBaseMultitenant.Infrastructure.Idempotency.IdempotencyKey",
         "ArquitecturaBaseMultitenant.Infrastructure.Caching.CacheTagVersion", // Generación de cada etiqueta de caché (ADR 0052): alcance y versión, sin datos de negocio.
+        "ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationOperation", // Cargo de Plataforma, sin texto del pedido.
+        "ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationPeriod", // Acumulados de Plataforma por día y mes UTC.
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.RateLimitCounter", // Contador durable de una cuota (E9): clave técnica y número, sin IP completa.
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.MessageQuotaBucket", // Contador por hora de un tope de correo o de códigos (ADR 0063): HMAC y número, sin nadie en claro.
         typeof(Currency).FullName!,
