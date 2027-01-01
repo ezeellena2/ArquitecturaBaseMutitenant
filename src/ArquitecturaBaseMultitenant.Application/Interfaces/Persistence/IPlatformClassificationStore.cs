@@ -3,10 +3,11 @@ using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 
 /// <summary>
+/// Puerto entre Application e Infrastructure. Solo comparte referencias de conexión, nunca credenciales.
 /// Almacenamiento local exclusivo de clasificación de Plataforma. Cada lectura devuelve una proyección
 /// coherente del servidor por origen y operación. Los bloqueos cubren claves ausentes hasta el commit.
 /// </summary>
-internal interface IPlatformClassificationStore
+public interface IPlatformClassificationStore
 {
     Task<PlatformClassificationStorage?> ReadAsync(Guid organizationId, Guid requestId, CancellationToken ct);
     Task<PlatformClassificationStorage?> LockOperationAsync(Guid organizationId, Guid requestId, CancellationToken ct);
