@@ -73395,7 +73395,10 @@
                       "dailyIncidentLimit": 20,
                       "videoMaxBytes": 104857600,
                       "videoMaxDurationSeconds": 300,
-                      "videoGrantsPerHour": 10
+                      "videoGrantsPerHour": 10,
+                      "classificationCurrency": "USD",
+                      "dailyClassificationBudget": null,
+                      "monthlyClassificationBudget": null
                     }
                   }
                 }
@@ -73403,6 +73406,38 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HelpdeskSettingsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id"
+                    }
+                  }
                 }
               }
             }
@@ -73613,6 +73648,13 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": null,
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
             "status": 429,
             "code": "Security.RateLimit.Exceeded",
             "field": null,
@@ -73651,7 +73693,15 @@
                     "dailyIncidentLimit": 20,
                     "videoMaxBytes": 104857600,
                     "videoMaxDurationSeconds": 300,
-                    "videoGrantsPerHour": 10
+                    "videoGrantsPerHour": 10,
+                    "dailyClassificationBudget": {
+                      "amount": 0,
+                      "currency": "USD"
+                    },
+                    "monthlyClassificationBudget": {
+                      "amount": 0,
+                      "currency": "USD"
+                    }
                   }
                 }
               }
@@ -73706,7 +73756,16 @@
                       "dailyIncidentLimit": 20,
                       "videoMaxBytes": 104857600,
                       "videoMaxDurationSeconds": 300,
-                      "videoGrantsPerHour": 10
+                      "videoGrantsPerHour": 10,
+                      "classificationCurrency": "USD",
+                      "dailyClassificationBudget": {
+                        "amount": 0,
+                        "currency": "USD"
+                      },
+                      "monthlyClassificationBudget": {
+                        "amount": 0,
+                        "currency": "USD"
+                      }
                     }
                   }
                 }
@@ -271732,6 +271791,32 @@
             "type": "integer",
             "format": "int32",
             "default": 10
+          },
+          "classificationCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dailyClassificationBudget": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "monthlyClassificationBudget": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
           }
         }
       },
@@ -284685,6 +284770,26 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "dailyClassificationBudget": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "monthlyClassificationBudget": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
           }
         }
       },

@@ -16,6 +16,12 @@ Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `Helpde
 
 El servidor vuelve a comprobar el acceso. El título y el texto de un pedido privado no se incluyen en el registro de acceso. Una persona que sale de la organización y vuelve a entrar tiene un nuevo período de membresía. Sus pedidos anteriores ya no figuran en **Míos**.
 
+## Configuración de Soporte
+
+Desde [Configuración de Soporte](../manual/plataforma/soporte-topes.mdx), el operador ajusta el tamaño y la duración del video y los permisos de carga por persona y hora. Los presupuestos diario y mensual de clasificación se guardan en la misma edición. Cada ajuste omitido conserva su valor. Un cambio simultáneo exige releer la configuración.
+
+En simulación se comprueban la autorización, la revisión del pedido y ambos saldos antes de clasificarlo. El consumo corresponde solo a Plataforma, incluso si el pedido se origina en una organización. Si falta presupuesto o la clasificación no está disponible, la entrega del pedido sigue sin clasificación. Guardar los importes no activa el proveedor.
+
 ## Pedidos parecidos y seguimiento
 
 Al preparar un pedido compartido, la pantalla envía únicamente el título en el cuerpo de la consulta. El servidor busca desde el comienzo de las palabras del título y la descripción, sin distinguir acentos. Devuelve hasta tres coincidencias abiertas y compartidas de la organización, solo con número si existe, identificador, título y estado. Un pedido privado queda fuera incluso para su autor o para quien tiene lectura general.
@@ -116,5 +122,7 @@ La lectura se registra por pedido, persona y período de membresía. Un comproba
 | `src/modules/helpdesk/` del front | Listas, formulario, paneles, accesos y traducciones. |
 
 ## Lo verifica
+
+Los topes y su aplicación se verifican con `HelpdeskSettingsPersistenceTests`, `HelpdeskVideoJourneyTests` y `HelpdeskPlatformBudgetTests`. El saldo de Plataforma y la conciliación se comprueban con `PlatformClassificationStoreTests`.
 
 Para SP-13, `HelpdeskMcpReadTests`, `AssistantToolsExecutionTests` y `HelpdeskRequestDatasetTests` comprueban las lecturas, las denegaciones y los totales. Probá dos organizaciones, el retiro de permisos con el detalle abierto, una baja y reingreso, la última plaza simultánea y la pérdida de confirmación. Los casos de referencia están en `HelpdeskRequestPersistenceTests`, `HelpdeskInboxTests`, `HelpdeskDeliveryTests` y `HelpdeskRetentionTests`. Para sacar el módulo completo seguí la [guía de retiro](../guides/quitar-soporte.md).

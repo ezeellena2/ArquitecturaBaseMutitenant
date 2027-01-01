@@ -118,7 +118,7 @@ public sealed class PlatformOpenRouterConnectionResolverTests
         Assert.Equal(final ? 1 : 0, f.Openings);
     }
 
-    private sealed class Fixture : IOpenRouterConnectionRepository, IOpenRouterReservedUsageSource, IPayloadProtector
+    internal sealed class Fixture : IOpenRouterConnectionRepository, IOpenRouterReservedUsageSource, IPayloadProtector
     {
         internal FakeTimeProvider Clock { get; } = new();
         internal PlatformOpenRouterConnectionResolver Resolver { get; }
