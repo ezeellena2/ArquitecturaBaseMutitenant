@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
@@ -142,5 +143,5 @@ internal sealed class HelpdeskIncidentReconciliationStep(IHelpdeskIncidentDispat
     }
 
     private static HelpdeskTicketTarget Organization(HelpdeskIncidentTarget target) =>
-        new(target.OrganizationId ?? throw new InvalidOperationException("Organization required."), target.RequestId);
+        new(target.OrganizationId ?? throw Invariant.Broken("Organization required."), target.RequestId);
 }
