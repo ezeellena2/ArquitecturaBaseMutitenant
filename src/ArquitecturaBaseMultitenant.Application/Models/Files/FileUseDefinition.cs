@@ -10,6 +10,8 @@ public sealed record FileUseDefinition(string Key, IReadOnlyDictionary<string, l
     public bool AllowsRetainedReferences { get; init; }
     /// <summary>Si se indica, endereza y vuelve a codificar cada imagen sin metadatos de cámara, achicándola de forma opcional.</summary>
     public ImageSanitization? ImageSanitization { get; init; }
+    /// <summary>Cuando un uso exige variantes, el servicio debe elegir una de estas políticas de imagen.</summary>
+    public IReadOnlyDictionary<string, ImageSanitization>? ImageVariants { get; init; }
 }
 
 /// <summary>Indica que las imágenes se enderezan y vuelven a codificar sin metadatos, con un tope opcional de medidas.</summary>
@@ -20,6 +22,12 @@ public sealed record ImageSanitization
 
     public int? MaxWidth { get; }
     public int? MaxHeight { get; }
+    public int? MaxInputSide { get; init; }
+    /// <summary>Solo admite cuadrados desde este lado y los lleva al tamaño exacto de salida.</summary>
+    public int? MinSquareSide { get; init; }
+    public bool RequirePng { get; init; }
+    public long? MaxOutputBytes { get; init; }
+    public bool MeasureLuminance { get; init; }
 
     public ImageSanitization(int? maxWidth = null, int? maxHeight = null)
     {

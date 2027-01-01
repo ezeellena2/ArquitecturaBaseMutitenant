@@ -4,17 +4,25 @@ public sealed record DeclaredFile(string Name, string? MediaType = null, long? B
 {
     /// <summary>Conserva un PDF que necesita contraseña para poder indicar que no se leyó en la bandeja privada.</summary>
     public bool PreservePdfForPrivateDocumentReview { get; init; }
+    /// <summary>Variante seleccionada por el servicio para un uso que declara varias políticas de imagen.</summary>
+    public string? ImageVariant { get; init; }
 
     public override string ToString() => nameof(DeclaredFile);
 }
 
-public sealed record FileContentInspection(string MediaType, int? Width = null, int? Height = null);
+public sealed record FileContentInspection(string MediaType, int? Width = null, int? Height = null)
+{
+    public double? RelativeLuminance { get; init; }
+}
 
 public enum FileIntakeRejection { TooLarge, UnsupportedType, HashMismatch, InvalidLength, Damaged }
 
 public sealed record VerifiedFile(string Use, string StorageKey, string? ThumbnailKey, string FileName, string MediaType,
     long ByteLength, string Sha256, int? Width, int? Height, Guid? OrganizationId)
 {
+    /// <summary>Luz relativa entre cero y uno de los píxeles visibles, solo en los usos que la solicitan.</summary>
+    public double? RelativeLuminance { get; init; }
+
     public override string ToString() => nameof(VerifiedFile);
 }
 

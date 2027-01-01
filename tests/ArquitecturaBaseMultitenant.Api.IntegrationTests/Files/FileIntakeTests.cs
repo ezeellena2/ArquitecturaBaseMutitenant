@@ -20,6 +20,7 @@ public sealed class FileIntakeTests : IDisposable
     private const string SanitizedUse = "test:sanitized-images";
     private const string ResizedWebpUse = "test:resized-webp";
     private const string IconUse = "test:resized-icon";
+    private const string VariantUse = "test:image-variants";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
@@ -467,6 +468,80 @@ public sealed class FileIntakeTests : IDisposable
     }
 
     [Fact]
+    public async Task Image_variants_clean_rotate_fit_and_measure_only_after_decoding_the_verified_image()
+    {
+        var store = Store();
+        var intake = Intake(store, Guid.NewGuid());
+        var logo = Assert.IsType<VerifiedFile>((await UploadVariantAsync(intake, "logo", TransparentPngWithMetadata(4000, 1000))).File);
+        Assert.Equal((800, 200), (logo.Width, logo.Height));
+        Assert.Equal("logo.png", logo.FileName);
+        Assert.InRange(Assert.IsType<double>(logo.RelativeLuminance), 0.1, 0.4);
+        var cleaned = await ReadStoredBytesAsync(store, logo.StorageKey);
+        AssertCleanPng(cleaned);
+        AssertDoesNotContainAscii(cleaned, "GPS-SECRET", "TRAILING-PNG");
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(cleaned)), logo.Sha256);
+
+        var jpeg = RotatedQuadrantJpegWithExifAndGps(800, 1600);
+        var photo = Assert.IsType<VerifiedFile>((await UploadVariantAsync(intake, "logo", jpeg)).File);
+        Assert.Equal((800, 400), (photo.Width, photo.Height));
+        Assert.Equal("logo.jpg", photo.FileName);
+        var rotated = await ReadStoredBytesAsync(store, photo.StorageKey);
+        AssertCleanJpeg(rotated);
+        AssertDoesNotContainAscii(rotated, "Exif", "GPS-PRIVADO", "TRAILING-PAYLOAD");
+
+        var webp = Assert.IsType<VerifiedFile>((await UploadVariantAsync(intake, "logo", TransparentGradientWebp(120, 60))).File);
+        Assert.Equal(FileMediaTypes.Png, webp.MediaType);
+        Assert.Equal((120, 60), (webp.Width, webp.Height));
+        AssertCleanPng(await ReadStoredBytesAsync(store, webp.StorageKey));
+    }
+
+    [Theory]
+    [InlineData(64)]
+    [InlineData(512)]
+    public async Task Square_variant_writes_exact_dimensions_and_excludes_transparent_pixels_from_luminance(int side)
+    {
+        var store = Store();
+        var intake = Intake(store, Guid.NewGuid());
+        var icon = Assert.IsType<VerifiedFile>((await UploadVariantAsync(intake, "icon", TransparentSquarePng(side))).File);
+        Assert.Equal((256, 256), (icon.Width, icon.Height));
+        Assert.Equal("icon.png", icon.FileName);
+        using var bitmap = DecodeUnpremul(await ReadStoredBytesAsync(store, icon.StorageKey));
+        Assert.Equal((256, 256), (bitmap.Width, bitmap.Height));
+        Assert.Equal(0, bitmap.GetPixel(240, 240).Alpha);
+        // El único color visible es ForestGreen (#228B22), aunque ocupa solo la cuarta parte de la imagen.
+        Assert.InRange(Assert.IsType<double>(icon.RelativeLuminance), 0.187, 0.191);
+    }
+
+    [Fact]
+    public async Task Image_variants_reject_unknown_variants_wrong_shape_format_or_size_before_any_storage()
+    {
+        var intake = Intake(Store(), Guid.NewGuid());
+        var square = SolidPng(64, 64, SKColors.White);
+        Assert.Null((await UploadVariantAsync(intake, null, square)).File);
+        Assert.Null((await UploadVariantAsync(intake, "otro", square)).File);
+        Assert.Null((await UploadVariantAsync(intake, "icon", SolidPng(63, 63, SKColors.Black))).File);
+        Assert.Null((await UploadVariantAsync(intake, "icon", SolidPng(64, 65, SKColors.Black))).File);
+        Assert.Null((await UploadVariantAsync(intake, "icon", QuadrantImage(64, 64, SKEncodedImageFormat.Jpeg))).File);
+        Assert.Null((await UploadVariantAsync(intake, "icon", TransparentGradientWebp(64, 64))).File);
+        Assert.Null((await UploadVariantAsync(intake, "logo", SolidPng(1, 5000, SKColors.White))).File);
+        Assert.Null((await UploadVariantAsync(intake, "logo", "<svg/>"u8.ToArray())).File);
+        Assert.Null((await UploadVariantAsync(intake, "logo", square[..36])).File);
+        var large = await UploadVariantAsync(intake, "logo", PaddedJpeg(5 * 1024 * 1024));
+        Assert.Equal(FileIntakeRejection.TooLarge, large.Rejection);
+        var cleanedTooLarge = await UploadVariantAsync(intake, "limited", square);
+        Assert.Equal(FileIntakeRejection.TooLarge, cleanedTooLarge.Rejection);
+        Assert.Equal(64, cleanedTooLarge.Limit);
+        Assert.False(Directory.Exists(root));
+    }
+
+    private static async Task<FileIntakeResult> UploadVariantAsync(FileIntake intake, string? variant, byte[] bytes)
+    {
+        using var input = new MemoryStream(bytes);
+        return await intake.IntakeAsync(VariantUse, input, new DeclaredFile("privado.png") { ImageVariant = variant },
+            1024 * 1024, Ct);
+    }
+
+    [Fact]
     public async Task Sanitizing_can_optionally_downscale_within_bounds_without_upscaling()
     {
         var store = Store();
@@ -477,6 +552,7 @@ public sealed class FileIntakeTests : IDisposable
         {
             var kept = await intake.IntakeAsync(SanitizedUse, input, new DeclaredFile("captura.png", FileMediaTypes.Png), 5 * 1024 * 1024, Ct);
             Assert.Equal((1600, 800), (kept.File?.Width, kept.File?.Height));
+            Assert.Null(kept.File?.RelativeLuminance);
         }
 
         using (var input = new MemoryStream(wide))
@@ -1003,6 +1079,20 @@ public sealed class FileIntakeTests : IDisposable
             new(IconUse, new Dictionary<string, long?> { [FileMediaTypes.Png] = null }, false)
             {
                 ImageSanitization = new ImageSanitization(256, 256),
+            },
+            new(VariantUse, new Dictionary<string, long?>
+            {
+                [FileMediaTypes.Png] = null,
+                [FileMediaTypes.Jpeg] = null,
+                [FileMediaTypes.Webp] = null,
+            }, false)
+            {
+                ImageVariants = new Dictionary<string, ImageSanitization>(StringComparer.Ordinal)
+                {
+                    ["logo"] = new(800, 400) { MaxInputSide = 4000, MaxOutputBytes = 512 * 1024, MeasureLuminance = true },
+                    ["icon"] = new(256, 256) { MaxInputSide = 4000, MinSquareSide = 64, RequirePng = true, MeasureLuminance = true },
+                    ["limited"] = new(800, 400) { MaxOutputBytes = 64 },
+                },
             },
         ];
     }

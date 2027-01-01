@@ -176,7 +176,7 @@ formularios | Helpdesk | no | El contrato de un pedido es fijo y su visibilidad 
 # archivos: subir, guardar y bajar un archivo.
 archivos | cuenta | sí | DataExportFileUseContributor
 archivos | organizacion | pendiente | Subir una vez el logo y el ícono y verlos en el menú: docs/plans/marca/plan.md, B7 y B8
-archivos | marca | pendiente | Elegir el logo y el ícono según docs/plans/marca/plan.md, B7
+archivos | marca | sí | BrandFileUseContributor
 archivos | usuarios | no | A cada usuario se lo reconoce por el nombre: una foto sería un dato personal más para cuidar
 archivos | empresas | no | La ficha tiene solo datos escritos, y los papeles de una empresa se cargan en Formularios
 archivos | pagina-publica | pendiente | Subir el logo una sola vez y que sirva también para el menú: docs/plans/marca/plan.md, B7

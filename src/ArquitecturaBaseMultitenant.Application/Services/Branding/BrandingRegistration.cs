@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +11,7 @@ internal static class BrandingRegistration
     {
         services.AddScoped<IOrganizationBrandService, OrganizationBrandService>();
         services.AddScoped<OrganizationBrandWriter>();
+        services.AddScoped<IFileUseContributor, BrandFileUseContributor>();
         return services.AddBrandChannels();
     }
 }

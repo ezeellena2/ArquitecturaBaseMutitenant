@@ -70,7 +70,7 @@ internal static class FileImageSanitizer
         {
             using var input = new SKManagedStream(content, disposeManagedStream: false);
             using var codec = SKCodec.Create(input);
-            if (codec is null || !ValidImageSize(codec.Info)) return null;
+            if (codec is null || !AcceptsInput(codec, options)) return null;
             if (OutputFormat(codec.EncodedFormat) is not { } output) return null;
 
             var origin = codec.EncodedFormat == SKEncodedImageFormat.Png ? pngOrigin : codec.EncodedOrigin;
@@ -94,19 +94,29 @@ internal static class FileImageSanitizer
             codec.Dispose();
 
             if (!needsTransform)
-                return Encode(decoded, output.Format, output.MediaType, writer, ct);
+                return Encode(decoded, output.Format, output.MediaType, options, writer, ct);
 
             ct.ThrowIfCancellationRequested();
             using var transformed = Transform(decoded, targetWidth, targetHeight, drawWidth, drawHeight, origin);
             // Liberar la imagen decodificada antes de codificar evita mantener ambos buffers al mismo tiempo.
             decoded.Dispose();
-            return Encode(transformed, output.Format, output.MediaType, writer, ct);
+            return Encode(transformed, output.Format, output.MediaType, options, writer, ct);
         }
         catch (Exception error) when (error is InvalidDataException or FormatException or ArgumentException or InvalidOperationException)
         {
             ct.ThrowIfCancellationRequested();
             return null;
         }
+    }
+
+    private static bool AcceptsInput(SKCodec codec, ImageSanitization options)
+    {
+        var info = codec.Info;
+        if (!ValidImageSize(info) || options.RequirePng && codec.EncodedFormat != SKEncodedImageFormat.Png) return false;
+        if (options.MaxInputSide is { } limit && Math.Max(info.Width, info.Height) > limit) return false;
+        if (options.MinSquareSide is not { } min) return true;
+        return info.Width == info.Height && info.Width >= min
+            && options.MaxWidth is { } side && options.MaxHeight == side && (long)side * side <= MaximumPixels;
     }
 
     private static (SKEncodedImageFormat Format, string MediaType)? OutputFormat(SKEncodedImageFormat input) => input switch
@@ -119,6 +129,7 @@ internal static class FileImageSanitizer
 
     private static (int Width, int Height) FitDimensions(int width, int height, ImageSanitization options)
     {
+        if (options.MinSquareSide is not null && options.MaxWidth is { } side) return (side, side);
         var scale = 1d;
         if (options.MaxWidth is { } maxWidth && width > maxWidth)
             scale = Math.Min(scale, maxWidth / (double)width);
@@ -199,6 +210,7 @@ internal static class FileImageSanitizer
         SKBitmap bitmap,
         SKEncodedImageFormat format,
         string mediaType,
+        ImageSanitization options,
         SKWStream writer,
         CancellationToken ct)
     {
@@ -212,6 +224,28 @@ internal static class FileImageSanitizer
             SKEncodedImageFormat.Png => pixmap.Encode(writer, SKPngEncoderOptions.Default),
             _ => false,
         };
-        return encoded ? new FileContentInspection(mediaType, bitmap.Width, bitmap.Height) : null;
+        if (!encoded) return null;
+        ct.ThrowIfCancellationRequested();
+        return new FileContentInspection(mediaType, bitmap.Width, bitmap.Height)
+        {
+            RelativeLuminance = options.MeasureLuminance ? MeasureLuminance(bitmap) : null,
+        };
+    }
+
+    // Ya en sRGB y al tamaño de salida. Ponderar por opacidad evita oscurecer un dibujo con márgenes transparentes.
+    private static double MeasureLuminance(SKBitmap bitmap)
+    {
+        Span<float> linear = stackalloc float[256];
+        var transfer = SKColorSpaceTransferFn.Srgb;
+        for (var i = 0; i < linear.Length; i++) linear[i] = transfer.Transform(i / 255f);
+
+        double light = 0;
+        long opacity = 0;
+        foreach (var pixel in bitmap.Pixels)
+        {
+            light += pixel.Alpha * (0.2126 * linear[pixel.Red] + 0.7152 * linear[pixel.Green] + 0.0722 * linear[pixel.Blue]);
+            opacity += pixel.Alpha;
+        }
+        return opacity == 0 ? 0 : Math.Clamp(light / opacity, 0, 1);
     }
 }
