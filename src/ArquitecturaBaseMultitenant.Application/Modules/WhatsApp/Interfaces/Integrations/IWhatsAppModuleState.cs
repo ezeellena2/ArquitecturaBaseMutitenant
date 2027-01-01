@@ -7,6 +7,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.In
 /// </summary>
 public interface IWhatsAppModuleState
 {
+    /// <summary>Corte técnico de emergencia que no modifica las habilitaciones de las organizaciones.</summary>
+    bool IsTemporarilyPaused => false;
     Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct);
     Task<bool> IsDocumentReviewEnabledAsync(Guid organizationId, CancellationToken ct) => Task.FromResult(false);
 }

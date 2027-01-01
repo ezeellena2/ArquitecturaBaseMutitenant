@@ -35,7 +35,7 @@ internal sealed partial class WhatsAppFlowReplyService(
         OperationLog.RunAsync<WhatsAppFlowReplyClaimResult>(logger, clock, "ClaimWhatsAppFlowReply", async () =>
         {
             ArgumentNullException.ThrowIfNull(claim);
-            var postpone = claim.OrganizationId is { } orgId && !await module.IsEnabledAsync(orgId, ct);
+            var postpone = claim.OrganizationId is { } orgId && !await module.HasGrantAsync(orgId, ct);
             var pause = await inbound.FindPauseAsync(claim, ct);
 
             return await unitOfWork.ExecuteInTransactionAsync(async c =>

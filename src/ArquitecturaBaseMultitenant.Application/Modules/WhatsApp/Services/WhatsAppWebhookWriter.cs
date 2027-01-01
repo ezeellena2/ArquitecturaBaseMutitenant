@@ -164,7 +164,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
             .OfType<Guid>()
             .Distinct())
         {
-            enabledOrganizations[organizationId] = await module.IsEnabledAsync(organizationId, ct);
+            enabledOrganizations[organizationId] = await module.HasGrantAsync(organizationId, ct);
         }
         return candidates
             .Where(pair => pair.Value.OrganizationId is not { } organizationId || enabledOrganizations[organizationId])

@@ -73,6 +73,7 @@ public sealed record WhatsAppPlatformChannelRow(Guid Id, string PhoneNumberId, s
 public sealed record WhatsAppSendingChannelRow(Guid Id, string PhoneNumberId, string WabaId, Guid? OrganizationId, WhatsAppNumberStatus Status, byte[] EncryptedToken,
     DateTime? RestrictedUntilUtc = null, bool IsPermanentlyRestricted = false)
 {
+    public bool ServiceQuotaExhausted { get; init; }
     public override string ToString() => nameof(WhatsAppSendingChannelRow);
 }
 

@@ -685,7 +685,7 @@ public sealed class WhatsAppOutboxValidityTests
                     [new FeatureDefinition(WhatsAppFeature.Key, FeatureScope.Both, false)],
             }),
             new FakeTenantContext { TenantId = tenantId },
-            clock);
+            clock, InterfaceStub.Of<IFeatureEmergencySwitch>(new() { [nameof(IFeatureEmergencySwitch.IsDisabled)] = _ => false }));
 
     private sealed class RecordingOutbox : IOutbox
     {

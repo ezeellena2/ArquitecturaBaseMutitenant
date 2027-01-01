@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
@@ -14,6 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
@@ -44,7 +46,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// </summary>
 internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOptions> options, TimeProvider clock,
     WhatsAppChannelCredentials? credentials = null, ILogger<WhatsAppCloudClient>? logger = null, IWhatsAppModuleState? module = null,
-    WhatsAppBroadcastPacer? pacer = null, TenantJobRunner? tenants = null)
+    WhatsAppBroadcastPacer? pacer = null, TenantJobRunner? tenants = null, ITenantAvailability? availability = null)
 {
     /// <summary>El primer envío y dos reintentos: el tope de intentos del canal en la cola.</summary>
     internal const int MaxAttempts = 3;
@@ -57,6 +59,8 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
 
     /// <summary>El adjunto del chat y su epígrafe esperan si se apaga el módulo de su organización.</summary>
     internal const string ChatModuleOffCode = "WhatsApp.Chat.ModuleOff";
+
+    private const string TechnicalPauseCode = "WhatsApp.Send.TechnicalPause";
 
     /// <summary>El código técnico de la difusión que espera al próximo segundo UTC por el tope por número.</summary>
     internal const string BroadcastRateLimitCode = "WhatsApp.Broadcast.RateLimited";
@@ -96,6 +100,7 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (HasExpired(message, nowUtc))
             return Definitive(ExpiredBeforePost(message));
+        if (module?.IsTemporarilyPaused == true) return OutboxDeliveryReceipt.Deferred(TechnicalPauseCode);
         WhatsAppChannelCredential? channel;
         WhatsAppSendingChannelRow? row = null;
         try
@@ -106,6 +111,7 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             else
             {
                 row = await credentials.FindRowAsync(message.ChannelId, message.PhoneNumberId, ct);
+                if (await CheckServiceReplyAsync(message, row, ct) is { } stopped) return stopped;
                 if (row is not null && message.BroadcastOrganizationId is not null
                     && WhatsAppChannel.ResolveStatus(row.Status, row.RestrictedUntilUtc, row.IsPermanentlyRestricted, nowUtc)
                         != WhatsAppNumberStatus.Connected)
@@ -136,6 +142,18 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
         if (await HoldChatAttachmentAsync(message.OrganizationId, ct) is { } captionHeld) return captionHeld;
         return await SendPayloadAsync(message, channel, BuildPayload(message, options.Value.SendArgentineMobilesWithoutNine), ct,
             organizationId, outboxMessageId, row);
+    }
+
+    private async Task<OutboxDeliveryReceipt?> CheckServiceReplyAsync(WhatsAppOutboundMessage message, WhatsAppSendingChannelRow? row,
+        CancellationToken ct)
+    {
+        if (row?.OrganizationId is { } owner && availability is not null
+            && (await availability.GetAsync(owner, ct)).State != TenantAvailabilityState.Available)
+            return OutboxDeliveryReceipt.Deferred(TechnicalPauseCode);
+        if (message.ReplyExpiresAtUtc is not null && row is not null &&
+            (row.Status == WhatsAppNumberStatus.ReconnectRequired || row.ServiceQuotaExhausted))
+            return Definitive(WhatsAppSendFailures.ReadOnly);
+        return null;
     }
 
     private async Task<OutboxDeliveryReceipt?> CheckFlowPostAsync(WhatsAppOutboundMessage message, Guid? organizationId,
@@ -172,6 +190,10 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             return blocked;
         if (await CheckPromotionPostAsync(message, organizationId, outboxMessageId, ct) is { } withdrawn)
             return withdrawn;
+        // La autorización anterior puede haber esperado bloqueos hasta cerrar la ventana o empezar otro corte.
+        if (HasExpired(message, clock.GetUtcNow().UtcDateTime))
+            return Definitive(ExpiredBeforePost(message), channel.PhoneNumberId);
+        if (module?.IsTemporarilyPaused == true) return OutboxDeliveryReceipt.Deferred(TechnicalPauseCode);
         try
         {
             using var response = await client.SendAsync(request, ct);

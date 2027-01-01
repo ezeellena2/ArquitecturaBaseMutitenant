@@ -139,7 +139,7 @@ public sealed class WhatsAppFlowDeprecationTriggerServiceTests
         }),
         InterfaceStub.Of<ITenantFeatureReader>([]),
         InterfaceStub.Of<IFeatureCatalog>(new() { ["get_All"] = _ => new WhatsAppFeatureDefinitionContributor().Definitions }),
-        tenant, clock);
+        tenant, clock, InterfaceStub.Of<IFeatureEmergencySwitch>(new() { [nameof(IFeatureEmergencySwitch.IsDisabled)] = _ => false }));
 
     /// <summary>El alcance de una organización, que termina al soltarlo.</summary>
     private sealed class Organization : IDisposable

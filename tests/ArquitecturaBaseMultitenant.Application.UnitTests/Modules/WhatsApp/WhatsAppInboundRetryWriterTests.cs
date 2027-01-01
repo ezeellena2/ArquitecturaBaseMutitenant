@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -37,6 +38,7 @@ public sealed class WhatsAppInboundRetryWriterTests
         Assert.True(message.TryLease(claim.LeaseId, nowUtc, TimeSpan.FromMinutes(2)));
         var moved = new List<object?>();
         var signals = new List<(object? Signal, object? Delay)>();
+        var clock = new FakeTimeProvider(new DateTimeOffset(nowUtc));
         var writer = new WhatsAppInboundRetryWriter(
             InterfaceStub.Of<IWhatsAppMessageRepository>(new()
             {
@@ -50,7 +52,10 @@ public sealed class WhatsAppInboundRetryWriterTests
             }),
             new InboundSettings(),
             InterfaceStub.Of<ITenantFeatureRepository>(new() { [nameof(ITenantFeatureRepository.LockAsync)] = _ => Task.CompletedTask }),
-            module: null!,
+            new WhatsAppModulePolicy(null!, null!, null!, null!, clock, InterfaceStub.Of<IFeatureEmergencySwitch>(new()
+            {
+                [nameof(IFeatureEmergencySwitch.IsDisabled)] = _ => false,
+            })),
             InterfaceStub.Of<ITenantAvailability>(new()
             {
                 [nameof(ITenantAvailability.GetAsync)] = _ => Task.FromResult(new TenantAvailability(state, 0)),
@@ -63,7 +68,7 @@ public sealed class WhatsAppInboundRetryWriterTests
                     return Task.CompletedTask;
                 },
             }),
-            new FakeTimeProvider(new DateTimeOffset(nowUtc)));
+            clock);
 
         await writer.PostponePausedAsync(claim, Assert.NotNull(await writer.FindPauseAsync(claim, Ct)), Ct);
 

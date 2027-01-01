@@ -37,6 +37,8 @@ internal sealed class WhatsAppInboundRetryWriter(IWhatsAppMessageRepository mess
     internal async Task<TimeSpan?> FindPauseAsync(WhatsAppInboundClaim claim, CancellationToken ct)
     {
         if (claim.OrganizationId is not { } organizationId) return null;
+        // La configuración no emite la señal de una reactivación. Usar la vuelta de una caída, con una señal por organización.
+        if (module.IsTemporarilyPaused) return settings.DataUnavailableDelay;
         return (await availability.GetAsync(organizationId, ct)).State switch
         {
             TenantAvailabilityState.Available => null,
