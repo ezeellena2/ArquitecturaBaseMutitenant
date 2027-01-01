@@ -34,6 +34,10 @@ flowchart TD
 
 ### Soporte en el menú de Plataforma
 
+El borrador se cifra por conversación y mensaje. En `platform.HelpdeskChatDrafts` cada entrada conserva su marca única y solo el paso vigente conserva el contenido. El resumen vence a las 24 horas. La limpieza diaria retira los pasos vencidos por lotes y la baja elimina los de esa cuenta. El pedido confirmado sigue las reglas de conservación de Soporte.
+
+La cola guarda referencias al chat y al mensaje, sin la descripción ni el teléfono. Antes de preparar la respuesta se coteja la reserva original del despachador con la de la base y se repite el control antes del envío. Si otra copia retoma la confirmación, recupera el comprobante del pedido antes de descargar las fotos. El alta, la marca de confirmación y el comprobante se guardan en una sola transacción.
+
 Con Consultas habilitadas, la opción editable `Support` inicia el recorrido guiado solo al elegir la fila vigente del menú. Escribir «soporte» sigue siendo una consulta normal. «Entrar a mi cuenta» conserva el primer lugar y un operador que tomó el chat conserva la atención. La respuesta a un aviso de Soporte sigue el [circuito de avisos](soporte.md#avisos-de-soporte-por-whatsapp) y solo puede devolver el enlace autorizado.
 
 - El permiso `platform.whatsapp.manage` permite configurar el rótulo. La opción no admite equipo ni respuesta fija. El bot de una organización la rechaza. Al cambiar entre este destino y otro se renueva el identificador para que una elección anterior no abra un pedido.

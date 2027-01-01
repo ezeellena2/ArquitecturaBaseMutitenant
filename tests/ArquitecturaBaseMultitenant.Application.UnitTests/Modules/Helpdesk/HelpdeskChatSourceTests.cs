@@ -210,7 +210,19 @@ public sealed partial class HelpdeskRequestServiceTests
                 ["TryUnprotect"] = args => Equals(args[1], draft.ChatId) ? payload : null,
             });
             var saved = new HelpdeskChatCheckpoint(Order.MessageId, HelpdeskChatPolicy.Seal(_protector, Order.MessageId, draft));
-            _repository = InterfaceStub.Of<IHelpdeskChatRepository>(new() { ["ReadAsync"] = _ => Task.FromResult(saved) });
+            _repository = InterfaceStub.Of<IHelpdeskChatRepository>(new()
+            {
+                ["ReadAsync"] = _ => Task.FromResult(saved),
+                ["CompleteAsync"] = args =>
+                {
+                    Assert.True(Db.Unit.InTransaction);
+                    Assert.Equal(Order.ChatId, args[0]);
+                    Assert.Equal(Order.MessageId, args[1]);
+                    Assert.Equal(Order.DraftId, args[2]);
+                    Assert.Equal(Order.UserId, args[3]);
+                    return Task.FromResult(true);
+                },
+            });
             _channel = InterfaceStub.Of<IHelpdeskChatChannel>(new()
             {
                 ["get_IsAvailable"] = _ => Available,
@@ -289,7 +301,7 @@ public sealed partial class HelpdeskRequestServiceTests
                         HelpdeskRequestIdempotencyContributor.Response(id, Order.Request.Title!)));
                 },
             });
-            return new(Db.Actor.Guard, identity, methods, receipts, attempts, _channel, Db.Service, Clock);
+            return new(Db.Actor.Guard, identity, methods, receipts, attempts, _channel, Db.Service, _repository, Clock);
         }
 
         public void Dispose() => Db.Dispose();

@@ -54,7 +54,7 @@ public sealed partial class HelpdeskChatRouteResolverTests
             },
         });
         if (change == "renewed") _member.PeriodId = Guid.NewGuid();
-        var channel = new HelpdeskChatChannelResolver(reader, [source], drafts, protector, _clock);
+        var channel = new HelpdeskChatChannelResolver(reader, [source], drafts, protector, _clock, new(true, false));
         var file = await channel.FindPhotoAsync(_channel, change == "other-chat" ? Guid.NewGuid() : _chat,
             change == "other-draft" ? Guid.NewGuid() : draft.Id, change == "other-photo" ? "foreign" : "photo", Ct);
         Assert.Equal(expectedCalls, calls);

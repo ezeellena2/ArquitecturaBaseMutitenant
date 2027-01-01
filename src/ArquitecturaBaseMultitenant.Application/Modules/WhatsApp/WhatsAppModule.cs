@@ -381,6 +381,8 @@ public static class WhatsAppModule
     private static void AddServiceMessaging(IServiceCollection services)
     {
         services.AddScoped<PlatformWhatsAppServiceRequestWriter>();
+        services.AddScoped<IServiceRequestPhotoSource, WhatsAppServiceRequestPhotoSource>();
+        services.AddScoped<IChannelSender, WhatsAppServiceRequestSender>();
         services.Replace(ServiceDescriptor.Scoped<IServiceNoticeAvailability, WhatsAppServiceNoticeAvailability>());
         services.Replace(ServiceDescriptor.Scoped<IServiceNoticeSender, WhatsAppServiceNoticeSender>());
         services.AddScoped<WhatsAppDeliveryObserver>();

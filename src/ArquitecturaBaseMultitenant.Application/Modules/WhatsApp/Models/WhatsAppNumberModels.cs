@@ -72,7 +72,7 @@ public sealed record WhatsAppBotScheduleDay(DayOfWeek Day, TimeOnly From, TimeOn
 
 public sealed record WhatsAppBotSchedule(string TimeZoneId, IReadOnlyList<WhatsAppBotScheduleDay> Days);
 
-/// <summary>Una opción del menú: pasa a un equipo o contesta un texto. La del sistema de Plataforma no se edita.</summary>
+/// <summary>Una opción del menú deriva a un equipo, contesta un texto o, en Plataforma, abre Soporte. La opción de ingreso es fija.</summary>
 public sealed record WhatsAppBotMenuOption(Guid? Id, string Label, WhatsAppBotAction Action, Guid? TeamId, string? Reply, bool IsSystem);
 
 public sealed record WhatsAppBotResponse(Guid NumberId, string Welcome, string OutOfHours, WhatsAppBotSchedule Schedule,

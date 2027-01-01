@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -20,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Dentro del ámbito vinculado, el comprobante pertenece a la cuenta, el período y el contenido confirmado.</summary>
 internal sealed class HelpdeskChatOrderRequester(HelpdeskAccessGuard access, IExecutionActorContext actors,
     ILoginMethodRepository methods, IDurableIdempotencyService receipts, IIdempotentRequestScope attempts,
-    IHelpdeskChatChannel channel, IHelpdeskChatOrderService orders, TimeProvider clock)
+    IHelpdeskChatChannel channel, IHelpdeskChatOrderService orders, IHelpdeskChatRepository drafts, TimeProvider clock)
 {
     internal async Task<Result<bool>> SubmitAsync(HelpdeskChatSubmission order, CancellationToken ct)
     {
@@ -52,7 +53,11 @@ internal sealed class HelpdeskChatOrderRequester(HelpdeskAccessGuard access, IEx
             var phone = await methods.GetIdentityHintAsync(order.UserId, order.MethodId, token);
             if (phone?.Type != LoginMethodType.Phone || phone.Id != order.MethodId || phone.VerifiedAtUtc != order.VerifiedAtUtc)
                 return HelpdeskAccessGuard.Forbidden;
-            return await ReadReceiptAsync(order, key, token);
+            var previous = await ReadReceiptAsync(order, key, token);
+            if (previous.IsFailure || previous.Value is not null) return previous;
+            if (!await drafts.CompleteAsync(order.ChatId, order.MessageId, order.DraftId, order.UserId, token))
+                return HelpdeskAccessGuard.Forbidden;
+            return previous;
         }
     }
 

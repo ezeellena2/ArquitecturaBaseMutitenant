@@ -63,14 +63,14 @@ public sealed class HelpdeskChatWriterTests
                 return null;
             },
             ["IsVerificationAsync"] = args => Task.FromResult(_verification == (Guid)args[1]!),
-            ["Stage"] = args =>
+            ["StageAsync"] = args =>
             {
                 Assert.Equal(_chat, args[0]);
                 var id = (Guid)args[2]!;
                 Assert.True(_seen.Add(id));
                 _current = new(id, (string)args[3]!);
                 Assert.DoesNotContain("privado 123", _current.ProtectedDraft);
-                return null;
+                return Task.CompletedTask;
             },
         });
         _source = InterfaceStub.Of<IHelpdeskChatSource>(new()

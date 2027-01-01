@@ -44,7 +44,8 @@ internal sealed class HelpdeskChatWriter(IHelpdeskChatRepository drafts, IHelpde
         var next = Next(input, input.Start ? null : prior, account, now);
         if (next is not null)
         {
-            drafts.Stage(chat, next.UserId, input.MessageId, HelpdeskChatPolicy.Seal(protector, input.MessageId, next), next.ExpiresAtUtc);
+            await drafts.StageAsync(chat, next.UserId, input.MessageId, HelpdeskChatPolicy.Seal(protector, input.MessageId, next),
+                next.ExpiresAtUtc, ct);
             await replies.EnqueueAsync(input, next.ExpiresAtUtc, ct);
         }
         return true;

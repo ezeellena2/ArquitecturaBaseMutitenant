@@ -9,10 +9,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>La referencia de la foto solo tiene valor dentro del último borrador confirmado del titular.</summary>
 internal sealed class HelpdeskChatChannelResolver(HelpdeskChatRouteResolver routes, IEnumerable<IServiceRequestPhotoSource> photos,
-    IHelpdeskChatRepository drafts, IPayloadProtector protector, TimeProvider clock) : IHelpdeskChatChannel
+    IHelpdeskChatRepository drafts, IPayloadProtector protector, TimeProvider clock, HelpdeskAvailability availability)
+    : IHelpdeskChatChannel
 {
     private readonly IServiceRequestPhotoSource? _photos = photos.SingleOrDefault();
-    public bool IsAvailable => _photos is not null;
+    public bool IsAvailable => availability.IsEnabled && _photos is not null;
 
     public Task<HelpdeskChatRoute?> ReadAsync(Guid channelId, Guid chatId, CancellationToken ct) =>
         routes.ReadAsync(channelId, chatId, ct);
@@ -20,7 +21,7 @@ internal sealed class HelpdeskChatChannelResolver(HelpdeskChatRouteResolver rout
     public async Task<HelpdeskChatAttachment?> FindPhotoAsync(Guid channelId, Guid chatId, Guid draftId, string mediaId,
         CancellationToken ct)
     {
-        if (_photos is null || draftId == Guid.Empty || string.IsNullOrWhiteSpace(mediaId)
+        if (!IsAvailable || _photos is null || draftId == Guid.Empty || string.IsNullOrWhiteSpace(mediaId)
             || await drafts.ReadAsync(chatId, ct) is not { } saved) return null;
         var draft = HelpdeskChatPolicy.Open(protector, chatId, saved.MessageId, saved.ProtectedDraft);
         if (draft is not { Step: HelpdeskChatStep.Confirmed, Organization: not null } || draft.Id != draftId

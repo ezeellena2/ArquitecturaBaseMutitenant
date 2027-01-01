@@ -21,6 +21,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <summary>
 /// La capa registra sus adaptadores; el esquema siempre se aporta. Desde la E11 el canal de Plataforma sale del número
@@ -160,6 +161,9 @@ public static class WhatsAppInfrastructureModule
                 if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
             });
         services.AddScoped<IChannelSender, WhatsAppChannelSender>();
+        services.AddKeyedScoped<IChannelReceiptSender, WhatsAppChannelSender>(ServiceRequestReplyKey.Channel);
+        services.AddScoped<IServiceRequestContactReader, WhatsAppServiceRequestContactReader>();
+        services.AddScoped<IWhatsAppServiceRequestReader, WhatsAppServiceRequestReader>();
         var section = configuration.GetSection(WhatsAppOptions.SectionName);
         var configured = !string.IsNullOrWhiteSpace(section[nameof(WhatsAppOptions.PhoneNumberId)]);
         var webhook = !string.IsNullOrWhiteSpace(section[nameof(WhatsAppOptions.AppSecret)])

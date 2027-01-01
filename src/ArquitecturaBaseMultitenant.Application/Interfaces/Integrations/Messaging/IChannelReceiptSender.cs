@@ -12,4 +12,8 @@ public interface IChannelReceiptSender : IChannelSender
     /// <summary>El mensaje persistido permite al canal correlacionar su intento con un efecto propio.</summary>
     Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, Guid messageId, CancellationToken cancellationToken) =>
         SendWithReceiptAsync(payload, organizationId, cancellationToken);
+
+    /// <summary>La reserva distingue dos intentos sobre un mismo mensaje. Los demás transportes conservan su contrato.</summary>
+    Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, Guid messageId, Guid leaseId,
+        CancellationToken cancellationToken) => SendWithReceiptAsync(payload, organizationId, messageId, cancellationToken);
 }

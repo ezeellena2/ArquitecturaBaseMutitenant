@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
@@ -13,7 +14,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Entrega una sola respuesta por el transporte con recibo, fuera de la transacción de entrada.</summary>
 internal sealed class WhatsAppServiceRequestSender(IWhatsAppServiceRequestReader routes,
-    IEnumerable<IServiceRequestReplySource> sources, IChannelReceiptSender transport, TimeProvider clock) : IChannelReceiptSender
+    IEnumerable<IServiceRequestReplySource> sources,
+    [FromKeyedServices(ServiceRequestReplyKey.Channel)] IChannelReceiptSender transport, TimeProvider clock) : IChannelReceiptSender
 {
     public string Key => ServiceRequestReplyKey.Channel;
 
@@ -23,7 +25,7 @@ internal sealed class WhatsAppServiceRequestSender(IWhatsAppServiceRequestReader
     public Task SendAsync(string payload, CancellationToken cancellationToken) =>
         throw Invariant.Broken("A service reply must be dispatched with its outbox identifier and receipt.");
 
-    public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, Guid messageId,
+    public async Task<OutboxDeliveryReceipt> SendWithReceiptAsync(string payload, Guid? organizationId, Guid messageId, Guid leaseId,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -35,7 +37,7 @@ internal sealed class WhatsAppServiceRequestSender(IWhatsAppServiceRequestReader
         if (key is null || key.ChatId == Guid.Empty || key.MessageId == Guid.Empty) return Reject();
 
         var route = await routes.ReadAsync(key, messageId, cancellationToken);
-        if (route is null || route.Key != key || route.OutboxId != messageId || !IsCurrent(route)) return Reject();
+        if (route is null || route.LeaseId != leaseId || route.Key != key || route.OutboxId != messageId || !IsCurrent(route)) return Reject();
         var reply = await source.PrepareAsync(key, route.Contact, route.Language, cancellationToken);
         if (reply is null || reply.Key != key || reply.Contact != route.Contact) return Reject();
         if (!await source.IsCurrentAsync(reply, cancellationToken)

@@ -110,6 +110,7 @@ La cuarta columna usa las clases de [Datos personales](#datos-personales). La ú
 
 | Tabla | Ubicación | Motivo | Datos personales | Familia |
 |---|---|---|---|---|
+| `platform.HelpdeskChatDrafts` | central | Paso cifrado del chat y marca única de entrada, vence a las 24 horas | `autoría` · cuenta y contenido privado, purga al cumplir la baja | Soporte |
 | `platform.HelpdeskTickets` | central | Bandeja por revisión, sin detalle, capturas ni autor | `autoría` · título del pedido | Soporte |
 | `platform.HelpdeskIncidents` | central | Huella, diagnóstico, contador, vínculo de SOP, reserva e identificador de salida por resolución. El tope se calcula por ámbito y día de alta | `técnico` · tipo, categoría y código del servidor, sin mensaje, actor ni traza | Soporte |
 | `platform.HelpdeskSettings` | central | Límites de la instalación compartidos por las organizaciones | — | Preferencias |

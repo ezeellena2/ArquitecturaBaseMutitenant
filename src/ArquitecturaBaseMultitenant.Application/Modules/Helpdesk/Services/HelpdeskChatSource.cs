@@ -50,6 +50,6 @@ internal sealed class HelpdeskChatSource(IHelpdeskChatChannel channel, IHelpdesk
         && draft.UserId == order.UserId && draft.MethodId == order.MethodId && draft.VerifiedAtUtc == order.VerifiedAtUtc
         && draft.Organization == order.Organization && draft.ExpiresAtUtc == order.ExpiresAtUtc
         && draft.Type == order.Request.Type && draft.Description == order.Request.Description
-        && draft.Visibility == order.Request.Visibility && order.Request.LastTraceId is null
+        && draft.Visibility == order.Request.Visibility && order.Request.LastTraceId is null && order.Request.VideoGrantId is null
         && draft.Photos.SequenceEqual(order.Photos);
 }

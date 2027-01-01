@@ -9,12 +9,12 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Resuelve las opciones de la cuenta verificada sin entrar en otra organización en la transacción de entrada.</summary>
-internal sealed class HelpdeskChatRouteResolver(IServiceRequestContactReader contacts, IUserTenantAccessReader accesses,
+internal sealed class HelpdeskChatRouteResolver(IEnumerable<IServiceRequestContactReader> sources, IUserTenantAccessReader accesses,
     IHelpdeskChatScope scope, IHelpdeskSettingsReader settings, TimeProvider clock)
 {
     public async Task<HelpdeskChatRoute?> ReadAsync(Guid channelId, Guid chatId, CancellationToken ct)
     {
-        if (channelId == Guid.Empty || chatId == Guid.Empty) return null;
+        if (channelId == Guid.Empty || chatId == Guid.Empty || sources.SingleOrDefault() is not { } contacts) return null;
         var row = await contacts.ReadAsync(channelId, chatId, ct);
         if (row?.ChatId != chatId || row.Contact.ChannelId != channelId
             || row.Contact is not { UserId: { } userId, MethodId: { } methodId, VerifiedAtUtc: { } verified }

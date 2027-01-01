@@ -70,6 +70,7 @@ public sealed class WhatsAppServiceRequestSenderTests : IWhatsAppServiceRequestR
     [Theory]
     [InlineData("tenant")]
     [InlineData("unreserved")]
+    [InlineData("stale-at-start")]
     [InlineData("other-reservation")]
     [InlineData("other-message")]
     [InlineData("injected")]
@@ -114,7 +115,8 @@ public sealed class WhatsAppServiceRequestSenderTests : IWhatsAppServiceRequestR
     private Task<OutboxDeliveryReceipt> SendReplyAsync(string? reason = null) =>
         new WhatsAppServiceRequestSender(this, [this], this, _clock).SendWithReceiptAsync(reason == "injected"
                 ? JsonSerializer.Serialize(new { _key.ChatId, _key.MessageId, Text = "otro" }) : JsonSerializer.Serialize(_key),
-            reason == "tenant" ? Guid.NewGuid() : null, reason == "unreserved" ? Guid.Empty : _id, Ct);
+            reason == "tenant" ? Guid.NewGuid() : null, reason == "unreserved" ? Guid.Empty : _id,
+            reason == "stale-at-start" ? Guid.NewGuid() : _original.LeaseId, Ct);
 
     public Task<bool> IsCurrentAsync(ServiceRequestReply reply, CancellationToken ct)
     {

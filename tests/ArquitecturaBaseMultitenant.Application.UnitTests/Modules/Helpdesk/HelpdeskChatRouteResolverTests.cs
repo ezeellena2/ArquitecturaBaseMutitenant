@@ -129,6 +129,6 @@ public sealed partial class HelpdeskChatRouteResolverTests
                 return work(linked, (CancellationToken)args[2]!);
             },
         });
-        return new(contact, accesses, scope, settings, _clock);
+        return new([contact], accesses, scope, settings, _clock);
     }
 }
