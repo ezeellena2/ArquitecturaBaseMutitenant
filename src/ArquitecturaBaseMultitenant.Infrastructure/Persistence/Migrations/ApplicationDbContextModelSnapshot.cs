@@ -5745,6 +5745,149 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskIncident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ClaimedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CommentStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CreationStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EventId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ExceptionType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("JiraId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("LastChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastRepeatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastResolutionAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Occurrences")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PendingMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("ReopenStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReopenedResolution")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("Resolution")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("SummaryPending")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("UnverifiedSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Id")
+                        .HasFilter("\"SummaryPending\"");
+
+                    b.HasIndex("JiraId")
+                        .IsUnique()
+                        .HasFilter("\"JiraId\" IS NOT NULL");
+
+                    b.HasIndex("ClosedAtUtc", "Id")
+                        .HasFilter("\"ClosedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("LastChangedAtUtc", "Id");
+
+                    b.HasIndex("OccurredAtUtc", "Id");
+
+                    b.HasIndex("OrganizationId", "Fingerprint")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OrganizationId", "Fingerprint"), false);
+
+                    b.HasIndex("OrganizationId", "OccurredAtUtc", "Id");
+
+                    b.ToTable("HelpdeskIncidents", "platform");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskIncidentSummary", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "OccurredAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "Reference", "Id");
+
+                    b.HasIndex("TenantId", "Status", "Id");
+
+                    b.ToTable("HelpdeskIncidentSummaries", "tenant");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskMessage", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -6120,6 +6263,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("DailyIncidentLimit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(20);
+
                     b.Property<int>("InactiveRetentionDays")
                         .HasColumnType("integer");
 
@@ -6151,6 +6299,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_HelpdeskSettings_ClosedRetentionDays", "\"ClosedRetentionDays\" BETWEEN 30 AND 365");
 
                             t.HasCheckConstraint("CK_HelpdeskSettings_ConfirmationDays", "\"ConfirmationDays\" BETWEEN 1 AND 90");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_DailyIncidentLimit", "\"DailyIncidentLimit\" >= 0");
 
                             t.HasCheckConstraint("CK_HelpdeskSettings_InactiveRetentionDays", "\"InactiveRetentionDays\" BETWEEN 180 AND 730");
 

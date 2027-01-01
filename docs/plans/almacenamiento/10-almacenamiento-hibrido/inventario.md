@@ -105,8 +105,10 @@ La última columna usa las clases de [Datos personales](#datos-personales).
 | Tabla | Ubicación | Motivo | Datos personales |
 |---|---|---|---|
 | `platform.HelpdeskTickets` | central | Bandeja por revisión, sin detalle, capturas ni autor | `autoría` · título del pedido |
+| `platform.HelpdeskIncidents` | central | Huella, diagnóstico, contador, vínculo de SOP, reserva e identificador de salida por resolución. El tope se calcula por ámbito y día de alta | `técnico` · tipo, categoría y código del servidor, sin mensaje, actor ni traza |
 | `platform.HelpdeskSettings` | central | Límites de la instalación compartidos por las organizaciones | — |
 | `tenant.HelpdeskRequests` | operativa | El pedido y su estado se mudan con la organización. La central no guarda el detalle | `autoría` · título, descripción y contexto que comunicó la persona |
+| `tenant.HelpdeskIncidentSummaries` | operativa | Proyección de Sistema para la lectura total. Se reconstruye por id desde el incidente y se retira antes de purgarlo | `técnico` · referencia, fecha y estado, sin diagnóstico |
 | `tenant.HelpdeskMessages` | operativa | Conversación y envíos pendientes del pedido en la misma transacción | `autoría` · texto de quien responde y referencia a su período |
 | `tenant.HelpdeskFacts` | operativa | Novedades y retiros por episodio del pedido de cada organización | `técnico` · identificadores y fechas sin texto de la respuesta |
 | `tenant.HelpdeskNoticePreferences` | operativa | La elección de avisos se aplica solo al período vigente en esa organización. Se retira al terminar el período | `técnico` · cuenta, período y tres preferencias de envío |

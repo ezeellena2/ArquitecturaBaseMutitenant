@@ -1,7 +1,9 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
@@ -30,49 +32,113 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
             if (privateTitle is null)
                 unseen = await pending.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
         }
-        else if (query.RequestedByUserId is { } authorId)
-            inbox = inbox.Where(row => row.Request.AuthorId == authorId);
+        else if (!CanListAll(access))
+            return new(new([], null, false), 0);
 
+        if (!own && query.RequestedByUserId is { } authorId)
+            inbox = inbox.Where(row => row.Request.AuthorId == authorId);
         if (query.OnlyUnseen) inbox = inbox.Where(row => row.Unseen);
         if (query.Type is { } type) inbox = inbox.Where(row => row.Request.Type == type);
-        if (query.CreatedFromUtc is { } from) inbox = inbox.Where(row => row.Request.CreatedAtUtc >= from);
-        if (query.CreatedToUtc is { } to) inbox = inbox.Where(row => row.Request.CreatedAtUtc < to);
-        if (query.Status == "Open")
-            inbox = inbox.Where(row => row.Request.Status == HelpdeskRequestStatus.Received || row.Request.Status == HelpdeskRequestStatus.InProgress);
-        else if (query.Status is { } status)
-        {
-            var exact = Enum.Parse<HelpdeskRequestStatus>(status);
-            inbox = inbox.Where(row => row.Request.Status == exact);
-        }
 
-        // El filtro, el total y el cursor operan sobre el título que se puede entregar. Una coincidencia
-        // en un título oculto revelaría información aunque se sustituyera después de leer la página.
+        // Primero se sustituyen los títulos privados. No se puede buscar ni contar por un valor oculto.
         var canOwn = access.Member is { CanRequest: true };
         var userId = access.Member?.UserId;
         var periodId = access.Member?.PeriodId;
-        var visible = inbox.Select(row => new
+        var visible = inbox.Select(row => new ListRow
         {
-            row.Request.Id,
-            row.Request.CreatedAtUtc,
-            row.Request.JiraKey,
-            row.Request.Type,
+            Id = row.Request.Id,
+            CreatedAtUtc = row.Request.CreatedAtUtc,
+            Number = row.Request.JiraKey,
+            Improvement = row.Request.Type == HelpdeskRequestType.Improvement,
             Title = privateTitle != null && row.Request.Visibility == HelpdeskVisibility.Private
                 && !(canOwn && row.Request.AuthorId == userId && row.Request.AuthorPeriodId == periodId) ? privateTitle : row.Request.Title,
-            row.Request.Status,
-            row.Request.StatusChangedAtUtc,
-            row.Request.TenantId,
-            row.Request.AuthorId,
-            row.Request.AuthorPeriodId,
-            row.Request.Visibility,
-            row.Unseen,
-        }).ApplySearch(query.Search, item => item.Title, item => item.JiraKey);
+            Status = row.Request.Status,
+            StatusChangedAtUtc = row.Request.StatusChangedAtUtc,
+            TenantId = row.Request.TenantId,
+            AuthorId = row.Request.AuthorId,
+            AuthorPeriodId = row.Request.AuthorPeriodId,
+            IsPrivate = row.Request.Visibility == HelpdeskVisibility.Private,
+            Unseen = row.Unseen,
+            Incident = false,
+        });
+        if (!own && query is { RequestedByUserId: null, OnlyUnseen: false, Type: null or HelpdeskRequestType.Problem })
+            visible = visible.Concat(Incidents(access.TenantId));
+
+        return await PageAsync(visible, query, own, unseen, ct);
+    }
+
+    private bool CanListAll(HelpdeskReadAccess access) =>
+        access.CanReadAll && access.TenantId != Guid.Empty && access.TenantId == tenant.RequiredTenantId
+        && (access is { CredentialId: null, Member: { CanReadAll: true } actor } && actor.TenantId == access.TenantId
+                && actor.UserId != Guid.Empty && actor.PeriodId != Guid.Empty
+            || access is { Member: null, CredentialId: { } key } && key != Guid.Empty);
+
+    // H4. La única fuente de Sistema es la proyección de la organización. Ni siquiera se lee la tabla del diagnóstico.
+    private IQueryable<ListRow> Incidents(Guid tenantId)
+    {
+        var title = HelpdeskTexts.Get("Request.SystemFailureTitle", CultureInfo.CurrentUICulture);
+        return context.Set<HelpdeskIncidentSummary>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.Status != HelpdeskRequestStatus.Deleted)
+            .Select(row => new ListRow
+            {
+                Id = row.Id,
+                CreatedAtUtc = row.OccurredAtUtc,
+                Number = row.Reference,
+                Improvement = false,
+                Title = title,
+                Status = row.Status,
+                StatusChangedAtUtc = row.OccurredAtUtc,
+                TenantId = row.TenantId,
+                AuthorId = null,
+                AuthorPeriodId = null,
+                IsPrivate = false,
+                Unseen = false,
+                Incident = true,
+            });
+    }
+
+    private static async Task<HelpdeskRequestPageRow> PageAsync(IQueryable<ListRow> visible,
+        HelpdeskRequestsQuery query, bool own, int unseen, CancellationToken ct)
+    {
+        if (query.CreatedFromUtc is { } from) visible = visible.Where(row => row.CreatedAtUtc >= from);
+        if (query.CreatedToUtc is { } to) visible = visible.Where(row => row.CreatedAtUtc < to);
+        if (query.Status == "Open")
+            visible = visible.Where(row => row.Status == HelpdeskRequestStatus.Received || row.Status == HelpdeskRequestStatus.InProgress);
+        else if (query.Status is { } status)
+        {
+            var exact = Enum.Parse<HelpdeskRequestStatus>(status);
+            visible = visible.Where(row => row.Status == exact);
+        }
+        visible = visible.ApplySearch(query.Search, item => item.Title, item => item.Number);
         var count = await visible.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
         var page = await visible.ToCursorResultAsync(query, item => item.CreatedAtUtc, item => item.Id, ct);
         var rows = page.Items.Select(item => new HelpdeskRequestRow(
-            new HelpdeskRequestListItemResponse(item.Id, item.JiraKey, item.Type, item.Title, item.Status,
-                item.StatusChangedAtUtc, item.CreatedAtUtc, item.Visibility == HelpdeskVisibility.Private, null, item.Unseen),
-            new HelpdeskRequestScope(item.TenantId, item.AuthorId, item.AuthorPeriodId, item.Visibility, item.Status), own)).ToArray();
+            new HelpdeskRequestListItemResponse(item.Id, item.Number,
+                item.Improvement ? HelpdeskRequestType.Improvement : HelpdeskRequestType.Problem, item.Title,
+                item.Status, item.StatusChangedAtUtc, item.CreatedAtUtc, item.IsPrivate, null, item.Unseen)
+            {
+                SystemFailure = item.Incident ? new(item.Number!, item.CreatedAtUtc, item.Status) : null,
+            },
+            new HelpdeskRequestScope(item.TenantId, item.AuthorId, item.AuthorPeriodId,
+                item.IsPrivate ? HelpdeskVisibility.Private : HelpdeskVisibility.Shared, item.Status), own)).ToArray();
         return new HelpdeskRequestPageRow(new(rows, page.NextCursor, page.HasMore), count, unseen);
+    }
+
+    private sealed class ListRow
+    {
+        public Guid Id { get; init; }
+        public DateTime CreatedAtUtc { get; init; }
+        public string? Number { get; init; }
+        public bool Improvement { get; init; }
+        public required string Title { get; init; }
+        public HelpdeskRequestStatus Status { get; init; }
+        public DateTime StatusChangedAtUtc { get; init; }
+        public Guid TenantId { get; init; }
+        public Guid? AuthorId { get; init; }
+        public Guid? AuthorPeriodId { get; init; }
+        public bool IsPrivate { get; init; }
+        public bool Unseen { get; init; }
+        public bool Incident { get; init; }
     }
 
     private (IQueryable<HelpdeskRequest> Mine, IQueryable<Guid> Pending) OwnInbox(HelpdeskMemberAccess member)

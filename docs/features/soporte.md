@@ -23,6 +23,14 @@ La persona puede consultar el detalle aunque todavía no esté disponible **Suma
 
 El pedido pasa a **Míos** y se puede seguir leyendo al resolverse. Cada participante recibe las novedades posteriores a su adhesión y mantiene su propia lectura. Solo el autor puede confirmar la resolución. Al volver a entrar a la organización se necesita una nueva adhesión a un pedido que siga abierto.
 
+## Incidentes de Sistema
+
+Plataforma configura el límite de altas diarias con el mismo permiso, segundo factor reciente, versión y motivo que los demás [topes de Soporte](../manual/plataforma/soporte-topes.mdx). El valor inicial de `HelpdeskSettingsLimits.DefaultDailyIncidentLimit` es 20. El servidor lee el valor vigente al dar de alta una huella. La cuenta se reinicia a medianoche UTC y se lleva por separado en cada organización y en Plataforma. Con cero se siguen contando y reabriendo incidentes existentes.
+
+Con `helpdesk.readall`, la organización ve una proyección sin diagnóstico en **De todos**. La consulta de incidentes en Plataforma exige `platform.helpdesk.read`. Solo el detalle incluye tipo, categoría y código. La aplicación conserva la hora de la última falla para compararla con el cierre efectivo en SOP, incluso si recibe el historial después de la repetición.
+
+La simulación de SOP para Plataforma utiliza una referencia opaca del incidente y un resumen fijo. Cada cierre admite una reapertura y un comentario. Ante una interrupción, otra copia comprueba el estado y el identificador antes de continuar. Un alta o comentario sin acuse se busca sin volver a enviarlo. La captura y el envío reales siguen desactivados.
+
 ## Avisos de Soporte por WhatsApp
 
 Con `helpdesk.request`, cada persona elige si quiere recibir avisos de respuestas públicas, resoluciones y reaperturas en la organización actual. El número debe estar verificado para activar avisos. Las preferencias no se heredan al volver a entrar a la organización. Una credencial de integración no puede leerlas ni modificarlas.
