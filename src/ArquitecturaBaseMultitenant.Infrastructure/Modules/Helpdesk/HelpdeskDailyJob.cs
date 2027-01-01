@@ -1,4 +1,5 @@
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -8,7 +9,8 @@ using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>La retención sigue vigente con el módulo apagado. Una lectura parcial protege los cierres vinculados.</summary>
-internal sealed class HelpdeskDailyJob(IHelpdeskReconcileService reconciliation, IHelpdeskRetentionService retention) : IScheduledJob
+internal sealed class HelpdeskDailyJob(IHelpdeskReconcileService reconciliation, IHelpdeskRetentionService retention,
+    IHelpdeskIncidentAutomation? incidents = null) : IScheduledJob
 {
     public static string Id => "helpdesk.daily";
     public static string Function => "helpdesk.requests";
@@ -18,8 +20,9 @@ internal sealed class HelpdeskDailyJob(IHelpdeskReconcileService reconciliation,
     public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {
         var read = await reconciliation.RunAsync(ct);
-        var cleanup = await retention.RunAsync(read.IsSuccess, ct);
-        var failures = (read.IsFailure ? 1 : 0) + (cleanup.IsFailure ? 1 : 0);
+        var complete = incidents is null || await incidents.ReconcileAsync(ct);
+        var cleanup = await retention.RunAsync(read.IsSuccess && complete, ct);
+        var failures = (read.IsFailure ? 1 : 0) + (cleanup.IsFailure ? 1 : 0) + (complete ? 0 : 1);
         return CleanupProgress.Result(failures, false, read.IsSuccess ? read.Value : null, retained: failures != 0);
     }
 }

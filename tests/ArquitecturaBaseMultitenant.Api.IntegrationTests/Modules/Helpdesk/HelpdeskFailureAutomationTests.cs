@@ -24,8 +24,9 @@ public sealed class HelpdeskFailureAutomationTests
         await using var database = new ApiFactory();
         await database.InitializeAsync();
         HelpdeskFailureOrigin? origin = null;
-        await using var first = Start(database, () => origin);
-        await using var second = Start(database, () => origin);
+        var jira = new HelpdeskIncidentSimulation();
+        await using var first = Start(database, () => origin, jira);
+        await using var second = Start(database, () => origin, jira);
         using var client = Client(first);
         var tenant = await EnableAsync(first, client);
         var a = first.Services.GetRequiredService<ILogger<TimeProvider>>();
@@ -44,11 +45,16 @@ public sealed class HelpdeskFailureAutomationTests
         ExceptionLog.Write(b, Hidden, fault);
         origin = null;
 
+        await jira.FirstCreation.WaitAsync(TimeSpan.FromSeconds(45), Ct);
         var rows = await WaitForBothAsync(first);
         Assert.Equal(2, rows.Length);
         var business = Assert.Single(rows, row => row.OrganizationId == tenant);
         var global = Assert.Single(rows, row => row.OrganizationId is null);
         Assert.Equal(business.Fingerprint, global.Fingerprint);
+        Assert.Null(business.JiraId);
+        Assert.NotNull(global.JiraId);
+        Assert.True(jira.Lookups > 0);
+        Assert.Equal((1, 0, 0), (jira.Creates, jira.Reopens, jira.Comments));
         Assert.All(rows, row =>
         {
             Assert.Equal(2, row.Occurrences);
@@ -58,12 +64,17 @@ public sealed class HelpdeskFailureAutomationTests
         });
     }
 
-    private static WebApplicationFactory<Program> Start(ApiFactory database, Func<HelpdeskFailureOrigin?> origin) =>
+    private static WebApplicationFactory<Program> Start(ApiFactory database, Func<HelpdeskFailureOrigin?> origin,
+        HelpdeskIncidentSimulation jira) =>
         database.WithWebHostBuilder(builder =>
         {
             HelpdeskTestHost.Configure(builder, syncWorker: false);
-            builder.ConfigureTestServices(services => services.AddSingleton(new HelpdeskFailureSources(
-                [typeof(TimeProvider), typeof(HelpdeskFailureAutomationTests)], origin, [typeof(InvalidOperationException)])));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddHelpdeskIncidentSimulation(jira);
+                services.AddSingleton(new HelpdeskFailureSources([typeof(TimeProvider), typeof(HelpdeskFailureAutomationTests)],
+                    origin, [typeof(InvalidOperationException)]));
+            });
         });
 
     private static async Task<HelpdeskIncident[]> WaitForBothAsync(WebApplicationFactory<Program> host)
@@ -75,7 +86,8 @@ public sealed class HelpdeskFailureAutomationTests
         while (true)
         {
             var rows = await db.Set<HelpdeskIncident>().AsNoTracking().Take(3).ToArrayAsync(stop.Token);
-            if (rows.Length > 2 || rows.Length == 2 && rows.All(row => row.Occurrences >= 2)) return rows;
+            if (rows.Length > 2 || rows.Length == 2 && rows.All(row => row.Occurrences >= 2)
+                && rows.Any(row => row.OrganizationId is null && row.JiraId is not null)) return rows;
             await Task.Delay(100, stop.Token);
         }
     }
