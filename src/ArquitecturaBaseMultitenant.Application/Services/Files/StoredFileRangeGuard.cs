@@ -18,8 +18,13 @@ internal sealed class StoredFileRangeGuard(IStoredFileService files) : IFileRang
         var transferred = false;
         try
         {
-            if (file.Delivery != StoredFileDelivery.InlineWithRanges || !file.Content.CanSeek || !file.Content.CanRead
-                || !await range.HasGrantAsync(ct)) return range.NotFound;
+            if (file.Delivery != StoredFileDelivery.InlineWithRanges || !file.Content.CanRead) return range.NotFound;
+            if (!file.Content.CanSeek)
+            {
+                if (file.Content is not INativeFileRangeSource source) return range.NotFound;
+                file = file with { Content = new StoredFileRangeStream(file.Content, source) };
+            }
+            if (file.Content.Length < 0 || !await range.HasGrantAsync(ct)) return range.NotFound;
 
             ct.ThrowIfCancellationRequested();
             transferred = true;
