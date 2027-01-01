@@ -5,7 +5,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,12 +27,19 @@ public sealed class HelpdeskReplyReaderTests(ApiFactory factory)
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
-        var member = await services.GetRequiredService<IMemberReader>().FindByUserIdAsync(owner.UserId, Ct);
+        var request = await SeedAsync(services, owner.UserId, HelpdeskVisibility.Private);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        await CheckReaderAsync(services, db, request);
+    }
+
+    internal static async Task<HelpdeskRequest> SeedAsync(IServiceProvider services, Guid userId, HelpdeskVisibility visibility)
+    {
+        var member = await services.GetRequiredService<IMemberReader>().FindByUserIdAsync(userId, Ct);
         var period = member!.PeriodId!.Value;
         var db = services.GetRequiredService<ApplicationDbContext>();
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddMinutes(-10);
-        var request = HelpdeskRequest.Create(owner.UserId, period, HelpdeskRequestOrigin.Web,
-            HelpdeskRequestType.Problem, "Prueba", "Detalle", HelpdeskVisibility.Private, now).Value;
+        var request = HelpdeskRequest.Create(userId, period, HelpdeskRequestOrigin.Web,
+            HelpdeskRequestType.Problem, "Prueba", "Detalle", visibility, now).Value;
         var participant = HelpdeskParticipant.ForAuthor(request);
         var unit = services.GetRequiredService<IUnitOfWork>();
         Assert.True((await unit.ExecuteInTransactionAsync(_ =>
@@ -41,11 +47,16 @@ public sealed class HelpdeskReplyReaderTests(ApiFactory factory)
             services.GetRequiredService<IHelpdeskRequestRepository>().Add(request, participant);
             Seed(db, request, now);
             Assert.True(participant.MarkSeen(1));
-            db.Add(HelpdeskMessage.Reply(request, owner.UserId, period, "Respuesta local", now.AddSeconds(30)).Value);
+            db.Add(HelpdeskMessage.Reply(request, userId, period, "Respuesta local", now.AddSeconds(30)).Value);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
 
-        var reader = new HelpdeskReplyReader(db, services.GetRequiredService<ITenantContext>());
+        return request;
+    }
+
+    private static async Task CheckReaderAsync(IServiceProvider services, ApplicationDbContext db, HelpdeskRequest request)
+    {
+        var reader = services.GetRequiredService<IHelpdeskReplyReader>();
         var page = await reader.LatestAsync(request.Id, 10, Ct);
         Assert.Equal(["Editada", "5", "4", "3", "2"], page.Select(row => row.Item.Text));
         Assert.NotNull(page[0].Item.EditedAtUtc);

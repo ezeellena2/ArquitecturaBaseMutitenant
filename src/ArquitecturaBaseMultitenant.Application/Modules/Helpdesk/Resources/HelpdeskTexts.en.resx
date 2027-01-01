@@ -52,8 +52,8 @@ Photos · {4}</value></data>
   <data name="Request.SystemFailureTitle" xml:space="preserve"><value>The request could not be processed</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
   <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>My support requests</value></data>
-  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by status, type, date, title or number. If nothing matches, retry without the search text.</value></data>
-  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Your support requests. If none match, search without text. Explain retention periods if history may be incomplete.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by updates, status, type, date, title or number. If nothing matches, retry without the search text.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Your requests. onlyUnseen filters updates. If none match, search without text. Explain retention periods if history may be incomplete.</value></data>
   <data name="Read.my_helpdesk_requests@1.Subject" xml:space="preserve"><value>your support requests</value></data>
   <data name="Read.my_helpdesk_requests@1.Example" xml:space="preserve"><value>What happened to my request about the spreadsheet?</value></data>
   <data name="Read.my_helpdesk_request@1.Area" xml:space="preserve"><value>Support</value></data>
@@ -62,6 +62,18 @@ Photos · {4}</value></data>
   <data name="Read.my_helpdesk_request@1.Prompt" xml:space="preserve"><value>Support request status and link.</value></data>
   <data name="Read.my_helpdesk_request@1.Subject" xml:space="preserve"><value>the support request</value></data>
   <data name="Read.my_helpdesk_request@1.Example" xml:space="preserve"><value>How long has this request been in progress?</value></data>
+  <data name="Read.my_helpdesk_messages@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.my_helpdesk_messages@1.CatalogDescription" xml:space="preserve"><value>Replies to my support request</value></data>
+  <data name="Read.my_helpdesk_messages@1.Description" xml:space="preserve"><value>See up to five recent replies from Support to a request you created, without marking them as read.</value></data>
+  <data name="Read.my_helpdesk_messages@1.Prompt" xml:space="preserve"><value>Your own request. Give the latest reply and date or say there are no replies. Link to the request for actions.</value></data>
+  <data name="Read.my_helpdesk_messages@1.Subject" xml:space="preserve"><value>replies to your request</value></data>
+  <data name="Read.my_helpdesk_messages@1.Example" xml:space="preserve"><value>What did Support reply to my request?</value></data>
+  <data name="Read.org_helpdesk_request@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.org_helpdesk_request@1.CatalogDescription" xml:space="preserve"><value>Replies to a shared request</value></data>
+  <data name="Read.org_helpdesk_request@1.Description" xml:space="preserve"><value>Read up to five recent Support replies to a shared request in this organization. No attachments or read receipts.</value></data>
+  <data name="Read.org_helpdesk_request@1.Prompt" xml:space="preserve"><value>Shared request replies only.</value></data>
+  <data name="Read.org_helpdesk_request@1.Subject" xml:space="preserve"><value>replies to a shared request</value></data>
+  <data name="Read.org_helpdesk_request@1.Example" xml:space="preserve"><value>What did Support reply to the shared request?</value></data>
   <data name="Read.org_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
   <data name="Read.org_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Organization support requests</value></data>
   <data name="Read.org_helpdesk_requests@1.Description" xml:space="preserve"><value>Check who asked for help and when. Other people’s private titles are hidden. If totalCapped is true, there are over 1,000 requests. If historyMayBeIncomplete is true, retention periods may have removed older requests.</value></data>

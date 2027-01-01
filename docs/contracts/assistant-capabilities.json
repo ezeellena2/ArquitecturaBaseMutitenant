@@ -118,6 +118,36 @@
       ]
     },
     {
+      "key": "my_helpdesk_messages",
+      "version": 1,
+      "access": "business",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.request"
+      ],
+      "routes": [
+        "GET api/organization/helpdesk/requests/{id}/messages"
+      ],
+      "screen": "business.helpdesk.detail",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
       "key": "my_helpdesk_request",
       "version": 1,
       "access": "business",
@@ -1020,6 +1050,36 @@
           "channel": "whatsapp",
           "on": false,
           "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
+      "key": "org_helpdesk_request",
+      "version": 1,
+      "access": "business",
+      "module": "helpdesk",
+      "permissions": [
+        "helpdesk.readall"
+      ],
+      "routes": [
+        "GET api/organization/helpdesk/requests/{id}/messages"
+      ],
+      "screen": "business.helpdesk.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": false,
+          "reason": "La persona consulta las respuestas de sus propios pedidos."
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "La credencial t\u00E9cnica solo se admite por MCP."
         },
         {
           "channel": "mcp",

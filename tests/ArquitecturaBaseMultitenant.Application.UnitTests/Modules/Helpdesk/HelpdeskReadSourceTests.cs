@@ -154,6 +154,44 @@ public sealed class HelpdeskReadSourceTests
         JsonSerializer.Serialize(value, value.GetType(), JsonSerializerOptions.Web) + JsonSerializer.Serialize(value.AssistantProjection!.Data,
             JsonSerializerOptions.Web);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Own_questions_request_five_matches_per_page_with_or_without_the_unseen_filter(bool onlyUnseen)
+    {
+        using var scene = new Scene();
+        var result = await scene.ReadAsync(Own, new { search = "planilla", onlyUnseen });
+        Assert.True(result.IsSuccess);
+        Assert.Equal(5, scene.Query!.Limit);
+        Assert.Equal(onlyUnseen, scene.Query.OnlyUnseen);
+    }
+
+    [Fact]
+    public async Task Only_my_requests_accept_the_unseen_filter()
+    {
+        using var scene = new Scene();
+        var filter = new { onlyUnseen = true };
+        var result = await scene.ReadAsync(Own, filter);
+        Assert.True(result.IsSuccess);
+        Assert.True(scene.Query!.OnlyUnseen);
+        var all = scene.Source.Capabilities.Single(c => c.Key == All);
+        Assert.False(CapabilityArguments.IsValid(JsonSerializer.SerializeToElement(filter), all.Parameters));
+    }
+
+    [Theory]
+    [InlineData("my_helpdesk_messages", true, false)]
+    [InlineData("org_helpdesk_request", false, true)]
+    public void Conversation_reads_are_distinct_and_never_open_whatsapp(string key, bool assistant, bool mcp)
+    {
+        using var scene = new Scene();
+        var read = Assert.Single(scene.Source.Capabilities, c => c.Key == key);
+        Assert.Equal(assistant, read.Exposure.Allows(CapabilityChannel.Assistant, read.Access));
+        Assert.Equal(mcp, read.Exposure.Allows(CapabilityChannel.Mcp, read.Access));
+        Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
+        Assert.Equal(mcp ? Permissions.Helpdesk.ReadAll : Permissions.Helpdesk.Request, Assert.Single(read.Permissions));
+        Assert.Equal("id", Assert.Single(read.Parameters).Name);
+    }
+
     private sealed class Scene : IDisposable
     {
         private readonly ServiceFixture<HelpdeskRequestQueryService> fixture = new(new HelpdeskRequestsQueryValidator());
@@ -197,7 +235,8 @@ public sealed class HelpdeskReadSourceTests
             });
             var queries = new HelpdeskRequestQueryService(Actor.Guard, reader, names, settings, fixture.Validator,
                 fixture.TimeProvider, fixture.Logger, Options.Create(new HelpdeskOptions()));
-            Source = new(queries, InterfaceStub.Of<IHelpdeskRequestService>(new()));
+            Source = new(queries, InterfaceStub.Of<IHelpdeskRequestService>(new()),
+                new(Actor.Guard, InterfaceStub.Of<IHelpdeskMessageReader>(new()), InterfaceStub.Of<IHelpdeskReplyReader>(new())));
         }
 
         public Task<Result<CapabilityData>> ReadAsync(string key, object? arguments = null)
