@@ -23,6 +23,8 @@ internal static class HelpdeskContractExamples
     private static readonly HelpdeskRequestListItemResponse WithAuthor = Own with { RequestedBy = "Ana Ejemplo" };
 
     public static HelpdeskLimitsResponse Limits => new(10, 5, 5, ["image/png", "image/jpeg"], true);
+    public static HelpdeskVideoGrantResponse Video => new(Guid.Parse("11000000-0000-4000-8000-000000000008"),
+        CreatedAtUtc.Add(HelpdeskVideoGrant.Lifetime), false);
     public static HelpdeskSimilarResponse Similar => new([
         new(Guid.Parse("11000000-0000-4000-8000-000000000006"), null, "Falla al guardar", HelpdeskRequestStatus.InProgress)]);
     public static HelpdeskCreatedResponse Created => new(Own.Id, Own.Title, Own.Status);
@@ -57,6 +59,7 @@ internal static class HelpdeskContractExamples
         object? body = path.Split('/')[^1] switch
         {
             "search" => new HelpdeskSimilarHttpRequest("guardar"),
+            "videos" => new HelpdeskVideoHttpRequest(2048, "video/mp4"),
             "joins" => new HelpdeskJoinHttpRequest(Reply.Text, 5),
             "replies" => new HelpdeskReplyHttpRequest(Reply.Text),
             "confirmation" => new HelpdeskConfirmationHttpRequest(false, Guid.Parse("11000000-0000-4000-8000-000000000005"),
@@ -88,7 +91,8 @@ internal static class HelpdeskContractExamples
         ["s1"] = JsonSerializer.SerializeToNode(new UpdateHelpdeskSettingsHttpRequest(UpdatedSettings.RequestsPerHour,
             UpdatedSettings.MaxCaptures, UpdatedSettings.MaxCaptureMegabytes, UpdatedSettings.ClosedRetentionDays,
             UpdatedSettings.InactiveRetentionDays, Settings.Version, "Reducir la cantidad de capturas por pedido.",
-            UpdatedSettings.ConfirmationDays, UpdatedSettings.DailyIncidentLimit), Options)!,
+            UpdatedSettings.ConfirmationDays, UpdatedSettings.DailyIncidentLimit,
+            UpdatedSettings.VideoMaxBytes, UpdatedSettings.VideoMaxDurationSeconds, UpdatedSettings.VideoGrantsPerHour), Options)!,
     };
 
     public static IDictionary<string, IOpenApiExample> Create => new Dictionary<string, IOpenApiExample>

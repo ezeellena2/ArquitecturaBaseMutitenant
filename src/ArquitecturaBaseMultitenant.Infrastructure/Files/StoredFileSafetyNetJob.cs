@@ -59,6 +59,15 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         }
 
         await journal.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, ct);
+        // Las partes son temporales. El archivo saneado usa otra clave y su propio diario.
+        const string category = LocalFileUploadGrants.BlockCategory;
+        while (true)
+        {
+            var blocks = await journal.ListUnconfirmedAsync(category, cutoffUtc, ct);
+            foreach (var key in blocks) await files.DeleteAsync(key, ct);
+            if (blocks.Count < StoredFileCleanupPolicy.BatchSize) break;
+        }
+        await journal.DiscardInterruptedAsync(category, cutoffUtc, ct);
     }
 
     private async Task ReconcileKeysAsync(CleanupProgress progress, IServiceProvider services, string[] keys, CancellationToken ct)

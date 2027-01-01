@@ -22,7 +22,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Controllers;
 [Access(Access.Platform)]
 [InstalledModuleRoute(HelpdeskApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]
 [HasPlatformPermission(PlatformPermissions.Helpdesk.Read)]
-public sealed class PlatformHelpdeskController(IPlatformHelpdeskService service, IPlatformHelpdeskDetailService details) : ControllerBase
+public sealed class PlatformHelpdeskController(IPlatformHelpdeskService service, IPlatformHelpdeskDetailService details,
+    IHelpdeskVideoPlaybackService playback) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<PlatformHelpdeskPageResponse>(200)]
@@ -46,8 +47,20 @@ public sealed class PlatformHelpdeskController(IPlatformHelpdeskService service,
     public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken ct) =>
         (await details.GetAsync(id, ct)).ToActionResult(this);
 
+    [HttpPost("{id:guid}/captures/{fileId:guid}/playback")]
+    [ProducesResponseType(204)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    public Task<IActionResult> Playback([FromRoute] Guid id, [FromRoute] Guid fileId, CancellationToken ct) =>
+        this.IssueVideoAsync(playback, id, fileId, HelpdeskVideoResults.Lifetime, ct);
+
     [HttpGet("{id:guid}/captures/{fileId:guid}")]
-    [ProducesResponseType<byte[]>(200, "image/jpeg", "image/png")]
+    [ProducesResponseType<byte[]>(200, "image/jpeg", "image/png", "video/mp4")]
+    [ProducesResponseType<byte[]>(206, "video/mp4")]
+    [ProducesProblem(416)]
     [ProducesProblem(400)]
     [ProducesProblem(401)]
     [ProducesProblem(403)]
@@ -55,5 +68,7 @@ public sealed class PlatformHelpdeskController(IPlatformHelpdeskService service,
     [ProducesProblem(500)]
     public async Task<IActionResult> Capture([FromRoute] Guid id, [FromRoute] Guid fileId,
         [FromQuery] StoredFileVariant? variant, CancellationToken ct) =>
-        (await details.CaptureAsync(id, fileId, variant ?? StoredFileVariant.Content, ct)).ToFileResult(this);
+        this.HasVideoProof(variant)
+            ? await this.OpenVideoAsync(playback, id, fileId, ct)
+            : (await details.CaptureAsync(id, fileId, variant ?? StoredFileVariant.Content, ct)).ToFileResult(this);
 }

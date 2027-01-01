@@ -39,6 +39,8 @@ Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conserv�
 
 ## Actualizar el modelo en la copia descartable
 
+Antes de retirar la carga de video, impedí nuevas reservas y esperá el vencimiento y la limpieza de las pendientes. Retirá `tenant.helpdesk_video_expired_organizations`, `tenant.HelpdeskVideoBlocks` y después `tenant.HelpdeskVideoGrants`. La vuelta requiere también la política de lectura de vencimientos, los permisos y la función de `HelpdeskVideos`. Conservá Archivos y su limpieza de partes temporales.
+
 Los índices `IX_HelpdeskRequests_Similar` y `IX_HelpdeskRequests_SimilarScope` se retiran junto con la tabla. Si se revierte el retiro, restaurá ambos con las expresiones de `HelpdeskSimilarSearch`.
 
 1. Después de quitar el registro y las entidades, compilá la solución. Generá una migración de retiro con los mismos proyectos de inicio y persistencia de la [guía de migraciones](migracion.md). El modelo y su snapshot deben quedar sincronizados.

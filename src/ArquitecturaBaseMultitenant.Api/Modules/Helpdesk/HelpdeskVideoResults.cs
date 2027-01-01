@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Files;
+using ArquitecturaBaseMultitenant.Api.Uploads;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -12,6 +14,37 @@ internal static class HelpdeskVideoResults
 {
     private const string CookieName = "__Secure-HelpdeskPlayback";
     private const string Suffix = "/playback";
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+
+    internal static bool HasVideoProof(this ControllerBase controller, StoredFileVariant? variant) =>
+        variant is null or StoredFileVariant.Content && controller.Request.Cookies.ContainsKey(CookieName);
+
+    internal static async Task<IActionResult> UploadBlockAsync(this ControllerBase controller, IHelpdeskVideoUploadService service,
+        Guid grantId, int index, CancellationToken ct)
+    {
+        var request = controller.Request;
+        if (request.ContentLength > FileUploadGrant.BlockSize)
+            return Result.Failure(HelpdeskRequestErrors.FileTooLarge).ToActionResult(controller);
+
+        // La barrera multipart no consume el cuerpo binario. Tomamos el mismo lugar antes de leer el primer byte.
+        var taken = await HelpdeskUploadSlotAttribute.TakeSlotAsync(controller.HttpContext.RequestServices, ct);
+        if (taken.IsFailure) return Result.Failure(taken.Error).ToActionResult(controller);
+        await using var lease = taken.Value;
+        using var read = CancellationTokenSource.CreateLinkedTokenSource(ct, ((UploadLease)lease).LeaseLost);
+        read.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            return (await service.UploadAsync(grantId, index, request.Body, read.Token)).ToActionResult(controller);
+        }
+        catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            return Result.Failure(HelpdeskRequestErrors.FileTooLarge).ToActionResult(controller);
+        }
+        catch (OperationCanceledException) when (read.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            return Result.Failure(HelpdeskRequestErrors.UploadBusy).ToActionResult(controller);
+        }
+    }
 
     internal static async Task<IActionResult> IssueVideoAsync(this ControllerBase controller, IHelpdeskVideoPlaybackService service,
         Guid requestId, Guid fileId, TimeSpan lifetime, CancellationToken ct)

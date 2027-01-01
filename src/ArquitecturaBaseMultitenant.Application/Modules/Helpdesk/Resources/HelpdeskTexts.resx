@@ -69,8 +69,8 @@
   <data name="Helpdesk.Request.TooManyFiles" xml:space="preserve"><value>Adjuntaste demasiadas capturas. Quitá algunas y volvé a intentarlo.</value></data>
   <data name="Helpdesk.Request.FileTypeNotAllowed" xml:space="preserve"><value>No se admite ese tipo de archivo. Elegí otro.</value></data>
   <data name="Helpdesk.Request.DuplicateFile" xml:space="preserve"><value>Ya adjuntaste esa captura. Quitá la repetida.</value></data>
-  <data name="Helpdesk.Request.FileTooLarge" xml:space="preserve"><value>La captura supera el tamaño permitido. Elegí una más chica.</value></data>
-  <data name="Helpdesk.Request.FilesUnavailable" xml:space="preserve"><value>No podemos guardar las capturas en este momento. Volvé a intentarlo más tarde.</value></data>
+  <data name="Helpdesk.Request.FileTooLarge" xml:space="preserve"><value>El archivo supera el tamaño permitido. Elegí uno más chico.</value></data>
+  <data name="Helpdesk.Request.FilesUnavailable" xml:space="preserve"><value>No podemos guardar los archivos en este momento. Volvé a intentarlo más tarde.</value></data>
   <data name="Helpdesk.Webhook.InvalidSignature" xml:space="preserve"><value>La firma de la señal de soporte no es válida.</value></data>
   <data name="Helpdesk.Webhook.PayloadTooLarge" xml:space="preserve"><value>La señal de soporte supera el tamaño permitido.</value></data>
   <data name="Helpdesk.Validation.RetentionOrder" xml:space="preserve"><value>El plazo sin cambios debe ser igual o mayor que el plazo después del cierre.</value></data>

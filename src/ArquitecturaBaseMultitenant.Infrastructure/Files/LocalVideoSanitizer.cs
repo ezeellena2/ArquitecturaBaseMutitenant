@@ -9,6 +9,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 /// <summary>El MP4 del teléfono se abre con acceso aleatorio. Solo se libera una nueva codificación verificada de imagen y audio.</summary>
 internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadline = null) : IVideoSanitizer
 {
+    private static string Extension => OperatingSystem.IsWindows() ? ".exe" : string.Empty;
+    private string Encoder => Path.Combine(toolDirectory, "ffmpeg" + Extension);
+    private string Probe => Path.Combine(toolDirectory, "ffprobe" + Extension);
+    public bool IsAvailable => !string.IsNullOrWhiteSpace(toolDirectory) && Path.IsPathFullyQualified(toolDirectory)
+        && File.Exists(Encoder) && File.Exists(Probe);
+
     private static readonly SemaphoreSlim Slot = new(1);
     private static readonly string[] Encode =
     [
@@ -33,11 +39,9 @@ internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadli
         ct.ThrowIfCancellationRequested();
         if (mediaType != FileMediaTypes.VideoMp4 || !source.CanRead || !source.CanSeek || source.Length is <= 0
             || source.Length > maxBytes || !clean.CanWrite || !clean.CanSeek || clean.Length != 0 || clean.Position != 0
-            || !Path.IsPathFullyQualified(toolDirectory)) return null;
-        var extension = OperatingSystem.IsWindows() ? ".exe" : string.Empty;
-        var encoder = Path.Combine(toolDirectory, "ffmpeg" + extension);
-        var probe = Path.Combine(toolDirectory, "ffprobe" + extension);
-        if (!File.Exists(encoder) || !File.Exists(probe)) return null;
+            || !IsAvailable) return null;
+        var encoder = Encoder;
+        var probe = Probe;
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(deadline ?? TimeSpan.FromMinutes(3));

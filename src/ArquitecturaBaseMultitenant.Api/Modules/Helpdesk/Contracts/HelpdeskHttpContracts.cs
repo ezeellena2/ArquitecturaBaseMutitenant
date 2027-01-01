@@ -27,14 +27,15 @@ public sealed record PlatformHelpdeskRequestsHttpQuery(string? Search, HelpdeskR
 
 public sealed record CreateHelpdeskRequestHttpRequest(HelpdeskRequestType? Type, string? Title, string? Description,
     HelpdeskVisibility? Visibility, string? Screen, string? ScreenPath, string? LastTraceId,
-    [FromForm(Name = "files[]")] IFormFile[]? Files)
+    [FromForm(Name = "files[]")] IFormFile[]? Files, Guid? VideoGrantId = null)
 {
     public override string ToString() => nameof(CreateHelpdeskRequestHttpRequest);
 }
 
 public sealed record UpdateHelpdeskSettingsHttpRequest(int? RequestsPerHour, int? MaxCaptures, int? MaxCaptureMegabytes,
     int? ClosedRetentionDays, int? InactiveRetentionDays, uint? Version, string? Reason, int? ConfirmationDays = null,
-    int? DailyIncidentLimit = null)
+    int? DailyIncidentLimit = null, int? VideoMaxBytes = null, int? VideoMaxDurationSeconds = null,
+    int? VideoGrantsPerHour = null)
 {
     public override string ToString() => nameof(UpdateHelpdeskSettingsHttpRequest);
 }

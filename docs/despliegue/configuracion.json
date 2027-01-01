@@ -301,6 +301,21 @@
       "tarea": null
     },
     {
+      "clave": "Files:VideoToolDirectory",
+      "grupo": "Archivos",
+      "descripcion": "Directorio absoluto de confianza con FFmpeg y FFprobe para procesar videos privados de Soporte. Si falta alguna herramienta no se ofrecen cargas.",
+      "tipo": "string (ruta)",
+      "defecto": "",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStore.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": false,
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs",
+      "enLocal": "solo para la prueba de video",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Files:RootPath",
       "grupo": "Archivos",
       "descripcion": "Carpeta del disco donde LocalFileStore guarda los archivos privados; es el único almacenamiento que existe hoy.",

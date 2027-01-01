@@ -6292,6 +6292,21 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<int>("VideoGrantsPerHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10);
+
+                    b.Property<int>("VideoMaxBytes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(104857600);
+
+                    b.Property<int>("VideoMaxDurationSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(300);
+
                     b.HasKey("Id");
 
                     b.ToTable("HelpdeskSettings", "platform", t =>
@@ -6313,6 +6328,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_HelpdeskSettings_RetentionOrder", "\"InactiveRetentionDays\" >= \"ClosedRetentionDays\"");
 
                             t.HasCheckConstraint("CK_HelpdeskSettings_Singleton", "\"Id\" = '00000000-0000-0000-0000-000000000020'");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_Video", "\"VideoMaxBytes\" BETWEEN 1048576 AND 104857600 AND \"VideoMaxBytes\" % 1048576 = 0 AND \"VideoMaxDurationSeconds\" BETWEEN 60 AND 600 AND \"VideoMaxDurationSeconds\" % 60 = 0 AND \"VideoGrantsPerHour\" BETWEEN 1 AND 100");
                         });
                 });
 
@@ -6395,6 +6412,91 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId", "CreatedAtUtc", "Id");
 
                     b.ToTable("HelpdeskTickets", "platform");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoBlock", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GrantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Index")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BlockKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Length")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TenantId", "GrantId", "Index");
+
+                    b.ToTable("HelpdeskVideoBlocks", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_HelpdeskVideoBlocks_Part", "(\"Index\" >= 0 AND \"Length\" > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoGrant", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ByteLength")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ChainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CompletedFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Consumed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("ExpiresAtUtc", "TenantId");
+
+                    b.HasIndex("TenantId", "CompletedFileId")
+                        .IsUnique()
+                        .HasFilter("\"CompletedFileId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ChainId", "Revision")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ExpiresAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "UserId", "CreatedAtUtc", "Id");
+
+                    b.ToTable("HelpdeskVideoGrants", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_HelpdeskVideoGrants_Transfer", "NOT \"Consumed\" OR \"CompletedFileId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_HelpdeskVideoGrants_Window", "(\"ByteLength\" > 0 AND \"Revision\" >= 0 AND \"ExpiresAtUtc\" > \"CreatedAtUtc\")");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Idempotency.DurableIdempotencyBinding", b =>
@@ -15000,6 +15102,29 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "RequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoBlock", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoGrant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "GrantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoGrant", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompletedFileId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Idempotency.DurableIdempotencyBinding", b =>

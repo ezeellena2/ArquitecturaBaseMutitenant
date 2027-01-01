@@ -115,6 +115,7 @@ public sealed class LocalVideoAssemblerTests : IDisposable
 
     private sealed class Inspector : IVideoSanitizer
     {
+        public bool IsAvailable => true;
         public int Calls { get; private set; }
         public TimeSpan? Duration { get; set; } = TimeSpan.FromMinutes(5);
         public Action? After { get; set; }
@@ -134,6 +135,7 @@ public sealed class LocalVideoAssemblerTests : IDisposable
     private sealed class Intake : IFileIntake
     {
         public Guid TenantId { get; set; }
+
         public int Calls { get; private set; }
         public bool Discarded { get; private set; }
         public Action? After { get; set; }

@@ -30,6 +30,7 @@ public sealed class HelpdeskVideoUploadTests
     private FileUploadGrant grant;
     private FileUploadBlock block;
     private Action? onLock;
+    private Action? onReplace;
     private Action? onCommit;
     private Action? onFinish;
 
@@ -70,6 +71,21 @@ public sealed class HelpdeskVideoUploadTests
         var result = await Service().UploadAsync(grant.GrantId, 0, stream, Ct);
         Assert.Equal(state == "active", result.IsSuccess);
         Assert.Equal(state == "active" ? ["stage", "lock", "block", "commit"] : new[] { "stage", "lock" }, events);
+    }
+
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("period")]
+    [InlineData("permission")]
+    public async Task Expiration_or_lost_access_during_the_manifest_read_rolls_back_the_replacement(string state)
+    {
+        onReplace = () => Change(state);
+        await using var stream = new MemoryStream(new byte[10]);
+        var result = await Service().UploadAsync(grant.GrantId, 0, stream, Ct);
+        Assert.True(result.IsFailure);
+        Assert.Equal(["stage", "lock", "block"], events);
+        Assert.Equal(1, unit.Rollbacks);
+        Assert.Equal(0, unit.Commits);
     }
 
     [Theory]
@@ -155,12 +171,13 @@ public sealed class HelpdeskVideoUploadTests
         });
         var manifest = InterfaceStub.Of<IHelpdeskVideoManifestRepository>(new()
         {
-            [nameof(IHelpdeskVideoManifestRepository.Replace)] = args =>
+            [nameof(IHelpdeskVideoManifestRepository.ReplaceAsync)] = args =>
             {
                 Assert.True(unit.InTransaction);
                 Assert.Equal(block with { StorageKey = "new" }, args[0]);
                 events.Add("block");
-                return null;
+                onReplace?.Invoke();
+                return Task.CompletedTask;
             },
             [nameof(IHelpdeskVideoManifestRepository.Complete)] = args =>
             {
@@ -176,7 +193,8 @@ public sealed class HelpdeskVideoUploadTests
         var access = actor.Guard;
         var upload = new HelpdeskVideoUploadGuard(access, repo, Grants(), Assembler(), clock);
         return new(access, Submission(requests), repo, manifest, upload, files,
-            new HelpdeskCaptureWriter(InterfaceStub.Of<IFileStorageStatus>([]), Intake(), files, requests,
+            new HelpdeskCaptureWriter(InterfaceStub.Of<IFileStorageStatus>([]), Intake(), files, requests, repo,
+                InterfaceStub.Of<IHelpdeskVideoAttachmentRepository>([]),
                 NullLogger<HelpdeskCaptureWriter>.Instance), unit, clock, NullLogger<HelpdeskVideoUploadService>.Instance);
     }
 

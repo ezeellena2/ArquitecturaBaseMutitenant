@@ -61,6 +61,10 @@ public static class DependencyInjection
         services.AddSingleton<IFileContentInspector, Files.FileContentInspector>();
         services.AddSingleton<IFileStorageStatus, Files.LocalFileStorageStatus>();
         services.AddScoped<IFileIntake, Files.FileIntake>();
+        services.AddSingleton<IFileUploadGrants, Files.LocalFileUploadGrants>();
+        services.AddSingleton<IVideoSanitizer>(provider => new Files.LocalVideoSanitizer(
+            provider.GetRequiredService<IOptions<Files.LocalFileStoreOptions>>().Value.VideoToolDirectory));
+        services.AddScoped<IVideoAssembler, Files.LocalVideoAssembler>();
         services.AddSingleton<ITimeZoneService, TimeZoneService>();
         services.AddSingleton<IPhoneNumberDisplayFormatter, LibPhoneNumberDisplayFormatter>();
         services.AddSingleton<IPhoneNumberParser, LibPhoneNumberParser>();

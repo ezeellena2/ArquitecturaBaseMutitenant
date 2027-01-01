@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 public interface IHelpdeskVideoManifestRepository
 {
     /// <summary>Una parte por índice. La anterior sigue provisional en el diario hasta su limpieza.</summary>
-    void Replace(FileUploadBlock block);
+    Task ReplaceAsync(FileUploadBlock block, CancellationToken ct);
 
     /// <summary>Vincula el único archivo verificado a la reserva. El pedido consume la reserva después.</summary>
     void Complete(Guid grantId, Guid fileId);

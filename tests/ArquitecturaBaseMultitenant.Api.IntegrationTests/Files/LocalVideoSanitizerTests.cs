@@ -74,7 +74,7 @@ public sealed partial class LocalVideoSanitizerTests
         Assert.Equal(0, output.Length);
     }
 
-    private static string Tools()
+    internal static string Tools()
     {
         var suffix = OperatingSystem.IsWindows() ? ".exe" : string.Empty;
         var directory = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator)
@@ -97,7 +97,7 @@ public sealed partial class LocalVideoSanitizerTests
         return command;
     }
 
-    private static async Task<byte[]> PatternAsync(string directory, bool audio)
+    internal static async Task<byte[]> PatternAsync(string directory, bool audio)
     {
         var command = Command(directory);
         foreach (var arg in new[] { "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=10:d=1" }) command.ArgumentList.Add(arg);

@@ -23,6 +23,8 @@ public sealed class HelpdeskPersonalDataPurgeTests
             ["tenant.HelpdeskMessages"] = ["AuthorId", "AuthorPeriodId", "Text"],
             ["tenant.HelpdeskFacts"] = [],
             ["tenant.HelpdeskRequestFiles"] = ["FileId"],
+            ["tenant.HelpdeskVideoGrants"] = ["CompletedFileId", "PeriodId", "UserId"],
+            ["tenant.HelpdeskVideoBlocks"] = [],
             ["platform.HelpdeskTickets"] = ["Title"],
             ["platform.HelpdeskIncidents"] = [],
             ["tenant.HelpdeskIncidentSummaries"] = [],

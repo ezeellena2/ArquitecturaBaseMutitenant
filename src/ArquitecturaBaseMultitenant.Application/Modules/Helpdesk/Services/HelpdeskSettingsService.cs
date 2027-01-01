@@ -32,7 +32,8 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
                 var before = Response(row);
                 var updated = row.Update(request.RequestsPerHour!.Value, request.MaxCaptures!.Value,
                     request.MaxCaptureMegabytes!.Value, request.ClosedRetentionDays!.Value, request.InactiveRetentionDays!.Value,
-                    request.ConfirmationDays, request.DailyIncidentLimit);
+                    request.ConfirmationDays, request.DailyIncidentLimit,
+                    request.VideoMaxBytes, request.VideoMaxDurationSeconds, request.VideoGrantsPerHour);
                 if (updated.IsFailure) return updated.Error;
 
                 if (existing is null) repository.Add(row); else repository.MarkUpdated(row);
@@ -44,6 +45,9 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
                 changes.AddCount("helpdeskConfirmationDays", before.ConfirmationDays, row.ConfirmationDays);
                 changes.AddCount("helpdeskDailyIncidentLimit", before.DailyIncidentLimit, row.DailyIncidentLimit);
                 changes.AddCount("helpdeskInactiveRetentionDays", before.InactiveRetentionDays, row.InactiveRetentionDays);
+                changes.AddCount("helpdeskVideoMaxBytes", before.VideoMaxBytes, row.VideoMaxBytes);
+                changes.AddCount("helpdeskVideoMaxDurationSeconds", before.VideoMaxDurationSeconds, row.VideoMaxDurationSeconds);
+                changes.AddCount("helpdeskVideoGrantsPerHour", before.VideoGrantsPerHour, row.VideoGrantsPerHour);
                 audit.Record(request.Reason!, changes);
                 return row;
             }, CommitPolicy.OnSuccess, ct);
@@ -53,5 +57,5 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
 
     private static HelpdeskSettingsResponse Response(HelpdeskSettings row) => new(row.RequestsPerHour, row.MaxCaptures,
         row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version, row.ConfirmationDays,
-        row.DailyIncidentLimit);
+        row.DailyIncidentLimit, row.VideoMaxBytes, row.VideoMaxDurationSeconds, row.VideoGrantsPerHour);
 }

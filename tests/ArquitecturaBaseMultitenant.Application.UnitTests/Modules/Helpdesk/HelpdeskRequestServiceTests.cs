@@ -41,6 +41,13 @@ public sealed class HelpdeskRequestServiceTests
         Assert.Equal(5, defaults.MaxCaptureMegabytes);
         Assert.Equal(["image/png", "image/jpeg"], defaults.CaptureTypes);
         Assert.True(defaults.StorageAvailable);
+        Assert.Null(defaults.Video);
+        fixture.VideoLimits = new(9_000_000, TimeSpan.FromSeconds(75), 4, TimeSpan.FromMinutes(15));
+        var video = Assert.IsType<HelpdeskVideoLimitsResponse>((await fixture.Service.GetLimitsAsync(Ct)).Value.Video);
+        Assert.Equal(9_000_000L, video.MaxBytes);
+        Assert.Equal(75, video.MaxDurationSeconds);
+        Assert.Equal(FileUploadGrant.BlockSize, video.BlockBytes);
+        Assert.Equal(["video/mp4"], video.MediaTypes);
         fixture.Storage = false;
 
         fixture.Settings = new(2, 0, 3, 180, 365, 1);
@@ -49,6 +56,7 @@ public sealed class HelpdeskRequestServiceTests
         Assert.Equal(0, updated.MaxCaptures);
         Assert.Equal(3, updated.MaxCaptureMegabytes);
         Assert.False(updated.StorageAvailable);
+        Assert.Null(updated.Video);
         Assert.Equal(0, fixture.Unit.Transactions);
     }
 
@@ -61,7 +69,10 @@ public sealed class HelpdeskRequestServiceTests
         Assert.Equal(ErrorType.Forbidden, (await fixture.Service.GetLimitsAsync(Ct)).Error.Type);
         fixture.Actor.Granted = [Permissions.Helpdesk.Request];
         fixture.Settings = new(3, 2, 1, 180, 365, 1);
-        Assert.Equal(3, (await fixture.Service.GetLimitsAsync(Ct)).Value.RequestsPerHour);
+        fixture.VideoLimits = new(9_000_000, TimeSpan.FromSeconds(75), 4, TimeSpan.FromMinutes(15));
+        var limits = (await fixture.Service.GetLimitsAsync(Ct)).Value;
+        Assert.Equal(3, limits.RequestsPerHour);
+        Assert.Null(limits.Video);
         fixture.OnSettingsRead = () => fixture.Actor.Granted = [];
         Assert.Equal(ErrorType.Forbidden, (await fixture.Service.GetLimitsAsync(Ct)).Error.Type);
         Assert.Equal(0, fixture.Unit.Transactions);
@@ -293,7 +304,71 @@ public sealed class HelpdeskRequestServiceTests
         Assert.Equal(1, fixture.Unit.Rollbacks);
     }
 
-    private sealed class Fixture : IHelpdeskRequestRepository, IHelpdeskSettingsReader, IDisposable
+    [Fact]
+    public async Task Consume_one_video_after_the_account_lock_and_link_it_after_images_in_the_same_commit()
+    {
+        using var fixture = new Fixture();
+        var image = new HelpdeskCapture("files[]", "prueba.png", "image/png", 50, () => Stream.Null);
+        var result = await fixture.Service.CreateAsync(WithVideo(fixture.GrantId), null, null, [image], Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["preflight", "intake", "account", "deletion", "quota", "consume", "write",
+            "store", "link", "link", "sync", "bind", "commit", "confirm"], fixture.Events);
+        Assert.All(fixture.Links, link => Assert.Equal(result.Value.Reference.Id, link.RequestId));
+        Assert.Equal([0, 1], fixture.Links.Select(link => link.Position));
+        Assert.Equal(fixture.VideoId, fixture.Links[1].FileId);
+        Assert.NotEqual(fixture.VideoId, fixture.Links[0].FileId);
+        Assert.Equal(1, fixture.Unit.Transactions);
+    }
+
+    [Theory]
+    [InlineData("unavailable")]
+    [InlineData("revoked")]
+    [InlineData("period")]
+    public async Task Do_not_create_or_queue_a_request_if_the_grant_or_its_owner_is_no_longer_valid(string change)
+    {
+        using var fixture = new Fixture();
+        var grant = change == "unavailable" ? Guid.CreateVersion7() : fixture.GrantId;
+        if (change == "revoked") fixture.OnConsume = () => fixture.Actor.Granted = [];
+        if (change == "period") fixture.OnConsume = () => fixture.Actor.PeriodId = Guid.CreateVersion7();
+        var result = await fixture.Service.CreateAsync(WithVideo(grant), null, null, [], Ct);
+
+        Assert.Equal(change == "unavailable" ? ErrorType.NotFound : ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal(["account", "deletion", "quota", "consume"], fixture.Events);
+        Assert.Null(fixture.Saved);
+        Assert.Empty(fixture.Links);
+        Assert.Equal(1, fixture.Unit.Rollbacks);
+    }
+
+    [Fact]
+    public async Task Reject_empty_grants_and_never_accept_video_from_an_integration()
+    {
+        using var fixture = new Fixture();
+        var invalid = await fixture.Service.CreateAsync(WithVideo(Guid.Empty), null, null, [], Ct);
+        Assert.Equal(ErrorType.Validation, invalid.Error.Type);
+        fixture.Actor.CredentialId = Guid.CreateVersion7();
+        var integration = await fixture.Service.CreateForIntegrationAsync(WithVideo(fixture.GrantId), Ct);
+        Assert.True(integration.IsFailure);
+        Assert.Equal(0, fixture.Unit.Transactions);
+        Assert.Empty(fixture.Events);
+    }
+
+    [Fact]
+    public async Task Reject_repeated_video_fields_before_processing_any_attachment()
+    {
+        using var fixture = new Fixture();
+        var request = new CreateHelpdeskRequest(Shared.Type, Shared.Title, Shared.Description, Shared.Visibility,
+            null, fixture.GrantId, videoGrantCount: 2);
+        var result = await fixture.Service.CreateAsync(request, null, null, [Unopened()], Ct);
+        Assert.Equal(ErrorType.Validation, result.Error.Type);
+        Assert.Equal(0, fixture.Unit.Transactions);
+        Assert.Empty(fixture.Events);
+    }
+
+    private static CreateHelpdeskRequest WithVideo(Guid grant) =>
+        new(Shared.Type, Shared.Title, Shared.Description, Shared.Visibility, null, grant);
+
+    private sealed class Fixture : IHelpdeskRequestRepository, IHelpdeskSettingsReader, IHelpdeskVideoAttachmentRepository, IDisposable
     {
         private readonly ServiceFixture<HelpdeskRequestService> services = new(new CreateHelpdeskRequestValidator());
         public HelpdeskAccessFixture Actor { get; } = new();
@@ -311,6 +386,11 @@ public sealed class HelpdeskRequestServiceTests
         public Action? OnReceiptRead { get; set; }
         public bool Deleting { get; set; }
         public bool Storage { get; set; } = true;
+        public HelpdeskVideoLimits? VideoLimits { get; set; }
+        public Guid GrantId { get; } = Guid.CreateVersion7();
+        public Guid VideoId { get; } = Guid.CreateVersion7();
+        public List<HelpdeskRequestFile> Links { get; } = [];
+        public Action? OnConsume { get; set; }
 
         public Fixture()
         {
@@ -393,14 +473,46 @@ public sealed class HelpdeskRequestServiceTests
                     Events.Add("discard");
                     return Task.CompletedTask;
                 },
+                [nameof(IFileIntake.ConfirmAsync)] = _ =>
+                {
+                    Assert.False(Unit.InTransaction);
+                    Events.Add("confirm");
+                    return Task.CompletedTask;
+                },
             });
-            var files = new StoredFileWriter(InterfaceStub.Of<IStoredFileRepository>(new()),
+            var files = new StoredFileWriter(InterfaceStub.Of<IStoredFileRepository>(new()
+            {
+                [nameof(IStoredFileRepository.Add)] = _ =>
+                {
+                    Assert.True(Unit.InTransaction);
+                    Events.Add("store");
+                    return null;
+                },
+            }),
                 new FakeTenantContext { TenantId = Actor.TenantId, TenantKind = TenantKind.Business },
                 services.TimeProvider, InterfaceStub.Of<IMessageQueue>(new()));
-            return new(storage, intake, files, this, NullLogger<HelpdeskCaptureWriter>.Instance);
+            var videos = InterfaceStub.Of<IHelpdeskVideoRepository>(new()
+            {
+                [nameof(IHelpdeskVideoRepository.LimitsAsync)] = _ => Task.FromResult(VideoLimits),
+            });
+            return new(storage, intake, files, this, videos, this, NullLogger<HelpdeskCaptureWriter>.Instance);
         }
 
-        public void AddCapture(HelpdeskRequestFile link) => throw new NotSupportedException();
+        public Task<Guid?> ConsumeAsync(Guid grantId, FileUploadOwner owner, CancellationToken ct)
+        {
+            Assert.True(Unit.InTransaction);
+            Assert.Equal(new FileUploadOwner(Actor.TenantId, Actor.UserId, Actor.PeriodId, HelpdeskVideoGrant.Use), owner);
+            Events.Add("consume");
+            OnConsume?.Invoke();
+            return Task.FromResult<Guid?>(grantId == GrantId ? VideoId : null);
+        }
+
+        public void AddCapture(HelpdeskRequestFile link)
+        {
+            Assert.True(Unit.InTransaction);
+            Events.Add("link");
+            Links.Add(link);
+        }
 
         public Task<HelpdeskSettingsResponse?> FindAsync(CancellationToken ct)
         {

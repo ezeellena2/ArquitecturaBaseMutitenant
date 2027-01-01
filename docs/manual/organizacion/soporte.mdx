@@ -57,15 +57,25 @@ En computadora, **Grabar pantalla** aparece cuando Soporte admite video y el nav
 
 Si se alcanza el límite de tiempo, la grabación termina sola. Si supera el tamaño permitido, conservás el borrador sin el video incompleto. Detener la grabación no envía el pedido.
 
-Si elegís **Cambiar organización**, podés cancelar el cambio para seguir grabando. Si lo confirmás, se descartan la grabación y el borrador del acceso anterior.
+Si tenés un solo destino, podés elegir **Cambiar organización** en la barra. Si hay varios, elegí el destino desde el menú de tu perfil. Podés cancelar el cambio para seguir grabando. Si lo confirmás, se descartan la grabación y el borrador del acceso anterior.
 
 ## Revisar y subir el video
 
+Podés adjuntar un solo video MP4 por pedido cuando la organización tiene disponible la carga de video. Si esa opción no aparece, podés seguir con el pedido por escrito. La aplicación quita los datos de ubicación del archivo, pero revisá lo que se ve y se escucha antes de compartirlo.
+
 Si aparece **Video del pedido**, revisá el video antes de subirlo. Podés ver el nombre, la duración y el tamaño. Si la aplicación no puede leer el archivo o te avisa que no cumple los límites, elegí **Quitar video** y probá con otro. Cambiar la extensión no convierte el archivo.
+
+<Frame caption="En computadora, revisá el contenido del video antes de subirlo.">
+  <img src="/manual/organizacion/img/soporte-video.jpg" alt="Nuevo pedido privado con la vista previa del MP4 y el botón Subir video." />
+</Frame>
 
 1. Tocá **Subir video**. El porcentaje indica cuánto recibió la aplicación. Esperá el aviso **Video listo para enviar** antes de enviar el pedido.
 2. Si la carga se interrumpe o la cancelás, tocá **Reanudar**. Si ves **Renovar permiso**, el permiso anterior venció. Si la carga ya se había completado, no se vuelve a subir. En caso contrario, el progreso puede volver al principio.
 3. Si aparece **Revisar avance**, la carga cambió. Revisá el estado antes de continuar. Para seguir sin el video, elegí **Quitar video**. El texto del pedido se conserva.
+
+<Frame caption="Al llegar al 100 %, todavía queda revisar y enviar el pedido.">
+  <img src="/manual/organizacion/img/soporte-video-movil.jpg" width="390" alt="Nuevo pedido en celular con el aviso Video listo para enviar y el botón Revisar envío." />
+</Frame>
 
 Para ver el video de un pedido, elegí **Reproducir video**. La aplicación vuelve a comprobar tu acceso. Si la reproducción se interrumpe, podés **Volver a solicitar acceso** cuando aparezca esa opción. Un aviso sobre el pedido no te da permiso para ver el archivo.
 
@@ -226,6 +236,8 @@ Si estás revisando el pedido en el celular y cambia el espacio disponible, al e
 ## Para probar
 
 - Con una falla simulada, abrí la fila de **Sistema** en **De todos**. Comprobá que la referencia coincida con la de la ficha y que no aparezcan datos técnicos ni una caja para responder. Quitá el permiso de lectura general con la ficha abierta y verificá que desaparezca. Volvé a abrir el enlace y comprobá que siga sin mostrar la falla.
+- Prepará un video de prueba sin enviar el pedido. Al vencer el plazo para recuperarlo, comprobá que no se pueda adjuntar. El video de otro pedido que sí enviaste debe seguir disponible.
+- Iniciá la reproducción de un pedido privado y quitá el acceso desde otra sesión. Adelantá el video a una parte que todavía no se cargó y comprobá que no aparezca esa parte.
 - Con el grabador de prueba, probá un navegador que solo graba WebM. Verificá que no se ofrezca grabar ni se abra el selector. Probá con MP4 y comprobá que la barra muestre el límite en segundos que informó el servidor. Si el grabador entrega otro formato, verificá que vuelva el borrador sin adjuntar el video.
 
 - Con un MP4 de prueba, interrumpí la carga al 64 %. Reanudá y comprobá que siga desde la última parte confirmada. Repetí con permiso vencido y con una versión distinta. Comprobá que no se mezclen partes ni se duplique el video. Quitalo y verificá que el texto siga en el borrador.

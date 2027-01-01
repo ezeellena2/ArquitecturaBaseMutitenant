@@ -975,7 +975,6 @@ src/ArquitecturaBaseMultitenant.Application/Services/Auth/GoogleAccountGuard.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Auth/TenantSlugAvailabilityService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/ConversationTopics/ConversationTopicService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/ConversationTopics/ConversationTopicWriter.cs
-src/ArquitecturaBaseMultitenant.Application/Services/Files/StoredFileRegistration.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Files/StoredFileService.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Idempotency/IdempotencyRegistration.cs
 src/ArquitecturaBaseMultitenant.Application/Services/Invitations/InvitationAcceptanceGuard.cs
@@ -1147,7 +1146,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Features/FeatureCatalog.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/BoundedPdfReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileDocumentInspection.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStorageStatus.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStore.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Files/PdfInspectionProtocol.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Http/ExternalHttpFailureClassifier.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/LiveNoticeTokenReader.cs

@@ -38,7 +38,10 @@ internal sealed class HelpdeskVideoUploadService(HelpdeskAccessGuard access, Hel
                     return HelpdeskRequestErrors.FilesUnavailable;
                 if (!await CurrentAsync(member, token) || grant.ExpiresAtUtc <= clock.GetUtcNow().UtcDateTime)
                     return HelpdeskRequestErrors.NotFound;
-                manifest.Replace(block);
+                await manifest.ReplaceAsync(block, token);
+                // La lectura de la posición anterior puede haber esperado. La parte todavía es provisional.
+                if (!await CurrentAsync(member, token) || grant.ExpiresAtUtc <= clock.GetUtcNow().UtcDateTime)
+                    return HelpdeskRequestErrors.NotFound;
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
             if (saved.IsSuccess && !await CurrentAsync(member, ct)) return HelpdeskAccessGuard.Forbidden;
