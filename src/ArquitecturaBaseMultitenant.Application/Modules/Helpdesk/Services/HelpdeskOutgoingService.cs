@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -11,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>La primera respuesta sin acuse conserva el orden del hilo incluso si cambia la copia que atiende el turno.</summary>
 internal sealed class HelpdeskOutgoingService(IHelpdeskSyncRepository requests, IHelpdeskMessageRepository messages,
-    IUnitOfWork unit, TimeProvider clock, ILogger<HelpdeskOutgoingService> logger) : IHelpdeskOutgoingService
+    ILiveNoticeOutbox outbox, IUnitOfWork unit, TimeProvider clock, ILogger<HelpdeskOutgoingService> logger) : IHelpdeskOutgoingService
 {
     public Task<Result<HelpdeskOutgoing?>> PrepareAsync(Guid requestId, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskOutgoing?>(logger, clock, "PrepareHelpdeskComment", () =>
@@ -55,6 +57,8 @@ internal sealed class HelpdeskOutgoingService(IHelpdeskSyncRepository requests, 
                     && message.Acknowledge(sent.MessageId, comment))
                 {
                     row.RetrySync(now);
+                    if (message.IsJoin && message.AuthorId is { } member)
+                        outbox.Add(LiveNoticeAddress.User(member), new LiveNotice(LiveNoticeKind.Helpdesk, row.Id));
                 }
                 else if (result.Outcome is HelpdeskTicketOutcome.Inaccessible or HelpdeskTicketOutcome.Ambiguous)
                 {

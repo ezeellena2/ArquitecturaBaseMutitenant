@@ -89,7 +89,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
         await AssertLocalIdentityAsync(host.Services, ticket, id);
     }
 
-    private static async Task AssertLocalIdentityAsync(IServiceProvider services, Ticket ticket, Guid id)
+    internal static async Task AssertLocalIdentityAsync(IServiceProvider services, Ticket ticket, Guid id)
     {
         await using var scope = HelpdeskPermissionChange.Open(services, ticket.Tenant);
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -320,7 +320,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Accepted, allowed.StatusCode);
     }
 
-    private static async Task<uint> JoinVersionAsync(HttpClient member, Ticket ticket)
+    internal static async Task<uint> JoinVersionAsync(HttpClient member, Ticket ticket)
     {
         var mine = await member.GetFromJsonAsync<JsonElement>(Own, Ct);
         Assert.Empty(mine.GetProperty("items").EnumerateArray());
@@ -330,7 +330,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
         return detail.GetProperty("version").GetUInt32();
     }
 
-    private static async Task<HttpResponseMessage> JoinAsync(HttpClient member, Ticket ticket, uint version,
+    internal static async Task<HttpResponseMessage> JoinAsync(HttpClient member, Ticket ticket, uint version,
         string? key = null, string? text = Note)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, ticket.Path + "/joins");
@@ -339,7 +339,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
         return await member.SendAsync(request, Ct);
     }
 
-    private static async Task AssertCountsAsync(IServiceProvider root, Ticket ticket, int followers, int comments)
+    internal static async Task AssertCountsAsync(IServiceProvider root, Ticket ticket, int followers, int comments)
     {
         await using var scope = HelpdeskPermissionChange.Open(root, ticket.Tenant);
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -371,7 +371,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
         Assert.True(saved.IsSuccess);
     }
 
-    private async Task<Ticket> PrepareAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient member,
+    internal async Task<Ticket> PrepareAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient member,
         HelpdeskVisibility visibility = HelpdeskVisibility.Shared)
     {
         var author = await AccountJourney.RegisterAsync(host, owner, Ct);
@@ -414,7 +414,7 @@ public sealed class HelpdeskJoinTests(ApiFactory factory)
     private static HttpClient Client(WebApplicationFactory<Program> host) =>
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
-    private sealed record Ticket(Guid Tenant, Guid Id, AccountJourney Member, Guid MemberId)
+    internal sealed record Ticket(Guid Tenant, Guid Id, AccountJourney Member, Guid MemberId)
     {
         internal string Path => $"{Requests}/{Id}";
     }
