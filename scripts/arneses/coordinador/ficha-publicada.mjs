@@ -9,6 +9,7 @@ import { conCopia } from './alcance.mjs';
 import { validarPr, leer } from './entrega.mjs';
 import { huellaIndividual } from './devolucion.mjs';
 import { reservas, rutaReserva, incompatibles } from './reservas.mjs';
+import { acuerdo, comprobarOrigen, comprobarManual } from './manual-publicado.mjs';
 import { comprobarTitulo } from './titulo-publicado.mjs';
 import { ordenar } from './cola.mjs';
 
@@ -38,6 +39,8 @@ function destino({ruta,tipo='ficha'}) {
     return {repo:'front',path:ruta.slice(6)};
   if (tipo==='titulo' && /^back\/docs\/features\/[a-z0-9-]+\.md$/.test(ruta))
     return {repo:'back',path:ruta.slice(5)};
+  if (tipo==='manual' && /^back\/docs\/manual\/(?!pruebas\/)[a-z0-9-]+\/[a-z0-9-]+\.mdx$/.test(ruta))
+    return {repo:'back',path:ruta.slice(5)};
   throw new Error('La ficha no corresponde al control solicitado.');
 }
 
@@ -62,13 +65,15 @@ async function original(roots,dir,key,ficha,runner) {
     throw new Error('La punta o la base del PR publicado no coincide con la entrega.');
   if (await consulta(roots[repo],'status','--porcelain','--',path))
     throw new Error('La ficha tiene cambios locales en el repositorio principal.');
-  return {huella:huellaIndividual(registro),base,back:entrega.verde.bases.back};
+  if (ficha.tipo==='manual') comprobarOrigen(await consulta(roots.back,'show',padre+':'+path),ficha.manual);
+  return {huella:huellaIndividual(registro),base,back:entrega.verde.bases.back,entrega};
 }
 
 export async function reservarFicha(roots,dir,key,args,runner,tipo) {
   const [pr,padre,ruta]=args;
-  if (args.length!==3) throw new Error('Reservá una sola ficha.');
-  const ficha={pr,padre,ruta,tipo};
+  const manual=tipo==='manual' ? acuerdo(args.slice(3)) : undefined;
+  if (!manual && args.length!==3) throw new Error('Reservá una sola ficha.');
+  const ficha={pr,padre,ruta,tipo,manual};
   const {huella}=await original(roots,dir,key,ficha,runner);
   return conCandado(roots.back,'coordinador-ticket',async ()=>{
     const activas=await reservas(dir);
@@ -145,11 +150,13 @@ export async function validarFicha(roots,dir,key,args,runner,tipo) {
     if (JSON.stringify(vigente)!==JSON.stringify(reserva)) throw new Error('Cambió la reserva.');
     const datos=await original(roots,dir,key,ficha,runner);
     if (datos.huella!==huella) throw new Error('Cambió la entrega original.');
-    return datos.back;
+    return datos;
   };
   return conTurno(roots.back,'rapida',async ()=>{
-    const back=await confirmar();
+    const {back,entrega}=await confirmar();
+    let detalle=tipo==='titulo'?'título de Mintlify':caso;
     if (tipo==='titulo') await comprobarTitulo(roots.back,key,path,padre,hijo,antes,despues);
+    else if (tipo==='manual') detalle=await comprobarManual(roots,ficha,hijo,antes,despues,entrega);
     else await conCopia(roots,{back,front:hijo},[],null,async copia=>{
       const exacto=async ()=>{
         if ((await consulta(copia.front,'rev-parse','HEAD')).trim()!==hijo ||
@@ -161,6 +168,6 @@ export async function validarFicha(roots,dir,key,args,runner,tipo) {
       await exacto();
     });
     await confirmar();
-    return key+' · PR #'+ficha.pr+' · '+ruta+' · '+(tipo==='titulo'?'título de Mintlify':caso)+' · padre '+padre+' · hijo '+hijo+' · árbol '+arbol;
+    return key+' · PR #'+ficha.pr+' · '+ruta+' · '+detalle+' · padre '+padre+' · hijo '+hijo+' · árbol '+arbol;
   },{copia:key,esperaMaxima:600000});
 }

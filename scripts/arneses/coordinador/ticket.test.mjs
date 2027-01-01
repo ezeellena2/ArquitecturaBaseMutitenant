@@ -12,6 +12,7 @@ import { incidencia, pr } from './fixtures/corte.mjs';
 import { flujo } from './ticket.mjs';
 import { comprobarBlancos } from './ficha-publicada.mjs';
 import { sinClave } from './titulo-publicado.mjs';
+import { huellaIndividual } from './devolucion.mjs';
 import { estadoFila } from '../fila.mjs';
 import { afecta } from './alcance.mjs';
 import { analizar, comandos, exigirResultado } from './controles.mjs';
@@ -360,6 +361,71 @@ test('título publicado: revalida la entrega del servidor y solo quita la clave 
   for (const dato of [padre,hijo,tree,'Mintlify']) assert.ok(resultado.includes(dato));
   await ejecutar(['liberar',key]);
   assert.deepEqual(await readFile(registro),antes);
+});
+
+test('manual publicado: exige una aclaración acordada en cada sección y conserva la entrega',async t=>{
+  const {roots,ejecutar,poner}=await entorno(t);
+  const ruta='back/docs/manual/formularios/respuestas.mdx';
+  const inicial='---\ntitle: "Respuestas"\n---\n\n## Paso a paso\n\n<Steps>\n  <Step title="Filtrá">\n\n    Elegí dos estados.\n\n  </Step>\n</Steps>\n\n## Para probar\n\nElegí dos estados y una empresa.\n\nConservá los filtros al volver.\n';
+  const previsto=inicial.replace('Elegí dos estados.', 'Con aprobaciones, elegí **Por aprobar** y **Aprobada**.')
+    .replace('Elegí dos estados y una empresa.', 'Usá una empresa con respuestas en ambos estados.');
+  await poner(ruta,inicial.replace('dos estados.', 'un estado.'));
+  const base=await confirmar(roots,ruta);
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,inicial);
+  await ejecutar(['verificar',key],async()=>({codigo:0,stdout:'# pass 1'}));
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  const registro=join(roots.back,'.local/arneses/coordinador',key+'.entrega.json');
+  const entrega=await readFile(registro);
+  const padre=await confirmar(roots,ruta,'docs: guía inicial');
+  const pr={headRefOid:padre,baseRefName:'main',baseRefOid:base,state:'OPEN',isCrossRepository:false};
+  const simular=async cmd=>{
+    assert.equal(cmd[0],'gh');
+    assert.ok(cmd.includes('ezeellena2/ArquitecturaBaseMutitenant'));
+    return {codigo:0,stdout:JSON.stringify(pr)};
+  };
+  const reservar=['reservar-manual',key,'24',padre,ruta,'10','17',huellaIndividual(previsto)];
+  await assert.rejects(ejecutar(reservar.slice(0,-1),simular),/huella/i);
+  await assert.rejects(ejecutar(reservar.with(5,'17'),simular),/línea/i);
+  await assert.rejects(ejecutar(reservar.with(6,'19'),simular),/párrafo|sección/i);
+  await assert.rejects(ejecutar(reservar.with(4,'back/docs/features/respuestas.md'),simular),/ficha/i);
+  await assert.rejects(ejecutar(reservar.with(7,huellaIndividual(inicial)),simular),/huella/i);
+  assert.match(await ejecutar(reservar,simular),/reserv/i);
+  await poner(ruta,previsto);
+  const hijo=await confirmar(roots,ruta,'docs: aclarar requisitos');
+  const validar=sha=>ejecutar(['validar-manual',key,sha],simular);
+  await assert.rejects(ejecutar(['validar-pr',key,'back',hijo]),/coincide/);
+  await assert.rejects(ejecutar(['validar-titulo',key,hijo],simular),/reserva/i);
+  const resultado=await validar(hijo);
+  for (const dato of [padre,hijo,'Mintlify','10','17',reservar[7]]) assert.ok(resultado.includes(dato));
+  pr.headRefOid=hijo;
+  await assert.rejects(validar(hijo),/punta/);
+  pr.headRefOid=padre;
+  await ejecutar(['liberar',key]);
+  await ejecutar(reservar.with(7,'0'.repeat(64)),simular);
+  await assert.rejects(validar(hijo),/huella/i);
+  assert.deepEqual(await readFile(registro),entrega);
+});
+
+test('manual publicado: la huella por sí sola no habilita estructura, código ni otros párrafos',async()=>{
+  const { cotejarTexto }=await import('./manual-publicado.mjs');
+  const texto='## Paso a paso\n\nElegí dos estados.\n\n## Para probar\n\nUsá Norte.\n\nMantené el resto.\n';
+  const bueno=texto.replace('Elegí','Con aprobaciones, elegí').replace('Usá Norte','Elegí **Norte**');
+  const comparar=(a,b)=>cotejarTexto(a,b,{ejemplo:3,prueba:7,esperada:huellaIndividual(b)});
+  await comparar(texto,bueno);
+  const tarjetas='\n## Seguí con\n\n<CardGroup cols={2}>\n</CardGroup>\n';
+  await comparar(texto+tarjetas,bueno+tarjetas);
+  await assert.rejects(comparar(texto+tarjetas,bueno+tarjetas.replace('{2}','{3}')),/manual|líneas/i);
+  for (const otro of [bueno.replace('Mantené','Cambiá'),bueno.replace('Elegí **Norte**','Usá Norte'),
+    bueno.replaceAll('\n','\r\n'),bueno+'\n',bueno.replace('Con','  Con'),bueno.replace('Con','KAN-90001 Con'),
+    ...['{valor}','<Tip>Hola</Tip>','[enlace](url)','**sin cierre','## Título','https://ejemplo.test','import X from "x"']
+      .map(s=>bueno.replace('Elegí **Norte**',s))])
+    await assert.rejects(comparar(texto,otro),/manual|texto|línea|párrafo|sección/i);
+  for (const cerca of ['~~~','<!--','{','<CodeGroup>']) {
+    const envolver=s=>s.replace('paso\n\n','paso\n'+cerca+'\n');
+    await assert.rejects(comparar(envolver(texto),envolver(bueno)),/manual|texto|línea|párrafo|sección/i);
+  }
 });
 
 test('ficha publicada: reserva única, entrega intacta y dirigido solo en el árbol hijo',async t=>{
