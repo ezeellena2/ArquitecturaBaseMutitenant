@@ -1,9 +1,12 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -77,6 +80,38 @@ public sealed class HelpdeskIncidentAutomationTests
         Assert.NotNull((await ReadAsync(host, key)).JiraId);
         await DailyAsync(host);
         Assert.Equal((2, 1), (jira.Lookups, jira.Creates));
+    }
+
+    [Fact]
+    public async Task The_scheduled_dispatcher_recovers_both_pages_of_previously_captured_incidents()
+    {
+        await using var database = new ApiFactory { BackgroundJobs = false };
+        await database.InitializeAsync();
+        var jira = new HelpdeskIncidentSimulation();
+        using var host = Start(database, jira);
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var seeded = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            // Capturas anteriores al arranque. Tres días con 17 altas cada uno, sin cambiar los límites.
+            for (var i = 0; i < 51; i++)
+            {
+                var at = now.AddDays(-(i / 17));
+                db.Add(HelpdeskIncident.Create(null, Guid.CreateVersion7().ToString("N"), at, at, "Synthetic", 42, null));
+            }
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(seeded.IsSuccess);
+        Assert.Equal(0, jira.Creates);
+
+        // Se sustituye solo el disparo del reloj. El registro, el despacho y la conciliación son los del servidor.
+        await services.GetRequiredService<ScheduledJobDispatcher>().RunAsync(HelpdeskDailyJob.Id, Ct);
+
+        Assert.Equal(51, jira.Creates);
+        Assert.Equal(51, await db.Set<HelpdeskIncident>().AsNoTracking()
+            .Where(x => x.OrganizationId == null && x.JiraId != null).Select(x => x.JiraId).Distinct().CountAsync(Ct));
     }
 
     private static WebApplicationFactory<Program> Start(ApiFactory database, HelpdeskIncidentSimulation jira) =>
