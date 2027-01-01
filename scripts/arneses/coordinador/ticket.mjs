@@ -22,6 +22,7 @@ import { avisoPausa, pausa } from './programa.mjs';
 import { inspeccionar } from './detectores/cola.mjs';
 import { comprobarBases, conCopia, delimitar } from './alcance.mjs';
 import { renovar, exigirTraslado, contratoRenovado } from './renovar-bases.mjs';
+import { leerTarjetas, pruebaTarjetas, reservarTarjetas, rutasTarjetas } from './tarjetas.mjs';
 import { revisarEntrega, leerDevolucion, comprobarDevolucion, olvidarDevolucion, cambiosDeCorreccion,
   sumarContenido, huellaIndividual } from './devolucion.mjs';
 import { analizar, revisarLineas, revisarEnlaces, comandos, exigirResultado, esPrueba } from './controles.mjs';
@@ -190,7 +191,7 @@ async function situacion(roots, key, dir, activo, alcance, reanudacion, previa) 
   return {local,t,motivos,cola,activas};
 }
 
-async function inspeccionarCambios(roots, cambios, individuales) {
+async function inspeccionarCambios(roots, cambios, individuales, tarjetas) {
   const errores = [], textos = [], fuentesBack = [], avisos = [], recursos = [];
   const modulo = join(roots.front,'scripts/reglas/cambio.mjs');
   const fuentes = [];
@@ -200,11 +201,12 @@ async function inspeccionarCambios(roots, cambios, individuales) {
   const copias = detectorDeCopias();
   const hash = createHash('sha256');
   for (const ruta of cambios.sort()) {
-    const nombre = archivo(roots,ruta);
+    const aislada = tarjetas?.get(ruta);
+    const nombre = aislada?.nombre ?? archivo(roots,ruta);
     const [repo,...partes] = ruta.split('/');
     const rel = partes.join('/');
     const existe = existsSync(nombre);
-    const bytes = existe ? readFileSync(nombre) : null;
+    const bytes = aislada?.bytes ?? (existe ? readFileSync(nombre) : null);
     sumarContenido(hash,ruta,bytes);
     if (individuales) individuales[ruta] = huellaIndividual(bytes);
     const documento = repo === 'back' && esDocumento(rel);
@@ -214,7 +216,8 @@ async function inspeccionarCambios(roots, cambios, individuales) {
       rel === 'src/test/duplicate-code-baseline.txt' || rel === 'scripts/reglas/copias.mjs' ||
       /^scripts\/(?:test-e2e-real|recorrido-usuario|e2e-completo|e2e\/).*\.mjs$/.test(rel));
     const contexto = documento || front;
-    const diff = await git(roots[repo],['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color',contexto ? '-U9999999' : '-U0','HEAD','--',rel]);
+    const diff = await git(aislada?.front ?? roots[repo],['--literal-pathspecs','diff',...(aislada ? ['--cached'] : []),
+      '--no-ext-diff','--no-textconv','--no-color',contexto ? '-U9999999' : '-U0','HEAD','--',rel]);
     const lineas = diff.split('\n');
     const agregado = diff ? lineas.filter(l=>l.startsWith('+') && !l.startsWith('+++ ')).map(l=>l.slice(1)).join('\n')
       : bytes && !bytes.includes(0) ? bytes.toString() : '';
@@ -256,7 +259,8 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
   const cambios = await delimitar(local,reserva,roots,archivo);
   await exigirTraslado(roots,reserva,local,cambios,accion);
   const individuales = accion==='rojo' && reserva.devolucion ? {} : null;
-  const {texto,textoBack,huella,avisos} = await inspeccionarCambios(roots,cambios,individuales);
+  const tarjetas=await leerTarjetas(roots,reserva,local,archivo);
+  const {texto,textoBack,huella,avisos} = await inspeccionarCambios(roots,cambios,individuales,tarjetas);
   const riesgos = analizar(cambios, texto, textoBack);
   riesgos.revisar.push(...avisos);
   const excluidas = local.rutas.filter(r=>!reserva.rutas.includes(r) && !reserva.previas.includes(r));
@@ -273,6 +277,11 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
   if (regenerar && !pasos.some(p=>p.cmd.includes('scripts/check-contracts.mjs')))
     pasos.push({repo:'front',cmd:[process.execPath,'scripts/check-contracts.mjs']});
   const vitest = pasos.find(p=>p.tipo==='web');
+  if (tarjetas.size) {
+    if (!cambios.some(r=>r.startsWith('front/src/modules/forms/'))) throw new Error('Faltan los cambios de Formularios.');
+    if (!vitest || !indice.includes('front/'+pruebaTarjetas)) throw new Error('Falta la prueba de tarjetas del Asistente.');
+    if (!vitest.cmd.includes(pruebaTarjetas)) vitest.cmd.push(pruebaTarjetas);
+  }
   const selector = join(roots.front,'scripts/reglas/comportamiento.mjs');
   if (!rojo && vitest && existsSync(selector)) {
     const { seleccionar } = await import(pathToFileURL(selector).href);
@@ -298,7 +307,8 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     if (reserva.renovacion && Object.keys(local.bases).some(repo=>local.bases[repo]!==final.bases[repo]))
       throw new Error('Cambiaron las bases aprobadas durante la verificación.');
     const actuales=await delimitar(final,reserva,roots,archivo);
-    if (huella !== (await inspeccionarCambios(roots,actuales)).huella)
+    const vigentes=await leerTarjetas(roots,reserva,final,archivo);
+    if (huella !== (await inspeccionarCambios(roots,actuales,null,vigentes)).huella)
       throw new Error('Cambió el código durante la verificación o entrega. Revisá de nuevo.');
   }
   if (accion==='entregar') {
@@ -308,9 +318,11 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     await comprobarBases(roots,verde.bases,local.bases,reserva.rutas,false,baseProbada);
     const pruebas = await inspeccionarCambios(roots,cambios.filter(esPrueba));
     exigirRegresion(cambios,reserva.rojo,pruebas.huella,exigeRojo);
-    const archivos = await manifiesto(roots,cambios,baseProbada ? verde.bases : local.bases);
+    const archivos = await manifiesto(roots,cambios.filter(r=>!tarjetas.has(r)),baseProbada ? verde.bases : local.bases);
+    // El manifiesto de la principal no puede incluir el primer guardado de otra sesión.
+    for(const [ruta,{blob}] of tarjetas) archivos.front[ruta.slice(6)]=blob;
     await confirmarCorte();
-    await guardar(join(dir,t.key+'.entrega.json'),{key:t.key,archivos,verde,rojo:reserva.rojo,reanudacion:reserva.reanudacion,rutas:reserva.rutas});
+    await guardar(join(dir,t.key+'.entrega.json'),{key:t.key,archivos,verde,rojo:reserva.rojo,reanudacion:reserva.reanudacion,rutas:reserva.rutas,tarjetas:reserva.tarjetas});
     await olvidarDevolucion(dir,t.key);
     if (!reserva.entregado) await registrar(dir,t.key,'entrega');
     await guardar(estado,{...reserva,entregado:true});
@@ -320,7 +332,8 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
   }
   const env = {...process.env, DOTNET_CLI_UI_LANGUAGE:'en',NO_COLOR:'1'};
   for (const k of ['NODE_TEST_CONTEXT','JIRA_EMAIL','JIRA_TOKEN','GITHUB_TOKEN']) delete env[k];
-  if (pasos.length) await conCopia(roots,local.bases,cambios,archivo,async copias=>{
+  const origen=(repos,r)=>repos===roots && tarjetas.has(r) ? tarjetas.get(r).nombre : archivo(repos,r);
+  if (pasos.length) await conCopia(roots,local.bases,cambios,origen,async copias=>{
     if (huella !== (await inspeccionarCambios(copias,cambios)).huella)
       throw new Error('Cambió el código al preparar la copia de verificación.');
     const contrato = regenerar && contratoRenovado(copias);
@@ -440,6 +453,8 @@ async function operar(roots, args, runner) {
     return renovar(roots,estado,reserva,await actualizar(),rutas,actualizar);
   }
   if (!consulta && !inicio && !ampliar && rutas.length) throw new Error(uso);
+  const pedido=ampliar && rutas[0]==='--tarjetas' ? rutas.splice(0).slice(1) : null;
+  if (pedido) rutas.push(...rutasTarjetas);
   await guias(roots.back);
   const alcance = unica([...(reserva?.key===key ? reserva.rutas : []),...rutas]);
   for (const r of alcance) archivo(roots,r);
@@ -467,9 +482,11 @@ async function operar(roots, args, runner) {
       return informe+nota+'\n'+(motivos.length ? 'No iniciar · '+unica(motivos).join(' · ') : 'Consulta sin reserva.');
     }
     if (!rutas.length) throw new Error('Indicá las rutas exactas de código y prueba.');
-    if (ocupadas.length) throw new Error('Cambios previos en '+ocupadas.join(', '));
+    if (ocupadas.length && !pedido) throw new Error('Cambios previos en '+ocupadas.join(', '));
     if (motivos.length) throw new Error('No iniciar · '+motivos.join(' · '));
     if (ampliar) {
+      if (pedido && t.error && !reserva.rojo) throw new Error('Confirmá el rojo antes de reservar las tarjetas.');
+      if (pedido) reserva.tarjetas=await reservarTarjetas(roots,reserva,local,pedido,archivo,dir);
       await invalidar(dir,key);
       await guardar(estado,{...reserva,rutas:seleccion,verificado:null,entregado:false});
       return informe+'\nReserva ampliada.';
@@ -482,6 +499,7 @@ async function operar(roots, args, runner) {
     return informe+'\nReserva local creada. Confirmá la toma en Jira según /ticket.';
   }
   if (motivos.length) throw new Error('No continuar · '+motivos.join(' · '));
+  if (accion==='rojo' && reserva.tarjetas) throw new Error('El rojo de un error va antes de ampliar con tarjetas.');
   const ejecutar = accion === 'verificar' || accion === 'rojo';
   const trabajo = async (trasEspera=false) => {
     const actual = trasEspera ? await situacion(roots,key,dir,true,alcance,reanudacion) : {local,t,motivos};

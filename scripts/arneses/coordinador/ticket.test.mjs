@@ -981,6 +981,106 @@ test('un PR, un bloqueo, una copia vieja o una guía divergente impiden iniciar'
   await assert.rejects(ejecutar(['iniciar',key,service]),/sincroniz/i);
 });
 
+test('tarjetas aisladas: conserva el primer guardado y entrega solo las dos altas en cada idioma',async t=>{
+  const {ejecutar,poner,roots}=await entorno(t);
+  const idiomas=['es','en'];
+  const rutas=idiomas.map(i=>'src/modules/assistant/locales/'+i+'/assistant.json');
+  const dialogo='front/src/modules/forms/components/FormIconDialog.test.tsx';
+  const manual='back/docs/manual/asistente/acciones.mdx', imagen='back/docs/manual/asistente/img/tarjeta.jpg';
+  const tarjeta='src/modules/assistant/components/AssistantActionCard.test.tsx';
+  const textos={name:'Nombre',open:'Ver',applied:'Aplicada',target:'Objeto',noPermission:'Permiso',noTarget:'Falta',
+    fields:{icon:'Emoji',remove:'Quitar'}};
+  function contenido(firstSave,alta=false) {
+    const item=()=>({...alta && {icon:{edit:textos}},otra:'original'});
+    return JSON.stringify({operations:{firstSave},actionCard:{actions:{forms:item(),formcatalogs:item()}}},null,2)+'\n';
+  }
+  const rama='codex/kan-90001-iconos';
+  const copia=join(roots.back,'.local/copias/prueba/front');
+  await poner('front/'+tarjeta,'// contrato');
+  for(const r of rutas) await poner('front/'+r,contenido('base'));
+  await git(roots.front,['add','.']);
+  const autor=['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false'];
+  await git(roots.front,[...autor,'commit','-qm','Recursos']);
+  const bases=[];
+  for(const root of Object.values(roots)){
+    await git(root,['branch','-M','main']);
+    await git(root,['update-ref','refs/remotes/origin/main','HEAD']);
+    bases.push((await git(root,['rev-parse','HEAD'])).trim());
+  }
+  await git(roots.back,['clone','-q',roots.front,copia]);
+  await git(copia,['switch','-c',rama]);
+  const previos=idiomas.map(i=>contenido('modelo previo '+i).replaceAll('\n','\r\n'));
+  for(const [i,r] of rutas.entries()) await poner('front/'+r,previos[i]);
+  await ejecutar(['iniciar',key,dialogo,manual,imagen]);
+  const ampliar=['ampliar',key,'--tarjetas','prueba',rama,...bases,...previos.map(s=>huellaIndividual(Buffer.from(s)))];
+  await assert.rejects(ejecutar(['ampliar',key,...rutas.map(r=>'front/'+r)]),/Cambios previos/);
+  await assert.rejects(ejecutar(ampliar),/rojo/);
+  await poner(dialogo,'// comportamiento');
+  await ejecutar(['rojo',key],async()=>({codigo:1,stdout:'Tests  1 failed (1)\nAssertionError: expected 1 to be 2'}));
+  await assert.rejects(ejecutar(ampliar.with(-1,ampliar.at(-2))),/huella/i);
+  await assert.rejects(ejecutar(ampliar.with(6,bases[0])),/base/i);
+  const ajena=previos[0].replace('original','ajena');
+  await poner('front/'+rutas[0],ajena);
+  await assert.rejects(ejecutar(ampliar.with(-2,huellaIndividual(Buffer.from(ajena)))),/firstSave/);
+  await poner('front/'+rutas[0],previos[0]);
+  assert.match(await ejecutar(ampliar),/ampliada/);
+  await assert.rejects(ejecutar(ampliar),/reserva previa/i);
+  await poner(manual,'## Paso a paso\nRevisá el cambio de marca.\n<img src="/manual/asistente/img/tarjeta.jpg" alt="Cambio" />\n## Para probar\nConfirmá el resultado de la tarjeta.');
+  await poner(imagen,Buffer.from([255,216,255,1,255,217]));
+  const propuesto=contenido('base',true);
+  const preparar=async (r,valor)=>{
+    await writeFile(join(copia,r),valor);
+    await git(copia,['add','--',r]);
+  };
+  const revisar=()=>ejecutar(['revisar',key]);
+  await preparar(rutas[1],propuesto);
+  await assert.rejects(revisar(),/tarjeta|alta/i);
+  for(const invalido of [contenido('modelo previo es',true),propuesto.replace('original','ajena'),
+    propuesto.replace('"name":','"name": "duplicada", "name":'),propuesto.replace('"remove":','"otro":')]){
+    await preparar(rutas[0],invalido);
+    await assert.rejects(revisar(),/tarjeta|alta/i);
+  }
+  await preparar(rutas[0],propuesto);
+  await writeFile(join(copia,rutas[0]),contenido('otro modelo',true));
+  await assert.rejects(revisar(),/índice/);
+  await writeFile(join(copia,rutas[0]),propuesto);
+  assert.match(await revisar(),/AssistantActionCard.test.tsx/);
+  let vitest=false;
+  await ejecutar(['verificar',key],async(cmd,{cwd})=>{
+    if(cmd.includes(tarjeta)){
+      vitest=true;
+      for(const r of rutas) assert.equal((await readFile(join(cwd,r),'utf8')).replaceAll('\r\n','\n'),propuesto);
+    }
+    return {codigo:0,stdout:'Tests  2 passed (2)\n# pass 1'};
+  });
+  assert.ok(vitest);
+  await poner('front/'+rutas[0],contenido('otro modelo'));
+  await assert.rejects(ejecutar(['entregar',key]),/huella/i);
+  await poner('front/'+rutas[0],previos[0]);
+  await preparar(rutas[0],propuesto.replace('Emoji','Diferente'));
+  await assert.rejects(ejecutar(['entregar',key]),/verificar|huella/i);
+  await preparar(rutas[0],propuesto);
+  await ejecutar(['entregar',key]);
+  await git(roots.back,['add',manual.slice(5),imagen.slice(5)]);
+  await git(roots.back,[...autor,'commit','-qm','Manual']);
+  const docs=(await git(roots.back,['rev-parse','HEAD'])).trim();
+  await poner('back/.local/copias/prueba/'+dialogo,'// comportamiento');
+  await git(copia,['add',dialogo.slice(6)]);
+  async function validar(){
+    const arbol=(await git(copia,['write-tree'])).trim();
+    const hijo=(await git(copia,[...autor,'commit-tree',arbol,'-p',bases[1],'-m','Manual-QA: '+docs])).trim();
+    await git(roots.front,['fetch','-q',copia,hijo]);
+    return ejecutar(['validar-pr',key,'front',hijo]);
+  }
+  assert.match(await validar(),/coincide/);
+  await git(copia,['update-index','--chmod=+x',rutas[0]]);
+  await assert.rejects(validar(),/Modo/);
+  await git(copia,['update-index','--chmod=-x',rutas[0]]);
+  await preparar(rutas[0],contenido('modelo previo es',true));
+  await assert.rejects(validar(),/coincide/);
+  for(const [i,r] of rutas.entries()) assert.equal(await readFile(join(roots.front,r),'utf8'),previos[i]);
+});
+
 test('un ticket de front verifica en su copia con cupo de prueba dirigida', async t => {
   const { ejecutar, poner, roots } = await entorno(t);
   const guia = 'back/docs/manual/organizacion/roles.mdx';

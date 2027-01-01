@@ -189,6 +189,21 @@ node scripts/arneses/coordinador/ticket.mjs renovar-bases KAN-90001 mi-copia cod
 
 La regresión [renovar-bases.test.mjs](coordinador/renovar-bases.test.mjs) reproduce el cambio de reserva, los cruces, la interrupción y la verificación con repositorios ficticios.
 
+### Tarjetas de Formularios con una traducción previa
+
+Cuando los dos `src/modules/assistant/locales/{es,en}/assistant.json` de la web principal ya tenían un cambio sin preparar únicamente en `operations.firstSave`, conservá esos archivos tal como están. El dueño del ticket de Formularios acuerda con PR la copia, rama, bases y huellas SHA-256 de los archivos completos de la principal, primero español y después inglés. Compará las huellas con las del respaldo previo. No las recalcules para aceptar un cambio.
+
+1. Completá primero la renovación que corresponda y el traslado a la copia de trabajo. Si el ticket exige un rojo, registralo antes de sumar las tarjetas. Con los dos recursos todavía intactos en la copia, sin verificación ni entrega previa, ejecutá desde el back principal lo siguiente.
+
+   ```text
+   node scripts/arneses/coordinador/ticket.mjs ampliar KAN-<n> --tarjetas <copia> <rama> <base-back> <base-front> <sha256-es> <sha256-en>
+   ```
+
+2. Solo en esa copia web, en cada idioma agregá `icon` como primera propiedad de `actionCard.actions.forms` y de `actionCard.actions.formcatalogs`, con dos espacios por nivel. Cada `icon.edit` lleva los textos `name`, `open`, `applied`, `target`, `noPermission`, `noTarget`, `fields.icon` y `fields.remove`. Prepará ambos archivos en el índice de esa rama. Al trasladar las demás rutas a las principales, **excluí estos dos archivos**.
+3. Seguí con `revisar`, `verificar` y `entregar`. El control incluye `AssistantActionCard.test.tsx` y mantiene las pruebas de Formularios, el manual y la captura de Asistente. El PR debe tener la base exacta y los archivos verificados. Conservá la revisión independiente y `validar-pr`. Si cambia una huella, la rama, el índice de los dos recursos o una base, detené el traslado y consultá con PR antes de seguir. Para alinear la principal después de integrar, acordá primero con su dueño cómo preservar el cambio pendiente.
+
+La [prueba con repositorios ficticios](coordinador/ticket.test.mjs) cubre las dos altas en ambos idiomas y el rechazo de cambios ajenos incluso al validar el commit.
+
 ## Turnos de pruebas
 
 Ejecutá desde el back principal con Node 24 del proyecto. Pasá un paso por llamada. El carril reconoce el comando y comparte los turnos entre chats mediante SQLite local de Node en `.local/copias/`. No guarda los argumentos del comando.

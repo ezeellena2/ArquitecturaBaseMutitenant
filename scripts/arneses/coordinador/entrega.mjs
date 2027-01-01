@@ -125,7 +125,7 @@ function* blobs(diff) {
     const [,modo,,id] = partes[i].split(' ');
     const path = partes[i+1];
     if (!['100644','100755','000000'].includes(modo)) throw new Error('Modo de archivo no permitido en '+path);
-    yield [path,modo==='000000' ? null : id];
+    yield [path,modo==='000000' ? null : id,modo];
   }
 }
 
@@ -138,11 +138,15 @@ export async function validarPr(roots,dir,key,repo,sha) {
   const cwd = roots[repo];
   const padres = (await git(cwd,['rev-list','--parents','-1',sha])).trim().split(' ');
   if (padres.length!==2) throw new Error('El PR individual se prepara en un commit de un solo padre.');
+  if (entrega.tarjetas && padres[1]!==entrega.tarjetas.bases[repo])
+    throw new Error('El padre del PR no coincide con la base aprobada para tarjetas.');
   const rutas = entrega.rutas ?? Object.entries(entrega.archivos).flatMap(([r,archivos])=>Object.keys(archivos).map(p=>r+'/'+p));
   await comprobarBases(roots,entrega.verde.bases,{[repo]:padres[1]},rutas);
   const diff = await git(cwd,['diff','--raw','--no-abbrev','--no-renames','-z',padres[1],sha,'--']);
   const vistos = new Set();
-  for (const [path,id] of blobs(diff)) {
+  for (const [path,id,modo] of blobs(diff)) {
+    if (entrega.tarjetas && repo==='front' && path.endsWith('/assistant.json') && modo!=='100644')
+      throw new Error('Modo de archivo no admitido en la entrega con tarjetas.');
     if (!Object.hasOwn(esperados,path) || esperados[path]!==id)
       throw new Error('El commit no coincide con la entrega. Revisá '+path);
     vistos.add(path);
