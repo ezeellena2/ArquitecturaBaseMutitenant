@@ -3,6 +3,8 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Settings;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
@@ -10,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 /// <summary>Cada operación usa una sola versión de la cuenta de Plataforma. Una rotación no cambia la identidad a mitad de un envío.</summary>
 internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock,
     IJiraConnectionRepository connections, IPayloadProtector protector)
-    : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient
+    : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient, IHelpdeskJiraOptionsClient
 {
     private static readonly HelpdeskTicketResult Unavailable = new(HelpdeskTicketOutcome.Unavailable);
 
@@ -41,9 +43,51 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
     public async Task<HelpdeskTicketResult> ReopenAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, CancellationToken ct) =>
         await OpenAsync(ct) is { } client ? await client.ReopenAsync(target, jiraId, messageId, ct) : Unavailable;
 
-    internal async Task<JiraTicketClient?> OpenAsync(CancellationToken ct, bool requirePlatform = false)
+    public async Task<HelpdeskJiraSelection?> ReadOptionsAsync(HelpdeskTicketTarget target, int revision,
+        HelpdeskRequestType type, Guid authorizationId, DateTime expiresAtUtc, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        if (!target.IsValid || revision < 1 || authorizationId == Guid.Empty || expiresAtUtc.Kind != DateTimeKind.Utc
+            || expiresAtUtc <= clock.GetUtcNow().UtcDateTime || IssueType(type) is not { } issueType
+            || options.Value.CustomerLabel is not { Length: > 0 } installation) return null;
         var current = await connections.FindAsync(ct);
+        if (current is not { LastTestSucceeded: true, Version: > 0 }
+            || Open(current, requirePlatform: true) is not { } client) return null;
+        var version = current.Version;
+        var list = await client.ReadOptionsAsync(issueType, expiresAtUtc, ct);
+        if (list is null) return null;
+        var result = new HelpdeskJiraSelection(target, revision, type, authorizationId, version, installation, issueType,
+            expiresAtUtc, list.Value.Priorities, list.Value.Components);
+        return await IsCurrentAsync(result, target, revision, type, authorizationId, ct) ? result : null;
+    }
+
+    public async Task<bool> IsCurrentAsync(HelpdeskJiraSelection selection, HelpdeskTicketTarget target, int revision,
+        HelpdeskRequestType type, Guid authorizationId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var row = selection;
+        if (target != row.Target || revision != row.Revision || type != row.Type || authorizationId != row.AuthorizationId
+            || !target.IsValid || revision < 1 || authorizationId == Guid.Empty || selection.ExpiresAtUtc.Kind != DateTimeKind.Utc)
+            return false;
+        var current = await connections.FindAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        return current is { LastTestSucceeded: true, Version: > 0 } && current.Version == selection.ConnectionVersion
+            && options.Value.CustomerLabel == selection.Installation && IssueType(type) == selection.IssueTypeId
+            && clock.GetUtcNow().UtcDateTime < selection.ExpiresAtUtc;
+    }
+
+    private string? IssueType(HelpdeskRequestType type) => options.Value.Jira.ProjectKey != "SOP" ? null : type switch
+    {
+        HelpdeskRequestType.Problem => options.Value.Jira.ProblemIssueTypeId,
+        HelpdeskRequestType.Improvement => options.Value.Jira.ImprovementIssueTypeId,
+        _ => null,
+    };
+
+    internal async Task<JiraTicketClient?> OpenAsync(CancellationToken ct, bool requirePlatform = false) =>
+        Open(await connections.FindAsync(ct), requirePlatform);
+
+    private JiraTicketClient? Open(PlatformJiraConnection? current, bool requirePlatform)
+    {
         var config = options.Value;
         var jira = config.Jira;
         // Durante la convivencia solo se admite el origen anterior si aún no se guardó ninguna conexión.
