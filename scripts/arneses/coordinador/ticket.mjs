@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { STATUS } from '../../../.github/bot/config.mjs';
 import { git } from '../comun/git.mjs';
+import { reservarFicha, validarFicha } from './ficha-publicada.mjs';
 import { describir, revisarArchivo, revisarSalida } from '../reglas/cambio.mjs';
 import { esConfiguracion } from '../reglas/reglas.mjs';
 import { detectorDeCopias } from '../reglas/duplicacion.mjs';
@@ -29,7 +30,7 @@ import { areas, comprobarTicket } from '../../docs-site/impacto.mjs';
 
 const leerJson = async ruta => JSON.parse(await readFile(ruta,'utf8'));
 const unica = lista => [...new Set(lista)];
-const uso = 'ticket.mjs paralelos|preparar|iniciar|ampliar|rojo|revisar|verificar|entregar|validar-pr|liberar|metricas|consumo|revision KAN-123';
+const uso = 'ticket.mjs paralelos|preparar|iniciar|ampliar|rojo|revisar|verificar|entregar|validar-pr|reservar-ficha|validar-ficha|liberar|metricas|consumo|revision KAN-123';
 const faltante = 'Actualizá el coordinador con actualizar.mjs o importá el corte completo con --stdin.';
 export async function guias(back, copiar = false) {
   for (const nombre of ['ticket/SKILL.md','ticket/estandar.md','pr/SKILL.md']) {
@@ -331,7 +332,7 @@ export async function flujo(roots, args, runner = ejecutarProceso, pendientes = 
   const [accion,key] = args;
   const ejecutar = () => operar(roots,args,runner);
   const aviso = avisoPausa(pendientes);
-  if (aviso && accion==='iniciar') throw new Error('No iniciar · '+aviso);
+  if (aviso && ['iniciar','reservar-ficha'].includes(accion)) throw new Error('No iniciar · '+aviso);
   if (aviso && accion==='preparar') return await ejecutar()+'\nNo iniciar · '+aviso;
   if (aviso && accion==='paralelos') return aviso+'\n'+await ejecutar();
   if (['preparar','paralelos','metricas','sincronizar'].includes(accion) || !/^KAN-[1-9]\d*$/.test(key))
@@ -362,6 +363,12 @@ async function operar(roots, args, runner) {
     await guias(roots.back);
     return validarPr(roots,dir,key,...rutas);
   }
+  if (accion==='reservar-ficha' || accion==='validar-ficha') {
+    await guias(roots.back);
+    return (accion==='reservar-ficha' ? reservarFicha : validarFicha)(roots,dir,key,rutas,runner);
+  }
+  if (accion==='revision' && (await reservas(dir)).get(key)?.reserva.ficha)
+    throw new Error('Liberá la ficha publicada antes de registrar una revisión.');
   if (accion==='revision') {
     if (rutas.length!==2 || !/^[1-9]\d{0,3}$/.test(rutas[0]) || !/^\d{1,5}$/.test(rutas[1])) throw new Error('Indicá vuelta y cantidad de hallazgos.');
     await registrar(dir,key,accion,{vuelta:Number(rutas[0]),hallazgos:Number(rutas[1])});
@@ -382,6 +389,7 @@ async function operar(roots, args, runner) {
     await unlink(estado);
     return 'Reserva local liberada sin cambiar Jira.';
   }
+  if (reserva?.ficha) throw new Error('La reserva de ficha publicada solo admite validar-ficha y liberar.');
   const inicio = accion === 'iniciar';
   const consulta = accion === 'preparar';
   const ampliar = accion === 'ampliar';
