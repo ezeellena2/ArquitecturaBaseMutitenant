@@ -56,7 +56,7 @@ La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acce
 
 Los [permisos de lectura](#quién-puede-ver-un-pedido) determinan qué pedidos podés [consultar desde el Asistente](../manual/organizacion/soporte.mdx#consultar-desde-el-asistente) y cuáles se incluyen en los reportes. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar.
 
-El canal interno de WhatsApp con cuenta de empresa vinculada admite únicamente la lista de **Míos** y las respuestas a pedidos propios del período vigente. La ficha por identificador puede incluir pedidos ajenos con lectura general y queda fuera de ese canal. La consulta no confirma la lectura.
+En la [prueba con WhatsApp simulado](../manual/whatsapp/asistentes.mdx#comportamientos-no-obvios), Internos permite consultar únicamente **Míos** y las respuestas a pedidos propios del período vigente con una cuenta de empresa vinculada. La ficha por identificador puede incluir pedidos ajenos con lectura general y queda fuera de ese canal. La consulta no confirma la lectura.
 
 En el WhatsApp de Plataforma no se pueden consultar pedidos ni crearlos escribiendo un mensaje libre. Si Plataforma habilitó la opción, la persona puede [iniciar un pedido guiado desde el menú](../manual/whatsapp/whatsapp-de-la-plataforma.mdx#paso-a-paso). Necesita una cuenta activa, el teléfono verificado, una membresía activa en la organización y el permiso `helpdesk.request`. Contestar un aviso solo devuelve el enlace al pedido si todavía tiene acceso.
 
