@@ -2,9 +2,12 @@ using System.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -15,8 +18,9 @@ using FluentValidation;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
-/// <summary>Prepara el pedido compartido de una integración. No interpreta el texto ni admite contexto, autor o capturas.</summary>
-internal sealed class HelpdeskActionSource(IEnumerable<IValidator<CreateHelpdeskRequest>> validators) : IAssistantActionPreparationSource
+/// <summary>El alta técnica sigue en la versión 1. La propuesta de una persona se revisa y se guarda desde la app.</summary>
+internal sealed partial class HelpdeskActionSource(IEnumerable<IValidator<CreateHelpdeskRequest>> validators,
+    ICurrentUser user, ITenantContext tenant, IMemberReader members, IHelpdeskSimilarReader similar) : IAssistantActionPreparationSource
 {
     private static readonly AssistantActionDefinition Create = new()
     {
@@ -40,29 +44,52 @@ internal sealed class HelpdeskActionSource(IEnumerable<IValidator<CreateHelpdesk
         ],
     };
 
-    public IReadOnlyList<AssistantActionDefinition> Definitions => [Create];
+    private static readonly AssistantActionDefinition Chat = Create with
+    {
+        Version = 2,
+        ConfirmIn = AssistantActionConfirmIn.Chat,
+        Exposure = CapabilityExposure.Organization
+            .Without(CapabilityChannel.Mcp, "La integración solo puede crear pedidos compartidos con la versión 1.")
+            .Without(CapabilityChannel.WhatsApp, "La propuesta personal se confirma en la aplicación."),
+        Fields =
+        [
+            .. Create.Fields,
+            new() { Name = "visibility", Type = AssistantActionFieldType.Text, Required = true, MaxLength = TextLimits.ShortName },
+            new() { Name = "attachments", Type = AssistantActionFieldType.Boolean, Required = true },
+        ],
+    };
+
+    public IReadOnlyList<AssistantActionDefinition> Definitions => [Create, Chat];
     public ResourceManager Texts => HelpdeskTexts.ResourceManager;
 
     public Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken cancellationToken)
     {
-        if (draft.Action.Key != Create.Key || !draft.RequireExactReferences || draft.TargetId is not null
-            || draft.CompanyId is not null || draft.Target is not null || draft.Values.Count != Create.Fields.Count)
+        var action = draft.RequireExactReferences ? Create : Chat;
+        if (draft.Action.Key != action.Key || draft.TargetId is not null
+            || draft.CompanyId is not null || draft.Target is not null || draft.Values.Count != action.Fields.Count)
             return Task.FromResult(Result.Failure<AssistantActionResolution>(RequestErrors.InvalidRequest));
         var values = new List<AssistantActionResolvedValue>();
-        foreach (var field in Create.Fields)
+        foreach (var field in action.Fields)
         {
             var input = draft.Values.FirstOrDefault(value => value.Field == field.Name);
             if (input is null || !field.Accepts(input.Value))
                 return Task.FromResult(Result.Failure<AssistantActionResolution>(AssistantActionInputs.Invalid(field.Name, ValidationError.ErrorCode)));
             values.Add(new(field.Name, input.Value, input.Value, null));
         }
-        return Task.FromResult(Result.Success(new AssistantActionResolution(Create, null, null, values)));
+        var resolution = new AssistantActionResolution(action, null, null, values);
+        return action == Chat ? ResolveChatAsync(resolution, cancellationToken) : Task.FromResult(Result.Success(resolution));
     }
 
     async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(
         AssistantActionResolution resolution, uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
-        if (!writing || expectedVersion is not null || resolution.Action.Key != Create.Key) return RequestErrors.InvalidRequest;
+        if (expectedVersion is not null || resolution.Action.Key != (writing ? Create : Chat).Key) return RequestErrors.InvalidRequest;
+        return await PrepareAsync(resolution, writing, cancellationToken);
+    }
+
+    private async Task<Result<AssistantActionSaveRequest>> PrepareAsync(AssistantActionResolution resolution,
+        bool integration, CancellationToken cancellationToken)
+    {
         string? Text(string field) => AssistantActionInputs.ResolvedOf(resolution, field) is { ValueKind: JsonValueKind.String } value
             ? value.GetString() : null;
         HelpdeskRequestType? type = Text("type") switch
@@ -71,14 +98,20 @@ internal sealed class HelpdeskActionSource(IEnumerable<IValidator<CreateHelpdesk
             nameof(HelpdeskRequestType.Improvement) => HelpdeskRequestType.Improvement,
             _ => null,
         };
-        var request = new CreateHelpdeskRequest(type, Text("title"), Text("description"), HelpdeskVisibility.Shared, null);
+        HelpdeskVisibility? visibility = integration ? HelpdeskVisibility.Shared : Text("visibility") switch
+        {
+            nameof(HelpdeskVisibility.Shared) => HelpdeskVisibility.Shared,
+            nameof(HelpdeskVisibility.Private) => HelpdeskVisibility.Private,
+            _ => null,
+        };
+        var request = new CreateHelpdeskRequest(type, Text("title"), Text("description"), visibility, null);
         var failure = await RequestValidator.ValidateAsync(request, validators, cancellationToken);
         return failure is null ? new AssistantActionSaveRequest(request)
             : AssistantActionInputs.OnActionFields(failure, JsonNamingPolicy.CamelCase.ConvertName);
     }
 
     public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
-        Task.FromResult(Result.Failure<AssistantActionReview>(RequestErrors.InvalidRequest));
+        ReviewChatAsync(resolution, cancellationToken);
 
     public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request,
         CancellationToken cancellationToken) =>

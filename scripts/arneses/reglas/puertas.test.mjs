@@ -47,6 +47,42 @@ test('por acción y versión, una excepción explicada conserva el canal disponi
   assert.match(matriz(datos).errores.join(),/contradice/);
 });
 
+test('el motivo MCP de una versión no bloquea a la otra ni exime otra ruta',()=>{
+  const par=()=>{
+    const datos=entrada();
+    datos.fuentes={};
+    const segunda={...accion,version:2};
+    datos.acciones.actions.push(segunda);
+    const canales=datos.catalogo.actions[0].channels;
+    datos.catalogo.actions.push({...segunda,channels:structuredClone(canales)});
+    canales[1]={channel:'mcp',on:true};
+    datos.porVersion=[{accion:'editar@2',mcp:'editar@1',ruta,motivo:'Requiere al titular en su sesión.'}];
+    return datos;
+  };
+  assert.deepEqual(matriz(par()).errores,[]);
+  for (const romper of [
+    d=>d.porVersion=[],
+    d=>d.porVersion[0].motivo='pendiente',
+    d=>d.porVersion[0].ruta='PUT api/otra',
+    d=>d.porVersion[0].mcp='editar@3',
+    d=>d.porVersion[0].accion='editar@3',
+    d=>d.catalogo.actions.shift(),
+    d=>d.acciones.actions[0].kind=d.catalogo.actions[0].kind='remove',
+    d=>d.acciones.actions[0].module=d.catalogo.actions[0].module='otro',
+    d=>d.catalogo.actions[1].channels[1].reason='Motivo distinto.',
+    d=>d.porVersion.push({...d.porVersion[0]}),
+    d=>d.catalogo.actions[1].channels[1].on=true,
+    d=>d.catalogo.actions[0].channels[1]={channel:'mcp',on:false,reason:'Otro caso.'},
+    d=>d.acciones.actions[0].requirement=d.catalogo.actions[0].requirement={permission:'otro'},
+    d=>d.acciones.actions[0].id=d.catalogo.actions[0].id='otra',
+    d=>d.fuentes['ejemplo.tsv']=ruta+'\tmcp\tReservada a la persona.',
+  ]) {
+    const datos=structuredClone(par());
+    romper(datos);
+    assert.ok(matriz(datos).errores.length,String(romper));
+  }
+});
+
 test('frena la puerta sin motivo, la versión faltante y el permiso o destino distinto',()=>{
   for (const romper of [
     d=>delete d.catalogo.actions[0].channels[1].reason,
