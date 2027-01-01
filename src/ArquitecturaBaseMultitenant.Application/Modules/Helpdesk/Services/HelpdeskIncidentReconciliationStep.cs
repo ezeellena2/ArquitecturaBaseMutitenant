@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Concilia únicamente el ámbito reservado. La intención durable precede al comentario y el reintento solo lo busca.</summary>
 internal sealed class HelpdeskIncidentReconciliationStep(IHelpdeskIncidentDispatchService dispatch, HelpdeskSyncGuard guard,
     IHelpdeskTicketClient tickets, IHelpdeskConversationClient client, IHelpdeskPlatformIncidentClient platform, HelpdeskAvailability availability,
-    TimeProvider clock, ILogger<HelpdeskIncidentReconciliationStep> logger)
+    TimeProvider clock, ILogger<HelpdeskIncidentReconciliationStep> logger) : IHelpdeskIncidentSyncStep
 {
     public Task<Result> ExecuteAsync(Guid incidentId, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HelpdeskIncidentReconcile", async () =>
