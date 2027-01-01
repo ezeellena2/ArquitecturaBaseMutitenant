@@ -71,10 +71,13 @@ export function declaraciones(texto, spec, plan) {
     const dir = carpeta(spec);
     // Una línea Spec también puede enlazar revisiones y contratos de referencia.
     const rutas = referencias(texto,plan).filter(a=>esSpec(a) || /^docs\/plans\/formularios\/[^/]+\.md$/.test(a));
-    const propias = Boolean(dir) && rutas.includes(dir+'/spec.md') &&
+    const anexos = porPlan(plan)?.anexos ?? [];
+    const faltantes = ['spec.md',...anexos.map(a=>'spec-parte-'+a+'.md')]
+      .map(n=>dir+'/'+n).filter(r=>!rutas.includes(r));
+    const propias = Boolean(dir) && !faltantes.length &&
       rutas.every(a=>esSpec(a) && a.startsWith(dir+'/spec'));
     const nombres = rutas.map(a=>posix.basename(a,'.md').replace(/^spec/,spec));
-    return { propias, nombres };
+    return { propias, nombres, faltantes };
   }
   const linea = texto.split(/\r?\n/).find(l=>/\bSpec:/.test(l)) ?? '';
   const nombres = [...linea.matchAll(/\(formularios\/([\w-]+)\.md\)/g)].map(m=>m[1]);
@@ -99,9 +102,11 @@ async function iniciar(ruta) {
   if (terminado(texto)) throw new Error('No se inicia una entrega sobre un plan cerrado o un insumo');
   const {spec} = porPlan(plan);
   if (spec) {
-    const {propias,nombres} = declaraciones(texto,spec,plan);
-    if (!propias || nombres.some(s=>!existsSync(resolve(carpeta(spec),'spec'+s.slice(spec.length)+'.md'))))
-      throw new Error('Comprobar la spec de '+clave+' y sus partes');
+    const {propias,nombres,faltantes} = declaraciones(texto,spec,plan);
+    const ausentes = nombres.map(s=>carpeta(spec)+'/spec'+s.slice(spec.length)+'.md')
+      .filter(r=>!existsSync(resolve(r)));
+    if (!propias || ausentes.length)
+      throw new Error(['Comprobar la spec de '+clave+' y sus partes',...faltantes,...ausentes].join(' · '));
   }
   const { ejecutar } = await import('../alinear-etapas/premisas.mjs');
   if (await ejecutar(process.cwd(),[ruta,'--verificar'],console.error))

@@ -24,8 +24,8 @@ Necesitás **Administrar configuración de plataforma** y que Soporte esté disp
 
 Si todavía no guardaste y preferís volver a los valores originales, usá **Descartar cambios**.
 
-<Frame caption="Cada campo muestra su unidad y los valores que admite.">
-  <img src="/manual/plataforma/img/soporte-topes.jpg" alt="Configuración de Soporte con topes de pedidos, capturas, confirmación de soluciones y conservación." />
+<Frame caption="En este ejemplo, el tope diario se configuró en 37 incidentes por organización y otros 37 para Plataforma.">
+  <img src="/manual/plataforma/img/soporte-topes.jpg" alt="Configuración de Soporte con topes de pedidos, incidentes, capturas, confirmación de soluciones y conservación." />
 </Frame>
 
 ## Qué cambia
@@ -33,11 +33,18 @@ Si todavía no guardaste y preferís volver a los valores originales, usá **Des
 | Campo | Valores permitidos | Alcance |
 |---|---|---|
 | **Pedidos por hora** | De 1 a 100 | Cada persona o integración tiene su propio tope. Los distintos canales comparten ese tope. |
+| **Incidentes por día** | De 0 a 2.147.483.647 | Limita los incidentes nuevos por separado en cada organización y en Plataforma. El día comienza a las 00:00 UTC. |
 | **Capturas por pedido** | De 0 a 10 | Con 0 se puede enviar el texto, pero no adjuntar imágenes nuevas. |
 | **Tamaño de cada una** | De 1 a 10 MB | El límite corresponde a cada captura PNG o JPEG por separado. |
 | **Esperar la confirmación** | De 1 a 90 días | Tiempo que tiene quien hizo el pedido para responder **¿Se arregló?**. El vencimiento de este plazo no borra el pedido. |
 | **Después de cerrado** | De 30 a 365 días | Plazo de conservación de un pedido cerrado y sus capturas. |
 | **Sin cambios** | De 180 a 730 días | También alcanza a los pedidos que siguen abiertos. Tiene que ser igual o mayor que **Después de cerrado**. |
+
+## Incidentes por día
+
+En **Pedidos**, junto a **Pedidos por hora**, elegí el máximo de incidentes nuevos. Si elegís 5 y una organización ya registró cinco fallas distintas hoy, las demás organizaciones y Plataforma conservan cada una su propio cupo.
+
+Con 0 se impide crear incidentes nuevos. Las repeticiones de una falla ya registrada se siguen contando y pueden reabrir un incidente resuelto. El tope de pedidos de las personas se configura por separado.
 
 ## Comportamientos no obvios
 
@@ -54,6 +61,7 @@ Antes de acortar un plazo de conservación, tené en cuenta los pedidos existent
 
 ## Para probar
 
+- En una instalación de prueba, cambiá solo **Incidentes por día** a 0. Revisá el valor anterior y el nuevo. Comprobá que se exija un motivo y que, al guardar y volver a entrar, el campo siga en 0. Verificá que un operador con permiso de lectura de la bandeja solamente no pueda configurarlo.
 - En **Esperar la confirmación**, probá 0 y 91 días. Verificá que se indiquen los límites. Elegí un valor válido y comprobá que al revisar el cambio no aparezca una advertencia de borrado por ese campo.
 
 - Sin modificar valores, comprobá que **Revisar cambios** esté deshabilitado. Cambiá un tope, tocá **Descartar cambios** y verificá que vuelva al valor guardado.

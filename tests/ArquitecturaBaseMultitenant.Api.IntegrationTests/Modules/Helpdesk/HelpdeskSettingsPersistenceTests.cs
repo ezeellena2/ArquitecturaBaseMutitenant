@@ -108,7 +108,7 @@ public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
     private static HttpClient Client(WebApplicationFactory<Program> host) =>
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
-    private static async Task<Guid> AuthorizeAsync(WebApplicationFactory<Program> host, HttpClient client, string permission)
+    internal static async Task<Guid> AuthorizeAsync(WebApplicationFactory<Program> host, HttpClient client, string permission)
     {
         var account = await AccountJourney.RegisterAsync(host, client, Ct);
         await PlatformOperators.GrantAsync(host.Services, account.UserId, [permission], Ct);

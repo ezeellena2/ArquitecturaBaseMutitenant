@@ -13,6 +13,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Request.PrivateTitle" xml:space="preserve"><value>Private request</value></data>
+  <data name="Request.SystemFailureTitle" xml:space="preserve"><value>The request could not be processed</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
   <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>My support requests</value></data>
   <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by status, type, date, title or number. If nothing matches, retry without the search text.</value></data>
@@ -60,6 +61,7 @@
   <data name="Report.helpdesk_requests@1.Value.origin.Assistant" xml:space="preserve"><value>Assistant</value></data>
   <data name="Report.helpdesk_requests@1.Value.origin.WhatsApp" xml:space="preserve"><value>WhatsApp</value></data>
   <data name="Report.helpdesk_requests@1.Value.origin.Mcp" xml:space="preserve"><value>MCP integration</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.System" xml:space="preserve"><value>System</value></data>
   <data name="Helpdesk.Request.NotFound" xml:space="preserve"><value>We couldn’t find the support request.</value></data>
   <data name="Helpdesk.Request.HourlyLimitReached" xml:space="preserve"><value>You’ve reached the hourly request limit. Try again later.</value></data>
   <data name="Helpdesk.Request.UploadBusy" xml:space="preserve"><value>An upload is already in progress. Wait a moment and try again.</value></data>
@@ -134,4 +136,6 @@
   <data name="Helpdesk.Joined" xml:space="preserve"><value>This happens to me too.</value></data>
   <data name="Helpdesk.Fixed" xml:space="preserve"><value>It’s fixed.</value></data>
   <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Still happens: {0}</value></data>
+  <data name="Helpdesk.IncidentRecurred" xml:space="preserve"><value>It happened again.</value></data>
+  <data name="Helpdesk.PlatformIncident" xml:space="preserve"><value>Platform failure.</value></data>
 </root>

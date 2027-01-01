@@ -7,6 +7,71 @@ const pagina = 'paginado-y-busqueda', referencia = 'datos-de-referencia', archiv
 const infra = 'src/ArquitecturaBaseMultitenant.Infrastructure/';
 const semilla = infra+'Persistence/Seed/ReferenceData/';
 
+const terminal = /\b(?:To(?:Array|List|Dictionary|HashSet|PagedResult)|(?:Long)?Count)(?:Async)?\s*\(/;
+
+// Un grep por revisión, solo ante una posible lectura. La marca sigue en Domain y el
+// nombre de la propiedad en el contexto. No inferimos plurales ni mantenemos otra lista.
+export function lectorDeCrecimiento(raiz,revision) {
+  let indice;
+  return async (archivo,texto) => {
+    if (!/^src\/[^/]+\.Infrastructure\//.test(archivo) || !terminal.test(texto)) return;
+    if (indice) return indice;
+    const tipos = new Set(), propiedades = new Map();
+    let fuente;
+    try {
+      fuente = await git(raiz,['grep','-h','-E','-B','4','-e','IGrowsWithoutBound|DbSet[[:space:]]*<',
+        revision || '--cached','--','src/*.Domain/*.cs','src/*.Infrastructure/*DbContext.cs']);
+    } catch (error) {
+      if (error.code !== 1) throw error;
+      fuente = '';
+    }
+    for (const m of fuente.matchAll(/^[ \t]*(?:(?:public|internal|sealed|abstract|partial)\s+)*class\s+(\w+)\s*:[^;{}/-]*\bIGrowsWithoutBound\b/gm))
+      tipos.add(m[1]);
+    for (const m of fuente.matchAll(/^[ \t]*(?:public|internal)\s+DbSet\s*<\s*(?:\w+\.)*(\w+)\s*>\s+(\w+)/gm))
+      if (tipos.has(m[1])) propiedades.set(m[2],m[1]);
+    indice = {tipos,propiedades};
+    return indice;
+  };
+}
+
+// Seguimos solo la cadena exterior conocida. Un Take de una colección hija no
+// limita al padre. Las expresiones compuestas quedan para el SQL registrado.
+function revisarCrecimiento(codigo,marcar,{tipos,propiedades}) {
+  const origen = /\b(?:\w+\s*\.\s*Set\s*<\s*(?:\w+\.)*(\w+)\s*>\s*\(\s*\)|_?(?:context|db|dbContext|ctx)\s*\.\s*(\w+))(?=\s*\.)/g;
+  const paso = /\s*\.\s*(\w+)\s*\(/y;
+  for (const raiz of codigo.matchAll(origen)) {
+    const tipo = raiz[1] ?? propiedades.get(raiz[2]);
+    if (!tipos.has(tipo)) continue;
+    let fin = raiz.index+raiz[0].length, filtro = false, salto = false;
+    while (fin < codigo.length) {
+      paso.lastIndex = fin;
+      const llamada = paso.exec(codigo);
+      if (!llamada) break;
+      const operacion = llamada[1], lista = argumentos(codigo,paso.lastIndex);
+      if (!lista) break;
+      fin = lista.fin;
+      const primero = lista.args[0];
+      if (operacion === 'Take') {
+        if (!salto) break;
+      } else if (operacion === 'Skip') {
+        salto ||= primero !== '0';
+      } else if (operacion === 'Where') {
+        const condicion = primero.replace(/^\w+\s*=>\s*(?:\w+\.TenantId\s*==\s*[\w.]+\s*&&\s*)?/,'');
+        if (/^(?:\w+\.Id\s*==\s*[\w.]+|[\w.]+\.Contains\(\w+\.Id\))$/.test(condicion)) break;
+        filtro ||= !/^\w+\.TenantId\s*==\s*[\w.]+$/.test(condicion);
+      } else if (terminal.test(llamada[0])) {
+        const conteo = operacion.includes('Count');
+        filtro ||= conteo && (primero.includes('=>') || lista.args.length > 1 || !operacion.endsWith('Async') && !!primero);
+        const accion = salto || operacion === 'ToPagedResultAsync' ? 'paginar por desplazamiento'
+          : conteo ? 'calcular el total' : 'materializar la consulta';
+        marcar(raiz.index, fin-raiz.index, 'ciclo-de-vida',
+          tipo+' crece sin límite. Antes de '+accion+', usá cursor o un lote con Take en la base. Verificá el SQL y el alcance del filtro.',filtro);
+        break;
+      } else if (!/^(?:AsNoTracking(?:WithIdentityResolution)?|AsQueryable|OrderBy(?:Descending)?|ThenBy(?:Descending)?|Select|ApplySort|TagWith)$/.test(operacion)) break;
+    }
+  }
+}
+
 // Una consulta Git por cambio como máximo. Solo se piden códigos, sin generar
 // catálogos y sin aceptar los datos sin preparar del directorio de trabajo.
 export function lectorDeCodigos(raiz,revision) {
@@ -80,7 +145,8 @@ function revisarEntidades(archivo,codigo,marcar) {
   }
 }
 
-export function revisarListados(archivo,codigo,buscar,marcar) {
+export function revisarListados(archivo,codigo,buscar,marcar,crecientes) {
+  if (crecientes) revisarCrecimiento(codigo,marcar,crecientes);
   buscar(/\benum\s+\w*(?:Currency|Country|TimeZone|Culture|TaxId)\w*\b/gi,referencia,
     'Usá el catálogo en vez de declarar un enum de datos de referencia. Consultá ReferenceDataHardcodeTests.');
   if (/\.Infrastructure\/.*(?:\/Readers\/|\/Repositories\/|Reader\.cs$|Repository\.cs$)/.test(archivo))

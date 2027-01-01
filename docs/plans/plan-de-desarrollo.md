@@ -82,6 +82,7 @@ El historial se recupera con git show historial-docs:<ruta>, sin cargar planes c
 
 | Etapa | Estado | Fuente vigente |
 |---|---|---|
+| SEG · Seguridad transversal | Tras AUD. Fases 0, 1, 2 y 3 para todos los desarrollos del back y del front. En curso la preparación del catálogo común. La adopción por operación y los bloqueos de CI se verifican por separado. | [Plan](auditoria/seguridad/plan.md) · [Contrato](auditoria/seguridad/spec.md) |
 | 0 · Esqueleto | Cerrada | [Backend](../architecture/backend.md), [front](../../../ArquitecturaBaseMutitenantFront/docs/architecture/frontend.md) |
 | 1 · Núcleo transversal | Cerrada | [Fichas](../rules/README.md), [datos de referencia](../architecture/datos-de-referencia.md) |
 | 2 · Persistencia/aislamiento | Cerrada | [Persistencia](../rules/persistencia-ef.md), [multitenancy](../architecture/multitenancy.md) |
@@ -139,6 +140,8 @@ El historial se recupera con git show historial-docs:<ruta>, sin cargar planes c
 | Bases externas de solo lectura por túnel | **Pendiente (`KAN-477`)**, con `KAN-341` verificada. Aplicar SQL-K0 según §9 del plan, con ambos modos de túnel y alcance por empresa. Con `K0` cerrado se escribe la ADR definitiva y se contrastan los [tableros aprobados](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/blob/e3da0f55/docs/design/lienzo/canvas-bx.json#L186) con los resultados y el [alcance por empresa aprobado en KAN-784](integraciones/bases-externas-por-tunel/plan.md#kan-784--alcance-por-empresa) | [Borrador y K0](integraciones/bases-externas-por-tunel/plan.md) |
 
 ## Etapa 10: despliegue y operación
+
+[E10-R · Históricos y capacidad](almacenamiento/10-historicos/plan.md) · [Spec](almacenamiento/10-historicos/spec.md). R01 y R02 incorporan inventario y controles en esta entrega. Siguen pendientes R03 consultas, R04 índices, R05 particiones, R06 conservación, R07 archivo, R08 reportes, R09 traslado, R10 métricas, R11 carga y R12 contingencias. Antes de abrir se verifica el tramo B con una base compartida. Los tramos C y D se activan por necesidad y medición. E10-H continúa en pausa.
 Seguí el [orden aprobado del traspaso 22](#orden-aprobado-del-traspaso-22) y el [plan de E10 por tema](despliegue/10-despliegue/plan.md). Reúne los requisitos previos, las decisiones pendientes, las tareas de ambos repos y las pruebas con proveedores reales. De los demás desarrollos solo prueba el destino, sin frenar su código. El primer despliegue va con una sola base compartida: mudar organizaciones a otra ([E10-H](almacenamiento/10-almacenamiento-hibrido/plan.md#en-pausa)) está en pausa.
 
 - [Infraestructura](despliegue/10-despliegue/plan.md#infraestructura) incluye la imagen con `PublishContainer`, el migrador de la imagen, los contratos cruzados y el despliegue con GitHub Actions y OIDC.

@@ -20,6 +20,7 @@ flowchart TD
 3. **Fecha civil** (vencimiento, nacimiento): `DateOnly`, columna `date`. **Hora civil** (horario de atención): `TimeOnly`, columna `time`.
 4. **JSON:** `"2026-09-27T17:35:00Z"`, `"2026-09-27"` y `"14:30:00"`. Un instante sin offset se rechaza con 400.
 5. **Días civiles.** Usá `ITimeZoneService.GetDayRangeUtc(fecha, zona)` con la zona del contexto. Calculá el inicio y el fin de un mes con sus límites civiles. Sumar 24 horas a un instante puede dejar afuera parte del día o incluir horas del siguiente.
+6. **Pruebas de períodos.** Para consultar el mes de un consumo, usá el instante del consumo y la zona que rige ese período. Probá el cambio de mes con reloj controlado antes y al llegar a la medianoche local. En el Asistente, el uso de la organización sigue su mes lógico y el tope personal sigue UTC.
 
 ```csharp
 if (text is null
@@ -62,6 +63,7 @@ if (text is null
 ## Lo verifica
 - `UtcDateTimeTests` (E1): un instante sin offset se rechaza y la salida lleva `Z`.
 - `TimeZoneServiceTests` (E1): rangos de día y offsets, también históricos y con cambio de horario.
+- `AssistantUsageMonthTests` (E1): al empezar enero en UTC todavía corresponde diciembre en Buenos Aires hasta la medianoche local.
 - `NoManualFormattingTests` (E0): nadie formatea fechas ni números fuera de `DisplayFormatter`.
 - `DisplayFormatterTests` (E1): fechas, horas, meses y lo transcurrido, con los casos de `format-cases.json`.
 - `CultureProfilesTests` (E1): calendario, separadores y caída de cultura.

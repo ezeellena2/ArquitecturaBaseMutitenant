@@ -67,4 +67,4 @@ flowchart TD
 - `BannedSymbols.txt`: `FromSqlRaw`, `ExecuteSqlRaw` y `SqlQueryRaw` rompen el build (RS0030), también en los tests
 
 ## Detalle
-[backend.md §9](../architecture/backend.md#9-persistencia)
+[Ciclo de vida](ciclo-de-vida.md) · [backend.md §9](../architecture/backend.md#9-persistencia)

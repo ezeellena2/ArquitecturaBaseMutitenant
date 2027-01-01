@@ -217,3 +217,34 @@ test('los planes nuevos tienen área y las tres entradas generales siguen dispon
   for (const ruta of ['README.md','plantilla.md','plan-de-desarrollo.md','soporte/plan.md'])
     assert.deepEqual(revisar(ruta),[]);
 });
+
+test('H01 acepta la adopción sobre las tablas previas y solo permite reducir candidatas sin marca', async () => {
+  const { revisarDocumento } = await import('./documentacion.mjs');
+  const archivo = 'docs/plans/almacenamiento/10-almacenamiento-hibrido/inventario.md';
+  const fila = (tablas,familia) => '| '+tablas+' | central | Motivo | Propios |'+(familia ? ' '+familia+' |' : '');
+  const anterior = fila('`tenant.A`, `tenant.B`');
+  const candidata = fila('`tenant.A`, `tenant.B`','Eventos?');
+  const vigente = fila('`tenant.A`','Eventos?')+'\n'+fila('`tenant.B`','Eventos');
+  const evaluar = (a,b) => revisarDocumento(archivo,a,b).salida.filter(h=>h.tipo==='ciclo-de-vida');
+  assert.deepEqual(evaluar(anterior,candidata),[]);
+  assert.deepEqual(evaluar(candidata,vigente),[]);
+  assert.equal(evaluar(vigente,candidata)[0]?.aviso,false);
+  assert.match(evaluar(candidata,fila('`tenant.A`, `tenant.C`','Eventos?'))[0]?.real,/tenant\.C/);
+  assert.equal(evaluar(null,candidata).length,2);
+});
+
+test('un lector nuevo sin cambio de plan pide revisar el paso 3 sin frenar un arreglo', async t => {
+  const {dir,escribir,commit} = await entorno(t);
+  await escribir('docs/rules/ciclo-de-vida.md',ficha);
+  await commit();
+  const ruta = 'src/App.Infrastructure/Persistence/Readers/EventsReader.cs';
+  const evaluar = async (...args) => (await controlar(dir,...args)).filter(h=>h.tipo==='ciclo-de-vida');
+  await escribir(ruta,'class EventsReader {}');
+  const avisos = await evaluar();
+  assert.equal(avisos.length,1);
+  assert.equal(avisos[0].aviso,true);
+  await commit();
+  assert.deepEqual(await evaluar(['HEAD^','HEAD']),avisos);
+  await escribir(ruta,'class EventsReader { /* ajuste */ }');
+  assert.deepEqual(await evaluar(),[]);
+});

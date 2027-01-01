@@ -23,5 +23,8 @@ public sealed partial class TenantScopeUsageTests
     {
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskSafetyNetParticipant");
         declared.Add(HelpdeskNoticeSender);
+        // B21. Una captura por ámbito del servidor. El consumidor relee la vigencia antes de confirmar.
+        // HelpdeskFailurePumpTests.A_repeat_reopens_only_its_own_resolution_once_through_fresh_scopes.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskFailurePump");
     }
 }

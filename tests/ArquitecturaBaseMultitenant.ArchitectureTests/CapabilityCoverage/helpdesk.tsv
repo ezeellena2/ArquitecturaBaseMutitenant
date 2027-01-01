@@ -15,3 +15,6 @@ PUT api/organization/helpdesk/notice-preferences	todos	S2b: Solo la persona elig
 PUT api/organization/helpdesk/requests/{id}/mute	todos	S2b: Solo el participante decide su silencio en el pedido. Una credencial técnica no participa. El botón del chat requiere la acción asistida.
 POST api/organization/helpdesk/requests/similar/search	todos	S4: La sugerencia usa el título del borrador personal antes del alta. Solo la pantalla actual puede ofrecerla. La tarjeta asistida requiere F7 y F10.
 POST api/organization/helpdesk/requests/{id}/joins	todos	S4: Sumarse requiere revisar el pedido y confirmar la participación personal. Una credencial técnica no participa. La tarjeta asistida requiere F7 y F10.
+GET api/organization/helpdesk/incidents/{id}	todos	S6: La apertura revalida la membresía de la pantalla. La misma referencia, fecha y estado están en la consulta De todos con lectura total.
+GET api/platform/helpdesk/incidents	todos	S6: La bandeja técnica de todas las organizaciones requiere la sesión del operador. Las credenciales de empresa no representan a Plataforma.
+GET api/platform/helpdesk/incidents/{id}	todos	S6: El diagnóstico técnico queda en la pantalla del operador autorizado. H4 impide enviarlo al modelo o a una integración.

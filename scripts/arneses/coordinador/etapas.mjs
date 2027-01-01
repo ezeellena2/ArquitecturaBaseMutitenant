@@ -6,9 +6,9 @@ const pendiente = 'pendiente';
 const curso = 'en curso';
 const codigo = 'código listo';
 const externa = 'externa';
-const pasos = (grupo) => (id, nombre, anteriores = '', estado = pendiente, tickets = [], plan, spec) =>
+const pasos = (grupo) => (id, nombre, anteriores = '', estado = pendiente, tickets = [], plan, spec, anexos) =>
   filas.push({ grupo, id, nombre, requiere: anteriores.split(' ').filter(Boolean), estado,
-    tickets: tickets.map(n => 'KAN-' + n), plan, spec });
+    tickets: tickets.map(n => 'KAN-' + n), plan, spec, anexos });
 
 const base = pasos('Base');
 const iniciales = ['Esqueleto','Núcleo transversal','Persistencia y aislamiento','Identidad y cuenta',
@@ -22,6 +22,8 @@ base('VIGENCIA','Vigencias de la cola de salida','',verificada,[475]);
 
 const local = pasos('Cierre local');
 local('AUD','Línea base local de auditoría con pendientes declarados','',verificada,[],undefined,'auditoria-tecnica');
+local('SEG','Seguridad transversal por operación','AUD',curso,[],'seguridad','seguridad',
+  ['preguntas','casos','canales']);
 local('REV-AUD','Auditoría · conciliar hallazgos y confirmar cierre local','AUD',verificada);
 local('ARNESES','Arneses · confirmar cobertura y cierre de los controles transversales','',verificada);
 local('ASIGNAR','Revisar la cola antes de habilitar nuevos tickets','REV-AUD RABBIT ARNESES');
@@ -87,6 +89,7 @@ t('META','Alta de proveedor y demostraciones','',externa,[858]);
 
 const op = pasos('E10 · operación');
 op('H01','Límites de datos y transacciones','INTEGRAL',verificada,[],'10-almacenamiento-hibrido');
+op('E10-R','Históricos y capacidad','H01',curso,[],'10-historicos','10-historicos');
 op('K1','Contrato de despliegue','H01',pendiente,[],'10-contrato');
 op('E10-PLAN','Despliegue y operación','INTEGRAL',pendiente,[],'10-despliegue');
 op('INFRA','Infraestructura y copias · B11, B7, B4 y F3','K1',pendiente,[],'10-arranque-y-copias');

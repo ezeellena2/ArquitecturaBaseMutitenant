@@ -67,6 +67,8 @@ Está en [Petición y pipeline HTTP](backend-peticion.md#8-contexto-de-la-petici
 
 ## 9. Persistencia
 
+Desde el plan aplicá [ciclo de vida, históricos y escala](../rules/ciclo-de-vida.md) a las tablas y a las consultas. La [ADR 0084](../decisions/0084-ciclo-de-vida.md) define qué medir antes de cambiar de almacenamiento.
+
 Está en [Datos, fechas y formatos](backend-datos.md#9-persistencia).
 
 ## 10. Auditoría

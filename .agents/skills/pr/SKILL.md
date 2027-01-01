@@ -9,6 +9,8 @@ Lleva a `main` un trabajo terminado y le explica a una persona en qué está cad
 
 Para un ticket individual rige además [la guía de tickets](../ticket/SKILL.md), que define los estados, la reserva y la entrega.
 
+**[Ciclo de vida](../../../docs/rules/ciclo-de-vida.md).** En cada desarrollo revisá la fila de crecimiento del paso 3, la clasificación de las tablas y el cierre contra código y resultados. Contrastá consultas operativas, históricas y analíticas con el volumen y la concentración a diez años, también en el cliente.
+
 ## 1. Antes de empezar
 
 1. **Traé `main` a tu rama:** `git fetch -q origin` y `git merge origin/main`. Resolvé lo que choque y volvé a probar eso. El CI compila tu rama unida con `main`, y una prueba nueva de otro chat puede no compilar con tu cambio.
@@ -41,6 +43,10 @@ Para un ticket individual rige además [la guía de tickets](../ticket/SKILL.md)
 ## 5. Abrir el PR
 
 Para un ticket individual, antes del push ejecutá desde el back principal `node scripts/arneses/coordinador/ticket.mjs validar-pr KAN-<n> <back|front> <sha>`. Si el commit difiere, frená y volvé a verificar. No alcanza con que coincidan los nombres de archivo.
+
+Si el CI de una [ficha web ya publicada](../ticket/SKILL.md#ficha-web-ya-publicada) exige quitar líneas vacías, conservá la validación del original. Para el único hijo documental exigí reserva, `validar-ficha` y revisión del incremento. Publicá el SHA comprobado sobre la misma punta, sin forzar.
+
+Para retirar la clave interna de un [título de una ficha del servidor](../ticket/SKILL.md#título-de-una-ficha-del-servidor), exigí `validar-titulo` sobre el hijo, con el padre verificado, el árbol y la página convertida. Conservá la clave en el PR y en el plan interno.
 
 1. `git push -u origin <rama>` y después `gh pr create --base main --title "<tipo>(<área>): <qué> (KAN-…)" --body-file <cuerpo>`. Usá el mismo nombre de rama en los dos repos: el CI del front busca esa rama en el back.
 2. **El cuerpo:** qué cambia, con una fila por ticket si hay varios; «Revisión», con las reglas y los cazadores; «Cómo se probó», con números; `Jira: KAN-…` si corresponde y el pie de Claude Code.

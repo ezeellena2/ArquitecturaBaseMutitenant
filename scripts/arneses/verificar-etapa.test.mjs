@@ -340,3 +340,11 @@ test('verificación de la etapa trasladada por ruta Windows o clave histórica',
   const retirado = await correr(respondedor(),{clave:'n1-bandeja'});
   assert.ok(retirado.llamadas.some(l=>l.prompt.includes('n01-bandeja/plan.md') && l.prompt.includes('etapa-n1-bandeja.md')));
 });
+
+test('la revisión de volumen y la verificación piden contrastar el ciclo de vida con el código', async () => {
+  const etapa = await readFile(join(dirname(ruta),'etapa.js'),'utf8');
+  assert.match(etapa.slice(etapa.indexOf("id: 'volumen'"),etapa.indexOf("id: 'volumen'")+1600), /ciclo-de-vida\.md/);
+  const verificacion = fuente.slice(fuente.indexOf('function pLeer()'),fuente.indexOf('function pCasos('));
+  assert.match(verificacion, /premisas\.mjs .*--cierre/);
+  assert.match(verificacion, /ciclo-de-vida\.md/);
+});

@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -91,6 +92,9 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
 
     /// <summary>La zona del perfil de las cuentas de prueba y de sus organizaciones (las de su país).</summary>
     internal const string TestTimeZoneId = "America/Argentina/Buenos_Aires";
+
+    internal static string OrganizationUsageMonth(ITimeZoneService zones, DateTime instantUtc) =>
+        zones.ConvertToLocal(instantUtc, TestTimeZoneId).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// 271: el cupo diario de esta sesión, ahora: el de la organización en el acceso de empresa, cortado a la medianoche de su

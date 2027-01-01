@@ -4,6 +4,8 @@ Usá esta referencia junto con el [catálogo de controles](../guides/auditoria-t
 
 ## Límites aprobados
 
+[Históricos y capacidad R10–R12](../plans/almacenamiento/10-historicos/plan.md) reutiliza estos límites por corte y perfil. Una estimación a diez años no acredita una medición. Registrar por separado saturación del origen, recuperación histórica y recuperación ante desastre.
+
 El perfil **Hoy 2026-12-16 v1** rige desde la planificación de un [desarrollo](../guides/nuevo-desarrollo.md). El motor en `scripts/auditoria/limites.mjs` compara los valores sin redondearlos. Los porcentajes de su entrada se expresan de 0 a 100. La ausencia de un dato no equivale a cero. Las metas califican la evidencia del entorno y el volumen declarados.
 
 | Control | Criterio de aprobación |

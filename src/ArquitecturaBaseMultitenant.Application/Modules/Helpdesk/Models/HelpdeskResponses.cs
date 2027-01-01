@@ -9,7 +9,8 @@ public sealed record HelpdeskLimitsResponse(int RequestsPerHour, int MaxCaptures
 
 public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
     int ClosedRetentionDays, int InactiveRetentionDays, uint Version,
-    int ConfirmationDays = HelpdeskSettingsLimits.DefaultConfirmationDays);
+    int ConfirmationDays = HelpdeskSettingsLimits.DefaultConfirmationDays,
+    int DailyIncidentLimit = HelpdeskSettingsLimits.DefaultDailyIncidentLimit);
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)
 {
@@ -29,6 +30,8 @@ public sealed record HelpdeskRequestListItemResponse(Guid Id, string? Number, He
     string Title, HelpdeskRequestStatus Status, DateTime StatusChangedAtUtc, DateTime CreatedAtUtc,
     bool IsPrivate, string? RequestedBy, bool Unseen = false)
 {
+    public HelpdeskFailureSummary? SystemFailure { get; init; }
+
     public override string ToString() => nameof(HelpdeskRequestListItemResponse);
 }
 

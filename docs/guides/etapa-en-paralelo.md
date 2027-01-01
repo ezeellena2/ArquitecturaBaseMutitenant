@@ -27,6 +27,8 @@ Las partes 2a y 2b corren al mismo tiempo.
 
 ## Reglas
 
+Antes de separar tareas acordá el [ciclo de vida](../rules/ciclo-de-vida.md) y el contrato de paginado, histórico y reportes a diez años. En la revisión reuní lector, cliente y resultado de volumen, o verificá la exclusión del paso 3.
+
 - **El contrato manda.** Si en la parte 2 hace falta cambiarlo, lo decide quien programa y lo anota en «Cambios al contrato» del plan, y el cambio se hace en los dos repos. Al usuario se le pregunta solo si cambia lo que una persona ve o puede hacer.
 - **Cada agente toca solo su repo.** El del front no edita el back, y al revés. Los commits van en la [rama de cada repo](../../AGENTS.md#forma-de-trabajo), con el mismo nombre.
 - **Las pantallas salen del tablero vigente.** Si a un tablero le falta un estado, se le pide a Diseño y se sigue con el resto. Una pantalla nueva entera necesita su tablero aprobado antes de programarse.
