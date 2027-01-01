@@ -6,6 +6,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 /// <summary>Destino por la Api. Solo recibe reservas del servidor y deja cada parte pendiente en el diario privado.</summary>
 internal sealed class LocalFileUploadGrants(IFileStore store, TimeProvider clock) : IFileUploadGrants
 {
+    internal const string BlockCategory = "upload-block";
+
     public FileUploadGrant? Resolve(FileUploadGrant reserved, FileUploadGrant? previous)
     {
         if (!Valid(reserved)) return null;
@@ -32,7 +34,7 @@ internal sealed class LocalFileUploadGrants(IFileStore store, TimeProvider clock
         StoredObject staged;
         try
         {
-            var file = new FileObject(grant.GrantId, grant.MediaType, length, "upload-block", grant.Owner.TenantId);
+            var file = new FileObject(grant.GrantId, grant.MediaType, length, BlockCategory, grant.Owner.TenantId);
             staged = await store.PutAsync(file, content, ct);
         }
         catch (InvalidDataException)

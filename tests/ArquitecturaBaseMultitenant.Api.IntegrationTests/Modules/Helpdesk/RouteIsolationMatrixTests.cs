@@ -56,16 +56,20 @@ public sealed partial class RouteIsolationMatrixTests
         var resolution = row.RecordFact(HelpdeskFactKind.Resolution, "status:1", now.AddSeconds(1));
         var incident = HelpdeskIncident.Create(world.OrganizationB, key, now, now, world.OrganizationMark, 42, null);
         incident.MarkPublished();
+        var grant = HelpdeskVideoGrant.Create(Guid.CreateVersion7(), world.OwnerB.UserId, period, 1, now,
+            now.Add(HelpdeskVideoGrant.Lifetime), null);
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             services.GetRequiredService<IHelpdeskRequestRepository>().Add(row, HelpdeskParticipant.ForAuthor(row));
-            services.GetRequiredService<ApplicationDbContext>().AddRange(reply, resolution,
+            services.GetRequiredService<ApplicationDbContext>().AddRange(reply, resolution, grant,
+                HelpdeskVideoBlock.Create(grant, 0, 1, Guid.NewGuid().ToString("N")),
                 HelpdeskMessage.Publish(reply, "1", world.OrganizationMark, now), incident,
                 HelpdeskIncidentSummary.From(incident.Id, incident.Reference, now, incident.Status));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);
         world.Foreign["helpdesk-request"] = row.Id;
+        world.Foreign["helpdesk-video"] = grant.Id;
         world.Foreign["helpdesk-incident"] = incident.Id;
         world.Foreign["helpdesk-resolution"] = resolution.Id;
         world.ForeignText["helpdesk-version"] = row.Version.ToString(CultureInfo.InvariantCulture);
@@ -75,6 +79,7 @@ public sealed partial class RouteIsolationMatrixTests
         world.Foreign["helpdesk-capture"] = await ContractExamplePhoto.StoreAsync(services, HelpdeskCapture.Use, "soporte.png",
             fileId => services.GetRequiredService<IHelpdeskRequestRepository>().AddCapture(HelpdeskRequestFile.Create(row.Id, fileId, 0)), Ct);
         world.SeededTables.AddRange(["tenant.HelpdeskRequests", "tenant.HelpdeskRequestFiles", "tenant.HelpdeskParticipants",
+            "tenant.HelpdeskVideoGrants", "tenant.HelpdeskVideoBlocks",
             "tenant.HelpdeskFacts", "tenant.HelpdeskMessages", "tenant.HelpdeskIncidentSummaries", "platform.HelpdeskIncidents"]);
     }
 
@@ -82,6 +87,10 @@ public sealed partial class RouteIsolationMatrixTests
     {
         AddRequests("organization", Caller.Business);
         AddRequests("platform", Caller.Platform);
+        const string video = "/api/organization/helpdesk/videos/{grantid:guid}";
+        static string Video(World w) => $"/api/organization/helpdesk/videos/{w.B("helpdesk-video")}";
+        cases[$"PUT {video}/blocks/{{n:int}}"] = Foreign(w => Business(Video(w) + "/blocks/0", ContractRequestBody.Binary([1])));
+        cases[$"POST {video}/complete"] = Foreign(w => Business(Video(w) + "/complete"));
         cases[$"GET {BusinessIncidents}/{{id:guid}}"] = Foreign(w => Business($"{BusinessIncidents}/{w.B("helpdesk-incident")}"));
         // Plataforma puede diagnosticar incidentes de cualquier organización, pero no abrir un pedido privado como incidente.
         cases[$"GET {PlatformIncidents}/{{id:guid}}"] = Foreign(w => Platform($"{PlatformIncidents}/{w.B("helpdesk-request")}"));
@@ -121,6 +130,8 @@ public sealed partial class RouteIsolationMatrixTests
             cases[$"GET {path}/{{id:guid}}"] = Foreign(w => new(caller, $"{path}/{w.B("helpdesk-request")}"));
             cases[$"GET {path}/{{id:guid}}/captures/{{fileid:guid}}"] =
                 Foreign(w => new(caller, $"{path}/{w.B("helpdesk-request")}/captures/{w.B("helpdesk-capture")}"));
+            cases[$"POST {path}/{{id:guid}}/captures/{{fileid:guid}}/playback"] =
+                Foreign(w => new(caller, $"{path}/{w.B("helpdesk-request")}/captures/{w.B("helpdesk-capture")}/playback"));
         }
     }
 
@@ -130,7 +141,7 @@ public sealed partial class RouteIsolationMatrixTests
         var temporary = new Dictionary<string, RouteCase>();
         AddHelpdeskCases(temporary);
         var routes = Endpoints().Where(route => temporary.ContainsKey(route.Key)).ToArray();
-        Assert.Equal(16, routes.Length);
+        Assert.Equal(20, routes.Length);
         Assert.All(routes, route =>
         {
             Assert.NotEmpty(temporary[route.Key].Probes);

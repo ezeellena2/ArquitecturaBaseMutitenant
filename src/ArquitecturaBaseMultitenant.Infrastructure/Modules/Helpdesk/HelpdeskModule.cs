@@ -17,6 +17,11 @@ public static class HelpdeskModule
             services.AddReportDataset<HelpdeskRequestDatasetSource>();
         services.AddSingleton<IPersistenceModelContributor, HelpdeskModelContributor>();
         services.AddScoped<IHelpdeskSettingsReader, HelpdeskSettingsReader>();
+        services.AddScoped<HelpdeskVideoRepository>();
+        services.AddScoped<IHelpdeskVideoRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());
+        services.AddScoped<IHelpdeskVideoManifestRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());
+        services.AddScoped<IHelpdeskVideoAttachmentRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());
+        services.AddScoped<IHelpdeskVideoCleanupRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());
         services.AddScoped<IHelpdeskSettingsRepository, HelpdeskSettingsRepository>();
         services.AddScoped<IHelpdeskFailureReader, HelpdeskFailureReader>();
         services.AddScoped<IHelpdeskFailureRepository, HelpdeskFailureRepository>();

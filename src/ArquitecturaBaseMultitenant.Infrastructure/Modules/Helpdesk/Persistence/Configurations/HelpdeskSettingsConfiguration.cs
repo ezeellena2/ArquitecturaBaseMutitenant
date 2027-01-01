@@ -16,6 +16,10 @@ internal sealed class HelpdeskSettingsConfiguration : IEntityTypeConfiguration<H
             table.HasCheckConstraint("CK_HelpdeskSettings_Singleton", $"\"Id\" = '{HelpdeskSettings.SingletonIdValue}'");
             table.HasCheckConstraint("CK_HelpdeskSettings_RequestsPerHour",
                 $"\"RequestsPerHour\" BETWEEN {Limits.MinRequestsPerHour} AND {Limits.MaxRequestsPerHour}");
+            table.HasCheckConstraint("CK_HelpdeskSettings_Video",
+                $"\"VideoMaxBytes\" BETWEEN {Limits.VideoMegabyte} AND {Limits.MaxVideoBytes} AND \"VideoMaxBytes\" % {Limits.VideoMegabyte} = 0 " +
+                $"AND \"VideoMaxDurationSeconds\" BETWEEN {Limits.VideoMinute} AND {Limits.MaxVideoSeconds} AND \"VideoMaxDurationSeconds\" % {Limits.VideoMinute} = 0 " +
+                $"AND \"VideoGrantsPerHour\" BETWEEN {Limits.MinRequestsPerHour} AND {Limits.MaxRequestsPerHour}");
             table.HasCheckConstraint("CK_HelpdeskSettings_MaxCaptures",
                 $"\"MaxCaptures\" BETWEEN {Limits.MinCaptures} AND {Limits.MaxCaptures}");
             table.HasCheckConstraint("CK_HelpdeskSettings_MaxCaptureMegabytes",
@@ -30,6 +34,9 @@ internal sealed class HelpdeskSettingsConfiguration : IEntityTypeConfiguration<H
                 $"\"InactiveRetentionDays\" BETWEEN {Limits.MinInactiveRetentionDays} AND {Limits.MaxInactiveRetentionDays}");
             table.HasCheckConstraint("CK_HelpdeskSettings_RetentionOrder", "\"InactiveRetentionDays\" >= \"ClosedRetentionDays\"");
         });
+        builder.Property(row => row.VideoMaxBytes).HasDefaultValue(Limits.DefaultVideoMaxBytes);
+        builder.Property(row => row.VideoMaxDurationSeconds).HasDefaultValue(Limits.DefaultVideoMaxDurationSeconds);
+        builder.Property(row => row.VideoGrantsPerHour).HasDefaultValue(Limits.DefaultVideoGrantsPerHour);
         builder.Property(row => row.ConfirmationDays).HasDefaultValue(Limits.DefaultConfirmationDays);
         // El cero explícito debe persistirse aun en el primer guardado. Las versiones anteriores omiten la columna.
         builder.Property(row => row.DailyIncidentLimit).HasDefaultValue(Limits.DefaultDailyIncidentLimit).HasSentinel(-1);

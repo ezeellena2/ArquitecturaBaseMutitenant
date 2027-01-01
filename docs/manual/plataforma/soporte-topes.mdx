@@ -40,6 +40,8 @@ Si todavía no guardaste y preferís volver a los valores originales, usá **Des
 | **Después de cerrado** | De 30 a 365 días | Plazo de conservación de un pedido cerrado y sus capturas. |
 | **Sin cambios** | De 180 a 730 días | También alcanza a los pedidos que siguen abiertos. Tiene que ser igual o mayor que **Después de cerrado**. |
 
+**Capturas por pedido** y **Tamaño de cada una** se aplican solo a imágenes. Si la organización tiene disponible la carga de video, el pedido admite un video con sus propios límites, incluso cuando el tope de capturas es cero.
+
 ## Incidentes por día
 
 En **Pedidos**, junto a **Pedidos por hora**, elegí el máximo de incidentes nuevos. Si elegís 5 y una organización ya registró cinco fallas distintas hoy, las demás organizaciones y Plataforma conservan cada una su propio cupo.
@@ -65,7 +67,7 @@ Antes de acortar un plazo de conservación, tené en cuenta los pedidos existent
 - En **Esperar la confirmación**, probá 0 y 91 días. Verificá que se indiquen los límites. Elegí un valor válido y comprobá que al revisar el cambio no aparezca una advertencia de borrado por ese campo.
 
 - Sin modificar valores, comprobá que **Revisar cambios** esté deshabilitado. Cambiá un tope, tocá **Descartar cambios** y verificá que vuelva al valor guardado.
-- En un entorno de prueba, guardá **Capturas por pedido** en 0, con motivo. Desde una organización, abrí **Nuevo pedido**. Debe permitir enviar texto y explicar que los archivos no están disponibles.
+- En un entorno de prueba, guardá **Capturas por pedido** en 0, con motivo. Desde una organización, abrí **Nuevo pedido**. Comprobá que puedas enviar texto y que no puedas adjuntar imágenes. Si se admite video, verificá que la opción de subirlo siga disponible.
 - Probá 0 pedidos por hora y 11 capturas. Confirmá que se indiquen los límites y no se pueda guardar. Con **Después de cerrado** en 365 y **Sin cambios** en 180, comprobá que se marque el segundo plazo.
 - Acortá un plazo y elegí **Revisar cambios**. Leé la advertencia de borrado. Sin motivo, **Guardar cambios** debe seguir deshabilitado. Cancelá y verificá que los valores guardados se mantengan.
 - Abrí la configuración en dos sesiones con permiso. Guardá en una y tratá de guardar en la otra. La segunda debe conservar el borrador y avisar del cambio. **Volver a leer** debe mostrar los valores de la primera sesión.

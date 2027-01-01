@@ -9,6 +9,4 @@ public interface IHelpdeskVideoReservationService
 {
     Task<Result<IdempotentReplayResponse<HelpdeskVideoGrantResponse>>> ReserveAsync(long byteLength, string mediaType,
         Guid? previousGrantId, CancellationToken ct);
-
-    Task<Result<HelpdeskVideoGrantResponse>> GetReceiptAsync(Guid grantId, CancellationToken ct);
 }

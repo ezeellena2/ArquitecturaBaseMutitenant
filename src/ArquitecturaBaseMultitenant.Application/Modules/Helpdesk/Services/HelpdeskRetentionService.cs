@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 
@@ -20,6 +21,8 @@ internal sealed class HelpdeskRetentionService(IHelpdeskSettingsReader settings,
     public Task<Result> RunAsync(bool reconciled, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HelpdeskRetention", async () =>
         {
+            var videos = await CleanVideosAsync(clock.GetUtcNow().UtcDateTime - HelpdeskVideoGrant.Retention, ct);
+            if (videos.IsFailure) return videos;
             var window = HelpdeskRetentionWindow.From(await settings.FindAsync(ct), clock.GetUtcNow().UtcDateTime, reconciled);
             var after = Guid.Empty;
             while (true)
@@ -36,6 +39,29 @@ internal sealed class HelpdeskRetentionService(IHelpdeskSettingsReader settings,
                 after = tenants[^1];
             }
         });
+
+    private async Task<Result> CleanVideosAsync(DateTime cutoffUtc, CancellationToken ct)
+    {
+        var after = Guid.Empty;
+        while (true)
+        {
+            var owners = await batches.VideoOwnersAsync(cutoffUtc, after, PageSize, ct);
+            if (owners.IsFailure) return owners.Error;
+            foreach (var tenantId in owners.Value)
+            {
+                if ((await availability.GetAsync(tenantId, ct)).Rejection is not null) continue;
+                using var organization = scope.Enter(tenantId);
+                while (true)
+                {
+                    var cleaned = await batches.DeleteVideosAsync(cutoffUtc, PageSize, ct);
+                    if (cleaned.IsFailure) return cleaned.Error;
+                    if (cleaned.Value < PageSize) break;
+                }
+            }
+            if (owners.Value.Length < PageSize) return Result.Success();
+            after = owners.Value[^1];
+        }
+    }
 
     private async Task<Result> MaintainIncidentsAsync(HelpdeskRetentionWindow window, CancellationToken ct)
     {

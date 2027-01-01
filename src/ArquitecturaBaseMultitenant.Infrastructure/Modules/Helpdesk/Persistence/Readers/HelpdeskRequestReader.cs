@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
+using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
@@ -203,10 +204,15 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
                 new HelpdeskRequestListItemResponse(item.Id, item.JiraKey, item.Type, item.Title, item.Status,
                     item.StatusChangedAtUtc, item.CreatedAtUtc, item.Visibility == HelpdeskVisibility.Private, null),
                 item.Description, item.Origin, item.Screen,
-                context.Set<HelpdeskRequestFile>().AsNoTracking()
-                    .Where(file => file.TenantId == item.TenantId && file.RequestId == item.Id)
-                    .OrderBy(file => file.Position).Take(HelpdeskSettingsLimits.MaxCaptures)
-                    .Select(file => new HelpdeskCaptureResponse(file.FileId, file.Position)).ToArray(),
+                (from link in context.Set<HelpdeskRequestFile>().AsNoTracking()
+                 join file in context.Set<StoredFile>().AsNoTracking()
+                     on new { link.TenantId, link.FileId } equals new { file.TenantId, FileId = file.Id }
+                 where link.TenantId == item.TenantId && link.RequestId == item.Id
+                     && file.PrimaryReleasedAtUtc == null && file.ReleasedAtUtc == null
+                     && (file.Use == HelpdeskCapture.Use || file.Use == HelpdeskVideoGrant.Use)
+                 orderby link.Position
+                 select new HelpdeskCaptureResponse(link.FileId, link.Position, file.Use == HelpdeskVideoGrant.Use))
+                    .Take(HelpdeskSettingsLimits.MaxCaptures + 1).ToArray(),
                 new HelpdeskRequestCapabilities(true))
             { Version = item.Version }).SingleOrDefaultAsync(ct);
 

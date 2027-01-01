@@ -90,7 +90,7 @@ public sealed class HelpdeskVideoSessionReaderTests
             case "technical": principal.SetClaim(TenantClaimTypes.IntegrationCredentialId, Guid.CreateVersion7().ToString("D")); break;
             case "no-token": principal.SetTokenId(null); break;
             case "no-expiry": principal.SetExpirationDate(null); break;
-            case "not-access": principal.SetTokenType(TokenTypeHints.RefreshToken); break;
+            case "not-access": principal.SetTokenType(TokenTypeIdentifiers.RefreshToken); break;
             case "consumer": principal.SetClaim(TenantClaimTypes.Access, "consumer"); break;
             case "no-http": state.HttpContext = null; break;
             case "no-factor": principal.SetClaim(BrowserSessionKeys.PlatformSessionId, (string?)null); break;
@@ -132,7 +132,7 @@ public sealed class HelpdeskVideoSessionReaderTests
                 principal.SetClaim(TenantClaimTypes.TenantKind, "business");
             }
             principal.SetTokenId(Token.ToString("D"));
-            principal.SetTokenType(TokenTypeHints.AccessToken);
+            principal.SetTokenType(TokenTypeIdentifiers.AccessToken);
             principal.SetExpirationDate(Clock.GetUtcNow().AddMinutes(1));
             HttpContext = new DefaultHttpContext { User = principal };
             HttpContext.Request.Headers.Authorization = "Bearer synthetic";

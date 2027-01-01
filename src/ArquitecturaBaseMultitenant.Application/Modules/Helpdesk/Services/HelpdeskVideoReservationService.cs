@@ -64,17 +64,6 @@ internal sealed class HelpdeskVideoReservationService(HelpdeskAccessGuard access
             return saved;
         });
 
-    public Task<Result<HelpdeskVideoGrantResponse>> GetReceiptAsync(Guid grantId, CancellationToken ct) =>
-        OperationLog.RunQuietAsync<HelpdeskVideoGrantResponse>(logger, clock, "HelpdeskVideoReceipt", async () =>
-        {
-            var actor = await access.CheckRequesterAsync(ct);
-            if (actor.IsFailure) return actor.Error;
-            var grant = await videos.FindAsync(grantId, latest: false, ct);
-            if (grant is null || grant.GrantId != grantId || grant.Owner != HelpdeskVideoUploadGuard.Owner(actor.Value)
-                || !await CurrentAsync(actor.Value, ct)) return HelpdeskRequestErrors.NotFound;
-            return HelpdeskVideoGrantResponse.From(grant);
-        });
-
     private async Task<bool> CurrentAsync(HelpdeskMemberAccess member, CancellationToken ct)
     {
         var current = await access.CheckRequesterAsync(ct);

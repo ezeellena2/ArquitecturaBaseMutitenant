@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk;
 
@@ -14,6 +15,7 @@ public static class HelpdeskApiModule
     public static IServiceCollection AddHelpdeskApiModule(this IServiceCollection services)
     {
         services.AddSingleton<HelpdeskUploadQueue>();
+        services.AddScoped<IHelpdeskVideoSessionReader, HelpdeskVideoSessionReader>();
         services.AddSingleton<IHttpContractContributor, HelpdeskContractContributor>();
         services.AddScoped<IMcpActionWriter, HelpdeskMcpWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();

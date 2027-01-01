@@ -153,6 +153,10 @@ public sealed class CapabilityCoverageTests
     private static IReadOnlyList<string> HelpdeskPersonalWrites() =>
     [
         "POST api/organization/helpdesk/requests/similar/search",
+        "POST api/organization/helpdesk/videos",
+        "PUT api/organization/helpdesk/videos/{grantid}/blocks/{n}",
+        "POST api/organization/helpdesk/videos/{grantid}/complete",
+        "POST api/organization/helpdesk/requests/{id}/captures/{fileid}/playback",
         "POST api/organization/helpdesk/requests/{id}/joins",
         "POST api/organization/helpdesk/requests/{id}/replies",
         "POST api/organization/helpdesk/requests/{id}/confirmation",

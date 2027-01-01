@@ -605,10 +605,8 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         return (response.StatusCode, await response.Content.ReadAsStringAsync(Ct));
     }
 
-    /// <summary>El cuerpo vacío del tipo que declara la ruta: una subida espera un formulario multipart.</summary>
-    private static MultipartFormDataContent? EmptyBody(RouteInfo route) =>
-        route.Endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.ContentTypes
-            .Any(type => type.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase)) == true ? new MultipartFormDataContent() : null;
+    private static HttpContent? EmptyBody(RouteInfo route) =>
+        ContractRequestBody.EmptyUpload(route.Endpoint.Metadata.GetMetadata<IAcceptsMetadata>());
 
     /// <summary>
     /// Una caída es un 5xx que no sea el 501 de una ruta del contrato todavía sin programar (etapa en paralelo, paso 1):

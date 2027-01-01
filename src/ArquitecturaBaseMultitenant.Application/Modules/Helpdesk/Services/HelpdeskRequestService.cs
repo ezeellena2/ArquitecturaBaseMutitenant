@@ -33,13 +33,15 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
             var actor = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
             if (actor.IsFailure) return actor.Error;
             var limits = await submission.SettingsAsync(ct);
+            var video = actor.Value.Member is not null && uploads.Available
+                ? await uploads.VideoLimitsAsync(ct) : null;
             var current = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
             if (current.IsFailure) return current.Error;
             if (!current.Value.SameActor(actor.Value)) return HelpdeskAccessGuard.Forbidden;
             return new HelpdeskLimitsResponse(limits?.RequestsPerHour ?? HelpdeskSettingsLimits.DefaultRequestsPerHour,
                 limits?.MaxCaptures ?? HelpdeskSettingsLimits.DefaultCaptures,
                 limits?.MaxCaptureMegabytes ?? HelpdeskSettingsLimits.DefaultCaptureMegabytes,
-                HelpdeskCapture.Types, uploads.Available);
+                HelpdeskCapture.Types, uploads.Available, video);
         });
 
     public Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(CreateHelpdeskRequest request,
@@ -76,9 +78,18 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
                         context.Name, context.Path, request.LastTraceId, ApiVersion);
                     if (created.IsFailure) return created.Error;
 
+                    Guid? video = null;
+                    if (request.VideoGrantId is { } grant)
+                    {
+                        if (!uploads.Available) return HelpdeskRequestErrors.FilesUnavailable;
+                        video = await uploads.ConsumeVideoAsync(grant, member, token);
+                        if (await RecheckAsync(member, token) is { } lost) return lost;
+                        if (video is null) return HelpdeskRequestErrors.NotFound;
+                    }
+
                     var row = created.Value;
                     requests.Add(row, HelpdeskParticipant.ForAuthor(row));
-                    uploads.Link(row.Id, received);
+                    uploads.Link(row.Id, received, video);
                     await sync.SendAsync(token);
                     idempotency.Bind(HelpdeskRequestIdempotencyContributor.ReferenceKind, row.Id);
                     committed = null;
@@ -99,7 +110,8 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
         OperationLog.RunAsync<IdempotentReplayResponse>(logger, clock, "HelpdeskIntegrationCreate", async () =>
         {
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
-            if (request.Visibility != HelpdeskVisibility.Shared || request.LastTraceId is not null) return RequestErrors.InvalidRequest;
+            if (request.Visibility != HelpdeskVisibility.Shared || request.LastTraceId is not null || request.VideoGrantId is not null)
+                return RequestErrors.InvalidRequest;
             var actor = await access.CheckIntegrationAsync(ct);
             if (actor.IsFailure) return actor.Error;
             var credential = actor.Value;

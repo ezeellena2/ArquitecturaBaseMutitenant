@@ -17,6 +17,9 @@ public sealed class HelpdeskSettings : Entity, IGlobalSecurityAudited, IVersione
     Guid? IGlobalSecurityAudited.SecurityEventTargetTenantId => null;
 
     public int RequestsPerHour { get; private set; } = Limits.DefaultRequestsPerHour;
+    public int VideoMaxBytes { get; private set; } = Limits.DefaultVideoMaxBytes;
+    public int VideoMaxDurationSeconds { get; private set; } = Limits.DefaultVideoMaxDurationSeconds;
+    public int VideoGrantsPerHour { get; private set; } = Limits.DefaultVideoGrantsPerHour;
     public int MaxCaptures { get; private set; } = Limits.DefaultCaptures;
     public int MaxCaptureMegabytes { get; private set; } = Limits.DefaultCaptureMegabytes;
     public int ConfirmationDays { get; private set; } = Limits.DefaultConfirmationDays;
@@ -31,8 +34,16 @@ public sealed class HelpdeskSettings : Entity, IGlobalSecurityAudited, IVersione
 
     public static HelpdeskSettings Create() => new();
 
+    private static bool InvalidVideoLimits(int? videoMaxBytes, int? videoMaxDurationSeconds, int? videoGrantsPerHour) =>
+        videoMaxBytes is < Limits.VideoMegabyte or > Limits.MaxVideoBytes
+        || videoMaxBytes.GetValueOrDefault() % Limits.VideoMegabyte != 0
+        || videoMaxDurationSeconds is < Limits.VideoMinute or > Limits.MaxVideoSeconds
+        || videoMaxDurationSeconds.GetValueOrDefault() % Limits.VideoMinute != 0
+        || videoGrantsPerHour is < Limits.MinRequestsPerHour or > Limits.MaxRequestsPerHour;
+
     public Result Update(int requestsPerHour, int maxCaptures, int maxCaptureMegabytes,
-        int closedRetentionDays, int inactiveRetentionDays, int? confirmationDays = null, int? dailyIncidentLimit = null)
+        int closedRetentionDays, int inactiveRetentionDays, int? confirmationDays = null, int? dailyIncidentLimit = null,
+        int? videoMaxBytes = null, int? videoMaxDurationSeconds = null, int? videoGrantsPerHour = null)
     {
         if (requestsPerHour is < Limits.MinRequestsPerHour or > Limits.MaxRequestsPerHour
             || maxCaptures is < Limits.MinCaptures or > Limits.MaxCaptures
@@ -41,10 +52,14 @@ public sealed class HelpdeskSettings : Entity, IGlobalSecurityAudited, IVersione
             || inactiveRetentionDays is < Limits.MinInactiveRetentionDays or > Limits.MaxInactiveRetentionDays
             || confirmationDays is < Limits.MinConfirmationDays or > Limits.MaxConfirmationDays
             || dailyIncidentLimit is < Limits.MinDailyIncidentLimit
+            || InvalidVideoLimits(videoMaxBytes, videoMaxDurationSeconds, videoGrantsPerHour)
             || inactiveRetentionDays < closedRetentionDays)
             return RequestErrors.InvalidRequest;
 
         RequestsPerHour = requestsPerHour;
+        VideoMaxBytes = videoMaxBytes ?? VideoMaxBytes;
+        VideoMaxDurationSeconds = videoMaxDurationSeconds ?? VideoMaxDurationSeconds;
+        VideoGrantsPerHour = videoGrantsPerHour ?? VideoGrantsPerHour;
         MaxCaptures = maxCaptures;
         MaxCaptureMegabytes = maxCaptureMegabytes;
         ConfirmationDays = confirmationDays ?? ConfirmationDays;

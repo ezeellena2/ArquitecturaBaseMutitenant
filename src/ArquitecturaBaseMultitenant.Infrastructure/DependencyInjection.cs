@@ -56,11 +56,7 @@ public static class DependencyInjection
         services.AddOptions<Files.LocalFileStoreOptions>()
             .Configure(options => options.RootPath = Path.Combine(environment.ContentRootPath, ".local", "private-files"))
             .BindConfiguration("Files");
-        services.AddSingleton<IFileStore, Files.LocalFileStore>();
-        services.AddSingleton<IFileStoreMaintenance>(provider => (Files.LocalFileStore)provider.GetRequiredService<IFileStore>());
-        services.AddSingleton<IFileContentInspector, Files.FileContentInspector>();
-        services.AddSingleton<IFileStorageStatus, Files.LocalFileStorageStatus>();
-        services.AddScoped<IFileIntake, Files.FileIntake>();
+        AddPrivateStorage(services);
         services.AddSingleton<ITimeZoneService, TimeZoneService>();
         services.AddSingleton<IPhoneNumberDisplayFormatter, LibPhoneNumberDisplayFormatter>();
         services.AddSingleton<IPhoneNumberParser, LibPhoneNumberParser>();
@@ -149,6 +145,19 @@ public static class DependencyInjection
         }
 
         return services;
+    }
+
+    private static void AddPrivateStorage(IServiceCollection services)
+    {
+        services.AddSingleton<IFileStore, Files.LocalFileStore>();
+        services.AddSingleton<IFileStoreMaintenance>(provider => (Files.LocalFileStore)provider.GetRequiredService<IFileStore>());
+        services.AddSingleton<IFileContentInspector, Files.FileContentInspector>();
+        services.AddSingleton<IFileStorageStatus, Files.LocalFileStorageStatus>();
+        services.AddScoped<IFileIntake, Files.FileIntake>();
+        services.AddSingleton<IFileUploadGrants, Files.LocalFileUploadGrants>();
+        services.AddSingleton<IVideoSanitizer>(provider => new Files.LocalVideoSanitizer(
+            provider.GetRequiredService<IOptions<Files.LocalFileStoreOptions>>().Value.VideoToolDirectory));
+        services.AddScoped<IVideoAssembler, Files.LocalVideoAssembler>();
     }
 
     private static void AddExternalClients(IServiceCollection services)
