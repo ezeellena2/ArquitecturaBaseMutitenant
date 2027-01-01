@@ -14,16 +14,22 @@ internal sealed class HelpdeskFailureWorker(HelpdeskAvailability availability, H
     : IHostedService, IDisposable
 {
     private readonly CancellationTokenSource stopping = new();
+    private readonly Lock gate = new();
+    private bool disposed;
     private Task listener = Task.CompletedTask;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
         if (!availability.IsEnabled || sources is null) return Task.CompletedTask;
         cancellationToken.ThrowIfCancellationRequested();
-        var token = stopping.Token;
-        logs.AddProvider(new HelpdeskFailureLoggerProvider(queue, time, sources.Categories,
-            () => token.IsCancellationRequested ? null : sources.Origin(), sources.Exceptions));
-        listener = ListenAsync(token);
+        lock (gate)
+        {
+            if (disposed || stopping.IsCancellationRequested) return Task.CompletedTask;
+            var token = stopping.Token;
+            logs.AddProvider(new HelpdeskFailureLoggerProvider(queue, time, sources.Categories,
+                () => token.IsCancellationRequested ? null : sources.Origin(), sources.Exceptions));
+            listener = ListenAsync(token);
+        }
         return Task.CompletedTask;
     }
 
@@ -40,15 +46,26 @@ internal sealed class HelpdeskFailureWorker(HelpdeskAvailability availability, H
         }
     }
 
-    public async Task StopAsync(CancellationToken cancellationToken)
+    public Task StopAsync(CancellationToken cancellationToken)
     {
-        await stopping.CancelAsync();
-        await listener.WaitAsync(cancellationToken);
+        // El host puede volver a detener el trabajador liberado mientras termina la última captura.
+        Task pending;
+        lock (gate)
+        {
+            if (!disposed) stopping.Cancel();
+            pending = listener;
+        }
+        return pending.WaitAsync(cancellationToken);
     }
 
     public void Dispose()
     {
-        if (!stopping.IsCancellationRequested) stopping.Cancel();
-        stopping.Dispose();
+        lock (gate)
+        {
+            if (disposed) return;
+            disposed = true;
+            try { stopping.Cancel(); }
+            finally { stopping.Dispose(); }
+        }
     }
 }
