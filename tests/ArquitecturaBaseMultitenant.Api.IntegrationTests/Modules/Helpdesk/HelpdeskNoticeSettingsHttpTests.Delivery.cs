@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -97,7 +98,7 @@ public sealed partial class HelpdeskNoticeSettingsHttpTests
     }
 
     private static async Task<Guid> PrepareDeliveryAsync(IServiceProvider services, PhoneProbe probe, Guid author,
-        Guid[] followers, Guid outsider, string jiraId = "98031")
+        Guid[] followers, Guid outsider, string jiraId = "98031", HelpdeskRequest? linked = null)
     {
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var db = services.GetRequiredService<ApplicationDbContext>();
@@ -105,12 +106,13 @@ public sealed partial class HelpdeskNoticeSettingsHttpTests
         var periods = new Dictionary<Guid, Guid>();
         foreach (var user in followers.Append(author).Append(outsider))
             periods[user] = (await reader.FindByUserIdAsync(user, Ct))!.PeriodId!.Value;
-        var request = HelpdeskRequest.Create(author, periods[author], HelpdeskRequestOrigin.Web, HelpdeskRequestType.Problem,
+        var request = linked ?? HelpdeskRequest.Create(author, periods[author], HelpdeskRequestOrigin.Web, HelpdeskRequestType.Problem,
             "Pedido compartido", "Detalle interno", HelpdeskVisibility.Shared, now.AddHours(-1)).Value;
-        Assert.True(request.LinkTicket(jiraId, "SOP-" + jiraId, now.AddMinutes(-5)));
+        if (linked is null) Assert.True(request.LinkTicket(jiraId, "SOP-" + jiraId, now.AddMinutes(-5)));
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            services.GetRequiredService<IHelpdeskRequestRepository>().Add(request, HelpdeskParticipant.ForAuthor(request));
+            if (linked is null)
+                services.GetRequiredService<IHelpdeskRequestRepository>().Add(request, HelpdeskParticipant.ForAuthor(request));
             foreach (var user in followers) db.Add(HelpdeskParticipant.ForFollower(request, user, periods[user]));
             foreach (var (user, period) in periods)
             {
@@ -211,7 +213,8 @@ public sealed partial class HelpdeskNoticeSettingsHttpTests
         private readonly string number = WhatsAppAttentionJourney.NewNumberId();
         public string Key => "whatsapp";
         public Dictionary<Guid, LoginMethod> Methods { get; } = [];
-        public List<(Guid Id, string Phone, string? Link)> Sent { get; } = [];
+        public ConcurrentQueue<(Guid Id, string Phone, string? Link, string Template)> Sent { get; } = new();
+        public Func<WhatsAppServiceNoticeRouteRow, CancellationToken, Task<WhatsAppServiceNoticeRouteRow?>>? Route { get; set; }
 
         public void Install(IServiceCollection services)
         {
@@ -225,8 +228,9 @@ public sealed partial class HelpdeskNoticeSettingsHttpTests
         public Task<WhatsAppServiceNoticeRouteRow?> ReadAsync(Guid userId, CancellationToken ct)
         {
             var method = Methods[userId];
-            return Task.FromResult<WhatsAppServiceNoticeRouteRow?>(new(userId, number, method.Value, method.Id,
-                method.VerifiedAtUtc, false, "es", new Uri("https://app.example.test")));
+            var row = new WhatsAppServiceNoticeRouteRow(userId, number, method.Value, method.Id,
+                method.VerifiedAtUtc, false, "es", new Uri("https://app.example.test"));
+            return Route is null ? Task.FromResult<WhatsAppServiceNoticeRouteRow?>(row) : Route(row, ct);
         }
 
         public Task SendAsync(string payload, CancellationToken cancellationToken) =>
@@ -241,7 +245,7 @@ public sealed partial class HelpdeskNoticeSettingsHttpTests
             Assert.Null(organizationId);
             var sent = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload);
             Assert.NotNull(sent);
-            Sent.Add((messageId, sent.To, sent.LinkUrl));
+            Sent.Enqueue((messageId, sent.To, sent.LinkUrl, sent.TemplateName));
             return Task.FromResult(OutboxDeliveryReceipt.Accepted($"test-{messageId:N}", number, "Interactive"));
         }
     }
