@@ -47,6 +47,17 @@ internal sealed class PlatformOpenRouterConnectionResolver(IOpenRouterConnection
         return resolver.Resolve(attempt, current, reservation, opened ?? current?.Connection, ct);
     }
 
+    // La proyección de uso puede seguir mostrando la versión anterior a una rotación.
+    internal async Task<bool> IsCurrentAsync(OpenRouterUsageConnection opened, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (opened.Id != PlatformOpenRouterConnection.SingletonId || opened.OrganizationId.HasValue || !opened.CanInfer)
+            return false;
+        var (version, row) = await repository.ReadAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        return row is not null && version == opened.Version;
+    }
+
     private bool CanOpen(PlatformOpenRouterConnection row) =>
         protector.TryUnprotect(row.ProtectedKey, PlatformOpenRouterConnection.ProtectionScope) is { } key
         && PlatformOpenRouterConnection.IsUsableKey(key);

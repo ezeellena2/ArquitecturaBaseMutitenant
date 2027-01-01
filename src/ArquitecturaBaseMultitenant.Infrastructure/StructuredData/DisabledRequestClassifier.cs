@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
 internal sealed class DisabledRequestClassifier : IRequestClassifier
 {
     public Task<Result<RequestClassification>> ClassifyAsync(RequestClassificationInput input,
-        Func<CancellationToken, Task<bool>> beforeProviderAttempt, CancellationToken ct)
+        Func<CancellationToken, Task<RequestClassificationPermit?>> beforeProviderAttempt, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(Result.Failure<RequestClassification>(ContractErrors.NotImplemented));

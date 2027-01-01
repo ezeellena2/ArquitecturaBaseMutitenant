@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
@@ -18,7 +19,7 @@ internal static class OpenRouterUsagePolicy
         var organization = current.Actor.OrganizationId;
         var account = new OpenRouterUsageAccount(organization, request.Owner);
         if (current.Connection is not { CanInfer: true, Version: > 0 } connection || connection.Id == Guid.Empty
-            || !MatchesOwner(account, connection)
+            || !MatchesOwner(account, connection) || !ValidClassification(request, account, connection.Id)
             || current.Limits is not { DailyQuotaAvailable: true, BudgetAvailable: true, Version: > 0 } limits
             || limits.Account != account || limits.UserId != current.Actor.UserId)
             return AccessErrors.Wrong;
@@ -31,6 +32,16 @@ internal static class OpenRouterUsagePolicy
     {
         var resolved = Resolve(binding.Request, current);
         return resolved.IsSuccess && resolved.Value == binding ? Result.Success() : AccessErrors.Wrong;
+    }
+
+    internal static bool ValidClassification(OpenRouterUsageRequest request, OpenRouterUsageAccount account, Guid connectionId)
+    {
+        if (request.Purpose != PlatformClassificationAuthorization.Purpose) return request.Classification is null;
+        return request.Owner == OpenRouterOwner.Platform && account is { Owner: OpenRouterOwner.Platform, OrganizationId: null }
+            && connectionId == PlatformOpenRouterConnection.SingletonId
+            && request.Classification is { MonthlyClassificationBudget.Amount: > 0, DailyClassificationBudget.Amount: > 0 } grant
+            && grant.MonthlyClassificationBudget.Currency.Equals(grant.DailyClassificationBudget.Currency)
+            && grant.OrganizationId != Guid.Empty && grant.RequestId != Guid.Empty && grant.AuthorizationId != Guid.Empty;
     }
 
     private static bool ValidActor(OpenRouterUsageActor actor) =>

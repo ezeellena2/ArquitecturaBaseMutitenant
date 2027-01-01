@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
@@ -35,7 +36,7 @@ public sealed record CreateHelpdeskRequestHttpRequest(HelpdeskRequestType? Type,
 public sealed record UpdateHelpdeskSettingsHttpRequest(int? RequestsPerHour, int? MaxCaptures, int? MaxCaptureMegabytes,
     int? ClosedRetentionDays, int? InactiveRetentionDays, uint? Version, string? Reason, int? ConfirmationDays = null,
     int? DailyIncidentLimit = null, int? VideoMaxBytes = null, int? VideoMaxDurationSeconds = null,
-    int? VideoGrantsPerHour = null)
+    int? VideoGrantsPerHour = null, Money? DailyClassificationBudget = null, Money? MonthlyClassificationBudget = null)
 {
     public override string ToString() => nameof(UpdateHelpdeskSettingsHttpRequest);
 }

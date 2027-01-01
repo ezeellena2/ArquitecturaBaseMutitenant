@@ -113,7 +113,8 @@ La cuarta columna usa las clases de [Datos personales](#datos-personales). La ú
 | `platform.HelpdeskChatDrafts` | central | Paso cifrado del chat y marca única de entrada, vence a las 24 horas | `autoría` · cuenta y contenido privado, purga al cumplir la baja | Soporte |
 | `platform.HelpdeskTickets` | central | Bandeja por revisión, sin detalle, capturas ni autor | `autoría` · título del pedido | Soporte |
 | `platform.HelpdeskIncidents` | central | Huella, diagnóstico, contador, vínculo de SOP, reserva e identificador de salida por resolución. El tope se calcula por ámbito y día de alta | `técnico` · tipo, categoría y código del servidor, sin mensaje, actor ni traza | Soporte |
-| `platform.HelpdeskSettings` | central | Límites de la instalación compartidos por las organizaciones | — | Preferencias |
+| `platform.HelpdeskSettings` | central | Límites y presupuestos de Soporte compartidos por la instalación | — | Preferencias |
+| `platform.PlatformClassificationOperations`, `platform.PlatformClassificationPeriods` | central | Reserva, gasto y cupo por operación, día y mes UTC de Plataforma. El origen identifica al pedido para no volver a cargarlo. No se guarda su contenido | `operador` · cuenta de Plataforma y referencia del pedido | Finanzas |
 | `tenant.HelpdeskRequests` | operativa | El pedido y su estado se mudan con la organización. La central no guarda el detalle | `autoría` · título, descripción y contexto que comunicó la persona | Soporte |
 | `tenant.HelpdeskIncidentSummaries` | operativa | Proyección de Sistema para la lectura total. Se reconstruye por id desde el incidente y se retira antes de purgarlo | `técnico` · referencia, fecha y estado, sin diagnóstico | Soporte |
 | `tenant.HelpdeskMessages` | operativa | Conversación y envíos pendientes del pedido en la misma transacción | `autoría` · texto de quien responde y referencia a su período | Soporte |
