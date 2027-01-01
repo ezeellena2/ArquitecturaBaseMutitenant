@@ -83,6 +83,8 @@ flowchart TD
 
 ## Modo de atención y asistentes
 
+**Escribiendo.** Solo en simulación, tras admitir una respuesta automática que sigue en preparación. El permiso de responder no autoriza la lectura. Se exige autorización específica de la entrada original en la misma organización, número y chat, con retirada al perder el turno. El fin local, la cancelación, un error, la revocación o una toma humana impiden renovar el aviso. No modifica el visto de bandeja, el historial, el consumo ni las acciones publicadas. [Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/typing-indicators) asocia la señal al leído del mensaje y puede mostrarla hasta la respuesta o hasta 25 segundos desde su emisión. Sin conexión activa. Prueba con ambos transportes simulados en `WhatsAppTypingTests.cs`.
+
 **Consultas de organización desde la aplicación y MCP.** Con WhatsApp habilitado, `whatsapp.manage` permite consultar equipos y `settings.read` permite revisar los plazos de conservación y de los flujos. Para consultar asistentes, atención por bandeja o temas sin respuesta se requieren `whatsapp.manage` y los dos módulos, WhatsApp y Asistente. Listar asistentes no crea el principal. El modelo recibe cantidades de integrantes y datos de configuración sin mensajes ni instrucciones privadas de los asistentes.
 
 El [cliente MCP](mcp.md#org_whatsapp_assistants_v1) puede leer los identificadores y las versiones antes de solicitar un cambio con los permisos de la integración. La ficha distingue la versión de edición, que considera el conocimiento compartido, de la versión para dar de baja.

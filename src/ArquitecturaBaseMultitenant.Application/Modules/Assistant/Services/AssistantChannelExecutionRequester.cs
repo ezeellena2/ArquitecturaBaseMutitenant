@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
@@ -14,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>Ejecuta una sola llamada por turno o recupera su resultado autenticado, sin repetir el gasto.</summary>
 internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPolicy models, AssistantChannelTurnBuilder builder,
     IAssistantChannelLedgerService ledger, IAssistantChannelProvider provider, IAssistantSettingsService settings,
-    TimeProvider clock, IOptions<AssistantOptions> options, ITimeZoneService zones)
+    TimeProvider clock, IOptions<AssistantOptions> options, ITimeZoneService zones, IConversationPreparation? preparation = null)
 {
     internal async Task<Result<ConversationProposal>> ExecuteAsync(ConversationTurn turn, AssistantFinancialBinding binding,
         AssistantRequestPlace place, ConversationAgentConfig agent, bool manual, CancellationToken ct)
@@ -55,7 +56,12 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
         var started = await ledger.BeginAsync(turn, binding, ct);
         if (started.IsFailure) return ChannelError(started.Error);
         AssistantChannelProviderResponse response;
-        try { response = await provider.InvokeAsync(client, messages, ct); }
+        try
+        {
+            var pending = provider.InvokeAsync(client, messages, ct);
+            using var progress = await ObserveAsync(turn, binding, manual, pending, ct);
+            response = await pending;
+        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { response = new(null, null, AssistantErrors.ProviderUncertainCode); }
         var mixedOffer = false;
         var proposal = response.FailureCode is null
@@ -63,6 +69,14 @@ internal sealed class AssistantChannelExecutionRequester(AssistantChannelModelPo
                 AssistantChannelTurnBuilder.RequestTime(messages), localDate) : null;
         return await FinishAsync(turn, binding, model, mixedOffer ? discardId : null, response, proposal, recoveryKey);
     }
+
+    private Task<IDisposable?> ObserveAsync(ConversationTurn turn, AssistantFinancialBinding binding, bool manual,
+        Task pending, CancellationToken ct) =>
+        !manual && !pending.IsCompleted && preparation is not null
+            && turn.BurstDueAtUtc is { } due && binding.ScopeTenantId is { } tenantId
+            && binding.ChannelId == turn.ChannelId && binding.ChannelConversationId == turn.ChannelConversationId
+            ? preparation.BeginAsync(tenantId, turn.ChannelId, turn.ChannelConversationId, turn.TurnId, due, pending, ct)
+            : Task.FromResult<IDisposable?>(null);
 
     private async Task<Result<ConversationProposal>> FinishAsync(ConversationTurn turn, AssistantFinancialBinding binding,
         AssistantChannelModel model, Guid? discarded, AssistantChannelProviderResponse response, ConversationProposal? proposal, string? recoveryKey)
