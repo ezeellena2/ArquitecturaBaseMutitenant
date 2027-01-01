@@ -53,6 +53,8 @@ public sealed class ModuleLimitPolicyTests
         var wrongKey = Special with { Key = "fixture.other" };
         var wrongKind = Special with { Count = null, Amount = new Money(5m, CurrencyCode.Create("USD").Value) };
 
+        Assert.Throws<InvalidOperationException>(() => ModuleLimitPolicy.Resolve(Days, wrongKey, null, null, EndUtc));
+        Assert.Throws<InvalidOperationException>(() => ModuleLimitPolicy.Resolve(Days, Maximum with { Count = 0 }, null, null, EndUtc));
         Assert.Throws<InvalidOperationException>(() => ModuleLimitPolicy.Resolve(Days, Maximum, null, (wrongKey, null), EndUtc));
         Assert.Throws<InvalidOperationException>(() => ModuleLimitPolicy.Resolve(Days, Maximum, null, (wrongKind, null), EndUtc));
         Assert.Throws<InvalidOperationException>(() => ModuleLimitPolicy.Resolve(Days, Maximum, (Plan with { Count = 0 }, EndUtc.AddDays(1), null), null, EndUtc));

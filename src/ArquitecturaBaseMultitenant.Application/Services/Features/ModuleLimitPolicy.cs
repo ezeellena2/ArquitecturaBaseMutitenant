@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Features;
@@ -17,7 +18,7 @@ internal static class ModuleLimitPolicy
 
         // Una lectura incoherente es un error del lector. Nunca se sustituye por un tope más permisivo.
         if (definition.Key != maximum.Key || definition.Key != selected.Key)
-            throw new InvalidOperationException("Cannot compare limits for different keys.");
+            throw Invariant.Broken("Cannot compare limits for different keys.");
 
         if (definition.Kind == ModuleLimitKind.Count && definition.Minimum is { } minimum
             && maximum is { Count: { } cap, Amount: null } && selected is { Count: { } count, Amount: null }
@@ -28,6 +29,6 @@ internal static class ModuleLimitPolicy
             && selected is { Count: null, Amount: { } amount } && budget.Currency.Equals(amount.Currency))
             return amount.Amount < budget.Amount ? maximum with { Amount = amount } : maximum;
 
-        throw new InvalidOperationException($"Inconsistent readings for module limit '{definition.Key}'.");
+        throw Invariant.Broken($"Inconsistent readings for module limit '{definition.Key}'.");
     }
 }
