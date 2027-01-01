@@ -32,6 +32,17 @@ Usá el mismo comando con la ruta del plan y una de estas opciones en lugar de `
 
 Autor y revisor contrastan cada resultado con el código y la prueba ejecutada. Una ruta existente por sí sola no demuestra que la prueba pasó. Si el resultado difiere, corregí la implementación o revisá la decisión antes de cerrar.
 
+### Paso 3. Crecimiento e históricos a diez años
+
+Usá la [ficha de ciclo de vida](../rules/ciclo-de-vida.md) también para lecturas del front y reportes. En «Tarea o motivo» separá con ` · ` el identificador y los siete campos del ejemplo. En el plan desarrollá cada familia, su costo, el análisis, la recuperación y el efecto sobre otras organizaciones. Las cifras siguientes solo ilustran el formato.
+
+| Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba |
+|---|---|---|---|
+| Sí | B1 · Crecimiento ilimitado de mensajes, 500 diarios de 300 B por fila sin adjuntos · Escala 10 años, 1.825.000 por organización antes de purga · Operación bandeja con estado vigente y cursor · Historia detalle por rango y resumen diario · Índices organización, fecha e Id · Retención conservar según política vigente, recuperar por lote verificado · Aislamiento RLS, empresa y cuotas por organización | OrganizationAuditReader.cs | Volumen con 2 M de mensajes y carga sesgada, sin COUNT ni degradación fuera del perfil vecino-ruidoso |
+| No | No genera ni consulta datos crecientes · Solo se modifica el color de un botón existente | — | — |
+
+No se admite «Después» para el análisis. Si falta implementar una medida, indicá su tarea, condición y reversión. Al cerrar un «Sí», enlazá código y prueba automatizada con el resultado observado. Revalidá un «No» revisando también las consultas indirectas. La comprobación de forma no sustituye la lectura del SQL ni la medición. Un plan anterior puede seguir en el índice con aviso. Al retomarlo, ejecutá `--actualizar`, completá la nueva fila y verificá el plan antes de programar.
+
 ### Usarlo desde Claude u otra IA
 
 **Paso 2.** Al apagar el módulo para una organización o quitarlo del sistema, comprobar que desaparezcan sus funciones de Claude y del Asistente. Probar una llamada por nombre y otra ya iniciada. No entregar datos después del retiro ni afectar a la segunda organización.

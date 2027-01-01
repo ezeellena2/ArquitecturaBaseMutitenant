@@ -10,7 +10,7 @@ import { esConfiguracion } from '../reglas/reglas.mjs';
 import { detectorDeCopias } from '../reglas/duplicacion.mjs';
 import { esDocumento, revisarDocumento } from '../reglas/documentacion.mjs';
 import { esRecurso, revisarRecursos } from '../reglas/recursos.mjs';
-import { lectorDeCodigos } from '../reglas/listados.mjs';
+import { lectorDeCodigos, lectorDeCrecimiento } from '../reglas/listados.mjs';
 import { raizBackPorDefecto, raizFrontPorDefecto } from '../comun/repos.mjs';
 import { ejecutarProceso } from '../comun/proceso.mjs';
 import { conCandado } from '../carril.mjs';
@@ -187,6 +187,7 @@ async function inspeccionarCambios(roots, cambios, individuales) {
   const fuentes = [];
   const conReglas = existsSync(modulo);
   const codigos = lectorDeCodigos(roots.back,'HEAD');
+  const crecimiento = lectorDeCrecimiento(roots.back,'HEAD');
   const copias = detectorDeCopias();
   const hash = createHash('sha256');
   for (const ruta of cambios.sort()) {
@@ -216,7 +217,8 @@ async function inspeccionarCambios(roots, cambios, individuales) {
       avisos.push(...revisarSalida(rel).map(describir));
     if (repo === 'back' && bytes && (rel.endsWith('.cs') || esConfiguracion(rel))) {
       const catalogo = rel.startsWith('src/') && rel.endsWith('.cs') ? await codigos(agregado) : undefined;
-      for (const h of revisarArchivo(rel,bytes.toString(),diff,catalogo,copias))
+      const texto = bytes.toString();
+      for (const h of revisarArchivo(rel,texto,diff,catalogo,copias,await crecimiento(rel,texto)))
         (h.aviso ? avisos : errores).push(describir(h));
     }
     if (documento && existe) {

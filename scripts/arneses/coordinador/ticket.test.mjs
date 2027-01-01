@@ -563,6 +563,18 @@ test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin
   assert.match(await ejecutar(['revisar',key]),/Aviso.*Nuevo.cs:1.*guardado/);
 });
 
+test('la revisión de una reserva reconoce una consulta nueva sobre una entidad creciente de HEAD', async t => {
+  const {ejecutar, poner, roots} = await entorno(t);
+  const entidad = 'back/src/App.Domain/Events/Event.cs', lector = 'back/src/App.Infrastructure/Readers/EventReader.cs';
+  await poner(entidad,'public sealed class Event : Entity, IGrowsWithoutBound {}');
+  await confirmar(roots,entidad);
+  await ejecutar(['iniciar',key,service,prueba,lector]);
+  await poner(lector,'await db.Set<Event>().ToArrayAsync(ct);');
+  await assert.rejects(ejecutar(['revisar',key]),/EventReader.cs:1.*ciclo-de-vida/);
+  await poner(lector,'await db.Set<Event>().Take(batch).ToArrayAsync(ct);');
+  assert.doesNotMatch(await ejecutar(['revisar',key]),/ciclo-de-vida/);
+});
+
 test('una copia entre dos fuentes reservadas avisa una vez y no conserva el índice para la próxima revisión', async t => {
   const {ejecutar, poner} = await entorno(t);
   const otro = 'back/src/App.Application/Services/Forms/OtherService.cs';

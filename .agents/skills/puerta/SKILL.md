@@ -11,6 +11,8 @@ Desde el 2026-11-27 (pedido del usuario), cada etapa tiene dos hitos, que se avi
 
 Esta skill corre ese segundo hito, y también **la prueba integral del cierre del bloque E12–E25**, que sigue como pasada final con el usuario (`AGENTS.md`, «Forma de trabajo»). Cuenta el resultado; los arreglos los hacen sus dueños, por PR. Cada paso pasa completo una sola vez. Cada fallo vuelve a su dueño, y con el arreglo se corre solo lo que ese arreglo toca. **No se repite todo al final ni se arma un corte nuevo por cada arreglo.** La suite completa de un repo se repite solo si el arreglo tocó algo que usa todo el repo: autenticación, persistencia base o composición de la app.
 
+**[Ciclo de vida](../../../docs/rules/ciclo-de-vida.md).** En el corte verificado revisá el paso 3 y ejecutá el cierre de premisas del plan vigente. Compará estimaciones, índices, política de retención, historial y aislamiento con SQL y pruebas de volumen. Revalidá exclusiones, también del front.
+
 ## Una etapa: el workflow
 
 El workflow todavía commitea directo en `main`: mirá [el aviso de la guía](../../../docs/guides/conducir-una-etapa.md) antes de lanzarlo.

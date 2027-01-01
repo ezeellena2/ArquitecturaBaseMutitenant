@@ -17,7 +17,8 @@ const formato = await leer(plantilla);
 const lista = catalogo(formato);
 const tarea = 'T1 · Comprobar el aislamiento';
 const fila = '| Sí | ' + tarea + ' | Reader.cs | El ajeno recibe 404 |';
-const negativa = '| No | Solo lectura | — | — |';
+const motivo = 'No genera ni consulta datos crecientes · Solo lectura de la paleta estática';
+const negativa = '| No | '+motivo+' | — | — |';
 const posterior = '| Después | KAN-23 · Avisar al dueño | — | — |';
 const crear = (texto = '', opciones = {}) => generar(texto, lista, {ruta, titulo:'Ejemplo', ...opciones});
 const filas = crear().split('\n').filter(l => l.startsWith('| ') && l.includes(' |  |  |'));
@@ -80,7 +81,7 @@ test('diez pasos, resumen visible, rojo obligatorio, amarillo optativo y complet
 
 test('sí crea una tarea identificable sin inventar la respuesta, «no» requiere motivo y después exige tarea', () => {
   for (const mala of [fila.replace(tarea,''), fila.replace('Reader.cs','—'), fila.replace('El ajeno recibe 404','pendiente'),
-    negativa.replace('Solo lectura','—'), posterior.replace('KAN-23 · Avisar al dueño',''), '| Quizás | Algo | — | — |']) {
+    negativa.replace(motivo,'—'), posterior.replace('KAN-23 · Avisar al dueño',''), '| Quizás | Algo | — | — |']) {
     assert.ok(control(completo.replace(negativa,mala)).errores.length, mala);
   }
   const texto = completo.replace(negativa, fila.replace('T1 · ',''));
@@ -89,6 +90,50 @@ test('sí crea una tarea identificable sin inventar la respuesta, «no» requier
   assert.equal(control(actualizado).errores.length,0);
   assert.equal(crear(actualizado),actualizado);
   assert.ok(control(completo.replace(negativa,fila).replace(negativa,fila)).errores.length);
+});
+
+const ciclo = 'Crecimiento e históricos a diez años';
+const anterior = completo.split('\n').filter(l=>!l.includes(ciclo)).join('\n');
+const estrategia = 'Crecimiento ilimitado de eventos, 500/día, 300 B/fila · Escala 10 años, 1,8 M por organización · '+
+  'Operación estado vigente por cursor · Historia rango UTC y resumen diario · Índices organización, fecha e Id · '+
+  'Retención conservar según política y restaurar por lote · Aislamiento RLS por empresa y cuotas';
+const conCiclo = (valor,texto=completo)=>texto.split('\n').map(l=>l.includes(ciclo)?l.replace(negativa,valor):l).join('\n');
+const siCiclo = '| Sí | R02 · '+estrategia+' | Reader.cs | Volumen 1 M con sesgo, contrastar p95 del vecino |';
+
+test('HR-01 · el paso 3 exige evaluar el crecimiento antes de programar, también al retomar', () => {
+  const pregunta = lista[2].preguntas.find(p=>p.titulo===ciclo);
+  assert.deepEqual(pregunta?.fuentes,['ciclo-de-vida.md']);
+  assert.equal(pregunta.opcional,false);
+  assert.deepEqual(control(anterior).errores.map(e=>e.real),[ciclo+' · sin respuesta']);
+  const retomado = crear(anterior);
+  assert.equal(control(retomado).errores.length,1);
+  assert.ok(retomado.includes(motivo));
+  assert.equal(crear(retomado),retomado);
+  assert.deepEqual(control(completo).errores,[]);
+  for (const valor of [posterior, fila, negativa.replace(motivo,'Solo lectura'), negativa.replace(motivo,'No aplica'),
+    negativa.replace('Solo lectura de la paleta estática','motivo concreto'),
+    negativa.replace('Solo lectura de la paleta estática','se resolverá en el futuro')]) {
+    assert.equal(control(conCiclo(valor)).errores.length,1,valor);
+  }
+});
+
+test('HR-01 · ni un índice omitido ni un ensayo de volumen vacío cuentan como estrategia', () => {
+  const plan = conCiclo(siCiclo);
+  assert.deepEqual(control(plan).errores,[]);
+  for (const campo of estrategia.split(' · ')) {
+    assert.equal(control(plan.replace(campo,campo.split(' ')[0]+' pendiente')).errores.length,1,campo);
+  }
+  for (const faltante of ['ilimitado','300 B','10 años','Volumen']) {
+    assert.equal(control(plan.replace(faltante,'')).errores.length,1,faltante);
+  }
+  assert.equal(control(plan.replace('rango UTC y resumen diario','se resolverá en el futuro')).errores.length,1);
+  const revisado = plan.replaceAll(negativa+'  |',negativa+' Revisado · Solo paleta |');
+  assert.equal(control(revisado,true).errores.length,1);
+  const prueba = 'scripts/carga/escenarios/vecino-ruidoso.js';
+  const cerrado = revisado.replace(siCiclo+'  |',siCiclo+' Hecho · src/Reader.cs · '+prueba+' · p95 dentro de la meta |');
+  assert.deepEqual(control(cerrado,true).errores,[]);
+  assert.equal(control(cerrado.replace(prueba,'docs/guides/nuevo-desarrollo.md'),true).errores.length,1);
+  assert.equal(control(cerrado.replace('p95 dentro de la meta','se resolverá en el futuro'),true).errores.length,1);
 });
 
 test('importa solo el área pedida, preserva respuestas, secciones, saltos y preguntas nuevas', () => {
@@ -159,6 +204,64 @@ async function repositorio(t) {
   const rojos = async revisiones=>(await controlar(raiz,revisiones)).filter(h=>!h.aviso && /Premisas/.test(h.real));
   return {raiz,guardar,preparar,confirmar,rojos};
 }
+
+test('HR-01 · la deuda anterior avisa al editar, bloquea al empezar y no habilita un plan nuevo sin la fila', async t=>{
+  const {raiz,guardar,preparar,confirmar,rojos} = await repositorio(t);
+  const datos = {[plantilla]:formato,[ruta]:anterior};
+  const avisos = [];
+  const ctx = {archivos:{archivos:Object.keys(datos)},leer:async r=>datos[r],crear:h=>h,avisar:a=>avisos.push(a)};
+  assert.deepEqual(await detectar(ctx),[]);
+  assert.ok(avisos.some(a=>a.includes(ciclo) && a.includes('--actualizar')));
+  await guardar(ruta,anterior);
+  await preparar();
+  await confirmar();
+  await guardar(ruta,anterior+'\nNota editorial');
+  await preparar();
+  assert.deepEqual(await rojos(),[]);
+  assert.equal(await ejecutar(raiz,[ruta,'--verificar'],()=>{}),2);
+  const spec = ruta.replace('/plan.md','/spec.md');
+  await guardar(spec,'# Nueva especificación\n\n**Estado:** pendiente');
+  await preparar();
+  assert.ok((await rojos()).some(h=>h.archivo===ruta && h.real.includes(ciclo)));
+  const nuevo = 'docs/plans/nuevo/plan.md';
+  await guardar(nuevo,anterior);
+  await guardar(ruta,anterior.replace('pendiente','en curso'));
+  await preparar();
+  const rechazos = async revisiones=>(await rojos(revisiones)).filter(h=>h.real.includes(ciclo)).map(h=>h.archivo).sort();
+  assert.deepEqual(await rechazos(),[ruta,nuevo]);
+  await confirmar();
+  assert.deepEqual(await rechazos(['HEAD^','HEAD']),[ruta,nuevo]);
+  await guardar(ruta,completo);
+  await guardar(nuevo,conCiclo(siCiclo));
+  await preparar();
+  assert.deepEqual(await rojos(),[]);
+  await confirmar();
+  await guardar(nuevo,anterior.replace(/^> Premisas .+$/m,''));
+  await preparar();
+  assert.deepEqual(await rechazos(),[nuevo]);
+});
+
+test('HR-01 · una parte nueva de la spec exige el paso 3 y una edición de la parte anterior no lo exige', async t=>{
+  const {guardar,preparar,confirmar,rojos} = await repositorio(t);
+  const parte = ruta.replace('plan.md','spec-parte-datos.md');
+  const texto = '# Datos\n\n**Estado:** pendiente';
+  await guardar(ruta,anterior);
+  await guardar(parte,texto);
+  await preparar();
+  await confirmar();
+  await guardar(parte,texto+'\n\nAclaración editorial.');
+  await preparar();
+  assert.deepEqual(await rojos(),[]);
+  await guardar(ruta.replace('plan.md','spec-parte-historial.md'),texto);
+  await preparar();
+  const bloquea = async revisiones=>(await rojos(revisiones)).some(h=>h.archivo===ruta && h.real.includes(ciclo));
+  assert.ok(await bloquea());
+  await confirmar();
+  assert.ok(await bloquea(['HEAD^','HEAD']));
+  await guardar(ruta,conCiclo(siCiclo));
+  await preparar();
+  assert.deepEqual(await rojos(),[]);
+});
 
 test('el comando limita la escritura al plan y el hook y el PR leen índice y commit, nunca cambios sueltos', async t=>{
   const {raiz,guardar,confirmar,rojos}=await repositorio(t);

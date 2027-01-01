@@ -35,7 +35,7 @@ flowchart TD
 - **¿Qué pasa con muchas personas a la vez?** «Hay cupo, entonces reservo» va en un solo paso atómico: un índice único o un `UPDATE … WHERE … RETURNING` ([concurrencia](concurrencia.md)).
   - Una fila que todos actualizan (contador, saldo) se reemplaza por registros que se suman después. Los bloqueos se toman siempre en el mismo orden.
 - **¿Qué crece con el total y no con lo que cambió?** Un trabajo recurrente descubre primero qué organizaciones tienen algo vencido y procesa solo eso.
-  - Un conteo sobre una tabla enorme se estima o dice «más de 1.000»; un salto de página profundo usa cursor. Una tabla que solo crece nace con su retención y su entidad lleva `IGrowsWithoutBound` (`Domain/Common`), la lista única de las tablas que crecen sin fin (KAN-726).
+  - Un conteo sobre una tabla enorme se estima o dice «más de 1.000»; un salto de página profundo usa cursor. Una tabla que solo crece nace con su [ciclo de vida y retención](ciclo-de-vida.md) y su entidad lleva `IGrowsWithoutBound` (`Domain/Common`), la lista única de las tablas que crecen sin fin (KAN-726).
   - Una migración sobre una tabla grande no la bloquea ([migracion](../guides/migracion.md)); un archivo se lee y se escribe por partes.
 
 ## Prohibido

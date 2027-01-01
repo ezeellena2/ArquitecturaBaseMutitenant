@@ -238,12 +238,13 @@ public sealed partial class StorageLocationTests
     private static bool IsMigration(Type type) =>
         type.Namespace?.StartsWith("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations", StringComparison.Ordinal) == true;
 
-    // Una fila del inventario ubica una o varias tablas: | `esquema.Tabla`, `esquema.Otra` | ubicación | motivo |.
+    // Una fila del inventario ubica una o varias tablas: | `esquema.Tabla`, `esquema.Otra` | ubicación | motivo | datos personales | familia |.
     private static Location[] Located(IEnumerable<string> lines) =>
     [
         .. lines.Select(line => line.Split('|', StringSplitOptions.TrimEntries))
             .Where(cells => cells.Length > 3 && cells[0].Length == 0 && LocatedTables().IsMatch(cells[1]))
-            .SelectMany(cells => TableName().Matches(cells[1]).Select(match => new Location(match.Groups["table"].Value, cells[2], cells[3]))),
+            .SelectMany(cells => TableName().Matches(cells[1]).Select(match => new Location(
+                match.Groups["table"].Value, cells[2], cells[3], cells.Length == 7 ? cells[5] : ""))),
     ];
 
     private static List<string> LocationIssues(IReadOnlyCollection<string> tables, IReadOnlyCollection<Location> located)
@@ -377,7 +378,8 @@ public sealed partial class StorageLocationTests
     /// <param name="Table">La tabla, <c>esquema.Tabla</c>.</param>
     /// <param name="Where">Su ubicación.</param>
     /// <param name="Why">El motivo.</param>
-    private sealed record Location(string Table, string Where, string Why);
+    /// <param name="Family">Familia del ciclo de vida en E10-R.</param>
+    private sealed record Location(string Table, string Where, string Why, string Family = "");
 
     private sealed record Dependency(string Kind, string Name);
 

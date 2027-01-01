@@ -23,7 +23,8 @@ export async function detectar(ctx) {
       continue;
     }
     lista ??= catalogo(await ctx.leer(plantilla));
-    const resultado = evaluar(texto,lista);
+    // En el barrido se informa la deuda previa. El cambio verifica la base y el coordinador exige la fila al iniciar.
+    const resultado = evaluar(texto,lista,false,undefined,true);
     ctx.avisar?.(archivo+' · '+resumen(resultado));
     for (const a of resultado.avisos) ctx.avisar?.(archivo+':'+a.linea+' · 🟡 '+a.real);
     for (const {linea,real} of resultado.errores)

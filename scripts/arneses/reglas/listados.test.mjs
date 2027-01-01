@@ -16,6 +16,66 @@ const codigos = new Set(['AR','USD','es-AR','America/Argentina/Buenos_Aires','AR
 const revisar = (texto,ruta = reader,diff = '') =>
   revisarArchivo(ruta,texto,diff,codigos).map(h=>[h.tipo,h.aviso,h.linea]);
 
+test('crecimiento frena lecturas completas, totales y saltos sobre entidades marcadas, incluso al quitar Take', () => {
+  const crecientes = {tipos:new Set(['Event']), propiedades:new Map([['Events','Event']])};
+  const casos = (texto,diff = '') => revisarArchivo(reader,texto,diff,codigos,undefined,crecientes)
+    .map(h=>[h.tipo,h.aviso,h.linea]);
+  for (const texto of [
+    'await db.Set<Event>().AsNoTracking().Select(x => x.Id).ToListAsync(ct);',
+    'await context.Events.OrderBy(x => x.AtUtc).ToArrayAsync(ct);',
+    'await _context.Events.Where(x => x.TenantId == tenantId).ToDictionaryAsync(x => x.Id, ct);',
+    'await db.Set<Domain.Event>().LongCountAsync(ct);',
+    'await store.Set<Event>().Skip(offset).Take(limit).ToListAsync(ct);',
+    'await db.Events.OrderBy(x => x.Id).ToPagedResultAsync(request, ct);',
+    'await db.Events.Select(x => x.Children.Take(10)).ToListAsync(ct);',
+  ]) assert.deepEqual(casos(texto),[['ciclo-de-vida',false,1]],texto);
+  assert.deepEqual(casos('await db.Events\n.ToListAsync(ct);','@@ -2 +1,0 @@\n-.Take(3)'),[['ciclo-de-vida',false,2]]);
+  assert.deepEqual(casos('await db.Events.ToListAsync(ct);\nOther();','@@ -2 +2 @@\n-Old();\n+Other();'),[]);
+  for (const texto of [
+    'await db.Events.Where(x => x.UserId == id).ToArrayAsync(ct);',
+    'await db.Set<Event>().CountAsync(x => x.Closed, ct);',
+    'await db.Events.Where(x => x.Active).Skip(offset).Take(size).ToListAsync(ct);',
+  ]) assert.deepEqual(casos(texto),[['ciclo-de-vida',true,1]],texto);
+  for (const texto of [
+    'await db.Set<Event>().OrderBy(x => x.Id).Take(n + 1).ToListAsync(ct);',
+    'await db.Events.Take(1001).CountAsync(ct);',
+    'await db.Events.ToCursorResultAsync(request, ct);',
+    'await db.Events.Where(x => x.Id == request.Id).ToListAsync(ct);',
+    'await context.Events.Where(x => ids.Contains(x.Id)).ToArrayAsync(ct);',
+    'await context.Events.Where(x => x.TenantId == tenantId && ids.Contains(x.Id)).ToArrayAsync(ct);',
+    'await db.Events.GroupBy(x => x.Kind).Select(g => g.Count()).ToArrayAsync(ct);',
+    'await db.Events.Skip(1).AnyAsync(ct);',
+    'await db.Set<Role>().ToListAsync(ct);',
+    'var rows = report.Events.ToArray();',
+    'await db.Events.FirstAsync(ct); await db.Roles.ToListAsync(ct);',
+    '// db.Set<Event>().CountAsync(ct);\nvar example = "db.Events.ToListAsync(ct)";',
+  ]) assert.deepEqual(casos(texto),[],texto);
+});
+
+test('el cambio deriva IGrowsWithoutBound y las propiedades DbSet del índice o del commit examinado', async t => {
+  const dir = await mkdtemp(join(tmpdir(),'crecimiento-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const run = (...args) => git(dir,args);
+  const guardar = async (ruta,texto) => {
+    await mkdir(dirname(join(dir,ruta)),{recursive:true});
+    await writeFile(join(dir,ruta),texto+'\n');
+  };
+  const commit = () => run('-c','user.name=Test','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture');
+  await run('init','-q');
+  await guardar(entidad,'public sealed partial class Order : Entity, IGrowsWithoutBound {}');
+  await guardar(infra+'Persistence/ApplicationDbContext.cs','public DbSet<Domain.Order> Orders => Set<Order>();');
+  await run('add','src');
+  await commit();
+  await guardar(reader,'await context.Orders.ToListAsync(ct);\nawait db.Set<Order>().CountAsync(ct);');
+  await run('add',reader);
+  await guardar(entidad,'public sealed class Order : Entity {} // IGrowsWithoutBound');
+  const hallazgos = await controlar(dir);
+  assert.deepEqual(hallazgos.map(h=>[h.tipo,h.linea]),[['ciclo-de-vida',1],['ciclo-de-vida',2]]);
+  await commit();
+  await run('add',entidad);
+  assert.deepEqual(await controlar(dir,['HEAD^','HEAD']),hallazgos);
+});
+
 test('paginado manual de listados, sin confundir tandas, cursor, topes ni el paginador común', () => {
   const manual = 'rows.Skip((request.Page - 1) * request.PageSize)\n.Take(request.PageSize);';
   assert.deepEqual(revisar(manual),[[pagina,false,1]]);
