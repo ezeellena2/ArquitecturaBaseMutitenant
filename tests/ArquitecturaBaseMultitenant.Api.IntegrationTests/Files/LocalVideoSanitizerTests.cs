@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Files;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Files;
 
 /// <summary>S3. Solo archivos de prueba creados en memoria con un patrón de color y una ubicación ficticia.</summary>
-public sealed class LocalVideoSanitizerTests
+public sealed partial class LocalVideoSanitizerTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private const int Limit = 1024 * 1024;
