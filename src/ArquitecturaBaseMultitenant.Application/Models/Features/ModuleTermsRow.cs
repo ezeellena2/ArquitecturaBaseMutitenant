@@ -3,7 +3,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Features;
 /// <summary>Los dos plazos vigentes y la versión de la configuración que los suministró.</summary>
 internal sealed record ModuleTermsRow(int TrialDays, int NoticeDays, uint Version)
 {
-    internal static bool InRange(int days) => days is >= 1 and <= 90;
+    internal static bool InRange(int days) => Domain.Settings.PlatformSettings.IsModuleTermValid(days);
 }
 
 /// <summary>Una publicación conserva su fecha civil, su instante, el preaviso y la revisión usada al publicarla.</summary>

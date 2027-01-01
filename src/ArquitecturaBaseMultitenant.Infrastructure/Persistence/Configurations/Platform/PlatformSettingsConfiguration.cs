@@ -26,6 +26,8 @@ internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<P
             .HasDefaultValue(PlatformSettingsLimits.DefaultClosedInvitationRetentionDays);
         builder.Property(settings => settings.IntegrationFeedbackRetentionDays)
             .HasDefaultValue(PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays);
+        builder.Property(settings => settings.ModuleTrialDays).HasDefaultValue(PlatformSettings.DefaultModuleTrialDays);
+        builder.Property(settings => settings.ModulePriceNoticeDays).HasDefaultValue(PlatformSettings.DefaultModulePriceNoticeDays);
         builder.Property(settings => settings.OutboxBotAutoReplyMinutes).HasDefaultValue(PlatformOutboxValidity.DefaultBotAutoReplyMinutes);
         builder.Property(settings => settings.OutboxChatAndTemplatesHours).HasDefaultValue(PlatformOutboxValidity.DefaultStandardHours);
         builder.Property(settings => settings.OutboxBroadcastsHours).HasDefaultValue(PlatformOutboxValidity.DefaultStandardHours);

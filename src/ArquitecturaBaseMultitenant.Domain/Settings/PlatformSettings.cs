@@ -29,6 +29,23 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     public int LoginCodeRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultLoginCodeRetentionDays;
     public int ClosedInvitationRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultClosedInvitationRetentionDays;
     public int IntegrationFeedbackRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+    public const int DefaultModuleTrialDays = 14;
+    public const int DefaultModulePriceNoticeDays = 30;
+    public int ModuleTrialDays { get; private set; } = DefaultModuleTrialDays;
+    public int ModulePriceNoticeDays { get; private set; } = DefaultModulePriceNoticeDays;
+
+    public static bool IsModuleTermValid(int days) => days is >= 1 and <= 90;
+
+    public Result UpdateModuleTerms(int trialDays, int noticeDays)
+    {
+        if (!IsModuleTermValid(trialDays) || !IsModuleTermValid(noticeDays))
+            return SettingsErrors.InvalidPlatformConfiguration;
+
+        ModuleTrialDays = trialDays;
+        ModulePriceNoticeDays = noticeDays;
+        return Result.Success();
+    }
+
     public int OutboxBotAutoReplyMinutes { get; private set; } = PlatformOutboxValidity.DefaultBotAutoReplyMinutes;
     public int OutboxChatAndTemplatesHours { get; private set; } = PlatformOutboxValidity.DefaultStandardHours;
     public int OutboxBroadcastsHours { get; private set; } = PlatformOutboxValidity.DefaultStandardHours;
