@@ -36,9 +36,7 @@ internal sealed class HelpdeskChatRepository(ApplicationDbContext db, TimeProvid
     public async Task StageAsync(Guid chatId, Guid? userId, Guid messageId, string protectedDraft, DateTime expiresAtUtc, CancellationToken ct)
     {
         db.RequireTransaction();
-        await Steps.Where(row => row.ChatId == chatId && row.ProtectedDraft != null)
-            .ExecuteUpdateAsync(update => update.SetProperty(row => row.ProtectedDraft, (string?)null)
-                .SetProperty(row => row.CompletedDraftId, (Guid?)null), ct);
+        await SaveConfirmationAsync(Steps.Where(row => row.ChatId == chatId && row.ProtectedDraft != null), null, ct);
         Steps.Add(new(messageId, chatId, userId, protectedDraft, expiresAtUtc));
     }
 
@@ -46,21 +44,29 @@ internal sealed class HelpdeskChatRepository(ApplicationDbContext db, TimeProvid
     {
         db.RequireTransaction();
         var now = clock.GetUtcNow().UtcDateTime;
-        return await Steps.Where(row => row.ChatId == chatId && row.Id == messageId && row.UserId == userId
-                && row.ProtectedDraft != null && row.CompletedDraftId == null && row.ExpiresAtUtc > now)
-            .ExecuteUpdateAsync(update => update.SetProperty(row => row.CompletedDraftId, draftId), ct) == 1;
+        var active = Steps.Where(row => row.ChatId == chatId && row.Id == messageId && row.UserId == userId
+            && row.ProtectedDraft != null && row.CompletedDraftId == null && row.ExpiresAtUtc > now);
+        return await SaveConfirmationAsync(active, draftId, ct) == 1;
     }
 
-    public Task<int> RemoveExpiredAsync(DateTime nowUtc, int take, CancellationToken ct)
-    {
-        db.RequireTransaction();
-        return Steps.Where(row => row.ExpiresAtUtc <= nowUtc).OrderBy(row => row.ExpiresAtUtc).ThenBy(row => row.Id)
-            .Take(take).ExecuteDeleteAsync(ct);
-    }
+    // Al reemplazar un paso, liberar a la vez su referencia de confirmación y el único sobre activo del chat.
+    private static Task<int> SaveConfirmationAsync(IQueryable<HelpdeskChatEntry> steps, Guid? draftId, CancellationToken ct) =>
+        steps.ExecuteUpdateAsync(update =>
+        {
+            update.SetProperty(row => row.CompletedDraftId, draftId);
+            if (draftId is null) update.SetProperty(row => row.ProtectedDraft, (string?)null);
+        }, ct);
 
-    public Task ForgetAsync(Guid userId, CancellationToken ct)
+    public Task<int> RemoveExpiredAsync(DateTime nowUtc, int take, CancellationToken ct) =>
+        RemoveAsync(Steps.Where(row => row.ExpiresAtUtc <= nowUtc).OrderBy(row => row.ExpiresAtUtc)
+            .ThenBy(row => row.Id).Take(take), ct);
+
+    public Task ForgetAsync(Guid userId, CancellationToken ct) =>
+        RemoveAsync(Steps.Where(row => row.UserId == userId), ct);
+
+    private Task<int> RemoveAsync(IQueryable<HelpdeskChatEntry> steps, CancellationToken ct)
     {
         db.RequireTransaction();
-        return Steps.Where(row => row.UserId == userId).ExecuteDeleteAsync(ct);
+        return steps.ExecuteDeleteAsync(ct);
     }
 }

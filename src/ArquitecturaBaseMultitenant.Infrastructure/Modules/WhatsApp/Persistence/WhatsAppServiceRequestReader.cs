@@ -31,9 +31,39 @@ internal sealed class WhatsAppServiceRequestReader(ApplicationDbContext db, IWha
         if (reservation?.LeaseId is not { } lease || lease == Guid.Empty
             || protector.TryUnprotect(reservation.EncryptedPayload) != JsonSerializer.Serialize(key)) return null;
 
+        var entry = await FindEntryAsync(key, now, ct);
+        if (entry is null || entry.OriginalUserId != reservation.UserId) return null;
+
+        var language = await LanguageAsync(entry, ct);
+        if (language is null) return null;
+        var contact = await ContactAsync(key.ChatId, entry, ct);
+        if (contact is null) return null;
+
+        return new(key, outboxId, contact, entry.PhoneNumberId, entry.WaId, language, entry.OccurredAtUtc,
+            reservation.DiscardAfterUtc!.Value, lease, reservation.LeaseExpiresAtUtc!.Value);
+    }
+
+    private sealed record Entry(Guid Id, string PhoneNumberId, string WaId, DateTime OccurredAtUtc,
+        Guid? OriginalUserId, Guid? OriginalMethodId)
+    {
+        public override string ToString() => nameof(Entry);
+    }
+
+    private async Task<ServiceRequestContact?> ContactAsync(Guid chatId, Entry entry, CancellationToken ct)
+    {
+        var owner = await LoginMethodReader.FindVerifiedContactAsync(db, db.Set<PlatformWhatsAppChat>().AsNoTracking()
+            .Where(c => c.Id == chatId && c.ChannelId == entry.Id && c.WaId == entry.WaId
+                && c.TeamId == null && c.AssigneeUserId == null).Select(c => c.WaId), ct);
+        if (owner?.UserId != entry.OriginalUserId || owner?.MethodId != entry.OriginalMethodId
+            || owner?.VerifiedAtUtc > entry.OccurredAtUtc) return null;
+        return new(entry.Id, owner?.UserId, owner?.MethodId, owner?.VerifiedAtUtc);
+    }
+
+    private Task<Entry?> FindEntryAsync(ServiceRequestReplyKey key, DateTime now, CancellationToken ct)
+    {
         var floor = now - WhatsAppChatBase.Window;
         var numbers = db.Set<WhatsAppChannel>().AsNoTracking().Where(WhatsAppChannelReader.Shows(WhatsAppNumberStatus.Connected, now));
-        var entry = await (
+        return (
             from number in numbers
             join chat in db.Set<PlatformWhatsAppChat>().AsNoTracking() on number.Id equals chat.ChannelId
             join marker in db.Set<PlatformWhatsAppChatMessage>().AsNoTracking() on chat.Id equals marker.ChatId
@@ -44,30 +74,17 @@ internal sealed class WhatsAppServiceRequestReader(ApplicationDbContext db, IWha
                 && message.EventType == WhatsAppMessage.InboundEventType && message.Direction == WhatsAppMessageDirection.Inbound
                 && message.Status == WhatsAppMessageStatus.Processed && message.ProcessedAtUtc != null
                 && message.OccurredAtUtc > floor && message.OccurredAtUtc <= now
-            select new
-            {
-                number.Id,
-                number.PhoneNumberId,
-                chat.WaId,
-                message.OccurredAtUtc,
-                message.OriginalUserId,
-                message.OriginalMethodId
-            }).SingleOrDefaultAsync(ct);
-        if (entry is null || entry.OriginalUserId != reservation.UserId) return null;
+            select new Entry(number.Id, number.PhoneNumberId, chat.WaId, message.OccurredAtUtc,
+                message.OriginalUserId, message.OriginalMethodId)).SingleOrDefaultAsync(ct);
+    }
 
+    private async Task<string?> LanguageAsync(Entry entry, CancellationToken ct)
+    {
         var account = entry.OriginalUserId is { } userId && entry.OriginalMethodId is { } methodId
             ? await LoginMethodReader.FindNoticeAccountAsync(db, userId, null, methodId, ct) : null;
         if (entry.OriginalUserId is not null && account?.Phone is null) return null;
         var profile = await new CultureProfiles(cultures).LoadAsync(account?.Culture, ct);
-        var owner = await LoginMethodReader.FindVerifiedContactAsync(db, db.Set<PlatformWhatsAppChat>().AsNoTracking()
-            .Where(c => c.Id == key.ChatId && c.ChannelId == entry.Id && c.WaId == entry.WaId
-                && c.TeamId == null && c.AssigneeUserId == null).Select(c => c.WaId), ct);
-        if (owner?.UserId != entry.OriginalUserId || owner?.MethodId != entry.OriginalMethodId
-            || owner?.VerifiedAtUtc > entry.OccurredAtUtc) return null;
-
-        return new(key, outboxId, new(entry.Id, owner?.UserId, owner?.MethodId, owner?.VerifiedAtUtc),
-            entry.PhoneNumberId, entry.WaId, profile.Entry.LanguageCode, entry.OccurredAtUtc,
-            reservation.DiscardAfterUtc!.Value, lease, reservation.LeaseExpiresAtUtc!.Value);
+        return profile.Entry.LanguageCode;
     }
 
     private IQueryable<OutboxMessage> Reserved(Guid chatId, Guid outboxId, DateTime now)

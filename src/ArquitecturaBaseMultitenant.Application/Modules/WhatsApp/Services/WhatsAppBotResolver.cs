@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// del catálogo y la zona, la de su país. No se guarda hasta que alguien lo edita.
 /// </summary>
 internal sealed class WhatsAppBotResolver(ITenantSettingsReader settings, ICultureCatalog cultures, ICountryCatalog countries,
-    IOutboxValidityPolicy validity)
+    IOutboxValidityPolicy validity, IPlatformWhatsAppBotRepository platformBots)
 {
     private static readonly DayOfWeek[] Weekdays = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
     private static readonly TimeOnly Opens = new(9, 0);
@@ -37,6 +38,10 @@ internal sealed class WhatsAppBotResolver(ITenantSettingsReader settings, ICultu
 
     internal Task<CultureProfile> CultureAsync(string? culture, CancellationToken ct) =>
         new CultureProfiles(cultures).LoadAsync(culture, ct);
+
+    /// <summary>El menú vigente al recibir el mensaje, dentro de la transacción de entrada.</summary>
+    internal async Task<PlatformWhatsAppBot> CurrentPlatformAsync(CancellationToken ct) =>
+        await platformBots.GetAsync(null, ct) ?? await PlatformAsync(ct);
 
     internal async Task<PlatformWhatsAppBot> PlatformAsync(CancellationToken ct)
     {

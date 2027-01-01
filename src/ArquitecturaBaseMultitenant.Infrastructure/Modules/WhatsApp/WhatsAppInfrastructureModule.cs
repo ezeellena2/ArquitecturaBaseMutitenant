@@ -161,9 +161,6 @@ public static class WhatsAppInfrastructureModule
                 if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
             });
         services.AddScoped<IChannelSender, WhatsAppChannelSender>();
-        services.AddKeyedScoped<IChannelReceiptSender, WhatsAppChannelSender>(ServiceRequestReplyKey.Channel);
-        services.AddScoped<IServiceRequestContactReader, WhatsAppServiceRequestContactReader>();
-        services.AddScoped<IWhatsAppServiceRequestReader, WhatsAppServiceRequestReader>();
         var section = configuration.GetSection(WhatsAppOptions.SectionName);
         var configured = !string.IsNullOrWhiteSpace(section[nameof(WhatsAppOptions.PhoneNumberId)]);
         var webhook = !string.IsNullOrWhiteSpace(section[nameof(WhatsAppOptions.AppSecret)])
@@ -210,6 +207,9 @@ public static class WhatsAppInfrastructureModule
 
     private static void AddChannelReaders(IServiceCollection services)
     {
+        services.AddKeyedScoped<IChannelReceiptSender, WhatsAppChannelSender>(ServiceRequestReplyKey.Channel);
+        services.AddScoped<IServiceRequestContactReader, WhatsAppServiceRequestContactReader>();
+        services.AddScoped<IWhatsAppServiceRequestReader, WhatsAppServiceRequestReader>();
         services.AddScoped<IWhatsAppAssistantAccessRepository, WhatsAppAssistantAccessRepository>();
         services.AddSingleton(new ChannelServiceFailures("whatsapp",
             [WhatsAppSendFailures.Unavailable, WhatsAppSendFailures.RateLimited,

@@ -184,7 +184,11 @@ public sealed class WhatsAppOutboxValidityTests
             }),
             catalog,
             catalog,
-            OutboxValidityPolicy.Default);
+            OutboxValidityPolicy.Default,
+            InterfaceStub.Of<IPlatformWhatsAppBotRepository>(new()
+            {
+                [nameof(IPlatformWhatsAppBotRepository.GetAsync)] = _ => Task.FromResult<PlatformWhatsAppBot?>(null),
+            }));
 
         var channelRepo = InterfaceStub.Of<IWhatsAppChannelRepository>(new()
         {
@@ -247,10 +251,6 @@ public sealed class WhatsAppOutboxValidityTests
 
         // 2. Bot de consultas de Plataforma: 15 min y recorte a +6 min.
         var platformBotWriter = new PlatformWhatsAppBotWriter(
-            InterfaceStub.Of<IPlatformWhatsAppBotRepository>(new()
-            {
-                [nameof(IPlatformWhatsAppBotRepository.GetAsync)] = _ => Task.FromResult<PlatformWhatsAppBot?>(null),
-            }),
             botResolver,
             new PlatformWhatsAppServiceRequestWriter([]),
             InterfaceStub.Of<IPlatformWhatsAppChatRepository>(new()

@@ -90,13 +90,7 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
                 if (exceeded is not null) return exceeded;
                 if (uploads.Check(captures, limits) is { } changed) return changed;
 
-                var context = RegisteredScreen(screen, screenPath);
-                var created = confirmedDraftId is { } draftId
-                    ? HelpdeskRequest.CreateFromPlatformChat(member.UserId, member.PeriodId, draftId, request.Type!.Value,
-                        request.Title!, request.Description!, request.Visibility!.Value, nowUtc, ApiVersion)
-                    : HelpdeskRequest.Create(member.UserId, member.PeriodId, HelpdeskRequestOrigin.Web,
-                        request.Type!.Value, request.Title!, request.Description!, request.Visibility!.Value, nowUtc,
-                        context.Name, context.Path, request.LastTraceId, ApiVersion);
+                var created = CreateRequest(request, member, confirmedDraftId, screen, screenPath, nowUtc);
                 if (created.IsFailure) return created.Error;
 
                 Guid? video = null;
@@ -161,6 +155,18 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
             if (recipient.IsFailure) return recipient.Error;
             return recipient.Value == credential ? saved : HelpdeskAccessGuard.Forbidden;
         });
+
+    private Result<HelpdeskRequest> CreateRequest(CreateHelpdeskRequest request, HelpdeskMemberAccess member,
+        Guid? confirmedDraftId, string? screen, string? screenPath, DateTime nowUtc)
+    {
+        var context = RegisteredScreen(screen, screenPath);
+        return confirmedDraftId is { } draftId
+            ? HelpdeskRequest.CreateFromPlatformChat(member.UserId, member.PeriodId, draftId, request.Type!.Value,
+                request.Title!, request.Description!, request.Visibility!.Value, nowUtc, ApiVersion)
+            : HelpdeskRequest.Create(member.UserId, member.PeriodId, HelpdeskRequestOrigin.Web,
+                request.Type!.Value, request.Title!, request.Description!, request.Visibility!.Value, nowUtc,
+                context.Name, context.Path, request.LastTraceId, ApiVersion);
+    }
 
     private async Task<Error?> RecheckAsync(HelpdeskMemberAccess original, CancellationToken ct)
     {

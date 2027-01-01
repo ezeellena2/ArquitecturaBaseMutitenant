@@ -14,14 +14,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// empieza por «Entrar a mi cuenta», que manda la respuesta de ingreso de la Etapa 8 con sus ramas (ADR 0049): el botón
 /// que abre el ingreso, sin enlace secreto (179). Esa respuesta sale como el bot de ingreso, sin quedar en la conversación.
 /// </summary>
-internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository bots, WhatsAppBotResolver resolver,
-    PlatformWhatsAppServiceRequestWriter requests,
+internal sealed class PlatformWhatsAppBotWriter(WhatsAppBotResolver resolver, PlatformWhatsAppServiceRequestWriter requests,
     IPlatformWhatsAppChatRepository chats, WhatsAppTeamGuard teamGuard, IWhatsAppChannelRepository channels,
     WhatsAppSignInReplyIssuer signIn, ITimeZoneService zones, IOutbox outbox, TimeProvider clock)
 {
     internal async Task<WhatsAppBotOption?> SelectedAsync(string? replyId, CancellationToken ct) =>
         BotButtons.ParseOption(replyId) is { } id && id != PlatformWhatsAppBot.SignInOptionId
-            ? (await bots.GetAsync(null, ct) ?? await resolver.PlatformAsync(ct)).FindOption(id) : null;
+            ? (await resolver.CurrentPlatformAsync(ct)).FindOption(id) : null;
 
     internal async Task RespondAsync(WhatsAppInboundContext context, PlatformWhatsAppChat chat, bool newConversation,
         WhatsAppBotOption? selected, CancellationToken ct)
@@ -51,7 +50,7 @@ internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository b
                 await SendAsync(channel, chat, option.Reply!, window, profile, nowUtc, ct);
             return;
         }
-        var bot = await bots.GetAsync(null, ct) ?? await resolver.PlatformAsync(ct);
+        var bot = await resolver.CurrentPlatformAsync(ct);
         var options = bot.Options.Where(option => option.Action != WhatsAppBotAction.Support || requests.IsAvailable);
         var body = bot.IsOpenAt(zones.ConvertToLocal(nowUtc, bot.TimeZoneId)) ? bot.Welcome : bot.OutOfHours;
         await SendAsync(channel, chat, body, window, profile, nowUtc, ct,

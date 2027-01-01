@@ -27,6 +27,9 @@ public sealed partial class TenantScopeUsageTests
     static partial void ContributeHelpdeskTenantJobRunnerCallers(HashSet<string> declared)
     {
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskSafetyNetParticipant");
+        // B23. El teléfono verificado limita los destinos. El ámbito aislado comprueba el período actual.
+        // HelpdeskChatDeliveryTests.Two_replicas_recover_one_private_order_without_exposing_the_description_or_the_photo.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskChatScope");
         declared.Add(HelpdeskNoticeSender);
         // B21. Una captura por ámbito del servidor. El consumidor relee la vigencia antes de confirmar.
         // HelpdeskFailurePumpTests.A_repeat_reopens_only_its_own_resolution_once_through_fresh_scopes.
