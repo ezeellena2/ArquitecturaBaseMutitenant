@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
@@ -13,7 +14,13 @@ public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptur
     int DailyIncidentLimit = HelpdeskSettingsLimits.DefaultDailyIncidentLimit,
     int VideoMaxBytes = HelpdeskSettingsLimits.DefaultVideoMaxBytes,
     int VideoMaxDurationSeconds = HelpdeskSettingsLimits.DefaultVideoMaxDurationSeconds,
-    int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour);
+    int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour)
+{
+    // El contrato HTTP se habilita junto con sus lectores. Son datos exclusivos del operador.
+    [JsonIgnore] public string? ClassificationCurrency { get; init; }
+    [JsonIgnore] public Money? DailyClassificationBudget { get; init; }
+    [JsonIgnore] public Money? MonthlyClassificationBudget { get; init; }
+}
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)
 {

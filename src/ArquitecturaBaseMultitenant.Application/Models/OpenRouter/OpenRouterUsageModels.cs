@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 
@@ -6,7 +7,16 @@ namespace ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 internal enum OpenRouterOwner { Unspecified, Platform, Organization }
 
 /// <summary>Finalidad del módulo y modelo del catálogo. El consumidor no recibe ni suministra credenciales.</summary>
-internal sealed record OpenRouterUsageRequest(string Purpose, string Model, OpenRouterOwner Owner);
+internal sealed record OpenRouterUsageRequest(string Purpose, string Model, OpenRouterOwner Owner,
+    PlatformClassificationAuthorization? Classification = null);
+
+/// <summary>Vínculo del alta con los topes configurados en Plataforma. Mantenerlo fuera del mensaje.</summary>
+internal sealed record PlatformClassificationAuthorization(Guid OrganizationId, Guid RequestId, Guid AuthorizationId,
+    Money? MonthlyClassificationBudget, Money? DailyClassificationBudget)
+{
+    internal const string Purpose = "helpdesk.classification";
+    public override string ToString() => nameof(PlatformClassificationAuthorization);
+}
 
 /// <summary>Identidad de la sesión verificada por el módulo que invoca el modelo.</summary>
 internal sealed record OpenRouterUsageActor(Guid UserId, Access Access, Guid? OrganizationId, Guid? PeriodId, string Channel)
@@ -46,4 +56,10 @@ internal sealed record OpenRouterUsageBinding(OpenRouterUsageActor Actor, OpenRo
     OpenRouterUsageAccount Account, Guid ConnectionId, uint ConnectionVersion, uint LimitsVersion)
 {
     public override string ToString() => nameof(OpenRouterUsageBinding);
+}
+
+/// <summary>Vínculo de clasificación recuperado por pedido, sin credenciales ni datos del contenido.</summary>
+internal sealed record PlatformClassificationRow(OpenRouterUsageBinding Binding)
+{
+    public override string ToString() => nameof(PlatformClassificationRow);
 }

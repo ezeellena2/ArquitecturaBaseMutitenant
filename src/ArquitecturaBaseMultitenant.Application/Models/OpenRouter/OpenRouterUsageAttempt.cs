@@ -6,8 +6,8 @@ internal sealed record OpenRouterUsageAttempt(Guid OperationId, Guid AttemptId, 
     public override string ToString() => nameof(OpenRouterUsageAttempt);
 }
 
-/// <summary>El despacho se autoriza antes de la toma exclusiva. La entrega exige que ese intento la haya obtenido.</summary>
-internal enum OpenRouterUsagePhase { Unspecified, Dispatch, Delivery }
+/// <summary>Se abre antes de tomar. El envío exige una toma sin cargo y la entrega también admite el cargo conciliado.</summary>
+internal enum OpenRouterUsagePhase { Unspecified, Dispatch, Delivery, Send }
 
 /// <summary>
 /// Evidencia vigente de la operación leída por el servidor. Cada cobertura corresponde a lo ya reservado,

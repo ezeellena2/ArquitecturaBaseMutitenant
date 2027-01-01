@@ -15,7 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Validation;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
 /// <summary>Comprueba los topes de Soporte y el control de edición del operador antes de guardar.</summary>
-public sealed class HelpdeskSettingsServiceTests
+public sealed partial class HelpdeskSettingsServiceTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static UpdateHelpdeskSettingsRequest Change => new(25, 0, 6, 120, 400, 0, "  Ajustar   cupos  ");
@@ -157,10 +157,10 @@ public sealed class HelpdeskSettingsServiceTests
         new(store, store, uow, fixture.Validator, new PlatformSettingsAuditWriter(store, store, fixture.TimeProvider, store),
             fixture.TimeProvider, fixture.Logger);
 
-    private sealed class Store : IHelpdeskSettingsReader, IHelpdeskSettingsRepository, ISecurityEventRepository, ICurrentUser, IRequestInfo
+    private sealed partial class Store : IHelpdeskSettingsReader, IHelpdeskSettingsRepository, ISecurityEventRepository, ICurrentUser, IRequestInfo
     {
-        public Guid? UserId { get; } = Guid.CreateVersion7();
-        public Access? Access => Domain.Users.Access.Platform;
+        public Guid? UserId { get; set; } = Guid.CreateVersion7();
+        public Access? Access { get; set; } = Domain.Users.Access.Platform;
         public string? IpAddress => "192.0.2.1";
         public string? UserAgent => null;
         public List<SecurityEvent> Events { get; } = [];
@@ -178,6 +178,7 @@ public sealed class HelpdeskSettingsServiceTests
         public Task<HelpdeskSettings?> GetForUpdateAsync(uint expectedVersion, CancellationToken ct)
         {
             Expected = expectedVersion;
+            OnLock?.Invoke();
             if ((Saved?.Version ?? 0) != expectedVersion) throw new ConcurrencyConflictException();
             return Task.FromResult(Saved);
         }

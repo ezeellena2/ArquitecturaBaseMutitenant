@@ -1,10 +1,10 @@
 ---
 title: "Configurar los topes de Soporte"
 sidebarTitle: "Configuración de Soporte"
-description: "Definí cuántos pedidos y capturas se admiten y cuánto tiempo se conservan en todas las organizaciones."
+description: "Definí los límites de pedidos y capturas, el presupuesto diario y mensual de clasificación con IA y los plazos de conservación."
 orden: 16
 icon: "sliders"
-keywords: ["soporte", "topes", "pedidos por hora", "capturas", "conservación"]
+keywords: ["soporte", "topes", "pedidos por hora", "capturas", "conservación", "clasificación con IA", "presupuesto"]
 ---
 
 ## Dónde está
@@ -17,7 +17,7 @@ Necesitás **Administrar configuración de plataforma** y que Soporte esté disp
 
 ## Paso a paso
 
-1. Elegí los valores que querés cambiar. Usá números enteros dentro de los márgenes de cada campo.
+1. Elegí los valores que querés cambiar. Para cantidades y plazos usá números enteros. En **Clasificación con IA**, ingresá los importes en la moneda que aparece en pantalla.
 2. Tocá **Revisar cambios**. En **¿Guardar estos topes?**, compará los valores anteriores con los nuevos. Si acortaste un plazo de conservación, leé la advertencia antes de continuar.
 3. Escribí el **Motivo** del cambio, de hasta 500 caracteres. Tocá **Guardar cambios** y, si aparece **Confirmá que sos vos**, completá la verificación.
 4. Comprobá que aparezca el aviso «Se guardaron los topes de Soporte.»
@@ -50,9 +50,22 @@ Con 0 se impide crear incidentes nuevos. Las repeticiones de una falla ya regist
 
 ## Comportamientos no obvios
 
-**Revisar cambios** se habilita cuando modificás algún valor. Si volvés a los valores guardados, se deshabilita otra vez.
+**Revisar cambios** se habilita cuando modificás algún valor válido. Si cambiás un presupuesto, completá los dos importes. Si volvés a los valores guardados, se deshabilita otra vez.
 
 Antes de acortar un plazo de conservación, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer.
+
+## Clasificación con IA
+
+Debajo de **Pedidos**, configurá juntos los presupuestos **Diario** y **Mensual**. Plataforma paga con su conexión general de OpenRouter. Los dos límites se comparten entre los pedidos de Soporte de todas las organizaciones. Esta función no usa claves, saldo ni cupos de las organizaciones.
+
+Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene que alcanzar el saldo disponible de ambos períodos. El día empieza a las 00:00 UTC. Al cambiar de día se conserva lo consumido en el mes, que se reinicia el primer día de cada mes a las 00:00 UTC.
+
+- Si alguno de los dos topes falta, está en cero o no alcanza, el pedido entra una sola vez sin clasificación automática. No hace falta reenviarlo.
+- Para pausar la clasificación, escribí **0** en uno de los importes. Antes de guardar, revisá el cambio e indicá el motivo. La intervención queda registrada en la auditoría de Plataforma.
+
+<Frame caption="Ejemplo de revisión en el celular. Con el importe diario en cero, Soporte sigue recibiendo pedidos sin clasificarlos.">
+  <img src="/manual/plataforma/img/soporte-topes-ia-revision.jpg" alt="Importes anteriores y nuevos de ambos presupuestos, con Guardar cambios deshabilitado hasta indicar un motivo." />
+</Frame>
 
 ## Errores comunes
 
@@ -70,6 +83,8 @@ Antes de acortar un plazo de conservación, tené en cuenta los pedidos existent
 - En un entorno de prueba, guardá **Capturas por pedido** en 0, con motivo. Desde una organización, abrí **Nuevo pedido**. Comprobá que puedas enviar texto y que no puedas adjuntar imágenes. Si se admite video, verificá que la opción de subirlo siga disponible.
 - Probá 0 pedidos por hora y 11 capturas. Confirmá que se indiquen los límites y no se pueda guardar. Con **Después de cerrado** en 365 y **Sin cambios** en 180, comprobá que se marque el segundo plazo.
 - Acortá un plazo y elegí **Revisar cambios**. Leé la advertencia de borrado. Sin motivo, **Guardar cambios** debe seguir deshabilitado. Cancelá y verificá que los valores guardados se mantengan.
+- En un simulador, editá los dos presupuestos. Revisá el valor anterior y el nuevo de cada uno. Comprobá que no puedas confirmar con un motivo en blanco. Cancelá y verificá que no haya cambios guardados.
+- En ese mismo entorno, guardá un presupuesto diario de cero con un motivo de prueba. Volvé a abrir la pantalla y comprobá los dos importes y el registro de auditoría. Enviá un pedido de prueba y verificá que figure una sola vez, sin clasificación automática.
 - Abrí la configuración en dos sesiones con permiso. Guardá en una y tratá de guardar en la otra. La segunda debe conservar el borrador y avisar del cambio. **Volver a leer** debe mostrar los valores de la primera sesión.
 
 ## Seguí con

@@ -14,7 +14,7 @@ internal interface IHelpdeskClassificationSource
 
 /// <summary>Decisión del servidor para un alta concreta. No se comunica al clasificador ni al proveedor.</summary>
 internal sealed record HelpdeskClassificationAccess(HelpdeskTicketTarget Target, Guid AuthorizationId,
-    bool CanDeliver, bool CanClassify, bool HasQuota, IReadOnlyList<RequestClassificationOption> Priorities,
+    bool CanDeliver, bool CanClassify, IReadOnlyList<RequestClassificationOption> Priorities,
     IReadOnlyList<RequestClassificationOption> Components)
 {
     public override string ToString() => nameof(HelpdeskClassificationAccess);
