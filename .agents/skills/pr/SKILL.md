@@ -46,6 +46,8 @@ Para un ticket individual, antes del push ejecutá desde el back principal `node
 
 Si el CI de una [ficha web ya publicada](../ticket/SKILL.md#ficha-web-ya-publicada) exige quitar líneas vacías, conservá la validación del original. Para el único hijo documental exigí reserva, `validar-ficha` y revisión del incremento. Publicá el SHA comprobado sobre la misma punta, sin forzar.
 
+Para retirar la clave interna de un [título de una ficha del servidor](../ticket/SKILL.md#título-de-una-ficha-del-servidor), exigí `validar-titulo` sobre el hijo, con el padre verificado, el árbol y la página convertida. Conservá la clave en el PR y en el plan interno.
+
 1. `git push -u origin <rama>` y después `gh pr create --base main --title "<tipo>(<área>): <qué> (KAN-…)" --body-file <cuerpo>`. Usá el mismo nombre de rama en los dos repos: el CI del front busca esa rama en el back.
 2. **El cuerpo:** qué cambia, con una fila por ticket si hay varios; «Revisión», con las reglas y los cazadores; «Cómo se probó», con números; `Jira: KAN-…` si corresponde y el pie de Claude Code.
 3. Vinculá el PR a la sesión con `ccd_pr get_status` o `bind_pr`. Para tickets individuales, los estados de Jira se actualizan según la guía de tickets una vez abiertos todos los PR necesarios.
