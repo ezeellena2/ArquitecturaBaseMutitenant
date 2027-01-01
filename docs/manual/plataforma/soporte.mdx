@@ -22,6 +22,8 @@ Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte est
 3. Elegí el título. En **Detalle del pedido**, revisá la organización, la descripción, el estado, el origen y la visibilidad. Si necesitás ver una imagen, elegí **Ver captura 1** o el número correspondiente.
 4. Si el pedido ya llegó a Jira y tiene un enlace disponible, el botón **Abrir** con el número del pedido lo abre en otra pestaña.
 
+Si hay un video, podés adelantarlo desde el detalle. El reproductor pide el tramo que necesita y Soporte vuelve a comprobar tu acceso en cada pedido de datos. Si el almacenamiento no permite leer por partes, el video queda sin reproducir para evitar una descarga completa.
+
 Para que quien hizo el pedido reciba tu respuesta en la aplicación, empezá el comentario en Jira con `#cliente`. Revisá el texto antes de publicarlo. Los comentarios internos sin esa marca quedan en Jira. La cuenta técnica de la conexión no se usa para contestar.
 
 <Frame caption="El estado del pedido y su entrega a Jira se consultan por separado.">
@@ -105,7 +107,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 - Compará la bandeja y la respuesta del Asistente con la misma organización y las mismas fechas. Consultá un pedido privado desde la ficha. Debe mostrar el estado sin exponer el título privado ni el detalle. Si se retira el permiso, no debe entregar filas ni cantidades.
 
-- Con un pedido privado de prueba que tenga video, reproducilo desde el detalle. Retirá el permiso del operador y comprobá que no se carguen nuevos tramos al adelantar ni se pueda renovar el acceso.
+- Con un pedido privado de prueba que tenga video, reproducilo desde el detalle. Adelantá a una parte todavía sin cargar y comprobá que se reciba solo ese tramo. Desde otra sesión, retirá el permiso del operador. Al volver a adelantar, comprobá que no se carguen nuevos tramos ni se pueda renovar el acceso. Las partes ya recibidas pueden seguir visibles.
 - En los permisos de un operador, buscá **Soporte de Plataforma**. Comprobá que **Ver la bandeja de Soporte** indique que incluye los pedidos privados y las capturas. En una instalación sin Soporte, verificá que el panel de trabajos siga abriendo con su propio permiso.
 - Con un operador que solo puede administrar la configuración, abrí el enlace a un pedido. Comprobá que no se muestren ni la descripción ni las capturas. Con **Ver la bandeja de Soporte** y sin **Ver organizaciones**, verificá que puedas consultar pedidos pero no usar el filtro de organizaciones.
 - Con 1.000 resultados, verificá el total exacto. Con 1.001, buscá un pedido anterior al primer millar y abrilo. Quitá la búsqueda, tocá **Ver más** y comprobá que no se repita la última fila. Cambiá el orden y verificá que vuelva a la primera tanda.
