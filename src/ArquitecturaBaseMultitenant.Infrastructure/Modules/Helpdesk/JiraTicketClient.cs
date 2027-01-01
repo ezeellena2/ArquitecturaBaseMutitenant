@@ -27,6 +27,8 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         AllowDuplicateProperties = false,
     };
 
+    // Cada operación abre un cliente para una única conexión. Sus páginas comparten el destino verificado.
+    private Uri? resolvedApi;
     private HelpdeskJiraOptions Jira => options.Value.Jira;
     private string Customer => options.Value.CustomerLabel!;
     private string ProjectQuery => $"project = SOP AND labels = \"{Customer}\"";
@@ -190,7 +192,9 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         object? body, HttpStatusCode expected, CancellationToken ct, bool classified = false) where T : class
     {
         if (ConfiguredSite() is not { } site) return new(new(HelpdeskTicketOutcome.Unavailable));
-        using var request = new HttpRequestMessage(method, new Uri(site, path));
+        resolvedApi ??= await JiraApiResolver.ResolveAsync(http, site, Jira.AccountEmail!, ct);
+        if (resolvedApi is null) return new(new(HelpdeskTicketOutcome.Unavailable));
+        using var request = new HttpRequestMessage(method, new Uri(resolvedApi, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Jira.AccountEmail}:{Jira.ApiToken}")));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -255,7 +259,8 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
 
     private bool IdentityMatches(Issue issue) =>
         NumericId(issue.Id) && issue.Key is { } key && key.StartsWith("SOP-", StringComparison.Ordinal)
-        && NumericId(key[4..]) && issue.Self == $"{Jira.BaseUrl!.TrimEnd('/')}/{IssuePath}/{issue.Id}";
+        && NumericId(key[4..]) && (issue.Self == $"{Jira.BaseUrl!.TrimEnd('/')}/{IssuePath}/{issue.Id}"
+            || resolvedApi is not null && issue.Self == $"{resolvedApi.AbsoluteUri}{IssuePath}/{issue.Id}");
 
     private static bool NumericId(string? id) => id is { Length: > 0 and <= 20 } && id[0] != '0' && id.All(char.IsAsciiDigit);
 

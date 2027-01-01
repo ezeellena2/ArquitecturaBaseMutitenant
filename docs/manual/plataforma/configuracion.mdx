@@ -45,8 +45,8 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 
 Entrá en **Plataforma → Configuración → Integraciones → Conexión con Jira**. Necesitás **Cambiar la configuración** para ver este bloque, incluso la primera vez. La conexión pertenece a Plataforma. Soporte la usa para enviar y consultar pedidos con una cuenta técnica independiente de la tuya.
 
-1. En **Sin configurar**, tocá **Configurar conexión**. Ingresá la dirección del sitio de Jira Cloud, por ejemplo `https://equipo.atlassian.net`, sin la ruta de un proyecto. Completá el correo de la cuenta técnica y la clave de API.
-2. Tocá **Probar conexión**. La prueba comprueba el acceso al sitio sin crear pedidos. Si aparece **Confirmá que sos vos**, usá tu segundo factor. También puede pedírtelo al guardar.
+1. En **Sin configurar**, tocá **Configurar conexión**. Ingresá la dirección del sitio de Jira Cloud, por ejemplo `https://equipo.atlassian.net`, sin la ruta de un proyecto. Completá el correo de la cuenta técnica y la clave de API. Para una cuenta de servicio de Atlassian, usá su correo completo y una clave con los permisos necesarios. Ingresá siempre la dirección del sitio, incluso si la cuenta usa la pasarela de Atlassian.
+2. Tocá **Probar conexión**. La prueba verifica la identidad de la cuenta sin crear pedidos. Aunque dé resultado, todavía hay que comprobar por separado los permisos del proyecto de Soporte. Si aparece **Confirmá que sos vos**, usá tu segundo factor. También puede pedírtelo al guardar.
 3. Cuando veas **Prueba correcta**, revisá el sitio y la cuenta. Escribí el **Motivo** y tocá **Revisar y guardar**. Se registra quién hizo el cambio, cuándo y por qué. Los demás ajustes de la pantalla se guardan por separado.
 4. Comprobá que diga **Conectada**. Podés volver a probar el acceso sin ingresar la clave. Para cambiarla, tocá **Renovar clave**, ingresá la nueva y el motivo, probala y confirmá el cambio. La anterior se mantiene hasta que guardes.
 
@@ -167,7 +167,7 @@ Durante una renovación, completá el motivo y probá la clave. Intentá salir y
 
 Simulá un rechazo al renovar y comprobá que se conserve la conexión anterior. Hacé vencer una prueba antes de guardar y verificá que se pida volver a leer la configuración. Al cambiar de cuenta o perder el permiso, el borrador debe desaparecer.
 
-En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
+En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Con una cuenta de servicio, simulá primero un sitio sin identificador de nube válido. La prueba debe fallar antes de enviar la clave. Repetí con el identificador correcto y verificá que la consulta de identidad se dirija solo a la nube de ese sitio. Probá también una conexión anterior con su dirección habitual. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
 
 Simulá un rechazo en el alta. Verificá que aparezca **Revisar conexión** sin **Volver a probar**. Ingresá otra clave ficticia, probala, completá el alta con un motivo y recargá la página. Buscá **Conectada**, la fecha de la prueba y el último cambio. Comprobá que la clave no aparezca.
 
