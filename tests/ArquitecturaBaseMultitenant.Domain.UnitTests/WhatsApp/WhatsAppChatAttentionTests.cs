@@ -8,6 +8,52 @@ public sealed class WhatsAppChatAttentionTests
     private static readonly DateTime StartUtc = new(2026, 12, 12, 14, 0, 0, DateTimeKind.Utc);
 
     [Theory]
+    [InlineData("automatic")]
+    [InlineData("ordinary")]
+    [InlineData("pending")]
+    [InlineData("taken")]
+    [InlineData("released")]
+    [InlineData("phone")]
+    [InlineData("resolved")]
+    [InlineData("reply")]
+    [InlineData("new-input")]
+    public void Only_the_live_unanswered_recovered_reply_can_restore_attention_once(string scenario)
+    {
+        var chat = Open();
+        chat.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        var inbound = Guid.NewGuid();
+        var reply = Guid.NewGuid();
+        chat.RecordInbound(StartUtc, "Consulta");
+        chat.RecordOutbound(StartUtc, "Respuesta");
+        chat.TrackAutomaticReply(reply);
+        var later = StartUtc.AddMinutes(1);
+        if (scenario is "taken" or "released")
+        {
+            Assert.True(chat.Take(Guid.NewGuid(), later).IsSuccess);
+            if (scenario == "released") chat.ReleaseToAssistant();
+        }
+        if (scenario == "phone") chat.RecordPhoneEcho(later, "Contesté");
+        if (scenario == "resolved") chat.ResolveAttention(later);
+        if (scenario == "reply") chat.RecordOutbound(later, "Otra respuesta");
+        if (scenario == "new-input") chat.RecordInbound(later, "Otra pregunta");
+        var closed = StartUtc + WhatsAppChatBase.Window;
+        Assert.False(chat.RestorePausedReply(inbound, Guid.NewGuid(), true, closed));
+        Assert.False(chat.RestorePausedReply(inbound, reply, true, closed.AddTicks(-1)));
+        var restore = chat.RestorePausedReply(inbound, reply, scenario != "ordinary",
+            scenario == "pending" ? later : closed);
+        Assert.Equal(scenario == "automatic", restore);
+        if (!restore) return;
+        Assert.False(chat.RestorePausedReply(inbound, reply, true, closed.AddSeconds(1)));
+        Assert.Equal(closed, chat.WaitsForPersonSince(assistantAttends: true));
+        Assert.True(chat.AwaitingReply);
+        Assert.Equal(WhatsAppAttentionMode.Assistant, chat.AttentionMode);
+        Assert.Null(chat.NeedsPersonReason);
+        Assert.Null(chat.AssigneeUserId);
+        chat.RecordPhoneEcho(closed.AddSeconds(2), "Atendido");
+        Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
+    [Theory]
     [InlineData(WhatsAppAttentionReturnRule.Idle, 29, false, false, false)]
     [InlineData(WhatsAppAttentionReturnRule.Idle, 30, false, false, true)]
     [InlineData(WhatsAppAttentionReturnRule.Idle, 50, false, true, false)]

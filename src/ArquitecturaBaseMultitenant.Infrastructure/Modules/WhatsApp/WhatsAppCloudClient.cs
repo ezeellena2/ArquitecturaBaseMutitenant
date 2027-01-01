@@ -99,8 +99,8 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
         catch (ArgumentException) { return Definitive(WhatsAppSendFailures.Rejected); }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (HasExpired(message, nowUtc))
-            return Definitive(ExpiredBeforePost(message));
-        if (module?.IsTemporarilyPaused == true) return OutboxDeliveryReceipt.Deferred(TechnicalPauseCode);
+            return LocalExpiry(message);
+        if (module?.IsTemporarilyPaused == true) return Pause(message);
         WhatsAppChannelCredential? channel;
         WhatsAppSendingChannelRow? row = null;
         try
@@ -147,9 +147,12 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
     private async Task<OutboxDeliveryReceipt?> CheckServiceReplyAsync(WhatsAppOutboundMessage message, WhatsAppSendingChannelRow? row,
         CancellationToken ct)
     {
-        if (row?.OrganizationId is { } owner && availability is not null
-            && (await availability.GetAsync(owner, ct)).State != TenantAvailabilityState.Available)
-            return OutboxDeliveryReceipt.Deferred(TechnicalPauseCode);
+        if (row?.OrganizationId is { } owner && availability is not null)
+        {
+            var state = (await availability.GetAsync(owner, ct)).State;
+            if (state == TenantAvailabilityState.Maintenance) return Pause(message);
+            if (state != TenantAvailabilityState.Available) return OutboxDeliveryReceipt.Deferred(TechnicalPauseCode);
+        }
         if (message.ReplyExpiresAtUtc is not null && row is not null &&
             (row.Status == WhatsAppNumberStatus.ReconnectRequired || row.ServiceQuotaExhausted))
             return Definitive(WhatsAppSendFailures.ReadOnly);
@@ -178,7 +181,7 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
     {
         // La preparación de medios y las comprobaciones asíncronas pueden cruzar el plazo sellado.
         if (HasExpired(message, clock.GetUtcNow().UtcDateTime))
-            return Definitive(ExpiredBeforePost(message), channel.PhoneNumberId);
+            return LocalExpiry(message, channel.PhoneNumberId);
 
         using var request = new HttpRequestMessage(HttpMethod.Post,
             options.Value.GraphApiVersion + "/" + Uri.EscapeDataString(channel.PhoneNumberId) + "/messages");
@@ -192,8 +195,8 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             return withdrawn;
         // La autorización anterior puede haber esperado bloqueos hasta cerrar la ventana o empezar otro corte.
         if (HasExpired(message, clock.GetUtcNow().UtcDateTime))
-            return Definitive(ExpiredBeforePost(message), channel.PhoneNumberId);
-        if (module?.IsTemporarilyPaused == true) return OutboxDeliveryReceipt.Deferred(TechnicalPauseCode);
+            return LocalExpiry(message, channel.PhoneNumberId);
+        if (module?.IsTemporarilyPaused == true) return Pause(message);
         try
         {
             using var response = await client.SendAsync(request, ct);
@@ -300,6 +303,14 @@ internal sealed partial class WhatsAppCloudClient(HttpClient client, IOptions<Wh
             [type] = file,
         };
     }
+
+    private static OutboxDeliveryReceipt Pause(WhatsAppOutboundMessage message) =>
+        OutboxDeliveryReceipt.Deferred(TechnicalPauseCode, pausedReplyExpiresAtUtc: message.ReplyExpiresAtUtc);
+
+    private static OutboxDeliveryReceipt LocalExpiry(WhatsAppOutboundMessage message, string? scope = null) =>
+        message.ReplyExpiresAtUtc is not null
+            ? OutboxDeliveryReceipt.ExpiredLocally(ExpiredBeforePost(message), scope)
+            : Definitive(ExpiredBeforePost(message), scope);
 
     private static bool HasExpired(WhatsAppOutboundMessage message, DateTime nowUtc) =>
         message.ReplyExpiresAtUtc <= nowUtc || message.DeliveryExpiresAtUtc <= nowUtc;

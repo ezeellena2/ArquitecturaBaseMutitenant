@@ -23,6 +23,13 @@ public sealed class OutboxDeliveryReceipt
     public string? ProviderScope { get; }
     public string? Category { get; }
     public TimeSpan? DeferDelay { get; }
+    /// <summary>Ventana vigente que la pausa impidió aprovechar. La reserva debe seguir vigente al confirmar.</summary>
+    public DateTime? PausedReplyExpiresAtUtc { get; private init; }
+    public bool ExpiredBeforeSend { get; private init; }
+
+    public static OutboxDeliveryReceipt ExpiredLocally(string safeCode, string? providerScope) =>
+        new(OutboxAttemptOutcome.Rejected, null, RequireCode(safeCode), providerScope, null) { ExpiredBeforeSend = true };
+
     public static OutboxDeliveryReceipt Accepted(string? providerMessageId = null,
         string? providerScope = null, string? category = null) =>
         new(OutboxAttemptOutcome.Accepted, providerMessageId, null, providerScope, category);
@@ -39,11 +46,16 @@ public sealed class OutboxDeliveryReceipt
     /// El canal lo posterga sin llamar al transporte (módulo apagado o tope de envío por segundo): vuelve a pendiente con su
     /// espera (o la por defecto de reintento si es null) y no gasta el intento.
     /// </summary>
-    public static OutboxDeliveryReceipt Deferred(string safeCode, TimeSpan? deferDelay = null)
+    public static OutboxDeliveryReceipt Deferred(string safeCode, TimeSpan? deferDelay = null, DateTime? pausedReplyExpiresAtUtc = null)
     {
         if (deferDelay is { } wait && wait < TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(deferDelay));
-        return new(OutboxAttemptOutcome.Deferred, null, RequireCode(safeCode), null, null, deferDelay);
+        if (pausedReplyExpiresAtUtc is { Kind: not DateTimeKind.Utc })
+            throw new ArgumentException("UTC expiry required.", nameof(pausedReplyExpiresAtUtc));
+        return new(OutboxAttemptOutcome.Deferred, null, RequireCode(safeCode), null, null, deferDelay)
+        {
+            PausedReplyExpiresAtUtc = pausedReplyExpiresAtUtc,
+        };
     }
 
     private static string RequireCode(string safeCode)

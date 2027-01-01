@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -15,6 +16,36 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppCloudClientTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_technical_pause_only_identifies_a_reply_that_is_still_live()
+    {
+        var clock = new FakeTimeProvider();
+        using var handler = new Handler(200, "{}");
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.example.test/") };
+        var client = new WhatsAppCloudClient(http, Options.Create(new WhatsAppOptions()), clock, module: new Pause());
+        var deadline = clock.GetUtcNow().UtcDateTime.AddHours(24);
+        var reply = new WhatsAppOutboundMessage("number", "+5491134567890", "", "es", [], null, false,
+            Body: "Hola", ReplyExpiresAtUtc: deadline, AssistantManaged: true);
+        var receipt = await client.SendAsync(reply, Ct);
+        Assert.Equal(OutboxAttemptOutcome.Deferred, receipt.Outcome);
+        Assert.Equal(deadline, receipt.PausedReplyExpiresAtUtc);
+        clock.Advance(TimeSpan.FromHours(24));
+        var expired = await client.SendAsync(reply, Ct);
+        Assert.Equal(WhatsAppSendFailures.WindowClosed, expired.SafeCode);
+        Assert.Null(expired.PausedReplyExpiresAtUtc);
+        Assert.True(expired.ExpiredBeforeSend);
+        var code = new WhatsAppOutboundMessage("number", "+5491134567890", "codigo_ingreso", "es", ["123456"], "123456", true);
+        Assert.Null((await client.SendAsync(code, Ct)).PausedReplyExpiresAtUtc);
+        Assert.Equal(0, handler.Calls);
+    }
+
+    private sealed class Pause : IWhatsAppModuleState
+    {
+        public bool IsTemporarilyPaused => true;
+        public Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct) => Task.FromResult(false);
+    }
+
     [Fact]
     public async Task Registered_client_overrides_global_retry_so_each_outbox_attempt_has_one_POST()
     {

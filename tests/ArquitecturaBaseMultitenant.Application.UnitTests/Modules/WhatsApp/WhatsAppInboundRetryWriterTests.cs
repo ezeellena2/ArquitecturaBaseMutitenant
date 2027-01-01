@@ -24,6 +24,7 @@ public sealed class WhatsAppInboundRetryWriterTests
 
     // En una hora justa espera la vuelta entera: nunca vuelve en el momento.
     [Theory]
+    [InlineData(TenantAvailabilityState.Available, "12:07:30.2500000", "12:08:00")]
     [InlineData(TenantAvailabilityState.Maintenance, "12:07:30.2500000", "12:15:00")]
     [InlineData(TenantAvailabilityState.Maintenance, "12:15:00", "12:30:00")]
     [InlineData(TenantAvailabilityState.DataUnavailable, "12:07:30.2500000", "12:08:00")]
@@ -37,6 +38,7 @@ public sealed class WhatsAppInboundRetryWriterTests
         var claim = new WhatsAppInboundClaim(message.Id, Guid.CreateVersion7(), Guid.CreateVersion7());
         Assert.True(message.TryLease(claim.LeaseId, nowUtc, TimeSpan.FromMinutes(2)));
         var moved = new List<object?>();
+        var delayed = new List<bool>();
         var signals = new List<(object? Signal, object? Delay)>();
         var clock = new FakeTimeProvider(new DateTimeOffset(nowUtc));
         var writer = new WhatsAppInboundRetryWriter(
@@ -47,6 +49,7 @@ public sealed class WhatsAppInboundRetryWriterTests
                 [nameof(IWhatsAppMessageRepository.PostponeReadyAsync)] = args =>
                 {
                     moved.Add(args[3]);
+                    delayed.Add(Assert.IsType<bool>(args[5]));
                     return Task.CompletedTask;
                 },
             }),
@@ -54,7 +57,7 @@ public sealed class WhatsAppInboundRetryWriterTests
             InterfaceStub.Of<ITenantFeatureRepository>(new() { [nameof(ITenantFeatureRepository.LockAsync)] = _ => Task.CompletedTask }),
             new WhatsAppModulePolicy(null!, null!, null!, null!, clock, InterfaceStub.Of<IFeatureEmergencySwitch>(new()
             {
-                [nameof(IFeatureEmergencySwitch.IsDisabled)] = _ => false,
+                [nameof(IFeatureEmergencySwitch.IsDisabled)] = _ => state == TenantAvailabilityState.Available,
             })),
             InterfaceStub.Of<ITenantAvailability>(new()
             {
@@ -72,6 +75,9 @@ public sealed class WhatsAppInboundRetryWriterTests
 
         await writer.PostponePausedAsync(claim, Assert.NotNull(await writer.FindPauseAsync(claim, Ct)), Ct);
 
+        var technical = state != TenantAvailabilityState.DataUnavailable;
+        Assert.Equal(technical, message.DeferredForPause == true);
+        Assert.Equal(technical, Assert.Single(delayed));
         Assert.Equal(0, message.Attempts);
         Assert.Equal(resumeAtUtc, message.NextAttemptAtUtc);
         Assert.Equal(resumeAtUtc, Assert.Single(moved));

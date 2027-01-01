@@ -177,7 +177,8 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         var message = await LockAsync(messageId, ct);
         if (message is null || !message.TryComplete(leaseId, receipt.Outcome, receipt.ProviderMessageId, receipt.SafeCode,
                 clock.GetUtcNow().UtcDateTime, TimeSpan.FromSeconds(options.Value.RetryBaseDelaySeconds),
-                options.Value.MaxAttemptsFor(message.Channel), receipt.DeferDelay)) return null;
+                options.Value.MaxAttemptsFor(message.Channel), receipt.DeferDelay, receipt.PausedReplyExpiresAtUtc,
+                receipt.ExpiredBeforeSend)) return null;
         var channel = message.Channel;
         if (receipt.IsAccepted) afterCommit.Add(() => metrics.Sent(channel));
         if (message.NextAttemptAtUtc is not { } nextUtc) settlements?.Schedule(message);

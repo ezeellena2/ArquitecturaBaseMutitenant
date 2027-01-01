@@ -16,6 +16,43 @@ public sealed partial class WhatsAppChat
 
     protected override bool InAssistantMode => AttentionMode == WhatsAppAttentionMode.Assistant;
 
+    private Guid? _automaticReplyOutboxId;
+    private Guid? _waitingAfterPauseMessageId;
+    public Guid? AutomaticReplyOutboxId => _automaticReplyOutboxId;
+    public Guid? WaitingAfterPauseMessageId => _waitingAfterPauseMessageId;
+    protected override bool AwaitingAfterPause => WaitingAfterPauseMessageId is not null;
+
+    protected override void ClearPausedReply()
+    {
+        _automaticReplyOutboxId = null;
+        _waitingAfterPauseMessageId = null;
+    }
+
+    /// <summary>Solo la última respuesta automática puede restituir la espera de este chat al vencer sin salir.</summary>
+    public void TrackAutomaticReply(Guid outboxId)
+    {
+        if (outboxId == Guid.Empty || !InAssistantMode || IsTaken || IsResolved) return;
+        _automaticReplyOutboxId = outboxId;
+        _waitingAfterPauseMessageId = null;
+    }
+
+    public bool RestorePausedReply(Guid inboundId, Guid outboxId, bool recovered, DateTime nowUtc)
+    {
+        if (AutomaticReplyOutboxId != outboxId) return false;
+        return RestoreWait(inboundId, recovered, nowUtc);
+    }
+
+    private bool RestoreWait(Guid inboundId, bool recovered, DateTime nowUtc)
+    {
+        if (!recovered || inboundId == Guid.Empty || !InAssistantMode || IsTaken || IsResolved || AwaitingAfterPause ||
+            WindowOpenUntilUtc is not { } deadline || deadline > nowUtc) return false;
+
+        ResumeWaiting(nowUtc);
+        _automaticReplyOutboxId = null;
+        _waitingAfterPauseMessageId = inboundId;
+        return true;
+    }
+
     // Marcarlo como resuelto también cierra la derivación, aunque nadie lo haya tomado.
     protected override DateTime? DerivedAtUtc => NeedsPersonAtUtc;
 

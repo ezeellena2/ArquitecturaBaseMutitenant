@@ -121,7 +121,7 @@ K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleC
 | B15 · R · Lo que quedó esperando | Clasifica lo aceptado antes del corte y lo deja para una persona (KAN-825), con el [contrato aprobado](spec-parte-pasos-y-verificar.md#kan-825--reactivación-de-whatsapp) | Ninguna respuesta automática. Un formulario válido se registra una vez. Dos operadores, una resolución |
 | F12 · Reactivar y pendientes | `T22R-Reactivar` y `T22R-Pendientes` | «Solo formularios», «Flow registrado», «Eco conciliado» y «Contacto nuevo», además de la revisión humana |
 
-K1 ya está integrado. B13 requiere el sí del 3/1 y turno para la entrada de WhatsApp, compartida con el trabajo 12.
+K1 ya está integrado. El 31/12/2026 se aprobó B13 solo para corte técnico temporal o mantenimiento. Una pausa comprobada de la entrada o de su respuesta todavía vigente permite devolver a la atención humana el pedido que vence sin salir, una sola vez. El vínculo tiene que seguir vigente en esa organización y ese chat. Una toma, una respuesta o una resolución posterior lo invalidan. El rechazo del proveedor, el acuse incierto y los vencimientos sin constancia de pausa no lo habilitan. No se asigna operador ni se genera un pase u otra salida. KAN-825 conserva el tratamiento separado del apagado por organización.
 
 ## Entrega 4 · Mercado Pago en Prueba
 

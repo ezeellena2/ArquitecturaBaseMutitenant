@@ -6,7 +6,7 @@ _Fecha de origen · 2026-12-16_
 
 **Estado:** en curso · entrega 1 integrada · entrega 2 pendiente · 28/12/2026.
 
-**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Para cada entrega pendiente esperar el sí de Ezequiel en el corte del 3/1 y el turno que avise el coordinador.
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Para cada entrega pendiente esperar el sí de Ezequiel en el corte del 3/1 y el turno que avise el coordinador. B13 ya tiene autorización del 31/12/2026 solo para corte técnico temporal o mantenimiento.
 
 **Spec:** [Módulos y suscripciones](spec.md) · [Detalle de tareas](spec-parte-tareas.md) · [Casos](spec-parte-casos.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md) · [Cómo se cierra](spec-parte-cierre.md).
 

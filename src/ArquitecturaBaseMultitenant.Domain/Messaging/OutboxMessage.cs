@@ -43,6 +43,10 @@ public sealed class OutboxMessage : Entity
 
     public Guid? LeaseId { get; private set; }
     public DateTime? LeaseExpiresAtUtc { get; private set; }
+    private bool? _deferredForPause;
+    private bool? _expiredBeforeSend;
+    public bool? DeferredForPause => _deferredForPause;
+    public bool? ExpiredBeforeSend => _expiredBeforeSend;
     public string? ProviderMessageId { get; private set; }
     public string? LastErrorCode { get; private set; }
 
@@ -198,7 +202,8 @@ public sealed class OutboxMessage : Entity
     /// cancelado y lo «Sin confirmar» ya terminaron.
     /// </summary>
     public bool TryComplete(Guid leaseId, OutboxAttemptOutcome outcome, string? providerMessageId,
-        string? safeCode, DateTime nowUtc, TimeSpan baseDelay, int maxAttempts, TimeSpan? deferDelay = null)
+        string? safeCode, DateTime nowUtc, TimeSpan baseDelay, int maxAttempts, TimeSpan? deferDelay = null,
+        DateTime? pausedReplyExpiresAtUtc = null, bool expiredBeforeSend = false)
     {
         RequireUtc(nowUtc, nameof(nowUtc));
         if (!Enum.IsDefined(outcome)) throw new ArgumentOutOfRangeException(nameof(outcome));
@@ -223,6 +228,8 @@ public sealed class OutboxMessage : Entity
                 // No llamó al transporte: devuelve el intento, como TryRelease, pero espera su turno.
                 if (deferDelay is { } wait && wait < TimeSpan.Zero)
                     throw new ArgumentOutOfRangeException(nameof(deferDelay));
+                if (LeaseExpiresAtUtc > nowUtc && DiscardAfterUtc > nowUtc && pausedReplyExpiresAtUtc > nowUtc)
+                    _deferredForPause = true;
                 LastErrorCode = safeCode;
                 Status = OutboxStatus.Pending;
                 Attempts = Math.Max(0, Attempts - 1);
@@ -230,6 +237,8 @@ public sealed class OutboxMessage : Entity
                 ClearLease();
                 return true;
             default:
+                if (expiredBeforeSend && outcome == OutboxAttemptOutcome.Rejected && LeaseExpiresAtUtc > nowUtc)
+                    _expiredBeforeSend = true;
                 LastErrorCode = safeCode;
                 EndFailure(nowUtc, baseDelay, outcome == OutboxAttemptOutcome.Retry ? maxAttempts : Attempts);
                 ClearLease();
