@@ -15,7 +15,7 @@ const consultar=(cwd,...args)=>git(cwd,['--no-replace-objects','--no-optional-lo
 const separar=s=>s.split('\0').filter(Boolean);
 const igual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
-function carpeta(roots,copia,repo) {
+export function carpeta(roots,copia,repo) {
   let ruta=roots.back;
   for (const parte of ['.local','copias',copia,basename(roots[repo]),'.git']) {
     ruta=join(ruta,parte);
