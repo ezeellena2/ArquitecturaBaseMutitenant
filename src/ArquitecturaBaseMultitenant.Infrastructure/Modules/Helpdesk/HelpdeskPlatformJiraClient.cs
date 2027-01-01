@@ -14,6 +14,8 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
     IJiraConnectionRepository connections, IPayloadProtector protector)
     : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient, IHelpdeskJiraOptionsClient
 {
+    internal HelpdeskJiraSelectionReader Selections { get; } = new(options, clock, connections);
+
     private static readonly HelpdeskTicketResult Unavailable = new(HelpdeskTicketOutcome.Unavailable);
 
     public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
@@ -48,7 +50,7 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
     {
         ct.ThrowIfCancellationRequested();
         if (!target.IsValid || revision < 1 || authorizationId == Guid.Empty || expiresAtUtc.Kind != DateTimeKind.Utc
-            || expiresAtUtc <= clock.GetUtcNow().UtcDateTime || IssueType(type) is not { } issueType
+            || expiresAtUtc <= clock.GetUtcNow().UtcDateTime || Selections.IssueType(type) is not { } issueType
             || options.Value.CustomerLabel is not { Length: > 0 } installation) return null;
         var current = await connections.FindAsync(ct);
         if (current is not { LastTestSucceeded: true, Version: > 0 }
@@ -58,30 +60,8 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
         if (list is null) return null;
         var result = new HelpdeskJiraSelection(target, revision, type, authorizationId, version, installation, issueType,
             expiresAtUtc, list.Value.Priorities, list.Value.Components);
-        return await IsCurrentAsync(result, target, revision, type, authorizationId, ct) ? result : null;
+        return await Selections.IsCurrentAsync(result, target, revision, type, authorizationId, ct) ? result : null;
     }
-
-    public async Task<bool> IsCurrentAsync(HelpdeskJiraSelection selection, HelpdeskTicketTarget target, int revision,
-        HelpdeskRequestType type, Guid authorizationId, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        var row = selection;
-        if (target != row.Target || revision != row.Revision || type != row.Type || authorizationId != row.AuthorizationId
-            || !target.IsValid || revision < 1 || authorizationId == Guid.Empty || selection.ExpiresAtUtc.Kind != DateTimeKind.Utc)
-            return false;
-        var current = await connections.FindAsync(ct);
-        ct.ThrowIfCancellationRequested();
-        return current is { LastTestSucceeded: true, Version: > 0 } && current.Version == selection.ConnectionVersion
-            && options.Value.CustomerLabel == selection.Installation && IssueType(type) == selection.IssueTypeId
-            && clock.GetUtcNow().UtcDateTime < selection.ExpiresAtUtc;
-    }
-
-    private string? IssueType(HelpdeskRequestType type) => options.Value.Jira.ProjectKey != "SOP" ? null : type switch
-    {
-        HelpdeskRequestType.Problem => options.Value.Jira.ProblemIssueTypeId,
-        HelpdeskRequestType.Improvement => options.Value.Jira.ImprovementIssueTypeId,
-        _ => null,
-    };
 
     internal async Task<JiraTicketClient?> OpenAsync(CancellationToken ct, bool requirePlatform = false) =>
         Open(await connections.FindAsync(ct), requirePlatform);

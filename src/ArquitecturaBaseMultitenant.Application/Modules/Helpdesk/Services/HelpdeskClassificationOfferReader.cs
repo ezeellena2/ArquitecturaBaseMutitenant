@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Solo la preparación puede consultar Jira. La reserva y la conciliación releen datos locales.</summary>
 internal sealed class HelpdeskClassificationOfferReader(HelpdeskSyncGuard scope, IPlatformClassificationOfferReader finance,
-    IHelpdeskJiraOptionsClient jira, OpenRouterClassificationRoute route, TimeProvider clock) : IHelpdeskClassificationOfferReader
+    IHelpdeskJiraOptionsClient jira, IHelpdeskJiraSelectionReader selections, OpenRouterClassificationRoute route,
+    TimeProvider clock) : IHelpdeskClassificationOfferReader
 {
     private HelpdeskJiraSelection? selection;
     private PlatformClassificationOfferRow? original;
@@ -28,7 +29,7 @@ internal sealed class HelpdeskClassificationOfferReader(HelpdeskSyncGuard scope,
         var expires = tariff.UntilUtc < tariff.Quote.ExpiresAtUtc ? tariff.UntilUtc : tariff.Quote.ExpiresAtUtc;
         var options = await jira.ReadOptionsAsync(target, revision, type, tariff.AttemptId, expires, ct);
         if (options is null || options.ExpiresAtUtc != expires || scope.TenantId != target.OrganizationId
-            || !await jira.IsCurrentAsync(options, target, revision, type, tariff.AttemptId, ct)) return false;
+            || !await selections.IsCurrentAsync(options, target, revision, type, tariff.AttemptId, ct)) return false;
         original = current;
         selection = options;
         return true;
@@ -40,7 +41,7 @@ internal sealed class HelpdeskClassificationOfferReader(HelpdeskSyncGuard scope,
         var current = await finance.FindAsync(target.OrganizationId, target.RequestId, ct);
         if (current is null || target.OrganizationId != scope.TenantId) return null;
         if (selection is { } row && original == current && Valid(current, target)
-            && await jira.IsCurrentAsync(row, target, current.Revision, row.Type, current.Tariff.AttemptId, ct))
+            && await selections.IsCurrentAsync(row, target, current.Revision, row.Type, current.Tariff.AttemptId, ct))
             return new(row.Selection, current.Scope, current.Tariff, current.CanReconcile);
 
         // El asiento puede estar pendiente después de reiniciar, cerrar el pedido o retirar el permiso.

@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -60,6 +61,7 @@ public sealed partial class PlatformJiraConsumerTests
             services.AddScoped<IPlatformClassificationOfferReader, PlatformClassificationOfferReader>();
             services.AddScoped<IPlatformClassificationStore, PlatformClassificationStore>();
             services.AddSingleton<IHelpdeskJiraOptionsClient>(options.Client);
+            services.AddSingleton<IHelpdeskJiraSelectionReader>(options.Reader);
             services.AddHelpdeskClassification();
             services.AddHelpdeskClassificationOffers(publication);
             services.AddOpenRouterClassificationTransport(TestRoute.Model, TestRoute.Provider, TestRoute.MaxTokens);

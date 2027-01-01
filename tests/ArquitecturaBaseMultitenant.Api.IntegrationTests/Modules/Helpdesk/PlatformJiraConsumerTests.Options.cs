@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -29,15 +30,15 @@ public sealed partial class PlatformJiraConsumerTests
         var priority = Assert.Single(row.Selection.Options.Priorities);
         Assert.Equal(("2", "Alta", "Un bloqueo"), (priority.Id, priority.Name, priority.Description));
         Assert.Equal("31", Assert.Single(row.Selection.Options.Components).Id);
-        Assert.True(await client.IsCurrentAsync(row, test.Target, 7, type, test.Attempt, Ct));
-        Assert.False(await client.IsCurrentAsync(row, test.Target with { OrganizationId = Guid.NewGuid() }, 7, type, test.Attempt, Ct));
-        Assert.False(await client.IsCurrentAsync(row, test.Target with { RequestId = Guid.NewGuid() }, 7, type, test.Attempt, Ct));
-        Assert.False(await client.IsCurrentAsync(row, test.Target, 8, type, test.Attempt, Ct));
-        Assert.False(await client.IsCurrentAsync(row, test.Target, 7, type, Guid.NewGuid(), Ct));
+        Assert.True(await test.Reader.IsCurrentAsync(row, test.Target, 7, type, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target with { OrganizationId = Guid.NewGuid() }, 7, type, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target with { RequestId = Guid.NewGuid() }, 7, type, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target, 8, type, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target, 7, type, Guid.NewGuid(), Ct));
         var other = type == HelpdeskRequestType.Problem ? HelpdeskRequestType.Improvement : HelpdeskRequestType.Problem;
-        Assert.False(await client.IsCurrentAsync(row, test.Target, 7, other, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target, 7, other, test.Attempt, Ct));
         test.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.False(await client.IsCurrentAsync(row, test.Target, 7, type, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target, 7, type, test.Attempt, Ct));
         Assert.Null(await test.ReadAsync());
         Assert.Equal(3, test.Paths.Count);
     }
@@ -72,17 +73,34 @@ public sealed partial class PlatformJiraConsumerTests
         var row = await test.ReadAsync();
         Assert.NotNull(row);
         test.Config.Jira.ProblemIssueTypeId = "991";
-        Assert.False(await test.Client.IsCurrentAsync(row, test.Target, 7, HelpdeskRequestType.Problem, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target, 7, HelpdeskRequestType.Problem, test.Attempt, Ct));
         test.Config.Jira.ProblemIssueTypeId = "10016";
         test.Config.CustomerLabel = "cliente-otra";
-        Assert.False(await test.Client.IsCurrentAsync(row, test.Target, 7, HelpdeskRequestType.Problem, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target, 7, HelpdeskRequestType.Problem, test.Attempt, Ct));
         test.Config.CustomerLabel = "cliente-prueba";
         test.Rotate();
-        Assert.False(await test.Client.IsCurrentAsync(row, test.Target, 7, HelpdeskRequestType.Problem, test.Attempt, Ct));
+        Assert.False(await test.Reader.IsCurrentAsync(row, test.Target, 7, HelpdeskRequestType.Problem, test.Attempt, Ct));
         test.Store.Row = null;
         test.Config.Jira.BaseUrl = Site;
         Assert.Null(await test.ReadAsync());
         Assert.Equal(3, test.Paths.Count);
+    }
+
+    [Fact]
+    public async Task Reservation_rechecks_the_local_version_after_the_http_client_has_closed()
+    {
+        var scene = new OptionScene();
+        HelpdeskJiraSelection? selection;
+        using (scene)
+        {
+            selection = await scene.ReadAsync();
+        }
+        Assert.NotNull(selection);
+        var reader = scene.Reader;
+        Assert.True(await reader.IsCurrentAsync(selection, scene.Target, 7, HelpdeskRequestType.Problem, scene.Attempt, Ct));
+        scene.Rotate();
+        Assert.False(await reader.IsCurrentAsync(selection, scene.Target, 7, HelpdeskRequestType.Problem, scene.Attempt, Ct));
+        Assert.Equal(3, scene.Paths.Count);
     }
 
     private sealed class OptionScene : HttpMessageHandler
@@ -101,6 +119,7 @@ public sealed partial class PlatformJiraConsumerTests
         };
         public DateTime End { get; }
         public IHelpdeskJiraOptionsClient Client { get; }
+        public IHelpdeskJiraSelectionReader Reader { get; }
 
         public OptionScene(string? fault = null)
         {
@@ -112,8 +131,9 @@ public sealed partial class PlatformJiraConsumerTests
                 Guid.NewGuid(), now, now).IsSuccess);
             Rotate();
             http = new HttpClient(this, disposeHandler: false);
-            Client = Assert.IsAssignableFrom<IHelpdeskJiraOptionsClient>(
-                new HelpdeskPlatformJiraClient(http, Options.Create(Config), Clock, Store, Store));
+            var platform = new HelpdeskPlatformJiraClient(http, Options.Create(Config), Clock, Store, Store);
+            Client = Assert.IsAssignableFrom<IHelpdeskJiraOptionsClient>(platform);
+            Reader = Assert.IsAssignableFrom<IHelpdeskJiraSelectionReader>(platform.Selections);
         }
 
         public void Rotate() => typeof(PlatformJiraConnection).GetProperty(nameof(PlatformJiraConnection.Version))!

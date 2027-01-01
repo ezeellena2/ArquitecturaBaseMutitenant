@@ -19,13 +19,10 @@ internal sealed partial class JiraTicketClient
             if (clock.GetUtcNow().UtcDateTime >= expiresAtUtc) return null;
             var url = FormattableString.Invariant($"{path}?startAt={fields.Count}&maxResults={PageSize}");
             var page = await GetAsync<CreationPage>(url, ct);
-            if (page is not { Total: > 0, MaxResults: > 0, Fields: { Length: > 0 and <= PageSize } rows }
-                || page.StartAt != fields.Count || rows.Length > page.MaxResults || rows.Length > page.Total - fields.Count
-                || page.ProjectKey is not null and not "SOP" || page.IssueTypeId is not null && page.IssueTypeId != issueTypeId
-                || page.IsLast is { } last && last != (fields.Count + rows.Length == page.Total)) return null;
+            if (page is null || !MatchesPage(page, fields.Count, issueTypeId)) return null;
             total ??= page.Total;
             if (total != page.Total) return null;
-            foreach (var row in rows)
+            foreach (var row in page.Fields!)
             {
                 if (string.IsNullOrWhiteSpace(row?.FieldId) || !fields.Add(row.FieldId)) return null;
                 if (row.FieldId == "components") components = AllowedOptions(row);
@@ -44,6 +41,12 @@ internal sealed partial class JiraTicketClient
         }
         return (Array.AsReadOnly(priorities), Array.AsReadOnly(components));
     }
+
+    private static bool MatchesPage(CreationPage page, int start, string issueTypeId) =>
+        page is { Total: > 0, MaxResults: > 0, Fields: { Length: > 0 and <= PageSize } rows }
+        && page.StartAt == start && rows.Length <= page.MaxResults && rows.Length <= page.Total - start
+        && page.ProjectKey is null or "SOP" && (page.IssueTypeId is null || page.IssueTypeId == issueTypeId)
+        && (page.IsLast is not { } last || last == (start + rows.Length == page.Total));
 
     // Los demás campos de la pantalla pueden tener valores de otra forma. No interpretar sus listas.
     private static RequestClassificationOption[]? AllowedOptions(CreationField field)

@@ -10,9 +10,6 @@ public interface IHelpdeskJiraOptionsClient
 {
     Task<HelpdeskJiraSelection?> ReadOptionsAsync(HelpdeskTicketTarget target, int revision, HelpdeskRequestType type,
         Guid authorizationId, DateTime expiresAtUtc, CancellationToken ct);
-
-    Task<bool> IsCurrentAsync(HelpdeskJiraSelection selection, HelpdeskTicketTarget target, int revision,
-        HelpdeskRequestType type, Guid authorizationId, CancellationToken ct);
 }
 
 /// <summary>Opciones de creación para un intento, una instalación y una versión de la conexión de Jira de Plataforma.</summary>
