@@ -7,16 +7,27 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
-/// <summary>Sumarse y silenciar son acciones puntuales del participante. No editan la versión del pedido.</summary>
+/// <summary>Acciones de Soporte que cierran el diálogo y requieren releer antes de otra decisión.</summary>
 public sealed partial class VersionedContractTests
 {
     private static readonly MethodInfo Join = typeof(HelpdeskParticipationController)
         .GetMethod(nameof(HelpdeskParticipationController.Join))!;
     private static readonly MethodInfo Mute = typeof(HelpdeskNoticeSettingsController)
         .GetMethod(nameof(HelpdeskNoticeSettingsController.Mute))!;
+    private static readonly MethodInfo Intervention = typeof(PlatformHelpdeskInterventionController)
+        .GetMethod(nameof(PlatformHelpdeskInterventionController.Apply))!;
 
     static partial void CheckHelpdeskParticipation(MethodInfo method, ProducesResponseTypeAttribute[] success, ref bool accepted)
     {
+        // Al vincular o reanudar se consume la oferta. Otra decisión exige consultar la ficha de nuevo.
+        if (method == Intervention)
+        {
+            accepted = method.GetCustomAttribute<HttpPutAttribute>() is { Template: null }
+                && method.DeclaringType?.GetCustomAttribute<RouteAttribute>()?.Template
+                    == "api/platform/helpdesk/requests/{id:guid}/intervention"
+                && success is [{ StatusCode: StatusCodes.Status204NoContent, Type: var type }] && type == typeof(void);
+            return;
+        }
         // El diálogo se cierra y exige una nueva lectura con requestId para obtener la versión del silencio.
         if (method == Mute)
         {
@@ -29,6 +40,21 @@ public sealed partial class VersionedContractTests
             && method.GetCustomAttribute<IdempotentAttribute>()?.Mode == IdempotencyMode.DurableReference
             && success is [{ StatusCode: StatusCodes.Status202Accepted, Type: var response }]
             && response == typeof(HelpdeskMessageResponse);
+    }
+
+    [Fact]
+    public void Intervention_requires_a_version_and_ends_with_only_an_empty_204()
+    {
+        Assert.True(IsVersionedSave(Intervention));
+        Assert.True(CompletesWithoutNewVersion(Intervention));
+        var accepted = false;
+        CheckHelpdeskParticipation(Intervention, [new ProducesResponseTypeAttribute(typeof(object), 204)], ref accepted);
+        Assert.False(accepted);
+        CheckHelpdeskParticipation(Intervention, [new ProducesResponseTypeAttribute(200)], ref accepted);
+        Assert.False(accepted);
+        CheckHelpdeskParticipation(Intervention,
+            [new ProducesResponseTypeAttribute(204), new ProducesResponseTypeAttribute(202)], ref accepted);
+        Assert.False(accepted);
     }
 
     [Fact]
