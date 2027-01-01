@@ -19,9 +19,9 @@ function comprobarAltas(base,actual) {
   let esperado=base;
   for(const id of ['forms','formcatalogs']) {
     const edit=acciones?.[id]?.icon?.edit;
-    const campos=['name','open','applied','target','noPermission','noTarget'];
+    const campos=['name','open','applied','appliedLink','target','noPermission','noTarget'];
     const valido=s=>typeof s==='string' && s.trim();
-    if(!original[id] || Object.hasOwn(original[id],'icon') || !edit || Object.keys(edit).length!==7 ||
+    if(!original[id] || Object.hasOwn(original[id],'icon') || !edit || Object.keys(edit).length!==campos.length+1 ||
         !campos.every(k=>valido(edit[k])) || !valido(edit.fields?.icon) || !valido(edit.fields.remove) ||
         Object.keys(edit.fields).length!==2) distinto();
     const inicio='      "'+id+'": {\n';

@@ -988,7 +988,7 @@ test('tarjetas aisladas: conserva el primer guardado y entrega solo las dos alta
   const dialogo='front/src/modules/forms/components/FormIconDialog.test.tsx';
   const manual='back/docs/manual/asistente/acciones.mdx', imagen='back/docs/manual/asistente/img/tarjeta.jpg';
   const tarjeta='src/modules/assistant/components/AssistantActionCard.test.tsx';
-  const textos={name:'Nombre',open:'Ver',applied:'Aplicada',target:'Objeto',noPermission:'Permiso',noTarget:'Falta',
+  const textos={name:'Nombre',open:'Ver',applied:'Aplicada',appliedLink:'Abrir',target:'Objeto',noPermission:'Permiso',noTarget:'Falta',
     fields:{icon:'Emoji',remove:'Quitar'}};
   function contenido(firstSave,alta=false) {
     const item=()=>({...alta && {icon:{edit:textos}},otra:'original'});
@@ -1035,6 +1035,21 @@ test('tarjetas aisladas: conserva el primer guardado y entrega solo las dos alta
   const revisar=()=>ejecutar(['revisar',key]);
   await preparar(rutas[1],propuesto);
   await assert.rejects(revisar(),/tarjeta|alta/i);
+  await preparar(rutas[0],propuesto);
+  assert.match(await revisar(),/AssistantActionCard.test.tsx/);
+  for(const ruta of rutas) {
+    for(const id of ['forms','formcatalogs']) {
+      for(const cambio of ['falta','extra']) {
+        const datos=JSON.parse(propuesto);
+        const edit=datos.actionCard.actions[id].icon.edit;
+        if(cambio==='falta') delete edit.appliedLink;
+        else edit.otra='Ajena';
+        await preparar(ruta,JSON.stringify(datos,null,2)+'\n');
+        await assert.rejects(revisar(),/dos altas de tarjetas/,[ruta,id,cambio].join(' '));
+      }
+    }
+    await preparar(ruta,propuesto);
+  }
   for(const invalido of [contenido('modelo previo es',true),propuesto.replace('original','ajena'),
     propuesto.replace('"name":','"name": "duplicada", "name":'),propuesto.replace('"remove":','"otro":')]){
     await preparar(rutas[0],invalido);
@@ -1044,7 +1059,6 @@ test('tarjetas aisladas: conserva el primer guardado y entrega solo las dos alta
   await writeFile(join(copia,rutas[0]),contenido('otro modelo',true));
   await assert.rejects(revisar(),/índice/);
   await writeFile(join(copia,rutas[0]),propuesto);
-  assert.match(await revisar(),/AssistantActionCard.test.tsx/);
   let vitest=false;
   await ejecutar(['verificar',key],async(cmd,{cwd})=>{
     if(cmd.includes(tarjeta)){
