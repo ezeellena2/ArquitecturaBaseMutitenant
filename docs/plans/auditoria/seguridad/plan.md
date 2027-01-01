@@ -28,9 +28,9 @@ Sin rutas, cuerpos HTTP, tablas, permisos ni dependencias nuevas del producto. V
 | Tarea | Trabajo, referencia y prueba dirigida | Estado |
 |---|---|---|
 | K0 | Registrar SEG en `coordinador/etapas.mjs` tras AUD y `seguridad` en `comun/planes.mjs` para `auditoria/seguridad`. Enlazar la hoja general. Tomar Soporte como ejemplo. Extender `coordinador/programa.test.mjs` y `alinear-etapas/catalogos.test.mjs`. Exigir SEG-01 incluso si se omite un enlace y queda el archivo. | Hecha |
-| K1 † | SG1–3, SG5–6, SG46–48. Crear `seguridad/arnes.json`, `instrucciones.md`, catálogo, política y fixtures. Copiar el manifiesto de alineación, detectores sin escritura y el aislamiento de `regresiones`. En `seguridad/catalogo.test.mjs` probar referencias, versión, duplicados, exclusiones y pérdida de un ID. | Pendiente |
+| K1 † | SG1–3, SG5–6, SG46–48. Crear `seguridad/arnes.json`, `instrucciones.md`, catálogo, política y fixtures. Copiar el manifiesto de alineación, detectores sin escritura y el aislamiento de `regresiones`. En `seguridad/catalogo.test.mjs` probar referencias, versión, duplicados, exclusiones y pérdida de un ID. | Hecha |
 
-K0 se entrega como preparación del coordinador antes de solicitar inicio de SEG. `programa.mjs --plan` comprueba el registro, los anexos y las premisas. K1 reutiliza Node, CI e inventarios existentes en lugar de contratar un servicio. Reabrir la decisión ante incompatibilidad demostrada.
+K0 registra SEG. La [guía transversal](../../../../scripts/arneses/seguridad/instrucciones.md) cruza prevención, alertas y recuperación. B3 empieza también por las operaciones existentes, aunque no hayan cambiado. `programa.mjs --plan` comprueba el registro, los anexos y las premisas. K1 reutiliza Node, CI e inventarios existentes en lugar de contratar un servicio. Reabrir la decisión ante incompatibilidad demostrada.
 
 **Texto para Contrato**
 
@@ -48,7 +48,7 @@ K0 se entrega como preparación del coordinador antes de solicitar inicio de SEG
 | B6 † | SG16–17. Extender las pruebas de Modules/Assistant con AssistantConversationIsolationTests y AssistantPersonalMonthlyBudgetTests. Probar contexto, confirmación, costo del lado servidor y separación entre claves. | Pendiente |
 | B7 † | SG37. Integraciones, Redis y colas. Partir de WhatsAppWebhookTests e IntegrationCredentialIsolationTests. Probar caída parcial, reconexión, destino de salida y reentrega sin duplicar efectos. | Pendiente |
 | B8 † | SG15. API y dominio. Extender IdempotencyTests y validadores de las áreas elegidas. Comparar efecto único, edición simultánea y propiedad protegida. | Pendiente |
-| B9 † | SG13, SG44. Consumir resultados redactados de `secretos.yml` en ambos repos y límites de `scripts/auditoria/limites.mjs`. Crear `seguridad/operacion.test.mjs`. La prueba detecta marcador, corte distinto y restauración sin mediciones. | Pendiente |
+| B9 † | SG13, SG44. Consumir resultados redactados de `secretos.yml` en ambos repos y límites de `scripts/auditoria/limites.mjs`. Crear `seguridad/operacion.test.mjs`. Contrastar borde, origen, análisis de archivos, alerta a destinatario y recuperación con Operación. La prueba detecta marcador, corte distinto y restauración sin mediciones. | Pendiente |
 | B10 † | SG51 y SG53. Conectar `seguridad/verificar.mjs` con reglas, hooks, tocado y `.github/workflows/ci.yml`. Pruebas en `seguridad/verificar.test.mjs` y `reglas/reglas.test.mjs`. Probar SEG-06 a SEG-09, revisión de excepción y regreso a la última configuración válida. | Pendiente |
 
 B4–B9 aportan un comparador y prueba de omisión por ID de sus anexos. Mantener archivos por familia para trabajar en paralelo. Acordar propiedad de archivos compartidos antes de dividir el trabajo. Si hay un defecto en la aplicación, conservar la reproducción aislada y derivar el arreglo por su flujo. Nunca simular un verde.
@@ -111,17 +111,17 @@ No cambia el producto. La experiencia visible de un archivo retenido y la contra
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Qué resuelve y para quién](../../../rules/documentacion.md) | Sí | SG1 · Definir el control para autores, revisores e IA de programación | premisas.mjs | Plan incompleto identifica la decisión faltante |  |
-| ★ [Qué queda afuera](../../../rules/capas-y-flujo.md) | Sí | SG2 · Delimitar auditoría, cambio y despliegue | limites.mjs | Medición sin contexto no acredita una entrega |  |
-| ★ [Qué puede fallar](../../../rules/result-y-errores.md) | Sí | SG3 · Distinguir faltante, fallo, exclusión y prueba ajena | premisas.test.mjs | Un resultado de otra revisión no aprueba |  |
+| ★ [Qué resuelve y para quién](../../../rules/documentacion.md) | Sí | SG1 · Definir el control para autores, revisores e IA de programación | premisas.mjs | Plan incompleto identifica la decisión faltante | Hecho · scripts/arneses/seguridad/guia.mjs · scripts/arneses/seguridad/catalogo.test.mjs · Señal desconocida pide clasificar y la unión devuelve todas las preguntas |
+| ★ [Qué queda afuera](../../../rules/capas-y-flujo.md) | Sí | SG2 · Delimitar auditoría, cambio y despliegue | limites.mjs | Medición sin contexto no acredita una entrega | Hecho · scripts/arneses/seguridad/detectores/catalogo.mjs · scripts/arneses/seguridad/catalogo.test.mjs · El inventario separa antecedentes de controles acreditados |
+| ★ [Qué puede fallar](../../../rules/result-y-errores.md) | Sí | SG3 · Distinguir faltante, fallo, exclusión y prueba ajena | premisas.test.mjs | Un resultado de otra revisión no aprueba | Hecho · scripts/arneses/seguridad/politica.mjs · scripts/arneses/seguridad/catalogo.test.mjs · Una revisión ajena quedó incompleta y una desviación prevaleció sobre la omisión |
 
 ## 2. Módulo
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Va en el núcleo o es un módulo](../../../rules/modulos.md) | No | Herramienta de ingeniería fuera del producto y de sus módulos. |  |  | Revisado · Herramienta de ingeniería fuera del producto y de sus módulos. |
-| ★ [Se quita sin romper nada](../../../rules/modulos.md) | Sí | SG5 · Retirar el ejecutor de laboratorio sin dependencias en la app | arnes.json | Composición del producto intacta y CI detecta control ausente |  |
-| ★ [A quién necesita y quién lo necesita](../../../rules/modulos.md) | Sí | SG6 · Conectar catálogo, inventarios, selección y ejecutor | programa.mjs | Una referencia huérfana detiene la selección |  |
+| ★ [Se quita sin romper nada](../../../rules/modulos.md) | Sí | SG5 · Retirar el ejecutor de laboratorio sin dependencias en la app | arnes.json | Composición del producto intacta y CI detecta control ausente | Hecho · scripts/arneses/seguridad/arnes.json · scripts/arneses/arnes.test.mjs · El manifiesto registró las dos copias sin permisos de escritura |
+| ★ [A quién necesita y quién lo necesita](../../../rules/modulos.md) | Sí | SG6 · Conectar catálogo, inventarios, selección y ejecutor | programa.mjs | Una referencia huérfana detiene la selección | Hecho · scripts/arneses/seguridad/catalogo.mjs · scripts/arneses/seguridad/catalogo.test.mjs · Un caso huérfano impidió seleccionar y una referencia ausente identificó A02 |
 | ☆ [Se prende por organización](../../../rules/modulos-habilitados.md) | No | No se ofrece a organizaciones ni se cobra. |  |  | Revisado · No se ofrece a organizaciones ni se cobra. |
 | ☆ [Podría separarse como servicio](../../../rules/capas-y-flujo.md) | No | El proceso local y CI no necesitan servidor ni datos persistentes. |  |  | Revisado · El proceso local y CI no necesitan servidor ni datos persistentes. |
 
@@ -196,9 +196,9 @@ No cambia el producto. La experiencia visible de un archivo retenido y la contra
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Capas](../../../rules/capas-y-flujo.md) | Sí | SG46 · Separar catálogo, detección, ejecución y resumen | reglas.mjs | La detección no invoca procesos ni escribe código |  |
-| ★ [SOLID y responsabilidades](../../../rules/capas-y-flujo.md) | Sí | SG47 · Aislar la política de la lectura de archivos | preguntas.mjs | La misma entrada obtiene el mismo dictamen |  |
-| ★ [Patrones y piezas que ya existen](../../../rules/duplicacion.md) | Sí | SG48 · Reusar lectores y controles existentes | planes.mjs | Se reconocen plan, spec y anexos sin otro analizador |  |
+| ★ [Capas](../../../rules/capas-y-flujo.md) | Sí | SG46 · Separar catálogo, detección, ejecución y resumen | reglas.mjs | La detección no invoca procesos ni escribe código | Hecho · scripts/arneses/seguridad/detectores/catalogo.mjs · scripts/arneses/seguridad/catalogo.test.mjs · El detector funcionó solo con índices sin lectura del contenido |
+| ★ [SOLID y responsabilidades](../../../rules/capas-y-flujo.md) | Sí | SG47 · Aislar la política de la lectura de archivos | preguntas.mjs | La misma entrada obtiene el mismo dictamen | Hecho · scripts/arneses/seguridad/politica.mjs · scripts/arneses/seguridad/catalogo.test.mjs · Las muestras contrastaron permitido, denegado, fallo, omisión y exclusión independiente |
+| ★ [Patrones y piezas que ya existen](../../../rules/duplicacion.md) | Sí | SG48 · Reusar lectores y controles existentes | planes.mjs | Se reconocen plan, spec y anexos sin otro analizador | Hecho · scripts/arneses/coordinador/programa.mjs · scripts/arneses/coordinador/programa.test.mjs · SEG-01 identificó el anexo omitido aun sin enlace |
 | ★ [Inyección de dependencias](../../../rules/capas-y-flujo.md) | No | No hay servicios de aplicación. Los detectores reciben el contexto del motor. |  |  | Revisado · No hay servicios de aplicación. Los detectores reciben el contexto del motor. |
 | ☆ [Librería antes que código propio](../../../rules/duplicacion.md) | No | Se aprovecha Node y el ejecutor instalado. No se añade paquete. |  |  | Revisado · Se aprovecha Node y el ejecutor instalado. No se añade paquete. |
 
