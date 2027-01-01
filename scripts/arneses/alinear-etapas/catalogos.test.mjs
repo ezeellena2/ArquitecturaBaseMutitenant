@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { porSpec } from '../coordinador/programa.mjs';
-import { detectar } from './detectores/programa.mjs';
+import { contrastar, detectar } from './detectores/programa.mjs';
+import { leerEtapas } from './etapas.mjs';
 import { revisarCatalogos } from './catalogos.mjs';
+
+test('SEG-01 · descubre las cuatro partes y denuncia la omitida aunque también se quite su enlace',async()=>{
+  const dir = 'docs/plans/auditoria/seguridad/';
+  const archivos = ['spec.md','spec-parte-casos.md','spec-parte-preguntas.md','spec-parte-canales.md'];
+  const datos = Object.fromEntries(archivos.map(a=>[dir+a,'# Contrato']));
+  const plan = dir+'plan.md';
+  datos[plan]='**Spec:** '+archivos.map(a=>'[parte]('+a+')').join(' ');
+  const ctx = ()=>({archivos:{archivos:Object.keys(datos),existe:r=>Object.hasOwn(datos,r)},
+    etapasCerradas:[],leer:async ruta=>datos[ruta],crear:h=>h});
+  assert.deepEqual((await leerEtapas(ctx())).map(e=>e.id),['SEG','SEG','SEG','SEG']);
+  const revisar = ()=>contrastar(ctx(),[porSpec(dir+'spec.md')]);
+  assert.deepEqual(await revisar(),[]);
+  const ruta = dir+archivos.at(-1);
+  delete datos[ruta];
+  assert.ok((await revisar()).some(h=>h.real.includes(archivos.at(-1))));
+  datos[plan]=datos[plan].split(' ').slice(0,-1).join(' ');
+  assert.ok((await revisar()).some(h=>h.real.includes(ruta)));
+});
 
 const raiz = 'docs/plans/traspasos/22/';
 const parte = raiz + 'spec-parte-catalogos.md';

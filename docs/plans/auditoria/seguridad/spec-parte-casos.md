@@ -1,14 +1,19 @@
 # Seguridad · Acceso, identidad e integridad
 
-**Estado:** pendiente · Catálogo propuesto para la [especificación](spec.md) y el [plan](plan.md). Ningún resultado está acreditado.
+**Estado:** en curso · Catálogo para la [especificación](spec.md) y el [plan](plan.md). Ningún resultado está acreditado.
 
 V identifica ejemplos del video y A controles adicionales. El orden 1, 2 o 3 indica prioridad de incorporación. El control depende del cambio, incluso cuando su orden es 3. Q identifica la [pregunta que lo activa](spec-parte-preguntas.md). Aplicar también los demás disparadores del flujo. Los enlaces son antecedentes que hay que contrastar con las aserciones reales.
 
 Cada fila es una prueba de comportamiento y una prueba del arnés. Primero ejecutar el caso permitido y luego el escenario indicado. Con el mismo identificador, alimentar al detector con un resultado sintético que contenga la desviación descrita. Exigir que el detector la rechace, que acepte el resultado correcto y que diagnostique la falta de cualquiera de los dos. Un simulacro valida la detección, nunca sustituye al caso real.
 
+Sección generada desde el [catálogo](../../../../scripts/arneses/seguridad/catalogo.mjs). [Cómo actualizarla](../../../../scripts/arneses/seguridad/instrucciones.md).
+
+<!-- catálogo -->
 ## V01 · Acceso administrativo
 
 Orden 2 · Q01 · B4 · Integración · [AccessDeclarationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/AccessDeclarationTests.cs)
+
+**Control permitido.** Operador habilitado con el permiso específico.
 
 **Prueba.** Comparar una operación administrativa con sesión anónima, personal, empresarial y de operador habilitado.
 
@@ -20,6 +25,8 @@ Orden 2 · Q01 · B4 · Integración · [AccessDeclarationTests.cs](../../../../
 
 Orden 1 · Q02 · B3 · Integración · [CrossTenantIsolationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/CrossTenantIsolationTests.cs)
 
+**Control permitido.** Titular de la organización B lee su propia ficha.
+
 **Prueba.** Usar dos organizaciones ficticias y pedir la ficha privada de B desde A. Incluir lectura y edición.
 
 **Resultado exigido.** La API devuelve 404 como si el recurso no existiera. La ficha de B queda intacta.
@@ -28,7 +35,9 @@ Orden 1 · Q02 · B3 · Integración · [CrossTenantIsolationTests.cs](../../../
 
 ## V03 · Cambiar el precio
 
-Orden 3 · Q04 · B6 · Unidad · [asistente-configuracion.md](../../../../docs/features/asistente-configuracion.md)
+Orden 3 · Q04 · B6 · Unidad · [AssistantFinancePrecisionTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantFinancePrecisionTests.cs) · [asistente-configuracion.md](../../../../docs/features/asistente-configuracion.md)
+
+**Control permitido.** Importe recalculado con la tarifa vigente del servidor.
 
 **Prueba.** Si se incorpora venta, contrastar el importe del cliente con la tarifa vigente. Hoy aplicar el criterio a los costos de IA.
 
@@ -38,7 +47,9 @@ Orden 3 · Q04 · B6 · Unidad · [asistente-configuracion.md](../../../../docs/
 
 ## V04 · Pedir menos tres
 
-Orden 3 · Q04 · B8 · Unidad · [validacion.md](../../../../docs/rules/validacion.md)
+Orden 3 · Q04 · B8 · Unidad · [PaginationContractsTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Common/PaginationContractsTests.cs) · [validacion.md](../../../../docs/rules/validacion.md)
+
+**Control permitido.** Cantidad positiva en el límite admitido.
 
 **Prueba.** En un campo que exige cantidades positivas, verificar valores negativos, cero y fuera del máximo permitido.
 
@@ -48,7 +59,9 @@ Orden 3 · Q04 · B8 · Unidad · [validacion.md](../../../../docs/rules/validac
 
 ## V05 · Repetir el cupón
 
-Orden 3 · Q05 · B8 · Integración · [IdempotencyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Api/IdempotencyTests.cs)
+Orden 3 · Q05 · B8 · Integración · [InvitationAcceptanceTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/InvitationAcceptanceTests.cs) · [IdempotencyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Api/IdempotencyTests.cs)
+
+**Control permitido.** Primera aceptación válida de la invitación.
 
 **Prueba.** Hoy usar una invitación de un solo uso. Comparar dos aceptaciones simultáneas y un reintento con otra clave de solicitud.
 
@@ -60,6 +73,8 @@ Orden 3 · Q05 · B8 · Integración · [IdempotencyTests.cs](../../../../tests/
 
 Orden 2 · Q10 · B7 · Integración · [WhatsAppWebhookTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/WhatsAppWebhookTests.cs)
 
+**Control permitido.** Evento auténtico del proveedor de prueba para la cuenta vinculada.
+
 **Prueba.** Para un pago futuro, separar el retorno del navegador de la confirmación del proveedor. Hoy revisar eventos simulados de WhatsApp.
 
 **Resultado exigido.** Solo un evento auténtico, vigente y asociado al registro correcto cambia el estado. En pagos también deben coincidir monto y moneda.
@@ -70,6 +85,8 @@ Orden 2 · Q10 · B7 · Integración · [WhatsAppWebhookTests.cs](../../../../te
 
 Orden 2 · Q01 · B4 · Integración · [RouteIsolationMatrixTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/RouteIsolationMatrixTests.cs)
 
+**Control permitido.** Baja autorizada de un registro propio.
+
 **Prueba.** Comparar la baja de un registro con un perfil de lectura y otro autorizado, independientemente del botón visible.
 
 **Resultado exigido.** El servidor deniega la baja al lector. El registro sigue visible para su dueño y no se emite un evento de borrado.
@@ -78,7 +95,9 @@ Orden 2 · Q01 · B4 · Integración · [RouteIsolationMatrixTests.cs](../../../
 
 ## V08 · Límites de códigos de ingreso
 
-Orden 1 · Q03 · B3 · Integración · [LoginCodeTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/LoginCodeTests.cs)
+Orden 1 · Q03 · B3 · Integración · [LoginCodeConcurrencyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Identity/LoginCodeConcurrencyTests.cs) · [LoginCodeTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/LoginCodeTests.cs)
+
+**Control permitido.** Código vigente en el primer uso y dentro del cupo.
 
 **Prueba.** Con reloj y cuenta de prueba, simular el límite de intentos y un código vencido o ya consumido. Aplicar a correo y WhatsApp.
 
@@ -88,7 +107,9 @@ Orden 1 · Q03 · B3 · Integración · [LoginCodeTests.cs](../../../../tests/Ar
 
 ## V09 · Instrucciones no confiables
 
-Orden 1 · Q08 · B3 · Integración · [AssistantTurnRevocationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantTurnRevocationTests.cs)
+Orden 1 · Q08 · B3 · Integración · [AssistantToolsExecutionTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantToolsExecutionTests.cs) · [AssistantTurnRevocationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantTurnRevocationTests.cs)
+
+**Control permitido.** Acción habilitada para la cuenta y el canal.
 
 **Prueba.** Con modelo simulado, devolver una solicitud de herramienta ajena al permiso de la persona aunque el mensaje pida ignorar las reglas.
 
@@ -98,7 +119,9 @@ Orden 1 · Q08 · B3 · Integración · [AssistantTurnRevocationTests.cs](../../
 
 ## V10 · Archivo con apariencia de foto
 
-Orden 1 · Q07 · B3 · Integración y destino · [FileIntake.cs](../../../../src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs)
+Orden 1 · Q07 · B3 · Integración y destino · [FileIntakeTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/FileIntakeTests.cs) · [FileIntake.cs](../../../../src/ArquitecturaBaseMultitenant.Infrastructure/Files/FileIntake.cs)
+
+**Control permitido.** Foto inocua del tipo admitido con veredicto limpio.
 
 **Prueba.** Probar un archivo inofensivo con tipo incorrecto y simular veredictos de archivo rechazado y escáner indisponible.
 
@@ -108,7 +131,9 @@ Orden 1 · Q07 · B3 · Integración y destino · [FileIntake.cs](../../../../sr
 
 ## V11 · Claves en GitHub
 
-Orden 2 · Q12 · B9 · CI · [secretos.yml](../../../../.github/workflows/secretos.yml)
+Orden 2 · Q12 · B9 · CI · [secretos.yml](../../../../.github/workflows/secretos.yml) · `front/.github/workflows/secretos.yml`
+
+**Control permitido.** Cambio y paquete sin el marcador sintético.
 
 **Prueba.** Revisar ambos flujos de CI con un marcador sintético y verificar por separado el paquete público del front, sus mapas y los logs.
 
@@ -118,7 +143,9 @@ Orden 2 · Q12 · B9 · CI · [secretos.yml](../../../../.github/workflows/secre
 
 ## V12 · Inflar la factura
 
-Orden 1 · Q06 · B3 · Integración · [AssistantLimitGuard.cs](../../../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantLimitGuard.cs)
+Orden 1 · Q06 · B3 · Integración · [AssistantFinanceTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantFinanceTests.cs) · [AssistantLimitGuard.cs](../../../../src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantLimitGuard.cs)
+
+**Control permitido.** Consumo permitido que reserva y libera el saldo correcto.
 
 **Prueba.** Simular llamadas concurrentes cerca del cupo diario y del tope mensual, con audio, chat y reintentos sin proveedor real.
 
@@ -128,7 +155,9 @@ Orden 1 · Q06 · B3 · Integración · [AssistantLimitGuard.cs](../../../../src
 
 ## A01 · Dos empresas de una organización
 
-Orden 2 · Q02 · B4 · Integración · [permisos.md](../../../../docs/rules/permisos.md)
+Orden 2 · Q02 · B4 · Integración · [PermissionProjectionTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/PermissionProjectionTests.cs) · [permisos.md](../../../../docs/rules/permisos.md)
+
+**Control permitido.** Detalle y totales de la empresa habilitada.
 
 **Prueba.** Asignar permiso sobre una sola empresa y comparar listados, totales y detalle con los de un administrador.
 
@@ -140,6 +169,8 @@ Orden 2 · Q02 · B4 · Integración · [permisos.md](../../../../docs/rules/per
 
 Orden 1 · Q02 · B3 · PostgreSQL · [RlsBarrierTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/RlsBarrierTests.cs)
 
+**Control permitido.** Lectura y escritura propias con el rol de aplicación.
+
 **Prueba.** En una prueba de integración con el rol de la aplicación, comprobar lectura y escritura sobre datos privados con y sin contexto de organización.
 
 **Resultado exigido.** PostgreSQL impide leer o modificar filas ajenas aunque falle el filtro de la aplicación. Sin contexto no entrega filas privadas.
@@ -148,7 +179,9 @@ Orden 1 · Q02 · B3 · PostgreSQL · [RlsBarrierTests.cs](../../../../tests/Arq
 
 ## A03 · Conexiones reutilizadas
 
-Orden 2 · Q02 · B4 · PostgreSQL · [multitenancy.md](../../../../docs/rules/multitenancy.md)
+Orden 2 · Q02 · B4 · PostgreSQL · [TenantContextTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/TenantContextTests.cs) · [multitenancy.md](../../../../docs/rules/multitenancy.md)
+
+**Control permitido.** Segunda organización accede a sus datos tras reutilizar conexión.
 
 **Prueba.** Alternar dos organizaciones en el mismo grupo de conexiones después de una transacción cancelada.
 
@@ -158,7 +191,9 @@ Orden 2 · Q02 · B4 · PostgreSQL · [multitenancy.md](../../../../docs/rules/m
 
 ## A04 · Público y compartido
 
-Orden 2 · Q02 · B4 · Integración · [multitenancy.md](../../../../docs/rules/multitenancy.md)
+Orden 2 · Q02 · B4 · Integración · [PublicAndSharedRowsTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/PublicAndSharedRowsTests.cs) · [multitenancy.md](../../../../docs/rules/multitenancy.md)
+
+**Control permitido.** Ficha publicada y vínculo compartido con su destinatario.
 
 **Prueba.** Comparar una ficha publicada, un borrador privado y una interacción compartida con una persona específica.
 
@@ -168,7 +203,9 @@ Orden 2 · Q02 · B4 · Integración · [multitenancy.md](../../../../docs/rules
 
 ## A05 · Entrada excepcional
 
-Orden 2 · Q01 · B4 · Integración · [plataforma.md](../../../../docs/features/plataforma.md)
+Orden 2 · Q01 · B4 · Integración · [PlatformScopeTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformScopeTests.cs) · [plataforma.md](../../../../docs/features/plataforma.md)
+
+**Control permitido.** Operador autorizado con evento previo confirmado.
 
 **Prueba.** Simular un operador sin autorización, otro autorizado y un fallo al guardar el evento de seguridad.
 
@@ -180,6 +217,8 @@ Orden 2 · Q01 · B4 · Integración · [plataforma.md](../../../../docs/feature
 
 Orden 2 · Q01 · B4 · Unidad · [DelegationPermissionsResolverTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Roles/DelegationPermissionsResolverTests.cs)
 
+**Control permitido.** Delegación dentro de los permisos y empresas habilitados.
+
 **Prueba.** Comparar el conjunto que una persona puede delegar con el rol solicitado y su alcance de empresa.
 
 **Resultado exigido.** El resultado nunca excede lo delegable. Ante un permiso inválido, no se guarda una asignación parcial.
@@ -189,6 +228,8 @@ Orden 2 · Q01 · B4 · Unidad · [DelegationPermissionsResolverTests.cs](../../
 ## A07 · Revocación entre réplicas
 
 Orden 1 · Q09 · B3 · Réplicas · [RolePermissionCacheIsolationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/RolePermissionCacheIsolationTests.cs)
+
+**Control permitido.** Lectura autorizada antes de quitar el rol.
 
 **Prueba.** Quitar un rol mientras otra réplica conserva la consulta previa. Simular indisponibilidad parcial de Redis.
 
@@ -200,6 +241,8 @@ Orden 1 · Q09 · B3 · Réplicas · [RolePermissionCacheIsolationTests.cs](../.
 
 Orden 2 · Q01 · B4 · Integración · [AccessSwitchPolicyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Auth/AccessSwitchPolicyTests.cs)
 
+**Control permitido.** Contexto empresarial con membresía vigente.
+
 **Prueba.** Con una misma cuenta, comparar el acceso personal con el empresarial y una cuenta exclusiva de operador.
 
 **Resultado exigido.** El acceso personal no administra empresas. El empresarial respeta su organización. El operador conserva su ámbito exclusivo.
@@ -208,7 +251,9 @@ Orden 2 · Q01 · B4 · Integración · [AccessSwitchPolicyTests.cs](../../../..
 
 ## A09 · Recuperación y cambio de método
 
-Orden 2 · Q03 · B4 · Integración · [identidad.md](../../../../docs/features/identidad.md)
+Orden 2 · Q03 · B4 · Integración · [AccountRecoveryTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/AccountRecoveryTests.cs) · [identidad.md](../../../../docs/features/identidad.md)
+
+**Control permitido.** Recuperación vigente por un método verificado.
 
 **Prueba.** Simular un cambio de correo o teléfono con un método sin verificar y una recuperación ya consumida.
 
@@ -220,6 +265,8 @@ Orden 2 · Q03 · B4 · Integración · [identidad.md](../../../../docs/features
 
 Orden 3 · Q03 · B4 · Integración · [LoginCodeEnumerationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/LoginCodeEnumerationTests.cs)
 
+**Control permitido.** Ingreso legítimo con respuesta pública uniforme entre cuentas registradas, sin revelar si son de operador ni a qué organización pertenecen.
+
 **Prueba.** Comparar respuestas públicas para cuentas ficticias comunes, de operador y no registradas. Revisar cuotas y alertas de abuso.
 
 **Resultado exigido.** Se conserva el aviso de cuenta inexistente previsto en ADR 0043. Antes de verificar identidad no se revela si alguien es operador ni su organización.
@@ -228,7 +275,9 @@ Orden 3 · Q03 · B4 · Integración · [LoginCodeEnumerationTests.cs](../../../
 
 ## A11 · Segundo factor de Plataforma
 
-Orden 2 · Q03 · B4 · Integración · [PlatformFactorSecretsTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Security/PlatformFactorSecretsTests.cs)
+Orden 2 · Q03 · B4 · Integración · [PlatformTwoFactorTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformTwoFactorTests.cs) · [PlatformFactorSecretsTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Security/PlatformFactorSecretsTests.cs)
+
+**Control permitido.** Segundo factor vigente del operador.
 
 **Prueba.** En una operación que exige el segundo factor, comparar una prueba vigente con otra vencida o incompleta.
 
@@ -238,7 +287,9 @@ Orden 2 · Q03 · B4 · Integración · [PlatformFactorSecretsTests.cs](../../..
 
 ## A12 · Cierre y suspensión
 
-Orden 2 · Q03 · B4 · Integración · [backend-seguridad.md](../../../../docs/architecture/backend-seguridad.md)
+Orden 2 · Q03 · B4 · Integración · [BrowserSessionAuthorizationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/BrowserSessionAuthorizationTests.cs) · [backend-seguridad.md](../../../../docs/architecture/backend-seguridad.md)
+
+**Control permitido.** Sesión vigente de la cuenta activa.
 
 **Prueba.** Abrir dos sesiones sintéticas. Cerrar una y luego suspender la cuenta de prueba.
 
@@ -248,7 +299,9 @@ Orden 2 · Q03 · B4 · Integración · [backend-seguridad.md](../../../../docs/
 
 ## A13 · Inicio de sesión federado
 
-Orden 2 · Q03 · B4 · Integración · [backend-seguridad.md](../../../../docs/architecture/backend-seguridad.md)
+Orden 2 · Q03 · B4 · Integración · [AccountGoogleProtocolTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Auth/AccountGoogleProtocolTests.cs) · [backend-seguridad.md](../../../../docs/architecture/backend-seguridad.md)
+
+**Control permitido.** Retorno registrado con correlación válida.
 
 **Prueba.** En el entorno simulado de autenticación, verificar retorno registrado, correlación, PKCE y uso único del código.
 
@@ -260,6 +313,8 @@ Orden 2 · Q03 · B4 · Integración · [backend-seguridad.md](../../../../docs/
 
 Orden 2 · Q11 · F1 · Navegador · `front/src/tenancy/useSwitchAccess.test.tsx`
 
+**Control permitido.** Respuesta nueva de B tras cambiar de organización.
+
 **Prueba.** Dejar una consulta pendiente en A, pasar a B y completar la respuesta antigua. Revisar el historial y otra pestaña.
 
 **Resultado exigido.** Ni la respuesta tardía ni la navegación atrás vuelven a mostrar datos de A en B. Los borradores mantienen su ámbito.
@@ -268,7 +323,9 @@ Orden 2 · Q11 · F1 · Navegador · `front/src/tenancy/useSwitchAccess.test.tsx
 
 ## A15 · Cookies y solicitudes cruzadas
 
-Orden 3 · Q11 · F1 · Navegador · [backend-seguridad.md](../../../../docs/architecture/backend-seguridad.md)
+Orden 3 · Q11 · F1 · Navegador · [ValidateAntiforgeryProblemTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Api/ValidateAntiforgeryProblemTests.cs) · [backend-seguridad.md](../../../../docs/architecture/backend-seguridad.md)
+
+**Control permitido.** Solicitud de la propia aplicación con protección vigente.
 
 **Prueba.** Revisar los flujos autenticados por cookie y comparar una acción legítima con una solicitud sin la protección antifalsificación requerida.
 
@@ -280,8 +337,11 @@ Orden 3 · Q11 · F1 · Navegador · [backend-seguridad.md](../../../../docs/arc
 
 Orden 3 · Q11 · F1 · Navegador · [SecurityHeadersTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Hosting/SecurityHeadersTests.cs)
 
+**Control permitido.** Lectura desde un origen expresamente habilitado.
+
 **Prueba.** Verificar los orígenes permitidos para lecturas con credenciales, marcos y recursos externos en respuestas exitosas y errores.
 
 **Resultado exigido.** Solo los orígenes aprobados reciben acceso. Las excepciones de inicio de sesión se limitan al flujo previsto. HTTPS aplica HSTS fuera de desarrollo.
 
 **Fallo que debe identificar.** Un origen no admitido puede leer contenido.
+<!-- catálogo -->
