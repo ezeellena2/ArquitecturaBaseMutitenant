@@ -263183,8 +263183,20 @@
                 "$ref": "#/components/schemas/FormRespondentKind"
               }
             ]
+          },
+          "forms": {
+            "maxItems": 100,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
-        }
+        },
+        "description": "Busca y cuenta documentos por formulario. Usá form para uno o forms para hasta 100, sin combinarlos."
       },
       "FormDocumentRecordedResponse": {
         "required": [
@@ -280955,7 +280967,8 @@
           "outOfHours",
           "schedule",
           "menu",
-          "version"
+          "version",
+          "supportAvailable"
         ],
         "type": "object",
         "properties": {
@@ -280978,6 +280991,9 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "supportAvailable": {
+            "type": "boolean"
           }
         }
       },
@@ -286578,7 +286594,8 @@
       "WhatsAppBotAction": {
         "enum": [
           "Team",
-          "Reply"
+          "Reply",
+          "Support"
         ],
         "type": "string"
       },
@@ -286620,7 +286637,7 @@
             "type": "boolean"
           }
         },
-        "description": "Una opción del menú: pasa a un equipo o contesta un texto. La del sistema de Plataforma no se edita."
+        "description": "Una opción del menú deriva a un equipo, contesta un texto o, en Plataforma, abre Soporte. La opción de ingreso es fija."
       },
       "WhatsAppBotMenuOptionInput": {
         "type": "object",

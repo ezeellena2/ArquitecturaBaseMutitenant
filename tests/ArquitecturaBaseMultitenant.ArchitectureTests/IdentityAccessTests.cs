@@ -18,6 +18,7 @@ public sealed partial class IdentityAccessTests
         };
 
         ContributeWhatsAppGlobalAccessReaders(expected);
+        ContributeHelpdeskGlobalAccessReaders(expected);
         Assert.Equal(expected.Order(StringComparer.Ordinal), ConsumersOf("IUserTenantAccessReader"));
 
         var sessions = new List<string>
@@ -46,6 +47,7 @@ public sealed partial class IdentityAccessTests
 
     // Cada módulo quitable aporta los suyos en su propio método parcial: un módulo retirado no deja referencias.
     static partial void ContributeWhatsAppGlobalAccessReaders(List<string> readers);
+    static partial void ContributeHelpdeskGlobalAccessReaders(List<string> readers);
 
     [Fact]
     public void ApplicationUser_is_referenced_only_by_declared_infrastructure_adapters()

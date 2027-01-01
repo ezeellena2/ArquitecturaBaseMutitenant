@@ -18,6 +18,7 @@ identity.WhatsAppTemplateStates | pendiente
 platform.AccountRecoveryNotices | pendiente
 platform.HelpdeskIncidents | purga: HelpdeskDailyJob | Cierre o inactividad tras retirar el resumen autorizado de la organización.
 platform.HelpdeskSettings | se conserva | Configuración única vigente de Soporte para toda la instalación.
+platform.HelpdeskChatDrafts | purga: HelpdeskDailyJob | Vencen a las 24 horas. Se retiran también al dar de baja la cuenta.
 platform.HelpdeskTickets | purga: HelpdeskDailyJob | Retira la proyección antes de borrar el pedido vencido.
 platform.ScheduledJobRuns | purga: ScheduledJobRunRepository | En cada final borra hasta 500 corridas terminadas hace más de 90 días.
 platform.AiKeyRingControls | pendiente

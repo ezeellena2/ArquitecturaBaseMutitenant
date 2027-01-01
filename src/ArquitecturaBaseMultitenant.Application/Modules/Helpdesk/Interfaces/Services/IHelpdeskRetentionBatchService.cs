@@ -7,6 +7,7 @@ public interface IHelpdeskRetentionBatchService
 {
     Task<Result<Guid[]>> VideoOwnersAsync(DateTime cutoffUtc, Guid after, int take, CancellationToken ct);
     Task<Result<int>> DeleteVideosAsync(DateTime cutoffUtc, int take, CancellationToken ct);
+    Task<Result<int>> DeleteChatStepsAsync(DateTime nowUtc, int take, CancellationToken ct);
     Task<Result<Guid[]>> WithdrawAsync(Guid[] ids, bool reconciled, CancellationToken ct);
     Task<Result<Guid[]>> DeleteAsync(Guid[] ids, bool reconciled, CancellationToken ct);
 }

@@ -21,6 +21,7 @@ import { claves, ordenar } from './cola.mjs';
 import { avisoPausa, pausa } from './programa.mjs';
 import { inspeccionar } from './detectores/cola.mjs';
 import { comprobarBases, conCopia, delimitar } from './alcance.mjs';
+import { renovar, exigirTraslado, contratoRenovado } from './renovar-bases.mjs';
 import { revisarEntrega, leerDevolucion, comprobarDevolucion, olvidarDevolucion, cambiosDeCorreccion,
   sumarContenido, huellaIndividual } from './devolucion.mjs';
 import { analizar, revisarLineas, revisarEnlaces, comandos, exigirResultado, esPrueba } from './controles.mjs';
@@ -30,7 +31,7 @@ import { areas, comprobarTicket } from '../../docs-site/impacto.mjs';
 
 const leerJson = async ruta => JSON.parse(await readFile(ruta,'utf8'));
 const unica = lista => [...new Set(lista)];
-const uso = 'ticket.mjs paralelos|preparar|iniciar|ampliar|rojo|revisar|verificar|entregar|validar-pr|reservar-ficha|validar-ficha|reservar-titulo|validar-titulo|liberar|metricas|consumo|revision KAN-123';
+const uso = 'ticket.mjs paralelos|preparar|iniciar|ampliar|renovar-bases|rojo|revisar|verificar|entregar|validar-pr|reservar-ficha|validar-ficha|reservar-titulo|validar-titulo|reservar-manual|validar-manual|liberar|metricas|consumo|revision KAN-123';
 const faltante = 'Actualizá el coordinador con actualizar.mjs o importá el corte completo con --stdin.';
 export async function guias(back, copiar = false) {
   for (const nombre of ['ticket/SKILL.md','ticket/estandar.md','pr/SKILL.md']) {
@@ -246,6 +247,7 @@ async function inspeccionarCambios(roots, cambios, individuales) {
 async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, estado, interno, baseProbada) {
   if (reserva.bases) await comprobarBases(roots,reserva.bases,local.bases,reserva.rutas,true);
   const cambios = await delimitar(local,reserva,roots,archivo);
+  await exigirTraslado(roots,reserva,local,cambios,accion);
   const individuales = accion==='rojo' && reserva.devolucion ? {} : null;
   const {texto,textoBack,huella,avisos} = await inspeccionarCambios(roots,cambios,individuales);
   const riesgos = analizar(cambios, texto, textoBack);
@@ -259,6 +261,10 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
   // Al corregir, se prueba la regresión nueva sobre el código devuelto completo.
   const nuevos = individuales ? cambiosDeCorreccion(reserva.devolucion.originales,individuales) : cambios;
   const pasos = rojo ? pruebasRojas(roots,nuevos) : comandos(roots,reserva.rutas,cambios,riesgos);
+  const regenerar = !rojo && reserva.renovacion && (reserva.renovacion.cruces.some(r=>r.endsWith('.json') || r.endsWith('.ts')) ||
+    cambios.some(r=>r==='back/docs/contracts/openapi.json' || r.startsWith('front/src/shared/api/generated/')));
+  if (regenerar && !pasos.some(p=>p.cmd.includes('scripts/check-contracts.mjs')))
+    pasos.push({repo:'front',cmd:[process.execPath,'scripts/check-contracts.mjs']});
   const vitest = pasos.find(p=>p.tipo==='web');
   const selector = join(roots.front,'scripts/reglas/comportamiento.mjs');
   if (!rojo && vitest && existsSync(selector)) {
@@ -282,6 +288,8 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
     const {local:final,motivos} = await situacion(roots,t.key,dir,true,reserva.rutas,reserva.reanudacion);
     if (motivos.length) throw new Error('No continuar · '+motivos.join(' · '));
     await comprobarBases(roots,local.bases,final.bases,reserva.rutas);
+    if (reserva.renovacion && Object.keys(local.bases).some(repo=>local.bases[repo]!==final.bases[repo]))
+      throw new Error('Cambiaron las bases aprobadas durante la verificación.');
     const actuales=await delimitar(final,reserva,roots,archivo);
     if (huella !== (await inspeccionarCambios(roots,actuales)).huella)
       throw new Error('Cambió el código durante la verificación o entrega. Revisá de nuevo.');
@@ -308,10 +316,13 @@ async function comprobar(roots, reserva, t, local, indice, accion, runner, dir, 
   if (pasos.length) await conCopia(roots,local.bases,cambios,archivo,async copias=>{
     if (huella !== (await inspeccionarCambios(copias,cambios)).huella)
       throw new Error('Cambió el código al preparar la copia de verificación.');
+    const contrato = regenerar && contratoRenovado(copias);
     for (const paso of pasos) {
       const resultado = await runner(paso.cmd,{cwd:copias[paso.repo],timeoutMs:600000,env});
       if (rojo) exigirRojo(paso.tipo,resultado);
       else exigirResultado(paso,resultado);
+      if (regenerar && paso.cmd[1]==='build' && contrato!==contratoRenovado(copias))
+        throw new Error('OpenAPI desactualizado. Regenerá el contrato y sus lectores sobre la base aprobada.');
     }
   });
   const evidencia = {huella,bases:local.bases,pasos:pasos.length,interno};
@@ -334,13 +345,13 @@ export async function flujo(roots, args, runner = ejecutarProceso, pendientes = 
   const [accion,key] = args;
   const ejecutar = () => operar(roots,args,runner);
   const aviso = avisoPausa(pendientes);
-  if (aviso && ['iniciar','reservar-ficha','reservar-titulo'].includes(accion)) throw new Error('No iniciar · '+aviso);
+  if (aviso && ['iniciar','reservar-ficha','reservar-titulo','reservar-manual'].includes(accion)) throw new Error('No iniciar · '+aviso);
   if (aviso && accion==='preparar') return await ejecutar()+'\nNo iniciar · '+aviso;
   if (aviso && accion==='paralelos') return aviso+'\n'+await ejecutar();
   if (['preparar','paralelos','metricas','sincronizar'].includes(accion) || !/^KAN-[1-9]\d*$/.test(key))
     return ejecutar();
   const opciones = {esperaMaxima:15000,cadaCuanto:75};
-  return conCandado(roots.back,'ticket-'+key,()=>['iniciar','ampliar','liberar'].includes(accion)
+  return conCandado(roots.back,'ticket-'+key,()=>['iniciar','ampliar','renovar-bases','liberar'].includes(accion)
     ? conCandado(roots.back,'coordinador-ticket',ejecutar,opciones) : ejecutar(),opciones);
 }
 
@@ -365,7 +376,7 @@ async function operar(roots, args, runner) {
     await guias(roots.back);
     return validarPr(roots,dir,key,...rutas);
   }
-  const ajuste=/^(reservar|validar)-(ficha|titulo)$/.exec(accion);
+  const ajuste=/^(reservar|validar)-(ficha|titulo|manual)$/.exec(accion);
   if (ajuste) {
     await guias(roots.back);
     const paso=ajuste[1]==='reservar' ? reservarFicha : validarFicha;
@@ -386,7 +397,7 @@ async function operar(roots, args, runner) {
     await registrar(dir,key,accion,consumo(rutas[0],rutas[1],entrada));
     return metricas(dir,key);
   }
-  if (!['preparar','iniciar','ampliar','revisar','rojo','verificar','entregar','liberar'].includes(accion)) throw new Error(uso);
+  if (!['preparar','iniciar','ampliar','renovar-bases','revisar','rojo','verificar','entregar','liberar'].includes(accion)) throw new Error(uso);
   const {estado=rutaReserva(dir,key),reserva} = (await reservas(dir)).get(key) ?? {};
   if (accion === 'liberar' && reserva?.key === key) {
     await registrar(dir,key,'liberar');
@@ -411,6 +422,16 @@ async function operar(roots, args, runner) {
   }
   const baseProbada = accion==='entregar' && rutas.length===1 && rutas[0]==='--base-verificada';
   if (baseProbada) rutas.shift();
+  if (accion==='renovar-bases') {
+    await guias(roots.back);
+    for (const r of reserva.rutas) archivo(roots,r);
+    const actualizar=async()=>{
+      const {local,motivos}=await situacion(roots,key,dir,true,reserva.rutas,reanudacion);
+      if (motivos.length) throw new Error('No continuar · '+motivos.join(' · '));
+      return local;
+    };
+    return renovar(roots,estado,reserva,await actualizar(),rutas,actualizar);
+  }
   if (!consulta && !inicio && !ampliar && rutas.length) throw new Error(uso);
   await guias(roots.back);
   const alcance = unica([...(reserva?.key===key ? reserva.rutas : []),...rutas]);

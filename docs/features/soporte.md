@@ -48,7 +48,9 @@ La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acce
 
 ## Canales
 
-El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar. Consultar por WhatsApp y crear pedidos desde el chat esperan a E2 y E3.
+Los [permisos de lectura](#quién-puede-ver-un-pedido) determinan qué pedidos podés [consultar desde el Asistente](../manual/organizacion/soporte.mdx#consultar-desde-el-asistente) y cuáles se incluyen en los reportes. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar.
+
+Por WhatsApp no se pueden consultar pedidos ni crearlos escribiendo un mensaje libre. Si Plataforma habilitó la opción, la persona puede [iniciar un pedido guiado desde el menú](../manual/whatsapp/whatsapp-de-la-plataforma.mdx#paso-a-paso). Necesita una cuenta activa, el teléfono verificado, una membresía activa en la organización y el permiso `helpdesk.request`. Contestar un aviso solo devuelve el enlace al pedido si todavía tiene acceso.
 
 | Consulta | Asistente | MCP de la organización |
 | --- | --- | --- |
@@ -99,7 +101,7 @@ La lectura se registra por pedido, persona y período de membresía. Un comproba
 | --- | --- |
 | `/api/organization/helpdesk` | Límites, pedidos propios, todos los autorizados, alta, detalle y capturas. |
 | `/api/platform/helpdesk/requests` | Bandeja, detalle y capturas. |
-| `/api/platform/helpdesk/requests/{id}/intervention` | [Consultar la acción disponible y confirmarla](../plans/soporte/spec-parte-contratos-y-pruebas.md#intervención-en-la-bandeja). El trabajo pendiente vuelve a la cola común sin repetir el alta. |
+| `/api/platform/helpdesk/requests/{id}/intervention` | [Consultar la acción disponible y confirmarla](../manual/plataforma/soporte.mdx#revisar-una-entrega-a-jira). El trabajo pendiente vuelve a la cola común sin repetir el alta. |
 | `/api/platform/helpdesk/settings` | Lectura y actualización de topes. |
 | `/webhooks/helpdesk/jira` | Recepción técnica de señales firmadas. |
 

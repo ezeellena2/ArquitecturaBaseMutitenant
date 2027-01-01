@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -13,19 +14,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// enviada por un operador en las últimas 24 horas y alguien la siga (B11, KAN-38).
 /// </summary>
 internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatRepository chats, WhatsAppInboundMediaWriter attachments,
-    PlatformWhatsAppBotWriter bot, TimeProvider clock) : IWhatsAppInboundConsumer
+    PlatformWhatsAppBotWriter bot, PlatformWhatsAppServiceRequestWriter requests, TimeProvider clock) : IWhatsAppInboundConsumer
 {
     public async Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
     {
         if (context.Channel is not { OrganizationId: null, ConsultationsEnabled: true } channel || context.Contact is not { } contact
             || context.Message.Direction != WhatsAppMessageDirection.Inbound) return;
         var message = context.Message;
-        if (await chats.HasInboundAsync(message.Wamid, ct)) return;
         var waId = PhoneNumber.Create(contact.WaId).Value;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var occurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
-        var text = attachments.Unprotect(message.EncryptedText);
         await chats.LockAsync(channel.Id, waId.Value, ct);
+        if (await chats.HasInboundAsync(message.Wamid, ct)) return;
         var chat = await chats.GetAsync(channel.Id, waId.Value, ct);
         var previousTeamId = chat?.TeamId;
         var previousWaitingSinceUtc = chat?.WaitingSinceUtc;
@@ -39,12 +39,19 @@ internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatReposit
             chats.Add(chat);
         }
         else if (startsWithBot) chat.RestartWithBot();
+        var selected = await bot.SelectedAsync(message.ReplyId, ct);
+        var protect = await requests.ClaimAsync(context, chat, selected, nowUtc, ct);
+        var text = protect ? WhatsAppTexts.Get("Bot.ServiceRequest") : attachments.Unprotect(message.EncryptedText);
         var received = PlatformWhatsAppChatMessage.Inbound(chat.Id, message.Wamid, text,
-            WhatsAppOrganizationInboundWriter.MediaKind(message.ContentType), occurredAtUtc);
+            protect ? null : WhatsAppOrganizationInboundWriter.MediaKind(message.ContentType), occurredAtUtc);
         chats.Add(received);
-        await attachments.RecordAsync(message, received, tenantId: null, ct);
-        chat.RecordInbound(occurredAtUtc, text);
-        await bot.RespondAsync(context, chat, startsWithBot, ct);
+        if (protect) chat.RecordServiceRequest(occurredAtUtc, text!);
+        else
+        {
+            chat.RecordInbound(occurredAtUtc, text);
+            await attachments.RecordAsync(message, received, tenantId: null, ct);
+            await bot.RespondAsync(context, chat, startsWithBot, selected, ct);
+        }
         message.ClearPersonalData();
         context.WaitingChange = (chat, previousTeamId, previousWaitingSinceUtc);
     }

@@ -25,6 +25,7 @@ public sealed class HelpdeskPersonalDataPurgeTests
             ["tenant.HelpdeskRequestFiles"] = ["FileId"],
             ["tenant.HelpdeskVideoGrants"] = ["CompletedFileId", "PeriodId", "UserId"],
             ["tenant.HelpdeskVideoBlocks"] = [],
+            ["platform.HelpdeskChatDrafts"] = ["ProtectedDraft", "UserId"],
             ["platform.HelpdeskTickets"] = ["Title"],
             ["platform.HelpdeskIncidents"] = [],
             ["tenant.HelpdeskIncidentSummaries"] = [],

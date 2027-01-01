@@ -12,6 +12,42 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Chat.Verify" xml:space="preserve"><value>Necesitás un teléfono verificado en una cuenta activa.</value></data>
+  <data name="Chat.None" xml:space="preserve"><value>No encontramos una organización disponible para este pedido. Consultá con quien administra tu acceso.</value></data>
+  <data name="Chat.Organization" xml:space="preserve"><value>¿Para qué organización querés hacer el pedido?</value></data>
+  <data name="Chat.Type" xml:space="preserve"><value>¿Qué querés informar en {0}?</value></data>
+  <data name="Chat.Problem" xml:space="preserve"><value>Un problema</value></data>
+  <data name="Chat.Improvement" xml:space="preserve"><value>Una mejora</value></data>
+  <data name="Chat.ProblemText" xml:space="preserve"><value>{0} · ¿Qué pasó?</value></data>
+  <data name="Chat.ImprovementText" xml:space="preserve"><value>{0} · ¿Qué te gustaría mejorar?</value></data>
+  <data name="Chat.Privacy" xml:space="preserve"><value>El equipo de Soporte recibe tu pedido y las fotos. Si elegís Privado, en {0} lo ven solo vos y quienes tienen lectura total. Si lo compartís, podrán verlo compañeros con permiso mientras esté abierto.</value></data>
+  <data name="Chat.Private" xml:space="preserve"><value>Privado</value></data>
+  <data name="Chat.Shared" xml:space="preserve"><value>Compartido</value></data>
+  <data name="Chat.Photos" xml:space="preserve"><value>{0} · Podés adjuntar fotos. Llevás {1} de {2}.</value></data>
+  <data name="Chat.Full" xml:space="preserve"><value>{0} · Llevás {1} de {2} fotos. Ya podés revisar el pedido.</value></data>
+  <data name="Chat.Review" xml:space="preserve"><value>Revisar pedido</value></data>
+  <data name="Chat.Next" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="Chat.Previous" xml:space="preserve"><value>Anterior</value></data>
+  <data name="Chat.RemovePhoto" xml:space="preserve"><value>Quitar foto {0}</value></data>
+  <data name="Chat.Part" xml:space="preserve"><value>Parte {0} de {1}</value></data>
+  <data name="Chat.WhatToChange" xml:space="preserve"><value>¿Qué querés cambiar en el pedido para {0}?</value></data>
+  <data name="Chat.Summary" xml:space="preserve"><value>Lo recibe el equipo de Soporte.
+Organización · {0}
+Tipo · {1}
+Mensaje · {2}
+Privacidad · {3}
+Fotos · {4}</value></data>
+  <data name="Chat.Send" xml:space="preserve"><value>Enviar</value></data>
+  <data name="Chat.Change" xml:space="preserve"><value>Cambiar algo</value></data>
+  <data name="Chat.EditOrg" xml:space="preserve"><value>Organización</value></data>
+  <data name="Chat.EditType" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Chat.EditText" xml:space="preserve"><value>Mensaje</value></data>
+  <data name="Chat.EditPrivacy" xml:space="preserve"><value>Privacidad</value></data>
+  <data name="Chat.EditPhotos" xml:space="preserve"><value>Fotos</value></data>
+  <data name="Chat.Confirmed" xml:space="preserve"><value>Recibimos tu pedido para {0}. Todavía no tiene número.</value></data>
+  <data name="Chat.Uncertain" xml:space="preserve"><value>Estamos comprobando si recibimos el pedido. Esperá la confirmación antes de volver a enviarlo.</value></data>
+  <data name="Chat.Expired" xml:space="preserve"><value>El borrador venció. Empezá un pedido nuevo.</value></data>
+  <data name="Chat.Revoked" xml:space="preserve"><value>Ya no podemos continuar con ese pedido. Volvé al menú para revisar tus opciones.</value></data>
   <data name="Request.PrivateTitle" xml:space="preserve"><value>Pedido privado</value></data>
   <data name="Request.SystemFailureTitle" xml:space="preserve"><value>No se pudo procesar la solicitud</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>

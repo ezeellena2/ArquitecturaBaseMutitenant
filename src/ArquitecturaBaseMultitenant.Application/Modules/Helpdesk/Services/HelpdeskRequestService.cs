@@ -23,7 +23,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, HelpdeskSubmissionGuard submission,
     IHelpdeskRequestRepository requests, HelpdeskCaptureWriter uploads, IHelpdeskTurnWriter sync, IDurableIdempotencyWriter idempotency,
     IEnumerable<IAssistantScreenSource> screens, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
-    ILogger<HelpdeskRequestService> logger, IAuditLog audit) : IHelpdeskRequestService
+    ILogger<HelpdeskRequestService> logger, IAuditLog audit) : IHelpdeskRequestService, IHelpdeskChatOrderService
 {
     private static readonly string? ApiVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
 
@@ -46,65 +46,81 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
 
     public Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(CreateHelpdeskRequest request,
         string? screen, string? screenPath, IReadOnlyList<HelpdeskCapture> captures, CancellationToken ct) =>
-        OperationLog.RunAsync<IdempotentReplayResponse<HelpdeskCreatedResponse>>(logger, clock, "HelpdeskRequestCreate", async () =>
+        OperationLog.RunAsync(logger, clock, "HelpdeskRequestCreate", () =>
+            CreateAsync(request, screen, screenPath, captures, null, null, ct));
+
+    public Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateFromChatAsync(HelpdeskChatSubmission order,
+        IReadOnlyList<HelpdeskCapture> captures,
+        Func<CancellationToken, Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>?>>> recover, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "HelpdeskChatRequestCreate", () =>
+            CreateAsync(order.Request, null, null, captures, order.DraftId, recover, ct));
+
+    private async Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(
+        CreateHelpdeskRequest request, string? screen, string? screenPath, IReadOnlyList<HelpdeskCapture> captures,
+        Guid? confirmedDraftId, Func<CancellationToken, Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>?>>>? recover,
+        CancellationToken ct)
+    {
+        if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+        var actor = await access.CheckRequesterAsync(ct);
+        if (actor.IsFailure) return actor.Error;
+        var member = actor.Value;
+        var received = new List<VerifiedFile>();
+        bool? committed = false;
+        try
         {
-            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
-            var actor = await access.CheckRequesterAsync(ct);
-            if (actor.IsFailure) return actor.Error;
-            var member = actor.Value;
-            var received = new List<VerifiedFile>();
-            bool? committed = false;
-            try
+            if (captures.Count != 0)
             {
-                if (captures.Count != 0)
+                var (_, settings, full) = await submission.CheckLimitAsync(member.UserId, credential: false, ct);
+                if (await RecheckAsync(member, ct) is { } lost) return lost;
+                if (full is not null) return full;
+                if (await uploads.PrepareAsync(captures, settings, received, ct) is { } rejected) return rejected;
+            }
+
+            var saved = await unitOfWork.ExecuteInTransactionAsync<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>>(async token =>
+            {
+                if (await submission.LockAccountAsync(member.UserId, token) is { } inactive) return inactive;
+                var (nowUtc, limits, exceeded) = await submission.CheckLimitAsync(member.UserId, credential: false, token);
+                if (await RecheckAsync(member, token) is { } denied) return denied;
+                if (recover is not null)
                 {
-                    var (_, settings, full) = await submission.CheckLimitAsync(member.UserId, credential: false, ct);
-                    if (await RecheckAsync(member, ct) is { } lost) return lost;
-                    if (full is not null) return full;
-                    if (await uploads.PrepareAsync(captures, settings, received, ct) is { } rejected) return rejected;
+                    var prior = await recover(token);
+                    if (prior.IsFailure) return prior.Error;
+                    if (prior.Value is { } receipt) return receipt;
+                }
+                if (exceeded is not null) return exceeded;
+                if (uploads.Check(captures, limits) is { } changed) return changed;
+
+                var created = CreateRequest(request, member, confirmedDraftId, screen, screenPath, nowUtc);
+                if (created.IsFailure) return created.Error;
+
+                Guid? video = null;
+                if (request.VideoGrantId is { } grant)
+                {
+                    if (!uploads.Available) return HelpdeskRequestErrors.FilesUnavailable;
+                    video = await uploads.ConsumeVideoAsync(grant, member, token);
+                    if (await RecheckAsync(member, token) is { } lost) return lost;
+                    if (video is null) return HelpdeskRequestErrors.NotFound;
                 }
 
-                var saved = await unitOfWork.ExecuteInTransactionAsync<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>>(async token =>
-                {
-                    if (await submission.LockAccountAsync(member.UserId, token) is { } inactive) return inactive;
-                    var (nowUtc, limits, exceeded) = await submission.CheckLimitAsync(member.UserId, credential: false, token);
-                    if (await RecheckAsync(member, token) is { } denied) return denied;
-                    if (exceeded is not null) return exceeded;
-                    if (uploads.Check(captures, limits) is { } changed) return changed;
-
-                    var context = RegisteredScreen(screen, screenPath);
-                    var created = HelpdeskRequest.Create(member.UserId, member.PeriodId, HelpdeskRequestOrigin.Web,
-                        request.Type!.Value, request.Title!, request.Description!, request.Visibility!.Value, nowUtc,
-                        context.Name, context.Path, request.LastTraceId, ApiVersion);
-                    if (created.IsFailure) return created.Error;
-
-                    Guid? video = null;
-                    if (request.VideoGrantId is { } grant)
-                    {
-                        if (!uploads.Available) return HelpdeskRequestErrors.FilesUnavailable;
-                        video = await uploads.ConsumeVideoAsync(grant, member, token);
-                        if (await RecheckAsync(member, token) is { } lost) return lost;
-                        if (video is null) return HelpdeskRequestErrors.NotFound;
-                    }
-
-                    var row = created.Value;
-                    requests.Add(row, HelpdeskParticipant.ForAuthor(row));
-                    uploads.Link(row.Id, received, video);
-                    await sync.SendAsync(token);
-                    idempotency.Bind(HelpdeskRequestIdempotencyContributor.ReferenceKind, row.Id);
-                    committed = null;
-                    return HelpdeskRequestIdempotencyContributor.Response(row.Id, row.Title);
-                }, CommitPolicy.OnSuccess, ct);
-                committed = saved.IsSuccess;
-                if (saved.IsSuccess && await RecheckAsync(member, ct) is { } revoked) return revoked;
-                return saved;
-            }
-            finally
-            {
-                // Ante un commit incierto decide el diario del núcleo al reconciliarse con PostgreSQL.
-                if (committed.HasValue) await uploads.FinishAsync(received, committed.Value);
-            }
-        });
+                var row = created.Value;
+                requests.Add(row, HelpdeskParticipant.ForAuthor(row));
+                uploads.Link(row.Id, received, video);
+                await sync.SendAsync(token);
+                idempotency.Bind(HelpdeskRequestIdempotencyContributor.ReferenceKind, row.Id);
+                committed = null;
+                return HelpdeskRequestIdempotencyContributor.Response(row.Id, row.Title);
+            }, CommitPolicy.OnSuccess, ct);
+            // Si otra copia ganó el bloqueo, descartar las fotos preparadas localmente y conservar el vínculo ganador.
+            committed = committed is null && saved.IsSuccess;
+            if (saved.IsSuccess && await RecheckAsync(member, ct) is { } revoked) return revoked;
+            return saved;
+        }
+        finally
+        {
+            // Ante un commit incierto decide el diario del núcleo al reconciliarse con PostgreSQL.
+            if (committed.HasValue) await uploads.FinishAsync(received, committed.Value);
+        }
+    }
 
     public Task<Result<IdempotentReplayResponse>> CreateForIntegrationAsync(CreateHelpdeskRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<IdempotentReplayResponse>(logger, clock, "HelpdeskIntegrationCreate", async () =>
@@ -139,6 +155,18 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
             if (recipient.IsFailure) return recipient.Error;
             return recipient.Value == credential ? saved : HelpdeskAccessGuard.Forbidden;
         });
+
+    private Result<HelpdeskRequest> CreateRequest(CreateHelpdeskRequest request, HelpdeskMemberAccess member,
+        Guid? confirmedDraftId, string? screen, string? screenPath, DateTime nowUtc)
+    {
+        var context = RegisteredScreen(screen, screenPath);
+        return confirmedDraftId is { } draftId
+            ? HelpdeskRequest.CreateFromPlatformChat(member.UserId, member.PeriodId, draftId, request.Type!.Value,
+                request.Title!, request.Description!, request.Visibility!.Value, nowUtc, ApiVersion)
+            : HelpdeskRequest.Create(member.UserId, member.PeriodId, HelpdeskRequestOrigin.Web,
+                request.Type!.Value, request.Title!, request.Description!, request.Visibility!.Value, nowUtc,
+                context.Name, context.Path, request.LastTraceId, ApiVersion);
+    }
 
     private async Task<Error?> RecheckAsync(HelpdeskMemberAccess original, CancellationToken ct)
     {

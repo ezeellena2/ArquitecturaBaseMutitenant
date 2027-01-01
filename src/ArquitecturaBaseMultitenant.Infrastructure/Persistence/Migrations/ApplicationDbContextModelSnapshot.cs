@@ -5698,6 +5698,42 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("FormWorkLeases", "tenant");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskChatEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CompletedDraftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsVerification")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ProtectedDraft")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChatId")
+                        .IsUnique()
+                        .HasFilter("\"ProtectedDraft\" IS NOT NULL");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ExpiresAtUtc", "Id");
+
+                    b.ToTable("HelpdeskChatDrafts", "platform");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskFact", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -6215,7 +6251,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_HelpdeskRequests_Author", "(\"AuthorId\" IS NULL) = (\"AuthorPeriodId\" IS NULL) AND (\"CredentialId\" IS NULL OR \"AuthorId\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_HelpdeskRequests_Private", "\"Visibility\" <> 'Private' OR \"Origin\" = 'Web'");
+                            t.HasCheckConstraint("CK_HelpdeskRequests_Private", "\"Visibility\" <> 'Private' OR \"Origin\" IN ('Web', 'WhatsApp')");
                         });
                 });
 

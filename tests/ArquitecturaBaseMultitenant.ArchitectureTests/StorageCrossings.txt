@@ -277,6 +277,7 @@ transacción | WhatsAppFormSendService.SendFormAsync -> engagement.WhatsAppLinke
 transacción | WhatsAppInboundService.ProcessAsync -> engagement.WhatsAppConversationLinks | entrada-whatsapp
 transacción | WhatsAppInboundService.ProcessAsync -> engagement.WhatsAppLinkedMessages | entrada-whatsapp
 transacción | WhatsAppInboundService.ProcessAsync -> identity.WhatsAppMessages | entrada-whatsapp
+transacción | WhatsAppInboundService.ProcessAsync -> platform.HelpdeskChatDrafts | entrada-whatsapp
 transacción | WhatsAppInboundService.ProcessAsync -> tenant.WhatsAppMemberAssistantAccesses | entrada-whatsapp
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppLinkedMessages | copia-personal

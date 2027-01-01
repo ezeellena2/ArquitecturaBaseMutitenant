@@ -50,6 +50,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("FormQuestionHttpInput", "options", FormLimits.MaxQuestionOptions),
         ("PublicationCheckResponse", "issues", FormLimits.MaxPublicationIssues), ("PublicationCheckResponse", "changes", FormLimits.MaxPublicationChanges),
         ("FormPublicationResponse", "issues", FormLimits.MaxPublicationIssues),
+        ("FormDocumentFiltersHttpRequest", "forms", FormLimits.MaxRecordFilterValues),
         ("FormRecordFiltersHttpRequest", "companies", FormLimits.MaxRecordFilterValues),
         ("FormRecordFiltersHttpRequest", "respondents", FormLimits.MaxRecordFilterValues),
         ("FormRecordFiltersHttpRequest", "versions", FormLimits.MaxRecordFilterValues),

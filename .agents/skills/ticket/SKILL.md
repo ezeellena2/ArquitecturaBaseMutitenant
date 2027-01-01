@@ -160,6 +160,15 @@ Si Mintlify expone la clave del ticket en un título en negrita de una ficha fun
 2. En tu copia prepará un único hijo directo. Traelo al principal con `git fetch <tu copia> <rama>` y usá `ticket.mjs validar-titulo KAN-<n> <SHA-hijo>`. El control compara la fuente y la conversión de Mintlify, verifica las reglas del incremento y rechaza cualquier otro cambio. Una reserva de blancos web no sirve para este caso.
 3. Pasá padre, hijo y árbol a revisión. PR publica solo ese hijo sobre la punta comprobada, sin forzar. Al terminar o abandonar, usá `ticket.mjs liberar KAN-<n>`. Si hay otros cambios, frená y coordiná otra verificación.
 
+## Aclaración del manual publicado
+
+Si la revisión del PR abierto pide aclarar un requisito tanto en un ejemplo de **Paso a paso** como en el primer párrafo de **Para probar**, conservá la entrega validada y sus pruebas. Acordá con quien integra la ruta, las dos líneas completas y la huella del resultado antes de editar. Fuera de ese alcance corresponde el circuito ordinario.
+
+1. En memoria, leé la fuente con `git show <padre>:docs/manual/<área>/<página>.mdx`. Sustituí los dos párrafos de una sola línea conservando sangría y salto final. Calculá el SHA-256 en hexadecimal minúsculo de **todo** el MDX esperado, en UTF-8 con LF. Contrastá la huella con quien integra.
+2. Ejecutá `ticket.mjs reservar-manual KAN-<n> <pr> <SHA-publicado> back/docs/manual/<área>/<página>.mdx <línea-ejemplo> <línea-prueba> <sha256>`. Los números de línea empiezan en uno. Requiere la página entregada, libre, y la base y punta originales del PR abierto.
+3. En tu copia prepará un único hijo directo con el texto acordado. Se permiten palabras en negrita dentro de las frases. Conservá títulos, enlaces, componentes, capturas y el resto del archivo. Traé el hijo al principal con `git fetch <tu copia> <rama>` y ejecutá `ticket.mjs validar-manual KAN-<n> <SHA-hijo>`. Revalida el padre, la reserva y el expediente, compara la conversión de Mintlify y controla las reglas y el conjunto con Manual y QA.
+4. Pasá padre, hijo, árbol y huella al mismo dictamen. Tras el visto bueno, PR publica solo ese hijo por avance directo. Al terminar o abandonar, liberá la reserva con `ticket.mjs liberar KAN-<n>`. No reemplaces el comprobante original.
+
 ## Revisión y entrega por PR
 
 1. Abrí el PR desde tu copia con [la guía de PR](../pr/SKILL.md). Antes del push, `node scripts/arneses/coordinador/ticket.mjs validar-pr KAN-<n> <repo> <sha>` debe confirmar cada commit individual. Para que el coordinador lo encuentre, traelo antes al repo principal con `git fetch <tu copia> <rama>`, que no cambia la carpeta. Si cambió el contenido, renová la verificación antes de publicar.

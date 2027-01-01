@@ -114,6 +114,28 @@ public sealed class FormDocumentHttpContractTests
         Assert.Equal("binary", content.GetProperty("content").GetProperty("application/octet-stream").GetProperty("schema").GetProperty("format").GetString());
     }
 
+    [Fact]
+    public void Document_filters_keep_the_single_form_and_bound_the_optional_selection()
+    {
+        using var contract = ReadContract();
+        var schema = contract.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("FormDocumentFiltersHttpRequest");
+        var properties = schema.GetProperty("properties");
+        Assert.Equal("uuid", properties.GetProperty("form").GetProperty("format").GetString());
+        var forms = properties.GetProperty("forms");
+        Assert.Equal("uuid", forms.GetProperty("items").GetProperty("format").GetString());
+        Assert.Equal(100, forms.GetProperty("maxItems").GetInt32());
+        if (schema.TryGetProperty("required", out var required))
+            Assert.DoesNotContain(required.EnumerateArray(), item => item.GetString() is "form" or "forms");
+
+        foreach (var endpoint in new[] { "/search", "/facets", "/options/senders" })
+        {
+            var request = Operation(contract, Documents + endpoint, "post").GetProperty("requestBody")
+                .GetProperty("content").GetProperty("application/json").GetProperty("schema");
+            var name = endpoint == "/options/senders" ? "FormDocumentSenderOptionsHttpRequest" : "FormDocumentFiltersHttpRequest";
+            Assert.Equal($"#/components/schemas/{name}", request.GetProperty("$ref").GetString());
+        }
+    }
+
     private static JsonElement Operation(JsonDocument contract, string path, string method) =>
         contract.RootElement.GetProperty("paths").GetProperty(path).GetProperty(method);
 
