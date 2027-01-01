@@ -263183,8 +263183,20 @@
                 "$ref": "#/components/schemas/FormRespondentKind"
               }
             ]
+          },
+          "forms": {
+            "maxItems": 100,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
-        }
+        },
+        "description": "Busca y cuenta documentos por formulario. Usá form para uno o forms para hasta 100, sin combinarlos."
       },
       "FormDocumentRecordedResponse": {
         "required": [

@@ -242,7 +242,7 @@ public sealed partial class FormDocumentRecordTests(ApiFactory factory)
     }
 
     private async Task<(Guid DefinitionId, Guid VersionId, Guid FieldId, Guid AttachmentId, Guid EmailFieldId)> SeedFormAsync(Guid tenantId, Guid publisher,
-        bool includeLocation = false)
+        bool includeLocation = false, string prefix = "ACT")
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -262,7 +262,7 @@ public sealed partial class FormDocumentRecordTests(ApiFactory factory)
         var emailId = draft.Questions[2].FieldId;
         var reading = new FormReading("Acta de visita", false, [new(fieldId, "Resumen de la visita", [], null),
             new(emailId, "Correo de contacto", [], null)], [fieldId], fileId);
-        var definition = FormDefinition.CreateCopy("Acta de visita", "ACT", draft with { Reading = reading }).Value;
+        var definition = FormDefinition.CreateCopy(prefix == "ACT" ? "Acta de visita" : $"Acta {prefix}", prefix, draft with { Reading = reading }).Value;
         var version = FormVersion.Seal(definition, 1, publisher, nowUtc).Value;
         var state = FormDefinitionState.Create(definition.Id);
         state.LockPrefix(nowUtc);
@@ -281,7 +281,8 @@ public sealed partial class FormDocumentRecordTests(ApiFactory factory)
 
     private async Task<FormDocument> SeedDocumentAsync(Guid tenantId, Guid sender,
         (Guid DefinitionId, Guid VersionId, Guid FieldId, Guid AttachmentId, Guid EmailFieldId) form, char hashDigit,
-        string proposed, string? reviewed, string? email = null, bool reusableReading = false, DateTime? receivedUtc = null)
+        string proposed, string? reviewed, string? email = null, bool reusableReading = false, DateTime? receivedUtc = null,
+        Guid? companyId = null)
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -290,7 +291,8 @@ public sealed partial class FormDocumentRecordTests(ApiFactory factory)
         var sha = new string(hashDigit, 64);
         var file = StoredFile.Create(new StoredFileData(FormDocument.FileUse, Guid.NewGuid().ToString("N"),
             null, "visita.pdf", "application/pdf", 16, sha, null, null), nowUtc);
-        var document = FormDocument.Receive(file.Id, Guid.NewGuid(), Guid.NewGuid(), FormDocumentInbox.Internal, sender, null, nowUtc);
+        var document = FormDocument.Receive(file.Id, Guid.NewGuid(), Guid.NewGuid(), FormDocumentInbox.Internal, sender, null, nowUtc,
+            companyId: companyId);
         Assert.True(document.BeginRead("[]", nowUtc));
         var classification = reusableReading
             ? JsonSerializer.Serialize(new StructuredDocumentClassification([form.DefinitionId], proposed, null), Json)

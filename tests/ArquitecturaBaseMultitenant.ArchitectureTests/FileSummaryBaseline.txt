@@ -94,7 +94,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/PlatformAssist
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/PlatformAssistantSettingsController.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/Controllers/PlatformAssistantUsageController.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Contracts/ApproveProposedCatalogHttpRequest.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Contracts/FormDocumentHttpContracts.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Contracts/FormDocumentRecordRequestReader.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Contracts/FormEntryHttpContracts.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Forms/Contracts/FormEntryHttpMapper.cs
@@ -597,7 +596,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormCatalogOpti
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormCatalogProposalRow.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentActionRequests.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentDuplicateRecordRow.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentQueryModels.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentReadingRows.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentRecordRequest.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentResponses.cs
@@ -777,7 +775,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/DeleteFormR
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/FormApprovalDecisionRequestValidator.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/FormApprovalQueueRequestValidators.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/FormCatalogImportRequestValidators.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/FormDocumentSearchRequestValidator.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/FormEntryOptionsRequestValidator.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/FormLibraryRequestValidators.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/FormPersonDataRequestValidators.cs
@@ -1252,7 +1249,6 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormCatalogProposalReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentCaptureFileReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentFileReader.cs
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentRecordReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormDocumentReviewReader.cs
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Readers/FormEntryReader.cs
