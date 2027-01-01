@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Reconstruye cada episodio a partir de cambios distintos. Una página incompleta solo permite ocultar retiros explícitos.</summary>
-internal sealed class HelpdeskHistoryWriter(IHelpdeskMessageRepository repository)
+internal sealed class HelpdeskHistoryWriter(IHelpdeskMessageRepository repository, HelpdeskNoticeIssuer? notices = null)
 {
     internal async Task<bool> ApplyAsync(HelpdeskRequest request, HelpdeskConversationResult page,
         DateTime nowUtc, CancellationToken ct)
@@ -38,14 +38,17 @@ internal sealed class HelpdeskHistoryWriter(IHelpdeskMessageRepository repositor
 
         var replies = comments.Values.Where(c => c.MessageId is null && !string.IsNullOrWhiteSpace(c.Text))
             .Select(c => new Change("comment:" + c.Id, HelpdeskFactKind.Reply, c.CreatedAtUtc, c));
+        var added = new List<HelpdeskFact>();
         foreach (var change in history.Values.Concat(replies).OrderBy(x => x.AtUtc))
         {
             var fact = request.RecordFact(change.Kind, change.Source, change.AtUtc);
             repository.AddFact(fact);
+            added.Add(fact);
             if (change.Comment is { } comment)
                 repository.Add(HelpdeskMessage.Publish(fact, comment.Id, comment.Text!, comment.UpdatedAtUtc));
             changed = true;
         }
+        if (notices is not null) await notices.EnqueueAsync(request.Id, added, nowUtc, ct);
         return changed;
     }
 

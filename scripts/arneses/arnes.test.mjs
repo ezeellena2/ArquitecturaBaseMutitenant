@@ -32,6 +32,17 @@ function captura() {
   return { salida, escribir: (t) => salida.push(t) };
 }
 
+test('SEG se descubre para ambas copias y sigue siendo de solo lectura', async () => {
+  const dir = new URL('./seguridad/', import.meta.url);
+  const manifiesto = JSON.parse(await readFile(new URL('arnes.json', dir), 'utf8'));
+  assert.equal(manifiesto.nombre, 'seguridad');
+  assert.deepEqual(manifiesto.repos, ['back', 'front']);
+  assert.deepEqual(manifiesto.permisos, { puedeCrear: [], puedeBorrar: [], nuncaToca: ['**/*'] });
+  assert.deepEqual(manifiesto.detectores, ['catalogo']);
+  assert.deepEqual(manifiesto.excluir, []);
+  assert.equal(typeof (await import('./seguridad/detectores/catalogo.mjs')).detectar, 'function');
+});
+
 test('sin argumentos lista los arneses e ignora las carpetas con _', async () => {
   const dir = await arnesDePrueba();
   const c = captura();

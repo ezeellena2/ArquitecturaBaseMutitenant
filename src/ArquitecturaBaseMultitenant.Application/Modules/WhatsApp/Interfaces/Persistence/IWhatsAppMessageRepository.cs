@@ -12,6 +12,7 @@ public interface IWhatsAppMessageRepository
     Task LockEventAsync(string phoneNumberId, string wamid, string eventType, CancellationToken ct);
     Task<WhatsAppMessage?> GetEventAsync(string phoneNumberId, string wamid, string eventType, CancellationToken ct);
     Task<Guid?> GetOutboxUserIdAsync(Guid outboxMessageId, CancellationToken ct);
+    Task<Guid?> FindServiceNoticeAsync(string phoneNumberId, string quotedWamid, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppMessage>> ListDeliveryEventsAsync(string phoneNumberId, string wamid, CancellationToken ct);
     Task<WhatsAppInboundClaim?> ClaimNextAsync(DateTime nowUtc, TimeSpan leaseLifetime, int maxAttempts, CancellationToken ct);
     /// <summary>Primera entrada vencida o fin de su reserva. Ignora las que esperan un evento anterior del contacto.</summary>

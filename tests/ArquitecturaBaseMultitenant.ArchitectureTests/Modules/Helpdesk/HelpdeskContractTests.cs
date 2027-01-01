@@ -12,6 +12,32 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed class HelpdeskContractTests
 {
     [Fact]
+    public void Notice_settings_use_the_requesters_permission_and_distinguish_clearing_from_omitting_a_mute()
+    {
+        using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs/contracts/openapi.json")));
+        var paths = contract.RootElement.GetProperty("paths");
+        var preferences = paths.GetProperty("/api/organization/helpdesk/notice-preferences");
+        var mute = paths.GetProperty("/api/organization/helpdesk/requests/{id}/mute").GetProperty("put");
+        foreach (var operation in new[] { preferences.GetProperty("get"), preferences.GetProperty("put"), mute })
+        {
+            Assert.Equal(Permissions.Helpdesk.Request, Assert.Single(operation.GetProperty("x-permissions").EnumerateArray()).GetString());
+            Assert.Equal("business", operation.GetProperty("x-access").GetString());
+            Assert.Equal("feature:helpdesk", operation.GetProperty("x-module-gate").GetString());
+        }
+
+        var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+        var choices = schemas.GetProperty("UpdateHelpdeskNoticePreferencesHttpRequest");
+        Assert.Equal(["reopening", "reply", "resolution", "version"],
+            choices.GetProperty("required").EnumerateArray().Select(name => name.GetString()).Order(StringComparer.Ordinal));
+        var silence = schemas.GetProperty("MuteHelpdeskHttpRequest");
+        Assert.Equal(["untilUtc", "version"],
+            silence.GetProperty("required").EnumerateArray().Select(name => name.GetString()).Order(StringComparer.Ordinal));
+        var until = silence.GetProperty("properties").GetProperty("untilUtc");
+        Assert.Equal("date-time", until.GetProperty("format").GetString());
+        Assert.Contains(until.GetProperty("type").EnumerateArray(), type => type.GetString() == "null");
+    }
+
+    [Fact]
     public void Participation_requires_the_bounded_title_for_search_and_only_the_version_for_joining()
     {
         using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs/contracts/openapi.json")));

@@ -13,6 +13,7 @@ internal sealed class HelpdeskSettingsReader(ApplicationDbContext context) : IHe
         context.Set<HelpdeskSettings>().AsNoTracking()
             .Where(row => row.Id == HelpdeskSettings.SingletonId)
             .Select(row => new HelpdeskSettingsResponse(row.RequestsPerHour, row.MaxCaptures,
-                row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version, row.ConfirmationDays))
+                row.MaxCaptureMegabytes, row.ClosedRetentionDays, row.InactiveRetentionDays, row.Version, row.ConfirmationDays,
+                row.DailyIncidentLimit))
             .SingleOrDefaultAsync(ct);
 }

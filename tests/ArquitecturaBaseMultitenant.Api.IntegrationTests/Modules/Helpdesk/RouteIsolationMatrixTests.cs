@@ -11,11 +11,13 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,6 +27,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 public sealed partial class RouteIsolationMatrixTests
 {
     private const string HelpdeskRequests = "/api/organization/helpdesk/requests";
+    private const string BusinessIncidents = "/api/organization/helpdesk/incidents";
+    private const string PlatformIncidents = "/api/platform/helpdesk/incidents";
 
     static partial void InstallHelpdeskForAccessChecks(IWebHostBuilder builder) =>
         builder.ConfigureTestServices(services => services.AddSingleton(new HelpdeskAvailability(true, false)));
@@ -50,15 +54,19 @@ public sealed partial class RouteIsolationMatrixTests
         var reply = row.RecordFact(HelpdeskFactKind.Reply, "comment:1", now);
         Assert.True(row.ApplyStatus(HelpdeskRequestStatus.Resolved, now.AddSeconds(1)));
         var resolution = row.RecordFact(HelpdeskFactKind.Resolution, "status:1", now.AddSeconds(1));
+        var incident = HelpdeskIncident.Create(world.OrganizationB, key, now, now, world.OrganizationMark, 42, null);
+        incident.MarkPublished();
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             services.GetRequiredService<IHelpdeskRequestRepository>().Add(row, HelpdeskParticipant.ForAuthor(row));
             services.GetRequiredService<ApplicationDbContext>().AddRange(reply, resolution,
-                HelpdeskMessage.Publish(reply, "1", world.OrganizationMark, now));
+                HelpdeskMessage.Publish(reply, "1", world.OrganizationMark, now), incident,
+                HelpdeskIncidentSummary.From(incident.Id, incident.Reference, now, incident.Status));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);
         world.Foreign["helpdesk-request"] = row.Id;
+        world.Foreign["helpdesk-incident"] = incident.Id;
         world.Foreign["helpdesk-resolution"] = resolution.Id;
         world.ForeignText["helpdesk-version"] = row.Version.ToString(CultureInfo.InvariantCulture);
         world.ForeignText["helpdesk-revision"] = row.ConversationRevision.ToString(CultureInfo.InvariantCulture);
@@ -67,16 +75,20 @@ public sealed partial class RouteIsolationMatrixTests
         world.Foreign["helpdesk-capture"] = await ContractExamplePhoto.StoreAsync(services, HelpdeskCapture.Use, "soporte.png",
             fileId => services.GetRequiredService<IHelpdeskRequestRepository>().AddCapture(HelpdeskRequestFile.Create(row.Id, fileId, 0)), Ct);
         world.SeededTables.AddRange(["tenant.HelpdeskRequests", "tenant.HelpdeskRequestFiles", "tenant.HelpdeskParticipants",
-            "tenant.HelpdeskFacts", "tenant.HelpdeskMessages"]);
+            "tenant.HelpdeskFacts", "tenant.HelpdeskMessages", "tenant.HelpdeskIncidentSummaries", "platform.HelpdeskIncidents"]);
     }
 
     static partial void AddHelpdeskCases(Dictionary<string, RouteCase> cases)
     {
         AddRequests("organization", Caller.Business);
         AddRequests("platform", Caller.Platform);
+        cases[$"GET {BusinessIncidents}/{{id:guid}}"] = Foreign(w => Business($"{BusinessIncidents}/{w.B("helpdesk-incident")}"));
+        // Plataforma puede diagnosticar incidentes de cualquier organización, pero no abrir un pedido privado como incidente.
+        cases[$"GET {PlatformIncidents}/{{id:guid}}"] = Foreign(w => Platform($"{PlatformIncidents}/{w.B("helpdesk-request")}"));
         const string request = HelpdeskRequests + "/{id:guid}";
         static string Theirs(World w) => $"{HelpdeskRequests}/{w.B("helpdesk-request")}";
         cases[$"GET {request}/messages"] = Foreign(w => Business(Theirs(w) + "/messages"));
+        cases[$"PUT {request}/mute"] = Foreign(w => Business(Theirs(w) + "/mute", new { untilUtc = (DateTime?)null, version = 0u }));
         cases[$"POST {request}/joins"] = Foreign(w => Business(Theirs(w) + "/joins", new
         {
             text = "Me pasa al guardar",
@@ -108,7 +120,7 @@ public sealed partial class RouteIsolationMatrixTests
         var temporary = new Dictionary<string, RouteCase>();
         AddHelpdeskCases(temporary);
         var routes = Endpoints().Where(route => temporary.ContainsKey(route.Key)).ToArray();
-        Assert.Equal(11, routes.Length);
+        Assert.Equal(14, routes.Length);
         Assert.All(routes, route =>
         {
             Assert.NotEmpty(temporary[route.Key].Probes);
@@ -135,6 +147,7 @@ public sealed partial class RouteIsolationMatrixTests
             OperatorB = await OperatorAccountAsync(),
         };
         await SeedHelpdeskAsync(world, host.Services);
+        await AssertIncidentAccessAsync(host, world, author);
         using var own = await HelpdeskRequestPersistenceTests.SubmitAsync(actor, Guid.NewGuid().ToString("N"), "Falla propia");
         Assert.Equal(HttpStatusCode.Accepted, own.StatusCode);
         var ownId = (await own.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
@@ -172,5 +185,21 @@ public sealed partial class RouteIsolationMatrixTests
         }
         var after = await ForeignRowsAsync(world);
         Assert.All(before, row => Assert.Equal(row.Value, after[row.Key]));
+    }
+
+    private static async Task AssertIncidentAccessAsync(WebApplicationFactory<Program> host, World world, HttpClient author)
+    {
+        var incident = world.B("helpdesk-incident");
+        var summary = await author.GetFromJsonAsync<JsonElement>($"{BusinessIncidents}/{incident}", Ct);
+        Assert.Equal($"S-{incident:N}", summary.GetProperty("reference").GetString());
+        Assert.DoesNotContain(world.OrganizationMark, summary.GetRawText());
+        var path = $"{PlatformIncidents}/{incident}";
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(author, "GET", path, null)).Status);
+        using var reader = HelpdeskIncidentPersistenceTests.Client(host);
+        await HelpdeskSettingsPersistenceTests.AuthorizeAsync(host, reader, PlatformPermissions.Helpdesk.Read);
+        var diagnosis = await reader.GetFromJsonAsync<JsonElement>(path, Ct);
+        Assert.Equal(world.OrganizationMark, diagnosis.GetProperty("diagnosis").GetProperty("category").GetString());
+        var privateId = world.B("helpdesk-request");
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(reader, "GET", $"{PlatformIncidents}/{privateId}", null)).Status);
     }
 }

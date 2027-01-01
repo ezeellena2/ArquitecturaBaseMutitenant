@@ -11,6 +11,9 @@ internal static class HelpdeskNoticeRegistration
     internal static void AddHelpdeskNotices(this IServiceCollection services)
     {
         services.AddScoped<HelpdeskSeenReceiptPolicy>();
+        services.AddScoped<HelpdeskNoticeIssuer>();
+        services.AddScoped<IHelpdeskNoticePolicy, HelpdeskNoticePolicy>();
+        services.AddScoped<IHelpdeskNoticeSettingsService, HelpdeskNoticeSettingsService>();
         services.AddScoped<IHelpdeskSeenService, HelpdeskSeenService>();
         services.AddScoped<INotificationSource, HelpdeskNotificationSource>();
     }

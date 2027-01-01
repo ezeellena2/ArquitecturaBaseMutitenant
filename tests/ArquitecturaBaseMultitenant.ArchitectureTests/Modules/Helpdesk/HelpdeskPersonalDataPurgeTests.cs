@@ -24,8 +24,12 @@ public sealed class HelpdeskPersonalDataPurgeTests
             ["tenant.HelpdeskFacts"] = [],
             ["tenant.HelpdeskRequestFiles"] = ["FileId"],
             ["platform.HelpdeskTickets"] = ["Title"],
+            ["platform.HelpdeskIncidents"] = [],
+            ["tenant.HelpdeskIncidentSummaries"] = [],
             // La participación termina con el período. La autoría de los ajustes de Plataforma queda para auditoría.
             ["tenant.HelpdeskParticipants"] = ["PeriodId", "UserId"],
+            ["tenant.HelpdeskNoticeDeliveries"] = ["PeriodId", "UserId"],
+            ["tenant.HelpdeskNoticePreferences"] = ["PeriodId", "UserId"],
             ["platform.HelpdeskSettings"] = ["CreatedBy", "ModifiedBy"],
         };
         var actual = ArchitectureModel.EntityTypes().Where(entity => entity.ClrType.Namespace == typeof(HelpdeskRequest).Namespace)

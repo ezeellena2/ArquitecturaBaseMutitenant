@@ -43,5 +43,6 @@ public sealed class PlatformHelpdeskSettingsController(IHelpdeskSettingsService 
     public async Task<IActionResult> Update([FromBody] UpdateHelpdeskSettingsHttpRequest request, CancellationToken ct) =>
         (await settings.UpdateAsync(new UpdateHelpdeskSettingsRequest(
             request.RequestsPerHour, request.MaxCaptures, request.MaxCaptureMegabytes, request.ClosedRetentionDays,
-            request.InactiveRetentionDays, request.Version, request.Reason, request.ConfirmationDays), ct)).ToActionResult(this);
+            request.InactiveRetentionDays, request.Version, request.Reason, request.ConfirmationDays,
+            request.DailyIncidentLimit), ct)).ToActionResult(this);
 }
