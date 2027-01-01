@@ -62,7 +62,7 @@ public sealed partial class RouteIsolationMatrixTests
         {
             services.GetRequiredService<IHelpdeskRequestRepository>().Add(row, HelpdeskParticipant.ForAuthor(row));
             services.GetRequiredService<ApplicationDbContext>().AddRange(reply, resolution, grant,
-                HelpdeskVideoBlock.Create(grant, 0, 1, "temporary/" + grant.Id.ToString("N")),
+                HelpdeskVideoBlock.Create(grant, 0, 1, Guid.NewGuid().ToString("N")),
                 HelpdeskMessage.Publish(reply, "1", world.OrganizationMark, now), incident,
                 HelpdeskIncidentSummary.From(incident.Id, incident.Reference, now, incident.Status));
             return Task.FromResult(Result.Success());

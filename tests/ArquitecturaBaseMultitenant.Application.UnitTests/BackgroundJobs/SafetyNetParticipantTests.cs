@@ -96,6 +96,7 @@ public sealed class SafetyNetParticipantTests
     {
         Guid[] organizations = [Guid.CreateVersion7(), Guid.CreateVersion7()];
         var asked = new List<Guid?>();
+        var journals = new List<string>();
         Guid? current = null;
         await using var services = new ServiceCollection()
             .AddSingleton(InterfaceStub.Of<ITenantScope>(new()
@@ -125,6 +126,11 @@ public sealed class SafetyNetParticipantTests
             InterfaceStub.Of<IFileStoreMaintenance>(new()
             {
                 [nameof(IFileStoreMaintenance.ReadUnconfirmedFilePagesAsync)] = _ => AsyncEnumerable.Empty<IReadOnlyList<UnconfirmedFile>>(),
+                [nameof(IFileStoreMaintenance.ListUnconfirmedAsync)] = arguments =>
+                {
+                    journals.Add((string)arguments[0]!);
+                    return Task.FromResult<IReadOnlyList<string>>([]);
+                },
                 [nameof(IFileStoreMaintenance.DiscardInterruptedAsync)] = _ => Task.CompletedTask,
             }), InterfaceStub.Of<IFileStore>([]), TimeProvider.System, NullLogger<StoredFileSafetyNetJob>.Instance);
 
@@ -136,6 +142,7 @@ public sealed class SafetyNetParticipantTests
         var scheduled = await job.RunAsync(Ct);
         Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, 1, Affected: 0), scheduled);
         Assert.Equal([null, organizations[0], organizations[1]], asked);
+        Assert.Equal(["upload-block"], journals);
     }
 
     private sealed class Lease(Action? release = null) : IDisposable

@@ -36,12 +36,9 @@ internal sealed class HelpdeskAccountDeletionCleanupRepository(ApplicationDbCont
         // El período viejo deja de autorizar la carga. Al salir se conserva solo el cómputo horario
         // de la cuenta hasta purgar el temporal. La baja desvincula también la cuenta.
         var grants = db.Set<HelpdeskVideoGrant>().Where(row => row.TenantId == tenantId && row.UserId == userId);
-        if (periodId is { } ended)
-            await grants.Where(row => row.PeriodId == ended).ExecuteUpdateAsync(update =>
-                update.SetProperty(row => row.PeriodId, Guid.Empty), ct);
-        else
-            await grants.ExecuteUpdateAsync(update => update.SetProperty(row => row.PeriodId, Guid.Empty)
-                .SetProperty(row => row.UserId, Guid.Empty), ct);
+        if (periodId is { } ended) grants = grants.Where(row => row.PeriodId == ended);
+        await foreach (var grant in grants.AsTracking().AsAsyncEnumerable().WithCancellation(ct))
+            grant.Revoke(forgetAccount: !periodId.HasValue);
         var links = db.Set<HelpdeskParticipant>().Where(row => row.TenantId == tenantId && row.UserId == userId);
         var choices = db.Set<HelpdeskNoticePreference>().Where(row => row.TenantId == tenantId && row.UserId == userId);
         if (periodId is { } period)

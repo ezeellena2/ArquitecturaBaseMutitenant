@@ -59,15 +59,15 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         }
 
         await journal.DiscardInterruptedAsync(FileJournal.Category, cutoffUtc, ct);
-        // Las partes son temporales. El archivo saneado usa otra clave y su propio diario.
-        const string category = LocalFileUploadGrants.BlockCategory;
-        while (true)
-        {
-            var blocks = await journal.ListUnconfirmedAsync(category, cutoffUtc, ct);
-            foreach (var key in blocks) await files.DeleteAsync(key, ct);
-            if (blocks.Count < StoredFileCleanupPolicy.BatchSize) break;
-        }
-        await journal.DiscardInterruptedAsync(category, cutoffUtc, ct);
+        await journal.DiscardInterruptedAsync(LocalFileUploadGrants.BlockCategory, cutoffUtc, ct);
+    }
+
+    // La limpieza de partes comparte tiempo y turnos con los demás dueños. El archivo saneado usa otra clave.
+    private async Task<bool> DiscardBlockPageAsync(DateTime cutoffUtc, CancellationToken ct)
+    {
+        var blocks = await journal.ListUnconfirmedAsync(LocalFileUploadGrants.BlockCategory, cutoffUtc, ct);
+        foreach (var key in blocks) await files.DeleteAsync(key, ct);
+        return blocks.Count >= StoredFileCleanupPolicy.BatchSize;
     }
 
     private async Task ReconcileKeysAsync(CleanupProgress progress, IServiceProvider services, string[] keys, CancellationToken ct)
@@ -107,6 +107,8 @@ internal sealed class StoredFileSafetyNetJob(TenantJobRunner scopes, IFileStoreM
         if (owners.PlatformDue) lanes.Insert(0, token => scopes.RunInScopeAsync(null, RequeuePageAsync, token));
         if (progress is not null)
         {
+            var abandoned = clock.GetUtcNow().UtcDateTime - StoredFileCleanupPolicy.JournalGrace;
+            lanes.Add(token => DiscardBlockPageAsync(abandoned, token));
             var completed = await CleanupDrain.RunScheduledAsync(clock, lanes, progress, logger, Id, ct, budget);
             return progress.Finish(completed);
         }

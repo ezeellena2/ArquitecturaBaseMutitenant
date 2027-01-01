@@ -23,6 +23,12 @@ public sealed class HelpdeskVideoGrant : Entity, ITenantOwned
     public Guid? CompletedFileId { get; private set; }
     public bool Consumed { get; private set; }
 
+    public void Revoke(bool forgetAccount)
+    {
+        PeriodId = Guid.Empty;
+        if (forgetAccount) UserId = Guid.Empty;
+    }
+
     public static HelpdeskVideoGrant Create(Guid id, Guid userId, Guid periodId, long byteLength, DateTime createdAtUtc,
         DateTime expiresAtUtc, HelpdeskVideoGrant? previous)
     {
