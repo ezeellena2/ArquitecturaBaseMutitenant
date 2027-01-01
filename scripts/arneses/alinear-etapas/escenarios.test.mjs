@@ -129,3 +129,11 @@ test('el plan y la matriz distinguen una prueba escrita de una fila pendiente', 
   const datos={'docs/plans/ejemplo/plan.md':'| Tarea | Prueba dirigida |\n|---|---|\n| B1 | Pendiente |\n| F1 | Abrir |'};
   assert.match(await revisar(datos),/1 fila de pruebas completada/);
 });
+
+test('E10-R conserva los ceros de las tareas y detecta faltantes en el rango', async () => {
+  const ruta = 'docs/plans/almacenamiento/10-historicos/';
+  const revisarPlan = p => revisar({[ruta+'spec.md']:caso, [ruta+'plan.md']:p});
+  const baseR = plan.replace('B1–B3, F1','R01–R03')+'\n| R01 | Inventario |\n| R02 | Regla |\n| R03 | Consultas |';
+  assert.match(await revisarPlan(baseR), /1 caso.*0 avisos/);
+  assert.match(await revisarPlan(baseR.replace('| R02 |','| R04 |')), /falta la tarea R02/);
+});

@@ -5,6 +5,7 @@ import { lineaDeEstado, palabraDe } from '../estado-docs/clases.mjs';
 export const plantilla = 'docs/plans/plantilla.md';
 export const piezas = 'docs/rules/integrarse-con-lo-comun.md';
 export const cierre = 'docs/guides/condicion-de-cierre.md';
+export const ciclo = 'Crecimiento e históricos a diez años';
 export const cabecera = '| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |';
 const limpiar = s => s.replace(/[*\x60]/g,'').trim();
 const separar = (s,por) => s === '—' ? [] : s.split(por).map(limpiar);
@@ -74,10 +75,41 @@ export function idTarea(s) { return tarea.exec(s)?.[1]; }
 
 const esRuta = ruta => /^(?:[\w.-]+\/)*[\w.-]+\.\w+$/.test(ruta) &&
   !ruta.split('/').some(parte=>parte==='..' || parte==='.');
-const esPrueba = ruta => /^(?:tests\/.*\.cs|.+\.(?:test|spec)\.[cm]?[jt]sx?|docs\/guides\/.+\.md)$/.test(ruta.replace(/^front\//,''));
+const esPrueba = ruta => /^(?:tests\/.*\.cs|.+\.(?:test|spec)\.[cm]?[jt]sx?|scripts\/carga\/escenarios\/[\w-]+\.js|docs\/guides\/.+\.md)$/.test(ruta.replace(/^front\//,''));
 
-function validar([,decision,motivo,ejemplo,prueba,evidencia], ids, cerrar) {
+// Solo controla la forma. El revisor contrasta estimaciones, consultas y mediciones con la implementación.
+const vago = s=>falta(s) || /^(?:no aplica|no corresponde|motivo concreto|sin definir|a definir|solo lectura|se (?:resolverá|verá|definirá) (?:en el futuro|después|más adelante))[.!]?$/i.test(limpiar(s));
+function validarCiclo(valor,motivo,prueba,evidencia,cerrar) {
+  if (valor==='no') {
+    const razon = /^No genera ni consulta datos crecientes · (.+)$/i.exec(motivo)?.[1];
+    if (vago(razon)) return 'indicá No genera ni consulta datos crecientes · motivo concreto';
+    if (cerrar && vago(/^Revisado · (.+)$/i.exec(evidencia)?.[1])) return 'revalidá la exclusión y justificala';
+    return;
+  }
+  if (valor!=='sí') return 'evaluá el ciclo ahora con Sí o justificá No';
+  const partes = motivo.split(' · ').slice(1);
+  const campos = ['Crecimiento','Escala','Operación','Historia','Índices','Retención','Aislamiento'];
+  const faltan = campos.filter(c=>!partes.some(p=>p.startsWith(c+' ') && !vago(p.slice(c.length+1))));
+  if (faltan.length) return 'completá '+faltan.join(' · ');
+  const crecimiento = partes.find(p=>p.startsWith('Crecimiento '));
+  if (!/\bi?limitad[oa]s?\b/i.test(crecimiento) || !/\d\s*(?:[kmgt]?i?b|bytes?)\b/i.test(crecimiento))
+    return 'indicá crecimiento limitado o ilimitado y tamaño aproximado en bytes por registro';
+  if (!/\b(?:10|diez) años\b/i.test(partes.find(p=>p.startsWith('Escala '))))
+    return 'proyectá la escala a diez años';
+  if (vago(/^Volumen (.+)$/i.exec(prueba)?.[1])) return 'indicá Volumen y la prueba con su resultado esperado';
+  if (cerrar) {
+    const [,,caso,...resultado] = evidencia.split(' · ');
+    if (/^(?:front\/)?docs\//.test(caso) || vago(resultado.join(' · ')))
+      return 'contrastá el cambio con la prueba automatizada de volumen y su resultado observado';
+  }
+}
+
+function validar({titulo,celdas:[,decision,motivo,ejemplo,prueba,evidencia]}, ids, cerrar) {
   const valor = decision.toLowerCase();
+  if (titulo===ciclo) {
+    const problema = validarCiclo(valor,motivo,prueba,evidencia,cerrar);
+    if (problema) return problema;
+  }
   if (valor==='no') {
     if (falta(motivo)) return 'explicá por qué no corresponde';
     if (cerrar && falta(/^Revisado · (.+)$/i.exec(evidencia)?.[1])) return 'revalidá la exclusión y justificala';
@@ -101,7 +133,7 @@ function validar([,decision,motivo,ejemplo,prueba,evidencia], ids, cerrar) {
   }
 }
 
-export function evaluar(texto,lista,cerrar=false, destino=()=>{}) {
+export function evaluar(texto,lista,cerrar=false, destino=()=>{}, admitirAnterior=false) {
   const errores = [], avisos = [], ids = new Set();
   const secciones = tablas(texto);
   let ultima = 0;
@@ -122,10 +154,12 @@ export function evaluar(texto,lista,cerrar=false, destino=()=>{}) {
     for (const p of paso.preguntas) {
       const fila = porNombre.get(p.titulo);
       const informar = (destino,detalle)=>destino.push({linea:fila?.linea ?? parte.linea,real:p.titulo+' · '+detalle});
-      if (!fila || (!fila.celdas[1] && fila.celdas.slice(2).every(falta))) informar(p.opcional?avisos:errores,'sin respuesta');
+      if (!fila && p.titulo===ciclo && admitirAnterior && !cerrar)
+        informar(avisos,'antes de retomar usá --actualizar y completá la evaluación');
+      else if (!fila || (!fila.celdas[1] && fila.celdas.slice(2).every(falta))) informar(p.opcional?avisos:errores,'sin respuesta');
       else if (fila.celdas.length!==6) informar(errores,'se esperan seis columnas');
       else {
-        const problema = validar(fila.celdas,ids,cerrar);
+        const problema = validar(fila,ids,cerrar);
         if (problema) informar(errores,problema);
         else if (cerrar && fila.celdas[1].toLowerCase()==='sí')
           for (const archivo of fila.celdas[5].split(' · ').slice(1,3)) destino(archivo,fila.linea);

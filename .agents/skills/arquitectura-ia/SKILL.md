@@ -7,6 +7,8 @@ description: Audita en modo solo lectura qué áreas y etapas cumplen la arquite
 
 Guardián de **solo lectura** (no modifica archivos ni corre procesos pesados) para que ninguna etapa ni área se olvide de implementar ni documentar los tres pilares de [`ADR 0074`](../../../docs/decisions/0074-ia-integral-reportes-y-mcp.md) y [`ADR 0068`](../../../docs/decisions/0068-acciones-del-asistente.md).
 
+**[Ciclo de vida](../../../docs/rules/ciclo-de-vida.md).** Revisá también fuentes indirectas. Acotá rango, costo y filas por organización y empresa en cada canal. Verificá frescura, revocación y límites idénticos en consultas actuales, históricas y agregados.
+
 ## Cuándo usarla
 
 - Al arrancar `/plan-etapa` de cualquier etapa desde la `E14` en adelante.

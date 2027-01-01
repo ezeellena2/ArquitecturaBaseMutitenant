@@ -16,7 +16,8 @@ test('solo páginas y fotos del manual, también altas y bajas', () => {
 test('una ruta fuera del manual, dudosa o de otro tipo no es un cambio de manual', () => {
   for (const ruta of ['docs/manuales/a.mdx', 'docs/contracts/openapi.json', 'docs/manual/x.mjs',
     'tests/a.jpg', 'docs/manual/x\n.mdx', 'docs/manual/../x.mdx', '.github/workflows/ci.yml',
-    'docs/plans/a.mdx', 'src/a.cs', 'docs/manual/a.mdx.cs', 'docs/manual/a.svg']) {
+    'docs/plans/almacenamiento/10-historicos/plan.md', 'docs/rules/ciclo-de-vida.md',
+    'tests/ArquitecturaBaseMultitenant.ArchitectureTests/TableRetention.txt', 'docs/plans/a.mdx', 'src/a.cs', 'docs/manual/a.mdx.cs', 'docs/manual/a.svg']) {
     assert.equal(soloManual(cambio(foto) + cambio(ruta)), false, ruta);
   }
   for (const diff of ['', cambio(mdx).slice(0, -1), cambio(mdx, '100644 120000', 'T'),
@@ -134,6 +135,10 @@ test('el CI usa esta decisión en todos los trabajos', () => {
   assert.match(ci, /include: \$\{\{ fromJSON\(needs\.alcance\.outputs\.partes\) \}\}/);
   assert.match(ci, /needs: \[alcance, formato, compilar, arquitectura, integracion\]\n    if: always\(\)/);
   assert.match(ci, /PARTES: \$\{\{ needs\.alcance\.outputs\.cuantas \}\}[\s\S]*?INTEGRACION: \$\{\{ needs\.integracion\.result \}\}\n        run: node scripts\/tocado\/final\.mjs/);
+  // Las reglas de ciclo de vida se aplican al diff, al catálogo de preguntas y al modelo EF.
+  assert.ok(ci.includes('node scripts/arneses/reglas/cambio.mjs --desde "$BASE"'));
+  assert.ok(ci.includes('"scripts/arneses/**/*.test.mjs"'));
+  assert.ok(ci.includes('dotnet test --project tests/ArquitecturaBaseMultitenant.ArchitectureTests/'));
   // La lista de pruebas no entra en una variable de entorno, así que nadie pasa todos los datos de los trabajos juntos.
   assert.doesNotMatch(ci, /toJSON\(needs\)/);
   // Un PR sobre la rama de otro PR probó solo su parte: no puede dar por probado lo que llega a main.

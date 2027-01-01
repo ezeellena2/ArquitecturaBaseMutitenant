@@ -89,6 +89,7 @@ t('META','Alta de proveedor y demostraciones','',externa,[858]);
 
 const op = pasos('E10 · operación');
 op('H01','Límites de datos y transacciones','INTEGRAL',verificada,[],'10-almacenamiento-hibrido');
+op('E10-R','Históricos y capacidad','H01',curso,[],'10-historicos','10-historicos');
 op('K1','Contrato de despliegue','H01',pendiente,[],'10-contrato');
 op('E10-PLAN','Despliegue y operación','INTEGRAL',pendiente,[],'10-despliegue');
 op('INFRA','Infraestructura y copias · B11, B7, B4 y F3','K1',pendiente,[],'10-arranque-y-copias');

@@ -8,7 +8,7 @@ Al hacer commit, Git revisa **lo que preparaste en ese repositorio**. Primero bu
 
 | Repositorio | Fichas con algún control | Fuentes con prueba asociada | Selección máxima del catálogo |
 |---|---|---|---|
-| Back | [34 de 34](#los-34-temas-del-back) | 101 rutas | 46 métodos de xUnit |
+| Back | [35 de 35](#los-35-temas-del-back) | 101 rutas | 46 métodos de xUnit |
 | Front | [15 de 15](#los-15-temas-del-front) | 22 rutas | 20 archivos de Vitest |
 
 | Para consultar | Back | Front |
@@ -467,7 +467,7 @@ flowchart TD
 
 Desde la raíz del front podés repetir el control con `node scripts/reglas/cambio.mjs` o comprobar el último commit con `node scripts/reglas/cambio.mjs --ultimo`. En tickets se revisan los cambios de la reserva contra HEAD. Una traducción ajena a la reserva se toma de HEAD.
 
-## Los 34 temas del back
+## Los 35 temas del back
 
 Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tema para ver la regla completa, sus excepciones y las pruebas que la respaldan.
 
@@ -493,6 +493,7 @@ Cada fila muestra ejemplos de lo que reconoce el arnés. Abrí el nombre del tem
 |---|---|---|
 | [Concurrencia](../rules/concurrencia.md) | Incrementar la versión propia de una entidad `IVersioned` | Retirar una versión del contrato, capturar un conflicto o incrementar una versión de tipo incierto |
 | [Idempotencia](../rules/idempotencia.md) | Devolver 201 o 202 en un `POST` sin `[Idempotent]`, o usar modo durable sin verificador | Posible alta o envío con otra respuesta, retiro de la protección o contrato 501 temporal |
+| [Ciclo de vida](../rules/ciclo-de-vida.md) | Plan nuevo sin estrategia o exclusión concreta. Nueva tabla marcada con `?` en H01. Materializar, contar o paginar por desplazamiento una consulta directa reconocida sin acotar sobre una entidad marcada | Revisar el paso 3 si hay lectores, controladores o configuraciones nuevos sin plan en el cambio. Comprobar los filtros ambiguos contra SQL, índice y prueba de volumen. Una consulta indirecta puede escapar al control estático |
 | [Rendimiento](../rules/rendimiento.md) | Bloquear el hilo esperando una tarea, por ejemplo con `GetAwaiter().GetResult()`, fuera de las excepciones técnicas | Posible espera sobre una variable, paginar en memoria o expandir JSON en un listado |
 
 ### Varias copias de la aplicación

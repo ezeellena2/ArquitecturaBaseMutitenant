@@ -103,6 +103,20 @@ function revisarEntregables(archivo,antes,despues,salida) {
 }
 
 // Comparar los dos textos evita cobrar deudas previas al editar otro párrafo.
+// La primera clasificación alcanza a las tablas que ya existían. Después, la deuda
+// solo baja, aun al dividir una fila o intercambiar dos tablas en la misma familia.
+function revisarCandidatas(archivo,antes,despues,salida) {
+  if (archivo !== 'docs/plans/almacenamiento/10-almacenamiento-hibrido/inventario.md') return;
+  const tablas = texto => filasDeTabla(texto).flatMap(({linea,celdas}) =>
+    [...celdas[0].matchAll(/`(\w+\.\w+)`/g)].map(([,tabla])=>({tabla,linea,familia:celdas[4]})));
+  const previas = new Set(tablas(antes ?? '').filter(f=>f.familia===undefined || f.familia.endsWith('?')).map(f=>f.tabla));
+  for (const {tabla,linea,familia} of tablas(despues)) {
+    if (familia?.endsWith('?') && !previas.has(tabla))
+      salida.push({archivo,linea,tipo:'ciclo-de-vida',aviso:false,
+        real:tabla+' no puede sumarse a la deuda anterior. Clasificá su crecimiento y verificá IGrowsWithoutBound.'});
+  }
+}
+
 // Una sección eliminada se informa donde empieza la diferencia.
 export function revisarDocumento(archivo,antes,despues) {
   const anteriores = antes == null ? new Map() : formato(archivo,antes);
@@ -119,6 +133,7 @@ export function revisarDocumento(archivo,antes,despues) {
     salida.push({archivo,linea:primeraDiferencia(antes,despues),tipo:'tests',aviso:true,
       real:'Revisá qué test cubre la regla, completalo si falta cobertura y creá o actualizá el arnés del cambio. Indicá en «Lo verifica» qué controla y qué queda para revisión manual.'});
   }
+  revisarCandidatas(archivo,antes,despues,salida);
   revisarEntregables(archivo,antes,despues,salida);
   const destino = e => e.ruta+'#'+e.ancla;
   const previos = new Set(enlaces(antes ?? '').map(destino));

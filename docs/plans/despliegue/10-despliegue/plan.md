@@ -8,6 +8,8 @@ E10 debe permitir desplegar, actualizar y recuperar el sistema con una sola base
 
 ## Qué falta y en qué orden
 
+Sumá al primer ensayo con una base compartida el [tramo B de E10-R](../../almacenamiento/10-historicos/plan.md) con sus controles de consultas, conservación, capacidad y restauración. No se requiere particionar, archivar ni habilitar bases dedicadas para abrir el servicio.
+
 Cerrar los requisitos previos, completar H01 y publicar K1. Desde allí, back y front en paralelo. Solapar las filas 3 a 6 según sus dependencias.
 
 | Orden | Tema | Qué hay que conseguir | Tareas |

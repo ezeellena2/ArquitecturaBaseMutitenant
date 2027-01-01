@@ -271,6 +271,7 @@ Devolvé:
 4. estadoEnHojaDeRuta: la celda de estado de la fila de la etapa en la hoja de ruta, literal.
 5. galeria: el JSON de la galería que nombra la sección, con su ruta desde la raíz del front (por ejemplo scripts/capturas/etapa-12.json), o cadena vacía si la sección no pide galería. quitarModulo: la guía con que la sección pide quitar el módulo (por ejemplo docs/guides/quitar-formularios.md), o cadena vacía si no lo pide o dice que no corresponde. aMano: lo que la sección pide y la verificación no corre, una línea por cosa: una corrida con un proveedor real (IA, Meta), un teléfono o lo que hace el usuario.
 6. bloqueos, uno por línea, o la lista vacía:
+   - en un plan con Premisas del corte, si node scripts/arneses/alinear-etapas/premisas.mjs <plan> --cierre falla o si la respuesta del paso 3 contradice el código o sus pruebas. Contrastá docs/rules/ciclo-de-vida.md con crecimiento, índices, historial, recuperación, aislamiento y medición. Revalidá las exclusiones. Leé el plan retirado en su revisión sin modificar main. No corras cargas masivas ni proveedores reales para resolverlo.
    - origen ninguno: no hay qué verificar;
    - la fila de la hoja de ruta no dice que la etapa tiene el código listo («Código listo el …», o «Cerrada el …» como la dejaba el cierre de antes de los dos hitos), o ya dice «Verificada»;
    - Docker no responde (docker info): el E2E y el recorrido lo necesitan;

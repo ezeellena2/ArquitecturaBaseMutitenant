@@ -44,6 +44,8 @@ flowchart TD
 
 ## Migraciones sin bloqueos
 
+Antes de cambiar una tabla creciente, revisá su [ciclo de vida](../rules/ciclo-de-vida.md). Si se evalúa particionamiento, aplicá las garantías de identidad de la [ADR 0084](../decisions/0084-ciclo-de-vida.md) y ensayá ambas versiones con búsquedas sin fecha, FK, unicidad global, RLS y vuelta atrás.
+
 En producción hay varias copias de la Api atendiendo a la vez. Un DDL sobre una tabla que ya existe puede pedir un bloqueo fuerte (`ACCESS EXCLUSIVE` o `SHARE ROW EXCLUSIVE`): si una consulta o transacción abierta está leyendo esa tabla, el DDL espera detrás de ella y **enfila detrás de sí todas las lecturas y escrituras nuevas**, dejando colgadas las réplicas. Para toda migración posterior a `20261129182125` (`WhatsAppChatIndexes`) rigen estas cinco reglas, y las controla `MigrationSqlTests`.
 
 **Excepciones de migración completa** que ya se registraron:

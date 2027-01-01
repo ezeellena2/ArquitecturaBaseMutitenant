@@ -143,6 +143,23 @@ Sirve para limpiar el tablero de tickets que casi nunca pasan o que están mal a
    - la recomendación (arreglar, más adelante o descartar) y su motivo.
 4. **No cambies los tickets.** El usuario elige cuáles descartar, y recién ahí se comentan y se cierran con la etiqueta `descartado`.
 
+## Ficha web ya publicada
+
+Solo si el CI del PR abierto falla por superar las 60 líneas de una ficha de reglas web, acordá el incremento con PR y conservá el fallo real. Mantené la entrega original con su rojo y su verde. No uses una devolución local para este ajuste.
+
+1. Antes de editar, ejecutá `ticket.mjs reservar-ficha KAN-<n> <número-PR> <SHA-publicado> front/docs/rules/<ficha>.md`. Usá SHA completos. Requiere GitHub CLI con lectura del PR, la base verificada y la ficha libre.
+2. En tu copia, sobre esa punta, quitá únicamente el excedente de líneas vacías junto a títulos hasta quedar en 60. Conservá párrafos, ejemplos, contenido y finales de línea. Si hay bloques de código o HTML, o cambia otra cosa, frená y coordiná la verificación ordinaria.
+3. Prepará un único commit hijo. Traelo al repo principal con `git fetch <tu copia> <rama>` y ejecutá `ticket.mjs validar-ficha KAN-<n> <SHA-hijo>`. El control revalida el padre con `validar-pr` y ejecuta en el árbol del hijo el caso de fichas que falló. El hijo no reemplaza la entrega.
+4. Pasá el resultado a revisión. PR comprueba que la punta siga siendo el padre y publica solo ese hijo y árbol, por avance directo sin forzar. Si cambió la base o la punta, frená. Al concluir o abandonar, ejecutá `ticket.mjs liberar KAN-<n>`.
+
+## Título de una ficha del servidor
+
+Si Mintlify expone la clave del ticket en un título en negrita de una ficha funcional ya entregada, acordá el ajuste con PR. Conservá el plan interno, la entrega y sus comprobaciones. Solo se puede retirar el prefijo de ese ticket, por ejemplo pasar de `**KAN-90001 · Escribiendo.**` a `**Escribiendo.**`.
+
+1. Reservá con `ticket.mjs reservar-titulo KAN-<n> <número-PR> <SHA-publicado> back/docs/features/<ficha>.md`. Requiere el padre original comprobado por `validar-pr`, la misma base y punta publicadas y la ficha libre.
+2. En tu copia prepará un único hijo directo. Traelo al principal con `git fetch <tu copia> <rama>` y usá `ticket.mjs validar-titulo KAN-<n> <SHA-hijo>`. El control compara la fuente y la conversión de Mintlify, verifica las reglas del incremento y rechaza cualquier otro cambio. Una reserva de blancos web no sirve para este caso.
+3. Pasá padre, hijo y árbol a revisión. PR publica solo ese hijo sobre la punta comprobada, sin forzar. Al terminar o abandonar, usá `ticket.mjs liberar KAN-<n>`. Si hay otros cambios, frená y coordiná otra verificación.
+
 ## Revisión y entrega por PR
 
 1. Abrí el PR desde tu copia con [la guía de PR](../pr/SKILL.md). Antes del push, `node scripts/arneses/coordinador/ticket.mjs validar-pr KAN-<n> <repo> <sha>` debe confirmar cada commit individual. Para que el coordinador lo encuentre, traelo antes al repo principal con `git fetch <tu copia> <rama>`, que no cambia la carpeta. Si cambió el contenido, renová la verificación antes de publicar.

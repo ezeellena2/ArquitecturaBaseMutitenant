@@ -6,10 +6,20 @@ import { indexarArchivos } from './archivos.mjs';
 import { filtrarIgnorados, crearHallazgo, ordenar, contar } from './hallazgos.mjs';
 import { anclas, enlaces, estaCerrada, marcasEtapa, rutasEnBackticks, slug } from './markdown.mjs';
 import { leerEtapasCerradas } from './repos.mjs';
+import { carpeta, claveDeRuta } from './planes.mjs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'realinear-docs', 'fixtures');
+
+test('las dos líneas de almacenamiento de E10 conservan su clave y su área', () => {
+  for (const clave of ['10-almacenamiento-hibrido','10-historicos']) {
+    const ruta = 'docs/plans/almacenamiento/'+clave;
+    assert.equal(carpeta(clave),ruta);
+    assert.equal(claveDeRuta(ruta+'/plan.md'),clave);
+  }
+  assert.equal(carpeta('10-despliegue'),'docs/plans/despliegue/10-despliegue');
+});
 
 test('repos: lee ClosedStages de C# y de TS', async () => {
   assert.deepEqual(await leerEtapasCerradas(join(fixtures, 'back')), [0, 1, 2]);

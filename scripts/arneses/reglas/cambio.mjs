@@ -7,7 +7,7 @@ import { detectorDeCopias } from './duplicacion.mjs';
 import { esControlador } from './http.mjs';
 import { revisarPlantillas } from './modulos.mjs';
 import { esRecurso, leerRecurso, revisarRecursos } from './recursos.mjs';
-import { lectorDeCodigos } from './listados.mjs';
+import { lectorDeCodigos, lectorDeCrecimiento } from './listados.mjs';
 import { revisarResumen } from './resumen.mjs';
 import { revisarPiezas } from './comunes.mjs';
 import { revisarPuertas } from './puertas.mjs';
@@ -37,7 +37,7 @@ const marcasController = [
 
 // Los tickets ya tienen el texto y un diff -U0. El hook reconstruye el texto del índice
 // desde el propio parche, sin leer archivos del directorio de trabajo ni lanzar Git por archivo.
-export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorDeCopias()) {
+export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorDeCopias(), crecientes) {
   const configuracion = esConfiguracion(archivo);
   if (!esFuente(archivo) && !configuracion) return [];
   const nuevas = new Set(), bajas = new Set();
@@ -109,7 +109,7 @@ export function revisarArchivo(archivo, texto, diff, codigos, copias = detectorD
     for (let n = desde; n <= hasta; n++)
       if (nuevas.has(n) || (n > desde && bajas.has(n))) return n;
     return 0;
-  },codigos);
+  },codigos,crecientes);
   return prueba || configuracion ? controles : [...controles, ...avisos, ...copias(archivo,texto,diff ? nuevas : null)];
 }
 
@@ -154,6 +154,7 @@ export async function controlar(raiz, revisiones = ['--cached']) {
   const base = indice ? 'HEAD' : revisiones[0];
   const destino = indice ? '' : revisiones.at(-1);
   const codigos = lectorDeCodigos(raiz,destino);
+  const crecimiento = lectorDeCrecimiento(raiz,destino);
   const copias = detectorDeCopias();
   for (const parche of diff.split(/^diff --git /m)) {
     const anterior = /^(?:--- a\/|rename from )([^\r\n\t]+)/m.exec(parche)?.[1];
@@ -181,12 +182,13 @@ export async function controlar(raiz, revisiones = ['--cached']) {
         despues:filas.length ? version('+') : await leerRecurso(raiz,destino,ruta)});
     if (ruta && (esFuente(ruta) || esConfiguracion(ruta)) && filas.length) {
       const catalogo = ruta.startsWith('src/') && esFuente(ruta) ? await codigos(filas.filter(l => l.startsWith('+')).join('\n')) : undefined;
-      salida.push(...revisarArchivo(ruta,version('+'),parche,catalogo,copias),
-        ...revisarResumen(ruta,version('+'),anterior !== ruta));
+      const texto = version('+');
+      salida.push(...revisarArchivo(ruta,texto,parche,catalogo,copias,await crecimiento(ruta,texto)),
+        ...revisarResumen(ruta,texto,anterior !== ruta));
     }
   }
   return salida.concat(await revisarRecursos(raiz,recursos,destino),await revisarDestinos(raiz,destino,documentos),
-    await revisarPremisas(raiz,destino,cambios),await revisarEntregas(raiz,destino,cambios));
+    await revisarPremisas(raiz,destino,cambios,altas),await revisarEntregas(raiz,destino,cambios));
 }
 
 export function describir(h) {
