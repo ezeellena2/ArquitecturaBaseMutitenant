@@ -39,13 +39,36 @@ public sealed partial class JiraTicketClientTests
     private static HttpResponseMessage Page(int startAt, int total, params object[] comments) =>
         Json(new { startAt, maxResults = 100, total, comments });
 
-    private static Scene Conversation(Func<Scene, HttpResponseMessage> respond, bool history = false) =>
+    internal enum Publication { Original, Published, Gap, Recovered }
+
+    internal static async Task<HelpdeskConversationResult> ReadPublicationAsync(HelpdeskDispatch work, Publication phase)
+    {
+        Assert.NotNull(work.JiraId);
+        Assert.Equal("123", work.JiraId);
+        var kept = Comment("22", "#cliente Se conserva");
+        var removed = Comment("21", "Nota interna", updated: Edited);
+        using var scene = Conversation(request => (phase, request.Path) switch
+        {
+            (Publication.Original, FirstComments) => Page(0, 2, Comment("21", "Nota interna"), kept),
+            (Publication.Published, FirstComments) => Page(0, 2, Comment("21", "#cliente Temporal"), kept),
+            (_, FirstComments) => Page(0, 3, removed),
+            (Publication.Gap, Comments + "1&maxResults=100") => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+            (Publication.Recovered, Comments + "1&maxResults=100") => Page(1, 3, kept, Comment("23", "#cliente Siguiente")),
+            _ => throw new InvalidOperationException("Página imprevista."),
+        }, labels: [Customer, work.Target.OrganizationLabel, work.Target.RequestLabel]);
+        var page = await scene.Client.ReadConversationAsync(work.Target, work.JiraId, Ct);
+        Assert.Equal(phase != Publication.Gap, page.Complete);
+        Assert.Equal(phase == Publication.Gap ? HelpdeskTicketOutcome.Unavailable : HelpdeskTicketOutcome.Linked, page.Outcome);
+        return page;
+    }
+
+    private static Scene Conversation(Func<Scene, HttpResponseMessage> respond, bool history = false, string[]? labels = null) =>
         new((call, request) =>
         {
             Assert.InRange(call, 1, 20);
             if (request.Method == HttpMethod.Get)
             {
-                if (request.Path.StartsWith(Ticket + "?fields=", StringComparison.Ordinal)) return Json(Issue());
+                if (request.Path.StartsWith(Ticket + "?fields=", StringComparison.Ordinal)) return Json(Issue(labels: labels));
                 if (request.Path == "/rest/api/3/myself") return Json(new { accountId = Service });
                 if (request.Path == "/rest/api/3/project/SOP/statuses")
                     return Json(new[]
