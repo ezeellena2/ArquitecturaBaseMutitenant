@@ -36,6 +36,33 @@ public sealed class WhatsAppBotTests
     }
 
     [Fact]
+    public void The_private_notice_wins_a_tie_with_the_greeting_without_overwriting_a_later_reply()
+    {
+        var at = DateTime.UnixEpoch.AddHours(1);
+        var chat = PlatformWhatsAppChat.Create(Guid.NewGuid(), Domain.ValueObjects.PhoneNumber.Create("+5491134567890").Value, at);
+        chat.RecordOutbound(at.AddMilliseconds(500), "Bienvenidos");
+        chat.RecordServiceRequest(at, "Pedido de soporte");
+        Assert.Equal("Pedido de soporte", chat.LastMessagePreview);
+        Assert.Equal(at, chat.LastInboundAtUtc);
+        Assert.Equal(at.AddMilliseconds(500), chat.LastMessageAtUtc);
+        Assert.False(chat.AwaitingReply);
+        chat.RecordOutbound(at.AddSeconds(1), "Respuesta posterior");
+        chat.RecordServiceRequest(at, "Pedido de soporte");
+        Assert.Equal("Respuesta posterior", chat.LastMessagePreview);
+    }
+
+    [Fact]
+    public void A_service_request_belongs_only_to_the_platform_menu()
+    {
+        var option = new WhatsAppBotOption(Guid.CreateVersion7(), "Ayuda", WhatsAppBotAction.Support, null, null);
+        var platform = PlatformWhatsAppBot.Create();
+        Assert.True(platform.Update("Hola", "Cerrado", "UTC", [], [option]).IsSuccess);
+        Assert.Equal(option, platform.FindOption(option.Id));
+        var organization = WhatsAppBot.Create(Guid.CreateVersion7());
+        Assert.Throws<ArgumentException>(() => organization.Update("Hola", "Cerrado", "UTC", [], [option], false, false, null));
+    }
+
+    [Fact]
     public void The_platform_system_option_takes_one_of_the_ten_places()
     {
         var bot = PlatformWhatsAppBot.Create();

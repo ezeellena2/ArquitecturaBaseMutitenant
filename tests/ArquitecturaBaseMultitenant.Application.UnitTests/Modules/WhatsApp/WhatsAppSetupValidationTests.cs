@@ -65,6 +65,28 @@ public sealed class WhatsAppSetupValidationTests
             Assert.Empty);
     }
 
+    [Fact]
+    public async Task Only_platform_accepts_the_support_destination_without_a_team_or_fixed_reply()
+    {
+        Assert.True(Enum.TryParse<WhatsAppBotAction>("Support", out var action));
+        var option = new WhatsAppBotMenuOptionInput(null, "Ayuda", action, null, null);
+        var schedule = new WhatsAppBotScheduleInput("America/Argentina/Buenos_Aires", []);
+        var results = await BotBothAsync("Hola", "Volvé mañana", schedule, [option], 1);
+        Assert.Single(results[0]);
+        Assert.Empty(results[1]);
+        foreach (var invalid in new[] { option with { TeamId = Guid.NewGuid() }, option with { Reply = "Texto" } })
+            Assert.All(await BotBothAsync("Hola", "Volvé mañana", schedule, [invalid], 1), errors => Assert.Single(errors));
+    }
+
+    [Fact]
+    public void Service_buttons_only_accept_an_opaque_nonempty_choice()
+    {
+        Assert.True(BotButtons.IsKnown("sr:" + Guid.NewGuid().ToString("N")));
+        Assert.False(BotButtons.IsKnown("sr:" + Guid.Empty.ToString("N")));
+        Assert.False(BotButtons.IsKnown("sr:contenido privado"));
+        Assert.False(BotButtons.IsKnown("sr:" + Guid.NewGuid().ToString("N") + "extra"));
+    }
+
     /// <summary>Los errores del alta en la organización y los del alta del número de Plataforma, en su orden.</summary>
     private static async Task<string[][]> ConnectBothAsync(string? code, string? phoneNumberId, string? wabaId, bool? coexistence) =>
     [

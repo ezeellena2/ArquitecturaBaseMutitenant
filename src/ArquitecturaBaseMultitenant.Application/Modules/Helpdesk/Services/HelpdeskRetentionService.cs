@@ -21,7 +21,14 @@ internal sealed class HelpdeskRetentionService(IHelpdeskSettingsReader settings,
     public Task<Result> RunAsync(bool reconciled, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HelpdeskRetention", async () =>
         {
-            var videos = await CleanVideosAsync(clock.GetUtcNow().UtcDateTime - HelpdeskVideoGrant.Retention, ct);
+            var now = clock.GetUtcNow().UtcDateTime;
+            while (true)
+            {
+                var expired = await batches.DeleteChatStepsAsync(now, PageSize, ct);
+                if (expired.IsFailure) return expired.Error;
+                if (expired.Value < PageSize) break;
+            }
+            var videos = await CleanVideosAsync(now - HelpdeskVideoGrant.Retention, ct);
             if (videos.IsFailure) return videos;
             var window = HelpdeskRetentionWindow.From(await settings.FindAsync(ct), clock.GetUtcNow().UtcDateTime, reconciled);
             var after = Guid.Empty;

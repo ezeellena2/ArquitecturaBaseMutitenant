@@ -16,7 +16,7 @@ internal sealed class HelpdeskRequestConfiguration : IEntityTypeConfiguration<He
             table.HasCheckConstraint("CK_HelpdeskRequests_Author",
                 """("AuthorId" IS NULL) = ("AuthorPeriodId" IS NULL) AND ("CredentialId" IS NULL OR "AuthorId" IS NULL)""");
             table.HasCheckConstraint("CK_HelpdeskRequests_Private",
-                $"\"Visibility\" <> '{nameof(HelpdeskVisibility.Private)}' OR \"Origin\" = '{nameof(HelpdeskRequestOrigin.Web)}'");
+                $"\"Visibility\" <> '{nameof(HelpdeskVisibility.Private)}' OR \"Origin\" IN ('{nameof(HelpdeskRequestOrigin.Web)}', '{nameof(HelpdeskRequestOrigin.WhatsApp)}')");
         });
         builder.Property(item => item.ConversationRevision).HasDefaultValue(0L);
         builder.Property(item => item.Episode).HasDefaultValue(Guid.Empty);

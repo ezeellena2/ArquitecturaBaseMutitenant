@@ -123,7 +123,7 @@ internal sealed class OutboxDeliveryProcessor(IServiceScopeFactory scopes, IPayl
         try
         {
             if (sender is IChannelReceiptSender receiptSender)
-                receipt = await receiptSender.SendWithReceiptAsync(payload, claim.TenantId, claim.MessageId, delivery.Token);
+                receipt = await receiptSender.SendWithReceiptAsync(payload, claim.TenantId, claim.MessageId, claim.LeaseId, delivery.Token);
             else
             {
                 await sender.SendAsync(payload, delivery.Token);

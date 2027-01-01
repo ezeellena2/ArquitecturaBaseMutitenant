@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -51,7 +53,16 @@ public static partial class HelpdeskModule
         services.AddScoped<IHelpdeskSyncStep, HelpdeskConversationDeliveryStep>();
         services.AddHelpdeskPrivacy();
         services.AddHelpdeskSync();
-        services.AddScoped<IHelpdeskRequestService, HelpdeskRequestService>();
+        services.AddScoped<HelpdeskRequestService>();
+        services.AddScoped<IHelpdeskRequestService>(sp => sp.GetRequiredService<HelpdeskRequestService>());
+        services.AddScoped<IHelpdeskChatOrderService>(sp => sp.GetRequiredService<HelpdeskRequestService>());
+        services.AddScoped<HelpdeskChatRouteResolver>();
+        services.AddScoped<IHelpdeskChatChannel, HelpdeskChatChannelResolver>();
+        services.AddScoped<IHelpdeskChatSource, HelpdeskChatSource>();
+        services.AddScoped<HelpdeskChatOrderRequester>();
+        services.AddScoped<HelpdeskChatReplyIssuer>();
+        services.AddScoped<IServiceRequestIntake, HelpdeskChatWriter>();
+        services.AddScoped<IServiceRequestReplySource, HelpdeskChatReplyBuilder>();
         services.AddScoped<IHelpdeskMessageQueryService, HelpdeskMessageQueryService>();
         services.AddScoped<IHelpdeskRequestQueryService, HelpdeskRequestQueryService>();
         services.AddScoped<IDurableIdempotencyContributor, HelpdeskRequestIdempotencyContributor>();

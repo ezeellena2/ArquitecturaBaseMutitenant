@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Repositories;
@@ -17,6 +18,8 @@ public static class HelpdeskModule
             services.AddReportDataset<HelpdeskRequestDatasetSource>();
         services.AddSingleton<IPersistenceModelContributor, HelpdeskModelContributor>();
         services.AddScoped<IHelpdeskSettingsReader, HelpdeskSettingsReader>();
+        services.AddScoped<IHelpdeskChatRepository, HelpdeskChatRepository>();
+        services.AddScoped<IHelpdeskChatScope, HelpdeskChatScope>();
         services.AddScoped<HelpdeskVideoRepository>();
         services.AddScoped<IHelpdeskVideoRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());
         services.AddScoped<IHelpdeskVideoManifestRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());

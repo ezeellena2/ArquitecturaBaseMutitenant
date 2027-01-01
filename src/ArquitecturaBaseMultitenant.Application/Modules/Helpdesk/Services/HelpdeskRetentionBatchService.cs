@@ -11,12 +11,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Retira primero de Plataforma. Solo libera archivos si al volver a bloquear sigue vencido y sin proyección.</summary>
 internal sealed class HelpdeskRetentionBatchService(IHelpdeskSettingsReader settings, IHelpdeskRetentionRepository requests,
-    IHelpdeskVideoCleanupRepository videos, StoredFileWriter files, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<HelpdeskRetentionBatchService> logger)
+    IHelpdeskVideoCleanupRepository videos, IHelpdeskChatRepository drafts, StoredFileWriter files, IUnitOfWork unitOfWork,
+    TimeProvider clock, ILogger<HelpdeskRetentionBatchService> logger)
     : IHelpdeskRetentionBatchService
 {
     public Task<Result<Guid[]>> VideoOwnersAsync(DateTime cutoffUtc, Guid after, int take, CancellationToken ct) =>
         OperationLog.RunAsync<Guid[]>(logger, clock, "HelpdeskVideoOwners", async () =>
             await videos.ExpiredOrganizationsAsync(cutoffUtc, after, take, ct));
+
+    public Task<Result<int>> DeleteChatStepsAsync(DateTime nowUtc, int take, CancellationToken ct) =>
+        OperationLog.RunAsync<int>(logger, clock, "HelpdeskChatExpire", () =>
+            unitOfWork.ExecuteInTransactionAsync<Result<int>>(async token =>
+                await drafts.RemoveExpiredAsync(nowUtc, take, token), CommitPolicy.OnSuccess, ct));
 
     public Task<Result<int>> DeleteVideosAsync(DateTime cutoffUtc, int take, CancellationToken ct) =>
         OperationLog.RunAsync<int>(logger, clock, "HelpdeskVideoDelete", () =>
