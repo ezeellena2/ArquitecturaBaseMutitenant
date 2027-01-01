@@ -4,6 +4,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
@@ -34,7 +35,17 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
     [InlineData("62843", "changed", 1)]
     [InlineData("62844", "offline", 0)]
     [InlineData("62845", "absent", 0)]
-    public async Task Only_a_current_suggestion_reaches_the_single_ticket(string issue, string scenario, int sends)
+    public Task Only_a_current_suggestion_reaches_the_single_ticket(string issue, string scenario, int sends) =>
+        CheckDeliveryAsync(issue, scenario, sends);
+
+    [Theory]
+    [InlineData("62846", "stale")]
+    [InlineData("62847", "other type")]
+    [InlineData("62848", "other ticket")]
+    public Task Unrelated_choices_cannot_start_a_classification(string issue, string scenario) =>
+        CheckDeliveryAsync(issue, scenario, 0);
+
+    private async Task CheckDeliveryAsync(string issue, string scenario, int sends)
     {
         var platform = new Platform(scenario);
         var jira = new HelpdeskDeliveryTests.LocalClient(issue, $"SOP-{issue}");
@@ -42,7 +53,9 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
         using var target = jira.Attach(installed);
         using var host = target.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton<IHelpdeskClassificationCatalog>(platform);
+            services.AddSingleton<IPlatformClassificationReader>(platform);
+            services.AddSingleton<IHelpdeskClassificationOptionsReader>(platform);
+            services.AddScoped<IHelpdeskClassificationCatalog, HelpdeskClassificationCatalogGuard>();
             services.AddScoped<IHelpdeskClassificationSource, HelpdeskClassificationGuard>();
             services.AddScoped<HelpdeskClassificationRequester>();
             services.AddSingleton<IPlatformClassificationBudget>(platform);
@@ -62,7 +75,7 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
 
         using var replica = host.WithWebHostBuilder(_ => { });
         await DeliverAsync(host.Services, platform.Target);
-        Assert.Equal(scenario is "offline" or "absent" ? 0 : 1, platform.Claims);
+        Assert.Equal(scenario is "allowed" or "denied" or "changed" ? 1 : 0, platform.Claims);
         Assert.Equal(sends, platform.Sends);
         using var replay = await HelpdeskRequestPersistenceTests.SubmitAsync(client, key, "Ejemplo privado");
         Assert.Equal(HttpStatusCode.Accepted, replay.StatusCode);
@@ -77,7 +90,7 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
         Assert.Equal(["create", "find"], jira.Calls);
         Assert.Equal(platform.Target, jira.Target);
         Assert.Equal(scenario == "allowed" ? new RequestClassification("21", "43") : null, jira.Classification);
-        Assert.Equal(scenario is "offline" or "absent" ? 0 : 1, platform.Claims);
+        Assert.Equal(scenario is "allowed" or "denied" or "changed" ? 1 : 0, platform.Claims);
         Assert.Equal(sends, platform.Sends);
     }
 
@@ -93,7 +106,7 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
     }
 
     private sealed class Platform(string scenario) : IPlatformClassificationBudget, IPlatformClassificationTransport,
-        IHelpdeskClassificationCatalog
+        IPlatformClassificationReader, IHelpdeskClassificationOptionsReader
     {
         private Guid authorization = Guid.CreateVersion7();
         private RequestClassificationPermit? issued;
@@ -101,30 +114,39 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
         internal int Claims { get; private set; }
         internal int Sends { get; private set; }
 
-        public Task<HelpdeskClassificationOptions?> FindAsync(HelpdeskTicketTarget target, int revision, HelpdeskRequestType type,
-            CancellationToken ct)
+        private readonly OpenRouterUsageConnection connection = new(PlatformOpenRouterConnection.SingletonId, null, 1, true);
+        private readonly OpenRouterUsageActor actor = new(Guid.CreateVersion7(), Access.Platform, null, null, "test");
+
+        public Task<PlatformClassificationRow?> FindAsync(Guid organizationId, Guid requestId, CancellationToken ct)
         {
-            Assert.Equal(Target, target);
-            Assert.True(revision > 1);
-            Assert.Equal(HelpdeskRequestType.Problem, type);
-            if (scenario == "offline") throw new TimeoutException();
-            return Task.FromResult<HelpdeskClassificationOptions?>(scenario == "absent" ? null :
-                new(authorization, [new("21", "Normal")], [new("43", "General")]));
+            Assert.Equal(Target, new HelpdeskTicketTarget(organizationId, requestId));
+            var limit = new Money(1m, CurrencyCode.Create("USD").Value);
+            var grant = new PlatformClassificationAuthorization(organizationId, requestId, authorization, limit, limit);
+            var request = new OpenRouterUsageRequest(PlatformClassificationAuthorization.Purpose, "test", OpenRouterOwner.Platform, grant);
+            var binding = new OpenRouterUsageBinding(actor, request, new(null, OpenRouterOwner.Platform), connection.Id, 1, 1);
+            return Task.FromResult<PlatformClassificationRow?>(new(binding));
         }
 
-        public Task<RequestClassificationPermit?> TryClaimAsync(Guid organizationId, Guid requestId, Guid authorizationId, CancellationToken ct)
+        public Task<HelpdeskClassificationOptionsRow?> ReadAsync(HelpdeskTicketTarget target, Guid authorizationId, CancellationToken ct)
+        {
+            Assert.Equal(Target, target);
+            Assert.Equal(authorization, authorizationId);
+            if (scenario == "offline") throw new TimeoutException();
+            var selected = scenario == "other ticket" ? new HelpdeskTicketTarget(target.OrganizationId, Guid.CreateVersion7()) : target;
+            var kind = scenario == "other type" ? HelpdeskRequestType.Improvement : HelpdeskRequestType.Problem;
+            var options = new HelpdeskClassificationOptions(authorization, [new("21", "Normal")], [new("43", "General")]);
+            return Task.FromResult<HelpdeskClassificationOptionsRow?>(scenario == "absent" ? null :
+                new(selected, scenario == "stale" ? 1 : 2, kind, options));
+        }
+
+        public async Task<RequestClassificationPermit?> TryClaimAsync(Guid organizationId, Guid requestId, Guid authorizationId, CancellationToken ct)
         {
             Assert.Equal(Target, new HelpdeskTicketTarget(organizationId, requestId));
             Assert.Equal(authorization, authorizationId);
             Assert.Equal(1, ++Claims);
-            var limit = new Money(1m, CurrencyCode.Create("USD").Value);
-            var grant = new PlatformClassificationAuthorization(organizationId, requestId, authorizationId, limit, limit);
-            var request = new OpenRouterUsageRequest(PlatformClassificationAuthorization.Purpose, "test", OpenRouterOwner.Platform, grant);
-            var connection = new OpenRouterUsageConnection(PlatformOpenRouterConnection.SingletonId, null, 1, true);
-            var actor = new OpenRouterUsageActor(Guid.CreateVersion7(), Access.Platform, null, null, "test");
-            var binding = new OpenRouterUsageBinding(actor, request, new(null, OpenRouterOwner.Platform), connection.Id, 1, 1);
+            var binding = (await FindAsync(organizationId, requestId, ct))!.Binding;
             issued = new(new(requestId, authorizationId, binding), connection, _ => Task.FromResult(scenario != "denied"));
-            return Task.FromResult<RequestClassificationPermit?>(issued);
+            return issued;
         }
 
         public Task<bool> CanDeliverAsync(Guid organizationId, Guid requestId, Guid authorizationId,
