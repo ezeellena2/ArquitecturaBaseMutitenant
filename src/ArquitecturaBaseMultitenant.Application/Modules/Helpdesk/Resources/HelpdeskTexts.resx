@@ -26,6 +26,11 @@
   <data name="Chat.Photos" xml:space="preserve"><value>{0} · Podés adjuntar fotos. Llevás {1} de {2}.</value></data>
   <data name="Chat.Full" xml:space="preserve"><value>{0} · Llevás {1} de {2} fotos. Ya podés revisar el pedido.</value></data>
   <data name="Chat.Review" xml:space="preserve"><value>Revisar pedido</value></data>
+  <data name="Chat.Next" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="Chat.Previous" xml:space="preserve"><value>Anterior</value></data>
+  <data name="Chat.RemovePhoto" xml:space="preserve"><value>Quitar foto {0}</value></data>
+  <data name="Chat.Part" xml:space="preserve"><value>Parte {0} de {1}</value></data>
+  <data name="Chat.WhatToChange" xml:space="preserve"><value>¿Qué querés cambiar en el pedido para {0}?</value></data>
   <data name="Chat.Summary" xml:space="preserve"><value>Lo recibe el equipo de Soporte.
 Organización · {0}
 Tipo · {1}

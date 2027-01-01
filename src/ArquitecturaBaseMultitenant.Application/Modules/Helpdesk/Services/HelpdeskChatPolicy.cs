@@ -38,47 +38,72 @@ internal static class HelpdeskChatPolicy
     internal static int Limit(HelpdeskChatAccount account) =>
         Math.Clamp(account.MaxPhotos, HelpdeskSettingsLimits.MinCaptures, HelpdeskSettingsLimits.DefaultCaptures);
 
-    internal static HelpdeskChatDraft Show(HelpdeskChatDraft draft, HelpdeskChatStep step, HelpdeskChatAccount account)
+    internal static HelpdeskChatDraft Show(HelpdeskChatDraft draft, HelpdeskChatStep step, HelpdeskChatAccount account, int page = 0)
     {
         var choices = new List<HelpdeskChatChoice>();
         switch (step)
         {
             case HelpdeskChatStep.Organization:
-                foreach (var org in account.Organizations) choices.Add(new(Token(), "Select", org));
+                page = HelpdeskChatPageBuilder.Organizations(account.Organizations, page, choices);
                 break;
             case HelpdeskChatStep.Type: Add("Problem", "Improvement"); break;
             case HelpdeskChatStep.Privacy: Add("Private", "Shared"); break;
-            case HelpdeskChatStep.Photos: Add("Review"); break;
-            case HelpdeskChatStep.Review: Add("Send", "Change"); break;
+            case HelpdeskChatStep.Photos:
+                Add("Review");
+                for (var i = 1; i <= draft.Photos.Length; i++) choices.Add(HelpdeskChatChoice.Create("RemovePhoto", number: i));
+                break;
+            case HelpdeskChatStep.Review:
+                var pages = HelpdeskChatPageBuilder.Parts(draft).Count;
+                page = Math.Clamp(page, 0, pages - 1);
+                if (page > 0) Add("Previous");
+                if (page + 1 < pages) Add("Next");
+                else Add("Send", "Change");
+                break;
             case HelpdeskChatStep.Change:
                 if (account.Organizations.Count > 1) Add("EditOrg");
                 Add("EditType", "EditText", "EditPrivacy", "EditPhotos");
                 break;
         }
-        return draft with { Step = step, Choices = [.. choices] };
+        return draft with { Step = step, Page = page, Choices = [.. choices] };
 
-        static string Token() => $"sr:{Guid.NewGuid():N}";
         void Add(params string[] names)
         {
-            foreach (var name in names) choices.Add(new(Token(), name));
+            foreach (var name in names) choices.Add(HelpdeskChatChoice.Create(name));
         }
     }
 
     internal static HelpdeskChatDraft? Choose(HelpdeskChatDraft draft, HelpdeskChatAccount account, string token)
     {
         var choice = draft.Choices.FirstOrDefault(x => x.Token == token);
-        return choice?.Action switch
+        if (choice is null) return null;
+        if (choice.Action is "Next" or "Previous")
+            return Show(draft, draft.Step, account, draft.Page + (choice.Action == "Next" ? 1 : -1));
+        if (choice.Action == "RemovePhoto" && draft.Step == HelpdeskChatStep.Photos)
+        {
+            var photos = draft.Photos.Where((_, index) => index + 1 != choice.Number).ToArray();
+            return Show(draft with { Photos = photos }, HelpdeskChatStep.Photos, account);
+        }
+
+        return choice.Action switch
         {
             "Select" when choice.Organization is { } selected && selected.TenantId != Guid.Empty
                 && selected.PeriodId != Guid.Empty && account.Organizations.Contains(selected) =>
-                Show(draft with { Organization = selected }, HelpdeskChatStep.Type, account),
+                Show(draft with { Organization = selected, OrganizationNumber = choice.Number }, HelpdeskChatStep.Type, account),
             "Problem" => Show(draft with { Type = HelpdeskRequestType.Problem }, HelpdeskChatStep.Description, account),
             "Improvement" => Show(draft with { Type = HelpdeskRequestType.Improvement }, HelpdeskChatStep.Description, account),
             "Shared" => Show(draft with { Visibility = HelpdeskVisibility.Shared }, HelpdeskChatStep.Photos, account),
             "Private" => Show(draft with { Visibility = HelpdeskVisibility.Private }, HelpdeskChatStep.Photos, account),
             "Review" => Show(draft, HelpdeskChatStep.Review, account),
             "Change" => Show(draft, HelpdeskChatStep.Change, account),
-            "EditOrg" => Show(draft with { Organization = null, Type = null, Description = null, Visibility = null, Photos = [] },
+            "EditOrg" => Show(draft with
+            {
+                Organization = null,
+                OrganizationNumber = 0,
+                Type = null,
+                Description = null,
+                Visibility = null,
+                Photos = []
+            },
                 HelpdeskChatStep.Organization, account),
             "EditType" => Show(draft, HelpdeskChatStep.Type, account),
             "EditText" => Show(draft, HelpdeskChatStep.Description, account),

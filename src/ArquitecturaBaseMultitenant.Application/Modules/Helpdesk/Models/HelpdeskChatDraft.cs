@@ -7,6 +7,8 @@ internal sealed record HelpdeskChatDraft(Guid Id, Guid ChannelId, Guid ChatId, G
     DateTime? VerifiedAtUtc, DateTime ExpiresAtUtc, HelpdeskChatStep Step)
 {
     public HelpdeskChatOrganization? Organization { get; init; }
+    public int OrganizationNumber { get; init; }
+    public int Page { get; init; }
     public HelpdeskRequestType? Type { get; init; }
     public string? Description { get; init; }
     public HelpdeskVisibility? Visibility { get; init; }
@@ -20,8 +22,11 @@ internal enum HelpdeskChatStep
     Verify, None, Organization, Type, Description, Privacy, Photos, Review, Change, Confirmed, Expired, Revoked
 }
 
-internal sealed record HelpdeskChatChoice(string Token, string Action, HelpdeskChatOrganization? Organization = null)
+internal sealed record HelpdeskChatChoice(string Token, string Action, HelpdeskChatOrganization? Organization = null, int Number = 0)
 {
+    internal static HelpdeskChatChoice Create(string action, HelpdeskChatOrganization? organization = null, int number = 0) =>
+        new($"sr:{Guid.NewGuid():N}", action, organization, number);
+
     public override string ToString() => nameof(HelpdeskChatChoice);
 }
 
@@ -30,7 +35,7 @@ internal sealed record HelpdeskChatPhoto(string MediaId, string MimeType, string
     public override string ToString() => nameof(HelpdeskChatPhoto);
 }
 
-internal sealed record HelpdeskChatOrganization(Guid TenantId, Guid PeriodId, string Name)
+internal sealed record HelpdeskChatOrganization(Guid TenantId, Guid PeriodId, string Name, string? Slug = null)
 {
     public override string ToString() => nameof(HelpdeskChatOrganization);
 }

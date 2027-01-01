@@ -15,7 +15,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
 /// <summary>Dos consumidores comparten el estado simulado. Todo texto, foto, cuenta y opción son ficticios.</summary>
-public sealed class HelpdeskChatWriterTests
+public sealed partial class HelpdeskChatWriterTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly FakeTimeProvider _clock = new();

@@ -27,7 +27,7 @@ internal sealed class HelpdeskChatRouteResolver(IEnumerable<IServiceRequestConta
             if (candidate is not { Kind: TenantKind.Business, TenantStatus: TenantStatus.Active, MemberStatus: MemberStatus.Active }
                 || candidate.TenantId == Guid.Empty || row.ManagedByTenantId is { } owner && owner != candidate.TenantId) continue;
             var period = await CurrentPeriodAsync(userId, candidate.TenantId, ct);
-            if (period is { } id) organizations.Add(new(candidate.TenantId, id, candidate.Name));
+            if (period is { } id) organizations.Add(new(candidate.TenantId, id, candidate.Name, candidate.Slug));
         }
 
         var limit = (await settings.FindAsync(ct))?.MaxCaptures ?? HelpdeskSettingsLimits.DefaultCaptures;

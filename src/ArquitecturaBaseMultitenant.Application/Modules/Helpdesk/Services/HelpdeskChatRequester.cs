@@ -59,7 +59,7 @@ internal sealed class HelpdeskChatRequester(IHelpdeskChatRepository drafts, IHel
         var received = await source.SubmitOnceAsync(submission, ct);
         ct.ThrowIfCancellationRequested();
         if (await CurrentAsync(draft, checkpoint, ct) is null) return null;
-        return Notice(received ? "Confirmed" : "Uncertain", culture, draft.Organization.Name);
+        return Notice(received ? "Confirmed" : "Uncertain", culture, HelpdeskChatPageBuilder.Label(draft.Organization, draft.OrganizationNumber));
     }
 
     private static HelpdeskChatReply Notice(string key, CultureInfo culture, params object[] args) =>
@@ -68,17 +68,18 @@ internal sealed class HelpdeskChatRequester(IHelpdeskChatRepository drafts, IHel
 
     private static HelpdeskChatReply Prompt(HelpdeskChatDraft draft, HelpdeskChatAccount account, CultureInfo culture)
     {
-        var org = draft.Organization?.Name ?? string.Empty;
+        var org = HelpdeskChatPageBuilder.Label(draft.Organization, draft.OrganizationNumber);
         var limit = HelpdeskChatPolicy.Limit(account);
         var prompt = draft.Step switch
         {
             HelpdeskChatStep.Description => Format(draft.Type == HelpdeskRequestType.Problem ? "ProblemText" : "ImprovementText", org),
             HelpdeskChatStep.Photos => Format(draft.Photos.Length >= limit ? "Full" : "Photos", org, draft.Photos.Length, limit),
-            HelpdeskChatStep.Review or HelpdeskChatStep.Change => Format("Summary", org, Text(draft.Type!.Value.ToString()),
-                draft.Description!, Text(draft.Visibility!.Value.ToString()), draft.Photos.Length),
+            HelpdeskChatStep.Organization => HelpdeskChatPageBuilder.OrganizationPrompt(draft, culture),
+            HelpdeskChatStep.Review => HelpdeskChatPageBuilder.Review(draft, culture),
+            HelpdeskChatStep.Change => Format("WhatToChange", org),
             _ => Format(draft.Step.ToString(), org),
         };
-        return new(prompt, draft.Choices.ToDictionary(x => x.Token, x => x.Organization?.Name ?? Text(x.Action)));
+        return new(prompt, draft.Choices.ToDictionary(x => x.Token, x => HelpdeskChatPageBuilder.Title(x, culture)));
 
         string Text(string key) => HelpdeskTexts.Get("Chat." + key, culture);
         string Format(string key, params object[] args) => DisplayFormatter.FormatResource(Text(key), culture, args);

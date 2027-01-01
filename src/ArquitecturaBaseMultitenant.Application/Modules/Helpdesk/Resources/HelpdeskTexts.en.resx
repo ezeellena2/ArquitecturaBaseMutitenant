@@ -26,6 +26,11 @@
   <data name="Chat.Photos" xml:space="preserve"><value>{0} · You can attach photos. You have {1} of {2}.</value></data>
   <data name="Chat.Full" xml:space="preserve"><value>{0} · You have {1} of {2} photos. You can now review the request.</value></data>
   <data name="Chat.Review" xml:space="preserve"><value>Review request</value></data>
+  <data name="Chat.Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Chat.Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Chat.RemovePhoto" xml:space="preserve"><value>Remove photo {0}</value></data>
+  <data name="Chat.Part" xml:space="preserve"><value>Part {0} of {1}</value></data>
+  <data name="Chat.WhatToChange" xml:space="preserve"><value>What would you like to change in the request for {0}?</value></data>
   <data name="Chat.Summary" xml:space="preserve"><value>Support will receive this request.
 Organization · {0}
 Type · {1}
