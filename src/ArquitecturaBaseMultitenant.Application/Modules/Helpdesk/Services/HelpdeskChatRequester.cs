@@ -54,8 +54,8 @@ internal sealed class HelpdeskChatRequester(IHelpdeskChatRepository drafts, IHel
             return null;
         var request = new CreateHelpdeskRequest(draft.Type, HelpdeskTexts.Get("Chat." + draft.Type.Value, culture),
             draft.Description, draft.Visibility, null);
-        var submission = new HelpdeskChatSubmission(draft.Id, account.UserId, account.MethodId, account.VerifiedAtUtc,
-            draft.Organization, request, draft.Photos);
+        var submission = new HelpdeskChatSubmission(draft.Id, draft.ChannelId, draft.ChatId, checkpoint.MessageId,
+            draft.ExpiresAtUtc, account.UserId, account.MethodId, account.VerifiedAtUtc, draft.Organization, request, draft.Photos);
         var received = await source.SubmitOnceAsync(submission, ct);
         ct.ThrowIfCancellationRequested();
         if (await CurrentAsync(draft, checkpoint, ct) is null) return null;

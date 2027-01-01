@@ -43,7 +43,8 @@ internal sealed record HelpdeskChatReply(string Text, IReadOnlyDictionary<string
     public override string ToString() => nameof(HelpdeskChatReply);
 }
 
-internal sealed record HelpdeskChatSubmission(Guid DraftId, Guid UserId, Guid MethodId, DateTime VerifiedAtUtc,
+internal sealed record HelpdeskChatSubmission(Guid DraftId, Guid ChannelId, Guid ChatId, Guid MessageId,
+    DateTime ExpiresAtUtc, Guid UserId, Guid MethodId, DateTime VerifiedAtUtc,
     HelpdeskChatOrganization Organization, CreateHelpdeskRequest Request, IReadOnlyList<HelpdeskChatPhoto> Photos)
 {
     public HelpdeskRequestOrigin Origin { get; } = HelpdeskRequestOrigin.WhatsApp;
