@@ -1,8 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
 using ArquitecturaBaseMultitenant.Infrastructure.Time;
@@ -107,6 +109,40 @@ public sealed class ModuleCalendarPolicyTests
         Assert.True(shorter.IsSuccess);
         Assert.Equal(NewYear.AddDays(1).UtcDateTime, shorter.Value.NoticeDueAtUtc);
         Assert.Equal(NewYear.UtcDateTime, sealedPrice.Value.NoticeDueAtUtc);
+    }
+
+    [Fact]
+    public async Task A_price_notice_and_a_trial_keep_their_original_clocks_when_settings_change()
+    {
+        var calendar = Calendar;
+        var origin = Offered with { TimeZoneId = "Pacific/Honolulu" };
+        var reviewed = calendar.Preview(origin, false, 5)!.Offer;
+        var period = calendar.Confirm(origin, false, 5, reviewed).Value;
+        var trial = (TrialId: Guid.NewGuid(), period.EndsOn, period.TimeZoneId, period.EndsAtUtc);
+        var startsOn = new DateOnly(2027, 1, 13);
+        var schedule = (await calendar.ScheduleAsync(startsOn, 7, TestContext.Current.CancellationToken)).Value;
+        var price = (PriceId: Guid.NewGuid(), SubscriptionId: Guid.NewGuid(),
+            Amount: new Money(10m, CurrencyCode.Create("ARS").Value), schedule.StartsOn, schedule.TimeZoneId,
+            schedule.StartsAtUtc, schedule.NoticeDays, schedule.NoticeDueAtUtc);
+
+        // El aviso vence a las 00:00 de Buenos Aires. En Honolulu todavía no terminó el último día.
+        var moved = origin with { TimeZoneId = "Asia/Tokyo" };
+        var revised = (await calendar.ScheduleAsync(startsOn, 4, TestContext.Current.CancellationToken)).Value;
+        clock.SetUtcNow(new DateTimeOffset(2027, 1, 6, 3, 0, 0, TimeSpan.Zero));
+        ModuleNoticePolicy Manager() => new(TenantStatus.Active, MemberStatus.Active, [Permissions.Modules.Manage],
+            clock.GetUtcNow().UtcDateTime);
+        Assert.True(Manager().PriceChanging(price, price));
+        Assert.False(Manager().PriceChanging(price, price with
+        {
+            NoticeDays = revised.NoticeDays,
+            NoticeDueAtUtc = revised.NoticeDueAtUtc,
+        }));
+        Assert.False(Manager().TrialEnded(moved.Module, [], trial, trial, false));
+
+        clock.Advance(TimeSpan.FromHours(7));
+        Assert.Equal(new DateOnly(2027, 1, 5), trial.EndsOn);
+        Assert.True(Manager().TrialEnded(moved.Module, [], trial, trial, false));
+        Assert.False(Manager().TrialEnded(moved.Module, [], trial, trial with { TimeZoneId = moved.TimeZoneId }, false));
     }
 
     [Fact]
