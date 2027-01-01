@@ -17,7 +17,7 @@ _Fecha de origen · 2026-12-16_
 | Entrega | Qué puede hacer la gente al terminar | Arranca con |
 |---|---|---|
 | **1 · Ver y pedir** | La organización ve sus módulos y pide uno. Plataforma decide | Integrada en #262 y front #105 |
-| **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | Tras el sí del 3/1 y el historial de avisos. Coordinar base y catálogo |
+| **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | En marcha por partes independientes. Coordinar base y catálogo. B12 espera el historial de Avisos |
 | **3 · WhatsApp apagado y de vuelta** | Cortar WhatsApp de verdad en una emergencia, y revisar lo que quedó esperando al reactivarlo | B13 puede hacerse sin la 2. Esperar autorización y turno tras el corte |
 | **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta y darse de baja, sin plata real | Entrega 2 en `main`. K2, con la cuenta de prueba |
 | **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado | La decisión de KAN-573 |
@@ -91,7 +91,7 @@ Reusar las [pantallas y sus pruebas](spec-parte-tareas.md#front) de organizació
 
 ## Entrega 2 · Prueba, precios y topes
 
-**Punto de partida del 28/12.** En `8e00b46e7`, `ModuleLimitResolver` solo lee el máximo de Plataforma e ignora la organización tanto en `ResolveAsync` como en `ResolveManyAsync`. Ampliar ambos en B11. Con excepción 800, plan 500 y máximo 2.000, vencer la excepción debe devolver 500. Si baja el máximo a 350, ambos caminos devuelven 350.
+**Primer tramo de B11.** En `34947e146`, `ModuleLimitResolver` solo lee el máximo de Plataforma e ignora la organización tanto en `ResolveAsync` como en `ResolveManyAsync`. Probar por separado `ModuleLimitPolicy` con lecturas simuladas de la misma clave y organización. Luego conectar ambos caminos con la misma regla. Con excepción 800, plan 500 y máximo 2.000, vencer la excepción debe devolver 500. Si baja el máximo a 350, ambos caminos devuelven 350.
 
 **Antes de ampliar canales.** `OrganizationModuleReadSource` ya publica `org_modules@1`. Actualizar descripción, ayuda, contrato y ejemplos junto con la versión 2. Conservar la lectura anterior durante la convivencia. Medir espacio del catálogo con `AssistantTurnRoomTests` y coordinar la selección de herramientas con IA. Respetar [la matriz](spec-parte-canales.md) y [los cuatro hechos de la entrega](spec-parte-invariantes.md#avisos). Sin proveedor real ni cobro.
 
@@ -108,7 +108,7 @@ Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un pla
 | F10 · Topes de una organización | La vista «Topes» de la ficha | Motivo, vencimiento, 409 y valor que rige |
 | F11 · Plazos | Dos plazos en Configuración de Plataforma | Mínimos, máximos y lo prometido que no cambia |
 
-Toca `PlatformSettings`: un solo dueño de esa tabla por vez, con el panel de trabajos, Marca y Soporte.
+**Dependencias.** Reservar solo los plazos de P16 y P17 en `MS-Configuracion`. Para cambiar `PlatformSettings` acordar turno con el panel de trabajos, Marca y Soporte. B12 puede probar las reglas con dobles. Para registrar una vez cada hecho por período en la misma transacción necesita N1 B3 y B4. B5, B6 y B8 cubren lectura autorizada, campana y señal, B9 el plazo y B10 la consulta del historial. Reusar ese historial.
 
 ### Cómo arrancar cada parte
 
