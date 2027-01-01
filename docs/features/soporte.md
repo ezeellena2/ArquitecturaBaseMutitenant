@@ -25,6 +25,8 @@ El pedido pasa a **Míos** y se puede seguir leyendo al resolverse. Cada partici
 
 ## Incidentes de Sistema
 
+En el banco aislado, cada copia escucha su cola local solo cuando Soporte está habilitado y el banco declara las fuentes de prueba. Un error de origen desconocido se descarta. Cada registro admitido lleva la huella y el ámbito originales. La cola admite 256 capturas por copia y cuenta los descartes sin bloquear al emisor. Una caída antes del guardado puede perder esas capturas. La recuperación por referencia parte del incidente ya guardado.
+
 Plataforma configura el límite de altas diarias con el mismo permiso, segundo factor reciente, versión y motivo que los demás [topes de Soporte](../manual/plataforma/soporte-topes.mdx). El valor inicial de `HelpdeskSettingsLimits.DefaultDailyIncidentLimit` es 20. El servidor lee el valor vigente al dar de alta una huella. La cuenta se reinicia a medianoche UTC y se lleva por separado en cada organización y en Plataforma. Con cero se siguen contando y reabriendo incidentes existentes.
 
 Con `helpdesk.readall`, la organización ve una proyección sin diagnóstico en **De todos**. La consulta de incidentes en Plataforma exige `platform.helpdesk.read`. Solo el detalle incluye tipo, categoría y código. La aplicación conserva la hora de la última falla para compararla con el cierre efectivo en SOP, incluso si recibe el historial después de la repetición.
