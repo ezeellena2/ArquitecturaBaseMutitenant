@@ -63,6 +63,39 @@
 
 **Errores.** 400 `Validation.Failed`. 401 y 403 de siempre. 404 `Platform.ScheduledJob.NotFound`, también para uno de un módulo quitado. En la 2: 409 `General.ConcurrencyConflict` si cambió la versión, 409 `Platform.ScheduledJob.TurnedOff` al correr uno frenado y 422 `Platform.ScheduledJob.NotConfigurable`.
 
+## K2 · Horarios y ejecuciones
+
+**Contrato previsto.** K1 conserva sus cinco lecturas. Esta sección define las tres rutas nuevas de Trabajos. La [matriz de E10](../../despliegue/10-contrato/plan.md#matriz-por-tarea) fija las condiciones de cada alta posterior, sin publicar rutas paralelas. La política se lee desde B8. Solo después del relevo de todas las copias se habilitan las escrituras B9 y B10. Los dobles HTTP no habilitan controles en la aplicación.
+
+| Ruta bajo `/api/platform/scheduled-jobs/{id}` | Permiso de Plataforma | Resultado |
+|---|---|---|
+| `GET next-runs` | `read` | 200 con `nextRunsUtc`, las tres próximas fechas en orden para un horario automático. No guarda ni reserva una ejecución. |
+| `PUT` | `manage` y prueba reciente de segundo factor | 200 con la política efectiva, su nueva versión y la próxima ejecución. No corre el trabajo. |
+| `POST runs` | `run` y prueba reciente de segundo factor | 202 con `number` consultable en `GET /api/platform/scheduled-jobs/runs?number=…`. Aceptación y resultado son distintos. |
+
+`manage` y `run` incluyen lectura y son independientes entre sí. Los permisos se publican con su primera ruta. Las dos escrituras son sensibles y se auditan con motivo. Nunca se introduce la prueba de segundo factor en la dirección.
+
+**Ejemplo del trabajo 7.** Para la vista previa del 27/12/2026, enviar `kind=weekly&days=1&days=4&timeOfDay=03%3A00%3A00&timeZoneId=America%2FArgentina%2FBuenos_Aires`. El servidor devuelve `{"nextRunsUtc":["2026-12-28T06:00:00Z","2026-12-31T06:00:00Z","2027-01-04T06:00:00Z"]}`. Los días usan ISO, lunes 1 a domingo 7, sin duplicados. Una semana necesita al menos un día. En `daily` se omiten los días. Hora civil con precisión de minuto y segundos en cero. Ante un salto de hora se usa el primer instante válido y ante una repetición se ejecuta una vez.
+
+Cuerpo del cambio para `rate-limit.counter-cleanup`
+
+```json
+{ "mode": "automatic", "schedule": { "kind": "weekly", "days": [1, 4], "timeOfDay": "03:00:00", "timeZoneId": "America/Argentina/Buenos_Aires" },
+  "pausedUntilUtc": null, "version": 1, "reason": "Evitar el cierre diario" }
+```
+
+El listado y la ficha de K1 suman `policy` para los trabajos habilitados. El cambio devuelve esa misma forma. El horario guardado sigue disponible para reanudar. La versión se obtiene al leer, incluso con el horario de origen.
+
+```json
+{ "mode": "automatic", "schedule": { "kind": "weekly", "days": [1, 4], "timeOfDay": "03:00:00", "timeZoneId": "America/Argentina/Buenos_Aires" },
+  "allowedModes": ["automatic", "manual", "disabled"], "pausedUntilUtc": null, "version": 2, "nextRunAtUtc": "2026-12-28T06:00:00Z" }
+```
+
+- El 7 admite también `manual` y `disabled`, ambos sin próxima fecha. Solo el primero permite correr a pedido mientras no haya programación.
+- El 8 (`idempotency.cleanup`) y el 14 (`whatsapp.flow-session-cleanup`) admiten `automatic` o `paused`. Solo al pausar se exige `pausedUntilUtc` futuro. Tope de siete días continuos desde el inicio de la pausa, incluso al editarla. Se informa la primera fecha elegible al volver. No se recuperan turnos omitidos.
+- Para ejecutar, enviar `{"version":2,"reason":"Revisar la limpieza pendiente","confirmed":true}` e `Idempotency-Key` con UUID no vacío. Ejemplo de aceptación: `{"number":486}`. La misma intención con la misma clave recupera el número sin una segunda ejecución. Tras perder la respuesta, conservar la clave. Un pedido pendiente vence a los diez minutos. Al iniciar, revalidar permiso, operador, plazo y modo. Una omisión se ve en el historial.
+- ProblemDetails de K1 y los errores indicados arriba. El 409 por versión conserva el borrador y obliga a releer. Pausado o desactivado impide correr. Clave ausente o inválida da 400 `Request.IdempotencyKeyRequired` y usarla para otro cuerpo da 422 `Request.IdempotencyKeyReused`. Probar TR-07 y TR-08 con el reloj del servidor. La equivalencia de fechas, la durabilidad y el relevo requieren las pruebas de B8–B10.
+
 ## Datos
 
 **Ubicación (H01).** Horario e historial van en la base central, esquema `platform`. `dispatch` está en las dos bases: hoy se lee la única que hay, y cuando haya más se suma por destino.
