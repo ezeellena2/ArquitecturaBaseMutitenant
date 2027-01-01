@@ -25,7 +25,7 @@ import { renovar, exigirTraslado, contratoRenovado } from './renovar-bases.mjs';
 import { revisarEntrega, leerDevolucion, comprobarDevolucion, olvidarDevolucion, cambiosDeCorreccion,
   sumarContenido, huellaIndividual } from './devolucion.mjs';
 import { analizar, revisarLineas, revisarEnlaces, comandos, exigirResultado, esPrueba } from './controles.mjs';
-import { exigirRegresion, exigirRojo, pruebasRojas, manifiesto, guardar, invalidar, validarPr } from './entrega.mjs';
+import { exigirRegresion, exigirRojo, pruebasRojas, manifiesto, guardar, invalidar, validarPr, conservarEntrega } from './entrega.mjs';
 import { registrar, consumo, metricas } from './metricas.mjs';
 import { areas, comprobarTicket } from '../../docs-site/impacto.mjs';
 
@@ -114,9 +114,9 @@ function leerReanudacion(rutas) {
 }
 
 function validarReanudacion({commit,motivo}) {
-  if (typeof commit!=='string' || !/^(back|front)\/[a-f0-9]{10}$/.test(commit) ||
+  if (typeof commit!=='string' || !/^(?:back\/[a-f0-9]{10}(?:,front\/[a-f0-9]{10})?|front\/[a-f0-9]{10})$/.test(commit) ||
       typeof motivo!=='string' || !motivo.trim() || /[\x00-\x1f\x7f]/.test(motivo))
-    throw new Error('Indicá --retomar=repo/hash de la mención revisada y --motivo="qué falta".');
+    throw new Error('Indicá --retomar=repo/hash o --retomar=back/hash,front/hash y --motivo="qué falta".');
   return {commit,motivo};
 }
 
@@ -124,21 +124,28 @@ function validarReanudacion({commit,motivo}) {
 // buscamos menciones fuera de esa ventana, también en ramas ya integradas.
 async function comprobarMencion(roots,bases,key,reanudacion,previa) {
   const {commit}=validarReanudacion(reanudacion);
-  const [repo,prefijo]=commit.split('/');
+  const revisadas=new Map();
   const error='Revisá la mención actual de '+key+' antes de retomar · ';
   const consultar=(r,...args)=>git(roots[r],['--no-replace-objects',...args]);
-  const sha=(await consultar(repo,'rev-parse','--disambiguate='+prefijo)).trim();
-  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error(error+'SHA ausente o ambiguo '+commit);
-  const asunto=(await consultar(repo,'log','-1','--format=%H %s',sha,'--')).trim();
-  if (!asunto.startsWith(sha+' ') || !new RegExp('\\b'+key+'\\b','i').test(asunto))
-    throw new Error(error+'el asunto de '+commit+' no identifica el ticket');
-  const base=previa ? previa.bases?.[repo] : bases[repo];
-  if (!/^[a-f0-9]{40}$/.test(base) || (await consultar(repo,'merge-base',sha,base)).trim()!==sha)
-    throw new Error(error+commit+' no pertenece a la base');
-  for (const [r,fin] of Object.entries(bases)) {
+  for (const referencia of commit.split(',')) {
+    const [repo,prefijo]=referencia.split('/');
+    const sha=(await consultar(repo,'rev-parse','--disambiguate='+prefijo)).trim();
+    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error(error+'SHA ausente o ambiguo '+referencia);
+    const asunto=(await consultar(repo,'log','-1','--format=%H %s',sha,'--')).trim();
+    if (!asunto.startsWith(sha+' ') || !new RegExp('\\b'+key+'\\b','i').test(asunto))
+      throw new Error(error+'el asunto de '+referencia+' no identifica el ticket');
+    const base=previa ? previa.bases?.[repo] : bases[repo];
+    if (!/^[a-f0-9]{40}$/.test(base) || (await consultar(repo,'merge-base',sha,base)).trim()!==sha)
+      throw new Error(error+referencia+' no pertenece a la base');
+    revisadas.set(repo,sha);
+  }
+  // Una referencia solo cubre su propio repositorio. En el otro se controla toda la historia.
+  for (const r of ['back','front']) {
+    const fin=bases[r];
+    if (!/^[a-f0-9]{40}$/.test(fin)) throw new Error(error+'base inválida de '+r);
     if ((await consultar(r,'rev-parse','--is-shallow-repository')).trim()!=='false')
       throw new Error(error+'historia incompleta en '+r);
-    const rango=r===repo ? sha+'..'+fin : fin;
+    const rango=revisadas.has(r) ? revisadas.get(r)+'..'+fin : fin;
     const log=await consultar(r,'log','--format=%H %s','-i','--fixed-strings','--grep=KAN-',rango,'--');
     const otra=log.split('\n').find(l=>claves(l).includes(key));
     if (otra) throw new Error(error+r+'/'+otra.slice(0,10));
@@ -468,6 +475,7 @@ async function operar(roots, args, runner) {
       return informe+'\nReserva ampliada.';
     }
     const previas = local.rutas.filter(r=>!seleccion.includes(r));
+    if (reanudacion?.commit.includes(',') && !previa) await conservarEntrega(dir,key);
     await writeFile(estado,JSON.stringify({key,rutas:seleccion,previas,bases:local.bases,reanudacion,devolucion}),{flag:'wx',mode:0o600});
     await invalidar(dir,key);
     await registrar(dir,key,'inicio');

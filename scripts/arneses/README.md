@@ -152,6 +152,7 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `reservar-manual KAN-90001 <pr> <padre> back/docs/manual/<área>/<página>.mdx <ejemplo> <prueba> <sha256>` | Antes de editar, acordá con quien integra los dos números de línea y el SHA-256 de la fuente completa esperada en UTF-8 con LF. Solo una página ya entregada y libre. |
 | `validar-manual KAN-90001 <hijo>` | Verifica las dos aclaraciones de texto en Paso a paso y Para probar, la página convertida, las reglas y la cobertura de Manual y QA. Conserva el expediente y exige revisión del incremento. [Procedimiento](../../.agents/skills/ticket/SKILL.md#aclaración-del-manual-publicado). |
 | `revision KAN-90001 1 2` | Registra dos hallazgos de la primera vuelta. Invalida la entrega para el PR y conserva la base, las rutas y la huella en `KAN-90001.devuelta.json`. Cero indica aprobación. |
+| `preparar` e `iniciar` con `--retomar=back/0123456789,front/abcdef0123 --motivo="Qué queda pendiente"` | Para una entrega parcial integrada en ambos repos, después de la clave y antes de las rutas. Revisá la última mención de cada lado. Si solo uno menciona el ticket, usá únicamente su referencia. Se rechaza toda mención posterior en cualquiera de los dos. [Procedimiento](../../.agents/skills/ticket/SKILL.md). |
 | `preparar KAN-90001 --devolucion=1` e `iniciar KAN-90001 --devolucion=1` | Retoman solo la vuelta local indicada. Comprueban el contenido exacto, las rutas en Git y la mención revisada, si había una. Al retomar, la aprobación se comprueba en la historia de ambos repos aunque haya salido de los últimos 200 commits. No admiten rutas adicionales. La consulta no reserva. |
 | `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |
 
@@ -168,6 +169,10 @@ El coordinador no escribe en Jira ni GitHub. La comprobación previa a publicar 
 ```bash
 node --test "scripts/arneses/coordinador/*.test.mjs"
 ```
+
+### Retomar un par ya integrado
+
+`preparar` solo informa. Al iniciar con las dos referencias, si hay una entrega anterior, el coordinador guarda y compara sus bytes en `.local/arneses/coordinador/historial/<clave>.<sha256>.entrega.json` antes de abrir la reserva. Si se interrumpe antes de reservar, repetí con el mismo par comprobado. Solo se reutiliza una copia idéntica. Una diferencia detiene el inicio. Si ya hay reserva, consultá su estado y continuá con el dueño. El historial no habilita publicaciones. Cada complemento requiere sus propias pruebas y su entrega.
 
 ### Renovar las bases de una reserva
 
