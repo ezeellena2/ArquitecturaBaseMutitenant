@@ -99,12 +99,12 @@ Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un pla
 
 | Tarea | Qué hace | Prueba |
 |---|---|---|
-| B9 · R · Precios y plazos | `ModulePrices`, que nunca se edita, P02 y P04, con los topes incluidos. Los dos plazos en P16 y P17 | Fecha y moneda, dos precios futuros, uno repetido y uno que se intenta cambiar. Un plazo se lee sin poder guardarlo, y lo prometido no cambia |
-| B10 · R · Prueba gratis | El registro único de `ModuleTrials`, la vía `SelfTrial` y O05. Al vencer, un mensaje con entrega diferida avisa. El corte lo hace el reloj, no el mensaje. «Apagar», en la ficha, termina también la prueba | Dos personas a la vez: una prueba. Una cortesía de Plataforma no la gasta. Con RabbitMQ caído se corta igual |
+| B9 · R · Precios y plazos | `ModulePrices`, que nunca se edita, P02 y P04, con los topes incluidos. P16 y P17 fijan los plazos. Toda vigencia empieza a las 00:00 de Buenos Aires. Sellar el instante y el preaviso sin cambiar la cobertura pagada | Fecha y moneda, dos precios futuros, uno repetido y uno que se intenta cambiar. Un plazo se lee sin poder guardarlo, y lo prometido no cambia |
+| B10 · R · Prueba gratis | O01 anticipa el último día. O05 confirma y conserva la promesa en `ModuleTrials` y `SelfTrial`. Uso inmediato y días completos en la zona de la organización. Al vencer, un mensaje con entrega diferida avisa. El corte lo hace el reloj, no el mensaje. «Apagar», en la ficha, termina también la prueba | Dos personas a la vez: una prueba. Una cortesía de Plataforma no la gasta. Con RabbitMQ caído se corta igual |
 | B11 · R · Topes | `ModuleLimitResolver` mira la excepción, el plan y el máximo. P13 a P15. Cada módulo dice qué topes se muestran, con nombre y unidad | Excepción vencida, máximo que baja, dos últimas reservas a la vez y Redis cortado en una copia |
 | B12 · Avisos y canales | `ModuleTrialEnded`, `ModulePriceChanging` y los dos de P4, `ModuleAccessEnding` y `ModuleAccessEnded`, con el mismo mensaje diferido. `org_modules@2` con precio y topes, las acciones de la ficha y, para Plataforma, a quién se le termina pronto. La marca «Se puede pedir» se separa de la oferta | Las preguntas 1 y 9 con precio. Sin importes de cobros. El aviso de precio con cientos de organizaciones |
-| F8 · Módulos con precio y prueba | Precio, topes y «Probar gratis» en la página | Prueba ya usada, precio que viene y módulo sin precio |
-| F9 · Ficha y precio nuevo | `MS-Ficha` y `MS-Precio` | No se edita, y la ayuda se lee con teclado y con el dedo |
+| F8 · Módulos con precio y prueba | Precio en hora de Buenos Aires, topes y «Probar gratis» con último día incluido antes y después de aceptar | Prueba ya usada, precio que viene y módulo sin precio |
+| F9 · Ficha y precio nuevo | `MS-Ficha` y `MS-Precio` con zona de vigencia y fecha mínima del servidor | No se edita, y la ayuda se lee con teclado y con el dedo |
 | F10 · Topes de una organización | La vista «Topes» de la ficha | Motivo, vencimiento, 409 y valor que rige |
 | F11 · Plazos | Dos plazos en Configuración de Plataforma | Mínimos, máximos y lo prometido que no cambia |
 
@@ -112,11 +112,11 @@ Contrato y tablas, en [datos y contrato](spec-parte-datos-y-contrato.md). Un pla
 
 ### Cómo arrancar cada parte
 
-Con la entrega 2 habilitada tras el corte, seguir este orden.
+Avanzar por partes independientes. La conexión con los datos espera su turno de base.
 
 **Back.** Confirmar B9–B12 con el contrato vigente y reservar el turno de base. Reusar `TenantFeatureWriter` y las políticas de oferta. Probar con dos réplicas, cambio de permiso entre consulta y escritura, otra organización y reentrega.
 
-**Front.** Una vez fijado el contrato, regenerar tipos y ejecutar F8–F11. Contrastar `ModulesPage.tsx`, `CatalogPage.tsx` y `OrganizationModulesTab.tsx` con los tableros en escritorio y celular. Verificar teclado, versiones anteriores y plazos solo de lectura.
+**Front.** Verificar primero las piezas aprobadas de F8 y F9 con dobles. Al recibir el pase de contrato, regenerar tipos y conectar F8–F11. Contrastar `ModulesPage.tsx`, `CatalogPage.tsx` y `OrganizationModulesTab.tsx` con los tableros en escritorio y celular. Verificar teclado, versiones anteriores y plazos solo de lectura.
 
 ## Entrega 3 · WhatsApp apagado y de vuelta
 
