@@ -105,7 +105,7 @@ public sealed class HelpdeskPlatformBudgetTests
 
     private sealed class Local : IHelpdeskClassificationOfferReader, IPlatformClassificationTransport, IOpenRouterConnectionRepository
     {
-        private readonly HelpdeskClassificationOffer offer;
+        private readonly HelpdeskClassificationOfferRow offer;
         private readonly PlatformOpenRouterConnection connection;
         public int Sends { get; private set; }
 
@@ -142,10 +142,10 @@ public sealed class HelpdeskPlatformBudgetTests
             services.AddScoped<IRequestClassifier, PlatformRequestClassifier>();
         }
 
-        public Task<HelpdeskClassificationOffer?> FindAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
-            Task.FromResult<HelpdeskClassificationOffer?>(target == offer.Selection.Target ? offer : null);
-        public Task<OpenRouterReceiptReading?> FindReceiptAsync(Guid operationId, Guid attemptId, CancellationToken ct) =>
-            Task.FromResult<OpenRouterReceiptReading?>(null);
+        public Task<HelpdeskClassificationOfferRow?> FindAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
+            Task.FromResult<HelpdeskClassificationOfferRow?>(target == offer.Selection.Target ? offer : null);
+        public Task<HelpdeskClassificationReceiptRow?> FindReceiptAsync(Guid operationId, Guid attemptId, CancellationToken ct) =>
+            Task.FromResult<HelpdeskClassificationReceiptRow?>(null);
         public Task<(uint Version, PlatformOpenRouterConnection? Connection)> ReadAsync(CancellationToken ct) =>
             Task.FromResult<(uint, PlatformOpenRouterConnection?)>((1, connection));
         public Task<(uint Version, PlatformOpenRouterConnection? Connection)> LockAsync(CancellationToken ct) => throw new NotSupportedException();

@@ -209,6 +209,12 @@ internal sealed partial class HelpdeskContractContributor : IHttpContractContrib
         }
     }
 
+    private static bool CanReturnRequestNotFound(string path, HttpMethod method) =>
+        path == NoticePreferences || path.StartsWith(Organization + Detail, StringComparison.Ordinal)
+        || path.EndsWith(IncidentDetail, StringComparison.Ordinal)
+        || path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal)
+        || path == Block || method == HttpMethod.Post;
+
     private static List<HttpContractError> Errors(string path, HttpMethod method)
     {
         List<HttpContractError> errors =
@@ -220,10 +226,7 @@ internal sealed partial class HelpdeskContractContributor : IHttpContractContrib
         ];
         if (path.StartsWith(Organization, StringComparison.Ordinal))
             errors.Add(Contract.CoreError(403, "Legal.AcceptanceRequired"));
-        if (path == NoticePreferences || path.StartsWith(Organization + Detail, StringComparison.Ordinal)
-            || path.EndsWith(IncidentDetail, StringComparison.Ordinal)
-            || path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal)
-            || path == Block || method == HttpMethod.Post)
+        if (CanReturnRequestNotFound(path, method))
             errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
         if (path != Organization + "/limits" && (path != Settings || method == HttpMethod.Put))
         {

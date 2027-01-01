@@ -38,7 +38,7 @@ internal sealed class HelpdeskClassificationReader(HelpdeskSyncGuard scope, IHel
 
     public async Task<OpenRouterReceiptReading?> FindReceiptAsync(Guid operationId, Guid attemptId, CancellationToken ct)
     {
-        var receipt = await offers.FindReceiptAsync(operationId, attemptId, ct);
+        var receipt = (await offers.FindReceiptAsync(operationId, attemptId, ct))?.Reading;
         if (receipt is not { Authorized: true, Final: true }) return null;
         var attempt = receipt.Receipt.Attempt;
         return attempt.OperationId == operationId && attempt.AttemptId == attemptId
@@ -46,7 +46,7 @@ internal sealed class HelpdeskClassificationReader(HelpdeskSyncGuard scope, IHel
             && receipt.Quote.Binding == attempt.Binding ? receipt : null;
     }
 
-    private async Task<HelpdeskClassificationOffer?> CurrentAsync(HelpdeskTicketTarget target, CancellationToken ct)
+    private async Task<HelpdeskClassificationOfferRow?> CurrentAsync(HelpdeskTicketTarget target, CancellationToken ct)
     {
         if (!target.IsValid || scope.TenantId != target.OrganizationId || !await scope.IsEnabledAsync(ct)) return null;
         var offer = await offers.FindAsync(target, ct);
@@ -76,7 +76,7 @@ internal sealed class HelpdeskClassificationReader(HelpdeskSyncGuard scope, IHel
         return await scope.IsEnabledAsync(ct) ? offer : null;
     }
 
-    private static bool Matches(HelpdeskTicketTarget target, HelpdeskClassificationOffer offer)
+    private static bool Matches(HelpdeskTicketTarget target, HelpdeskClassificationOfferRow offer)
     {
         var selection = offer.Selection;
         var quote = offer.Tariff.Quote;

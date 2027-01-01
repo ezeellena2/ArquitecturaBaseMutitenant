@@ -57,7 +57,9 @@ Con 0 se impide crear incidentes nuevos. Las repeticiones de una falla ya regist
 
 ## Comportamientos no obvios
 
-**Revisar cambios** se habilita cuando modificás algún valor válido. Al configurar los presupuestos por primera vez, completá los dos importes. Si después modificás solo uno, el otro conserva su valor. Si volvés a los valores guardados, se deshabilita otra vez.
+**Revisar cambios** se habilita cuando modificás algún valor. Si volvés a los valores guardados, se deshabilita otra vez.
+
+Al configurar los presupuestos por primera vez, completá los dos importes. Si después modificás solo uno, el otro conserva su valor. Si dejás un importe en blanco mientras editás los presupuestos o ingresás un valor fuera de rango, al tocar **Revisar cambios** el foco pasa al campo que tenés que corregir. No se guarda nada.
 
 Antes de acortar un plazo de conservación, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer.
 
@@ -80,6 +82,7 @@ Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene q
 
 | Mensaje | Qué hacer |
 |---|---|
+| Completá los dos importes. Para pausar, ingresá cero. | Completá el presupuesto que falta. Con un tope en cero se reciben los pedidos sin clasificarlos. |
 | Tiene que ser igual o mayor que «Después de cerrado». | Revisá ambos plazos. Por ejemplo, con 365 días después del cierre, elegí 365 o más en **Sin cambios**. |
 | «Otra persona cambió la configuración de Soporte mientras la editabas. Tus cambios siguen acá.» | Revisá tu borrador antes de elegir **Volver a leer**. Si tenés cambios pendientes, confirmá **Salir sin guardar** para cargar los valores vigentes. Volvé a aplicar solo los cambios necesarios. |
 
@@ -94,6 +97,7 @@ Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene q
 - Acortá un plazo y elegí **Revisar cambios**. Leé la advertencia de borrado. Sin motivo, **Guardar cambios** debe seguir deshabilitado. Cancelá y verificá que los valores guardados se mantengan.
 - En una instalación de prueba con videos, guardá 1 MiB, 1 minuto y 1 permiso por hora. Comprobá que se conserven los presupuestos. Desde **Nuevo pedido**, probá un MP4 de más de 1 MiB y después uno más chico de menos de un minuto. El primero debe quedar afuera. Una segunda carga nueva de la misma persona dentro de la hora debe avisar que alcanzó el límite.
 - Con otra cuenta que tenga permiso para pedir ayuda, probá un MP4 de menos de 1 MiB que dure más de un minuto. Verificá que no puedas adjuntarlo. Restaurá los límites anteriores y comprobá que queden registrados los motivos de ambos cambios.
+- En un simulador, completá solo uno de los dos presupuestos por primera vez y tocá **Revisar cambios**. Comprobá que el foco pase al importe faltante. Completalo, ingresá un valor que supere el máximo en el otro campo y volvé a revisar. Verificá que se señale el importe fuera de rango y que en ninguno de los dos casos se guarden cambios.
 - En un simulador, editá los dos presupuestos. Revisá el valor anterior y el nuevo de cada uno. Comprobá que no puedas confirmar con un motivo en blanco. Cancelá y verificá que no haya cambios guardados.
 - En ese mismo entorno, guardá un presupuesto diario de cero con un motivo de prueba. Volvé a abrir la pantalla y comprobá los dos importes y el registro de auditoría. Enviá un pedido de prueba y verificá que figure una sola vez, sin clasificación automática.
 - Abrí la configuración en dos sesiones con permiso. Guardá en una y tratá de guardar en la otra. La segunda debe conservar el borrador y avisar del cambio. Elegí **Volver a leer** y cancelá la salida. Comprobá que siga tu borrador. Repetí y confirmá **Salir sin guardar** para ver los valores de la primera sesión.

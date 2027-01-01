@@ -83,7 +83,20 @@ internal sealed class PlatformClassificationStore(ApplicationDbContext db, IPlat
 
         var entry = operation?.Restore();
         var binding = entry?.Attempt.Binding ?? origin.Tariff?.Quote.Binding;
-        if (binding?.Request.Classification is not
+        if (binding is null || Limits(binding, organizationId, requestId) is not { } limits) return null;
+        var window = entry?.Quote.WindowId ?? origin.Tariff!.Quote.WindowId;
+        if (await ReadPeriodsAsync(binding.Account, window, limits, entry, ct) is not { } result) return null;
+        var (budget, m, d) = result;
+
+        if (first || locked) pending = new(transaction!.Value, requestId, origin.Revision, operation, m, d);
+        var valid = operation is null || origin.Revision == operation.Revision;
+        return new(binding, new(budget, valid ? origin.Current : null, valid ? origin.Tariff : null, entry),
+            origin.CanReconcile);
+    }
+
+    private static (Money Daily, Money Monthly)? Limits(OpenRouterUsageBinding binding, Guid organizationId, Guid requestId)
+    {
+        if (binding.Request.Classification is not
             {
                 DailyClassificationBudget: { } daily,
                 MonthlyClassificationBudget: { } monthly
@@ -91,7 +104,14 @@ internal sealed class PlatformClassificationStore(ApplicationDbContext db, IPlat
             || grant.OrganizationId != organizationId || grant.RequestId != requestId
             || !ValidBinding(binding)
             || !daily.Currency.Equals(monthly.Currency) || !Fits(daily) || !Fits(monthly)) return null;
+        return (daily, monthly);
+    }
 
+    private async Task<(OpenRouterUsageBudget Budget, PlatformClassificationPeriod? Month, PlatformClassificationPeriod? Day)?>
+        ReadPeriodsAsync(OpenRouterUsageAccount account, Guid window, (Money Daily, Money Monthly) limits,
+            OpenRouterUsageEntry? entry, CancellationToken ct)
+    {
+        var (daily, monthly) = limits;
         var day = entry?.Quote.DayUtc ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var month = new DateOnly(day.Year, day.Month, 1);
         var periods = await db.Set<PlatformClassificationPeriod>().AsNoTracking()
@@ -102,15 +122,10 @@ internal sealed class PlatformClassificationStore(ApplicationDbContext db, IPlat
         var m = periods.SingleOrDefault(row => row.Monthly);
         var d = periods.SingleOrDefault(row => !row.Monthly);
         if (entry is not null && (m is null || d is null)) return null;
-        var window = entry?.Quote.WindowId ?? origin.Tariff!.Quote.WindowId;
-        var budget = new OpenRouterUsageBudget(binding.Account, window, monthly, new(m?.Spent ?? 0, currency),
+        var budget = new OpenRouterUsageBudget(account, window, monthly, new(m?.Spent ?? 0, currency),
             new(m?.Held ?? 0, currency), PlatformClassificationAuthorization.Purpose,
             month, new(day, daily, new(d?.Spent ?? 0, currency), new(d?.Held ?? 0, currency)));
-
-        if (first || locked) pending = new(transaction!.Value, requestId, origin.Revision, operation, m, d);
-        var valid = operation is null || origin.Revision == operation.Revision;
-        return new(binding, new(budget, valid ? origin.Current : null, valid ? origin.Tariff : null, entry),
-            origin.CanReconcile);
+        return (budget, m, d);
     }
 
     private static bool ValidBinding(OpenRouterUsageBinding binding) =>

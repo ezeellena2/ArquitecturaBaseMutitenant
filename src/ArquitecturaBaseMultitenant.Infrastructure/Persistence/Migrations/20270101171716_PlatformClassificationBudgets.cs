@@ -11,6 +11,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+
             migrationBuilder.AddColumn<decimal>(
                 name: "DailyClassificationAmount",
                 schema: "platform",
@@ -126,16 +128,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("""
-                DO $$ BEGIN
-                    IF EXISTS (SELECT FROM platform."PlatformClassificationOperations")
-                        OR EXISTS (SELECT FROM platform."PlatformClassificationPeriods")
-                        OR EXISTS (SELECT FROM platform."HelpdeskSettings"
-                            WHERE "DailyClassificationAmount" IS NOT NULL OR "DailyClassificationCurrency" IS NOT NULL
-                               OR "MonthlyClassificationAmount" IS NOT NULL OR "MonthlyClassificationCurrency" IS NOT NULL)
-                    THEN RAISE EXCEPTION 'Cannot remove platform classification budgets or usage'; END IF;
-                END $$;
-                """);
+            migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");
+
+            migrationBuilder.Sql("""DO $$ BEGIN IF EXISTS (SELECT FROM platform."PlatformClassificationOperations") OR EXISTS (SELECT FROM platform."PlatformClassificationPeriods") OR EXISTS (SELECT FROM platform."HelpdeskSettings" WHERE "DailyClassificationAmount" IS NOT NULL OR "DailyClassificationCurrency" IS NOT NULL OR "MonthlyClassificationAmount" IS NOT NULL OR "MonthlyClassificationCurrency" IS NOT NULL) THEN RAISE EXCEPTION 'Cannot remove platform classification budgets or usage'; END IF; END $$;""");
 
             migrationBuilder.DropTable(
                 name: "PlatformClassificationOperations",
