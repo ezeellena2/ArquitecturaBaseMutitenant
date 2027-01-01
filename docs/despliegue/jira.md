@@ -4,7 +4,9 @@ La [bandeja de Plataforma](../manual/plataforma/soporte.mdx) permite consultar e
 
 ## Cuenta técnica compartida
 
-Cada operación toma la conexión vigente de Plataforma. Para renovar la clave, probá la nueva con la misma cuenta y confirmala. Si la prueba falla, sigue vigente la anterior. Volvé a probar si otra persona cambió la versión o si venció la comprobación. La clave guardada nunca se muestra. Los pedidos que siguen pendientes conservan sus referencias y se procesan sin depender de la sesión del operador.
+Cada operación toma la conexión vigente de Plataforma. Para correos de `@serviceaccount.atlassian.com`, la aplicación consulta `/_edge/tenant_info` en el sitio de Jira Cloud sin enviar credenciales. Con el identificador de nube obtenido arma la dirección de la [API de cuentas de servicio](https://support.atlassian.com/user-management/docs/manage-api-tokens-for-service-accounts/) bajo `https://api.atlassian.com/ex/jira/{cloudId}/`. Si la consulta falla, la operación se detiene antes de enviar la clave. Los enlaces y la validación de los avisos entrantes conservan el sitio de la instalación. Las cuentas anteriores de otros dominios siguen usando la API del sitio.
+
+Para cambiar la conexión, revisá primero el sitio y el correo. Para renovar la clave, probá la nueva con la misma cuenta y confirmala. Si la prueba falla, sigue vigente la anterior. Volvé a probar si otra persona cambió la versión o si venció la comprobación. La clave guardada nunca se muestra. Los pedidos que siguen pendientes conservan sus referencias y se procesan sin depender de la sesión del operador.
 
 Escribí un motivo sin claves ni identificadores de prueba. Si pegás la clave nueva, la anterior reconocible o el comprobante, se rechaza el guardado. Si la aplicación perdió acceso a la clave anterior, podés recuperar la conexión probando una nueva de la misma cuenta. En ese caso la auditoría conserva el operador, el momento y la acción `Jira.Recovery`, sin guardar el texto libre.
 

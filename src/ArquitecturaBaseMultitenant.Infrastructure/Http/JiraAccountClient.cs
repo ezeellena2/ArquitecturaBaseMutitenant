@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Settings;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Http;
 
-/// <summary>Una sola consulta de identidad de la cuenta técnica. No accede a proyectos, ni devuelve el cuerpo de un error.</summary>
+/// <summary>Consulta la identidad de la cuenta técnica en la API del sitio. No accede a proyectos, ni devuelve el cuerpo de un error.</summary>
 internal sealed class JiraAccountClient(IHttpClientFactory clients) : IJiraAccountClient
 {
     internal const string Name = "PlatformJira";
@@ -16,7 +16,9 @@ internal sealed class JiraAccountClient(IHttpClientFactory clients) : IJiraAccou
     {
         if (PlatformJiraConnection.NormalizeSite(site) is not { } origin) return null;
         using var http = clients.CreateClient(Name);
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(origin + "/rest/api/3/myself"));
+        var api = await JiraApiResolver.ResolveAsync(http, new Uri(origin), email, ct);
+        if (api is null) return null;
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(api, "rest/api/3/myself"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{email}:{apiKey}")));
         try
         {
