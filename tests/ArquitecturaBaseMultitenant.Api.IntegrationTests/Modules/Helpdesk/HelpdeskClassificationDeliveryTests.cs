@@ -94,7 +94,7 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
         Assert.Equal(sends, platform.Sends);
     }
 
-    private static async Task DeliverAsync(IServiceProvider provider, HelpdeskTicketTarget target)
+    internal static async Task DeliverAsync(IServiceProvider provider, HelpdeskTicketTarget target)
     {
         await using var scope = provider.CreateAsyncScope();
         var services = scope.ServiceProvider;

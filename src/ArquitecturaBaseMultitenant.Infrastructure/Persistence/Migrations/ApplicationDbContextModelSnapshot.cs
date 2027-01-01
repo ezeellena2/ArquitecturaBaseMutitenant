@@ -11492,6 +11492,126 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("PendingTenantOwners", "platform");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationOperation", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<decimal?>("Charge")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<bool>("Claimed")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("ConnectionVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal>("DailyLimit")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<DateOnly>("DayUtc")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LimitsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Maximum")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("MonthlyLimit")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("Released")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("TariffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TurnId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WindowId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OperationId");
+
+                    b.HasIndex("AttemptId")
+                        .IsUnique();
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ActorId", "DayUtc");
+
+                    b.HasIndex("DayUtc", "OperationId");
+
+                    b.ToTable("PlatformClassificationOperations", "platform");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationPeriod", b =>
+                {
+                    b.Property<DateOnly>("StartUtc")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Monthly")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal>("Held")
+                        .HasPrecision(29, 12)
+                        .HasColumnType("numeric(29,12)");
+
+                    b.Property<decimal>("Spent")
+                        .HasPrecision(29, 12)
+                        .HasColumnType("numeric(29,12)");
+
+                    b.HasKey("StartUtc", "Monthly");
+
+                    b.ToTable("PlatformClassificationPeriods", "platform");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.RateLimitCounter", b =>
                 {
                     b.Property<string>("Key")
@@ -15138,6 +15258,61 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "RequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettings", b =>
+                {
+                    b.OwnsOne("ArquitecturaBaseMultitenant.Domain.ValueObjects.Money", "DailyClassificationBudget", b1 =>
+                        {
+                            b1.Property<Guid>("HelpdeskSettingsId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 6)
+                                .HasColumnType("numeric(18,6)")
+                                .HasColumnName("DailyClassificationAmount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("DailyClassificationCurrency");
+
+                            b1.HasKey("HelpdeskSettingsId");
+
+                            b1.ToTable("HelpdeskSettings", "platform");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HelpdeskSettingsId");
+                        });
+
+                    b.OwnsOne("ArquitecturaBaseMultitenant.Domain.ValueObjects.Money", "MonthlyClassificationBudget", b1 =>
+                        {
+                            b1.Property<Guid>("HelpdeskSettingsId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 6)
+                                .HasColumnType("numeric(18,6)")
+                                .HasColumnName("MonthlyClassificationAmount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("MonthlyClassificationCurrency");
+
+                            b1.HasKey("HelpdeskSettingsId");
+
+                            b1.ToTable("HelpdeskSettings", "platform");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HelpdeskSettingsId");
+                        });
+
+                    b.Navigation("DailyClassificationBudget");
+
+                    b.Navigation("MonthlyClassificationBudget");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoBlock", b =>

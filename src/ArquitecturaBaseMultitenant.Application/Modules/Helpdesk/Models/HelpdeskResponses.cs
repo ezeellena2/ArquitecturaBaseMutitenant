@@ -16,10 +16,9 @@ public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptur
     int VideoMaxDurationSeconds = HelpdeskSettingsLimits.DefaultVideoMaxDurationSeconds,
     int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour)
 {
-    // El contrato HTTP se habilita junto con sus lectores. Son datos exclusivos del operador.
-    [JsonIgnore] public string? ClassificationCurrency { get; init; }
-    [JsonIgnore] public Money? DailyClassificationBudget { get; init; }
-    [JsonIgnore] public Money? MonthlyClassificationBudget { get; init; }
+    public string? ClassificationCurrency { get; init; }
+    public Money? DailyClassificationBudget { get; init; }
+    public Money? MonthlyClassificationBudget { get; init; }
 }
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)

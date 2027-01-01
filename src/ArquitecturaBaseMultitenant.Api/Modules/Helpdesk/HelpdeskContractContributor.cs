@@ -35,6 +35,20 @@ internal sealed partial class HelpdeskContractContributor : IHttpContractContrib
     private const string Mute = Organization + Detail + "/mute";
     private const int MaxCaptures = ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettingsLimits.MaxCaptures;
 
+    private static void DescribeBudgets(OpenApiDocument document)
+    {
+        var schemas = document.Components?.Schemas;
+        if (schemas is null
+            || !schemas.TryGetValue(nameof(UpdateHelpdeskSettingsHttpRequest), out var request)
+            || request.Properties is not { } fields
+            || !schemas.TryGetValue(nameof(HelpdeskSettingsResponse), out var response)
+            || response.Properties is not { } model)
+            return;
+
+        foreach (var name in new[] { "dailyClassificationBudget", "monthlyClassificationBudget" })
+            fields[name] = model[name];
+    }
+
     public void Describe(OpenApiDocument document)
     {
         LimitCollection(document, nameof(HelpdeskLimitsResponse), "captureTypes", 2);
@@ -67,6 +81,7 @@ internal sealed partial class HelpdeskContractContributor : IHttpContractContrib
             "Registra la consulta antes de entrar a la organización a leer el pedido.", HelpdeskContractExamples.PlatformDetail);
         Api(document, Platform + Capture, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
             "Registra cada consulta de una captura antes de acceder a la organización." + PlaybackRead, null);
+        DescribeBudgets(document);
         Api(document, Settings, HttpMethod.Get, [PlatformPermissions.Settings.Manage],
             "Devuelve los topes y la versión que se debe enviar al modificarlos.", HelpdeskContractExamples.Settings);
         Api(document, Settings, HttpMethod.Put, [PlatformPermissions.Settings.Manage],
@@ -221,6 +236,8 @@ internal sealed partial class HelpdeskContractContributor : IHttpContractContrib
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
             errors.Add(Contract.CoreError(503, ApiErrorCodes.ServiceUnavailable));
         }
+        else if (path == Settings && method == HttpMethod.Get)
+            errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
         else if (method == HttpMethod.Put && (path is Settings or NoticePreferences or Mute) || method == HttpMethod.Delete)
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict, "version"));
         else if (path.EndsWith("/seen", StringComparison.Ordinal))

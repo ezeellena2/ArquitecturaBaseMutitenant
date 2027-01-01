@@ -1,9 +1,10 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
 /// <summary>Saldo técnico global de Plataforma por día o mes UTC. El límite vigente se lee del origen.</summary>
-internal sealed class PlatformClassificationPeriod
+internal sealed class PlatformClassificationPeriod : IGrowsWithoutBound
 {
     private PlatformClassificationPeriod() { }
 

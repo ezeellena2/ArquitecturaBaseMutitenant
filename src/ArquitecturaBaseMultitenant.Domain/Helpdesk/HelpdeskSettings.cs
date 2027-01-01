@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Limits = ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettingsLimits;
 
 namespace ArquitecturaBaseMultitenant.Domain.Helpdesk;
@@ -32,7 +33,18 @@ public sealed class HelpdeskSettings : Entity, IGlobalSecurityAudited, IVersione
     public DateTime? ModifiedAtUtc { get; private set; }
     public Guid? ModifiedBy { get; private set; }
 
+    public Money? DailyClassificationBudget { get; private set; }
+    public Money? MonthlyClassificationBudget { get; private set; }
+
     public static HelpdeskSettings Create() => new();
+
+    public void SetClassificationBudgets(Money? daily, Money? monthly)
+    {
+        if (daily?.Amount < 0 || monthly?.Amount < 0 || daily is not null && monthly is not null && daily.Currency != monthly.Currency)
+            throw new ArgumentException("Invalid classification budgets.");
+        DailyClassificationBudget = daily is null ? null : new Money(daily.Amount, daily.Currency);
+        MonthlyClassificationBudget = monthly is null ? null : new Money(monthly.Amount, monthly.Currency);
+    }
 
     private static bool InvalidVideoLimits(int? videoMaxBytes, int? videoMaxDurationSeconds, int? videoGrantsPerHour) =>
         videoMaxBytes is < Limits.VideoMegabyte or > Limits.MaxVideoBytes

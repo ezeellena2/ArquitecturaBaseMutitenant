@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -40,6 +41,18 @@ internal sealed class HelpdeskSettingsConfiguration : IEntityTypeConfiguration<H
         builder.Property(row => row.ConfirmationDays).HasDefaultValue(Limits.DefaultConfirmationDays);
         // El cero explícito debe persistirse aun en el primer guardado. Las versiones anteriores omiten la columna.
         builder.Property(row => row.DailyIncidentLimit).HasDefaultValue(Limits.DefaultDailyIncidentLimit).HasSentinel(-1);
+        builder.OwnsOne(row => row.DailyClassificationBudget, money =>
+        {
+            money.Property(value => value.Amount).HasColumnName("DailyClassificationAmount").HasPrecision(18, 6);
+            money.Property(value => value.Currency).HasColumnName("DailyClassificationCurrency").HasMaxLength(CurrencyCode.Length)
+                .HasConversion(value => value.Value, value => CurrencyCode.Create(value).Value);
+        });
+        builder.OwnsOne(row => row.MonthlyClassificationBudget, money =>
+        {
+            money.Property(value => value.Amount).HasColumnName("MonthlyClassificationAmount").HasPrecision(18, 6);
+            money.Property(value => value.Currency).HasColumnName("MonthlyClassificationCurrency").HasMaxLength(CurrencyCode.Length)
+                .HasConversion(value => value.Value, value => CurrencyCode.Create(value).Value);
+        });
         builder.HasKey(row => row.Id);
         builder.Property(row => row.Id).ValueGeneratedNever();
     }

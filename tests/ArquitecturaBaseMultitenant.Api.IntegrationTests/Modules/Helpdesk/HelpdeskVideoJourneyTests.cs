@@ -4,6 +4,9 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Files;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
@@ -98,6 +101,60 @@ public sealed partial class HelpdeskVideoJourneyTests(ApiFactory factory)
             await AccountJourney.AuthorizeAsync(client, "business", Ct, tenant);
             return id;
         }
+    }
+
+    [Fact]
+    public async Task Platform_video_limits_change_new_grants_without_replacing_the_classification_budget()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var host = isolated.WithWebHostBuilder(builder =>
+        {
+            HelpdeskTestHost.Configure(builder, syncWorker: false);
+            builder.UseSetting("Files:VideoToolDirectory", LocalVideoSanitizerTests.Tools());
+            SignalQueue.Install(builder, TimeSpan.Zero, typeof(DeleteStoredFiles));
+        });
+        using var admin = Client(host);
+        using var member = Client(host);
+        await HelpdeskSettingsPersistenceTests.AuthorizeAsync(host, admin, PlatformPermissions.Settings.Manage);
+        await EnableAsync(host, member, "Videos y topes");
+        const string settings = "/api/platform/helpdesk/settings";
+        const int mib = 1024 * 1024;
+        var initial = (await admin.GetFromJsonAsync<HelpdeskSettingsResponse>(settings, Ct))!;
+        Assert.Equal((100 * mib, 300, 10), (initial.VideoMaxBytes, initial.VideoMaxDurationSeconds, initial.VideoGrantsPerHour));
+        var daily = new Money(2m, CurrencyCode.Create(initial.ClassificationCurrency!).Value);
+        var original = new UpdateHelpdeskSettingsRequest(10, 5, 5, 90, 365, initial.Version, "Presupuesto de prueba",
+            DailyClassificationBudget: daily);
+        using var budget = await admin.PutAsJsonAsync(settings, original, HelpdeskSettingsPersistenceTests.BudgetJson, Ct);
+        budget.EnsureSuccessStatusCode();
+        var current = (await budget.Content.ReadFromJsonAsync<HelpdeskSettingsResponse>(HelpdeskSettingsPersistenceTests.BudgetJson, Ct))!;
+        var change = original with
+        {
+            Version = current.Version,
+            DailyClassificationBudget = null,
+            Reason = "Limitar videos de prueba",
+            VideoMaxBytes = mib,
+            VideoMaxDurationSeconds = 60,
+            VideoGrantsPerHour = 1,
+        };
+        using var invalid = await admin.PutAsJsonAsync(settings, change with { VideoMaxDurationSeconds = 61 }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var saved = await admin.PutAsJsonAsync(settings, change, Ct);
+        saved.EnsureSuccessStatusCode();
+        var result = (await saved.Content.ReadFromJsonAsync<HelpdeskSettingsResponse>(HelpdeskSettingsPersistenceTests.BudgetJson, Ct))!;
+        Assert.Equal(daily, result.DailyClassificationBudget);
+        Assert.Equal((mib, 60, 1), (result.VideoMaxBytes, result.VideoMaxDurationSeconds, result.VideoGrantsPerHour));
+        var limits = await member.GetFromJsonAsync<JsonElement>(Base + "/limits", Ct);
+        Assert.False(limits.TryGetProperty("dailyClassificationBudget", out _));
+        Assert.Equal(mib, limits.GetProperty("video").GetProperty("maxBytes").GetInt32());
+        Assert.Equal(60, limits.GetProperty("video").GetProperty("maxDurationSeconds").GetInt32());
+        using var large = await RequestGrantAsync(member, Guid.NewGuid(), mib + 1);
+        Assert.Equal(HttpStatusCode.Conflict, large.StatusCode);
+        var key = Guid.NewGuid();
+        var accepted = await ReserveAsync(member, key, mib);
+        Assert.Equal(accepted, await ReserveAsync(member, key, mib));
+        using var excess = await RequestGrantAsync(member, Guid.NewGuid(), 1024);
+        Assert.Equal(HttpStatusCode.TooManyRequests, excess.StatusCode);
     }
 
     private WebApplicationFactory<Program> WithVideo(string directory) => factory.WithWebHostBuilder(builder =>

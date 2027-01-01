@@ -1,12 +1,13 @@
 using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
 /// <summary>Asiento de Plataforma. Conserva la autorización y la tarifa originales, sin contenido ni claves.</summary>
-internal sealed class PlatformClassificationOperation
+internal sealed class PlatformClassificationOperation : IGrowsWithoutBound
 {
     private PlatformClassificationOperation() { }
 

@@ -26,6 +26,7 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskVideoAttachmentRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());
         services.AddScoped<IHelpdeskVideoCleanupRepository>(provider => provider.GetRequiredService<HelpdeskVideoRepository>());
         services.AddScoped<IHelpdeskSettingsRepository, HelpdeskSettingsRepository>();
+        services.AddScoped<IHelpdeskClassificationSettingsRepository, HelpdeskClassificationSettingsRepository>();
         services.AddScoped<IHelpdeskFailureReader, HelpdeskFailureReader>();
         services.AddScoped<IHelpdeskFailureRepository, HelpdeskFailureRepository>();
         services.AddScoped<IHelpdeskIncidentProjectionRepository, HelpdeskIncidentProjectionRepository>();
