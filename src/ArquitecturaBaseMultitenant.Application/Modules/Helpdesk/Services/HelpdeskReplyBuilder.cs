@@ -8,7 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
-/// <summary>Respuestas propias en la app o compartidas con una integración autorizada, sin emitir acuse.</summary>
+/// <summary>Respuestas propias por un canal personal o compartidas con una integración autorizada, sin emitir acuse.</summary>
 internal sealed class HelpdeskReplyBuilder(HelpdeskAccessGuard access, IHelpdeskMessageReader messages, IHelpdeskReplyReader replies)
 {
     private const int Limit = IHelpdeskReplyReader.MaxReplies;
@@ -30,7 +30,7 @@ internal sealed class HelpdeskReplyBuilder(HelpdeskAccessGuard access, IHelpdesk
     internal static ReadCapability Read { get; } = new(Personal, 1, Access.Business,
         [Permissions.Helpdesk.Request], HelpdeskFeature.Key, [new("id", "uuid", true)])
     {
-        Exposure = CapabilityExposure.Person.Without(CapabilityChannel.WhatsApp, "La consulta por WhatsApp requiere la vinculación y la autorización del canal de la etapa E2."),
+        Exposure = CapabilityExposure.Person,
         ExternalText = ["items[].text"],
         Routes = ["GET api/organization/helpdesk/requests/{id}/messages"],
         Screen = "business.helpdesk.detail",

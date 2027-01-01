@@ -22,7 +22,8 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
     internal const string All = "org_helpdesk_requests";
     internal const string Limits = "org_helpdesk_limits";
     private const string AwaitingLink = "La consulta por WhatsApp requiere la vinculación y la autorización del canal de la etapa E2.";
-    private static readonly CapabilityExposure Person = CapabilityExposure.Person.Without(CapabilityChannel.WhatsApp, AwaitingLink);
+    private static readonly CapabilityExposure Summary = CapabilityExposure.Person.Without(CapabilityChannel.WhatsApp,
+        "El resumen por identificador también admite pedidos ajenos con lectura general. Internos solo consulta Míos.");
     private static readonly CapabilityExposure Organization = CapabilityExposure.Organization.Without(CapabilityChannel.WhatsApp, AwaitingLink);
 
     private static readonly CapabilityParameter[] Filters =
@@ -42,14 +43,14 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
         new(Own, 1, Access.Business, [Permissions.Helpdesk.Request], HelpdeskFeature.Key,
             [.. Filters, new("onlyUnseen", "boolean")])
         {
-            Exposure = Person,
+            Exposure = CapabilityExposure.Person,
             ExternalText = ["items[].title", "items[].number"],
             Routes = ["GET api/organization/helpdesk/own-requests"],
             Screen = "business.helpdesk",
         },
         new(Detail, 1, Access.Business, [Permissions.Helpdesk.Request], HelpdeskFeature.Key, [new("id", "uuid", true)])
         {
-            Exposure = Person,
+            Exposure = Summary,
             ExternalText = ["title", "number"],
             Routes = ["GET api/organization/helpdesk/requests/{id}"],
             Screen = "business.helpdesk.detail",
