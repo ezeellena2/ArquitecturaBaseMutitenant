@@ -21,6 +21,7 @@ Al retirar la pantalla de preferencias de avisos de Soporte, conservá la campan
 Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conservá las pruebas de los demás canales instalados.
 
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.HelpdeskParity.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskReplyParityTests.cs`
 
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.Helpdesk.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.HelpdeskCursor.cs`
