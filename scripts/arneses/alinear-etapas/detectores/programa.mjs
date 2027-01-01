@@ -27,15 +27,17 @@ export async function contrastar(ctx, fases, prefijo = 'etapa-', indice = PLAN) 
       continue;
     }
     for (const ruta of candidatos) {
-      const {propias,nombres:declaradas} = declaraciones(await ctx.leer(ruta),f.spec,ruta);
+      const {propias,nombres:declaradas,faltantes = []} = declaraciones(await ctx.leer(ruta),f.spec,ruta);
       if (!propias)
-        anotar(ruta,'spec-ajena',f.id,'La línea Spec debe identificar '+principal+' y solo sus partes');
+        anotar(ruta,'spec-ajena',f.id,faltantes.length ? 'La línea Spec debe incluir '+faltantes.join(', ')
+          : 'La línea Spec debe identificar '+principal+' y solo sus partes');
       for (const parte of ctx.archivos.archivos.filter(a=>a.startsWith(base+'-parte-') && a.endsWith('.md'))) {
-        if (!declaradas.includes(f.spec+parte.slice(base.length,-3)))
+        if (!faltantes.includes(parte) && !declaradas.includes(f.spec+parte.slice(base.length,-3)))
           anotar(ruta,'parte-sin-declarar',parte,'La línea Spec no incluye '+parte);
       }
       for (const parte of declaradas.filter(s=>s.startsWith(f.spec+'-parte-'))) {
-        if (!ctx.archivos.existe(base+parte.slice(f.spec.length)+'.md')) anotar(ruta,'falta-parte',parte,'Falta '+parte);
+        const archivo = base+parte.slice(f.spec.length)+'.md';
+        if (!ctx.archivos.existe(archivo)) anotar(ruta,'falta-parte',parte,'Falta '+archivo);
       }
     }
   }

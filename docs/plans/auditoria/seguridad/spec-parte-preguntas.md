@@ -1,6 +1,6 @@
 # Seguridad · Preguntas por operación
 
-**Estado:** pendiente · Propuesta para K1 y B1 del [plan](plan.md). Los diez pasos actuales siguen vigentes.
+**Estado:** en curso · Catálogo de K1 y aplicación prevista en B1 del [plan](plan.md). Los diez pasos actuales siguen vigentes.
 
 ## Cuándo se pregunta
 
@@ -8,6 +8,9 @@ El autor enumera operaciones y dependencias en la matriz del plan. El detector c
 
 Antes de programar, cada pregunta activa debe tener una respuesta y una tarea con prueba. Al cerrar se exige el resultado de esa prueba. Las 13 preguntas siguientes se ubican dentro de los pasos vigentes. Si una premisa ya contiene parte de la respuesta, se enlaza su tarea. No se copia el texto. Las referencias V y A llevan al [primer grupo](spec-parte-casos.md) y al [segundo](spec-parte-canales.md).
 
+Sección generada desde el [catálogo](../../../../scripts/arneses/seguridad/catalogo.mjs). [Cómo actualizarla](../../../../scripts/arneses/seguridad/instrucciones.md).
+
+<!-- catálogo -->
 ## Q01 · ¿Quién autoriza cada verbo y hasta dónde puede delegar?
 
 **Paso 3.** Rutas, cambios de rol o acceso de Plataforma. Casos principales V01, V07, A05, A06, A08.
@@ -15,6 +18,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 **Respuesta exigida.** Acceso, permiso efectivo, empresa, titular, segundo factor y evento previo donde corresponda. La API decide aunque el botón no aparezca.
 
 **Comprobación.** El lector no borra. La falla del registro de entrada impide abrir el ámbito de Plataforma.
+
+**Señales.** ruta, rol, plataforma, permiso · `docs/rules/permisos.md`
 
 ## Q02 · ¿Qué aísla filas, propiedades y totales al cambiar de persona, empresa u organización?
 
@@ -24,6 +29,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 
 **Comprobación.** Comparar recurso propio, ajeno e inexistente y dos empresas en A. Repetir con el rol real de PostgreSQL y una conexión reutilizada.
 
+**Señales.** identificador, consulta, tabla, publicacion, filtro · `docs/rules/multitenancy.md`
+
 ## Q03 · ¿Qué prueba titularidad y qué deja de servir al vencer, consumir, suspender o salir?
 
 **Paso 3.** Ingreso, recuperación, métodos o sesión. Casos principales V08, A09, A10, A11, A12, A13.
@@ -31,6 +38,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 **Respuesta exigida.** Destino, propósito, expiración, contador, bloqueo y sesiones afectadas. Mantener ADR 0043 y evitar que se reconozca al operador antes de verificar.
 
 **Comprobación.** Con reloj de prueba, contrastar el instante previo y el de vencimiento. Dos verificaciones concurrentes crean a lo sumo una sesión.
+
+**Señales.** ingreso, recuperacion, sesion · `docs/rules/api-http.md`
 
 ## Q04 · ¿Qué valores decide el servidor y qué límites impone a lo que recibe?
 
@@ -40,6 +49,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 
 **Comprobación.** Comparar límite válido y primer valor fuera de rango. Revisar persistencia, totales y ausencia de efectos al rechazar.
 
+**Señales.** importe, filtro, lote, parametro · `docs/rules/validacion.md`
+
 ## Q05 · ¿Qué impide repetir el efecto con otra clave, otra copia o una versión vieja?
 
 **Paso 4.** Creación, envío, edición, reintento o reentrega. Casos principales V05, A20, A21, A34.
@@ -47,6 +58,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 **Respuesta exigida.** Identidad de negocio separada de la clave de reintento, versión, ámbito, transacción, reserva y recuperación tras fallar la confirmación.
 
 **Comprobación.** Dos solicitudes concurrentes producen un efecto. Verificar también reintento tras commit y cuerpo distinto con la misma clave.
+
+**Señales.** creacion, envio, edicion, reintento · `docs/rules/idempotencia.md`
 
 ## Q06 · ¿Quién paga, qué se reserva y cómo se recupera el presupuesto?
 
@@ -56,6 +69,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 
 **Comprobación.** Con un lugar disponible, dos réplicas compiten. Comprobar admisión, contador y llamadas al doble. Cambiar la zona no regala otro cupo.
 
+**Señales.** costo, cuota · `docs/rules/cuotas.md`
+
 ## Q07 · ¿Quién puede recibir cada copia y qué ocurre hasta conocer su seguridad?
 
 **Paso 8.** Archivo, audio, exportación, derivado o eliminación. Casos principales V10, A22, A23, A24, A25, A37.
@@ -63,6 +78,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 **Respuesta exigida.** Uso, tamaño, tipo real, veredicto, limpieza, permisos al abrir y entregar, retención, miniatura y última referencia. En Excel incluir tipos de celda.
 
 **Comprobación.** Separar formato válido de veredicto favorable. Revocar durante la apertura y comprobar que no sale contenido nuevo.
+
+**Señales.** archivo, audio, exportacion, eliminacion · `docs/rules/archivos.md`
 
 ## Q08 · ¿Qué puede descubrir, ejecutar y recibir cada identidad por cada canal?
 
@@ -72,6 +89,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 
 **Comprobación.** Con proveedor simulado retirar acceso en cada barrera, apagar el módulo e invocar por nombre. Revisar historial, adjuntos y entregas diferidas.
 
+**Señales.** asistente, accion, reporte, voz, whatsapp, mcp · `docs/rules/capas-y-flujo.md`
+
 ## Q09 · ¿Qué autoridad prevalece al perder Redis o recuperar un dato anterior?
 
 **Paso 8.** Caché, permisos, sesión compartida o varias réplicas. Casos principales A07.
@@ -79,6 +98,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 **Respuesta exigida.** Generación, clave con alcance, fuente durable y política de contingencia. Identificar qué copia deja de ver el cambio y cómo converge.
 
 **Comprobación.** Revocar desde una copia y repetir desde la otra durante la caída y tras recuperar. Conservar la organización testigo.
+
+**Señales.** cache, permiso, replicas · `docs/rules/cache.md`
 
 ## Q10 · ¿Cómo se acredita origen, destinatario, vigencia y destino de red?
 
@@ -88,6 +109,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 
 **Comprobación.** Comparar evento válido, rechazo, duplicado y fuera de orden. El adaptador simulado registra cero destinos prohibidos.
 
+**Señales.** evento, url, conector · `docs/rules/modulos.md`
+
 ## Q11 · ¿Qué impide que el navegador mezcle accesos, confíe en contenido o permita acciones de otro origen?
 
 **Paso 5.** Pantalla, navegación, autenticación web o respuesta con texto. Casos principales A14, A15, A16, A17.
@@ -95,6 +118,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 **Respuesta exigida.** Cancelación de consultas, claves de caché, borradores, cookies por host, antifalsificación donde corresponda, orígenes, marcos y renderizado seguro.
 
 **Comprobación.** Cambiar de organización con una consulta en vuelo. Inspeccionar también historial, otra pestaña, respuesta de error y accesibilidad del mensaje.
+
+**Señales.** pantalla, navegacion, cookie, texto · `docs/rules/api-http.md`
 
 ## Q12 · ¿Qué datos salen en paquetes, diagnósticos y automatizaciones y quién podría leerlos?
 
@@ -104,6 +129,8 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 
 **Comprobación.** Revisar binario distribuible, mapas, trazas y cola de fallos con datos sintéticos. Reportar clase y ubicación sin imprimir valores.
 
+**Señales.** dependencia, compilacion, secreto, telemetria · `docs/rules/logs.md`
+
 ## Q13 · ¿Qué queda accesible tras restaurar o revocar y cómo se verifica el plazo?
 
 **Paso 10.** Respaldo, operación crítica, recuperación o rotación. Casos principales A39, A40.
@@ -111,6 +138,9 @@ Antes de programar, cada pregunta activa debe tener una respuesta y una tarea co
 **Respuesta exigida.** Responsable, versión, entorno aislado, indicadores y límites aprobados, contención y reversión. Separar simulacro de verificación en destino.
 
 **Comprobación.** Restaurar datos ficticios sin conexiones externas, comparar permisos y medir pérdida y tiempo. Rechazar evidencia de otro perfil.
+
+**Señales.** respaldo, recuperacion, rotacion, incidente · `docs/rules/auditoria.md`
+<!-- catálogo -->
 
 ## Ejemplo trabajado para el autor y su IA
 
