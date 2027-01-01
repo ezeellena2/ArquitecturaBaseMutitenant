@@ -161,6 +161,105 @@ test('retomar exige la mención revisada y su motivo, sin saltear PR ni nuevas m
   await ejecutar(['liberar',key]);
 });
 
+test('retoma del par integrado: revisa ambas menciones, preserva la entrega y exige otra verificación',async t=>{
+  const {roots,ejecutar,poner,corte}=await entorno(t);
+  const back='back/docs/manual-par.md',front='front/docs/lector.md';
+  const dir=join(roots.back,'.local/arneses/coordinador');
+  const activo=join(dir,key+'.activo.json'), entrega=join(dir,key+'.entrega.json');
+  await ejecutar(['iniciar',key,back,front]);
+  await poner(back,'Primera entrega.\n');
+  await poner(front,'Lector.\n');
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  const anterior=await readFile(entrega);
+  const historial=join(dir,'historial',key+'.'+huellaIndividual(anterior)+'.entrega.json');
+  const menciones=[];
+  let primera;
+  for (const [repo,ruta] of [['back',back],['front',front]]) {
+    const cwd=roots[repo];
+    const principal=(await git(cwd,['branch','--show-current'])).trim();
+    await git(cwd,['switch','-qc','trabajo']);
+    let sha=await confirmar(roots,ruta,'Primera entrega ('+key+')');
+    if (repo==='back') {
+      primera=sha.slice(0,10);
+      await poner(back,'Primera entrega con aclaración.\n');
+      sha=await confirmar(roots,back,'Aclaración ('+key+')');
+    }
+    menciones.push(repo+'/'+sha.slice(0,10));
+    await git(cwd,['switch','-q',principal]);
+    await git(cwd,['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false',
+      'merge','-q','--no-ff','trabajo','-m','Integrar cambios']);
+  }
+  const commit=menciones.join(','),motivo='Falta comprobar la convivencia entre versiones';
+  const args=['--retomar='+commit,'--motivo='+motivo,back,front];
+  const iniciar=['iniciar',key,...args];
+  await assert.rejects(ejecutar(['preparar',key,'--retomar='+menciones[0],...args.slice(1)]),/mención.*front/);
+  const consulta=await ejecutar(['preparar',key,...args]);
+  assert.ok(consulta.includes(commit) && consulta.includes(motivo));
+  assert.match(consulta,/Consulta sin reserva/);
+  await assert.rejects(ejecutar(iniciar.with(2,'--retomar=back/'+primera+','+menciones[1])),/mención.*back/);
+  await corte(preparar([incidencia(90001)],[pr(key,'front')]));
+  await assert.rejects(ejecutar(iniciar),/PR abierto/);
+  await corte();
+  await assert.rejects(access(historial),{code:'ENOENT'});
+  assert.deepEqual(await readFile(entrega),anterior);
+  await poner('back/.local/arneses/coordinador/historial/'+key+'.'+huellaIndividual(anterior)+'.entrega.json','incompleto');
+  await assert.rejects(ejecutar(iniciar),/historial/);
+  assert.deepEqual(await readFile(entrega),anterior);
+  await assert.rejects(access(activo),{code:'ENOENT'});
+  // Simula el reinicio después de conservar los bytes, antes de abrir la reserva.
+  await writeFile(historial,anterior);
+  await ejecutar(iniciar);
+  const reserva=JSON.parse(await readFile(activo,'utf8'));
+  assert.equal(reserva.reanudacion.commit,commit);
+  assert.equal(reserva.reanudacion.motivo,motivo);
+  assert.deepEqual(await readFile(historial),anterior);
+  await assert.rejects(access(entrega),{code:'ENOENT'});
+  await assert.rejects(ejecutar(iniciar),/Reserva local/);
+  await poner(back,'Complemento del manual.\n');
+  await assert.rejects(ejecutar(['entregar',key]),/Falta verificar/);
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  assert.equal(JSON.parse(await readFile(entrega,'utf8')).reanudacion.commit,commit);
+  assert.deepEqual(await readFile(historial),anterior);
+  await ejecutar(['revision',key,'1','1']);
+  await ejecutar(['iniciar',key,'--devolucion=1']);
+  await alejar(roots.front,'Alcance nuevo '+key);
+  await assert.rejects(ejecutar(['revisar',key]),/mención.*front/);
+  assert.deepEqual(await readFile(historial),anterior);
+});
+
+test('retoma del par: rechaza referencias incompletas, ajenas, laterales o superadas en cualquiera de los repos',async t=>{
+  const {roots,ejecutar,poner}=await entorno(t);
+  const mencionar=async(repo,titulo)=>{
+    const ruta=repo+'/docs/otro.md';
+    await poner(ruta,titulo+'\n');
+    return repo+'/'+(await confirmar(roots,ruta,titulo)).slice(0,10);
+  };
+  const ajena=await mencionar('front',key+'0\n\n'+key);
+  const back=await mencionar('back','Servidor '+key);
+  const front=await mencionar('front','Web '+key);
+  const lateral='front/'+(await git(roots.front,['-c','user.email=test@example.invalid','-c','user.name=Test',
+    'commit-tree','HEAD^{tree}','-p','HEAD^','-m','En otra historia '+key])).trim().slice(0,10);
+  const par=back+','+front;
+  const iniciar=(refs,motivo='Falta probar el complemento')=>ejecutar(['iniciar',key,'--retomar='+refs,'--motivo='+motivo,service,prueba]);
+  for (const refs of [back+',',','+front,back+','+back,front+','+front,par+','+front,par.slice(0,-1)])
+    await assert.rejects(iniciar(refs),/retomar/);
+  await assert.rejects(iniciar(par,'  '),/motivo/);
+  await assert.rejects(iniciar(back+','+ajena),/asunto/);
+  await assert.rejects(iniciar(back+','+lateral),/no pertenece/);
+  await assert.rejects(iniciar(back+',front/0000000000'),/ausente/);
+  await assert.rejects(iniciar(front),/mención.*back/);
+  await alejar(roots.front);
+  await iniciar(par);
+  await poner(service,'class ReadingService { int x; }');
+  assert.match(await ejecutar(['revisar',key]),/Falta probar el complemento/);
+  await alejar(roots.back,'Nueva mención '+key);
+  await assert.rejects(ejecutar(['revisar',key]),/mención.*back/);
+});
+
 // Avanzar la historia ficticia sin lanzar centenares de procesos.
 async function alejar(cwd,asunto='Sin relación') {
   const ref=(await git(cwd,['symbolic-ref','HEAD'])).trim();
