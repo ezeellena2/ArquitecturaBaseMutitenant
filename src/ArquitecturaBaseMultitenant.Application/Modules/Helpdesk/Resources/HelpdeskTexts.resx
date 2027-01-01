@@ -136,4 +136,6 @@
   <data name="Helpdesk.Joined" xml:space="preserve"><value>A mí también me pasa.</value></data>
   <data name="Helpdesk.Fixed" xml:space="preserve"><value>Se arregló.</value></data>
   <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Sigue pasando: {0}</value></data>
+  <data name="Helpdesk.IncidentRecurred" xml:space="preserve"><value>Volvió a pasar.</value></data>
+  <data name="Helpdesk.PlatformIncident" xml:space="preserve"><value>Falla de Plataforma.</value></data>
 </root>
