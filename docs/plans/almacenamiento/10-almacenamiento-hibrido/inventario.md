@@ -70,6 +70,7 @@ La cuarta columna usa las clases de [Datos personales](#datos-personales). La ú
 | `platform.PlatformSettings` | central | Configuración general de la instalación | — | Preferencias |
 | `platform.LegalDocuments`, `platform.LegalDocumentContents` | central | Textos legales vigentes y anteriores de la instalación | — | Legales? |
 | `platform.JiraConnections` | central | Una conexión técnica de Plataforma independiente de Soporte, con clave protegida | `técnico` · cuenta técnica y operador del cambio | Preferencias |
+| `platform.OpenRouterConnections` | central | Conexión única de Plataforma con clave protegida que se sustituye al rotar | `técnico` · operador del cambio | Preferencias |
 | `platform.PlatformPermissionAssignments` | central | Permisos de los operadores | `operador` | Preferencias |
 | `platform.SecurityEvents` | central | Auditoría de seguridad de Plataforma y de las cuentas. No se edita | `registro` · cuenta e IP enmascarada | Seguridad |
 | `platform.OpenIddictApplications`, `platform.OpenIddictScopes` | central | Clientes y alcances de la instalación | `técnico` · identificación de la aplicación | Clientes |
@@ -115,6 +116,7 @@ La cuarta columna usa las clases de [Datos personales](#datos-personales). La ú
 | `platform.HelpdeskIncidents` | central | Huella, diagnóstico, contador, vínculo de SOP, reserva e identificador de salida por resolución. El tope se calcula por ámbito y día de alta | `técnico` · tipo, categoría y código del servidor, sin mensaje, actor ni traza | Soporte |
 | `platform.HelpdeskSettings` | central | Límites y presupuestos de Soporte compartidos por la instalación | — | Preferencias |
 | `platform.PlatformClassificationOperations`, `platform.PlatformClassificationPeriods` | central | Reserva, gasto y cupo por operación, día y mes UTC de Plataforma. El origen identifica al pedido para no volver a cargarlo. No se guarda su contenido | `operador` · cuenta de Plataforma y referencia del pedido | Finanzas |
+| `platform.PlatformClassificationOffers` | central | Condiciones autorizadas y comprobante original por intento para conciliar, sin texto ni opciones | `operador` · cuenta de Plataforma y referencia del pedido | Finanzas |
 | `tenant.HelpdeskRequests` | operativa | El pedido y su estado se mudan con la organización. La central no guarda el detalle | `autoría` · título, descripción y contexto que comunicó la persona | Soporte |
 | `tenant.HelpdeskIncidentSummaries` | operativa | Proyección de Sistema para la lectura total. Se reconstruye por id desde el incidente y se retira antes de purgarlo | `técnico` · referencia, fecha y estado, sin diagnóstico | Soporte |
 | `tenant.HelpdeskMessages` | operativa | Conversación y envíos pendientes del pedido en la misma transacción | `autoría` · texto de quien responde y referencia a su período | Soporte |

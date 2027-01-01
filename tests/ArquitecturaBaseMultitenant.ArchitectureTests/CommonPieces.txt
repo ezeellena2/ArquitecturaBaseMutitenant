@@ -258,7 +258,7 @@ auditoria | usuarios | sí | Member, Role, RoleAssignment, Invitation, Invitatio
 auditoria | empresas | sí | Company, CompanyMembership
 auditoria | pagina-publica | sí | PublicPageEditor
 auditoria | personal | no | No tiene datos ni acciones propias que registrar: lo que comparta con una empresa se registra solo
-auditoria | plataforma | sí | PlatformAuditWriter, PlatformSettingsAuditWriter, PlatformSettings, PlatformJiraConnection, TenantFeature, ModuleOffer, PlatformSeeder
+auditoria | plataforma | sí | PlatformAuditWriter, PlatformSettingsAuditWriter, PlatformSettings, PlatformJiraConnection, PlatformOpenRouterCredential, TenantFeature, ModuleOffer, PlatformSeeder
 auditoria | WhatsApp | sí | WhatsAppAuditTextSource, WhatsAppChannelAuditWriter, PlatformWhatsAppAuditWriter
 auditoria | Assistant | sí | AssistantAgent, AssistantSettingsAuditWriter
 auditoria | Forms | sí | FormsAuditTextSource, FormDefinition, FormCatalog, FormFolder, FormTemplateAuditWriter

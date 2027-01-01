@@ -13,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
 
 /// <summary>Reserva el máximo, toma una sola vez y sustituye la reserva por el costo acreditado en el período original.</summary>
 internal sealed class OpenRouterUsageService(IOpenRouterUsageRepository repository, IUnitOfWork work,
-    OpenRouterConnectionResolver resolver, TimeProvider clock, ILogger<OpenRouterUsageService> logger)
+    OpenRouterConnectionResolver resolver, TimeProvider clock, ILogger<OpenRouterUsageService> logger,
+    OpenRouterClassificationRoute? classificationRoute = null)
     : IOpenRouterUsageService, IOpenRouterReservedUsageSource
 {
     async Task<(OpenRouterUsageScope? Current, OpenRouterUsageReservation? Reservation)> IOpenRouterReservedUsageSource.ReadAsync(
@@ -126,6 +127,13 @@ internal sealed class OpenRouterUsageService(IOpenRouterUsageRepository reposito
         if (ledger.Tariff is not { Authorized: true, Quote: { } quote } tariff
             || attempt.AttemptId == Guid.Empty || tariff.AttemptId != attempt.AttemptId
             || tariff.FromUtc.Kind != DateTimeKind.Utc || tariff.UntilUtc.Kind != DateTimeKind.Utc)
+            return null;
+
+        // El transporte HTTP y la oferta deben coincidir antes de reservar, al tomar, al enviar y al entregar.
+        // La conciliación usa el comprobante original y no depende de una ruta que pudo retirarse.
+        if (attempt.Binding.Request.Classification is not null
+            && (tariff.ClassificationRoute != classificationRoute
+                || classificationRoute is not null && classificationRoute.Model != attempt.Binding.Request.Model))
             return null;
 
         var now = clock.GetUtcNow().UtcDateTime;

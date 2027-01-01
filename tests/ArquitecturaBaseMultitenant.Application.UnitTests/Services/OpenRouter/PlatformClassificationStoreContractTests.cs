@@ -44,7 +44,8 @@ public sealed class PlatformClassificationStoreContractTests
                 Inspect(parameter.ParameterType, parameter.Name!);
         }
 
-        Assert.Equal(["OpenRouterUsageActor.Channel", "OpenRouterUsageBudget.Purpose", "OpenRouterUsageReceipt.Reference",
+        Assert.Equal(["OpenRouterClassificationRoute.Model", "OpenRouterClassificationRoute.Provider",
+            "OpenRouterUsageActor.Channel", "OpenRouterUsageBudget.Purpose", "OpenRouterUsageReceipt.Reference",
             "OpenRouterUsageRequest.Model", "OpenRouterUsageRequest.Purpose", "reference"], texts.Order(StringComparer.Ordinal));
         Assert.Contains(typeof(PlatformClassificationAuthorization), visited);
         Assert.Contains(typeof(OpenRouterUsageConnection), visited);
@@ -54,6 +55,11 @@ public sealed class PlatformClassificationStoreContractTests
             if (type == typeof(string))
             {
                 texts.Add(path);
+                return;
+            }
+            if (type == typeof(int))
+            {
+                Assert.Equal("OpenRouterClassificationRoute.MaxTokens", path);
                 return;
             }
             if (!visited.Add(type)) return;

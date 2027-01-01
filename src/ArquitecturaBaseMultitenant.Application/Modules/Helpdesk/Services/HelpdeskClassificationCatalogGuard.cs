@@ -10,13 +10,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Solo ofrece la selección de esa revisión si sigue vinculada a la misma autorización de Plataforma.</summary>
 internal sealed class HelpdeskClassificationCatalogGuard(IPlatformClassificationReader platform,
-    IHelpdeskClassificationOptionsReader selections) : IHelpdeskClassificationCatalog
+    IHelpdeskClassificationOptionsReader selections, HelpdeskClassificationOfferReader? preparation = null) : IHelpdeskClassificationCatalog
 {
     public async Task<HelpdeskClassificationOptions?> FindAsync(HelpdeskTicketTarget target, int revision,
         HelpdeskRequestType type, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (!target.IsValid || revision < 1 || !Enum.IsDefined(type)) return null;
+        if (preparation is not null && !await preparation.PrepareAsync(target, revision, type, ct)) return null;
         var binding = (await platform.FindAsync(target.OrganizationId, target.RequestId, ct))?.Binding;
         if (binding?.Request.Classification is not { } grant
             || grant.OrganizationId != target.OrganizationId || grant.RequestId != target.RequestId
