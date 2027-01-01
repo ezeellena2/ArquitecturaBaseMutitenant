@@ -11,8 +11,14 @@ internal sealed partial class JiraTicketClient
     {
         var issue = await ReadAsync(target, jiraId, ct);
         if (issue.Outcome != HelpdeskTicketOutcome.Linked) return new(issue.Outcome, [], [], false);
+        return await ReadThreadAsync(jiraId, false, ct);
+    }
+
+    private async Task<HelpdeskConversationResult> ReadThreadAsync(string jiraId, bool incident, CancellationToken ct)
+    {
         var self = await GetAsync<Account>("rest/api/3/myself", ct);
-        if (string.IsNullOrWhiteSpace(self?.AccountId)) return new(HelpdeskTicketOutcome.Unavailable, [], [], false);
+        if (string.IsNullOrWhiteSpace(self?.AccountId) || incident && self.AccountId != reporterId)
+            return new(HelpdeskTicketOutcome.Unavailable, [], [], false);
 
         var comments = new List<HelpdeskComment>();
         var history = new List<HelpdeskStatusChange>();
@@ -20,7 +26,10 @@ internal sealed partial class JiraTicketClient
         if (await ReadPagesAsync<Comment>($"{path}/comment", false,
                 item => AppendComment(item, self.AccountId, comments), ct)
             && await ReadHistoryAsync(path, history, ct))
+        {
+            if (incident) comments.RemoveAll(c => c.MessageId is null || c.JoinReceipt);
             return new(HelpdeskTicketOutcome.Linked, comments, history, true);
+        }
 
         return new(HelpdeskTicketOutcome.Unavailable,
             comments.Where(c => c.Text is null && c.MessageId is null).ToArray(), [], false);
@@ -41,6 +50,12 @@ internal sealed partial class JiraTicketClient
         var issue = await ReadAsync(target, jiraId, ct);
         if (issue.Outcome != HelpdeskTicketOutcome.Linked) return issue;
 
+        return await SendCommentAsync(jiraId, messageId, text, isJoin, ct);
+    }
+
+    private async Task<HelpdeskTicketResult> SendCommentAsync(string jiraId, Guid messageId, string text, bool isJoin,
+        CancellationToken ct)
+    {
         var content = TextLines(text);
         if (!isJoin) content = content.Prepend(Paragraph($"[soporte:{messageId:N}]"));
         var body = new { type = "doc", version = 1, content };
@@ -57,6 +72,11 @@ internal sealed partial class JiraTicketClient
         if (messageId == Guid.Empty) return new(HelpdeskTicketOutcome.Rejected);
         var issue = await ReadAsync(target, jiraId, ct);
         if (issue.Outcome != HelpdeskTicketOutcome.Linked || issue.Status != HelpdeskRequestStatus.Resolved) return issue;
+        return await TransitionAsync(jiraId, ct);
+    }
+
+    private async Task<HelpdeskTicketResult> TransitionAsync(string jiraId, CancellationToken ct)
+    {
         var path = $"{IssuePath}/{jiraId}/transitions";
         var page = await GetAsync<TransitionPage>(path, ct);
         if (page?.Transitions is not { } transitions) return new(HelpdeskTicketOutcome.Unavailable);

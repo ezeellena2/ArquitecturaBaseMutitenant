@@ -59,7 +59,9 @@ Tocá la referencia para consultar **Diagnóstico**. Ahí podés ver la categor�
 
 ### Incidentes de Plataforma en Jira
 
-Los incidentes automáticos de Plataforma se prueban con Jira simulado. La captura y el envío reales siguen desactivados. En esta simulación, el proyecto **SOP** recibe solo una referencia propia del incidente que no identifica a nadie y un resumen seguro. El diagnóstico queda en la aplicación. No se envían datos de personas ni de organizaciones.
+Los incidentes automáticos de Plataforma se prueban con Jira simulado. La captura y el envío reales siguen desactivados. El simulador usa la conexión general de Jira de Plataforma. Si falta esa conexión o la aplicación no puede leer su clave, el incidente queda pendiente. No hace falta que un operador mantenga abierta su sesión.
+
+En el proyecto **SOP**, el alta incluye solo una referencia propia del incidente que no identifica a nadie y un resumen seguro. El diagnóstico queda en la aplicación. No se envían datos de personas ni de organizaciones.
 
 En la simulación, la aplicación busca el incidente después de guardar la falla. Si se interrumpe el envío, la tarea diaria vuelve a buscarlo por su referencia antes de intentar crearlo. También revisa los cierres aunque la falla no se repita.
 
@@ -101,7 +103,8 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 ## Para probar
 
 - Con dos copias de prueba y Jira simulado, interrumpí el envío después de guardar la falla. Comprobá que la tarea diaria de la otra copia recupere el incidente una sola vez. Pasalo a **Listo** y verificá que se cierre sin esperar otra falla.
-- En una simulación de SOP, comprobá que la falla global solo envíe la referencia y el resumen seguro. Pasala a **Listo**, repetí la falla dos veces y simulá que se pierde la confirmación. Debe haber una sola reapertura. Resolvé de nuevo y repetí la falla para verificar la siguiente reapertura.
+- Con Jira simulado, quitá la conexión general de prueba. Comprobá que la falla global quede pendiente. Restaurá la conexión ficticia y simulá que se pierde la confirmación del alta. En **SOP** debe haber un solo incidente con la referencia y el resumen seguro, sin datos de la organización ni de personas.
+- Pasá el incidente a **Listo** y comprobá que la aplicación muestre el cierre. Repetí la falla dos veces y simulá que se pierde la confirmación de la reapertura y del comentario. Debe haber una sola reapertura y un solo comentario. Resolvé de nuevo y repetí la falla para verificar la siguiente reapertura.
 - Con fallas simuladas de dos organizaciones y de Plataforma, compará los orígenes y las referencias en **Incidentes**. Abrí un diagnóstico y retirá el permiso de lectura. La lista y la ficha deben desaparecer. Con permiso de configuración solamente, el enlace al diagnóstico tampoco debe mostrarlo.
 - En una simulación con un pedido de prueba, compará un comentario interno con una respuesta de Soporte que empiece con `#cliente`. Solo la respuesta marcada debe aparecer en la conversación. Abrir el detalle desde Plataforma debe conservar las novedades de quien hizo el pedido.
 
