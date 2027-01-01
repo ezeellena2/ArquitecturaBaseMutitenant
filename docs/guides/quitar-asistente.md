@@ -47,6 +47,8 @@ En Despliegue, sacá lo del Asistente de `docs/despliegue/ia.md` (la página ent
 
 ## Lo que usa al Asistente desde afuera
 
+Retirá también `Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskLinkedQuestionTests.cs`, que consulta Soporte desde Internos con el Asistente vinculado.
+
 En `Api.IntegrationTests/TestFeatures/ChannelQuestions`, retirá las pruebas de conversación
 `companies/CompanyQuestionTests.cs`, `identity/AssistantDynamicAuthorizationTests.Personal.cs`,
 `platform/AssistantDynamicAuthorizationTests.Platform.cs` y `users/AssistantDynamicAuthorizationTests.Organization.cs`.

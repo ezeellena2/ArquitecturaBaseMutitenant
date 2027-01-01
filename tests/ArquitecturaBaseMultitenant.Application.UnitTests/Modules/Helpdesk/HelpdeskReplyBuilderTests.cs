@@ -38,7 +38,8 @@ public sealed class HelpdeskReplyBuilderTests
         Assert.Equal(Permissions.Helpdesk.Request, Assert.Single(read.Permissions));
         Assert.True(read.Exposure.Allows(CapabilityChannel.Assistant, read.Access));
         Assert.False(read.Exposure.Allows(CapabilityChannel.Mcp, read.Access));
-        Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
+        Assert.True(read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
+        Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Consumer));
         Assert.Equal("items[].text", Assert.Single(read.ExternalText));
         Assert.True(CapabilityArguments.IsValid(JsonSerializer.SerializeToElement(new { id }), read.Parameters));
         Assert.False(CapabilityArguments.IsValid(JsonSerializer.SerializeToElement(new { id, userId = actor.UserId }), read.Parameters));
