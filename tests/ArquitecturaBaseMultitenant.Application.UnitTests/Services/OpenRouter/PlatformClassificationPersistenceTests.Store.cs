@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.OpenRouter;
 /// <summary>Almacenamiento sin red. Dos instancias comparten las claves y la transacción simulada del libro.</summary>
 public sealed partial class PlatformClassificationPersistenceTests
 {
-    private sealed class Store : IPlatformClassificationStore, IDisposable
+    internal sealed class Store : IPlatformClassificationStore, IDisposable
     {
         private readonly PlatformClassificationBudgetTests.Bank bank = new();
         internal OpenRouterUsageLedgerDouble Data => bank.Store;
