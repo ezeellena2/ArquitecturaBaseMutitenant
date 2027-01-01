@@ -11,6 +11,7 @@ import { preparar } from './cola.mjs';
 import { incidencia, pr } from './fixtures/corte.mjs';
 import { flujo } from './ticket.mjs';
 import { comprobarBlancos } from './ficha-publicada.mjs';
+import { sinClave } from './titulo-publicado.mjs';
 import { estadoFila } from '../fila.mjs';
 import { afecta } from './alcance.mjs';
 import { analizar, comandos, exigirResultado } from './controles.mjs';
@@ -298,6 +299,67 @@ test('ficha publicada: solo blancos sobrantes junto a títulos y sin cambiar los
     assert.throws(()=>comprobarBlancos(origen,valida),/vacías/);
   for(const salida of [valida.replaceAll('\r',''),valida.replace('- punto\r\n',''),valida.trimEnd(),valida.replace('Inicio','Inicio ')])
     assert.throws(()=>comprobarBlancos(original,salida),/vacías/);
+});
+
+test('título publicado: rechaza ejemplo de código, mención en texto y clave repetida o ajena',()=>{
+  const titulo='**'+key+' · Escribiendo.** En simulación.';
+  const otro='\r\n\r\nOtro caso KAN-123.\r\n';
+  assert.equal(sinClave(key,titulo+otro),'**Escribiendo.** En simulación.'+otro);
+  for(const s of ['Ejemplo '+titulo,'~~~\n'+titulo+'\n~~~',titulo+'\n'+titulo,titulo+' '+key,
+    titulo.replace(key,'KAN-123'),titulo.replace('** En',' En')])
+    assert.throws(()=>sinClave(key,s),/clave|título/);
+});
+
+test('título publicado: revalida la entrega del servidor y solo quita la clave del título convertido',async t=>{
+  const {roots,ejecutar,poner}=await entorno(t);
+  const ruta='back/docs/features/atencion-mensajes.md';
+  const texto='# Atención\n\n**Escribiendo.** Solo en simulación.\n\nOtro caso KAN-123.\n';
+  const original=texto.replace('**Escribiendo.', '**'+key+' · Escribiendo.');
+  await poner(ruta,'# Atención\n');
+  const base=await confirmar(roots,ruta);
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,original);
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  const registro=join(roots.back,'.local/arneses/coordinador',key+'.entrega.json');
+  const antes=await readFile(registro);
+  const padre=await confirmar(roots,ruta,'docs: caso ('+key+')');
+  const reservar=['reservar-titulo',key,'24',padre,ruta];
+  const pr={headRefOid:padre,baseRefName:'main',baseRefOid:base,state:'OPEN',isCrossRepository:false};
+  const simular=async cmd=>{
+    assert.equal(cmd[0],'gh');
+    assert.ok(cmd.includes('ezeellena2/ArquitecturaBaseMutitenant'));
+    return {codigo:0,stdout:JSON.stringify(pr)};
+  };
+  await assert.rejects(ejecutar(['reservar-ficha',...reservar.slice(1)],simular),/ficha/);
+  assert.match(await ejecutar(reservar,simular),/reserv/i);
+  await poner(ruta,texto);
+  const hijo=await confirmar(roots,ruta);
+  await assert.rejects(ejecutar(['validar-ficha',key,hijo],simular),/reserva/i);
+  await assert.rejects(ejecutar(['validar-pr',key,'back',hijo]),/coincide/);
+  const validar=sha=>ejecutar(['validar-titulo',key,sha],simular);
+  const tree=(await git(roots.back,['rev-parse',hijo+'^{tree}'])).trim();
+  const commit=async p=> (await git(roots.back,['-c','user.email=test@example.invalid','-c','user.name=Test',
+    'commit-tree',(await git(roots.back,['write-tree'])).trim(),'-p',p,'-m','prueba'])).trim();
+  await assert.rejects(validar(await commit(base)),/padre/);
+  await poner(ruta,texto.replace('Solo','También'));
+  await git(roots.back,['add','--',ruta.slice(5)]);
+  const distinto=await commit(padre);
+  await assert.rejects(validar(distinto),/cambios locales/);
+  await poner(ruta,texto);
+  await git(roots.back,['add','--',ruta.slice(5)]);
+  await assert.rejects(validar(distinto),/título/);
+  await poner('back/extra.md','otro');
+  await git(roots.back,['add','--','extra.md',ruta.slice(5)]);
+  await assert.rejects(validar(await commit(padre)),/ficha/);
+  pr.headRefOid=hijo;
+  await assert.rejects(validar(hijo),/punta/);
+  pr.headRefOid=padre;
+  const resultado=await validar(hijo);
+  for (const dato of [padre,hijo,tree,'Mintlify']) assert.ok(resultado.includes(dato));
+  await ejecutar(['liberar',key]);
+  assert.deepEqual(await readFile(registro),antes);
 });
 
 test('ficha publicada: reserva única, entrega intacta y dirigido solo en el árbol hijo',async t=>{

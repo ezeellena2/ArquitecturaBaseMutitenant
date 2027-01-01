@@ -9,6 +9,7 @@ import { conCopia } from './alcance.mjs';
 import { validarPr, leer } from './entrega.mjs';
 import { huellaIndividual } from './devolucion.mjs';
 import { reservas, rutaReserva, incompatibles } from './reservas.mjs';
+import { comprobarTitulo } from './titulo-publicado.mjs';
 import { ordenar } from './cola.mjs';
 
 const caso = 'mantiene completas todas las fichas';
@@ -32,33 +33,42 @@ export function comprobarBlancos(antes,despues) {
   if (resto || quitadas!==lineas(antes)-60) throw error;
 }
 
-async function original(roots,dir,key,{pr,padre,ruta},runner) {
-  if (!/^[1-9]\d*$/.test(pr) || !sha.test(padre) || !/^front\/docs\/rules\/[a-z0-9-]+\.md$/.test(ruta))
-    throw new Error('Indicá número de PR web, SHA completo y una ficha de front/docs/rules.');
+function destino({ruta,tipo='ficha'}) {
+  if (tipo==='ficha' && /^front\/docs\/rules\/[a-z0-9-]+\.md$/.test(ruta))
+    return {repo:'front',path:ruta.slice(6)};
+  if (tipo==='titulo' && /^back\/docs\/features\/[a-z0-9-]+\.md$/.test(ruta))
+    return {repo:'back',path:ruta.slice(5)};
+  throw new Error('La ficha no corresponde al control solicitado.');
+}
+
+async function original(roots,dir,key,ficha,runner) {
+  const {pr,padre,ruta}=ficha;
+  const {repo,path}=destino(ficha);
+  if (!/^[1-9]\d*$/.test(pr) || !sha.test(padre))
+    throw new Error('Indicá número de PR, SHA completo y la ficha entregada.');
   const registro=await readFile(join(dir,key+'.entrega.json'));
   const entrega=JSON.parse(registro);
-  const path=ruta.slice(6);
-  if (!entrega.rutas.includes(ruta) || !entrega.archivos.front?.[path] || !entrega.verde?.pasos)
+  if (!entrega.rutas.includes(ruta) || !entrega.archivos[repo]?.[path] || !entrega.verde?.pasos)
     throw new Error('La ficha no figura en la entrega verificada.');
-  await validarPr(roots,dir,key,'front',padre);
-  const base=entrega.verde.bases.front;
-  const actual=await runner(['gh','pr','view',pr,'--repo',OWNER+'/'+REPOS.front,
-    '--json','state,isCrossRepository,baseRefName,baseRefOid,headRefOid'],{cwd:roots.front,timeoutMs:15000});
+  await validarPr(roots,dir,key,repo,padre);
+  const base=entrega.verde.bases[repo];
+  const actual=await runner(['gh','pr','view',pr,'--repo',OWNER+'/'+REPOS[repo],
+    '--json','state,isCrossRepository,baseRefName,baseRefOid,headRefOid'],{cwd:roots[repo],timeoutMs:15000});
   if (actual.codigo!==0 || actual.cortado) throw new Error('No se pudo confirmar el PR publicado.');
   const datos=JSON.parse(actual.stdout);
   if (datos.state!=='OPEN' || datos.isCrossRepository!==false || datos.baseRefName!=='main' ||
       datos.headRefOid!==padre || datos.baseRefOid!==base ||
-      (await consulta(roots.front,'rev-parse',padre+'^')).trim()!==base)
+      (await consulta(roots[repo],'rev-parse',padre+'^')).trim()!==base)
     throw new Error('La punta o la base del PR publicado no coincide con la entrega.');
-  if (await consulta(roots.front,'status','--porcelain','--',path))
+  if (await consulta(roots[repo],'status','--porcelain','--',path))
     throw new Error('La ficha tiene cambios locales en el repositorio principal.');
   return {huella:huellaIndividual(registro),base,back:entrega.verde.bases.back};
 }
 
-export async function reservarFicha(roots,dir,key,args,runner) {
+export async function reservarFicha(roots,dir,key,args,runner,tipo) {
   const [pr,padre,ruta]=args;
   if (args.length!==3) throw new Error('Reservá una sola ficha.');
-  const ficha={pr,padre,ruta};
+  const ficha={pr,padre,ruta,tipo};
   const {huella}=await original(roots,dir,key,ficha,runner);
   return conCandado(roots.back,'coordinador-ticket',async ()=>{
     const activas=await reservas(dir);
@@ -69,7 +79,7 @@ export async function reservarFicha(roots,dir,key,args,runner) {
     if (conflictos.length) throw new Error(conflictos.join('\n'));
     await writeFile(rutaReserva(dir,key),JSON.stringify({key,rutas:[ruta],previas:[],ficha:{...ficha,huella}}),
       {flag:'wx',mode:0o600});
-    return key+' · ficha reservada sobre '+padre+'. Solo validar-ficha y liberar.';
+    return key+' · ficha reservada sobre '+padre+'. Solo validar-'+tipo+' y liberar.';
   },{esperaMaxima:15000,cadaCuanto:75});
 }
 
@@ -86,22 +96,24 @@ async function dirigido(front,runner) {
     throw new Error('Falta el caso dirigido de fichas aprobado.');
 }
 
-export async function validarFicha(roots,dir,key,args,runner) {
+export async function validarFicha(roots,dir,key,args,runner,tipo) {
   const [hijo]=args;
   const reserva=(await reservas(dir)).get(key)?.reserva;
   const ficha=reserva?.ficha;
-  if (!ficha || reserva.rutas.length!==1 || reserva.rutas[0]!==ficha.ruta || args.length!==1 || !sha.test(hijo))
+  if (!ficha || (ficha.tipo ?? 'ficha')!==tipo || reserva.rutas.length!==1 || reserva.rutas[0]!==ficha.ruta || args.length!==1 || !sha.test(hijo))
     throw new Error('Falta la reserva de ficha publicada o el SHA completo del hijo.');
   const {padre,ruta,huella}=ficha;
-  const path=ruta.slice(6);
-  const gitWeb=(...cmd)=>consulta(roots.front,...cmd);
-  if ((await gitWeb('rev-list','--parents','-1',hijo)).trim()!==hijo+' '+padre)
+  const {repo,path}=destino(ficha);
+  const gitRepo=(...cmd)=>consulta(roots[repo],...cmd);
+  if ((await gitRepo('rev-list','--parents','-1',hijo)).trim()!==hijo+' '+padre)
     throw new Error('El ajuste debe tener como único padre el commit publicado.');
-  const diff=await gitWeb('diff','--raw','--no-renames','-z',padre,hijo,'--');
+  const diff=await gitRepo('diff','--raw','--no-renames','-z',padre,hijo,'--');
   if (!/^:100644 100644 [a-f0-9]+ [a-f0-9]+ M$/.test(diff.split('\0')[0]) || diff.slice(diff.indexOf('\0'))!=='\0'+path+'\0')
     throw new Error('Debe cambiar solo la ficha reservada y conservar su modo.');
-  comprobarBlancos(await gitWeb('show',padre+':'+path),await gitWeb('show',hijo+':'+path));
-  const arbol=(await gitWeb('rev-parse',hijo+'^{tree}')).trim();
+  const antes=await gitRepo('show',padre+':'+path);
+  const despues=await gitRepo('show',hijo+':'+path);
+  if (tipo==='ficha') comprobarBlancos(antes,despues);
+  const arbol=(await gitRepo('rev-parse',hijo+'^{tree}')).trim();
   const confirmar=async ()=>{
     const vigente=await leer(rutaReserva(dir,key));
     if (JSON.stringify(vigente)!==JSON.stringify(reserva)) throw new Error('Cambió la reserva.');
@@ -111,7 +123,8 @@ export async function validarFicha(roots,dir,key,args,runner) {
   };
   return conTurno(roots.back,'rapida',async ()=>{
     const back=await confirmar();
-    await conCopia(roots,{back,front:hijo},[],null,async copia=>{
+    if (tipo==='titulo') await comprobarTitulo(roots.back,key,path,padre,hijo,antes,despues);
+    else await conCopia(roots,{back,front:hijo},[],null,async copia=>{
       const exacto=async ()=>{
         if ((await consulta(copia.front,'rev-parse','HEAD')).trim()!==hijo ||
             await consulta(copia.front,'status','--porcelain','--untracked-files=no'))
@@ -122,6 +135,6 @@ export async function validarFicha(roots,dir,key,args,runner) {
       await exacto();
     });
     await confirmar();
-    return key+' · PR #'+ficha.pr+' · '+ruta+' · '+caso+' · padre '+padre+' · hijo '+hijo+' · árbol '+arbol;
+    return key+' · PR #'+ficha.pr+' · '+ruta+' · '+(tipo==='titulo'?'título de Mintlify':caso)+' · padre '+padre+' · hijo '+hijo+' · árbol '+arbol;
   },{copia:key,esperaMaxima:600000});
 }
