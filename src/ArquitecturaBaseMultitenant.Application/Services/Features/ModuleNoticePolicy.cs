@@ -30,11 +30,13 @@ internal sealed class ModuleNoticePolicy(TenantStatus tenant, MemberStatus membe
         return last?.EndedAtUtc is null ? ModuleEndReason.Date : ModuleEndReason.Platform;
     }
 
-    // Solo se relee como pendiente la prueba comercial sin cancelar. Una cortesía no es una prueba comercial.
+    // La prueba pendiente conserva el día y la zona confirmados al alta, incluso si la organización cambió de zona.
     internal bool TrialEnded(FeatureDefinition module, IReadOnlyList<TenantFeatureRow> grants,
-        (Guid TrialId, DateTime EndsAtUtc) scheduled, (Guid TrialId, DateTime EndsAtUtc)? pending, bool hasSubscription)
+        (Guid TrialId, DateOnly EndsOn, string TimeZoneId, DateTime EndsAtUtc) scheduled,
+        (Guid TrialId, DateOnly EndsOn, string TimeZoneId, DateTime EndsAtUtc)? pending, bool hasSubscription)
     {
-        if (!CanReceive || scheduled.TrialId == Guid.Empty || pending != scheduled || nowUtc < scheduled.EndsAtUtc ||
+        if (!CanReceive || scheduled.TrialId == Guid.Empty || pending != scheduled ||
+            scheduled.EndsOn == default || string.IsNullOrWhiteSpace(scheduled.TimeZoneId) || nowUtc < scheduled.EndsAtUtc ||
             hasSubscription || TenantFeatureRow.IsModuleEnabled(grants, module.Key, module.DefaultEnabled, nowUtc)) return false;
 
         // Un mensaje tardío tampoco describe un corte posterior de otra vía que ya terminó.
@@ -42,11 +44,15 @@ internal sealed class ModuleNoticePolicy(TenantStatus tenant, MemberStatus membe
         return last is null || (last.EndedAtUtc ?? last.ExpiresAtUtc) <= scheduled.EndsAtUtc;
     }
 
-    // La vigencia publicada identifica el precio. Un contrato posterior al corte puede tener aviso pendiente.
-    internal bool PriceChanging((Guid PriceId, Guid SubscriptionId, Money Amount, DateTime StartsAtUtc) scheduled,
-        (Guid PriceId, Guid SubscriptionId, Money Amount, DateTime StartsAtUtc)? pending, DateTime noticeDueAtUtc) =>
-        CanReceive && nowUtc >= noticeDueAtUtc && scheduled.PriceId != Guid.Empty && scheduled.SubscriptionId != Guid.Empty
-        && scheduled.Amount is not null && pending == scheduled;
+    // El catálogo fija una sola vigencia en Buenos Aires. El preaviso sigue pendiente por contrato, incluso tras el corte.
+    internal bool PriceChanging(
+        (Guid PriceId, Guid SubscriptionId, Money Amount, DateOnly StartsOn, string TimeZoneId,
+            DateTime StartsAtUtc, int NoticeDays, DateTime NoticeDueAtUtc) scheduled,
+        (Guid PriceId, Guid SubscriptionId, Money Amount, DateOnly StartsOn, string TimeZoneId,
+            DateTime StartsAtUtc, int NoticeDays, DateTime NoticeDueAtUtc)? pending) =>
+        CanReceive && pending == scheduled && nowUtc >= scheduled.NoticeDueAtUtc
+        && scheduled.PriceId != Guid.Empty && scheduled.SubscriptionId != Guid.Empty && scheduled.Amount is not null
+        && scheduled.StartsOn != default && !string.IsNullOrWhiteSpace(scheduled.TimeZoneId);
 
     private TenantFeatureRow? LastCut(FeatureDefinition module, IReadOnlyList<TenantFeatureRow> grants) =>
         grants.Where(row => row.Key == module.Key && (row.EndedAtUtc ?? row.ExpiresAtUtc) <= nowUtc)

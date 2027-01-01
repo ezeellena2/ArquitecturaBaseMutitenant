@@ -14,6 +14,13 @@ public sealed class ModuleNoticePolicyTests
     private static readonly DateOnly LastDay = new(2027, 1, 12);
     private static readonly DateTime EndUtc = new(2027, 1, 13, 3, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime DueUtc = EndUtc.AddDays(-8);
+    private const string Zone = "America/Argentina/Buenos_Aires";
+    private static readonly (Guid TrialId, DateOnly EndsOn, string TimeZoneId, DateTime EndsAtUtc) Trial =
+        (Guid.NewGuid(), LastDay, Zone, EndUtc);
+    private static readonly (Guid PriceId, Guid SubscriptionId, Money Amount, DateOnly StartsOn, string TimeZoneId,
+        DateTime StartsAtUtc, int NoticeDays, DateTime NoticeDueAtUtc) Price =
+        (Guid.NewGuid(), Guid.NewGuid(), new Money(10.25m, CurrencyCode.Create("ARS").Value),
+            LastDay.AddDays(1), Zone, EndUtc, 8, DueUtc);
     private static readonly TenantFeatureRow Grant = new(Module.Key, true, TenantFeatureSource.Approved, EndUtc, 1, LastDay);
 
     [Fact]
@@ -59,7 +66,7 @@ public sealed class ModuleNoticePolicyTests
     [Fact]
     public void Trial_requires_the_same_pending_trial_and_expiry_without_a_subscription_or_another_grant()
     {
-        var trial = (TrialId: Guid.NewGuid(), EndsAtUtc: EndUtc);
+        var trial = Trial;
         var late = ForManager(EndUtc.AddDays(1));
         var manual = Grant with { Source = TenantFeatureSource.Manual, ExpiresAtUtc = null, ExpiresOn = null };
 
@@ -67,9 +74,10 @@ public sealed class ModuleNoticePolicyTests
         Assert.True(ForManager(EndUtc).TrialEnded(Module, [], trial, trial, false));
         Assert.True(late.TrialEnded(Module, [], trial, trial, false));
         Assert.False(late.TrialEnded(Module, [], trial, null, false));
-        Assert.False(late.TrialEnded(Module, [], (Guid.Empty, EndUtc), (Guid.Empty, EndUtc), false));
-        Assert.False(late.TrialEnded(Module, [], trial, (Guid.NewGuid(), EndUtc), false));
-        Assert.False(late.TrialEnded(Module, [], trial, (trial.TrialId, DueUtc), false));
+        var missing = trial with { TrialId = Guid.Empty };
+        Assert.False(late.TrialEnded(Module, [], missing, missing, false));
+        Assert.False(late.TrialEnded(Module, [], trial, trial with { TrialId = Guid.NewGuid() }, false));
+        Assert.False(late.TrialEnded(Module, [], trial, trial with { EndsAtUtc = DueUtc }, false));
         Assert.False(late.TrialEnded(Module, [], trial, trial, true));
         Assert.False(late.TrialEnded(Module, [manual], trial, trial, false));
         Assert.False(late.TrialEnded(Module, [manual with { EndedAtUtc = EndUtc.AddHours(1), Enabled = false }], trial, trial, false));
@@ -79,35 +87,33 @@ public sealed class ModuleNoticePolicyTests
     [Fact]
     public void Price_requires_the_pending_contract_and_its_exact_terms_even_after_the_cutoff()
     {
-        var amount = new Money(10.25m, CurrencyCode.Create("ARS").Value);
-        var price = (PriceId: Guid.NewGuid(), SubscriptionId: Guid.NewGuid(), Amount: amount, StartsAtUtc: EndUtc);
+        var price = Price;
+        var amount = price.Amount;
         var second = price with { SubscriptionId = Guid.NewGuid() };
         var due = ForManager(DueUtc);
-        Assert.False(ForManager(DueUtc.AddTicks(-1)).PriceChanging(price, price, DueUtc));
-        Assert.True(due.PriceChanging(price, price with { Amount = new Money(10.25m, amount.Currency) }, DueUtc));
-        Assert.True(ForManager(EndUtc.AddDays(1)).PriceChanging(second, second, DueUtc));
-        Assert.False(due.PriceChanging(price, null, DueUtc));
-        Assert.False(due.PriceChanging(price, second, DueUtc));
-        Assert.False(due.PriceChanging(price, price with { PriceId = Guid.NewGuid() }, DueUtc));
-        Assert.False(due.PriceChanging(price, price with { Amount = new Money(10.26m, amount.Currency) }, DueUtc));
-        Assert.False(due.PriceChanging(price, price with { Amount = new Money(10.25m, CurrencyCode.Create("USD").Value) }, DueUtc));
-        Assert.False(due.PriceChanging(price, price with { StartsAtUtc = EndUtc.AddTicks(1) }, DueUtc));
+        Assert.False(ForManager(DueUtc.AddTicks(-1)).PriceChanging(price, price));
+        Assert.True(due.PriceChanging(price, price with { Amount = new Money(10.25m, amount.Currency) }));
+        Assert.True(ForManager(EndUtc.AddDays(1)).PriceChanging(second, second));
+        Assert.False(due.PriceChanging(price, null));
+        Assert.False(due.PriceChanging(price, second));
+        Assert.False(due.PriceChanging(price, price with { PriceId = Guid.NewGuid() }));
+        Assert.False(due.PriceChanging(price, price with { Amount = new Money(10.26m, amount.Currency) }));
+        Assert.False(due.PriceChanging(price, price with { Amount = new Money(10.25m, CurrencyCode.Create("USD").Value) }));
+        Assert.False(due.PriceChanging(price, price with { StartsAtUtc = EndUtc.AddTicks(1) }));
     }
 
     [Fact]
     public void A_resumed_batch_considers_only_pending_contracts_even_for_the_same_manager()
     {
         var manager = ForManager(DueUtc);
-        var priceId = Guid.NewGuid();
-        var amount = new Money(10.25m, CurrencyCode.Create("ARS").Value);
-        var contracts = Enumerable.Range(0, 400).Select(_ => (priceId, Guid.NewGuid(), amount, EndUtc)).ToArray();
+        var contracts = Enumerable.Range(0, 400).Select(_ => Price with { SubscriptionId = Guid.NewGuid() }).ToArray();
         var pending = contracts.Skip(100).ToHashSet();
         var eligible = contracts.Where(contract => manager.PriceChanging(contract,
-            pending.Contains(contract) ? contract : null, DueUtc));
+            pending.Contains(contract) ? contract : null));
 
         Assert.Equal(contracts.Skip(100), eligible);
-        var missing = (priceId, Guid.Empty, amount, EndUtc);
-        Assert.False(manager.PriceChanging(missing, missing, DueUtc));
+        var missing = Price with { SubscriptionId = Guid.Empty };
+        Assert.False(manager.PriceChanging(missing, missing));
     }
 
     [Theory]
@@ -118,12 +124,12 @@ public sealed class ModuleNoticePolicyTests
     [InlineData(TenantStatus.Active, MemberStatus.Active, Permissions.Modules.Read)]
     public void No_notice_survives_losing_the_audience(TenantStatus tenant, MemberStatus member, string permission)
     {
-        var trial = (TrialId: Guid.NewGuid(), EndsAtUtc: EndUtc);
-        var price = (Guid.NewGuid(), Guid.NewGuid(), new Money(10.25m, CurrencyCode.Create("ARS").Value), EndUtc);
+        var trial = Trial;
+        var price = Price;
         var policy = new ModuleNoticePolicy(tenant, member, [permission], EndUtc);
         Assert.False(policy.TrialEnded(Module, [], trial, trial, false));
         Assert.Null(policy.AccessEnded(Module, [Grant], EndUtc));
-        Assert.False(policy.PriceChanging(price, price, DueUtc));
+        Assert.False(policy.PriceChanging(price, price));
         Assert.False(new ModuleNoticePolicy(tenant, member, [permission], DueUtc).AccessEnding(Module, [Grant], LastDay, DueUtc));
     }
 
