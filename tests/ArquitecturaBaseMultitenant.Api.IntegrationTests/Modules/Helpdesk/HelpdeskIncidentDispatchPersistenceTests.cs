@@ -3,10 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -23,6 +25,38 @@ public sealed class HelpdeskIncidentDispatchPersistenceTests(ApiFactory factory)
     private const string Settings = "/api/platform/helpdesk/settings";
     private const string Incidents = "/api/platform/helpdesk/incidents";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    [ConstantQueryRoute("GET " + Incidents)]
+    public async Task Incidents_load_ten_or_one_hundred_rows_with_the_same_query_count()
+    {
+        using var installed = HelpdeskTestHost.Installed(factory);
+        var recorder = new RequestSqlRecorder();
+        using var host = recorder.Attach(installed);
+        using var reader = Client(host);
+        await HelpdeskSettingsPersistenceTests.AuthorizeAsync(host, reader, PlatformPermissions.Helpdesk.Read);
+        using var owner = Client(host);
+        var tenant = await EnableAsync(host, owner);
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            for (var i = 0; i <= ConstantQueryCount.Rows * 10; i++)
+                db.Add(HelpdeskIncident.Create(i % 2 == 0 ? tenant : null, Guid.CreateVersion7().ToString("N"),
+                    now.AddSeconds(-i), now, Hidden, 42, null));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+
+        var first = await reader.GetFromJsonAsync<JsonElement>($"{Incidents}?limit=1", Ct);
+        var cursor = first.GetProperty("nextCursor").GetString();
+        Assert.False(string.IsNullOrEmpty(cursor));
+        var path = $"{Incidents}?after={Uri.EscapeDataString(cursor)}";
+        await ConstantQueryCount.AssertAsync(recorder, "GET " + Incidents,
+            size => ConstantQueryCount.GetPageAsync(reader, path, size, Ct, sizeParameter: "limit"));
+    }
 
     [Fact]
     public async Task Only_one_replica_can_begin_a_comment_and_the_other_recovers_the_same_reference()
