@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-881. Propuesta pendiente de elección individual según el [alcance de T23](../../traspasos/23/plan.md#alcance-y-dependencias). No iniciar su implementación.
+**Estado:** en curso · KAN-881. Diseño y funcionamiento aprobados el 31/12/2026 en el [alcance de T23](../../traspasos/23/plan.md#alcance-y-dependencias).
 
 ## Qué leer ✓
 
@@ -23,7 +23,7 @@ Selección inmediata con tilde y nombre, sin conteo por opción. Buscar dentro d
 | T23-Respuestas | Estado con dos valores y empresa, opciones, filtros aplicados y sin resultados |
 | T23-Documentos | Formularios, estados, remitentes y error de facetas con reintento |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). La decisión 347 incluye ambos tableros de escritorio y sus versiones de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
 
 ## Contrato ✓
 
@@ -31,11 +31,11 @@ Bajo /api/organization/forms mantener el POST privado a {id}/records/search, fac
 
 El POST documents/options/senders conserva exclusivamente page, pageSize y search de FormDocumentSenderOptionsHttpRequest. Busca entre remitentes visibles, sin filtrar por las demás facetas. En POST documents/search y documents/facets conservar states, companies, senders y received del DTO plano. Agregar forms opcional de identificadores además de form legado. Ausencia o lista vacía equivale a sin filtro, form solo a lista de uno. Rechazar ambos presentes, identificador inválido o exceso con 400 de validación antes de consultar. Reusar MaxRecordFilterValues (100), límites de enumeraciones y de condiciones, sin recorte silencioso. Validar longitud antes de deduplicar. No convertir un valor desconocido en ausencia de filtro. Mantener none de empresa y par tipo e id para persona o contacto. Una opción inaccesible no expone su nombre. Error de facetas conserva selección y ofrece reintento.
 
-Aplicar una misma expresión parametrizada en servidor antes de ordenar y paginar, con desempate por id. Cada faceta mantiene las demás dimensiones. No ampliar por error o permiso perdido. Probar búsqueda, totales sobre todo el resultado, exportación y vecino del detalle con idéntica selección. Respetar restricciones de solo aprobadores al consultar pendientes.
+Aplicar una misma expresión parametrizada en servidor antes de ordenar y paginar, con desempate por id. En Documentos, el total y los estados cuentan solo las filas seleccionadas. Para ofrecer otras empresas se omite únicamente la selección de empresas y para ofrecer otros formularios se omite únicamente la de formularios. En ambos casos se conserva el ámbito autorizado y las demás restricciones, sin pedidos adicionales. No ampliar por error o permiso perdido. Probar búsqueda, totales sobre todo el resultado, exportación y vecino del detalle con idéntica selección. Respetar restricciones de solo aprobadores al consultar pendientes.
 
-**Contrato del catálogo.** En FormRecordReadSource, org_form_record_search ya declara companies, respondents, versions, channel y conditions. Añadir state como lista tipada de los estados de negocio permitidos tanto en la declaración como en el mapeo a la búsqueda. Mantener el rechazo de estados protegidos sin permiso. Publicar la revisión del esquema en Asistente y en el inventario MCP solo cuando todos los lectores lo interpreten. La versión anterior rechaza filtros desconocidos y nunca los descarta para buscar más. FormSubmissionDatasetSource mantiene su semántica de reporte, sin exponer dimensiones privadas por herencia.
+**Contrato del catálogo.** Conservar org_form_record_search@1 y @2. La segunda versión ya declara y aplica filters.state en FormRecordReadSource, excluye Superseded y mantiene el control de estados protegidos. La primera no admite ese filtro. No convertir una petición no representable en una búsqueda más amplia. FormSubmissionDatasetSource conserva su proyección.
 
-Documentos tiene acciones en FormDocumentActionSource, no una búsqueda equivalente. B2 declara una lectura de metadatos paginada y acotada en el catálogo con formrecords.read y los mismos filtros del servidor. Confirmar identidad antes de describir la consulta o una fila. Excluir texto extraído, originales, enlaces y datos de terceros. Si el canal no permite esa lectura, solo orientar a la pantalla. Documentar exclusión de MCP externo por contenido sensible y ausencia de publicación aprobada. No habilitar una capacidad externa ni una escritura en el motor para filtrar.
+FormManagementReadSource ofrece org_form_documents@1 y MCP ya publica org_form_documents_v1 para credenciales autorizadas con formrecords.read. Acepta página, tamaño, formId, search y state singular o documentId sin filtros. Conservar únicamente metadatos, sin originales, enlaces, remitentes ni texto extraído. Para una combinación no admitida orientar a la pantalla, sin descartar criterios ni ampliar el contrato externo.
 
 Antes de descubrir, ejecutar y entregar, revalidar cuenta registrada, sesión, acceso, organización, empresa aplicable, suscripción, módulo y permisos. El canal solo restringe. Fuera de ámbito, 404 sin pistas. Denegación de operación propia, 403. Conservar el contrato de mantenimiento y cuotas de la ruta. La interfaz cancela respuestas tardías, borra datos privados al perder acceso y no ofrece datos viejos en otro contexto.
 
@@ -50,7 +50,7 @@ Hoy una base. El tenant sale del contexto autenticado, nunca del cuerpo. Datos o
 | # | Qué hace | Archivos | Copia de | Test |
 |---|---|---|---|---|
 | B1 | DTO aditivo, validación, búsqueda y facetas | FormDocumentHttpContracts.cs, FormDocumentSearchRequestValidator.cs, FormDocumentReader.cs | FormRecordFiltersValidator.cs | POST antiguo, mixto y 101 valores |
-| B2 | Unificar filtro de lectura y límites de canales | FormRecordReadSource.cs, catálogo de datasets | ReportDatasetQuery.cs | Paridad de identificadores, SQL y permiso |
+| B2 | Verificar límites vigentes por canal | FormRecordReadSource.cs, FormManagementReadSource.cs | ReportDatasetQuery.cs | Paridad de identificadores, SQL y permiso |
 | F1 | Reutilizar selección múltiple, chips y retorno | RecordFacetControl.tsx, recordFilters.ts, DocumentsPage.tsx, documentFilters.ts | Picker, RecordsFilterBar.tsx y FilterChip.tsx | Dos cambios rápidos, vacío y retiro |
 
 ## Aceptación de contrato
@@ -76,7 +76,7 @@ Hoy una base. El tenant sale del contexto autenticado, nunca del cuerpo. Datos o
 | Operación y ruta | Acceso, dueño, módulo y permiso | Acción del asistente y confirmación | Lectura interna y reporte | WhatsApp empleado y cliente | MCP externo | Prueba y tarea |
 |---|---|---|---|---|---|---|
 | Respuestas y exportación | B2B Formularios, formrecords.read o formrecords.create solo en propias, formrecords.export para exportar | Lectura con filtros, respetar confirmación al exportar | Misma consulta y datasets existentes, sin motor paralelo | Empleado autenticado solo donde ya existe lectura. Cliente sin acceso a la planilla | Solo lector y operadores publicados, nunca ampliar si no admite filtro | FM-01/02 B2 F1 |
-| Documentos y facetas | Organización, Formularios, formrecords.read y alcance vigente | Filtros tipados en consulta habilitada, no nueva acción de gestión | Reutilizar lector, no indexar adjuntos | No listar documentos de equipo al remitente | Excluido hasta publicación específica por sensibilidad | FM-01/02 B1 B2 F1 |
+| Documentos y facetas | Organización, Formularios, formrecords.read y alcance vigente | Filtros tipados en consulta habilitada, no nueva acción de gestión | Reutilizar lector, no indexar adjuntos | No listar documentos de equipo al remitente | Solo org_form_documents_v1 autorizado con parámetros vigentes | FM-01/02 B1 B2 F1 |
 | Respuestas propias | B2B, formrecords.create y dueño actual | Guiar al circuito propio, nunca sustituirlo por búsqueda general | Sin exportación ni reporte general | Sin acceso delegado por teléfono | Excluido del lector general | FM-02 B2 F1 |
 
 Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma operación y contexto mínimo permitido. Ningún prompt, teléfono o clave de proveedor autoriza. Cobertura en inventario de acciones, lecturas y exclusiones con prueba de paridad. No ampliar las capacidades de un cliente externo por analogía.
@@ -101,7 +101,7 @@ Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma opera
 
 ## Decisiones tomadas
 
-La propuesta 337 requeriría modificar 143. Hasta entonces sigue vigente la selección simple con 144 y 262. Respetar lista compacta y marco 325 y 328.
+La decisión 337 exceptúa de la 143 únicamente los filtros compatibles de estas dos pantallas. Respetar 144, 262 y el marco de 325 y 328.
 
 ## Fuera de esta etapa
 
@@ -113,4 +113,4 @@ Primero la regresión, después prueba dirigida y build por tarea. Revisar arqui
 
 ## Requisitos previos
 
-Elección de KAN-881, confirmación visual y resolución o descarte con prueba de KAN-879. Coordinar B2 con IA.
+Aprobación de KAN-881 y ambas parejas confirmada. KAN-879 verificado. Contrato cotejado con IA y Rediseño. Generar OpenAPI y su lector en el turno compartido antes de la entrega.
