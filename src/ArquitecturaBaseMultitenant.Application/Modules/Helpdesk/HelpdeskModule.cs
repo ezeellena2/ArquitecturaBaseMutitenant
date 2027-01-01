@@ -54,6 +54,7 @@ public static partial class HelpdeskModule
         services.AddSingleton<IValidateOptions<HelpdeskOptions>, HelpdeskOptionsValidator>();
         services.AddOptions<HelpdeskOptions>().Bind(configuration.GetSection(HelpdeskOptions.SectionName)).ValidateOnStart();
         services.AddSingleton<IJiraStartupKeyGuard, HelpdeskJiraStartupKeyGuard>();
+        services.AddSingleton<IJiraProjectSource, HelpdeskJiraProjectSource>();
         services.AddSingleton(provider =>
         {
             var jira = provider.GetRequiredService<IOptions<HelpdeskOptions>>().Value.Jira;

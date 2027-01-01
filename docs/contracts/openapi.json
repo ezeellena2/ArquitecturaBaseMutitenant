@@ -272941,8 +272941,54 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "permissions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JiraPermissionsResponse"
+              }
+            ]
           }
         }
+      },
+      "JiraPermissionsResponse": {
+        "required": [
+          "conclusive"
+        ],
+        "type": "object",
+        "properties": {
+          "conclusive": {
+            "type": "boolean"
+          },
+          "browse": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "create": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "comment": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "transition": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Lo que la cuenta puede hacer en el proyecto del consumidor, sin nombrarlo. Si bool JiraPermissionsResponse.Conclusive es falso no se pudo\ncomprobar y los demás van vacíos. Acredita permisos de proyecto, no cada pedido, tipo o transición."
       },
       "JobExecutionResponse": {
         "required": [

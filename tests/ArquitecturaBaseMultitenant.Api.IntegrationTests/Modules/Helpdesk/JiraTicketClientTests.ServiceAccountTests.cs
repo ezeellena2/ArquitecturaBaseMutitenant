@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using Microsoft.Extensions.Options;
@@ -25,8 +26,9 @@ public sealed partial class JiraTicketClientTests
     public async Task Native_identity_only_sends_the_key_to_the_bound_destination(string email, string origin)
     {
         using var transport = new CloudTransport();
-        var result = await new JiraAccountClient(transport).IdentifyAsync(CloudSite, email, "synthetic", Ct);
-        Assert.Equal("cuenta", result);
+        var result = await new JiraAccountClient(transport, []).CheckAsync(new(CloudSite, Email.Create(email).Value, "synthetic", null), Ct);
+        Assert.Equal("cuenta", result.AccountId);
+        Assert.Null(result.Permissions);
         Assert.Equal(origin == Gateway ? 1 : 0, transport.Lookups);
         Assert.Equal(origin + "/rest/api/3/myself", Assert.Single(transport.Authenticated));
     }
@@ -41,8 +43,9 @@ public sealed partial class JiraTicketClientTests
     public async Task Native_invalid_discovery_never_sends_the_key(string? discovery)
     {
         using var transport = new CloudTransport { Discovery = discovery };
-        var result = await new JiraAccountClient(transport).IdentifyAsync(CloudSite, NativeEmail, "synthetic", Ct);
-        Assert.Null(result);
+        var result = await new JiraAccountClient(transport, [new Project("SOP")]).CheckAsync(new(CloudSite, Email.Create(NativeEmail).Value, "synthetic", null), Ct);
+        Assert.Null(result.AccountId);
+        Assert.Null(result.Permissions);
         Assert.Empty(transport.Authenticated);
         using var http = transport.CreateClient("");
         Assert.Equal(HelpdeskTicketOutcome.Unavailable, (await NativeClient(http).CreateAsync(Draft, Ct)).Outcome);
@@ -78,6 +81,8 @@ public sealed partial class JiraTicketClientTests
         public int Lookups { get; private set; }
         public string? Discovery { get; init; } = "{\"cloudId\":\"" + Cloud + "\"}";
         public string ResponseOrigin { get; init; } = CloudSite;
+        public Func<HttpResponseMessage>? Permissions { get; init; }
+        public bool Active { get; init; } = true;
         public HttpClient CreateClient(string name) => new(this, false);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -94,7 +99,8 @@ public sealed partial class JiraTicketClientTests
 
             Authenticated.Add(url);
             Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
-            if (request.Method == HttpMethod.Get) return Json(new { active = true, accountId = "cuenta" });
+            if (request.Method == HttpMethod.Get && url.Contains("/mypermissions?", StringComparison.Ordinal)) return Permissions!();
+            if (request.Method == HttpMethod.Get) return Json(new { active = Active, accountId = "cuenta" });
             Assert.Equal(HttpMethod.Post, request.Method);
             var fields = (await request.Content!.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("fields");
             Assert.Equal("cuenta", fields.GetProperty("reporter").GetProperty("id").GetString());

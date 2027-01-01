@@ -44,8 +44,8 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             var testingCurrent = current is not null && request.ApiKey is null;
             var key = testingCurrent ? protector.TryUnprotect(current!.ProtectedKey, current.Id) : request.ApiKey;
             if (!testingCurrent && (string.IsNullOrWhiteSpace(key) || key.Any(char.IsWhiteSpace))) return RequestErrors.InvalidRequest;
-            var account = key is null ? null : await jira.IdentifyAsync(site, email.Value, key, ct);
-            var success = account is not null && (current is null || current.AccountId == account);
+            var check = key is null ? JiraAccountCheck.Rejected : await jira.CheckAsync(new(site, email, key, current?.AccountId), ct);
+            var success = check.AccountId is { } account && (current is null || current.AccountId == account);
             var now = clock.GetUtcNow().UtcDateTime;
             var again = await guard.RecheckAsync(actor.Value, ct);
             if (again.IsFailure) return again.Error;
@@ -72,7 +72,7 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             {
                 id = Guid.CreateVersion7();
                 var candidate = new PendingJiraConnection(id.Value, actor.Value.UserId, actor.Value.SessionId, version,
-                    site, email, account!, protector.Protect(key!, PlatformJiraConnection.SingletonId), now);
+                    site, email, check.AccountId!, protector.Protect(key!, PlatformJiraConnection.SingletonId), now);
                 if (!await proofs.StoreAsync(candidate, ct)) return RequestErrors.ConcurrencyConflict;
             }
             if (testingCurrent || id is not null)
@@ -80,7 +80,7 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
                 var delivery = await guard.RecheckAsync(actor.Value, ct);
                 if (delivery.IsFailure) return delivery.Error;
             }
-            return new JiraConnectionTestResponse(success, site, email, now, id, version);
+            return new JiraConnectionTestResponse(success, site, email, now, id, version, check.Permissions);
         });
 
     private static Result<(string Site, Email Email)> ResolveAccount(TestJiraConnectionRequest request, PlatformJiraConnection? current)

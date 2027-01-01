@@ -1,7 +1,12 @@
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
+
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 
-/// <summary>Consulta únicamente la identidad activa. Los proyectos y tipos los valida cada consumidor.</summary>
+/// <summary>
+/// Comprueba la identidad activa y, solo si es la esperada, los permisos propios sobre el proyecto del consumidor. Son consultas: no lee
+/// pedidos ni escribe. Los tipos y las transiciones los valida cada consumidor.
+/// </summary>
 public interface IJiraAccountClient
 {
-    Task<string?> IdentifyAsync(string site, string email, string apiKey, CancellationToken ct);
+    Task<JiraAccountCheck> CheckAsync(JiraAccountProbe probe, CancellationToken ct);
 }
