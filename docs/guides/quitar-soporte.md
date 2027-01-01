@@ -28,6 +28,7 @@ Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conserv�
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskChannelHelpTests.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskMcpCursorTests.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskMcpReadTests.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskLinkedQuestionTests.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskReportRevocationTests.cs`
 
 - En `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Integrations/McpActionWriterRegistrationTests.cs`, si sigue instalado Integraciones, quitá el `using` de Helpdesk y la llamada a `AddHelpdeskApiModule()`. Conservá el control de escritor único de Roles y Usuarios con los módulos restantes.
