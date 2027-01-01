@@ -38,7 +38,7 @@ Plataforma configura el límite de altas diarias con el mismo permiso, segundo f
 
 Con `helpdesk.readall`, la organización ve una proyección sin diagnóstico en **De todos**. La consulta de incidentes en Plataforma exige `platform.helpdesk.read`. Solo el detalle incluye tipo, categoría y código. La aplicación conserva la hora de la última falla para compararla con el cierre efectivo en SOP, incluso si recibe el historial después de la repetición.
 
-La simulación de SOP para Plataforma utiliza una referencia opaca del incidente y un resumen fijo. Cada cierre admite una reapertura y un comentario. Ante una interrupción, otra copia comprueba el estado y el identificador antes de continuar. Un alta o comentario sin acuse se busca sin volver a enviarlo. La captura y el envío reales siguen desactivados.
+En la simulación de SOP, Plataforma utiliza una referencia opaca del incidente. Para una organización se comprueban juntas las etiquetas de instalación, organización y pedido. El alta requiere una búsqueda completa sin coincidencias, la reserva del intento y la conexión general. Solo sale un resumen fijo con las etiquetas del ámbito correspondiente. Cada cierre admite una reapertura y un comentario. Ante una interrupción, otra copia comprueba el estado y el identificador antes de continuar. Un alta o comentario sin acuse se busca sin volver a enviarlo. La captura y el envío reales siguen desactivados.
 
 ## Avisos de Soporte por WhatsApp
 
