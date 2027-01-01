@@ -78,6 +78,12 @@ Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene q
   <img src="/manual/plataforma/img/soporte-topes-ia-revision.jpg" alt="Importes anteriores y nuevos de ambos presupuestos, con Guardar cambios deshabilitado hasta indicar un motivo." />
 </Frame>
 
+Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el foco pasa a **Mensual**. Se conserva el importe diario. Completá el dato y volvé a revisar.
+
+<Frame caption="Al revisar, falta el presupuesto mensual. Todavía no se guardó ningún cambio.">
+  <img src="/manual/plataforma/img/soporte-topes-ia-mensual.jpg" alt="Presupuesto diario ingresado, campo Mensual vacío y aviso para completar los dos importes." />
+</Frame>
+
 ## Errores comunes
 
 | Mensaje | Qué hacer |
@@ -97,7 +103,7 @@ Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene q
 - Acortá un plazo y elegí **Revisar cambios**. Leé la advertencia de borrado. Sin motivo, **Guardar cambios** debe seguir deshabilitado. Cancelá y verificá que los valores guardados se mantengan.
 - En una instalación de prueba con videos, guardá 1 MiB, 1 minuto y 1 permiso por hora. Comprobá que se conserven los presupuestos. Desde **Nuevo pedido**, probá un MP4 de más de 1 MiB y después uno más chico de menos de un minuto. El primero debe quedar afuera. Una segunda carga nueva de la misma persona dentro de la hora debe avisar que alcanzó el límite.
 - Con otra cuenta que tenga permiso para pedir ayuda, probá un MP4 de menos de 1 MiB que dure más de un minuto. Verificá que no puedas adjuntarlo. Restaurá los límites anteriores y comprobá que queden registrados los motivos de ambos cambios.
-- En un simulador, completá solo uno de los dos presupuestos por primera vez y tocá **Revisar cambios**. Comprobá que el foco pase al importe faltante. Completalo, ingresá un valor que supere el máximo en el otro campo y volvé a revisar. Verificá que se señale el importe fuera de rango y que en ninguno de los dos casos se guarden cambios.
+- En un simulador con ambos presupuestos sin configurar, completá solo **Diario** y tocá **Revisar cambios**. Verificá que **Mensual** reciba el foco, que se pida completar los dos importes y que **Diario** conserve el valor. Completá **Mensual**, ingresá un valor que supere el máximo en **Diario** y volvé a revisar. Comprobá que se señale **Diario**. En los dos casos, verificá que no se abra la confirmación ni se guarden cambios.
 - En un simulador, editá los dos presupuestos. Revisá el valor anterior y el nuevo de cada uno. Comprobá que no puedas confirmar con un motivo en blanco. Cancelá y verificá que no haya cambios guardados.
 - En ese mismo entorno, guardá un presupuesto diario de cero con un motivo de prueba. Volvé a abrir la pantalla y comprobá los dos importes y el registro de auditoría. Enviá un pedido de prueba y verificá que figure una sola vez, sin clasificación automática.
 - Abrí la configuración en dos sesiones con permiso. Guardá en una y tratá de guardar en la otra. La segunda debe conservar el borrador y avisar del cambio. Elegí **Volver a leer** y cancelá la salida. Comprobá que siga tu borrador. Repetí y confirmá **Salir sin guardar** para ver los valores de la primera sesión.
