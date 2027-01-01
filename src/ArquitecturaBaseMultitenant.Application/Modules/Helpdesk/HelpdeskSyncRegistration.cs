@@ -13,6 +13,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 /// <summary>El catálogo declara el contrato instalado aunque el proveedor todavía no esté habilitado.</summary>
 public static class HelpdeskSyncRegistration
 {
+    /// <summary>Solo el montaje de simulación proporciona los tres clientes de la conciliación.</summary>
+    public static void AddHelpdeskIncidentStepForSimulation(this IServiceCollection services) =>
+        services.AddScoped<IHelpdeskIncidentSyncStep, HelpdeskIncidentReconciliationStep>();
+
     public static IServiceCollection AddHelpdeskSync(this IServiceCollection services)
     {
         services.AddWorkContributor<HelpdeskQueuedMessageContributor>();

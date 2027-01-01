@@ -16,7 +16,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 
 /// <summary>Un turno nuevo toma la credencial de Plataforma sin sesión de usuario ni credenciales propias de Soporte.</summary>
-public sealed class PlatformJiraConsumerTests
+public sealed partial class PlatformJiraConsumerTests
 {
     private const string Site = "https://equipo-ficticio.atlassian.net";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -41,13 +41,13 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
     public async Task<HelpdeskTicketResult> ReopenAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, CancellationToken ct) =>
         await OpenAsync(ct) is { } client ? await client.ReopenAsync(target, jiraId, messageId, ct) : Unavailable;
 
-    private async Task<JiraTicketClient?> OpenAsync(CancellationToken ct)
+    internal async Task<JiraTicketClient?> OpenAsync(CancellationToken ct, bool requirePlatform = false)
     {
         var current = await connections.FindAsync(ct);
         var config = options.Value;
         var jira = config.Jira;
         // Durante la convivencia solo se admite el origen anterior si aún no se guardó ninguna conexión.
-        if (current is null) return string.IsNullOrWhiteSpace(jira.BaseUrl) ? null : new JiraTicketClient(http, options, clock);
+        if (current is null) return requirePlatform || string.IsNullOrWhiteSpace(jira.BaseUrl) ? null : new JiraTicketClient(http, options, clock);
         if (protector.TryUnprotect(current.ProtectedKey, current.Id) is not { Length: > 0 } key) return null;
         var active = new HelpdeskOptions
         {
