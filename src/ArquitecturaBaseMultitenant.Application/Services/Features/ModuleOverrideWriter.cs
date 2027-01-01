@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Features;
 
@@ -28,7 +29,8 @@ internal sealed class ModuleOverrideWriter(ITenantLimitOverrideRepository overri
             throw Invariant.Broken("Unexpected limit override scope.");
         if ((row?.Version ?? 0) != version) return RequestErrors.ConcurrencyConflict;
         var before = row is { Currency: null } ? checked((int)row.Value) : (int?)null;
-        var wasBudget = row?.Currency is not null;
+        // La moneda anterior es la que se guardó, incluso si cambió el máximo de Plataforma.
+        var previousBudget = row?.Currency is { } currency ? new Money(row.Value, CurrencyCode.Create(currency).Value) : null;
         var previousEnd = row?.ExpiresAtUtc;
         DateTime? end = null;
         if (value is not null)
@@ -69,8 +71,8 @@ internal sealed class ModuleOverrideWriter(ITenantLimitOverrideRepository overri
 
         var changes = new SecurityEventChanges();
         changes.AddSubject("limitOverride", row.Id);
-        if (wasBudget || value?.Amount is not null)
-            changes.AddBoolean("limits." + key + ".budgetChanged", false, true);
+        if (previousBudget is not null || value?.Amount is not null)
+            changes.AddMoney("limits." + key, previousBudget, value?.Amount);
         else
             changes.AddCount("limits." + key, before, value?.Count);
         changes.AddUtc("expiresAtUtc", previousEnd, end);

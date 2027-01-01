@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
@@ -115,6 +116,61 @@ public sealed class ModuleOverrideStorageTests : IDisposable
         Assert.Equal(amount.Amount, row.Value);
         Assert.Equal(1, work.Commits);
         Assert.Single(store.Events);
+    }
+
+    [Fact]
+    public async Task Budget_audit_keeps_each_original_amount_and_currency_including_zero_and_removal()
+    {
+        var usd = CurrencyCode.Create("USD").Value;
+        var pesos = CurrencyCode.Create("ARS").Value;
+        var original = new Money(8.1234m, usd);
+        var changed = new Money(9.4321m, usd);
+        var explicitPesos = new Money(9.4321m, pesos);
+        var zero = new Money(0m, pesos);
+        await SaveAsync(original);
+        AssertChange(null, original);
+        await SaveAsync(changed);
+        AssertChange(original, changed);
+        await SaveAsync(changed);
+        using (var same = JsonDocument.Parse(store.Events[^1].Changes))
+            Assert.False(same.RootElement.TryGetProperty("limits." + Budget, out _));
+
+        store.Currency = pesos;
+        Assert.True((await Service.SetAsync(Owner, Budget, new(null, changed), null, store.Row!.Version, "Rechazado", Ct)).IsFailure);
+        Assert.Equal(3, store.Events.Count);
+        await SaveAsync(explicitPesos);
+        AssertChange(changed, explicitPesos);
+        await SaveAsync(zero);
+        AssertChange(explicitPesos, zero);
+        Assert.True((await Service.RemoveAsync(Owner, Budget, store.Row!.Version, "Retiro", Ct)).IsSuccess);
+        AssertChange(zero, null);
+        Assert.Equal(6, store.Events.Count);
+        Assert.Equal(6, work.Commits);
+
+        async Task SaveAsync(Money amount) =>
+            Assert.True((await Service.SetAsync(Owner, Budget, new(null, amount), null, store.Row?.Version ?? 0, "Excepción", Ct)).IsSuccess);
+
+        void AssertChange(Money? before, Money? after)
+        {
+            var entry = store.Events[^1];
+            Assert.Equal(Owner, entry.TargetTenantId);
+            using var data = JsonDocument.Parse(entry.Changes);
+            Assert.False(data.RootElement.TryGetProperty("limits." + Budget + ".budgetChanged", out _));
+            var change = data.RootElement.GetProperty("limits." + Budget);
+            Check(change.GetProperty("before"), before);
+            Check(change.GetProperty("after"), after);
+        }
+
+        static void Check(JsonElement value, Money? expected)
+        {
+            if (expected is null)
+            {
+                Assert.Equal(JsonValueKind.Null, value.ValueKind);
+                return;
+            }
+            Assert.Equal(expected.Amount, value.GetProperty("amount").GetDecimal());
+            Assert.Equal(expected.Currency.Value, value.GetProperty("currency").GetString());
+        }
     }
 
     [Fact]
