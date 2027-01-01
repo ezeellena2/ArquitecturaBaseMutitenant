@@ -240,7 +240,6 @@ src/ArquitecturaBaseMultitenant.Application/Models/Conversations/ConversationAge
 src/ArquitecturaBaseMultitenant.Application/Models/Engagement/ConsumerInteractionResponse.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Engagement/ListConsumerInteractionsRequest.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Files/DeleteStoredFiles.cs
-src/ArquitecturaBaseMultitenant.Application/Models/Files/FileIntakeModels.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Files/FileJournal.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Files/FileObject.cs
 src/ArquitecturaBaseMultitenant.Application/Models/Files/ReleasedFileRow.cs
