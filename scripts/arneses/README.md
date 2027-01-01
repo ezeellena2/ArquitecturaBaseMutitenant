@@ -10,6 +10,7 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 |---|---|---|
 | [`reglas`](#reglas-del-cambio) | comprueba las reglas del cambio preparado. Solo detección | back |
 | `coordinador` | cruza KAN con PR abiertos, commits y cambios locales. Agrupa las revisiones y propone trabajo sin tomar tickets | back y front |
+| [`seguridad`](seguridad/instrucciones.md) | comprueba preguntas, controles y referencias de los dos repositorios. Solo inventario con `--detectar` | back y front |
 | `regresiones` | prueba el lector de Excel y el servicio de autocarga de E25 en memoria, sin pagar un proveedor | back |
 | `realinear-docs` | alinea docs y punteros con el código: corrige rutas, símbolos, `arbol.md`, punteros e índices; crea y borra lo que quedó viejo | back y front |
 | `estado-docs` | dice qué documentos quedaron viejos, terminaron o están fuera de formato: el código de una ficha funcional que cambió después, los planes de etapas cerradas, lo que anuncia una etapa que ya cerró y lo que nadie enlaza. Solo informa, con `--detectar` | back |

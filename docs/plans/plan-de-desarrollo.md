@@ -82,6 +82,7 @@ El historial se recupera con git show historial-docs:<ruta>, sin cargar planes c
 
 | Etapa | Estado | Fuente vigente |
 |---|---|---|
+| SEG · Seguridad transversal | Tras AUD. Fases 0, 1, 2 y 3 para todos los desarrollos del back y del front. En curso la preparación del catálogo común. La adopción por operación y los bloqueos de CI se verifican por separado. | [Plan](auditoria/seguridad/plan.md) · [Contrato](auditoria/seguridad/spec.md) |
 | 0 · Esqueleto | Cerrada | [Backend](../architecture/backend.md), [front](../../../ArquitecturaBaseMutitenantFront/docs/architecture/frontend.md) |
 | 1 · Núcleo transversal | Cerrada | [Fichas](../rules/README.md), [datos de referencia](../architecture/datos-de-referencia.md) |
 | 2 · Persistencia/aislamiento | Cerrada | [Persistencia](../rules/persistencia-ef.md), [multitenancy](../architecture/multitenancy.md) |
