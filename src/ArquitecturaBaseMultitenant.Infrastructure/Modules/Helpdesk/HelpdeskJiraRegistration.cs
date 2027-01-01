@@ -1,12 +1,39 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Una sola llamada por paso, sin redirecciones, registros de URL, cookies ni reintentos de transporte.</summary>
 internal static class HelpdeskJiraRegistration
 {
+    internal static void AddHelpdeskIncidentHttpSimulation(this IServiceCollection services,
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
+    {
+        ArgumentNullException.ThrowIfNull(respond);
+        services.PostConfigure<HttpClientFactoryOptions>(nameof(HelpdeskPlatformJiraClient), options =>
+            options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new SimulationHandler(respond)));
+        services.AddScoped<IHelpdeskPlatformIncidentClient, HelpdeskPlatformIncidentClient>();
+        services.AddHelpdeskIncidentSimulationSteps();
+    }
+
+    internal static void AddHelpdeskIncidentSimulationSteps(this IServiceCollection services)
+    {
+        services.AddScoped<HelpdeskIncidentAutomationReader>();
+        services.AddHelpdeskIncidentStepForSimulation();
+        services.AddScoped<IHelpdeskIncidentAutomation, HelpdeskIncidentAutomationRunner>();
+    }
+
+    private sealed class SimulationHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            respond(request, ct);
+    }
+
     internal static void AddHelpdeskJira(this IServiceCollection services)
     {
         services.AddTransient<IHelpdeskTicketClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());

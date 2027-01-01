@@ -1,11 +1,8 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -137,8 +134,6 @@ internal static class HelpdeskIncidentSimulationRegistration
         services.AddSingleton<IHelpdeskTicketClient>(jira);
         services.AddSingleton<IHelpdeskConversationClient>(jira);
         services.AddSingleton<IHelpdeskPlatformIncidentClient>(jira);
-        services.AddScoped<HelpdeskIncidentAutomationReader>();
-        services.AddScoped<IHelpdeskIncidentSyncStep, HelpdeskIncidentReconciliationStep>();
-        services.AddScoped<IHelpdeskIncidentAutomation, HelpdeskIncidentAutomationRunner>();
+        services.AddHelpdeskIncidentSimulationSteps();
     }
 }

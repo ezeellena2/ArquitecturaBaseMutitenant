@@ -44,9 +44,14 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct)
     {
         if (!target.IsValid) return new(HelpdeskTicketOutcome.Inaccessible);
+        return await FindIssueAsync(RequestQuery(target), item => Match(item, out var actual) && actual == target, ct);
+    }
+
+    private async Task<HelpdeskTicketResult> FindIssueAsync(string query, Func<Issue, bool> matches, CancellationToken ct)
+    {
         var body = new
         {
-            jql = RequestQuery(target),
+            jql = query,
             fields = new[] { "project", "labels" },
             maxResults = 2,
         };
@@ -57,7 +62,7 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         if (!IsCompleteSearch(page)) return new(HelpdeskTicketOutcome.Unavailable);
         if (issues.Length == 0) return new(HelpdeskTicketOutcome.Missing);
         var item = issues[0];
-        return Match(item, out var actual) && actual == target
+        return item is not null && matches(item)
             ? new(HelpdeskTicketOutcome.Linked, item.Id, item.Key)
             : new(HelpdeskTicketOutcome.Inaccessible);
     }
@@ -98,9 +103,14 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     public async Task<HelpdeskTicketResult> ReadAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct)
     {
         if (!target.IsValid || !NumericId(jiraId)) return new(HelpdeskTicketOutcome.Inaccessible);
+        return await ReadIssueAsync(jiraId, issue => Match(issue, out var actual) && actual == target, ct);
+    }
+
+    private async Task<HelpdeskTicketResult> ReadIssueAsync(string jiraId, Func<Issue, bool> matches, CancellationToken ct)
+    {
         var response = await SendAsync(HttpMethod.Get, $"{IssuePath}/{jiraId}?fields=project,labels,status,updated", null, ct);
         if (response.Issue is not { } issue) return response.Failure;
-        if (issue.Id != jiraId || !Match(issue, out var actual) || actual != target)
+        if (issue.Id != jiraId || !matches(issue))
             return new(HelpdeskTicketOutcome.Inaccessible);
         var status = StatusOf(issue.Fields?.Status?.StatusCategory?.Key);
         if (status is null || Updated(issue.Fields?.Updated) is not { } updated)
