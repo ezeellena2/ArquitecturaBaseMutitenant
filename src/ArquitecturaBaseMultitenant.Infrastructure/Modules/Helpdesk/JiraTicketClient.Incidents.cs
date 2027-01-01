@@ -16,16 +16,25 @@ internal sealed partial class JiraTicketClient
             issue => IsIncident(issue, reference), ct);
     }
 
-    internal async Task<HelpdeskTicketResult> CreateIncidentAsync(HelpdeskPlatformIncidentDraft draft, CancellationToken ct)
+    internal Task<HelpdeskTicketResult> CreateIncidentAsync(HelpdeskPlatformIncidentDraft draft, CancellationToken ct) =>
+        IsPlatformReference(draft.Reference) ? PostIncidentAsync(draft.Summary, [Customer, draft.Reference], ct)
+            : Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Inaccessible));
+
+    internal Task<HelpdeskTicketResult> CreateIncidentAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
+        target.IsValid ? PostIncidentAsync(HelpdeskTexts.Get("Request.SystemFailureTitle", CultureInfo.CurrentUICulture),
+            [Customer, target.OrganizationLabel, target.RequestLabel], ct)
+            : Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Inaccessible));
+
+    private async Task<HelpdeskTicketResult> PostIncidentAsync(string summary, string[] labels, CancellationToken ct)
     {
-        if (!IsPlatformReference(draft.Reference) || !NumericId(Jira.ProblemIssueTypeId))
+        if (!NumericId(Jira.ProblemIssueTypeId))
             return new(HelpdeskTicketOutcome.Inaccessible);
         var fields = new
         {
             project = new { key = Jira.ProjectKey },
             issuetype = new { id = Jira.ProblemIssueTypeId },
-            summary = draft.Summary,
-            labels = new[] { Customer, draft.Reference },
+            summary,
+            labels,
         };
         var response = await SendJsonAsync<Issue>(HttpMethod.Post, IssuePath, new { fields }, HttpStatusCode.Created, ct);
         if (response.Data is not { } issue) return response.Failure;

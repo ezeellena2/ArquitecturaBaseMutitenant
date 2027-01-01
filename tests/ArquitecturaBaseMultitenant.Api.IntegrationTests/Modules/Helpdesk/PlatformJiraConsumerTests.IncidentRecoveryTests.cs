@@ -63,7 +63,7 @@ public sealed partial class PlatformJiraConsumerTests
         }
     }
 
-    private sealed class IncidentSop(DateTime start)
+    private sealed class IncidentSop(DateTime start, string id = "12", Guid? organization = null)
     {
         private const string Root = "/rest/api/3/issue";
         private readonly List<object> history = [];
@@ -71,6 +71,7 @@ public sealed partial class PlatformJiraConsumerTests
         private string status = "new";
         private DateTime updated = start;
         public string? Reference { get; private set; }
+        public JsonNode? CreatedFields { get; private set; }
         public int Creates { get; private set; }
         public int Reopens { get; private set; }
         public int Comments => comments.Count;
@@ -103,15 +104,16 @@ public sealed partial class PlatformJiraConsumerTests
                         Assert.Contains(Reference, body["jql"]!.GetValue<string>(), StringComparison.Ordinal);
                     return Ok(new { issues = Reference is null ? Array.Empty<object>() : [Issue()], isLast = true });
                 case Root:
-                    Reference = body["fields"]!["labels"]![1]!.GetValue<string>();
+                    CreatedFields = body["fields"];
+                    Reference = CreatedFields!["labels"]!.AsArray().Last()!.GetValue<string>();
                     Creates++;
                     break;
-                case Root + "/12/transitions":
+                case var path when path == Root + "/" + id + "/transitions":
                     Assert.Equal("5", body["transition"]!["id"]!.GetValue<string>());
                     Reopens++;
                     Move("indeterminate", updated.AddMinutes(1));
                     break;
-                case Root + "/12/comment":
+                case var path when path == Root + "/" + id + "/comment":
                     var blocks = body["body"]!["content"]!.AsArray();
                     Assert.Equal(2, blocks.Count);
                     Assert.Equal(HelpdeskTexts.Get("Helpdesk.IncidentRecurred", CultureInfo.CurrentUICulture),
@@ -133,13 +135,15 @@ public sealed partial class PlatformJiraConsumerTests
 
         private object Issue() => new
         {
-            id = "12",
-            key = "SOP-2",
-            self = Site + Root + "/12",
+            id,
+            key = "SOP-" + id,
+            self = Site + Root + "/" + id,
             fields = new
             {
                 project = new { key = "SOP" },
-                labels = new[] { "cliente-prueba", Reference },
+                labels = organization is { } tenant
+                    ? new[] { "cliente-prueba", $"org-{tenant:N}", Reference }
+                    : new[] { "cliente-prueba", Reference },
                 updated,
                 status = new { statusCategory = new { key = status } }
             },
@@ -147,11 +151,11 @@ public sealed partial class PlatformJiraConsumerTests
 
         private HttpResponseMessage Read(string path) => path switch
         {
-            Root + "/12" => Ok(Issue()),
+            _ when path == Root + "/" + id => Ok(Issue()),
             "/rest/api/3/myself" => Ok(new { accountId = "operador" }),
-            Root + "/12/comment" => Ok(new { comments, startAt = 0, total = comments.Count, maxResults = 50 }),
-            Root + "/12/changelog" => Ok(new { values = history, startAt = 0, total = history.Count, maxResults = 50, isLast = true }),
-            Root + "/12/transitions" => Ok(new { transitions = new[] { new { id = "5", to = new { statusCategory = new { key = "indeterminate" } } } } }),
+            _ when path == Root + "/" + id + "/comment" => Ok(new { comments, startAt = 0, total = comments.Count, maxResults = 50 }),
+            _ when path == Root + "/" + id + "/changelog" => Ok(new { values = history, startAt = 0, total = history.Count, maxResults = 50, isLast = true }),
+            _ when path == Root + "/" + id + "/transitions" => Ok(new { transitions = new[] { new { id = "5", to = new { statusCategory = new { key = "indeterminate" } } } } }),
             "/rest/api/3/project/SOP/statuses" => Ok(new[] { new { statuses = new[] { "done", "indeterminate" }
                 .Select(id => new { id, statusCategory = new { key = id } }) } }),
             _ => throw new InvalidOperationException("Lectura inesperada."),

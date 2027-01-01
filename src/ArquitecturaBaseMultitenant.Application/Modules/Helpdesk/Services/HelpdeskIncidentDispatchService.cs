@@ -28,11 +28,11 @@ internal sealed class HelpdeskIncidentDispatchService(IHelpdeskIncidentDispatchR
             unit.ExecuteInTransactionAsync(token => ReserveAsync(new(null, incidentId), token), CommitPolicy.OnSuccess, ct));
 
     public Task<Result<bool>> BeginCreateAsync(HelpdeskIncidentDispatch work, CancellationToken ct) =>
-        OperationLog.RunAsync<bool>(logger, clock, "BeginPlatformIncident", () =>
+        OperationLog.RunAsync<bool>(logger, clock, "BeginIncidentCreate", () =>
             unit.ExecuteInTransactionAsync<Result<bool>>(async token =>
             {
                 var row = await CurrentAsync(work.Target, token);
-                return row is not null && work.Target.IsPlatform && work.JiraId is null
+                return row is not null && work.JiraId is null
                     && row.BeginCreate(work.AttemptId, clock.GetUtcNow().UtcDateTime);
             }, CommitPolicy.OnSuccess, ct));
 

@@ -17,6 +17,7 @@ internal static class HelpdeskJiraRegistration
         services.PostConfigure<HttpClientFactoryOptions>(nameof(HelpdeskPlatformJiraClient), options =>
             options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new SimulationHandler(respond)));
         services.AddScoped<IHelpdeskPlatformIncidentClient, HelpdeskPlatformIncidentClient>();
+        services.AddScoped<IHelpdeskOrganizationIncidentClient, HelpdeskPlatformIncidentClient>();
         services.AddHelpdeskIncidentSimulationSteps();
     }
 

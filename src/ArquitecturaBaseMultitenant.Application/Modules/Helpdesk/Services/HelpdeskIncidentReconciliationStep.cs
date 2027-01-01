@@ -13,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Concilia únicamente el ámbito reservado. La intención durable precede al comentario y el reintento solo lo busca.</summary>
 internal sealed class HelpdeskIncidentReconciliationStep(IHelpdeskIncidentDispatchService dispatch, HelpdeskSyncGuard guard,
     IHelpdeskTicketClient tickets, IHelpdeskConversationClient client, IHelpdeskPlatformIncidentClient platform, HelpdeskAvailability availability,
-    TimeProvider clock, ILogger<HelpdeskIncidentReconciliationStep> logger) : IHelpdeskIncidentSyncStep
+    TimeProvider clock, ILogger<HelpdeskIncidentReconciliationStep> logger,
+    IHelpdeskOrganizationIncidentClient? organizationIncidents = null) : IHelpdeskIncidentSyncStep
 {
     public Task<Result> ExecuteAsync(Guid incidentId, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HelpdeskIncidentReconcile", async () =>
@@ -37,25 +38,34 @@ internal sealed class HelpdeskIncidentReconciliationStep(IHelpdeskIncidentDispat
         var id = work.JiraId;
         if (id is null && await EnabledAsync(target, ct))
         {
-            var match = global ? await platform.FindAsync(target.Reference, ct)
-                : await tickets.FindAsync(Organization(target), ct);
-            if (global && match.Outcome == HelpdeskTicketOutcome.Missing && await EnabledAsync(target, ct))
-            {
-                var allowed = await dispatch.BeginCreateAsync(work, ct);
-                if (allowed.IsFailure) return allowed.Error;
-                if (allowed.Value && await EnabledAsync(target, ct))
-                {
-                    match = await platform.CreateAsync(new(target), ct);
-                    if (match.Outcome != HelpdeskTicketOutcome.Linked && await EnabledAsync(target, ct))
-                        match = await platform.FindAsync(target.Reference, ct);
-                }
-            }
-            if (match.Outcome == HelpdeskTicketOutcome.Linked) id = match.JiraId;
+            var match = await LocateAsync(work, ct);
+            if (match.IsFailure) return match.Error;
+            if (match.Value.Outcome == HelpdeskTicketOutcome.Linked) id = match.Value.JiraId;
         }
         if (string.IsNullOrWhiteSpace(id) || await ReadAsync(target, id, ct) is not { } history)
             return await dispatch.FinishAsync(work, false, ct);
         return await ObserveAsync(work, id, history, ct);
     }
+
+    private async Task<Result<HelpdeskTicketResult>> LocateAsync(HelpdeskIncidentDispatch work, CancellationToken ct)
+    {
+        var target = work.Target;
+        var match = await FindAsync(target, ct);
+        if (match.Outcome != HelpdeskTicketOutcome.Missing || !target.IsPlatform && organizationIncidents is null
+            || !await EnabledAsync(target, ct)) return match;
+
+        var allowed = await dispatch.BeginCreateAsync(work, ct);
+        if (allowed.IsFailure) return allowed.Error;
+        if (!allowed.Value || !await EnabledAsync(target, ct)) return match;
+        var created = target.IsPlatform ? await platform.CreateAsync(new(target), ct)
+            : await organizationIncidents!.CreateAsync(Organization(target), ct);
+        if (created.Outcome == HelpdeskTicketOutcome.Linked || !await EnabledAsync(target, ct)) return created;
+        return await FindAsync(target, ct);
+    }
+
+    private Task<HelpdeskTicketResult> FindAsync(HelpdeskIncidentTarget target, CancellationToken ct) =>
+        target.IsPlatform ? platform.FindAsync(target.Reference, ct)
+            : organizationIncidents?.FindAsync(Organization(target), ct) ?? tickets.FindAsync(Organization(target), ct);
 
     private async Task<Result> ObserveAsync(HelpdeskIncidentDispatch work, string id, HelpdeskIncidentHistory history,
         CancellationToken ct)

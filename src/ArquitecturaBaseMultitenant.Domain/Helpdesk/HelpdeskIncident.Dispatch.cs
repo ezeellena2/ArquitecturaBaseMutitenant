@@ -33,7 +33,7 @@ public sealed partial class HelpdeskIncident
 
     public bool BeginCreate(Guid attemptId, DateTime nowUtc)
     {
-        if (OrganizationId.HasValue || JiraId is not null || CreationStartedAtUtc.HasValue || !Holds(attemptId, nowUtc))
+        if (OrganizationId == Guid.Empty || JiraId is not null || CreationStartedAtUtc.HasValue || !Holds(attemptId, nowUtc))
             return false;
         CreationStartedAtUtc = StoredInstant.Truncate(nowUtc);
         return true;
