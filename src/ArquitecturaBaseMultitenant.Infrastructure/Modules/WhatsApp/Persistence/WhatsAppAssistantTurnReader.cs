@@ -16,6 +16,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITenantContext tenant, IStructuredFormSource forms,
     IWhatsAppChatRetentionPolicy retention, TimeProvider clock) : IWhatsAppAssistantTurnReader
 {
+    public async Task<string?> FindLatestInboundWamidAsync(Guid chatId, Guid messageId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var latest = await db.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.TenantId == tenantId && message.ChatId == chatId && message.Direction == WhatsAppMessageDirection.Inbound)
+            .OrderByDescending(message => message.CreatedAtUtc).ThenByDescending(message => message.Id)
+            .Select(message => new { message.Id, message.Wamid }).FirstOrDefaultAsync(ct);
+        return latest?.Id == messageId ? latest.Wamid : null;
+    }
+
     public async Task<WhatsAppAssistantDraftResponse?> FindDraftAsync(WhatsAppInbox inbox, Guid chatId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;

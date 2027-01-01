@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · KAN-875 a 878 integrados. Ocho comprobaciones terminadas. Solo se corrigió KAN-885. De los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) se aprobó la pareja T23-Aclaracion el 29/12/2026. Los otros 22 continúan por confirmar (347). Mantener las pantallas vigentes y el reparto de las etapas.
+**Estado:** en curso · KAN-875 a 878 integrados. Ocho comprobaciones terminadas. Solo se corrigió KAN-885. De los 24 tableros del [Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas) se aprobó la pareja T23-Aclaracion el 29/12/2026. El 31/12/2026 se aprobó el indicador de KAN-880 en T23-Atencion (347). Mantener las pantallas vigentes y el reparto de las etapas.
 
 ## Qué leer
 
@@ -10,11 +10,11 @@ _Fecha de origen · 2026-12-28_
 
 ## Diseños por confirmar
 
-Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los accesos, estados y componentes de cada recorrido. La única pareja aprobada hasta ahora es la del menú.
+Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los accesos, estados y componentes de cada recorrido. Además del menú se aprobó el estado «Escribiendo…» en escritorio y teléfono. Cada elección se registra por separado.
 
 | Trabajo existente | Parejas del Estudio |
 |---|---|
-| KAN-876, 877 y 880 · atención | T23-Atencion |
+| KAN-876, 877 y 880 · atención | T23-Atencion · 880 aprobado, sin extender la aprobación al resto |
 | KAN-878 · ingreso | T23-Codigo |
 | KAN-881 · filtros | T23-Respuestas y T23-Documentos |
 | KAN-883 y 884 · errores y borradores | T23-Servicio, T23-Asistente y T23-Borrador |
@@ -40,7 +40,7 @@ Mantener una rama por error y revisar cada entrega al terminar. Para la [meta de
 
 **Seis mejoras a elección individual.** Ninguna se inicia por el cierre de otro ticket. Los dos planes de Formularios organizan alternativas sin crear etapas.
 
-- 880, indicador transitorio solo mientras el Asistente conserva el turno, sin historial ni visto manual. Probar error y toma humana.
+- **880 aprobado el 31/12, en curso.** Indicador transitorio en el turno admitido y con lectura autorizada del mensaje exacto. Simular una sola señal, cese local, efecto residual de hasta 25 segundos, error, revocación y toma humana. Sin historial, visto manual ni inferencia adicional. [Alcance y pruebas](spec.md#indicador-de-escritura).
 - 881, [filtros múltiples](../../formularios/filtros-multiples/plan.md). Antes de cambiar 143, esperar elección expresa y considerar el resultado de 879. Coordinar facetas con 751 y 778 y capacidades con IA.
 - 882, [emoji](../../formularios/emoji/plan.md). Si se elige, primero aplicación y luego WhatsApp tras medir límites. Requiere turno de migración.
 - 883, explicación segura de errores. Ante envío incierto verificar antes de repetir.
