@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,7 @@ internal static class OpenRouterClassificationRegistration
     {
         if (string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(provider) || maxTokens is not > 0) return;
 
+        services.AddSingleton(new OpenRouterClassificationRoute(model, provider, maxTokens.Value));
         services.AddExternalHttpClient(nameof(OpenRouterClassificationTransport), ExternalHttpProfile.ProviderApi)
             .ConfigurePrimaryHttpMessageHandler(static (handler, _) =>
             {
@@ -22,10 +24,13 @@ internal static class OpenRouterClassificationRegistration
                     throw new InvalidOperationException("Classification requires the provider transport without redirects.");
                 sockets.UseCookies = false;
             })
-            .AddTypedClient<IPlatformClassificationTransport>((http, scope) =>
-                new OpenRouterClassificationTransport(http, scope.GetRequiredService<IOpenRouterConnectionRepository>(),
+            .AddTypedClient<IPlatformClassificationTransport>(static (http, scope) =>
+            {
+                var route = scope.GetRequiredService<OpenRouterClassificationRoute>();
+                return new OpenRouterClassificationTransport(http, scope.GetRequiredService<IOpenRouterConnectionRepository>(),
                     scope.GetRequiredService<IPayloadProtector>(), scope.GetRequiredService<TimeProvider>(),
-                    model, provider, maxTokens.Value));
+                    route.Model, route.Provider, route.MaxTokens);
+            });
         services.AddScoped<IRequestClassifier, PlatformRequestClassifier>();
     }
 }

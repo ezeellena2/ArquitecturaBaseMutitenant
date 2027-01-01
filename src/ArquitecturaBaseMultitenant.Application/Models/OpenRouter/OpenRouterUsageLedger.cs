@@ -36,10 +36,17 @@ public sealed record OpenRouterUsageEntry(OpenRouterUsageAttempt Attempt, OpenRo
     public override string ToString() => nameof(OpenRouterUsageEntry);
 }
 
+/// <summary>Ruta exacta que acredita la tarifa local. El proveedor es un identificador permitido, nunca una URL.</summary>
+public sealed record OpenRouterClassificationRoute(string Model, string Provider, int MaxTokens)
+{
+    public override string ToString() => nameof(OpenRouterClassificationRoute);
+}
+
 /// <summary>Tarifa aprobada para el intento, con su máximo técnico y vigencia local del catálogo.</summary>
 public sealed record OpenRouterTariffReading(Guid AttemptId, OpenRouterUsageQuote Quote, DateTime FromUtc,
     DateTime UntilUtc, bool Authorized)
 {
+    public OpenRouterClassificationRoute? ClassificationRoute { get; init; }
     public override string ToString() => nameof(OpenRouterTariffReading);
 }
 

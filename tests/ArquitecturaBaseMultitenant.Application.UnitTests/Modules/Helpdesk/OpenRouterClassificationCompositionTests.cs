@@ -109,6 +109,82 @@ public sealed class OpenRouterClassificationCompositionTests
         Assert.Equal(0, wire.Calls);
     }
 
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("model")]
+    [InlineData("provider")]
+    [InlineData("tokens")]
+    [InlineData("transport")]
+    public async Task The_current_tariff_must_authorize_the_exact_transport_before_reserving(string mismatch)
+    {
+        using var bank = new PlatformClassificationBudgetTests.Bank();
+        using var wire = new Wire(HttpStatusCode.OK);
+        var grant = bank.Add();
+        var model = mismatch == "transport" ? "other" : "test-model";
+        await using var container = Build(bank, grant, wire, model, "local", 64);
+        bank.Store.ReadTariff = reading => reading with
+        {
+            ClassificationRoute = mismatch switch
+            {
+                "missing" => null,
+                "model" or "transport" => new("other", "local", 64),
+                "provider" => new("test-model", "other", 64),
+                _ => new("test-model", "local", 65),
+            },
+        };
+
+        Assert.Null(await SubmitAsync(container, grant));
+        Assert.Equal(0, bank.Store.Writes);
+        Assert.Equal(0, bank.Platform.Openings);
+        Assert.Equal(0, wire.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_route_change_after_claim_cannot_redirect_the_post_or_deliver_the_suggestion(bool afterPost)
+    {
+        using var bank = new PlatformClassificationBudgetTests.Bank();
+        using var wire = new Wire(HttpStatusCode.OK);
+        var grant = bank.Add();
+        await using var container = Build(bank, grant, wire, "test-model", "local", 64);
+        void ChangeRoute() => bank.Store.ReadTariff = tariff => tariff with
+        {
+            ClassificationRoute = new("test-model", "other", 64),
+        };
+        if (afterPost) wire.AfterSend = ChangeRoute;
+        else bank.Platform.DuringOpen = () =>
+        {
+            if (bank.Platform.Openings == 2) ChangeRoute();
+        };
+
+        Assert.Null(await SubmitAsync(container, grant));
+        Assert.Equal(afterPost ? 1 : 0, wire.Calls);
+        var entry = bank.Store.Stored(grant.RequestId);
+        Assert.Equal(grant.AuthorizationId, entry.Reservation.ClaimedAttemptId);
+        Assert.Null(entry.Receipt);
+        Assert.Equal(entry.Quote.Maximum, bank.Store.Budget.Held);
+    }
+
+    [Fact]
+    public async Task Matching_route_allows_delivery_and_its_removal_does_not_erase_a_final_charge()
+    {
+        using var bank = new PlatformClassificationBudgetTests.Bank();
+        using var wire = new Wire(HttpStatusCode.OK);
+        var grant = bank.Add();
+        await using var container = Build(bank, grant, wire, "test-model", "local", 64);
+        Assert.Equal(new RequestClassification("normal", "web"), await SubmitAsync(container, grant));
+        var store = bank.Store;
+        var entry = store.Stored(grant.RequestId);
+        store.ReadTariff = _ => null;
+        store.Receipt = new(entry.Attempt, "original", OpenRouterUsageLedgerDouble.Usd(0.002m));
+        await using var scope = container.CreateAsyncScope();
+        var usage = scope.ServiceProvider.GetRequiredService<IOpenRouterUsageService>();
+        Assert.True((await usage.ReconcileAsync(entry.Attempt, Ct)).IsSuccess);
+        Assert.Equal(store.Receipt, store.Stored(grant.RequestId).Receipt);
+        Assert.Equal(1, wire.Calls);
+    }
+
     private static async Task<RequestClassification?> SubmitAsync(ServiceProvider container, PlatformClassificationAuthorization grant)
     {
         await using var scope = container.CreateAsyncScope();
@@ -127,6 +203,8 @@ public sealed class OpenRouterClassificationCompositionTests
     private static ServiceProvider Build(PlatformClassificationBudgetTests.Bank bank, PlatformClassificationAuthorization grant,
         Wire wire, string? model, string? provider, int? tokens)
     {
+        var read = bank.Store.ReadTariff;
+        bank.Store.ReadTariff = tariff => read(tariff with { ClassificationRoute = new("test-model", "local", 64) });
         var services = new ServiceCollection();
         services.AddLogging();
         services.ConfigureHttpClientDefaults(client => client.AddStandardResilienceHandler());
@@ -163,6 +241,7 @@ public sealed class OpenRouterClassificationCompositionTests
     private sealed class Wire(HttpStatusCode status) : HttpMessageHandler
     {
         public int Calls { get; private set; }
+        public Action? AfterSend { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -176,6 +255,7 @@ public sealed class OpenRouterClassificationCompositionTests
                     {"model":"test-model","id":"not-a-receipt","usage":{"cost":0.89},
                      "choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"priorityId\":\"normal\",\"componentId\":\"web\"}"}}]}
                     """);
+            AfterSend?.Invoke();
             return Task.FromResult(reply);
         }
     }
