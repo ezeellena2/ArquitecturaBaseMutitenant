@@ -31,7 +31,7 @@ internal sealed class HelpdeskFailureService(HelpdeskFailureWriter writer, Helpd
             }, CommitPolicy.OnSuccess, ct);
             if (saved.IsSuccess && organization.HasValue && saved.Value is HelpdeskFailureAction.Create or HelpdeskFailureAction.Reopen)
             {
-                var result = await projection.ProjectAsync(failure.Key, false, ct);
+                var result = await projection.ProjectAsync(failure.Key, false, false, ct);
                 if (result.IsFailure) return result.Error;
                 if (result.Value is { } work)
                 {

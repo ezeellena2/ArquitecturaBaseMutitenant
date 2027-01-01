@@ -25,6 +25,10 @@ internal sealed class HelpdeskIncidentProjectionRepository(ApplicationDbContext 
         db.RequireTransaction();
         if (tenant.TenantId != key.OrganizationId) return null;
         await db.AcquireAdvisoryLocksAsync([HelpdeskIncidentLocks.For(key)], ct);
+        // La reserva anterior puede seguir en seguimiento cuando otra copia confirma una repetición.
+        if (tracking && db.Set<HelpdeskIncident>().Local.SingleOrDefault(x =>
+            x.OrganizationId == key.OrganizationId && x.Fingerprint == key.Fingerprint) is { } tracked)
+            db.Entry(tracked).State = EntityState.Detached;
         var rows = db.Set<HelpdeskIncident>().Where(x => x.OrganizationId == key.OrganizationId && x.Fingerprint == key.Fingerprint);
         return await (tracking ? rows : rows.AsNoTracking()).SingleOrDefaultAsync(ct);
     }
@@ -34,6 +38,8 @@ internal sealed class HelpdeskIncidentProjectionRepository(ApplicationDbContext 
         db.RequireTransaction();
         var id = tenant.RequiredTenantId;
         if (id != source.OrganizationId) throw new InvalidOperationException("Incident projection scope changed.");
+        if (db.Set<HelpdeskIncidentSummary>().Local.SingleOrDefault(x => x.Id == source.Id) is { } previous)
+            db.Entry(previous).State = EntityState.Detached;
         var row = await db.Set<HelpdeskIncidentSummary>().SingleOrDefaultAsync(x => x.TenantId == id && x.Id == source.Id, ct);
         if (withdraw)
         {

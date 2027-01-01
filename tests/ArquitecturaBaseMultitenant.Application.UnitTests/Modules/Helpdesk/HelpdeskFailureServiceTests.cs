@@ -111,7 +111,7 @@ public sealed class HelpdeskFailureServiceTests
 
     private sealed class Projection(FakeUnitOfWork unit) : IHelpdeskIncidentProjectionService
     {
-        public Task<Result<HelpdeskIncidentWorkRow?>> ProjectAsync(HelpdeskFailureKey key, bool cleanup, CancellationToken ct)
+        public Task<Result<HelpdeskIncidentWorkRow?>> ProjectAsync(HelpdeskFailureKey key, bool cleanup, bool reconciled, CancellationToken ct)
         {
             Assert.False(unit.InTransaction);
             Assert.Equal(1, unit.Commits);

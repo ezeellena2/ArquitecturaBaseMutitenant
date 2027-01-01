@@ -33,6 +33,7 @@ public static partial class HelpdeskModule
         services.AddScoped<HelpdeskFailureWriter>();
         services.AddScoped<IHelpdeskFailureService, HelpdeskFailureService>();
         services.AddScoped<IHelpdeskIncidentProjectionService, HelpdeskIncidentProjectionService>();
+        services.AddScoped<IHelpdeskIncidentDispatchService, HelpdeskIncidentDispatchService>();
         services.AddHelpdeskNotices();
         var configured = IsConfigured(configuration);
         // El contrato publicado incluye la capacidad instalable. El servidor sin Soporte no la registra.

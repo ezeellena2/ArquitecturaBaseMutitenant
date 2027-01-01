@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 namespace ArquitecturaBaseMultitenant.Domain.Helpdesk;
 
 /// <summary>Una huella por ámbito. El diagnóstico no incluye la excepción, su mensaje ni los valores registrados.</summary>
-public sealed class HelpdeskIncident : Entity, IGrowsWithoutBound
+public sealed partial class HelpdeskIncident : Entity, IGrowsWithoutBound
 {
     private HelpdeskIncident() { }
 
@@ -49,11 +49,16 @@ public sealed class HelpdeskIncident : Entity, IGrowsWithoutBound
     {
         if (resolution == Guid.Empty || closedAtUtc.Kind != DateTimeKind.Utc)
             throw new InvalidOperationException("Invalid incident resolution.");
-        if (Resolution == resolution || ReopenedResolution == resolution || closedAtUtc < LastChangedAtUtc) return;
+        closedAtUtc = StoredInstant.Truncate(closedAtUtc);
+        if (Resolution == resolution || ReopenedResolution == resolution || closedAtUtc < OccurredAtUtc
+            || closedAtUtc <= (LastResolutionAtUtc ?? ClosedAtUtc)) return;
         Resolution = resolution;
-        ClosedAtUtc = LastChangedAtUtc = closedAtUtc;
+        ClosedAtUtc = LastResolutionAtUtc = closedAtUtc;
+        if (closedAtUtc > LastChangedAtUtc) LastChangedAtUtc = closedAtUtc;
+        ClearMessage();
         Status = HelpdeskRequestStatus.Resolved;
         SummaryPending = OrganizationId.HasValue;
+        if (LastOccurrence() > closedAtUtc) Reopen(resolution);
     }
 
     public void MarkPublished() => SummaryPending = false;
@@ -67,12 +72,20 @@ public sealed class HelpdeskIncident : Entity, IGrowsWithoutBound
         {
             if (episode != Resolution || episode == ReopenedResolution || ClosedAtUtc is not { } closed || occurredAtUtc <= closed)
                 throw new InvalidOperationException("Unexpected incident resolution.");
-            ReopenedResolution = episode;
-            ClosedAtUtc = null;
-            Status = HelpdeskRequestStatus.InProgress;
-            SummaryPending = OrganizationId.HasValue;
+            Reopen(episode);
         }
         Occurrences++;
+        if (occurredAtUtc > LastOccurrence()) LastRepeatedAtUtc = StoredInstant.Truncate(occurredAtUtc);
         if (recordedAtUtc > LastChangedAtUtc) LastChangedAtUtc = recordedAtUtc;
+    }
+
+    private void Reopen(Guid episode)
+    {
+        ReopenedResolution = episode;
+        LastResolutionAtUtc = ClosedAtUtc;
+        ClosedAtUtc = null;
+        Status = HelpdeskRequestStatus.InProgress;
+        RequirePublication();
+        PendingMessageId = Guid.CreateVersion7();
     }
 }

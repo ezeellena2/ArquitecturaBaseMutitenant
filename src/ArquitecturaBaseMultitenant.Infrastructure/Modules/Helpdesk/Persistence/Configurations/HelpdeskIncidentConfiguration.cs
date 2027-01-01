@@ -17,6 +17,7 @@ internal sealed class HelpdeskIncidentConfiguration : IEntityTypeConfiguration<H
         builder.Property(row => row.Fingerprint).HasMaxLength(TextLimits.FileSha256);
         builder.Property(row => row.Reference).HasMaxLength(TextLimits.ShortName);
         builder.HasIndex(row => new { row.OrganizationId, row.Fingerprint }).IsUnique().AreNullsDistinct(false);
+        builder.HasIndex(row => row.JiraId).IsUnique().HasFilter("\"JiraId\" IS NOT NULL");
         builder.HasIndex(row => new { row.OrganizationId, row.OccurredAtUtc, row.Id });
         builder.HasIndex(row => new { row.OccurredAtUtc, row.Id });
         builder.HasIndex(row => new { row.LastChangedAtUtc, row.Id });

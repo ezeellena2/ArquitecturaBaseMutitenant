@@ -48,7 +48,7 @@ internal sealed class HelpdeskRetentionService(IHelpdeskSettingsReader settings,
                 var id = row.Key.OrganizationId;
                 if (id.HasValue && (await availability.GetAsync(id.Value, ct)).Rejection is not null) continue;
                 using var organization = id.HasValue ? scope.Enter(id.Value) : null;
-                var result = await projection.ProjectAsync(row.Key, true, ct);
+                var result = await projection.ProjectAsync(row.Key, true, window.Reconciled, ct);
                 if (result.IsFailure) return result.Error;
                 if (result.Value is not { } work) continue;
                 var confirmed = await projection.ConfirmAsync(work, ct);

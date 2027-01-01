@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 public sealed class HelpdeskIncidentPersistenceTests(ApiFactory factory)
 {
     private const string Root = "/api/organization/helpdesk/";
-    private const string Hidden = "TechnicalOnlyToken";
+    internal const string Hidden = "TechnicalOnlyToken";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -118,10 +118,10 @@ public sealed class HelpdeskIncidentPersistenceTests(ApiFactory factory)
         Assert.Empty(report.Value.SubjectUserIds);
     }
 
-    private static HttpClient Client(WebApplicationFactory<Program> host) =>
+    internal static HttpClient Client(WebApplicationFactory<Program> host) =>
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
-    private static async Task<Guid> EnableAsync(WebApplicationFactory<Program> host, HttpClient client) =>
+    internal static async Task<Guid> EnableAsync(WebApplicationFactory<Program> host, HttpClient client) =>
         await HelpdeskRequestPersistenceTests.EnableAsync(host, client, await AccountJourney.RegisterAsync(host, client, Ct), "Sistema");
 
     private static async Task CountAsync(HttpClient client, string path, int count)
@@ -131,7 +131,7 @@ public sealed class HelpdeskIncidentPersistenceTests(ApiFactory factory)
         Assert.DoesNotContain(Hidden, page.GetRawText());
     }
 
-    private static async Task<HelpdeskFailureAction> CaptureAsync(WebApplicationFactory<Program> host, Guid? tenant,
+    internal static async Task<HelpdeskFailureAction> CaptureAsync(WebApplicationFactory<Program> host, Guid? tenant,
         string key, DateTime now)
     {
         await using var scope = host.Services.CreateAsyncScope();

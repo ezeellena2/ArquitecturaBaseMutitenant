@@ -5751,11 +5751,23 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AttemptId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("ClaimedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CommentStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CreationStartedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("EventId")
@@ -5769,7 +5781,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("JiraId")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("LastChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastRepeatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastResolutionAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("OccurredAtUtc")
@@ -5781,10 +5802,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PendingMessageId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reference")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("ReopenStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("ReopenedResolution")
                         .HasColumnType("uuid");
@@ -5800,10 +5827,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<bool>("SummaryPending")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("UnverifiedSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Id")
                         .HasFilter("\"SummaryPending\"");
+
+                    b.HasIndex("JiraId")
+                        .IsUnique()
+                        .HasFilter("\"JiraId\" IS NOT NULL");
 
                     b.HasIndex("ClosedAtUtc", "Id")
                         .HasFilter("\"ClosedAtUtc\" IS NOT NULL");
