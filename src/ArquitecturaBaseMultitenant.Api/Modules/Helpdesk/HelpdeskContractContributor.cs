@@ -23,6 +23,8 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
     private const string Organization = "/api/organization/helpdesk";
     private const string Platform = "/api/platform/helpdesk";
     private const string Requests = "/requests";
+    private const string Incidents = "/incidents";
+    private const string IncidentDetail = Incidents + "/{id}";
     private const string Similar = Organization + Requests + "/similar/search";
     private const string Detail = Requests + "/{id}";
     private const string Capture = Detail + "/captures/{fileId}";
@@ -70,7 +72,22 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             HelpdeskContractExamples.UpdatedSettings);
         DescribeConversation(document);
         DescribeNotices(document);
+        DescribeIncidents(document);
         DescribeWebhook(document);
+    }
+
+    private static void DescribeIncidents(OpenApiDocument document)
+    {
+        LimitCollection(document, nameof(PlatformHelpdeskIncidentsResponse), "items", CursorRequest.MaxLimit);
+        Api(document, Organization + IncidentDetail, HttpMethod.Get, [Permissions.Helpdesk.ReadAll],
+            "Permite ver la referencia, la fecha y el estado del pedido de Sistema de la organización.",
+            HelpdeskContractExamples.IncidentSummary);
+        Api(document, Platform + Incidents, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Lista los incidentes globales y de organizaciones, del más reciente al más antiguo. Continuá con after y limit.",
+            HelpdeskContractExamples.Incidents);
+        Api(document, Platform + IncidentDetail, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Muestra el incidente, las repeticiones y el diagnóstico técnico sin el mensaje de la excepción.",
+            HelpdeskContractExamples.IncidentDetail);
     }
 
     private static void DescribeNotices(OpenApiDocument document)
@@ -171,6 +188,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         if (path.StartsWith(Organization, StringComparison.Ordinal))
             errors.Add(Contract.CoreError(403, "Legal.AcceptanceRequired"));
         if (path == NoticePreferences || path.StartsWith(Organization + Detail, StringComparison.Ordinal)
+            || path.EndsWith(IncidentDetail, StringComparison.Ordinal)
             || path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal) || method == HttpMethod.Post)
             errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
         if (path != Organization + "/limits" && (path != Settings || method == HttpMethod.Put))

@@ -7,6 +7,25 @@ import { preparar, ordenar } from './cola.mjs';
 import { evaluar, programa, porPlan, porSpec, comprobarPlan, declaraciones, pausa } from './programa.mjs';
 import { flujo } from './ticket.mjs';
 
+test('SEG-01 · la seguridad transversal arranca tras AUD con su contrato entero',()=>{
+  const dir = 'docs/plans/auditoria/seguridad/';
+  const ruta = dir+'plan.md';
+  const fase = porPlan(ruta);
+  assert.equal(fase?.id,'SEG');
+  assert.deepEqual(fase.requiere,['AUD']);
+  assert.equal(comprobarPlan(ruta),'SEG');
+  const partes = ['spec.md','spec-parte-casos.md','spec-parte-canales.md','spec-parte-preguntas.md'];
+  for (const archivo of partes) assert.equal(porSpec(dir+archivo),fase);
+  const texto = lista=>'**Spec:** '+lista.map(p=>'[texto]('+p+')').join(' ');
+  assert.equal(declaraciones(texto(partes),fase.spec,ruta).propias,true);
+  for (const parte of partes) {
+    const incompleto = declaraciones(texto(partes.filter(p=>p!==parte)),fase.spec,ruta);
+    assert.equal(incompleto.propias,false);
+    assert.deepEqual(incompleto.faltantes,[dir+parte]);
+  }
+  assert.equal(porPlan('docs/plans/otra/seguridad/plan.md'),undefined);
+});
+
 test('Pantallas MCP tiene una sola clave para el plan, el contrato y los casos, sin acreditar la etapa',()=>{
   const ruta = 'docs/plans/inteligencia-artificial/etapas/ia-pantallas-mcp/';
   const fase = porPlan(ruta+'plan.md');

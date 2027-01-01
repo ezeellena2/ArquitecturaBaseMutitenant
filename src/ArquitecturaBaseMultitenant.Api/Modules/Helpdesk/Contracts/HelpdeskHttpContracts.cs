@@ -33,7 +33,8 @@ public sealed record CreateHelpdeskRequestHttpRequest(HelpdeskRequestType? Type,
 }
 
 public sealed record UpdateHelpdeskSettingsHttpRequest(int? RequestsPerHour, int? MaxCaptures, int? MaxCaptureMegabytes,
-    int? ClosedRetentionDays, int? InactiveRetentionDays, uint? Version, string? Reason, int? ConfirmationDays = null)
+    int? ClosedRetentionDays, int? InactiveRetentionDays, uint? Version, string? Reason, int? ConfirmationDays = null,
+    int? DailyIncidentLimit = null)
 {
     public override string ToString() => nameof(UpdateHelpdeskSettingsHttpRequest);
 }

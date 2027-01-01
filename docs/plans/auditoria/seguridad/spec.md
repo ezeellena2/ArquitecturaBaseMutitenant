@@ -1,6 +1,6 @@
 # SEG · Seguridad por operación
 
-**Estado:** pendiente · 2026-12-31 · Contrato para el [plan de trabajo](plan.md).
+**Estado:** en curso · 2026-12-31 · Contrato para el [plan de trabajo](plan.md).
 
 ## Qué leer
 
@@ -40,11 +40,11 @@ Sin pantallas ni cambios a permisos del producto. La interfaz es la terminal, el
 |---|---|---|
 | Decisión del producto | ADR, ficha y matriz por operación | Quién puede hacer qué, en qué ámbito y por cuál canal. Una contradicción vuelve al responsable de producto. |
 | Operaciones realmente expuestas | Inventarios de rutas, contrato publicado, registros de acciones, reportes, MCP, consumidores y rutas del front | Diferencia entre base y candidato, incluidos retiros, cambios indirectos, renombres y archivos compartidos. |
-| Catálogo ejecutable previsto | `scripts/arneses/seguridad/catalogo.mjs` | Versión, ID permanente, señales, pregunta, regla vinculada, control permitido y denegado, comparador, responsable, perfil y selector registrado. Un ID retirado no se recicla. |
+| Catálogo ejecutable v1 | `scripts/arneses/seguridad/catalogo.mjs` | Versión, ID permanente, señales, pregunta, regla vinculada, control permitido y denegado, comparador, responsable, perfil y selector registrado. Un ID retirado no se recicla. |
 | Respuestas | Diez pasos del plan y matriz. Para bugs, cambio y prueba dirigida del arreglo | Tarea, justificación, regla, archivo, ejemplo y resultado. El formulario no puede desactivar una señal de código. |
 | Resultado | Ejecutor del repositorio y comprobaciones de CI de la revisión evaluada | Proyecto, clase o escenario exactos, variantes ejecutadas, observaciones permitidas y veredicto. Una ruta existente es solo un antecedente. |
 
-K1 migra cada ID y pregunta una sola vez desde estos anexos al catálogo probado. Desde entonces la guía enlaza esa fuente y sus ejemplos generados. Evitar mantener en paralelo dos listas editables. Al retirar el plan se conservan catálogo, instrucciones y pruebas.
+La [guía de uso y revisión transversal](../../../../scripts/arneses/seguridad/instrucciones.md) enlaza la única fuente de preguntas y casos. Los anexos se generan desde el catálogo. En la fase 0 los selectores identifican muestras sintéticas y la tarea identifica al responsable de incorporar cada prueba. El registro de pruebas reales se conecta en las fases siguientes. Al retirar el plan se conservan catálogo, instrucciones y pruebas.
 
 ### Selección y controles
 
@@ -58,7 +58,7 @@ K1 migra cada ID y pregunta una sola vez desde estos anexos al catálogo probado
 
 ### Modos y decisión
 
-El comando futuro `node scripts/arneses/arnes.mjs seguridad --detectar` usa el motor existente para informar. La función de decisión del arnés se comparte con el adaptador previsto `node scripts/arneses/seguridad/verificar.mjs`. Este último recibe la fase (plan, índice, PR o destino) y el conjunto de entradas validado. Devolver 0 si la fase está satisfecha, 1 ante incumplimiento y 2 ante lectura o ejecución incompleta. En fase obligatoria ambos errores detienen el paso. El éxito del CLI de detección no implica autorización.
+El comando `node scripts/arneses/arnes.mjs seguridad --detectar` informa sobre la integridad del inventario. La política de resultados se integrará con el adaptador previsto `node scripts/arneses/seguridad/verificar.mjs`. Este último recibe la fase (plan, índice, PR o destino) y el conjunto de entradas validado. Devolver 0 si la fase está satisfecha, 1 ante incumplimiento y 2 ante lectura o ejecución incompleta. En fase obligatoria ambos errores detienen el paso. El éxito del CLI de detección no implica autorización.
 
 | Resultado por operación y variante | Interpretación | Efecto en el alcance aplicable |
 |---|---|---|

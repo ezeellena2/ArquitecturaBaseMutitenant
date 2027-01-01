@@ -27,6 +27,8 @@ internal sealed class UpdateHelpdeskSettingsRequestValidator : AbstractValidator
             .WithMessage(_ => HelpdeskTexts.Get("Helpdesk.Validation.RetentionOrder", CultureInfo.CurrentUICulture));
         RuleFor(request => request.ConfirmationDays)
             .InclusiveBetween(Limits.MinConfirmationDays, Limits.MaxConfirmationDays).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.DailyIncidentLimit)
+            .InclusiveBetween(Limits.MinDailyIncidentLimit, int.MaxValue).WithMessage(_ => ValidationTexts.NumberRange);
         RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Reason).Required().Description();
     }

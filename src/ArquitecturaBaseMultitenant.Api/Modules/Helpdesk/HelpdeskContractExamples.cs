@@ -38,6 +38,14 @@ internal static class HelpdeskContractExamples
         Own.Id, Guid.Parse("11000000-0000-4000-8000-000000000003"), "Organización de ejemplo", Own.Title,
         Own.Type, Own.Status, Own.Number, CreatedAtUtc, Own.IsPrivate, HelpdeskDeliveryState.Pending, null)], null, false, 1, false), 1, 1, false, false);
 
+    private static readonly PlatformHelpdeskIncidentResponse Incident = new(
+        Guid.Parse("11000000-0000-4000-8000-000000000007"), Guid.Parse("11000000-0000-4000-8000-000000000003"),
+        "Organización de ejemplo", "S-11000000000040008000000000000007", CreatedAtUtc, HelpdeskRequestStatus.Received, 3);
+    public static HelpdeskFailureSummary IncidentSummary => new(Incident.Reference, Incident.OccurredAtUtc, Incident.Status);
+    public static PlatformHelpdeskIncidentsResponse Incidents => new([Incident], null, false);
+    public static PlatformHelpdeskIncidentDetailResponse IncidentDetail => new(Incident,
+        new HelpdeskFailureDiagnosis("Example.Service", 103, "System.InvalidOperationException"));
+
     public static HelpdeskMessageResponse Reply => new(Guid.Parse("11000000-0000-4000-8000-000000000004"),
         null, false, "Pude volver a entrar.", CreatedAtUtc, null, HelpdeskDeliveryState.Pending);
     public static HelpdeskMessagePageResponse Messages => new([Reply], null, false, null, null);
@@ -69,7 +77,7 @@ internal static class HelpdeskContractExamples
         ["s1"] = JsonSerializer.SerializeToNode(new UpdateHelpdeskSettingsHttpRequest(UpdatedSettings.RequestsPerHour,
             UpdatedSettings.MaxCaptures, UpdatedSettings.MaxCaptureMegabytes, UpdatedSettings.ClosedRetentionDays,
             UpdatedSettings.InactiveRetentionDays, Settings.Version, "Reducir la cantidad de capturas por pedido.",
-            UpdatedSettings.ConfirmationDays), Options)!,
+            UpdatedSettings.ConfirmationDays, UpdatedSettings.DailyIncidentLimit), Options)!,
     };
 
     public static IDictionary<string, IOpenApiExample> Create => new Dictionary<string, IOpenApiExample>

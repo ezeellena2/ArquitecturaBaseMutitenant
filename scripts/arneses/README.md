@@ -10,6 +10,7 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 |---|---|---|
 | [`reglas`](#reglas-del-cambio) | comprueba las reglas del cambio preparado. Solo detección | back |
 | `coordinador` | cruza KAN con PR abiertos, commits y cambios locales. Agrupa las revisiones y propone trabajo sin tomar tickets | back y front |
+| [`seguridad`](seguridad/instrucciones.md) | comprueba preguntas, controles y referencias de los dos repositorios. Solo inventario con `--detectar` | back y front |
 | `regresiones` | prueba el lector de Excel y el servicio de autocarga de E25 en memoria, sin pagar un proveedor | back |
 | `realinear-docs` | alinea docs y punteros con el código: corrige rutas, símbolos, `arbol.md`, punteros e índices; crea y borra lo que quedó viejo | back y front |
 | `estado-docs` | dice qué documentos quedaron viejos, terminaron o están fuera de formato: el código de una ficha funcional que cambió después, los planes de etapas cerradas, lo que anuncia una etapa que ya cerró y lo que nadie enlaza. Solo informa, con `--detectar` | back |
@@ -143,6 +144,8 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `entregar KAN-90001 --base-verificada` | Solo para revisión sobre el commit ya probado si entró código ajeno en `src` o `tests`. Muestra las bases originales. Rechaza historia divergente y cambios en las rutas reservadas, contratos o compilación. `validar-pr` sigue comprobando el padre del commit. Para publicar sobre código incompatible hace falta verificarlo. |
 | `liberar` | Quita la reserva incluso si se abandona. No da por aprobado el trabajo. |
 | `validar-pr KAN-90001 back <sha>` | Antes de publicar, compara base, rutas y contenido del commit individual con la entrega. Usá el SHA completo y repetí con `front` si corresponde. |
+| `reservar-ficha KAN-90001 <pr> <padre> front/docs/rules/<ficha>.md` | Solo para el exceso de líneas de una ficha web ya entregada. Comprueba el original con `validar-pr`, la punta y la base del PR abierto en GitHub y las reservas. Mantiene la entrega y la prueba anterior. |
+| `validar-ficha KAN-90001 <hijo>` | En la fila rápida verifica que el único cambio de un hijo directo quite exactamente los renglones vacíos sobrantes junto a títulos. Corre «mantiene completas todas las fichas» de `src/test/harness.test.ts` en una copia del hijo y vuelve a comprobar la entrega, la reserva y el PR. Informa ambos SHA y el árbol exacto. [Procedimiento](../../.agents/skills/ticket/SKILL.md#ficha-web-ya-publicada). |
 | `revision KAN-90001 1 2` | Registra dos hallazgos de la primera vuelta. Invalida la entrega para el PR y conserva la base, las rutas y la huella en `KAN-90001.devuelta.json`. Cero indica aprobación. |
 | `preparar KAN-90001 --devolucion=1` e `iniciar KAN-90001 --devolucion=1` | Retoman solo la vuelta local indicada. Comprueban el contenido exacto, las rutas en Git y la mención revisada, si había una. Al retomar, la aprobación se comprueba en la historia de ambos repos aunque haya salido de los últimos 200 commits. No admiten rutas adicionales. La consulta no reserva. |
 | `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |

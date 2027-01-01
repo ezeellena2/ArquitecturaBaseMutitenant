@@ -44,6 +44,8 @@ Para un ticket individual rige además [la guía de tickets](../ticket/SKILL.md)
 
 Para un ticket individual, antes del push ejecutá desde el back principal `node scripts/arneses/coordinador/ticket.mjs validar-pr KAN-<n> <back|front> <sha>`. Si el commit difiere, frená y volvé a verificar. No alcanza con que coincidan los nombres de archivo.
 
+Si el CI de una [ficha web ya publicada](../ticket/SKILL.md#ficha-web-ya-publicada) exige quitar líneas vacías, conservá la validación del original. Para el único hijo documental exigí reserva, `validar-ficha` y revisión del incremento. Publicá el SHA comprobado sobre la misma punta, sin forzar.
+
 1. `git push -u origin <rama>` y después `gh pr create --base main --title "<tipo>(<área>): <qué> (KAN-…)" --body-file <cuerpo>`. Usá el mismo nombre de rama en los dos repos: el CI del front busca esa rama en el back.
 2. **El cuerpo:** qué cambia, con una fila por ticket si hay varios; «Revisión», con las reglas y los cazadores; «Cómo se probó», con números; `Jira: KAN-…` si corresponde y el pie de Claude Code.
 3. Vinculá el PR a la sesión con `ccd_pr get_status` o `bind_pr`. Para tickets individuales, los estados de Jira se actualizan según la guía de tickets una vez abiertos todos los PR necesarios.

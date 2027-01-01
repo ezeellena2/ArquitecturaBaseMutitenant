@@ -28,6 +28,12 @@ public static partial class HelpdeskModule
         services.AddSingleton<IAuditTextSource, HelpdeskAuditTextSource>();
         services.AddScoped<IHelpdeskSettingsService, HelpdeskSettingsService>();
         services.AddRequestServices();
+        services.AddScoped<HelpdeskFailureReadGuard>();
+        services.AddScoped<IHelpdeskIncidentQueryService, HelpdeskIncidentQueryService>();
+        services.AddScoped<HelpdeskFailureWriter>();
+        services.AddScoped<IHelpdeskFailureService, HelpdeskFailureService>();
+        services.AddScoped<IHelpdeskIncidentProjectionService, HelpdeskIncidentProjectionService>();
+        services.AddScoped<IHelpdeskIncidentDispatchService, HelpdeskIncidentDispatchService>();
         services.AddHelpdeskNotices();
         var configured = IsConfigured(configuration);
         // El contrato publicado incluye la capacidad instalable. El servidor sin Soporte no la registra.
