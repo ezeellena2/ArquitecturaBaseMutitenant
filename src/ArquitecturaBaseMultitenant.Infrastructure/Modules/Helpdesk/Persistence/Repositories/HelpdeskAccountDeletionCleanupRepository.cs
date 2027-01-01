@@ -29,12 +29,19 @@ internal sealed class HelpdeskAccountDeletionCleanupRepository(ApplicationDbCont
 
     public Task RemoveParticipationAsync(Guid userId, Guid periodId, CancellationToken ct) => ClearAsync(userId, periodId, ct);
 
-    private Task<int> ClearAsync(Guid userId, Guid? periodId, CancellationToken ct)
+    private async Task ClearAsync(Guid userId, Guid? periodId, CancellationToken ct)
     {
         db.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
         var links = db.Set<HelpdeskParticipant>().Where(row => row.TenantId == tenantId && row.UserId == userId);
-        if (periodId is { } period) links = links.Where(row => row.PeriodId == period);
-        return links.ExecuteDeleteAsync(ct);
+        var choices = db.Set<HelpdeskNoticePreference>().Where(row => row.TenantId == tenantId && row.UserId == userId);
+        if (periodId is { } period)
+        {
+            links = links.Where(row => row.PeriodId == period);
+            choices = choices.Where(row => row.PeriodId == period);
+        }
+        // La FK retira las entregas de cada participación. Hay una preferencia por período y la guarda la misma unidad de trabajo.
+        await links.ExecuteDeleteAsync(ct);
+        db.Set<HelpdeskNoticePreference>().RemoveRange(await choices.AsTracking().ToListAsync(ct));
     }
 }

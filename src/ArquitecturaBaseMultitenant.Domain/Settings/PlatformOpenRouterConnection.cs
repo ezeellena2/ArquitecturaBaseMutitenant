@@ -4,6 +4,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Settings;
 public sealed record PlatformOpenRouterConnection(string ProtectedKey, Guid ChangedBy, DateTime ChangedAtUtc,
     DateTime LastTestedAtUtc, bool LastTestSucceeded)
 {
+    public const string SingletonIdValue = "00000000-0000-0000-0000-000000000022";
+    public static readonly Guid SingletonId = new(SingletonIdValue);
     public static readonly Guid ProtectionScope = new("b310923e-cdf7-4442-99c1-a9a856fe815c");
     public const int MaxKeyLength = 4096;
 

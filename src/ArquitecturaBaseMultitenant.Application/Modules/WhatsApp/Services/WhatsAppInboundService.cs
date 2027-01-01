@@ -43,7 +43,11 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
                 }
                 var context = await guard.LockAsync(claim, c);
                 if (context is null) return Result.Success();
-                foreach (var consumer in consumers) await consumer.ConsumeAsync(context, c);
+                foreach (var consumer in consumers)
+                {
+                    await consumer.ConsumeAsync(context, c);
+                    if (context.ServiceNoticeHandled) break;
+                }
                 if (context.WaitingChange is { } change && context.Channel is { } channel)
                 {
                     await waitingNoticeTriggers.ScheduleForChangeAsync(channel.OrganizationId is null,

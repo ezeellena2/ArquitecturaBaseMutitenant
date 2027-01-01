@@ -30,7 +30,11 @@ public sealed class HelpdeskModuleTests
     {
         using var provider = new ServiceCollection().AddHelpdeskModule(HelpdeskTestConfiguration.Create()).BuildServiceProvider();
         var screens = Assert.Single(provider.GetServices<IAssistantScreenSource>()).Screens;
-        Assert.Equal(6, screens.Count);
+        Assert.Equal(7, screens.Count);
+        var preferences = Assert.Single(screens, screen => screen.Route == "/org/avisos/preferencias");
+        Assert.Equal("business.helpdesk.noticePreferences", preferences.Key);
+        Assert.Equal("helpdesk", preferences.Module);
+        Assert.Null(preferences.AnyOfPermissions);
         Assert.Equal(4, screens.SelectMany(screen => screen.HelpTopics).Distinct(StringComparer.Ordinal).Count());
         foreach (var screen in screens)
         {
@@ -54,7 +58,7 @@ public sealed class HelpdeskModuleTests
             else
                 Assert.Equal(screen.Key switch
                 {
-                    "business.helpdesk.new" => Permissions.Helpdesk.Request,
+                    "business.helpdesk.new" or "business.helpdesk.noticePreferences" => Permissions.Helpdesk.Request,
                     "platform.helpdesk.settings" => PlatformPermissions.Settings.Manage,
                     _ => PlatformPermissions.Helpdesk.Read,
                 }, Assert.Single(screen.Permissions));

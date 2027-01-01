@@ -23,11 +23,15 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
     private const string Organization = "/api/organization/helpdesk";
     private const string Platform = "/api/platform/helpdesk";
     private const string Requests = "/requests";
+    private const string Incidents = "/incidents";
+    private const string IncidentDetail = Incidents + "/{id}";
     private const string Similar = Organization + Requests + "/similar/search";
     private const string Detail = Requests + "/{id}";
     private const string Intervention = Platform + Detail + "/intervention";
     private const string Capture = Detail + "/captures/{fileId}";
     private const string Settings = Platform + "/settings";
+    private const string NoticePreferences = Organization + "/notice-preferences";
+    private const string Mute = Organization + Detail + "/mute";
     private const int MaxCaptures = ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettingsLimits.MaxCaptures;
 
     public void Describe(OpenApiDocument document)
@@ -69,6 +73,8 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             HelpdeskContractExamples.UpdatedSettings);
         DescribeIntervention(document);
         DescribeConversation(document);
+        DescribeNotices(document);
+        DescribeIncidents(document);
         DescribeWebhook(document);
     }
 
@@ -82,6 +88,39 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             HelpdeskContractExamples.Intervention);
         Api(document, Intervention, HttpMethod.Put, [PlatformPermissions.Helpdesk.Manage],
             "Requiere segundo factor reciente, motivo y versión. Enviar key solo para Link. Tras confirmar, releer la ficha.", null);
+    }
+
+    private static void DescribeIncidents(OpenApiDocument document)
+    {
+        LimitCollection(document, nameof(PlatformHelpdeskIncidentsResponse), "items", CursorRequest.MaxLimit);
+        Api(document, Organization + IncidentDetail, HttpMethod.Get, [Permissions.Helpdesk.ReadAll],
+            "Permite ver la referencia, la fecha y el estado del pedido de Sistema de la organización.",
+            HelpdeskContractExamples.IncidentSummary);
+        Api(document, Platform + Incidents, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Lista los incidentes globales y de organizaciones, del más reciente al más antiguo. Continuá con after y limit.",
+            HelpdeskContractExamples.Incidents);
+        Api(document, Platform + IncidentDetail, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Muestra el incidente, las repeticiones y el diagnóstico técnico sin el mensaje de la excepción.",
+            HelpdeskContractExamples.IncidentDetail);
+    }
+
+    private static void DescribeNotices(OpenApiDocument document)
+    {
+        const string update = nameof(UpdateHelpdeskNoticePreferencesHttpRequest);
+        RequireField(document, update, "reply", JsonSchemaType.Boolean);
+        RequireField(document, update, "resolution", JsonSchemaType.Boolean);
+        RequireField(document, update, "reopening", JsonSchemaType.Boolean);
+        RequireField(document, update, "version", JsonSchemaType.Integer);
+        RequireField(document, nameof(MuteHelpdeskHttpRequest), "untilUtc", JsonSchemaType.String | JsonSchemaType.Null);
+        RequireField(document, nameof(MuteHelpdeskHttpRequest), "version", JsonSchemaType.Integer);
+        Api(document, NoticePreferences, HttpMethod.Get, [Permissions.Helpdesk.Request],
+            "Consulta las preferencias propias del período actual. Con requestId incluye el silencio y su muteVersion solo para un participante.",
+            HelpdeskContractExamples.NoticePreferences);
+        Api(document, NoticePreferences, HttpMethod.Put, [Permissions.Helpdesk.Request],
+            "Guarda los tres motivos de aviso con la versión de las preferencias y devuelve la versión nueva.",
+            HelpdeskContractExamples.UpdatedNoticePreferences);
+        Api(document, Mute, HttpMethod.Put, [Permissions.Helpdesk.Request],
+            "Usa muteVersion como version. Indicá hasta cuándo silenciar en UTC o enviá null para dejar de silenciar. Volvé a consultar con requestId antes de cambiarlo.", null);
     }
 
     private static void DescribeConversation(OpenApiDocument document)
@@ -163,7 +202,8 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         ];
         if (path.StartsWith(Organization, StringComparison.Ordinal))
             errors.Add(Contract.CoreError(403, "Legal.AcceptanceRequired"));
-        if (path.StartsWith(Organization + Detail, StringComparison.Ordinal)
+        if (path == NoticePreferences || path.StartsWith(Organization + Detail, StringComparison.Ordinal)
+            || path.EndsWith(IncidentDetail, StringComparison.Ordinal)
             || path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal) || method == HttpMethod.Post)
             errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
         if (path != Organization + "/limits" && (path != Settings || method == HttpMethod.Put))
@@ -177,7 +217,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
             errors.Add(Contract.CoreError(503, ApiErrorCodes.ServiceUnavailable));
         }
-        else if (method == HttpMethod.Put && path == Settings || method == HttpMethod.Delete)
+        else if (method == HttpMethod.Put && (path is Settings or NoticePreferences or Mute) || method == HttpMethod.Delete)
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict, "version"));
         else if (path.EndsWith("/seen", StringComparison.Ordinal))
             errors.Add(ModuleError(409, HelpdeskRequestErrors.SeenAheadCode));

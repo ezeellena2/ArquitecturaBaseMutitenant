@@ -36,6 +36,8 @@ return phone.Value;
 - Siempre E.164. Una propiedad `PhoneNumber` se mapea sola con `PhoneNumberConvention`, como `varchar(16)` (`PhoneNumber.MaxLength`).
 - Los teléfonos de una cuenta viven solo en `identity.LoginMethods` (`Type = Phone`), **únicos en todo el sistema** por el índice `(Type, Value)` de los verificados ([multitenancy.md §12](../architecture/multitenancy.md#12-caché-locks-unicidad)).
 - `AspNetUsers.PhoneNumber` es una copia del método principal, sin índice único, que mantiene el servicio de métodos de ingreso.
+- **Avisos al teléfono de una cuenta.** La última autorización debe comprobar juntos el permiso de recibir el aviso y el vínculo verificado del número exacto con la cuenta destinataria. Si se retiró, se reemplazó o pertenece a otra cuenta, descartá el envío, tanto con texto como con plantilla. Tampoco envíes si el permiso se pierde al comprobar el número. El [control 17](../guides/reglas-del-cambio.md) ejecuta estos casos de `WhatsAppServiceNoticeTests` con un transporte simulado.
+
 ### Mostrar y enmascarar
 - **Correo y WhatsApp:** `ctx = await DisplayFormatter.CreateAsync(culture, timeZone)` y `await FormatPhoneAsync(phone, ctx)`: nacional si el país coincide con la cultura, internacional si no, igual que `PhoneText` del front. `format-cases.json` fija el texto exacto.
 - **Logs, avisos y auditoría:** siempre `PersonalDataMask.Phone` (`•••• 6789`), que deja solo los últimos cuatro dígitos.

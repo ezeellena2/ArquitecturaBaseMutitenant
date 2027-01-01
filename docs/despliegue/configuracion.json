@@ -3766,6 +3766,21 @@
       "tarea": null
     },
     {
+      "clave": "WhatsApp:Templates:HelpdeskUpdate",
+      "grupo": "WhatsApp",
+      "descripcion": "Nombre de la plantilla de Meta para el aviso de novedades de Soporte (minúsculas, números y _).",
+      "tipo": "string",
+      "defecto": "soporte_novedad",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "WhatsApp:Templates:Invitation",
       "grupo": "WhatsApp",
       "descripcion": "Nombre de la plantilla de Meta para el aviso Invitation (minúsculas, números y _).",

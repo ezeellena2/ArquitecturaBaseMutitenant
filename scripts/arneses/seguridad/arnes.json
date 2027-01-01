@@ -1,0 +1,16 @@
+{
+  "nombre": "seguridad",
+  "descripcion": "Comprueba el catálogo y ubica antecedentes en ambos repositorios. Solo informa.",
+  "repos": ["back", "front"],
+  "detectores": ["catalogo"],
+  "excluir": [],
+  "permisos": {
+    "puedeCrear": [],
+    "puedeBorrar": [],
+    "nuncaToca": ["**/*"]
+  },
+  "verificacion": {
+    "back": ["node --test scripts/arneses/seguridad/catalogo.test.mjs"]
+  },
+  "commit": "Solo detección."
+}

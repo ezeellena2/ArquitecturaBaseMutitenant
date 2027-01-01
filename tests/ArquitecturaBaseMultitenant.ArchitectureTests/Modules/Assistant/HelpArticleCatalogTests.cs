@@ -94,6 +94,7 @@ public sealed class HelpArticleCatalogTests
     [InlineData("es", Access.Business, "invitar", "business.users")]
     [InlineData("es", Access.Business, "exportar respuestas", "forms.records")]
     [InlineData("es", Access.Business, "¿Cómo creo un rol?", "business.roles")]
+    [InlineData("es", Access.Business, "¿Cómo silencio los avisos de un solo pedido?", "helpdesk.requests")]
     [InlineData("es", Access.Business, "ver la auditoria", "business.audit")]
     [InlineData("es", Access.Business, "¿Dónde veo una invitación vencida?", "business.users")]
     [InlineData("es", Access.Business, "carpetas de catalogos", "forms.folders")]

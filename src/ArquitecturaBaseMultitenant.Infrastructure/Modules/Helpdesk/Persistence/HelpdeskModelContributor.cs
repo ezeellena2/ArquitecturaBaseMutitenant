@@ -11,6 +11,7 @@ internal sealed class HelpdeskModelContributor : IPersistenceModelContributor
     public IReadOnlyDictionary<Type, string> GlobalEntities { get; } = new Dictionary<Type, string>
     {
         [typeof(HelpdeskTicket)] = Schemas.Platform,
+        [typeof(HelpdeskIncident)] = Schemas.Platform,
         [typeof(HelpdeskSettings)] = Schemas.Platform,
     };
     public void Configure(ModelBuilder builder) => builder.ApplyConfigurationsFromAssembly(GetType().Assembly,

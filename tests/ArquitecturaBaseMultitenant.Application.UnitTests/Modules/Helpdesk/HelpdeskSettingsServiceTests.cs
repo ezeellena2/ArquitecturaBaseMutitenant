@@ -70,6 +70,31 @@ public sealed class HelpdeskSettingsServiceTests
     }
 
     [Fact]
+    public async Task Incident_quota_rejects_negative_limits_before_locking_and_audits_disabling_new_incidents()
+    {
+        using var fixture = new ServiceFixture<HelpdeskSettingsService>(new UpdateHelpdeskSettingsRequestValidator());
+        var store = new Store();
+        var transaction = new FakeUnitOfWork();
+        var service = Create(fixture, store, transaction);
+        Assert.True((await service.UpdateAsync(Change with { DailyIncidentLimit = -1 }, Ct)).IsFailure);
+        Assert.Equal(0, transaction.Transactions);
+        Assert.Empty(store.Events);
+
+        var result = await service.UpdateAsync(Change with { DailyIncidentLimit = 0 }, Ct);
+        Assert.Equal(0, result.Value.DailyIncidentLimit);
+        Assert.Equal(1, transaction.Commits);
+        using var changes = JsonDocument.Parse(Assert.Single(store.Events).Changes);
+        var limit = changes.RootElement.GetProperty("helpdeskDailyIncidentLimit");
+        Assert.Equal(20, limit.GetProperty("before").GetInt32());
+        Assert.Equal(0, limit.GetProperty("after").GetInt32());
+
+        var older = await service.UpdateAsync(Change with { RequestsPerHour = 26 }, Ct);
+        Assert.Equal(0, older.Value.DailyIncidentLimit);
+        using var edit = JsonDocument.Parse(store.Events[1].Changes);
+        Assert.False(edit.RootElement.TryGetProperty("helpdeskDailyIncidentLimit", out _));
+    }
+
+    [Fact]
     public async Task No_writes_or_event_on_a_bad_request_and_forward_the_version_to_the_repository()
     {
         using var fixture = new ServiceFixture<HelpdeskSettingsService>(new UpdateHelpdeskSettingsRequestValidator());

@@ -24,13 +24,29 @@ La persona puede consultar el detalle aunque todavía no esté disponible **Suma
 
 El pedido pasa a **Míos** y se puede seguir leyendo al resolverse. Cada participante recibe las novedades posteriores a su adhesión y mantiene su propia lectura. Solo el autor puede confirmar la resolución. Al volver a entrar a la organización se necesita una nueva adhesión a un pedido que siga abierto.
 
+## Incidentes de Sistema
+
+Plataforma configura el límite de altas diarias con el mismo permiso, segundo factor reciente, versión y motivo que los demás [topes de Soporte](../manual/plataforma/soporte-topes.mdx). El valor inicial de `HelpdeskSettingsLimits.DefaultDailyIncidentLimit` es 20. El servidor lee el valor vigente al dar de alta una huella. La cuenta se reinicia a medianoche UTC y se lleva por separado en cada organización y en Plataforma. Con cero se siguen contando y reabriendo incidentes existentes.
+
+Con `helpdesk.readall`, la organización ve una proyección sin diagnóstico en **De todos**. La consulta de incidentes en Plataforma exige `platform.helpdesk.read`. Solo el detalle incluye tipo, categoría y código. La aplicación conserva la hora de la última falla para compararla con el cierre efectivo en SOP, incluso si recibe el historial después de la repetición.
+
+La simulación de SOP para Plataforma utiliza una referencia opaca del incidente y un resumen fijo. Cada cierre admite una reapertura y un comentario. Ante una interrupción, otra copia comprueba el estado y el identificador antes de continuar. Un alta o comentario sin acuse se busca sin volver a enviarlo. La captura y el envío reales siguen desactivados.
+
+## Avisos de Soporte por WhatsApp
+
+Con `helpdesk.request`, cada persona elige si quiere recibir avisos de respuestas públicas, resoluciones y reaperturas en la organización actual. El número debe estar verificado para activar avisos. Las preferencias no se heredan al volver a entrar a la organización. Una credencial de integración no puede leerlas ni modificarlas.
+
+En `/api/organization/helpdesk`, `GET notice-preferences` devuelve la configuración propia y su `version`. El `PUT` de las tres preferencias devuelve 200 con la versión nueva. Si se agrega `requestId` a la consulta, solo quien hizo el pedido o se sumó puede ver su silencio y la versión independiente `muteVersion`.
+
+`PUT requests/{id}/mute` recibe esa versión en `version` y el instante futuro en `untilUtc`. Enviar `null` levanta el silencio. Omitir el campo devuelve 400. El 204 cierra el diálogo y obliga a consultar otra vez con `requestId` antes de editar el silencio. Un cambio simultáneo devuelve 409. El silencio solo afecta a ese participante y pedido en WhatsApp. La bandeja sigue activa.
+
 ## Buscar y continuar
 
 La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acceso. Con 1.000 coincidencias el total es exacto. A partir de 1.001 dice **más de 1.000**. **Ver más** sigue después de la última fila del orden elegido, incluso cuando varios pedidos tienen la misma fecha. Al cambiar los filtros se empieza de nuevo.
 
 ## Canales
 
-El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar. WhatsApp y la creación desde el chat esperan a E2 y E3.
+El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar. Consultar por WhatsApp y crear pedidos desde el chat esperan a E2 y E3.
 
 | Consulta | Asistente | MCP de la organización |
 | --- | --- | --- |

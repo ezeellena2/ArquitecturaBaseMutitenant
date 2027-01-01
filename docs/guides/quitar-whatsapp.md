@@ -71,6 +71,7 @@ datos de atención del módulo. En `Application.UnitTests/Modules/Assistant/Read
 quitá el registro `AddWhatsAppModule()` y su importación. Conservá el control de las demás fuentes.
 
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/FormRoleNoticeDeliveryTests.cs` usa ambos módulos para comprobar que los avisos de Formularios respetan el rol en el momento del envío. Al quitar WhatsApp, conservá la cobertura de correo en `FormEmailActionTests`.
+- Retirá `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskNoticeSettingsHttpTests.Delivery.cs`, que comprueba el envío de Soporte por WhatsApp y el enlace de respuesta. Conservá `HelpdeskNoticeSettingsHttpTests.cs` para verificar las preferencias, el silencio y el aislamiento con el puerto común de disponibilidad.
 
 Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grupo de permisos: lo que queda afuera y los usa deja de compilar. [`ModuleRemovalGuideTests`](../rules/modulos.md#lo-verifica) exige que esta tabla lo nombre. Un test de otro módulo que da por instalado WhatsApp pierde esa parte.
 

@@ -4,6 +4,8 @@ Usá esta guía para pasar de un pedido a una implementación comprobable. En Co
 
 ## Premisas del plan
 
+Para cada operación nueva o modificada, también si empezás por el front, consultá las [preguntas de seguridad](../../scripts/arneses/seguridad/instrucciones.md). En la matriz vinculá los casos aplicables y la prueba de lo permitido, lo denegado y el estado final. Si cambia una pieza común, incluí a sus consumidores. Hoy la selección por señales es manual y el detector solo comprueba el catálogo. Para un arreglo usá su prueba dirigida sin crear un plan.
+
 En un clon nuevo, verificá que tu IA lea `AGENTS.md`. Claude lo importa desde `CLAUDE.md`. Si tu herramienta no lo carga, adjuntalo como instrucciones del proyecto. En cada copia verificá el aviso «Hooks de calidad activos». Si falta, ejecutá `node scripts/hooks/activar.mjs` en la raíz de ese clon. [La preparación automática](../../scripts/hooks/README.md#instalación) conserva los controles personalizados y te avisa si hay que combinarlos.
 
 Después de consultar el manual, toda funcionalidad nueva empieza con el plan de su área, incluso para una spec o ficha nueva o un desarrollo de front. Enlazá el plan desde cada ficha principal nueva aunque el cambio incluya otros planes. Las subpáginas pueden compartir el plan de la ficha principal. Bugs y arreglos puntuales quedan fuera. En el back, adaptá la ruta y el título del ejemplo.

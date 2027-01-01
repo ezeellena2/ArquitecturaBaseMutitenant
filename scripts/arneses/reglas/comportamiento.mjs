@@ -33,6 +33,16 @@ const ejecucion = [...respuestas,'Application/Modules/Assistant/Services/Assista
 const turno = 'Application/Modules/Assistant/Services/AssistantChannelTurnBuilder';
 const simulador = 'Application/Modules/Assistant/Services/AssistantAgentSimulationRequester';
 const horario = [...ejecucion,turno];
+const avisoPorTelefono = [
+  'Application/Modules/WhatsApp/Services/WhatsAppServiceNoticeSender',
+  'Application/Modules/WhatsApp/Interfaces/Persistence/IWhatsAppServiceNoticeReader',
+  'Application/Modules/WhatsApp/Models/WhatsAppServiceNoticeRouteRow',
+  'Application/Interfaces/Integrations/Messaging/IServiceNoticeSender',
+  'Application/Models/Messaging/ServiceNotice',
+  'Application/Modules/Helpdesk/Services/HelpdeskNoticePolicy',
+  'Application/Modules/Helpdesk/Interfaces/Persistence/IHelpdeskNoticeAudienceReader',
+  'Application/Modules/Helpdesk/Models/HelpdeskNoticeAudienceRow',
+];
 
 export const catalogo = [
   prueba(1, [...archivos,'Api/Modules/Forms/Controllers/BusinessFormRecordsController',
@@ -101,6 +111,15 @@ export const catalogo = [
     'Modules.WhatsApp.WhatsAppInboxTests.Nobody_replies_after_the_24_hour_window_or_once_the_number_is_disconnected'),
   prueba(17, ['Infrastructure/Modules/WhatsApp/WhatsAppChannelSender','Infrastructure/Modules/WhatsApp/WhatsAppCloudClient'],
     'Modules.WhatsApp.WhatsAppOutboxTests.Queue_delayed_past_inbound_window_rejects_terminally_and_erases_payload_without_HTTP'),
+  ...[
+    'A_number_changed_during_final_authorization_never_receives_the_notice',
+    'Permission_revoked_while_the_number_is_being_checked_stops_the_delivery',
+    'Queue_delay_expires_the_text_window_and_only_sends_the_approved_template',
+  ].map(nombre => prueba(17, avisoPorTelefono, 'Modules.WhatsApp.WhatsAppServiceNoticeTests.' + nombre, 'Application.UnitTests')),
+  ...[
+    'Authorization_requires_the_exact_verified_phone_method_and_owner',
+    'Only_enabled_facts_in_the_same_episode_are_grouped_once',
+  ].map(nombre => prueba(17, avisoPorTelefono, 'Modules.Helpdesk.HelpdeskNoticePreferenceTests.' + nombre, 'Application.UnitTests')),
   prueba(18, ['Application/Modules/Assistant/Services/AssistantStateBuilder','Application/Modules/Assistant/Models/AssistantBudgetProgressResponse'],
     'Modules.Assistant.AssistantStateBudgetTests.Monthly_progress_preserves_decimal_thresholds_and_unclipped_over_budget_cost'),
   prueba(18, ['Application/Modules/Assistant/Services/AssistantUsageBuilder'],

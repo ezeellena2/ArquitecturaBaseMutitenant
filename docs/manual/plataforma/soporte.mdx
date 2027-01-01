@@ -1,7 +1,7 @@
 ---
-title: "Consultar los pedidos de soporte de las organizaciones"
+title: "Consultar pedidos e incidentes de Soporte"
 sidebarTitle: "Soporte"
-description: "Buscá un pedido, consultá sus capturas y distinguí el estado del pedido de su entrega a Jira."
+description: "Consultá pedidos y capturas, comprobá la entrega a Jira y revisá el diagnóstico de una falla del sistema."
 orden: 15
 icon: "headset"
 keywords: ["soporte", "bandeja", "pedidos", "privado", "capturas", "Jira"]
@@ -41,6 +41,28 @@ Necesitás **Gestionar entregas a Jira**, que incluye **Ver la bandeja de Soport
   <img src="/manual/plataforma/img/soporte-entrega-jira.jpg" alt="Detalle del pedido con dos números de Jira, sus fechas y el campo para explicar la intervención." />
 </Frame>
 
+## Consultar una falla del sistema
+
+En la bandeja de **Soporte**, elegí **Incidentes**. Las fallas aparecen de la más reciente a la más antigua. Revisá el origen antes de abrir la referencia. Una misma falla puede tener un registro en cada organización y otro en Plataforma.
+
+<Frame caption="La columna Veces indica cuántas veces se registró la falla en ese origen.">
+  <img src="/manual/plataforma/img/soporte-incidentes.jpg" alt="Lista de incidentes con referencia, origen, estado, fecha y cantidad de apariciones." />
+</Frame>
+
+Tocá la referencia para consultar **Diagnóstico**. Ahí podés ver la categoría, el número de evento y el tipo de error cuando está disponible. El detalle es de solo lectura. Quien tiene lectura general en la organización ve únicamente el resumen de su organización en **De todos**.
+
+<Frame caption="Usá la referencia para identificar el incidente sin compartir el diagnóstico.">
+  <img src="/manual/plataforma/img/soporte-diagnostico.jpg" alt="Detalle de una falla con sus datos de origen y el diagnóstico reservado a Plataforma." />
+</Frame>
+
+### Incidentes de Plataforma en Jira
+
+Los incidentes automáticos de Plataforma se prueban con Jira simulado. La captura y el envío reales siguen desactivados. En esta simulación, el proyecto **SOP** recibe solo una referencia propia del incidente que no identifica a nadie y un resumen seguro. El diagnóstico queda en la aplicación. No se envían datos de personas ni de organizaciones.
+
+Cuando el incidente pasa a **Listo** en Jira simulado, queda resuelto en la aplicación. Si la misma falla vuelve a ocurrir, se cuenta cada repetición y se reabre una sola vez por resolución. Un reintento o una confirmación de entrega perdida no suman otra reapertura. Después de una nueva resolución puede volver a abrirse.
+
+Para consultar un pedido de una persona, elegí **Pedidos** y abrí su pedido.
+
 ## Consultar desde el Asistente
 
 Con **Ver la bandeja de Soporte**, preguntá «¿Qué llegó hoy?» o «¿Cuántos pedidos siguen abiertos?». Podés acotar la consulta a una organización y un período. Para ver el último estado de un pedido, abrí la ficha y preguntá desde ahí.
@@ -74,6 +96,8 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 ## Para probar
 
+- En una simulación de SOP, comprobá que la falla global solo envíe la referencia y el resumen seguro. Pasala a **Listo**, repetí la falla dos veces y simulá que se pierde la confirmación. Debe haber una sola reapertura. Resolvé de nuevo y repetí la falla para verificar la siguiente reapertura.
+- Con fallas simuladas de dos organizaciones y de Plataforma, compará los orígenes y las referencias en **Incidentes**. Abrí un diagnóstico y retirá el permiso de lectura. La lista y la ficha deben desaparecer. Con permiso de configuración solamente, el enlace al diagnóstico tampoco debe mostrarlo.
 - En una simulación con un pedido de prueba, compará un comentario interno con una respuesta de Soporte que empiece con `#cliente`. Solo la respuesta marcada debe aparecer en la conversación. Abrir el detalle desde Plataforma debe conservar las novedades de quien hizo el pedido.
 
 - Compará la bandeja y la respuesta del Asistente con la misma organización y las mismas fechas. Consultá un pedido privado desde la ficha. Debe mostrar el estado sin exponer el título privado ni el detalle. Si se retira el permiso, no debe entregar filas ni cantidades.

@@ -22,6 +22,8 @@ internal sealed class HelpdeskSettingsConfiguration : IEntityTypeConfiguration<H
                 $"\"MaxCaptureMegabytes\" BETWEEN {Limits.MinCaptureMegabytes} AND {Limits.MaxCaptureMegabytes}");
             table.HasCheckConstraint("CK_HelpdeskSettings_ConfirmationDays",
                 $"\"ConfirmationDays\" BETWEEN {Limits.MinConfirmationDays} AND {Limits.MaxConfirmationDays}");
+            table.HasCheckConstraint("CK_HelpdeskSettings_DailyIncidentLimit",
+                $"\"DailyIncidentLimit\" >= {Limits.MinDailyIncidentLimit}");
             table.HasCheckConstraint("CK_HelpdeskSettings_ClosedRetentionDays",
                 $"\"ClosedRetentionDays\" BETWEEN {Limits.MinClosedRetentionDays} AND {Limits.MaxClosedRetentionDays}");
             table.HasCheckConstraint("CK_HelpdeskSettings_InactiveRetentionDays",
@@ -29,6 +31,8 @@ internal sealed class HelpdeskSettingsConfiguration : IEntityTypeConfiguration<H
             table.HasCheckConstraint("CK_HelpdeskSettings_RetentionOrder", "\"InactiveRetentionDays\" >= \"ClosedRetentionDays\"");
         });
         builder.Property(row => row.ConfirmationDays).HasDefaultValue(Limits.DefaultConfirmationDays);
+        // El cero explícito debe persistirse aun en el primer guardado. Las versiones anteriores omiten la columna.
+        builder.Property(row => row.DailyIncidentLimit).HasDefaultValue(Limits.DefaultDailyIncidentLimit).HasSentinel(-1);
         builder.HasKey(row => row.Id);
         builder.Property(row => row.Id).ValueGeneratedNever();
     }

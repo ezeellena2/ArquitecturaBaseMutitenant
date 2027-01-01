@@ -19,6 +19,9 @@ public static class HelpdeskSettingsLimits
     public const int MinConfirmationDays = 1;
     public const int MaxConfirmationDays = 90;
 
+    public const int DefaultDailyIncidentLimit = 20;
+    public const int MinDailyIncidentLimit = 0;
+
     public const int DefaultClosedRetentionDays = 90;
     public const int MinClosedRetentionDays = 30;
     public const int MaxClosedRetentionDays = 365;

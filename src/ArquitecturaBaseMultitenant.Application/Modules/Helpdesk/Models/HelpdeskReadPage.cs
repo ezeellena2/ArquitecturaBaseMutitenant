@@ -6,10 +6,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 internal sealed record HelpdeskReadItem(Guid Id, string? Number, HelpdeskRequestType Type, string Title,
     HelpdeskRequestStatus Status, DateTime StatusChangedAtUtc, DateTime CreatedAtUtc, string? RequestedBy)
 {
-    public string Url => ReturnUrls.Request(Id);
+    private bool SystemFailure { get; init; }
+    public string Url => SystemFailure ? ReturnUrls.Incident(Id) : ReturnUrls.Request(Id);
 
     internal static HelpdeskReadItem From(HelpdeskRequestListItemResponse item) =>
-        new(item.Id, item.Number, item.Type, item.Title, item.Status, item.StatusChangedAtUtc, item.CreatedAtUtc, item.RequestedBy);
+        new(item.Id, item.Number, item.Type, item.Title, item.Status, item.StatusChangedAtUtc, item.CreatedAtUtc, item.RequestedBy)
+        {
+            SystemFailure = item.SystemFailure is not null,
+        };
 
     public override string ToString() => nameof(HelpdeskReadItem);
 }

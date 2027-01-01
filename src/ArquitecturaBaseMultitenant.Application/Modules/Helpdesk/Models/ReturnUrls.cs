@@ -4,5 +4,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 internal static class ReturnUrls
 {
     public static string Request(Guid id) => $"/org/soporte/{id:D}";
+    public static string Incident(Guid id) => $"{Request(id)}?scope=all&incident=1";
     public static string PlatformRequest(Guid id) => $"/plataforma/soporte/{id:D}";
 }

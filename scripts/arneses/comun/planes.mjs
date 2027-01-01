@@ -20,6 +20,7 @@ export function carpeta(clave) {
   const especiales = {
     '2026-12-07-bases-externas-por-tunel':'integraciones/bases-externas-por-tunel',
     'auditoria-tecnica':'auditoria',
+    'seguridad':'auditoria/seguridad',
     'ampliaciones-traspaso-22':'traspasos/22',
     'ms-modulos-y-suscripciones':'modulos-y-suscripciones',
     'modulos-y-suscripciones':'modulos-y-suscripciones',

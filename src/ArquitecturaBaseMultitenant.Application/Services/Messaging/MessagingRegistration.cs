@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 
@@ -24,6 +25,9 @@ internal static class MessagingRegistration
             .BindConfiguration(OutboxOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.TryAddScoped<UnavailableServiceNoticeSender>();
+        services.TryAddScoped<IServiceNoticeAvailability>(provider => provider.GetRequiredService<UnavailableServiceNoticeSender>());
+        services.TryAddScoped<IServiceNoticeSender>(provider => provider.GetRequiredService<UnavailableServiceNoticeSender>());
         services.AddScoped<IOutboxValidityPolicy, OutboxValidityPolicy>();
         services.AddScoped<IOutboxDispatchService, OutboxDispatchService>();
         services.AddScoped<IOutboxDrainService, OutboxDrainService>();

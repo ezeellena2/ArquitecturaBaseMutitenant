@@ -1,6 +1,6 @@
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
-/// <summary>El rescate solo entra en organizaciones descubiertas con pedidos que quedaron sin sincronizar.</summary>
+/// <summary>Entradas a organizaciones por sincronización, retención y avisos de Soporte.</summary>
 public sealed partial class TenantScopeUsageTests
 {
     // B6. Solo después de verificar la firma y localizar el vínculo en la bandeja central.
@@ -11,6 +11,20 @@ public sealed partial class TenantScopeUsageTests
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services.HelpdeskRetentionService");
     }
 
-    static partial void ContributeHelpdeskTenantJobRunnerCallers(HashSet<string> declared) =>
+    // B18/B19. La reserva del envío o el aviso enviado al titular determinan la organización de tipo Business.
+    // La entrega y el enlace comprueban participación y teléfono en un contexto aislado.
+    // HelpdeskNoticeSettingsHttpTests.A_resolved_episode_reaches_each_eligible_participant_once_and_only_the_recipient_can_follow_the_link.
+    private const string HelpdeskNoticeSender = "ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskNoticeSender";
+
+    static partial void ContributeHelpdeskClassifiedTenantScopeCallers(HashSet<string> declared) =>
+        declared.Add(HelpdeskNoticeSender);
+
+    static partial void ContributeHelpdeskTenantJobRunnerCallers(HashSet<string> declared)
+    {
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskSafetyNetParticipant");
+        declared.Add(HelpdeskNoticeSender);
+        // B21. Una captura por ámbito del servidor. El consumidor relee la vigencia antes de confirmar.
+        // HelpdeskFailurePumpTests.A_repeat_reopens_only_its_own_resolution_once_through_fresh_scopes.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskFailurePump");
+    }
 }
