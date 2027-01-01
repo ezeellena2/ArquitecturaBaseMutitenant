@@ -20,7 +20,7 @@ _Fecha de origen · 2026-12-16_
 | **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | Tras el sí del 3/1 y el historial de avisos. Coordinar base y catálogo |
 | **3 · WhatsApp apagado y de vuelta** | Cortar WhatsApp de verdad en una emergencia, y revisar lo que quedó esperando al reactivarlo | B13 puede hacerse sin la 2. Esperar autorización y turno tras el corte |
 | **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta y darse de baja, sin plata real | Entrega 2 en `main`. K2, con la cuenta de prueba |
-| **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado | La decisión de KAN-573 |
+| **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado | B21/B22 y Formularios autorizados el 31/12. Sin activar borrados |
 
 Cada una es un PR del back, con su migración, y otro del front. Entran seguidos: el front lee del back los permisos y las rutas. Si se habilitan ambas, la 2 y la 3 pueden avanzar a la par. Rehacer la segunda migración sobre la primera integrada.
 
@@ -147,7 +147,20 @@ Con la entrega 2 habilitada tras el corte, seguir este orden.
 
 ## Entrega 5 · Exportar y borrar
 
-[Tareas, pruebas y condiciones de inicio](spec-parte-tareas.md#entrega-5--exportar-y-borrar).
+[Tareas, pruebas y condiciones de inicio](spec-parte-tareas.md#entrega-5--exportar-y-borrar). La aprobación del 31/12 habilita el núcleo común y Formularios con datos ficticios. Reemplaza para ese alcance la espera del corte y de KAN-573. No habilita borrar datos existentes.
+
+**Premisas al retomar esta entrega**
+
+1. La organización puede recuperar sus datos mientras estén en guarda. La baja de una cuenta es otro proceso.
+2. El núcleo sigue la última vía de uso. Cada módulo declara sus datos y sus permisos. El corte técnico no cambia el derecho.
+3. Separar organización, ciclo y solicitante. Excluir comprobantes fiscales, guarda obligatoria y referencias compartidas en uso.
+4. Sellar ambos plazos al perder el derecho, según [D6](spec-parte-invariantes.md#ms-10-a-ms-12--dónde-vive-exportación-y-recuperación). Reactivar antes del primer lote cancela.
+5. F16 usa [MS-Exportar](diseno.md) para preparación, error, reemplazo y borrado en curso. Configuración de Plataforma por versión.
+6. Avisar con antelación suficiente. Ante aviso imposible, conservar y alertar a Plataforma.
+7. Usarlo desde Claude u otra IA según [O09–O11](spec-parte-canales.md). Solo explicar y orientar a la pantalla. No entregar archivos ni exponer datos de un módulo apagado.
+8. Trabajo por evento y por lotes. Verificar ciclo, permisos, referencias y acuse al reanudar. Sin activar procesos durante las pruebas.
+9. Reusar `TenantFeatureRow` y los permisos de cada módulo. Archivo en `StoredFiles`, sin enlaces portadores.
+10. Verificar con reloj simulado, dos organizaciones, pérdida de acceso durante la entrega y reactivación. Cerrar solo al comprobar persistencia, manual y recorrido.
 
 | Tarea | Prueba |
 |---|---|
@@ -180,7 +193,7 @@ Lo de la entrega 1 está [decidido](spec.md#qué-está-decidido). Quedan tres, c
 
 1. **Antes de la 3 · ¿Qué hace el bot con lo que llegó durante un corte de emergencia?** Un cliente escribe 10:05 y WhatsApp vuelve a las 11. **Recomiendo que conteste,** en orden y si sigue abierta la ventana de 24 horas. Es la misma pregunta que la del mantenimiento, la decisión 2 del [inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto).
 2. **Antes de la 4 · ¿Qué pasa con el cobro de una organización suspendida?** Mi recomendación está en [esa entrega](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba).
-3. **Antes de la 5 · ¿Cuánto se guardan los datos de un módulo apagado?** KAN-573.
+3. **Entrega 5 · Decidido el 31/12.** Conservación por 90 días y aviso mínimo de 7 días por defecto, ambos configurables. Incluye Formularios (KAN-573).
 
 Las premisas siguientes corresponden a B9–B12 y F8–F11. Las tareas de las demás entregas conservan su alcance y se revisan al retomarlas.
 

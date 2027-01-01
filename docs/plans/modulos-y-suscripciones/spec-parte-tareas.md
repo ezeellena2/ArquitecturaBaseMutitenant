@@ -141,7 +141,12 @@ K1 ya está integrado. B13 requiere el sí del 3/1 y turno para la entrada de Wh
 
 ## Entrega 5 · Exportar y borrar
 
-Hasta que se decida KAN-573 no se programa. Esa decisión dice qué respuestas de Formularios se exportan, se borran o se conservan, con la referencia de cliente de KAN-783 y lo que hay obligación de guardar. No es el plazo comercial ni la baja de una cuenta.
+**Decisión del 31/12 · KAN-573.** B21 y B22 pueden avanzar para el núcleo común y Formularios sin esperar el corte general. Datos ficticios únicamente. Se mantienen [los límites de Plataforma](spec-parte-datos-y-contrato.md#los-plazos) y [las garantías de ciclo y archivo](spec-parte-invariantes.md#ms-10-a-ms-12--dónde-vive-exportación-y-recuperación).
+
+- La pérdida de la última vía inicia un ciclo. Una interrupción técnica no lo inicia. Sellar al inicio la configuración de Plataforma, por defecto 90 días de guarda y 7 de aviso. Si el aviso se acepta tarde, tomar el mayor entre el vencimiento original y la aceptación más los días de aviso. Sin aceptación no borrar. Si es imposible avisar, alertar a Plataforma.
+- Reactivar antes del primer lote cancela el ciclo. Un nuevo apagado no reutiliza su aviso, archivo ni orden de borrado. Con el borrado en curso no restaurar datos parciales.
+- Formularios incluye respuestas de todos los canales y por cuenta del cliente, adjuntos, historial y aprobaciones. Conservar la referencia del cliente de KAN-783 sin arrastrar su ficha. Apagar WhatsApp no afecta una respuesta recibida por ese canal. Preservar comprobantes fiscales, registros obligatorios y datos compartidos que aún usa otro módulo.
+- Probar O09 a O11 con organización y membresía activas, solicitante, período, ciclo y permisos vigentes al pedir, preparar y entregar. Para Formularios comprobar lectura y exportación de respuestas y su alcance. Intercalar reemplazo o revocación al abrir el archivo y denegar sin exponerlo. Comprobar los extremos de ambos plazos, el aviso tardío e imposible y la referencia compartida con dos organizaciones.
 
 | Tarea | Qué hace | Prueba |
 |---|---|---|
