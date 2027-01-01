@@ -2,7 +2,7 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** pendiente · SEG · 2026-12-31 · Plan de ingeniería. Registro previo en K0. Sin programación ni despliegue acreditados.
+**Estado:** en curso · SEG · 2026-12-31 · Seguridad transversal para desarrollos nuevos y cambios de ambos repositorios.
 
 **Spec:** [Contrato](spec.md) · [Preguntas por operación](spec-parte-preguntas.md) · [Casos V01 a A16](spec-parte-casos.md) · [Casos A17 a A40](spec-parte-canales.md)
 
@@ -12,14 +12,14 @@
 
 Contrato primero. Luego back y front en paralelo en copias con reservas compatibles. Cada tarea incluye prueba roja por la conducta faltante, verde, build pertinente y revisión del cambio. El conductor coordina programación, revisión, arreglos, última lectura y cierre. Después verifica el corte en otra copia. Turno común para trabajo pesado. Suites completas solo en GitHub.
 
-| Orden | Alcance | Condición de salida |
+| Fase | Alcance | Condición de salida |
 |---|---|---|
 | 0 | K0 y K1 | El programa reconoce los cuatro archivos de especificación y el catálogo tiene pruebas de integridad. |
 | 1 | B1, B2 y F1. Luego B3 | Primera tanda en modo informativo. V02, V08, V09, V10, V12, A02, A07, A26 y A30. Separar problemas del producto y de la herramienta. |
 | 2 | B4–B9 y F2 tras B2 | Cubrir los demás casos de orden 2 y después 3 por familia. Registrar límites de cada prueba y de cada entorno. |
 | 3 | B10 tras las anteriores | Activar por familia comprobada en los dos CI y verificar que el cambio incorrecto falle. |
 
-Las tareas con † requieren revisión adversarial de autorización, datos, efectos, aislamiento o integridad de CI. Todas siguen pendientes. Las rutas de arneses son relativas a `scripts/arneses/` del back. Los archivos nuevos se identifican por su tarea.
+Las tareas con † requieren revisión adversarial de autorización, datos, efectos, aislamiento o integridad de CI. Las rutas de arneses son relativas a `scripts/arneses/` del back. Los archivos nuevos se identifican por su tarea.
 
 ## Contrato
 
@@ -27,10 +27,10 @@ Sin rutas, cuerpos HTTP, tablas, permisos ni dependencias nuevas del producto. V
 
 | Tarea | Trabajo, referencia y prueba dirigida | Estado |
 |---|---|---|
-| K0 | Registrar SEG en `coordinador/etapas.mjs` tras AUD y `seguridad` en `comun/planes.mjs` para `auditoria/seguridad`. Enlazar la hoja general. Tomar Soporte como ejemplo. Extender `coordinador/programa.test.mjs` y `alinear-etapas/catalogos.test.mjs`. Exigir SEG-01 incluso si se omite un enlace y queda el archivo. | Pendiente |
+| K0 | Registrar SEG en `coordinador/etapas.mjs` tras AUD y `seguridad` en `comun/planes.mjs` para `auditoria/seguridad`. Enlazar la hoja general. Tomar Soporte como ejemplo. Extender `coordinador/programa.test.mjs` y `alinear-etapas/catalogos.test.mjs`. Exigir SEG-01 incluso si se omite un enlace y queda el archivo. | Hecha |
 | K1 † | SG1–3, SG5–6, SG46–48. Crear `seguridad/arnes.json`, `instrucciones.md`, catálogo, política y fixtures. Copiar el manifiesto de alineación, detectores sin escritura y el aislamiento de `regresiones`. En `seguridad/catalogo.test.mjs` probar referencias, versión, duplicados, exclusiones y pérdida de un ID. | Pendiente |
 
-K0 se entrega como preparación del coordinador antes de solicitar inicio de SEG. Hoy `programa.mjs --plan` rechaza la clave. No saltar esa comprobación. K1 reutiliza Node, CI e inventarios existentes en lugar de contratar un servicio. Reabrir la decisión ante incompatibilidad demostrada.
+K0 se entrega como preparación del coordinador antes de solicitar inicio de SEG. `programa.mjs --plan` comprueba el registro, los anexos y las premisas. K1 reutiliza Node, CI e inventarios existentes en lugar de contratar un servicio. Reabrir la decisión ante incompatibilidad demostrada.
 
 **Texto para Contrato**
 
