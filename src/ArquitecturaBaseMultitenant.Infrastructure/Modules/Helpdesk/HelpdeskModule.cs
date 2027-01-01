@@ -24,6 +24,7 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskIncidentDispatchRepository, HelpdeskIncidentDispatchRepository>();
         services.AddSingleton<HelpdeskFailureQueue>();
         services.AddSingleton<HelpdeskFailurePump>();
+        services.AddHostedService<HelpdeskFailureWorker>();
         services.AddScoped<IHelpdeskMessageReader, HelpdeskMessageReader>();
         services.AddScoped<IHelpdeskMessageRepository, HelpdeskMessageRepository>();
         services.AddScoped<IHelpdeskRequestReader, HelpdeskRequestReader>();

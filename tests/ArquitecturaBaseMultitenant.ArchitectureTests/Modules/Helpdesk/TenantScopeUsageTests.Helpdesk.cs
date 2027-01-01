@@ -26,5 +26,8 @@ public sealed partial class TenantScopeUsageTests
         // B21. Una captura por ámbito del servidor. El consumidor relee la vigencia antes de confirmar.
         // HelpdeskFailurePumpTests.A_repeat_reopens_only_its_own_resolution_once_through_fresh_scopes.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskFailurePump");
+        // B21. Solo claves centrales ya guardadas, en un contexto nuevo por destino. Sin alta global por una organización.
+        // HelpdeskIncidentAutomationTests.Post_commit_uses_the_correct_scope_and_never_creates_a_platform_ticket_for_an_organization.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskIncidentAutomationRunner");
     }
 }

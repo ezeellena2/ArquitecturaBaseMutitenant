@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
@@ -11,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Procesa una captura ya aislada en su ámbito. El lector de la cola debe suprimir la captura recursiva.</summary>
 internal sealed class HelpdeskFailureService(HelpdeskFailureWriter writer, HelpdeskSyncGuard guard,
     HelpdeskAvailability availability, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<HelpdeskFailureService> logger,
-    IHelpdeskIncidentProjectionService projection)
+    IHelpdeskIncidentProjectionService projection, IHelpdeskIncidentAutomation? automation = null)
     : IHelpdeskFailureService
 {
     public Task<Result<HelpdeskFailureAction>> ConsumeAsync(HelpdeskFailure failure, CancellationToken ct) =>
@@ -39,6 +40,11 @@ internal sealed class HelpdeskFailureService(HelpdeskFailureWriter writer, Helpd
                     if (published.IsFailure) return published.Error;
                 }
             }
+            // Solo tras confirmar la captura y su proyección. Una interrupción la recupera la tarea diaria.
+            if (automation is not null && saved.IsSuccess
+                && saved.Value is HelpdeskFailureAction.Create or HelpdeskFailureAction.Count or HelpdeskFailureAction.Reopen
+                && await AvailableAsync(organization, ct))
+                await automation.AfterCommitAsync(failure.Key, ct);
             return saved;
         });
 
