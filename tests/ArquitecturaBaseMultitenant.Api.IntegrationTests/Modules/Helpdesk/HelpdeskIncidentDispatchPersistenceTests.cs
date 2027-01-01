@@ -30,7 +30,10 @@ public sealed class HelpdeskIncidentDispatchPersistenceTests(ApiFactory factory)
     [ConstantQueryRoute("GET " + Incidents)]
     public async Task Incidents_load_ten_or_one_hundred_rows_with_the_same_query_count()
     {
-        using var installed = HelpdeskTestHost.Installed(factory);
+        // Las 50 filas globales del lote agotarían el cupo diario de Plataforma de la colección.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var installed = HelpdeskTestHost.Installed(isolated);
         var recorder = new RequestSqlRecorder();
         using var host = recorder.Attach(installed);
         using var reader = Client(host);
@@ -56,6 +59,13 @@ public sealed class HelpdeskIncidentDispatchPersistenceTests(ApiFactory factory)
         var path = $"{Incidents}?after={Uri.EscapeDataString(cursor)}";
         await ConstantQueryCount.AssertAsync(recorder, "GET " + Incidents,
             size => ConstantQueryCount.GetPageAsync(reader, path, size, Ct, sizeParameter: "limit"));
+
+        var globalId = await db.Set<HelpdeskIncident>().Where(x => x.OrganizationId == null)
+            .OrderBy(x => x.Id).Select(x => x.Id).FirstAsync(Ct);
+        using var shared = HelpdeskTestHost.Installed(factory);
+        await using var sharedScope = shared.Services.CreateAsyncScope();
+        var sharedDb = sharedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.False(await sharedDb.Set<HelpdeskIncident>().AnyAsync(x => x.Id == globalId, Ct));
     }
 
     [Fact]
