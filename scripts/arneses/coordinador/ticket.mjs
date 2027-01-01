@@ -31,7 +31,7 @@ import { areas, comprobarTicket } from '../../docs-site/impacto.mjs';
 
 const leerJson = async ruta => JSON.parse(await readFile(ruta,'utf8'));
 const unica = lista => [...new Set(lista)];
-const uso = 'ticket.mjs paralelos|preparar|iniciar|ampliar|renovar-bases|rojo|revisar|verificar|entregar|validar-pr|reservar-ficha|validar-ficha|reservar-titulo|validar-titulo|liberar|metricas|consumo|revision KAN-123';
+const uso = 'ticket.mjs paralelos|preparar|iniciar|ampliar|renovar-bases|rojo|revisar|verificar|entregar|validar-pr|reservar-ficha|validar-ficha|reservar-titulo|validar-titulo|reservar-manual|validar-manual|liberar|metricas|consumo|revision KAN-123';
 const faltante = 'Actualizá el coordinador con actualizar.mjs o importá el corte completo con --stdin.';
 export async function guias(back, copiar = false) {
   for (const nombre of ['ticket/SKILL.md','ticket/estandar.md','pr/SKILL.md']) {
@@ -345,7 +345,7 @@ export async function flujo(roots, args, runner = ejecutarProceso, pendientes = 
   const [accion,key] = args;
   const ejecutar = () => operar(roots,args,runner);
   const aviso = avisoPausa(pendientes);
-  if (aviso && ['iniciar','reservar-ficha','reservar-titulo'].includes(accion)) throw new Error('No iniciar · '+aviso);
+  if (aviso && ['iniciar','reservar-ficha','reservar-titulo','reservar-manual'].includes(accion)) throw new Error('No iniciar · '+aviso);
   if (aviso && accion==='preparar') return await ejecutar()+'\nNo iniciar · '+aviso;
   if (aviso && accion==='paralelos') return aviso+'\n'+await ejecutar();
   if (['preparar','paralelos','metricas','sincronizar'].includes(accion) || !/^KAN-[1-9]\d*$/.test(key))
@@ -376,7 +376,7 @@ async function operar(roots, args, runner) {
     await guias(roots.back);
     return validarPr(roots,dir,key,...rutas);
   }
-  const ajuste=/^(reservar|validar)-(ficha|titulo)$/.exec(accion);
+  const ajuste=/^(reservar|validar)-(ficha|titulo|manual)$/.exec(accion);
   if (ajuste) {
     await guias(roots.back);
     const paso=ajuste[1]==='reservar' ? reservarFicha : validarFicha;
