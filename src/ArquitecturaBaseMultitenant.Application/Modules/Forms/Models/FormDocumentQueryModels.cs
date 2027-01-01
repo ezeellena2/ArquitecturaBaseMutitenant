@@ -3,12 +3,14 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
+/// <summary>Conserva la diferencia entre una lista omitida y una vacía para detectar combinaciones con el filtro anterior.</summary>
 public sealed record FormDocumentSearchRequest : PagedRequest
 {
     public static IReadOnlyCollection<string> SortableFields { get; } =
         ["formName", "sender", "senderKind", "receivedAtUtc", "state", "company", "record", "deleteAtUtc"];
 
     public Guid? Form { get; init; }
+    public IReadOnlyList<Guid>? Forms { get; init; }
     public FormRespondentKind? SenderKind { get; init; }
     public IReadOnlyList<FormRecordRespondentInput?> Senders { get; init; } = [];
     public FormRecordReceivedInput? Received { get; init; }

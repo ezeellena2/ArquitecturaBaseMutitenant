@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
+/// <summary>Aplica el ámbito y el plazo de conservación a las filas y a las opciones de cada filtro de documentos.</summary>
 internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantContext tenant, UserDisplayNameReader accountNames,
     IEnumerable<IStructuredContactNameProjection> contactNames, IFormDocumentRetentionPolicy policy, TimeProvider clock) : IFormDocumentReader
 {
@@ -48,7 +49,9 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
                 && document.ExpiresAtUtc <= window.ProposalCutoff ? FormDocumentState.Discarded : document.State)
             .Select(group => new FormDocumentStateCountResponse(group.Key, group.Count())).ToListAsync(ct);
 
-        var forms = matching.GroupBy(document => document.DefinitionId)
+        // El total respeta todos los filtros. Cada selector conserva las demás opciones de su propia dimensión.
+        var otherForms = query with { Request = query.Request with { Form = null, Forms = null } };
+        var forms = Filter(tenantId, otherForms, window).GroupBy(document => document.DefinitionId)
             .Select(group => new { Id = group.Key, Count = group.Count() });
         var formCounts = from count in forms
                          join form in Forms(tenantId) on count.Id equals (Guid?)form.Id into labels
@@ -56,7 +59,8 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
                          orderby count.Count descending, count.Id
                          select new FormDocumentFacetCountResponse(count.Id, form == null ? null : form.Name, count.Count);
 
-        var companies = matching.GroupBy(document => document.CompanyId)
+        var otherCompanies = query with { Request = query.Request with { Companies = [] } };
+        var companies = Filter(tenantId, otherCompanies, window).GroupBy(document => document.CompanyId)
             .Select(group => new { Id = group.Key, Count = group.Count() });
         var companyCounts = from count in companies
                             join company in Companies(tenantId) on count.Id equals (Guid?)company.Id into labels
@@ -169,6 +173,11 @@ internal sealed class FormDocumentReader(ApplicationDbContext context, ITenantCo
         var request = query.Request;
         var rows = window.Retained(Documents(tenantId));
         if (request.Form is { } form) rows = rows.Where(row => row.DefinitionId == form);
+        if (request.Forms is { Count: > 0 } selection)
+        {
+            var ids = selection.Distinct().ToArray();
+            rows = rows.Where(row => row.DefinitionId.HasValue && ids.Contains(row.DefinitionId.Value));
+        }
         if (request.SenderKind is { } kind)
         {
             var inbox = kind == FormRespondentKind.Member ? FormDocumentInbox.Internal : FormDocumentInbox.Customers;
