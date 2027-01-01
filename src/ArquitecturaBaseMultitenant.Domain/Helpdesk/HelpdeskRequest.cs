@@ -112,6 +112,17 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
             screen, screenPath, lastTraceId, apiVersion);
     }
 
+    /// <summary>Solo para el alta guiada de Plataforma con borrador confirmado. El origen genérico sigue sin conceder privacidad.</summary>
+    public static Result<HelpdeskRequest> CreateFromPlatformChat(Guid authorId, Guid authorPeriodId, Guid confirmedDraftId,
+        HelpdeskRequestType type, string title, string description, HelpdeskVisibility visibility, DateTime nowUtc, string? apiVersion)
+    {
+        if (authorId == Guid.Empty || authorPeriodId == Guid.Empty || confirmedDraftId == Guid.Empty || !Enum.IsDefined(visibility))
+            return RequestErrors.InvalidRequest;
+
+        return Receive(authorId, authorPeriodId, null, HelpdeskRequestOrigin.WhatsApp, type, title, description, visibility,
+            nowUtc, null, null, null, apiVersion);
+    }
+
     public static Result<HelpdeskRequest> CreateForIntegration(Guid credentialId, HelpdeskRequestType type,
         string title, string description, DateTime nowUtc, string? apiVersion = null)
     {

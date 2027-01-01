@@ -21,5 +21,11 @@ public static class BotButtons
         reply is { Length: 43 } && reply.StartsWith(OptionPrefix, StringComparison.Ordinal)
         && Guid.TryParseExact(reply.AsSpan(OptionPrefix.Length), "N", out var id) ? id : null;
 
-    public static bool IsKnown(string? reply) => reply is SignIn or Recover or PromotionsYes or PromotionsNo or LinkAccount or Unsubscribe || ParseOption(reply) is not null;
+    /// <summary>Solo una referencia opaca. La pertenencia y la vigencia del paso se verifican contra el borrador.</summary>
+    public static bool IsServiceChoice(string? reply) =>
+        reply is { Length: 35 } && reply.StartsWith("sr:", StringComparison.Ordinal)
+        && Guid.TryParseExact(reply.AsSpan(3), "N", out var id) && id != Guid.Empty;
+
+    public static bool IsKnown(string? reply) => reply is SignIn or Recover or PromotionsYes or PromotionsNo or LinkAccount or Unsubscribe
+        || ParseOption(reply) is not null || IsServiceChoice(reply);
 }

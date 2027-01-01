@@ -16,8 +16,13 @@ public sealed partial class TenantScopeUsageTests
     // HelpdeskNoticeSettingsHttpTests.A_resolved_episode_reaches_each_eligible_participant_once_and_only_the_recipient_can_follow_the_link.
     private const string HelpdeskNoticeSender = "ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskNoticeSender";
 
-    static partial void ContributeHelpdeskClassifiedTenantScopeCallers(HashSet<string> declared) =>
+    static partial void ContributeHelpdeskClassifiedTenantScopeCallers(HashSet<string> declared)
+    {
         declared.Add(HelpdeskNoticeSender);
+        // B23. Borrador confirmado y sellado, método vigente y organización de Empresa releída antes del ingreso.
+        // HelpdeskRequestServiceTests.Chat_order_rejects_a_mismatched_author_or_photo_without_creating.
+        declared.Add("ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services.HelpdeskChatSource");
+    }
 
     static partial void ContributeHelpdeskTenantJobRunnerCallers(HashSet<string> declared)
     {

@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
 /// <summary>El alta conserva un autor vigente, respeta el cupo y nunca admite contexto libre de la pantalla.</summary>
-public sealed class HelpdeskRequestServiceTests
+public sealed partial class HelpdeskRequestServiceTests
 {
     private const string TraceId = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -385,6 +385,9 @@ public sealed class HelpdeskRequestServiceTests
         public Action? AfterCommit { get; set; }
         public Action? OnReceiptRead { get; set; }
         public bool Deleting { get; set; }
+        public string? ExpectedDigest { get; set; }
+        public string? DeclaredDigest { get; private set; }
+        public int LinkedPhotos { get; private set; }
         public bool Storage { get; set; } = true;
         public HelpdeskVideoLimits? VideoLimits { get; set; }
         public Guid GrantId { get; } = Guid.CreateVersion7();
@@ -464,8 +467,11 @@ public sealed class HelpdeskRequestServiceTests
                 {
                     Assert.False(Unit.InTransaction);
                     Events.Add("intake");
+                    DeclaredDigest = ((DeclaredFile)args[2]!).Sha256;
+                    if (ExpectedDigest is not null && ExpectedDigest != DeclaredDigest)
+                        return Task.FromResult(FileIntakeResult.Rejected(FileIntakeRejection.HashMismatch));
                     return Task.FromResult(FileIntakeResult.Accepted(new VerifiedFile((string)args[0]!, "key", "preview",
-                        "prueba.png", "image/png", 50, new string('a', 64), 20, 20, Actor.TenantId)));
+                        "prueba.png", "image/png", 50, ExpectedDigest ?? new string('a', 64), 20, 20, Actor.TenantId)));
                 },
                 [nameof(IFileIntake.DiscardAsync)] = _ =>
                 {
@@ -511,6 +517,7 @@ public sealed class HelpdeskRequestServiceTests
         {
             Assert.True(Unit.InTransaction);
             Events.Add("link");
+            if (ExpectedDigest is not null) LinkedPhotos++;
             Links.Add(link);
         }
 

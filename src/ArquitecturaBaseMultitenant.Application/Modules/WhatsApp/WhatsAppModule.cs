@@ -87,7 +87,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppChatMediaResolver>();
         services.AddScoped<IFileUseContributor, WhatsAppChatFileUseContributor>();
         services.AddScoped<WhatsAppContactRemover>();
-        AddServiceNotices(services);
+        AddServiceMessaging(services);
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppBotWriter>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppOrganizationInboundWriter>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, PlatformWhatsAppInboundWriter>();
@@ -378,8 +378,9 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppInboundRetryWriter>();
     }
 
-    private static void AddServiceNotices(IServiceCollection services)
+    private static void AddServiceMessaging(IServiceCollection services)
     {
+        services.AddScoped<PlatformWhatsAppServiceRequestWriter>();
         services.Replace(ServiceDescriptor.Scoped<IServiceNoticeAvailability, WhatsAppServiceNoticeAvailability>());
         services.Replace(ServiceDescriptor.Scoped<IServiceNoticeSender, WhatsAppServiceNoticeSender>());
         services.AddScoped<WhatsAppDeliveryObserver>();

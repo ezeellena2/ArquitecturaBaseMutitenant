@@ -12,6 +12,37 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Chat.Verify" xml:space="preserve"><value>You need a verified phone on an active account.</value></data>
+  <data name="Chat.None" xml:space="preserve"><value>No organization is available for this request. Check with your administrator.</value></data>
+  <data name="Chat.Organization" xml:space="preserve"><value>Which organization is this request for?</value></data>
+  <data name="Chat.Type" xml:space="preserve"><value>What would you like to report for {0}?</value></data>
+  <data name="Chat.Problem" xml:space="preserve"><value>A problem</value></data>
+  <data name="Chat.Improvement" xml:space="preserve"><value>An improvement</value></data>
+  <data name="Chat.ProblemText" xml:space="preserve"><value>{0} · What happened?</value></data>
+  <data name="Chat.ImprovementText" xml:space="preserve"><value>{0} · What would you like to improve?</value></data>
+  <data name="Chat.Privacy" xml:space="preserve"><value>Support gets your request and photos. If private, only you and people with full access in {0} can see it. If shared, authorized colleagues can see it while it’s open.</value></data>
+  <data name="Chat.Private" xml:space="preserve"><value>Private</value></data>
+  <data name="Chat.Shared" xml:space="preserve"><value>Shared</value></data>
+  <data name="Chat.Photos" xml:space="preserve"><value>{0} · You can attach photos. You have {1} of {2}.</value></data>
+  <data name="Chat.Full" xml:space="preserve"><value>{0} · You have {1} of {2} photos. You can now review the request.</value></data>
+  <data name="Chat.Review" xml:space="preserve"><value>Review request</value></data>
+  <data name="Chat.Summary" xml:space="preserve"><value>Support will receive this request.
+Organization · {0}
+Type · {1}
+Message · {2}
+Privacy · {3}
+Photos · {4}</value></data>
+  <data name="Chat.Send" xml:space="preserve"><value>Send</value></data>
+  <data name="Chat.Change" xml:space="preserve"><value>Change something</value></data>
+  <data name="Chat.EditOrg" xml:space="preserve"><value>Organization</value></data>
+  <data name="Chat.EditType" xml:space="preserve"><value>Type</value></data>
+  <data name="Chat.EditText" xml:space="preserve"><value>Message</value></data>
+  <data name="Chat.EditPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="Chat.EditPhotos" xml:space="preserve"><value>Photos</value></data>
+  <data name="Chat.Confirmed" xml:space="preserve"><value>We received your request for {0}. It doesn't have a number yet.</value></data>
+  <data name="Chat.Uncertain" xml:space="preserve"><value>We’re checking whether we received your request. Wait for confirmation before submitting again.</value></data>
+  <data name="Chat.Expired" xml:space="preserve"><value>Your draft expired. Start a new request.</value></data>
+  <data name="Chat.Revoked" xml:space="preserve"><value>We can no longer continue with this request. Go back to the menu to review your options.</value></data>
   <data name="Request.PrivateTitle" xml:space="preserve"><value>Private request</value></data>
   <data name="Request.SystemFailureTitle" xml:space="preserve"><value>The request could not be processed</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>

@@ -252,6 +252,7 @@ public sealed class WhatsAppOutboxValidityTests
                 [nameof(IPlatformWhatsAppBotRepository.GetAsync)] = _ => Task.FromResult<PlatformWhatsAppBot?>(null),
             }),
             botResolver,
+            new PlatformWhatsAppServiceRequestWriter([]),
             InterfaceStub.Of<IPlatformWhatsAppChatRepository>(new()
             {
                 [nameof(IPlatformWhatsAppChatRepository.Add)] = _ => null,
@@ -265,11 +266,11 @@ public sealed class WhatsAppOutboxValidityTests
 
         var platChatWide = PlatformWhatsAppChat.Create(inboundChannel.Id, PhoneNumber.Create("+5491134567890").Value, NowUtc);
         platChatWide.RecordInbound(NowUtc, "Hola");
-        await platformBotWriter.RespondAsync(inboundContext, platChatWide, newConversation: true, Ct);
+        await platformBotWriter.RespondAsync(inboundContext, platChatWide, newConversation: true, selected: null, Ct);
 
         var platChatClosing = PlatformWhatsAppChat.Create(inboundChannel.Id, PhoneNumber.Create("+5491134567890").Value, NowUtc.AddHours(-24));
         platChatClosing.RecordInbound(NowUtc.AddHours(-24).AddMinutes(6), "Hola");
-        await platformBotWriter.RespondAsync(inboundContext, platChatClosing, newConversation: true, Ct);
+        await platformBotWriter.RespondAsync(inboundContext, platChatClosing, newConversation: true, selected: null, Ct);
 
         Assert.Equal([NowUtc.AddMinutes(15), NowUtc.AddMinutes(6)], outbox.Options.Select(o => o.DiscardAfterUtc));
         outbox.Options.Clear();

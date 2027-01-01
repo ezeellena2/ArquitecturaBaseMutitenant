@@ -45,7 +45,7 @@ internal sealed partial class HelpdeskCaptureWriter(IFileStorageStatus storage, 
         foreach (var capture in captures)
         {
             ct.ThrowIfCancellationRequested();
-            var declared = new DeclaredFile(capture.FileName, capture.MediaType, capture.Length);
+            var declared = new DeclaredFile(capture.FileName, capture.MediaType, capture.Length, capture.ExpectedSha256);
             await using var stream = capture.OpenRead();
             var result = await intake.IntakeAsync(HelpdeskCapture.Use, stream, declared, ByteLimit(settings), ct);
             if (result.File is not { } file)

@@ -123,6 +123,16 @@ public sealed class HelpdeskRequestTests
             Assert.True(Valid(author, period, origin));
             Assert.False(Valid(author, period, origin, visibility: HelpdeskVisibility.Private));
         }
+        Assert.True(Valid(author, period, visibility: HelpdeskVisibility.Private));
+        Assert.False(Valid(author, period, HelpdeskRequestOrigin.Mcp, visibility: HelpdeskVisibility.Private));
+
+        var guided = HelpdeskRequest.CreateFromPlatformChat(author, period, Guid.NewGuid(), HelpdeskRequestType.Problem,
+            "Título", "Detalle", HelpdeskVisibility.Private, Start, null);
+        Assert.True(guided.IsSuccess);
+        Assert.Equal(HelpdeskRequestOrigin.WhatsApp, guided.Value.Origin);
+        Assert.Equal(HelpdeskVisibility.Private, guided.Value.Visibility);
+        Assert.True(HelpdeskRequest.CreateFromPlatformChat(author, period, Guid.Empty, HelpdeskRequestType.Problem,
+            "Título", "Detalle", HelpdeskVisibility.Private, Start, null).IsFailure);
     }
 
     [Fact]
