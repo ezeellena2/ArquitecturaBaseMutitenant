@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
@@ -13,7 +14,12 @@ public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptur
     int DailyIncidentLimit = HelpdeskSettingsLimits.DefaultDailyIncidentLimit,
     int VideoMaxBytes = HelpdeskSettingsLimits.DefaultVideoMaxBytes,
     int VideoMaxDurationSeconds = HelpdeskSettingsLimits.DefaultVideoMaxDurationSeconds,
-    int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour);
+    int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour)
+{
+    public string? ClassificationCurrency { get; init; }
+    public Money? DailyClassificationBudget { get; init; }
+    public Money? MonthlyClassificationBudget { get; init; }
+}
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)
 {

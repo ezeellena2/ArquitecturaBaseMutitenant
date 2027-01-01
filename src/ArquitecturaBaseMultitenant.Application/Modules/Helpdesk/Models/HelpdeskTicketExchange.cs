@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -49,6 +50,7 @@ public readonly record struct HelpdeskTicketTarget(Guid OrganizationId, Guid Req
 public sealed record HelpdeskTicketDraft(HelpdeskTicketTarget Target, HelpdeskRequestType Type, string Title, string Description,
     string OrganizationName, string? Screen, string? ScreenPath, string? ApiVersion, string? LastTraceId, string InboxUrl)
 {
+    public RequestClassification? Classification { get; internal init; }
     public override string ToString() => nameof(HelpdeskTicketDraft);
 }
 

@@ -174,4 +174,5 @@ Photos · {4}</value></data>
   <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Still happens: {0}</value></data>
   <data name="Helpdesk.IncidentRecurred" xml:space="preserve"><value>It happened again.</value></data>
   <data name="Helpdesk.PlatformIncident" xml:space="preserve"><value>Platform failure.</value></data>
+  <data name="Classification.BillingCurrency" xml:space="preserve"><value>USD</value><comment>Moneda contractual de OpenRouter. Independiente del módulo Asistente.</comment></data>
 </root>

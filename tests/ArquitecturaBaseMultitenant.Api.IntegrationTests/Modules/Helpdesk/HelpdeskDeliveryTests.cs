@@ -3,11 +3,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -22,12 +26,22 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Lost_acknowledgement_finds_the_original_and_the_second_copy_refreshes_without_reposting()
+    [Theory]
+    [InlineData(61001, false, null, null)]
+    [InlineData(61002, true, true, true)]
+    [InlineData(61003, true, false, true)]
+    [InlineData(61004, true, true, false)]
+    [InlineData(61005, true, false, false)]
+    [InlineData(61006, true, null, true)]
+    [InlineData(61007, true, true, null)]
+    [InlineData(61008, true, null, null)]
+    public async Task Lost_acknowledgement_finds_the_original_and_the_second_copy_refreshes_without_reposting(
+        int ticket, bool configured, bool? day, bool? month)
     {
-        var jira = new LocalClient();
+        var budget = new PlatformBudget(day, month);
+        var jira = new LocalClient(ticket.ToString(System.Globalization.CultureInfo.InvariantCulture), $"SOP-{ticket}");
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = jira.Attach(installed);
+        using var host = jira.Attach(installed, configured ? budget.Requester : null);
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Reentrega");
@@ -40,7 +54,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         Assert.Equal(0, first.Attempts);
         var next = await StepAsync(replica.Services);
         Assert.Equal(HelpdeskDeliveryState.Delivered, next.DeliveryState);
-        Assert.Equal("SOP-216", next.JiraKey);
+        Assert.Equal($"SOP-{ticket}", next.JiraKey);
         Assert.NotNull(next.RefreshPendingSinceUtc);
         var updated = await StepAsync(host.Services);
         Assert.Equal(HelpdeskRequestStatus.InProgress, updated.Status);
@@ -48,6 +62,10 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         await StepAsync(replica.Services);
         Assert.Equal(new[] { "create", "find", "read" }, jira.Calls);
         Assert.Equal(new HelpdeskTicketTarget(tenant, id), jira.Target);
+        Assert.Equal(configured ? 1 : 0, budget.Claims);
+        var allowed = configured && day == true && month == true;
+        Assert.Equal(allowed ? 1 : 0, budget.Attempts);
+        Assert.Equal(allowed ? new RequestClassification("21", "43") : null, jira.Classification);
 
         async Task<HelpdeskRequest> StepAsync(IServiceProvider provider)
         {
@@ -61,8 +79,59 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         }
     }
 
-    internal sealed class LocalClient : IHelpdeskTicketClient, IHelpdeskConversationClient
+    private sealed class PlatformBudget(bool? day, bool? month)
+        : IPlatformClassificationBudget, IHelpdeskClassificationSource, IRequestClassifier
     {
+        private readonly Guid authorization = Guid.CreateVersion7();
+        private HelpdeskTicketTarget? target;
+        internal int Claims { get; private set; }
+        internal int Attempts { get; private set; }
+        internal HelpdeskClassificationRequester Requester => new(this, this, TimeProvider.System, this);
+
+        public Task<HelpdeskClassificationAccess?> ReadAsync(HelpdeskTicketTarget request, CancellationToken ct)
+        {
+            target ??= request;
+            Assert.Equal(target, request);
+            return Task.FromResult<HelpdeskClassificationAccess?>(new(request, authorization, true, true,
+                [new("21", "Normal")], [new("43", "General")]));
+        }
+
+        private RequestClassificationPermit? issuedPermit;
+
+        public Task<RequestClassificationPermit?> TryClaimAsync(Guid organizationId, Guid requestId, Guid authorizationId, CancellationToken ct)
+        {
+            Assert.Equal(authorization, authorizationId);
+            Assert.Equal(target, new HelpdeskTicketTarget(organizationId, requestId));
+            Assert.Equal(1, ++Claims);
+            if (day == true && month == true)
+                issuedPermit = new RequestClassificationPermit(_ => Task.FromResult(true));
+            return Task.FromResult(issuedPermit);
+        }
+
+        public Task<bool> CanDeliverAsync(Guid organizationId, Guid requestId, Guid authorizationId,
+            RequestClassificationPermit permit, CancellationToken ct)
+        {
+            Assert.NotNull(issuedPermit);
+            Assert.Same(issuedPermit, permit);
+            Assert.Equal(1, Attempts);
+            return Task.FromResult(authorizationId == authorization && target == new HelpdeskTicketTarget(organizationId, requestId));
+        }
+
+        public async Task<Result<RequestClassification>> ClassifyAsync(RequestClassificationInput input,
+            Func<CancellationToken, Task<RequestClassificationPermit?>> beforeProviderAttempt, CancellationToken ct)
+        {
+            var permit = await beforeProviderAttempt(ct);
+            if (permit is null || !await permit.TryBeginSendAsync(ct)) return ContractErrors.NotImplemented;
+            Assert.Same(issuedPermit, permit);
+            Assert.Equal(1, ++Attempts);
+            return new RequestClassification("21", "43");
+        }
+    }
+
+    internal sealed class LocalClient(string issue = "4123516", string key = "SOP-216")
+        : IHelpdeskTicketClient, IHelpdeskConversationClient
+    {
+        public RequestClassification? Classification { get; private set; }
         public List<string> Calls { get; } = [];
         public HelpdeskTicketTarget Target { get; private set; }
 
@@ -73,11 +142,13 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         public int Posts { get; private set; }
         internal bool Inaccessible { get; set; }
 
-        internal WebApplicationFactory<Program> Attach(WebApplicationFactory<Program> host) =>
+        internal WebApplicationFactory<Program> Attach(WebApplicationFactory<Program> host,
+            HelpdeskClassificationRequester? requester = null) =>
             host.WithWebHostBuilder(builder => builder
                 .UseSetting("Authentication:Issuer", "https://localhost")
                 .ConfigureTestServices(services =>
                 {
+                    if (requester is not null) services.AddSingleton(requester);
                     services.RemoveAll<IHelpdeskTicketClient>();
                     services.RemoveAll<IHelpdeskConversationClient>();
                     services.AddSingleton<IHelpdeskTicketClient>(this);
@@ -98,7 +169,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         public Task<HelpdeskConversationResult> ReadConversationAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct)
         {
             Assert.Equal(Target, target);
-            Assert.Equal("4123516", jiraId);
+            Assert.Equal(issue, jiraId);
             if (Inaccessible) return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Inaccessible, [], [], false));
             return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Linked,
                 accepted is null ? [] : Receipts(accepted), [], true));
@@ -119,7 +190,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         {
             Assert.Equal(expectJoin, join);
             Assert.Equal(Target, target);
-            Assert.Equal("4123516", jiraId);
+            Assert.Equal(issue, jiraId);
             Assert.Equal(expectedId, messageId);
             Assert.Equal(expectedText, text);
             Assert.Equal(1, ++Posts);
@@ -137,6 +208,7 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         {
             Calls.Add("create");
             Target = draft.Target;
+            Classification = draft.Classification;
             Assert.EndsWith("/plataforma/soporte/" + Target.RequestId, draft.InboxUrl);
             return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Uncertain));
         }
@@ -145,15 +217,15 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         {
             Calls.Add("find");
             Assert.Equal(Target, target);
-            return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, "4123516", "SOP-216"));
+            return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, issue, key));
         }
 
         public Task<HelpdeskTicketResult> ReadAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct)
         {
             Calls.Add("read");
             Assert.Equal(Target, target);
-            Assert.Equal("4123516", jiraId);
-            return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, jiraId, "SOP-216",
+            Assert.Equal(issue, jiraId);
+            return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, jiraId, key,
                 TimeProvider.System.GetUtcNow().UtcDateTime, HelpdeskRequestStatus.InProgress));
         }
 

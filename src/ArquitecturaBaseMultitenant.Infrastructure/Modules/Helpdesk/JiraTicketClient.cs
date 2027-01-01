@@ -73,6 +73,11 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
             ["description"] = Description(draft),
             ["labels"] = new[] { Customer, draft.Target.OrganizationLabel, draft.Target.RequestLabel },
         };
+        if (draft.Classification is { } choice)
+        {
+            fields.Add("priority", new { id = choice.PriorityId });
+            fields.Add("components", new[] { new { id = choice.ComponentId } });
+        }
         if (reporterId is not null) fields.Add("reporter", new { id = reporterId });
         var response = await SendAsync(HttpMethod.Post, IssuePath, new { fields }, ct);
         if (response.Issue is not { } issue) return response.Failure;

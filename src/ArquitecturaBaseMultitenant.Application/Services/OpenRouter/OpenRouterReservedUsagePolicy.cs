@@ -20,7 +20,7 @@ internal static class OpenRouterReservedUsagePolicy
         var allowed = phase switch
         {
             OpenRouterUsagePhase.Dispatch => reservation.ClaimedAttemptId is null,
-            OpenRouterUsagePhase.Delivery => reservation.ClaimedAttemptId == attempt.AttemptId,
+            OpenRouterUsagePhase.Send or OpenRouterUsagePhase.Delivery => reservation.ClaimedAttemptId == attempt.AttemptId,
             _ => false,
         };
         if (!allowed) return AccessErrors.Wrong;

@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using ArquitecturaBaseMultitenant.Application.Services.Platform;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -26,6 +27,8 @@ public static partial class HelpdeskModule
         ArgumentNullException.ThrowIfNull(configuration);
         services.AddSingleton<IErrorTextSource, HelpdeskErrorTextSource>();
         services.AddSingleton<IAuditTextSource, HelpdeskAuditTextSource>();
+        services.AddScoped<OpenRouterConnectionGuard>();
+        services.AddScoped<HelpdeskClassificationSettingsWriter>();
         services.AddScoped<IHelpdeskSettingsService, HelpdeskSettingsService>();
         services.AddRequestServices();
         services.AddScoped<HelpdeskFailureReadGuard>();

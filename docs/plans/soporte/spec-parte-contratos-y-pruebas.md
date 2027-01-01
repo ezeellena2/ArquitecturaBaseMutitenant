@@ -81,7 +81,9 @@ Un puerto del núcleo, `IFileUploadGrants`, entrega el destino. Hoy lo cumple nu
 
 ### Clasificación · S5
 
-Un puerto neutral, como `IStructuredDocumentReader`, con su versión apagada. Recibe tipo, título, detalle y las opciones de Jira, y devuelve prioridad y componente. Nunca recibe nombre, correo, código ni capturas. Espera un minuto como mucho. Sin IA, sin cupo o con una respuesta que no está entre las opciones, el pedido sale igual, sin clasificar. A quien pide solo se le dice «Lo ordena: la IA de la app». Quién paga se pregunta al llegar a S5: ordena el trabajo del proveedor, no de la organización.
+Un puerto neutral, como `IStructuredDocumentReader`, con su versión apagada. Recibe tipo, título, detalle y las opciones de Jira, y devuelve prioridad y componente. Nunca recibe nombre, correo, código ni capturas. Espera un minuto como mucho. Sin IA, sin cupo o con una respuesta que no está entre las opciones, el pedido sale igual, sin clasificar. A quien pide solo se le dice «Lo ordena: la IA de la app». Plataforma paga la clasificación en producción y en las pruebas autorizadas, exclusivamente con su conexión general de OpenRouter. El pedido no usa credenciales, saldo ni cupos de la organización.
+
+En Configuración de Soporte, debajo de Pedidos, el operador con `platform.settings.manage` revisa juntos los topes diario y mensual, indica el motivo y confirma. El cambio queda auditado. No hay importes predeterminados. Se exige disponibilidad en ambos períodos UTC antes del único intento. Cambiar de día conserva lo ya consumido en el mes. Si falta un tope o no alcanza, no se consulta a la IA. Ante una confirmación perdida se busca el pedido original sin volver a clasificarlo ni crearlo.
 
 ## Controles previos
 

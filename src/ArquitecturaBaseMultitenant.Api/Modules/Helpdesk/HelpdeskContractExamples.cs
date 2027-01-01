@@ -3,7 +3,9 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk;
@@ -13,7 +15,7 @@ internal static class HelpdeskContractExamples
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new JsonStringEnumConverter(), new Json.MoneyJsonConverter() },
     };
 
     private static readonly DateTime CreatedAtUtc = new(2026, 12, 28, 13, 15, 0, DateTimeKind.Utc);
@@ -83,8 +85,17 @@ internal static class HelpdeskContractExamples
             "Recuperamos el acceso al proyecto."), Options)!,
     };
 
-    public static HelpdeskSettingsResponse Settings => new(10, 5, 5, 90, 365, 7);
-    public static HelpdeskSettingsResponse UpdatedSettings => Settings with { MaxCaptures = 4, Version = 8 };
+    public static HelpdeskSettingsResponse Settings => new(10, 5, 5, 90, 365, 7)
+    {
+        ClassificationCurrency = HelpdeskTexts.Get("Classification.BillingCurrency", System.Globalization.CultureInfo.InvariantCulture),
+    };
+    public static HelpdeskSettingsResponse UpdatedSettings => Settings with
+    {
+        MaxCaptures = 4,
+        Version = 8,
+        DailyClassificationBudget = new Money(0m, CurrencyCode.Create(Settings.ClassificationCurrency!).Value),
+        MonthlyClassificationBudget = new Money(0m, CurrencyCode.Create(Settings.ClassificationCurrency!).Value),
+    };
 
     public static IReadOnlyDictionary<string, JsonNode> Update => new Dictionary<string, JsonNode>
     {
@@ -92,7 +103,8 @@ internal static class HelpdeskContractExamples
             UpdatedSettings.MaxCaptures, UpdatedSettings.MaxCaptureMegabytes, UpdatedSettings.ClosedRetentionDays,
             UpdatedSettings.InactiveRetentionDays, Settings.Version, "Reducir la cantidad de capturas por pedido.",
             UpdatedSettings.ConfirmationDays, UpdatedSettings.DailyIncidentLimit,
-            UpdatedSettings.VideoMaxBytes, UpdatedSettings.VideoMaxDurationSeconds, UpdatedSettings.VideoGrantsPerHour), Options)!,
+            UpdatedSettings.VideoMaxBytes, UpdatedSettings.VideoMaxDurationSeconds, UpdatedSettings.VideoGrantsPerHour,
+            UpdatedSettings.DailyClassificationBudget, UpdatedSettings.MonthlyClassificationBudget), Options)!,
     };
 
     public static IDictionary<string, IOpenApiExample> Create => new Dictionary<string, IOpenApiExample>
