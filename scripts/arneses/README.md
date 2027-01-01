@@ -136,6 +136,7 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `preparar` | Consulta archivos, planes, fichas, ADR, referencias y pruebas sin reservar. Admite rutas explícitas. |
 | `paralelos [KAN-90001 KAN-90002 ...]` | Agrupa candidatos del corte sin reservar. Sin claves revisa todos los pendientes. Separa las devoluciones y los archivos sin identificar o ambiguos. |
 | `iniciar` y `ampliar` | Una reserva por ticket en `.local/arneses/coordinador/KAN-<n>.activo.json`. Una reserva previa en `activo.json` sigue vigente hasta que la libere su dueño. Usá rutas completas desde `back/` o `front/`. Ampliá antes de editar. |
+| `renovar-bases` | Coteja el trabajo preparado en una copia con las dos bases acordadas antes de trasladarlo. [Cómo renovar](#renovar-las-bases-de-una-reserva). |
 | `rojo` | Con solo los tests modificados, exige una aserción fallida por archivo. No acepta fallos de compilación, filtros vacíos ni excepciones de entorno. Para .NET se ejecuta la clase y para Vitest o Node, el archivo. Los scripts de Node de `front/scripts/` y `back/scripts/arneses/` requieren una prueba `.test.mjs` del mismo repo. Revisá que falle por el motivo esperado. |
 | `revisar` | Analiza rutas nuevas y cambios respecto de HEAD. Aparta archivos ya sucios al reservar. Las reglas y comprobaciones están en [controles.mjs](coordinador/controles.mjs). |
 | `revisar KAN-90001 --ajenos="motivo" <rutas>` | Tras confirmar la independencia con el dueño, indicá todas las rutas dudosas exactas con prefijo `back/`. Solo admite texto de páginas existentes de manual o QA fuera de las áreas propias y JPG nuevos de `.codex-attachments/`. Guarda motivo, estado y huellas en la reserva. Si cambian, revisá otra vez la lista completa. |
@@ -165,6 +166,21 @@ El coordinador no escribe en Jira ni GitHub. La comprobación previa a publicar 
 ```bash
 node --test "scripts/arneses/coordinador/*.test.mjs"
 ```
+
+### Renovar las bases de una reserva
+
+Solo el dueño de la reserva, antes de trasladar, con los dos índices respaldados y sin rojo, verificación, entrega ni devolución registrados. Si cambió una ruta reservada después de `iniciar` o `ampliar`, mantené la reserva y acordá con quien integra los dos commits completos de `main`. Compará los identificadores de los árboles con los respaldos. Usá el mismo nombre de rama del ticket en ambos repositorios de la copia. Desde el back principal, ejecutá el cotejo con los valores acordados.
+
+```text
+node scripts/arneses/coordinador/ticket.mjs renovar-bases KAN-90001 mi-copia codex/kan-90001-filtros <main-back> <main-front> <árbol-back> <árbol-front>
+```
+
+1. Sin huella solo informa. Revisá las bases de origen y destino, los dos árboles, el total de rutas, cada cruce y cada baja. La rama debe partir de la base original y el trabajo debe estar preparado en el índice, sin cambios sueltos. El principal debe estar alineado con `origin/main` y libre en las rutas afectadas.
+2. Solo pueden cruzarse `docs/contracts/openapi.json`, `src/shared/api/generated/schema.d.ts` y `validation.ts` intactos en el borrador, y bajas disjuntas de `FileSummaryBaseline.txt` respaldadas por los archivos propios. Otro cruce requiere resolverlo con quien integra. No edites el expediente.
+3. Confirmado el cotejo, repetí el comando agregando la huella como último argumento. Si cambió el corte, volvé a cotejar. Si se interrumpe, repetí la misma confirmación. Una sola sustitución conserva las rutas, las referencias anteriores y los índices. Ninguna prueba queda acreditada por renovar.
+4. Reservá cualquier ruta adicional con `ampliar` antes de editarla. Trasladá las fuentes intactas, conservá las bajas de ambos lados y regenerá desde las bases aprobadas con el build del back y `npm run contracts` en la copia web. Ejecutá el circuito habitual de revisión, prueba y entrega. Al verificar, la compilación aislada debe reproducir OpenAPI y el control web compara ambos lectores. Si falla una comprobación, coordiná el desvío antes de seguir.
+
+La regresión [renovar-bases.test.mjs](coordinador/renovar-bases.test.mjs) reproduce el cambio de reserva, los cruces, la interrupción y la verificación con repositorios ficticios.
 
 ## Turnos de pruebas
 
