@@ -9,12 +9,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Cada operación usa una sola versión de la cuenta de Plataforma. Una rotación no cambia la identidad a mitad de un envío.</summary>
 internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock,
-    IJiraConnectionRepository connections, IPayloadProtector protector) : IHelpdeskTicketClient, IHelpdeskConversationClient
+    IJiraConnectionRepository connections, IPayloadProtector protector)
+    : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient
 {
     private static readonly HelpdeskTicketResult Unavailable = new(HelpdeskTicketOutcome.Unavailable);
 
     public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
         await OpenAsync(ct) is { } client ? await client.FindAsync(target, ct) : Unavailable;
+
+    public async Task<IReadOnlyList<HelpdeskInterventionMatch>?> FindMatchesAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
+        await OpenAsync(ct) is { } client ? await client.FindMatchesAsync(target, ct) : null;
 
     public async Task<HelpdeskTicketResult> CreateAsync(HelpdeskTicketDraft draft, CancellationToken ct) =>
         await OpenAsync(ct) is { } client ? await client.CreateAsync(draft, ct) : Unavailable;

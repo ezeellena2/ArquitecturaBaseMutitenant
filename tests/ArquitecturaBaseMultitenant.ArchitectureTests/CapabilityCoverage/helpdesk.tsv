@@ -18,3 +18,5 @@ POST api/organization/helpdesk/requests/{id}/joins	todos	S4: Sumarse requiere re
 GET api/organization/helpdesk/incidents/{id}	todos	S6: La apertura revalida la membresía de la pantalla. La misma referencia, fecha y estado están en la consulta De todos con lectura total.
 GET api/platform/helpdesk/incidents	todos	S6: La bandeja técnica de todas las organizaciones requiere la sesión del operador. Las credenciales de empresa no representan a Plataforma.
 GET api/platform/helpdesk/incidents/{id}	todos	S6: El diagnóstico técnico queda en la pantalla del operador autorizado. H4 impide enviarlo al modelo o a una integración.
+GET api/platform/helpdesk/requests/{id}/intervention	todos	B14: Solo el gestor de Plataforma compara las coincidencias de Jira en la bandeja web. No se exponen las opciones al Asistente ni a MCP.
+PUT api/platform/helpdesk/requests/{id}/intervention	todos	B14: Vincular o reanudar requiere la decisión del gestor en la web con motivo, versión y segundo factor reciente.

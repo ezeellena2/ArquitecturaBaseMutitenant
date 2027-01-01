@@ -15,11 +15,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Habla con una instalación fija de Jira. Un fallo nunca devuelve cuerpos, rutas, etiquetas ni secretos.</summary>
 internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock, string? reporterId = null)
-    : IHelpdeskTicketClient, IHelpdeskConversationClient
+    : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient
 {
     private const string IssuePath = "rest/api/3/issue";
     private const string SearchPath = "rest/api/3/search/jql";
-    private const int PageSize = 100;
+    private const int PageSize = IHelpdeskTicketClient.PageSize;
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -30,12 +30,22 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     private string Customer => options.Value.CustomerLabel!;
     private string ProjectQuery => $"project = SOP AND labels = \"{Customer}\"";
 
+    private string RequestQuery(HelpdeskTicketTarget target) =>
+        $"{ProjectQuery} AND labels = \"{target.OrganizationLabel}\" AND labels = \"{target.RequestLabel}\"";
+
+    private static bool IsCompleteSearch(Page page) =>
+        page is { Issues: { Length: <= PageSize } issues, IsLast: true, NextPageToken: null, StartAt: null or 0 }
+        && page.WarningMessages is not { Length: > 0 } && page.ErrorMessages is not { Length: > 0 }
+        && page.Errors is not { Count: > 0 }
+        && (page.MaxResults is null || page.MaxResults > 0 && issues.Length <= page.MaxResults)
+        && (page.Total is null || page.Total == issues.Length);
+
     public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct)
     {
         if (!target.IsValid) return new(HelpdeskTicketOutcome.Inaccessible);
         var body = new
         {
-            jql = $"{ProjectQuery} AND labels = \"{target.OrganizationLabel}\" AND labels = \"{target.RequestLabel}\"",
+            jql = RequestQuery(target),
             fields = new[] { "project", "labels" },
             maxResults = 2,
         };
@@ -43,8 +53,7 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         if (response.Page is not { Issues: { } issues } page) return response.Failure;
         if (issues.Length > 1 || page.Total > 1 || (issues.Length == 1 && page.IsLast == false))
             return new(HelpdeskTicketOutcome.Ambiguous);
-        if (page.IsLast != true || page.NextPageToken is not null || page.Total is { } total && total != issues.Length)
-            return new(HelpdeskTicketOutcome.Unavailable);
+        if (!IsCompleteSearch(page)) return new(HelpdeskTicketOutcome.Unavailable);
         if (issues.Length == 0) return new(HelpdeskTicketOutcome.Missing);
         var item = issues[0];
         return Match(item, out var actual) && actual == target
@@ -216,9 +225,10 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     }
 
     private sealed record Reply(HelpdeskTicketResult Failure, Issue? Issue = null, Page? Page = null);
-    private sealed record Page(Issue[]? Issues, bool? IsLast, string? NextPageToken, int? Total);
+    private sealed record Page(Issue[]? Issues, bool? IsLast, string? NextPageToken, int? Total,
+        int? StartAt, int? MaxResults, string[]? WarningMessages, string[]? ErrorMessages, Dictionary<string, string>? Errors);
     private sealed record Issue(string? Id, string? Key, string? Self, IssueFields? Fields);
-    private sealed record IssueFields(KeyField? Project, string[]? Labels, string? Updated, StatusField? Status);
+    private sealed record IssueFields(KeyField? Project, string[]? Labels, string? Updated, StatusField? Status, string? Created);
     private sealed record StatusField(KeyField? StatusCategory);
     private sealed record KeyField(string? Key);
 }

@@ -11,6 +11,7 @@ internal static class HelpdeskJiraRegistration
     {
         services.AddTransient<IHelpdeskTicketClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
         services.AddTransient<IHelpdeskConversationClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
+        services.AddTransient<IHelpdeskInterventionClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
         services.AddExternalHttpClient<HelpdeskPlatformJiraClient>(ExternalHttpProfile.ProviderApi,
             client =>
             {

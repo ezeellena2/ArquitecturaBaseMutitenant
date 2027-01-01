@@ -10,6 +10,7 @@ Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `Helpde
 | --- | --- |
 | Organización con `helpdesk.request` | Crear y consultar los pedidos propios y seguidos de la membresía actual. Un enlace compartido permite abrir un pedido de otra persona de la misma organización mientras siga abierto. |
 | Organización con `helpdesk.readall` | Consultar todos los pedidos de la organización, incluidos los privados. |
+| Plataforma con `platform.helpdesk.manage` | Incluye lectura. Puede elegir el pedido correcto entre coincidencias verificadas o reanudar un envío frenado. Ambas decisiones exigen motivo, versión, segundo factor reciente y evento de seguridad. Solo desde la bandeja web, porque la elección requiere intervención humana. |
 | Plataforma con `platform.helpdesk.read` | Leer la bandeja de todas las organizaciones. Abrir el detalle y cada captura registra por separado quién accedió, la organización, el pedido y su privacidad. |
 | Plataforma con permiso de configuración | Ajustar [topes y conservación](../manual/plataforma/soporte-topes.mdx). Guardar requiere segundo factor reciente, motivo y versión vigente. |
 
@@ -72,7 +73,7 @@ Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}]
 
 1. La API comprueba permisos, disponibilidad, formato de las capturas y cupo. Guarda el pedido y el turno de envío en la misma transacción. La clave de idempotencia evita duplicar el alta si se pierde la respuesta.
 2. El turno `helpdesk.sync-requests` actualiza la fila de Plataforma por revisión. El detalle se consulta en la organización de origen. Las capturas se referencian desde el registro común de archivos.
-3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md) como informante. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse, busca la coincidencia antes de volver a crear. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
+3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md) como informante. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse o se reanuda una entrega sin vínculo, antes de repetir el alta hacen falta dos búsquedas vacías fiables separadas por al menos cinco minutos. La bandeja y la cola aplican el mismo control de página completa. Una advertencia, un error, una página parcial o datos de paginación incompatibles no cuentan como ausencia. Lo comprueba `JiraTicketClientTests` con respuestas simuladas. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
 4. Una señal firmada inicia la relectura. Un borrado confirmado se registra directamente. Los avisos en vivo hacen que el navegador consulte con los permisos actuales.
 5. El trabajo diario contrasta cambios y retira pedidos vencidos. Durante el mantenimiento de una organización espera al siguiente recorrido. Apagar el módulo mantiene la conservación de los datos.
 
@@ -90,6 +91,7 @@ La lectura se registra por pedido, persona y período de membresía. Un comproba
 | --- | --- |
 | `/api/organization/helpdesk` | Límites, pedidos propios, todos los autorizados, alta, detalle y capturas. |
 | `/api/platform/helpdesk/requests` | Bandeja, detalle y capturas. |
+| `/api/platform/helpdesk/requests/{id}/intervention` | [Consultar la acción disponible y confirmarla](../plans/soporte/spec-parte-contratos-y-pruebas.md#intervención-en-la-bandeja). El trabajo pendiente vuelve a la cola común sin repetir el alta. |
 | `/api/platform/helpdesk/settings` | Lectura y actualización de topes. |
 | `/webhooks/helpdesk/jira` | Recepción técnica de señales firmadas. |
 

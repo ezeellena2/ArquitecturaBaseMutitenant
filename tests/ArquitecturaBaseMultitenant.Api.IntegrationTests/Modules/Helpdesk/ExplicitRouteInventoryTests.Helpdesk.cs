@@ -28,6 +28,8 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/platform/helpdesk/requests",
         "GET /api/platform/helpdesk/requests/{id:guid}",
         "GET /api/platform/helpdesk/requests/{id:guid}/captures/{fileid:guid}",
+        "GET /api/platform/helpdesk/requests/{id:guid}/intervention",
+        "PUT /api/platform/helpdesk/requests/{id:guid}/intervention",
         "GET /api/platform/helpdesk/settings",
         "PUT /api/platform/helpdesk/settings",
         "POST /webhooks/helpdesk/jira",
