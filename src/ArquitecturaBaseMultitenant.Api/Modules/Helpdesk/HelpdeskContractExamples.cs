@@ -69,6 +69,17 @@ internal static class HelpdeskContractExamples
         return body is null ? null : new Dictionary<string, JsonNode> { ["s2"] = JsonSerializer.SerializeToNode(body, Options)! };
     }
 
+    public static HelpdeskInterventionResponse Intervention => new("Link", 8,
+        [new("SOP-284", CreatedAtUtc), new("SOP-285", CreatedAtUtc.AddMinutes(2))]);
+
+    public static IReadOnlyDictionary<string, JsonNode> InterventionBody => new Dictionary<string, JsonNode>
+    {
+        ["elegir"] = JsonSerializer.SerializeToNode(new HelpdeskInterventionHttpRequest("Link", 8, "SOP-285",
+            "Verifiqué el pedido correcto."), Options)!,
+        ["reanudar"] = JsonSerializer.SerializeToNode(new HelpdeskInterventionHttpRequest("Resume", 9, null,
+            "Recuperamos el acceso al proyecto."), Options)!,
+    };
+
     public static HelpdeskSettingsResponse Settings => new(10, 5, 5, 90, 365, 7);
     public static HelpdeskSettingsResponse UpdatedSettings => Settings with { MaxCaptures = 4, Version = 8 };
 

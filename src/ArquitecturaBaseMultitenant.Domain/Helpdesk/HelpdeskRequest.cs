@@ -179,6 +179,33 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
         Revise(Attempts >= 5 ? LastChangedAtUtc : StoredInstant.Truncate(dueUtc));
     }
 
+    /// <summary>Ni una baja ni una relectura que ya esté en curso se pueden convertir en un nuevo envío.</summary>
+    public bool CanIntervene() =>
+        Status != HelpdeskRequestStatus.Deleted && RefreshPendingSinceUtc is null
+        && (AuthorId is not null || CredentialId is not null)
+        && (DeliveryState == HelpdeskDeliveryState.Stopped || JiraId is null && DeliveryState == HelpdeskDeliveryState.Uncertain);
+
+    public bool ResolveDelivery(string jiraId, string jiraKey, DateTime nowUtc)
+    {
+        if (!CanIntervene() || JiraId is not null || nowUtc.Kind != DateTimeKind.Utc
+            || string.IsNullOrWhiteSpace(jiraId) || string.IsNullOrWhiteSpace(jiraKey)) return false;
+        DeliveryState = HelpdeskDeliveryState.Uncertain;
+        return LinkTicket(jiraId, jiraKey, nowUtc);
+    }
+
+    /// <summary>Con vínculo solo relee. Sin él vuelve a comprobar la ausencia antes de permitir otra alta.</summary>
+    public bool ResumeDelivery(DateTime nowUtc)
+    {
+        if (!CanIntervene() || DeliveryState != HelpdeskDeliveryState.Stopped || nowUtc.Kind != DateTimeKind.Utc)
+            return false;
+        if (JiraId is not null) return RequestRefresh(nowUtc);
+        Attempts = 0;
+        FirstMissingAtUtc = null;
+        DeliveryState = HelpdeskDeliveryState.Uncertain;
+        Revise(StoredInstant.Truncate(nowUtc));
+        return true;
+    }
+
     public void StopDelivery()
     {
         if (JiraId is not null || DeliveryState == HelpdeskDeliveryState.Stopped) return;
@@ -212,7 +239,8 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
     /// <summary>Un 404 o la pérdida de permiso no prueban eliminación. Se conserva el último estado confirmado.</summary>
     public void MarkInaccessible()
     {
-        if (JiraId is null || DeliveryState == HelpdeskDeliveryState.Stopped || Status == HelpdeskRequestStatus.Deleted) return;
+        if (JiraId is null || Status == HelpdeskRequestStatus.Deleted
+            || DeliveryState == HelpdeskDeliveryState.Stopped && RefreshPendingSinceUtc is null) return;
         DeliveryState = HelpdeskDeliveryState.Stopped;
         RefreshPendingSinceUtc = null;
         Revise(LastChangedAtUtc);

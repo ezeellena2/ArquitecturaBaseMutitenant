@@ -85,6 +85,16 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {BusinessIncidents}/{{id:guid}}"] = Foreign(w => Business($"{BusinessIncidents}/{w.B("helpdesk-incident")}"));
         // Plataforma puede diagnosticar incidentes de cualquier organización, pero no abrir un pedido privado como incidente.
         cases[$"GET {PlatformIncidents}/{{id:guid}}"] = Foreign(w => Platform($"{PlatformIncidents}/{w.B("helpdesk-request")}"));
+        // El pedido de la organización existe, pero no tiene ficha en la bandeja de Plataforma.
+        const string intervention = "/api/platform/helpdesk/requests/{id:guid}/intervention";
+        static string Decision(World w) => $"/api/platform/helpdesk/requests/{w.B("helpdesk-request")}/intervention";
+        cases[$"GET {intervention}"] = Foreign(w => Platform(Decision(w)));
+        cases[$"PUT {intervention}"] = Foreign(w => Platform(Decision(w), new
+        {
+            action = "Resume",
+            version = uint.Parse(w.ForeignText["helpdesk-version"], CultureInfo.InvariantCulture),
+            reason = "Revisé la entrega",
+        }));
         const string request = HelpdeskRequests + "/{id:guid}";
         static string Theirs(World w) => $"{HelpdeskRequests}/{w.B("helpdesk-request")}";
         cases[$"GET {request}/messages"] = Foreign(w => Business(Theirs(w) + "/messages"));
@@ -120,7 +130,7 @@ public sealed partial class RouteIsolationMatrixTests
         var temporary = new Dictionary<string, RouteCase>();
         AddHelpdeskCases(temporary);
         var routes = Endpoints().Where(route => temporary.ContainsKey(route.Key)).ToArray();
-        Assert.Equal(14, routes.Length);
+        Assert.Equal(16, routes.Length);
         Assert.All(routes, route =>
         {
             Assert.NotEmpty(temporary[route.Key].Probes);
@@ -162,6 +172,8 @@ public sealed partial class RouteIsolationMatrixTests
         world.ForeignText["helpdesk-receipt"] = page.GetProperty("receipt").GetString()!;
         Assert.False(string.IsNullOrWhiteSpace(world.ForeignText["helpdesk-receipt"]));
 
+        using var manager = HelpdeskIncidentPersistenceTests.Client(host);
+        await HelpdeskSettingsPersistenceTests.AuthorizeAsync(host, manager, PlatformPermissions.Helpdesk.Manage);
         var before = await ForeignRowsAsync(world);
         var control = world.Control();
         var cases = new Dictionary<string, RouteCase>();
@@ -172,13 +184,14 @@ public sealed partial class RouteIsolationMatrixTests
             foreach (var build in item.Probes)
             {
                 var probe = build(world);
-                if (probe.Caller != Caller.Business) continue;
-                var (status, body) = await SendAsync(actor, method, probe.Path, probe.Body);
+                if (probe.Caller != Caller.Business && !probe.Path.EndsWith("/intervention", StringComparison.Ordinal)) continue;
+                var client = probe.Caller == Caller.Business ? actor : manager;
+                var (status, body) = await SendAsync(client, method, probe.Path, probe.Body);
                 Assert.True(status == HttpStatusCode.NotFound && Code(body) == HelpdeskRequestErrors.NotFoundCode,
                     $"{route}: {(int)status} {Code(body)}");
                 Assert.Null(world.Leaks(body, probe.Caller));
                 var missing = build(control);
-                var absent = await SendAsync(actor, method, missing.Path, missing.Body);
+                var absent = await SendAsync(client, method, missing.Path, missing.Body);
                 Assert.Equal(status, absent.Status);
                 Assert.Equal(Code(body), Code(absent.Body));
             }

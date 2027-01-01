@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -27,6 +28,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
     private const string IncidentDetail = Incidents + "/{id}";
     private const string Similar = Organization + Requests + "/similar/search";
     private const string Detail = Requests + "/{id}";
+    private const string Intervention = Platform + Detail + "/intervention";
     private const string Capture = Detail + "/captures/{fileId}";
     private const string Settings = Platform + "/settings";
     private const string NoticePreferences = Organization + "/notice-preferences";
@@ -70,10 +72,24 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         Api(document, Settings, HttpMethod.Put, [PlatformPermissions.Settings.Manage],
             "Actualiza los topes con motivo y versión. La conservación sin cambios debe cubrir al menos el plazo tras el cierre.",
             HelpdeskContractExamples.UpdatedSettings);
+        DescribeIntervention(document);
         DescribeConversation(document);
         DescribeNotices(document);
         DescribeIncidents(document);
         DescribeWebhook(document);
+    }
+
+    private static void DescribeIntervention(OpenApiDocument document)
+    {
+        LimitCollection(document, nameof(HelpdeskInterventionResponse), "candidates", IHelpdeskTicketClient.PageSize);
+        RequireField(document, nameof(HelpdeskInterventionHttpRequest), "action", JsonSchemaType.String, 1);
+        RequireField(document, nameof(HelpdeskInterventionHttpRequest), "reason", JsonSchemaType.String, 1);
+        RequireField(document, nameof(HelpdeskInterventionHttpRequest), "version", JsonSchemaType.Integer);
+        Api(document, Intervention, HttpMethod.Get, [PlatformPermissions.Helpdesk.Manage],
+            "Devuelve Link con las coincidencias verificadas sin preselección o Resume sin opciones.",
+            HelpdeskContractExamples.Intervention);
+        Api(document, Intervention, HttpMethod.Put, [PlatformPermissions.Helpdesk.Manage],
+            "Requiere segundo factor reciente, motivo y versión. Enviar key solo para Link. Tras confirmar, releer la ficha.", null);
     }
 
     private static void DescribeIncidents(OpenApiDocument document)
@@ -145,6 +161,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         var create = method == HttpMethod.Post && path != Similar;
         Contract.Describe(document, path, method, description, Errors(path, method), idempotent: create, authenticated: true,
             examples: method == HttpMethod.Put && path == Settings ? HelpdeskContractExamples.Update
+                : path == Intervention && method == HttpMethod.Put ? HelpdeskContractExamples.InterventionBody
                 : HelpdeskContractExamples.ConversationBody(path));
         Contract.CamelCaseQueryParameters(operation);
 
@@ -196,7 +213,13 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             errors.Add(Contract.CoreError(400, ApiErrorCodes.InvalidRequest));
             errors.Add(Contract.CoreError(400, ValidationError.ErrorCode));
         }
-        if (method == HttpMethod.Put && (path is Settings or NoticePreferences or Mute) || method == HttpMethod.Delete)
+        if (path == Intervention)
+        {
+            errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
+            errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
+            errors.Add(Contract.CoreError(503, ApiErrorCodes.ServiceUnavailable));
+        }
+        else if (method == HttpMethod.Put && (path is Settings or NoticePreferences or Mute) || method == HttpMethod.Delete)
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict, "version"));
         else if (path.EndsWith("/seen", StringComparison.Ordinal))
             errors.Add(ModuleError(409, HelpdeskRequestErrors.SeenAheadCode));
