@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Reclama la entrada de Soporte dentro de la transacción del canal, sin hacer el alta en ese ámbito.</summary>
 internal sealed class HelpdeskChatWriter(IHelpdeskChatRepository drafts, IHelpdeskChatSource source,
-    IPayloadProtector protector, TimeProvider clock) : IServiceRequestIntake
+    IPayloadProtector protector, TimeProvider clock, HelpdeskChatReplyIssuer replies) : IServiceRequestIntake
 {
     public bool IsAvailable => source.IsAvailable;
 
@@ -21,7 +21,7 @@ internal sealed class HelpdeskChatWriter(IHelpdeskChatRepository drafts, IHelpde
         if (await drafts.SeenAsync(chat, input.MessageId, ct)) return true;
         if (input.Start && !input.CanAdvance)
         {
-            GuideUnverified(input, ct);
+            await GuideUnverifiedAsync(input, ct);
             return true;
         }
         var saved = await drafts.ReadAsync(chat, ct);
@@ -43,15 +43,21 @@ internal sealed class HelpdeskChatWriter(IHelpdeskChatRepository drafts, IHelpde
         var now = clock.GetUtcNow().UtcDateTime;
         var next = Next(input, input.Start ? null : prior, account, now);
         if (next is not null)
+        {
             drafts.Stage(chat, next.UserId, input.MessageId, HelpdeskChatPolicy.Seal(protector, input.MessageId, next), next.ExpiresAtUtc);
+            await replies.EnqueueAsync(input, next.ExpiresAtUtc, ct);
+        }
         return true;
     }
 
-    private void GuideUnverified(ServiceRequestInput input, CancellationToken ct)
+    private async Task GuideUnverifiedAsync(ServiceRequestInput input, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (IsAvailable && (input.UserId is null || input.MethodId is null || input.VerifiedAtUtc is null))
+        {
             drafts.StageVerification(input.ChatId, input.MessageId);
+            await replies.EnqueueAsync(input, null, ct);
+        }
     }
 
     private HelpdeskChatDraft? Next(ServiceRequestInput input, HelpdeskChatDraft? prior, HelpdeskChatAccount? account, DateTime now)

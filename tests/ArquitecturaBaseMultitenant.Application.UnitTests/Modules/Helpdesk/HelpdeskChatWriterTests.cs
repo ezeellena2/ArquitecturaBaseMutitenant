@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
@@ -7,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
@@ -242,7 +245,96 @@ public sealed class HelpdeskChatWriterTests
             _account?.VerifiedAtUtc, start, true, token, text is null ? null : Seal(text, null), photo is null ? "text" : "image",
             photo, photo is null ? null : "image/png", null);
 
-    private HelpdeskChatWriter Writer() => new(_repository, _source, _protector, _clock);
+    private readonly List<(string Channel, string Payload, Guid? User, OutboxEnqueueOptions Options)> _pending = [];
+
+    private HelpdeskChatWriter Writer()
+    {
+        var outbox = InterfaceStub.Of<IOutbox>(new()
+        {
+            ["Enqueue"] = args =>
+            {
+                _pending.Add(((string)args[0]!, (string)args[1]!, (Guid?)args[2], (OutboxEnqueueOptions)args[3]!));
+                return Guid.NewGuid();
+            },
+        });
+        return new(_repository, _source, _protector, _clock, new HelpdeskChatReplyIssuer(outbox, new Validity(), _clock));
+    }
+
+    private sealed class Validity : IOutboxValidityPolicy
+    {
+        public ValueTask<OutboxValidityPeriods> GetPeriodsAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(OutboxValidityPeriods.Default);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_claimed_step_queues_a_single_reference_not_the_contact_or_private_body(bool verified)
+    {
+        var input = Message(start: true, text: "privado 123") with
+        {
+            OccurredAtUtc = _clock.GetUtcNow().AddDays(-1).AddSeconds(30).UtcDateTime,
+        };
+        _account = _account! with { VerifiedAtUtc = input.OccurredAtUtc };
+        input = input with { VerifiedAtUtc = _account.VerifiedAtUtc };
+        if (!verified) input = input with { CanAdvance = false, UserId = null, MethodId = null, VerifiedAtUtc = null };
+        Assert.True(await Writer().TryAcceptAsync(input, Ct));
+        Assert.True(await Writer().TryAcceptAsync(input, Ct));
+        var item = Assert.Single(_pending);
+        Assert.Equal(ServiceRequestReplyKey.Channel, item.Channel);
+        Assert.Equal(input.UserId, item.User);
+        Assert.Equal(JsonSerializer.Serialize(new { input.ChatId, input.MessageId }), item.Payload);
+        Assert.True(item.Options.SuppressAmbientTenant);
+        Assert.Equal(OutboxPriority.Reply, item.Options.Priority);
+        Assert.Equal(input.OccurredAtUtc.AddDays(1), item.Options.DiscardAfterUtc);
+        Assert.Empty(_orders);
+    }
+
+    [Theory]
+    [InlineData("account")]
+    [InlineData("method")]
+    [InlineData("channel")]
+    [InlineData("verification")]
+    public async Task Delivery_binds_the_review_to_the_original_contact_and_current_membership(string difference)
+    {
+        var review = await ReviewAsync();
+        var key = new ServiceRequestReplyKey(_chat, _current!.MessageId);
+        var contact = new ServiceRequestContact(_channel, _account!.UserId, _account.MethodId, _account.VerifiedAtUtc);
+        var other = difference switch
+        {
+            "account" => contact with { UserId = Guid.NewGuid() },
+            "method" => contact with { MethodId = Guid.NewGuid() },
+            "channel" => contact with { ChannelId = Guid.NewGuid() },
+            _ => contact with { VerifiedAtUtc = _account.VerifiedAtUtc.AddTicks(1) },
+        };
+        var source = new HelpdeskChatReplyBuilder(_repository, _source, _protector, _clock);
+        Assert.Null(await source.PrepareAsync(key, other, "es", Ct));
+        var reply = Assert.IsType<ServiceRequestReply>(await source.PrepareAsync(key, contact, "es", Ct));
+        Assert.Equal(review.Text, reply.Text);
+        Assert.True(await source.IsCurrentAsync(reply, Ct));
+        _account = _account with { Organizations = [_first with { PeriodId = Guid.NewGuid() }] };
+        Assert.False(await source.IsCurrentAsync(reply, Ct));
+        Assert.Empty(_orders);
+    }
+
+    [Fact]
+    public async Task Verification_delivery_never_opens_a_draft_and_cannot_become_a_personal_answer()
+    {
+        _forbidReading = true;
+        _account = null;
+        var input = Message(start: true) with { CanAdvance = false };
+        Assert.True(await Writer().TryAcceptAsync(input, Ct));
+        var source = new HelpdeskChatReplyBuilder(_repository, _source, _protector, _clock);
+        var key = new ServiceRequestReplyKey(_chat, input.MessageId);
+        var contact = new ServiceRequestContact(_channel, null, null, null);
+        var reply = Assert.IsType<ServiceRequestReply>(await source.PrepareAsync(key, contact, "es", Ct));
+        Assert.Contains("verificado", reply.Text);
+        Assert.Empty(reply.Options);
+        Assert.True(await source.IsCurrentAsync(reply, Ct));
+        Assert.Null(await source.PrepareAsync(key, contact with { UserId = Guid.NewGuid() }, "es", Ct));
+        _enabled = false;
+        Assert.False(await source.IsCurrentAsync(reply, Ct));
+    }
 
     private Task<HelpdeskChatReply?> DispatchAsync(Guid id) =>
         new HelpdeskChatRequester(_repository, _source, _protector, _clock)

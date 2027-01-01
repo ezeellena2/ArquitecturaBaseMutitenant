@@ -35,7 +35,7 @@ internal sealed class HelpdeskChatRequester(IHelpdeskChatRepository drafts, IHel
             : Prompt(draft, account, culture);
     }
 
-    private async Task<HelpdeskChatAccount?> CurrentAsync(HelpdeskChatDraft draft, HelpdeskChatCheckpoint checkpoint,
+    internal async Task<HelpdeskChatAccount?> CurrentAsync(HelpdeskChatDraft draft, HelpdeskChatCheckpoint checkpoint,
         CancellationToken ct)
     {
         var account = await source.ReadAsync(draft.ChannelId, draft.ChatId, ct);
