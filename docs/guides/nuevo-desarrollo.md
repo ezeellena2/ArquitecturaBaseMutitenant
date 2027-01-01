@@ -4,6 +4,8 @@ Usá esta guía para pasar de un pedido a una implementación comprobable. En Co
 
 ## Premisas del plan
 
+Para cada operación nueva o modificada, también si empezás por el front, consultá las [preguntas de seguridad](../../scripts/arneses/seguridad/instrucciones.md). En la matriz vinculá los casos aplicables y la prueba de lo permitido, lo denegado y el estado final. Si cambia una pieza común, incluí a sus consumidores. Hoy la selección por señales es manual y el detector solo comprueba el catálogo. Para un arreglo usá su prueba dirigida sin crear un plan.
+
 En un clon nuevo, verificá que tu IA lea `AGENTS.md`. Claude lo importa desde `CLAUDE.md`. Si tu herramienta no lo carga, adjuntalo como instrucciones del proyecto. En cada copia verificá el aviso «Hooks de calidad activos». Si falta, ejecutá `node scripts/hooks/activar.mjs` en la raíz de ese clon. [La preparación automática](../../scripts/hooks/README.md#instalación) conserva los controles personalizados y te avisa si hay que combinarlos.
 
 Después de consultar el manual, toda funcionalidad nueva empieza con el plan de su área, incluso para una spec o ficha nueva o un desarrollo de front. Enlazá el plan desde cada ficha principal nueva aunque el cambio incluya otros planes. Las subpáginas pueden compartir el plan de la ficha principal. Bugs y arreglos puntuales quedan fuera. En el back, adaptá la ruta y el título del ejemplo.
@@ -31,6 +33,17 @@ Usá el mismo comando con la ruta del plan y una de estas opciones en lugar de `
 - **`--cierre`** vuelve a recorrer las decisiones. Indicá rutas relativas al back o con prefijo `front/`. En cada «Sí» indicá el archivo entregado, la ruta de la prueba automatizada o del recorrido en `docs/guides/` y el caso con su resultado. En local se comprueba que los dos archivos existan en los clones. Quien revisa contrasta el resultado con la prueba ejecutada. GitHub verifica la versión del back y el revisor contrasta las referencias del front con su PR. Verificar una entrega deja abierto el plan mientras queden otras. Al pasar el plan a `**Estado:** cerrado`, el control es obligatorio. Retirá el plan después de integrar el cierre.
 
 Autor y revisor contrastan cada resultado con el código y la prueba ejecutada. Una ruta existente por sí sola no demuestra que la prueba pasó. Si el resultado difiere, corregí la implementación o revisá la decisión antes de cerrar.
+
+### Paso 3. Crecimiento e históricos a diez años
+
+Usá la [ficha de ciclo de vida](../rules/ciclo-de-vida.md) también para lecturas del front y reportes. En «Tarea o motivo» separá con ` · ` el identificador y los siete campos del ejemplo. En el plan desarrollá cada familia, su costo, el análisis, la recuperación y el efecto sobre otras organizaciones. Las cifras siguientes solo ilustran el formato.
+
+| Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba |
+|---|---|---|---|
+| Sí | B1 · Crecimiento ilimitado de mensajes, 500 diarios de 300 B por fila sin adjuntos · Escala 10 años, 1.825.000 por organización antes de purga · Operación bandeja con estado vigente y cursor · Historia detalle por rango y resumen diario · Índices organización, fecha e Id · Retención conservar según política vigente, recuperar por lote verificado · Aislamiento RLS, empresa y cuotas por organización | OrganizationAuditReader.cs | Volumen con 2 M de mensajes y carga sesgada, sin COUNT ni degradación fuera del perfil vecino-ruidoso |
+| No | No genera ni consulta datos crecientes · Solo se modifica el color de un botón existente | — | — |
+
+No se admite «Después» para el análisis. Si falta implementar una medida, indicá su tarea, condición y reversión. Al cerrar un «Sí», enlazá código y prueba automatizada con el resultado observado. Revalidá un «No» revisando también las consultas indirectas. La comprobación de forma no sustituye la lectura del SQL ni la medición. Un plan anterior puede seguir en el índice con aviso. Al retomarlo, ejecutá `--actualizar`, completá la nueva fila y verificá el plan antes de programar.
 
 ### Usarlo desde Claude u otra IA
 

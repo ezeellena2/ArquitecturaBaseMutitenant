@@ -10,6 +10,12 @@ _Fecha de origen · 2026-12-28_
 2. [Reglas](../../../rules/README.md) de capas y duplicación para elegir responsabilidades y patrones, multitenancy, datos personales, módulos y permisos para aislar, validación, Result, textos y pruebas para cada salida. Archivos y privacidad separan adjunto de documento. Idempotencia, concurrencia, mensajería, cuotas y trabajos de fondo protegen la entrega. Aplicar ADR 0054 y el contrato de identidad por canal.
 3. Contrastar las referencias de Pasos con el código de main y [condición de cierre](../../../guides/condicion-de-cierre.md). Cambios de alcance vuelven al titular.
 
+## Indicador de escritura
+
+**KAN-880, aprobado el 31/12/2026.** En T23-Atencion, escritorio y teléfono, señalar la preparación de una respuesta automática pendiente solo si la organización, el número, el chat y la entrada coinciden con el turno admitido. `AssistantChannelExecutionRequester` observa la llamada en curso después de adquirirla. `IConversationPreparation` comunica identificadores sin texto y `WhatsAppTypingWriter` exige el permiso de lectura de ese mensaje por separado. Sin permiso inequívoco, sin ventana vigente, en borradores manuales, recuperación o respuesta inmediata se omite. No hay sondeo ni reintento del indicador.
+
+[El contrato de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/typing-indicators) incluye el leído en WhatsApp. Se acepta que la señal permanezca hasta la respuesta o 25 segundos desde la emisión. Al terminar, fallar, cancelar, tomar el chat una persona o perder el permiso se detiene la actividad local. Sin renovar ni enviar para ocultarla. `WhatsAppTypingTests.cs` usa dobles y reloj controlado. No altera mensajes, visto manual, oferta de herramientas, permisos, liquidación, reportes ni MCP. El transporte habitual permanece sin activar.
+
 ## Qué se construye
 
 En un chat ya iniciado y atendido por el Asistente, si una foto o un PDF válido no tiene formulario posible, explicar que no se pudo asociar y ofrecer una vez la lista vigente. Nunca anunciar una carga inexistente. Pasar a una persona solo si se lo piden o si existe una regla explícita aplicable de la organización. «Hola, quiero cargar gastos» conserva una oferta válida única, sin ejecutar dos acciones.

@@ -1,7 +1,7 @@
 ---
-title: "Consultar los pedidos de soporte de las organizaciones"
+title: "Consultar pedidos e incidentes de Soporte"
 sidebarTitle: "Soporte"
-description: "Buscá un pedido, consultá sus capturas y distinguí el estado del pedido de su entrega a Jira."
+description: "Consultá pedidos y capturas, comprobá la entrega a Jira y revisá el diagnóstico de una falla del sistema."
 orden: 15
 icon: "headset"
 keywords: ["soporte", "bandeja", "pedidos", "privado", "capturas", "Jira"]
@@ -13,7 +13,7 @@ En Plataforma, entrá en **Gestión** y elegí **Soporte**. En el celular, busc�
 
 ## Antes de empezar
 
-Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte esté disponible. Este permiso incluye los pedidos privados y sus capturas. Confirmá el nombre de la organización antes de abrir un pedido. Si es privado, evitá comentarlo con otras personas de esa organización.
+Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte esté disponible. Este permiso incluye los pedidos privados, sus capturas y el video que haya adjuntado la persona. Confirmá el nombre de la organización antes de abrir un pedido. Si es privado, evitá comentarlo con otras personas de esa organización.
 
 ## Paso a paso
 
@@ -22,11 +22,50 @@ Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte est
 3. Elegí el título. En **Detalle del pedido**, revisá la organización, la descripción, el estado, el origen y la visibilidad. Si necesitás ver una imagen, elegí **Ver captura 1** o el número correspondiente.
 4. Si el pedido ya llegó a Jira y tiene un enlace disponible, el botón **Abrir** con el número del pedido lo abre en otra pestaña.
 
+Si hay un video, podés adelantarlo desde el detalle. El reproductor pide el tramo que necesita y Soporte vuelve a comprobar tu acceso en cada pedido de datos. Si el almacenamiento no permite leer por partes, el video queda sin reproducir para evitar una descarga completa.
+
 Para que quien hizo el pedido reciba tu respuesta en la aplicación, empezá el comentario en Jira con `#cliente`. Revisá el texto antes de publicarlo. Los comentarios internos sin esa marca quedan en Jira. La cuenta técnica de la conexión no se usa para contestar.
 
 <Frame caption="El estado del pedido y su entrega a Jira se consultan por separado.">
   <img src="/manual/plataforma/img/soporte-bandeja.jpg" alt="Bandeja de Soporte con los totales, la columna Jira y el botón Ver más al pie de los pedidos." />
 </Frame>
+
+## Revisar una entrega a Jira
+
+Necesitás **Gestionar entregas a Jira**, que incluye **Ver la bandeja de Soporte**. Si solo tenés lectura, podés consultar la entrega. En la computadora usá el panel de detalle y en el celular desplazate hasta el final del pedido.
+
+1. Revisá la organización y el pedido. Si aparece **Revisá el vínculo con Jira**, compará los números y las fechas. Ninguna coincidencia viene elegida. Seleccioná una solo si pudiste verificarla. Si tenés dudas, tocá **Cancelar**. Vincular aprovecha el pedido que ya existe en Jira.
+2. Si aparece **Revisá el envío**, comprobá que se haya corregido la causa del rechazo. Al reanudar, la aplicación vuelve a comprobar si el pedido ya llegó a Jira.
+3. Escribí el **Motivo** y elegí **Revisar vínculo** o **Revisar envío**. Comprobá la organización, el título, el motivo y, si corresponde, el número de Jira. Si algo no coincide, tocá **Cancelar** para volver sin enviar.
+4. Ingresá el código de seis cifras de tu aplicación de autenticación y elegí **Confirmar y vincular** o **Confirmar y reanudar**. Quedan registrados el operador, el motivo y la intervención. Revisá la entrega en el detalle actualizado. Reanudar no garantiza que Jira ya lo haya recibido.
+
+<Frame caption="Compará las coincidencias antes de elegir el pedido de Jira.">
+  <img src="/manual/plataforma/img/soporte-entrega-jira.jpg" alt="Detalle del pedido con dos números de Jira, sus fechas y el campo para explicar la intervención." />
+</Frame>
+
+## Consultar una falla del sistema
+
+En la bandeja de **Soporte**, elegí **Incidentes**. Las fallas aparecen de la más reciente a la más antigua. Revisá el origen antes de abrir la referencia. Una misma falla puede tener un registro en cada organización y otro en Plataforma.
+
+<Frame caption="La columna Veces indica cuántas veces se registró la falla en ese origen.">
+  <img src="/manual/plataforma/img/soporte-incidentes.jpg" alt="Lista de incidentes con referencia, origen, estado, fecha y cantidad de apariciones." />
+</Frame>
+
+Tocá la referencia para consultar **Diagnóstico**. Ahí podés ver la categoría, el número de evento y el tipo de error cuando está disponible. El detalle es de solo lectura. Quien tiene lectura general en la organización ve únicamente el resumen de su organización en **De todos**.
+
+<Frame caption="Usá la referencia para identificar el incidente sin compartir el diagnóstico.">
+  <img src="/manual/plataforma/img/soporte-diagnostico.jpg" alt="Detalle de una falla con sus datos de origen y el diagnóstico reservado a Plataforma." />
+</Frame>
+
+### Incidentes de Plataforma en Jira
+
+Los incidentes automáticos de Plataforma se prueban con Jira simulado. La captura y el envío reales siguen desactivados. En esta simulación, el proyecto **SOP** recibe solo una referencia propia del incidente que no identifica a nadie y un resumen seguro. El diagnóstico queda en la aplicación. No se envían datos de personas ni de organizaciones.
+
+En la simulación, la aplicación busca el incidente después de guardar la falla. Si se interrumpe el envío, la tarea diaria vuelve a buscarlo por su referencia antes de intentar crearlo. También revisa los cierres aunque la falla no se repita.
+
+Cuando el incidente pasa a **Listo** en Jira simulado, queda resuelto en la aplicación. Si la misma falla vuelve a ocurrir, se cuenta cada repetición y se reabre una sola vez por resolución. Un reintento o una confirmación de entrega perdida no suman otra reapertura. Después de una nueva resolución puede volver a abrirse.
+
+Para consultar un pedido de una persona, elegí **Pedidos** y abrí su pedido.
 
 ## Consultar desde el Asistente
 
@@ -55,18 +94,25 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 | Mensaje | Qué hacer |
 |---|---|
+| «Cambió la entrega» o «No pudimos confirmar el resultado» | Tocá **Volver a leer** y comprobá el estado antes de decidir si todavía hace falta intervenir. Evitá volver a cargar el pedido. |
 | «No hay pedidos con esos filtros» | Revisá las fechas y quitá los filtros de estado y entrega. |
 | «No encontramos el pedido de soporte.» | Volvé a la bandeja y buscá el pedido otra vez. Si abriste un enlace anterior, comprobá si el pedido sigue disponible. |
 
 ## Para probar
 
+- Con dos copias de prueba y Jira simulado, interrumpí el envío después de guardar la falla. Comprobá que la tarea diaria de la otra copia recupere el incidente una sola vez. Pasalo a **Listo** y verificá que se cierre sin esperar otra falla.
+- En una simulación de SOP, comprobá que la falla global solo envíe la referencia y el resumen seguro. Pasala a **Listo**, repetí la falla dos veces y simulá que se pierde la confirmación. Debe haber una sola reapertura. Resolvé de nuevo y repetí la falla para verificar la siguiente reapertura.
+- Con fallas simuladas de dos organizaciones y de Plataforma, compará los orígenes y las referencias en **Incidentes**. Abrí un diagnóstico y retirá el permiso de lectura. La lista y la ficha deben desaparecer. Con permiso de configuración solamente, el enlace al diagnóstico tampoco debe mostrarlo.
 - En una simulación con un pedido de prueba, compará un comentario interno con una respuesta de Soporte que empiece con `#cliente`. Solo la respuesta marcada debe aparecer en la conversación. Abrir el detalle desde Plataforma debe conservar las novedades de quien hizo el pedido.
 
 - Compará la bandeja y la respuesta del Asistente con la misma organización y las mismas fechas. Consultá un pedido privado desde la ficha. Debe mostrar el estado sin exponer el título privado ni el detalle. Si se retira el permiso, no debe entregar filas ni cantidades.
 
+- Con un pedido privado de prueba que tenga video, reproducilo desde el detalle. Adelantá a una parte todavía sin cargar y comprobá que se reciba solo ese tramo. Desde otra sesión, retirá el permiso del operador. Al volver a adelantar, comprobá que no se carguen nuevos tramos ni se pueda renovar el acceso. Las partes ya recibidas pueden seguir visibles.
 - En los permisos de un operador, buscá **Soporte de Plataforma**. Comprobá que **Ver la bandeja de Soporte** indique que incluye los pedidos privados y las capturas. En una instalación sin Soporte, verificá que el panel de trabajos siga abriendo con su propio permiso.
 - Con un operador que solo puede administrar la configuración, abrí el enlace a un pedido. Comprobá que no se muestren ni la descripción ni las capturas. Con **Ver la bandeja de Soporte** y sin **Ver organizaciones**, verificá que puedas consultar pedidos pero no usar el filtro de organizaciones.
 - Con 1.000 resultados, verificá el total exacto. Con 1.001, buscá un pedido anterior al primer millar y abrilo. Quitá la búsqueda, tocá **Ver más** y comprobá que no se repita la última fila. Cambiá el orden y verificá que vuelva a la primera tanda.
+- Con Jira simulado y solo lectura, abrí un pedido frenado y otro sin confirmar. Verificá que no se ofrezcan acciones ni coincidencias. Con gestión, probá en computadora y celular dos coincidencias sin elección previa. Sin motivo o sin elegir una, no debe ser posible revisar el vínculo.
+- Cancelá en la revisión, probá un código rechazado y quitá la gestión durante la verificación. Ninguno debe cambiar la entrega. Probá vincular y reanudar con un motivo y un código válido. Ante dos clics, verificá una sola intervención, su registro y la actualización del detalle. Si cambia la versión o se corta la respuesta, comprobá que se pida volver a leer sin repetir el envío.
 - En una bandeja de prueba, compará **Falta pasarlo a Jira**, **Sin confirmar** y **Frenado**. Los dos primeros deben sumar al total que falta pasar. Ninguno debe ofrecer un enlace a Jira.
 - Abrí una captura de un pedido privado y retirale al operador el permiso de lectura desde otra sesión. Al actualizarse el acceso, deben desaparecer la imagen, el detalle y la lista. Probalo también mientras se carga la tanda siguiente.
 

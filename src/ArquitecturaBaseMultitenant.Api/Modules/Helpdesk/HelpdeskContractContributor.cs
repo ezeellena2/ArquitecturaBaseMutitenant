@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -18,29 +19,46 @@ using Contract = ArquitecturaBaseMultitenant.Api.OpenApi.HttpContractDocumentati
 namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk;
 
 /// <summary>Publica el acceso, los límites y los ejemplos de Soporte sin acoplar el exportador al módulo.</summary>
-internal sealed class HelpdeskContractContributor : IHttpContractContributor
+internal sealed partial class HelpdeskContractContributor : IHttpContractContributor
 {
     private const string Organization = "/api/organization/helpdesk";
     private const string Platform = "/api/platform/helpdesk";
     private const string Requests = "/requests";
+    private const string Incidents = "/incidents";
+    private const string IncidentDetail = Incidents + "/{id}";
     private const string Similar = Organization + Requests + "/similar/search";
     private const string Detail = Requests + "/{id}";
+    private const string Intervention = Platform + Detail + "/intervention";
     private const string Capture = Detail + "/captures/{fileId}";
     private const string Settings = Platform + "/settings";
     private const string NoticePreferences = Organization + "/notice-preferences";
     private const string Mute = Organization + Detail + "/mute";
     private const int MaxCaptures = ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettingsLimits.MaxCaptures;
 
+    private static void DescribeBudgets(OpenApiDocument document)
+    {
+        var schemas = document.Components?.Schemas;
+        if (schemas is null
+            || !schemas.TryGetValue(nameof(UpdateHelpdeskSettingsHttpRequest), out var request)
+            || request.Properties is not { } fields
+            || !schemas.TryGetValue(nameof(HelpdeskSettingsResponse), out var response)
+            || response.Properties is not { } model)
+            return;
+
+        foreach (var name in new[] { "dailyClassificationBudget", "monthlyClassificationBudget" })
+            fields[name] = model[name];
+    }
+
     public void Describe(OpenApiDocument document)
     {
         LimitCollection(document, nameof(HelpdeskLimitsResponse), "captureTypes", 2);
         LimitCollection(document, nameof(PlatformHelpdeskRequestsResponse), "items", CursorRequest.MaxLimit);
         LimitCollection(document, nameof(HelpdeskRequestPageResponse), "items", CursorRequest.MaxLimit);
-        LimitCollection(document, nameof(HelpdeskRequestDetailResponse), "captures", MaxCaptures);
-        LimitCollection(document, nameof(PlatformHelpdeskRequestDetailResponse), "captures", MaxCaptures);
+        LimitCollection(document, nameof(HelpdeskRequestDetailResponse), "captures", MaxCaptures + 1);
+        LimitCollection(document, nameof(PlatformHelpdeskRequestDetailResponse), "captures", MaxCaptures + 1);
 
         Api(document, Organization + "/limits", HttpMethod.Get, [Permissions.Helpdesk.Request],
-            "Informa los topes vigentes y si se pueden adjuntar capturas.", HelpdeskContractExamples.Limits);
+            "Informa los topes de capturas. Si video está disponible se admite además un solo video.", HelpdeskContractExamples.Limits);
         Api(document, Organization + "/own-requests", HttpMethod.Get, [Permissions.Helpdesk.Request],
             "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso.",
             HelpdeskContractExamples.OwnPage);
@@ -54,7 +72,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             "Alcanza uno de los permisos. Sin lectura general se ven los propios y seguidos del período actual y los compartidos abiertos.",
             HelpdeskContractExamples.Detail);
         Api(document, Organization + Capture, HttpMethod.Get, [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll],
-            "Alcanza uno de los permisos. Revalida el acceso al pedido y devuelve una sola captura.", null);
+            "Alcanza uno de los permisos. Revalida el acceso al pedido y devuelve una sola captura." + PlaybackRead, null);
 
         Api(document, Platform + Requests, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
             "Busca en toda la bandeja. Continúa con after y limit. Cada total indica si supera los mil resultados.",
@@ -62,15 +80,46 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         Api(document, Platform + Detail, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
             "Registra la consulta antes de entrar a la organización a leer el pedido.", HelpdeskContractExamples.PlatformDetail);
         Api(document, Platform + Capture, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
-            "Registra cada consulta de una captura antes de acceder a la organización.", null);
+            "Registra cada consulta de una captura antes de acceder a la organización." + PlaybackRead, null);
+        DescribeBudgets(document);
         Api(document, Settings, HttpMethod.Get, [PlatformPermissions.Settings.Manage],
             "Devuelve los topes y la versión que se debe enviar al modificarlos.", HelpdeskContractExamples.Settings);
         Api(document, Settings, HttpMethod.Put, [PlatformPermissions.Settings.Manage],
             "Actualiza los topes con motivo y versión. La conservación sin cambios debe cubrir al menos el plazo tras el cierre.",
             HelpdeskContractExamples.UpdatedSettings);
+        DescribeIntervention(document);
+        DescribeVideo(document);
         DescribeConversation(document);
         DescribeNotices(document);
+        DescribeIncidents(document);
         DescribeWebhook(document);
+    }
+
+    private static void DescribeIntervention(OpenApiDocument document)
+    {
+        LimitCollection(document, nameof(HelpdeskInterventionResponse), "candidates", IHelpdeskTicketClient.PageSize);
+        RequireField(document, nameof(HelpdeskInterventionHttpRequest), "action", JsonSchemaType.String, 1);
+        RequireField(document, nameof(HelpdeskInterventionHttpRequest), "reason", JsonSchemaType.String, 1);
+        RequireField(document, nameof(HelpdeskInterventionHttpRequest), "version", JsonSchemaType.Integer);
+        Api(document, Intervention, HttpMethod.Get, [PlatformPermissions.Helpdesk.Manage],
+            "Devuelve Link con las coincidencias verificadas sin preselección o Resume sin opciones.",
+            HelpdeskContractExamples.Intervention);
+        Api(document, Intervention, HttpMethod.Put, [PlatformPermissions.Helpdesk.Manage],
+            "Requiere segundo factor reciente, motivo y versión. Enviar key solo para Link. Tras confirmar, releer la ficha.", null);
+    }
+
+    private static void DescribeIncidents(OpenApiDocument document)
+    {
+        LimitCollection(document, nameof(PlatformHelpdeskIncidentsResponse), "items", CursorRequest.MaxLimit);
+        Api(document, Organization + IncidentDetail, HttpMethod.Get, [Permissions.Helpdesk.ReadAll],
+            "Permite ver la referencia, la fecha y el estado del pedido de Sistema de la organización.",
+            HelpdeskContractExamples.IncidentSummary);
+        Api(document, Platform + Incidents, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Lista los incidentes globales y de organizaciones, del más reciente al más antiguo. Continuá con after y limit.",
+            HelpdeskContractExamples.Incidents);
+        Api(document, Platform + IncidentDetail, HttpMethod.Get, [PlatformPermissions.Helpdesk.Read],
+            "Muestra el incidente, las repeticiones y el diagnóstico técnico sin el mensaje de la excepción.",
+            HelpdeskContractExamples.IncidentDetail);
     }
 
     private static void DescribeNotices(OpenApiDocument document)
@@ -125,9 +174,10 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
     {
         if (Contract.Find(document, path, method) is not { } operation) return;
         var platform = path.StartsWith(Platform, StringComparison.Ordinal);
-        var create = method == HttpMethod.Post && path != Similar;
+        var create = RequiresKey(path, method);
         Contract.Describe(document, path, method, description, Errors(path, method), idempotent: create, authenticated: true,
             examples: method == HttpMethod.Put && path == Settings ? HelpdeskContractExamples.Update
+                : path == Intervention && method == HttpMethod.Put ? HelpdeskContractExamples.InterventionBody
                 : HelpdeskContractExamples.ConversationBody(path));
         Contract.CamelCaseQueryParameters(operation);
 
@@ -146,7 +196,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
             if (path.EndsWith(Capture, StringComparison.Ordinal)) DescribeCapture(operation);
             return;
         }
-        var status = create ? "202" : "200";
+        var status = create && path != Videos ? "202" : "200";
         Contract.AddJsonResponseExample(operation, status, "s1", HelpdeskContractExamples.Json(example));
         if (operation.Responses?.TryGetValue(status, out var value) == true && value is OpenApiResponse response)
         {
@@ -159,6 +209,12 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         }
     }
 
+    private static bool CanReturnRequestNotFound(string path, HttpMethod method) =>
+        path == NoticePreferences || path.StartsWith(Organization + Detail, StringComparison.Ordinal)
+        || path.EndsWith(IncidentDetail, StringComparison.Ordinal)
+        || path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal)
+        || path == Block || method == HttpMethod.Post;
+
     private static List<HttpContractError> Errors(string path, HttpMethod method)
     {
         List<HttpContractError> errors =
@@ -170,22 +226,29 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
         ];
         if (path.StartsWith(Organization, StringComparison.Ordinal))
             errors.Add(Contract.CoreError(403, "Legal.AcceptanceRequired"));
-        if (path == NoticePreferences || path.StartsWith(Organization + Detail, StringComparison.Ordinal)
-            || path.EndsWith(Detail, StringComparison.Ordinal) || path.EndsWith(Capture, StringComparison.Ordinal) || method == HttpMethod.Post)
+        if (CanReturnRequestNotFound(path, method))
             errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
         if (path != Organization + "/limits" && (path != Settings || method == HttpMethod.Put))
         {
             errors.Add(Contract.CoreError(400, ApiErrorCodes.InvalidRequest));
             errors.Add(Contract.CoreError(400, ValidationError.ErrorCode));
         }
-        if (method == HttpMethod.Put && (path is Settings or NoticePreferences or Mute) || method == HttpMethod.Delete)
+        if (path == Intervention)
+        {
+            errors.Add(ModuleError(404, HelpdeskRequestErrors.NotFoundCode));
+            errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
+            errors.Add(Contract.CoreError(503, ApiErrorCodes.ServiceUnavailable));
+        }
+        else if (path == Settings && method == HttpMethod.Get)
+            errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
+        else if (method == HttpMethod.Put && (path is Settings or NoticePreferences or Mute) || method == HttpMethod.Delete)
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict, "version"));
         else if (path.EndsWith("/seen", StringComparison.Ordinal))
             errors.Add(ModuleError(409, HelpdeskRequestErrors.SeenAheadCode));
         else if (path.StartsWith(Organization + Detail + "/", StringComparison.Ordinal)
-            && !path.EndsWith(Capture, StringComparison.Ordinal))
+            && !path.EndsWith(Capture, StringComparison.Ordinal) && !path.EndsWith(Playback, StringComparison.Ordinal))
             errors.Add(Contract.CoreError(409, ApiErrorCodes.ConcurrencyConflict));
-        if (method == HttpMethod.Post && path != Similar)
+        if (RequiresKey(path, method))
             errors.AddRange([
                 Contract.CoreError(400, ApiErrorCodes.IdempotencyKeyRequired),
                 Contract.CoreError(409, ApiErrorCodes.InProgress),
@@ -207,9 +270,14 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
 
     private static void DescribeCapture(OpenApiOperation operation)
     {
-        HttpFileContractDocumentation.Describe(operation, thumbnail: true);
+        HttpFileContractDocumentation.Describe(operation, thumbnail: true, ranges: true);
         if (operation.Responses?.TryGetValue("200", out var response) == true && response is OpenApiResponse { Content: { } images })
-            images["image/png"] = new OpenApiMediaType { Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" } };
+        {
+            images["image/png"] = Binary();
+            images["video/mp4"] = Binary();
+        }
+        if (operation.Responses?.TryGetValue("206", out var partial) == true && partial is OpenApiResponse video)
+            video.Content = new Dictionary<string, OpenApiMediaType> { ["video/mp4"] = Binary() };
     }
 
     private static void DescribeUpload(OpenApiOperation operation)
@@ -227,6 +295,12 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
                 ["screen"] = new OpenApiSchema { Type = JsonSchemaType.String },
                 ["screenPath"] = new OpenApiSchema { Type = JsonSchemaType.String },
                 ["lastTraceId"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                ["videoGrantId"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Format = "uuid",
+                    Description = "Reserva del video ya completada en el período de membresía actual."
+                },
                 ["files[]"] = new OpenApiSchema
                 {
                     Type = JsonSchemaType.Array,

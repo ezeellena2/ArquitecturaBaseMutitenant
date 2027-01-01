@@ -23,6 +23,7 @@ Antes de cambiar la conducta o los límites de un área, leé su ficha en `docs/
 
 | Si vas a… | Leé |
 |---|---|
+| planificar o cerrar cualquier desarrollo, incluso una pantalla o un reporte | [ciclo de vida e históricos](docs/rules/ciclo-de-vida.md) · paso 3 obligatorio, proyección a diez años o exclusión justificada, contraste con código y pruebas al cierre |
 | guardar algo en la base | [guardado](docs/rules/guardado.md) |
 | devolver un error o validar | [result-y-errores](docs/rules/result-y-errores.md), [validacion](docs/rules/validacion.md) |
 | usar una fecha u hora | [fechas-y-zonas](docs/rules/fechas-y-zonas.md) |

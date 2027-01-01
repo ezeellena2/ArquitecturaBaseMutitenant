@@ -5,11 +5,14 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
+/// <summary>Ubicación privada y herramientas locales configuradas por la instalación.</summary>
 public sealed class LocalFileStoreOptions
 {
+    public string VideoToolDirectory { get; set; } = string.Empty;
     public string RootPath { get; set; } = Path.Combine(Path.GetTempPath(), "arquitectura-private-files");
 }
 
+/// <summary>Guarda contenido y anotaciones de cargas incompletas fuera del sitio público.</summary>
 internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : IFileStore, IFileStoreMaintenance
 {
     private const string PlatformOwner = "platform";

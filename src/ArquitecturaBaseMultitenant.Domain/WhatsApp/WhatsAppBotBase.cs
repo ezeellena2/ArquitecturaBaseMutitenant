@@ -3,8 +3,18 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
-/// <summary>Una opción del menú del bot: pasa a un equipo o contesta un texto (ADR 0038). La del sistema de Plataforma no se guarda.</summary>
-public sealed record WhatsAppBotOption(Guid Id, string Label, WhatsAppBotAction Action, Guid? TeamId, string? Reply);
+/// <summary>Destino del menú. Solo Plataforma puede ofrecer el recorrido guiado de Soporte.</summary>
+public sealed record WhatsAppBotOption(Guid Id, string Label, WhatsAppBotAction Action, Guid? TeamId, string? Reply)
+{
+    public static bool IsValidDestination(WhatsAppBotAction action, Guid? teamId, string? reply, bool platform) =>
+        action switch
+        {
+            WhatsAppBotAction.Team => teamId is { } team && team != Guid.Empty && reply is null,
+            WhatsAppBotAction.Reply => teamId is null && reply is { Length: > 0 and <= WhatsAppTextLimits.BotText },
+            WhatsAppBotAction.Support => platform && teamId is null && reply is null,
+            _ => false,
+        };
+}
 
 /// <summary>Un día de atención en la zona del bot: desde la hora de apertura (incluida) hasta la de cierre (excluida).</summary>
 public sealed record WhatsAppBotHours(DayOfWeek Day, TimeOnly From, TimeOnly To);
@@ -74,9 +84,7 @@ public abstract class WhatsAppBotBase : Entity, IVersioned, IAuditable
         return true;
     }
 
-    private static bool IsValid(WhatsAppBotOption option) =>
-        option.Id != Guid.Empty && option.Label is { Length: > 0 and <= WhatsAppTextLimits.MenuLabel } && Enum.IsDefined(option.Action)
-        && (option.Action == WhatsAppBotAction.Team
-            ? option.TeamId is { } team && team != Guid.Empty && option.Reply is null
-            : option.TeamId is null && option.Reply is { Length: > 0 and <= WhatsAppTextLimits.BotText });
+    private bool IsValid(WhatsAppBotOption option) =>
+        option.Id != Guid.Empty && option.Label is { Length: > 0 and <= WhatsAppTextLimits.MenuLabel }
+        && WhatsAppBotOption.IsValidDestination(option.Action, option.TeamId, option.Reply, this is PlatformWhatsAppBot);
 }

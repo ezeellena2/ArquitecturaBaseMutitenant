@@ -3,7 +3,9 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk;
@@ -13,7 +15,7 @@ internal static class HelpdeskContractExamples
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new JsonStringEnumConverter(), new Json.MoneyJsonConverter() },
     };
 
     private static readonly DateTime CreatedAtUtc = new(2026, 12, 28, 13, 15, 0, DateTimeKind.Utc);
@@ -23,6 +25,8 @@ internal static class HelpdeskContractExamples
     private static readonly HelpdeskRequestListItemResponse WithAuthor = Own with { RequestedBy = "Ana Ejemplo" };
 
     public static HelpdeskLimitsResponse Limits => new(10, 5, 5, ["image/png", "image/jpeg"], true);
+    public static HelpdeskVideoGrantResponse Video => new(Guid.Parse("11000000-0000-4000-8000-000000000008"),
+        CreatedAtUtc.Add(HelpdeskVideoGrant.Lifetime), false);
     public static HelpdeskSimilarResponse Similar => new([
         new(Guid.Parse("11000000-0000-4000-8000-000000000006"), null, "Falla al guardar", HelpdeskRequestStatus.InProgress)]);
     public static HelpdeskCreatedResponse Created => new(Own.Id, Own.Title, Own.Status);
@@ -38,6 +42,14 @@ internal static class HelpdeskContractExamples
         Own.Id, Guid.Parse("11000000-0000-4000-8000-000000000003"), "Organización de ejemplo", Own.Title,
         Own.Type, Own.Status, Own.Number, CreatedAtUtc, Own.IsPrivate, HelpdeskDeliveryState.Pending, null)], null, false, 1, false), 1, 1, false, false);
 
+    private static readonly PlatformHelpdeskIncidentResponse Incident = new(
+        Guid.Parse("11000000-0000-4000-8000-000000000007"), Guid.Parse("11000000-0000-4000-8000-000000000003"),
+        "Organización de ejemplo", "S-11000000000040008000000000000007", CreatedAtUtc, HelpdeskRequestStatus.Received, 3);
+    public static HelpdeskFailureSummary IncidentSummary => new(Incident.Reference, Incident.OccurredAtUtc, Incident.Status);
+    public static PlatformHelpdeskIncidentsResponse Incidents => new([Incident], null, false);
+    public static PlatformHelpdeskIncidentDetailResponse IncidentDetail => new(Incident,
+        new HelpdeskFailureDiagnosis("Example.Service", 103, "System.InvalidOperationException"));
+
     public static HelpdeskMessageResponse Reply => new(Guid.Parse("11000000-0000-4000-8000-000000000004"),
         null, false, "Pude volver a entrar.", CreatedAtUtc, null, HelpdeskDeliveryState.Pending);
     public static HelpdeskMessagePageResponse Messages => new([Reply], null, false, null, null);
@@ -49,6 +61,7 @@ internal static class HelpdeskContractExamples
         object? body = path.Split('/')[^1] switch
         {
             "search" => new HelpdeskSimilarHttpRequest("guardar"),
+            "videos" => new HelpdeskVideoHttpRequest(2048, "video/mp4"),
             "joins" => new HelpdeskJoinHttpRequest(Reply.Text, 5),
             "replies" => new HelpdeskReplyHttpRequest(Reply.Text),
             "confirmation" => new HelpdeskConfirmationHttpRequest(false, Guid.Parse("11000000-0000-4000-8000-000000000005"),
@@ -61,15 +74,37 @@ internal static class HelpdeskContractExamples
         return body is null ? null : new Dictionary<string, JsonNode> { ["s2"] = JsonSerializer.SerializeToNode(body, Options)! };
     }
 
-    public static HelpdeskSettingsResponse Settings => new(10, 5, 5, 90, 365, 7);
-    public static HelpdeskSettingsResponse UpdatedSettings => Settings with { MaxCaptures = 4, Version = 8 };
+    public static HelpdeskInterventionResponse Intervention => new("Link", 8,
+        [new("SOP-284", CreatedAtUtc), new("SOP-285", CreatedAtUtc.AddMinutes(2))]);
+
+    public static IReadOnlyDictionary<string, JsonNode> InterventionBody => new Dictionary<string, JsonNode>
+    {
+        ["elegir"] = JsonSerializer.SerializeToNode(new HelpdeskInterventionHttpRequest("Link", 8, "SOP-285",
+            "Verifiqué el pedido correcto."), Options)!,
+        ["reanudar"] = JsonSerializer.SerializeToNode(new HelpdeskInterventionHttpRequest("Resume", 9, null,
+            "Recuperamos el acceso al proyecto."), Options)!,
+    };
+
+    public static HelpdeskSettingsResponse Settings => new(10, 5, 5, 90, 365, 7)
+    {
+        ClassificationCurrency = HelpdeskTexts.Get("Classification.BillingCurrency", System.Globalization.CultureInfo.InvariantCulture),
+    };
+    public static HelpdeskSettingsResponse UpdatedSettings => Settings with
+    {
+        MaxCaptures = 4,
+        Version = 8,
+        DailyClassificationBudget = new Money(0m, CurrencyCode.Create(Settings.ClassificationCurrency!).Value),
+        MonthlyClassificationBudget = new Money(0m, CurrencyCode.Create(Settings.ClassificationCurrency!).Value),
+    };
 
     public static IReadOnlyDictionary<string, JsonNode> Update => new Dictionary<string, JsonNode>
     {
         ["s1"] = JsonSerializer.SerializeToNode(new UpdateHelpdeskSettingsHttpRequest(UpdatedSettings.RequestsPerHour,
             UpdatedSettings.MaxCaptures, UpdatedSettings.MaxCaptureMegabytes, UpdatedSettings.ClosedRetentionDays,
             UpdatedSettings.InactiveRetentionDays, Settings.Version, "Reducir la cantidad de capturas por pedido.",
-            UpdatedSettings.ConfirmationDays), Options)!,
+            UpdatedSettings.ConfirmationDays, UpdatedSettings.DailyIncidentLimit,
+            UpdatedSettings.VideoMaxBytes, UpdatedSettings.VideoMaxDurationSeconds, UpdatedSettings.VideoGrantsPerHour,
+            UpdatedSettings.DailyClassificationBudget, UpdatedSettings.MonthlyClassificationBudget), Options)!,
     };
 
     public static IDictionary<string, IOpenApiExample> Create => new Dictionary<string, IOpenApiExample>

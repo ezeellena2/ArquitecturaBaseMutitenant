@@ -7,6 +7,8 @@ description: Usá esta skill al iniciar, diseñar, planificar o implementar una 
 
 Tomá como raíz el back donde vive esta skill. Si arrancaste en el front, está en `../ArquitecturaBaseMutitenant`. Leé el [AGENTS del back](../../../AGENTS.md) y, si hay interfaz o contrato, el de `../ArquitecturaBaseMutitenantFront`. Aplicá la [guía de desarrollo](../../../docs/guides/nuevo-desarrollo.md) durante el trabajo. Esa guía es también la que se publica en Mintlify.
 
+**[Ciclo de vida](../../../docs/rules/ciclo-de-vida.md).** Antes de la spec evaluá por familia las altas y lecturas, bytes, diez años, estado actual, historia, análisis, índices, retención, recuperación, aislamiento y prueba de volumen. Revalidá al cierre también una exclusión.
+
 ## 1. Elegí el alcance antes de editar
 
 Para un desarrollo nuevo, después de consultar el manual, empezá por [Premisas](../../../docs/guides/nuevo-desarrollo.md#premisas-del-plan). Desde el back usá `node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/<área>/plan.md --crear "Título"` o `--actualizar` sobre su plan abierto. Mostrá los pendientes al planificar, resolvé los rojos antes de programar y verificá con `--cierre` contra código y pruebas al entregar. Respetá las respuestas y tareas existentes. Los bugs y arreglos quedan fuera.

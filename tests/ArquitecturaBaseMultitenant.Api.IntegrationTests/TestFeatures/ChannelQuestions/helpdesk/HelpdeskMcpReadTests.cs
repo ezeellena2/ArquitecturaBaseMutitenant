@@ -2,7 +2,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using Microsoft.Extensions.DependencyInjection;
 using static ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations.McpTestData;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.ChannelQuestions.Helpdesk;
@@ -70,6 +74,42 @@ public sealed class HelpdeskMcpReadTests(ApiFactory factory)
         var withoutModule = await ToolsAsync(absent, both);
         foreach (var key in new[] { Limits, List, Report })
             await DeniedAsync(absent, both, withoutModule, key);
+    }
+
+    [Fact]
+    public async Task Technical_detail_reads_only_the_shared_support_replies_in_its_organization()
+    {
+        const string detail = "org_helpdesk_request_v1";
+        using var host = HelpdeskTestHost.Installed(factory);
+        using var owner = Client(host);
+        var account = await AccountJourney.RegisterAsync(host, owner, Ct);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, owner, account, "Lectura de respuestas");
+        await EnableAsync(factory, tenant);
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+        var shared = await HelpdeskReplyReaderTests.SeedAsync(services, account.UserId, HelpdeskVisibility.Shared);
+        var personal = await HelpdeskReplyReaderTests.SeedAsync(services, account.UserId, HelpdeskVisibility.Private);
+        using var client = Client(host);
+        var token = await IssueAsync(owner, Permissions.Helpdesk.ReadAll);
+        var tools = await ToolsAsync(client, token);
+        Assert.Contains(detail, tools);
+        await DeniedAsync(client, token, tools, "my_helpdesk_messages_v1");
+        var value = (await ReadAsync(client, token, detail, new { id = shared.Id })).GetProperty("value");
+        Assert.Equal(["items", "url"], value.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(5, value.GetProperty("items").GetArrayLength());
+        Assert.Equal("Editada", value.GetProperty("items")[0].GetProperty("text").GetString());
+        Assert.DoesNotContain(account.UserId.ToString(), value.GetRawText());
+        foreach (var id in new[] { personal.Id, Guid.CreateVersion7() })
+        {
+            var denied = await CallAsync(client, token, detail, new { id });
+            Assert.True(denied.GetProperty("result").GetProperty("isError").GetBoolean());
+            Assert.DoesNotContain("Editada", denied.GetRawText());
+        }
+        var limited = await IssueAsync(owner, Permissions.Helpdesk.Request);
+        await DeniedAsync(client, limited, await ToolsAsync(client, limited), detail);
+        using var absent = Client(factory);
+        await DeniedAsync(absent, token, await ToolsAsync(absent, token), detail);
     }
 
     private static async Task DeniedAsync(HttpClient client, string token, string[] tools, string key)

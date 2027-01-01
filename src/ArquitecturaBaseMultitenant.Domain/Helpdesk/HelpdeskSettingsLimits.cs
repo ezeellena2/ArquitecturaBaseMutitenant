@@ -7,6 +7,14 @@ public static class HelpdeskSettingsLimits
     public const int MinRequestsPerHour = 1;
     public const int MaxRequestsPerHour = 100;
 
+    public const int VideoMegabyte = 1024 * 1024;
+    public const int MaxVideoBytes = 100 * VideoMegabyte;
+    public const int DefaultVideoMaxBytes = MaxVideoBytes;
+    public const int VideoMinute = 60;
+    public const int MaxVideoSeconds = 10 * VideoMinute;
+    public const int DefaultVideoMaxDurationSeconds = 300;
+    public const int DefaultVideoGrantsPerHour = 10;
+
     public const int DefaultCaptures = 5;
     public const int MinCaptures = 0;
     public const int MaxCaptures = 10;
@@ -18,6 +26,9 @@ public static class HelpdeskSettingsLimits
     public const int DefaultConfirmationDays = 7;
     public const int MinConfirmationDays = 1;
     public const int MaxConfirmationDays = 90;
+
+    public const int DefaultDailyIncidentLimit = 20;
+    public const int MinDailyIncidentLimit = 0;
 
     public const int DefaultClosedRetentionDays = 90;
     public const int MinClosedRetentionDays = 30;

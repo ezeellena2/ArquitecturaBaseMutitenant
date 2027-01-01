@@ -16,13 +16,15 @@ Elegir modelo, origen de fondos y privacidad, con gasto controlado por organizac
 
 Cada organización podrá cargar su propia clave de OpenRouter. En cada uso se comprobarán el titular, la credencial vigente, los permisos, la finalidad y los límites. El consumo de una organización quedará separado del de las demás y del de Plataforma. Si una clave se revoca o se agota un límite, se detendrá esa operación sin recurrir a otra cuenta.
 
-Se conservan las conexiones directas y el orden de 318. La decisión no autoriza activar servicios, cargar claves reales, consumir saldo, cambiar quién paga Soporte ni habilitar prepago.
+**Clasificación de Soporte · 31/12/2026.** Tanto en el ensayo como en producción paga Plataforma, con su conexión general y dos topes configurables para esta tarea, diario y mensual. La reserva debe caber en ambos. El cambio de día conserva lo consumido y reservado del mes en curso. Si falta un tope, se agotó o no se puede comprobar, Soporte recibe el pedido una vez sin clasificarlo. Nunca usa la clave, el saldo o el cupo de la organización. Los importes del ensayo no fijan los límites de producción. Los dos topes se revisan juntos debajo de Pedidos en la configuración de Soporte, en computadora y celular. Guardarlos exige permiso de configuración de Plataforma y motivo. El evento del operador registra ambos cambios.
+
+Se conservan las conexiones directas y el orden de 318. Solo se autorizó la simulación. Quedan fuera la activación, las claves reales, los gastos y el prepago.
 
 ### Primer tramo autorizado
 
 - **Conexión de Plataforma.** Traspaso prepara el estado, la prueba y el guardado con el [contrato de servidor](spec.md#conexión-y-titular), sin red ni claves reales. Tomar como referencia la conexión de Jira de Soporte S2. Probar rotación, permisos, vencimiento y sesión distinta.
 - **Titular y consumo.** Avisos prepara la política aislada de selección y revalidación. Probar dos organizaciones y una conexión de Plataforma. Al cambiar una autorización, descartar la entrega y atribuir lo ya consumido al titular original.
-- **Contrato y diseño.** IA coordina el contrato común y la opción de clave por organización. Período presenta ambos ámbitos en escritorio y celular. La implementación de interfaz espera el diseño aprobado. Persistencia, registro y contratos generados requieren el turno compartido. Sin activar conexiones ni anticipar fondos.
+- **Contrato y diseño.** El 31/12/2026 se aprobaron los diseños de escritorio y celular de OpenRouter. IA implementa el componente común y la conexión general en Configuración → Integraciones de Plataforma, junto a Jira. Traspaso incorpora la clave opcional debajo de los datos de la organización. Probar con datos ficticios. La persistencia, el registro y los contratos generados requieren el turno compartido. La aprobación no incluye activar conexiones, cargar claves reales ni gastar.
 
 ## Forma de trabajo
 
@@ -91,7 +93,7 @@ Queda por decidir la modalidad comercial, incluido cualquier prepago y su admini
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Qué resuelve y para quién](../../../../rules/documentacion.md) | Sí | P2-1 · Conexión de Plataforma compartida por Asistente, Soporte y otros módulos. Clave opcional por organización. | JiraConnectionService.cs | Dos organizaciones usan credenciales separadas sin mezclar consumo. |  |
-| ★ [Qué queda afuera](../../../../rules/capas-y-flujo.md) | No | Sin activar proveedores reales, cobrar, cambiar pagador, retirar proveedores directos ni habilitar prepago. |  |  |  |
+| ★ [Qué queda afuera](../../../../rules/capas-y-flujo.md) | No | Sin activar proveedores reales, cobrar, retirar proveedores directos ni habilitar prepago. La clasificación S5 se prueba solo en simulación. |  |  |  |
 | ★ [Qué puede fallar](../../../../rules/result-y-errores.md) | Sí | P2-3 · Detener el intento si falta autorización, configuración, crédito conocido cuando se exige o destino permitido. | AssistantProviderIssuePolicy.cs | Una falla de costos mantiene el catálogo y bloquea la llamada que no puede autorizarse. |  |
 
 ## 2. Módulo
@@ -113,6 +115,7 @@ Queda por decidir la modalidad comercial, incluido cualquier prepago y su admini
 | ★ [Base y migración, con dos versiones a la vez](../../../../rules/persistencia-ef.md) | Sí | P2-11 · El esquema espera turno. Agregar lectores compatibles antes de escribir y conservar ajustes directos. | migracion.md | La versión anterior sigue operando con su configuración. |  |
 | ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../../rules/datos-personales.md) | Sí | P2-12 · Proteger el secreto y limitar referencias personales al actor y período necesarios. | HelpdeskAccessGuard.cs | Finalizar la membresía invalida pruebas y usos posteriores, también al reingresar. |  |
 | ★ [Auditoría](../../../../rules/auditoria.md) | Sí | P2-13 · Registrar actor, ámbito, propósito, revisión, resultado y motivo sin claves ni contenido. | JiraConnectionService.cs | Un rechazo no revela la clave en auditoría ni en errores. |  |
+| ★ [Crecimiento e históricos a diez años](../../../../rules/ciclo-de-vida.md) | Sí | P2-54 · B6 · Crecimiento ilimitado del consumo. Hipótesis de 2 KiB por operación con reserva, comprobante e índices, sin contenido ni adjuntos. Permiso de envío efímero sin filas adicionales · Escala 10 años a 1.000 operaciones diarias, 3,65 millones de operaciones y 6,96 GiB por copia antes de purgas · Operación reservar y conciliar una sola vez por titular e intento, con límites diarios y mensuales UTC · Historia consultar por período y reconstruir totales desde los cargos conciliados · Índices titular, período e identificador de operación, con referencia única de comprobante · Retención H01 y R08, anonimizar la cuenta al darla de baja y conservar los hechos de gasto según política vigente · Aislamiento por titular, organización y permisos revalidados antes de enviar y entregar. Soporte usa exclusivamente Plataforma | OpenRouterUsageService.cs y AssistantUsageFinanceTests.cs | Volumen B6/R08 con 3,65 millones de operaciones, 90 % en una organización y mil solicitudes concurrentes al último saldo. Medir tamaño e índices en PostgreSQL, comprobar consultas acotadas, dos réplicas sin sobregiro ni doble cargo y continuidad de los demás titulares. |  |
 
 ## 4. Reglas del negocio
 
@@ -127,7 +130,7 @@ Queda por decidir la modalidad comercial, incluido cualquier prepago y su admini
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Después | P2-18 · Período prepara las diferencias de Integraciones y de la clave propia. Pantallas bloqueadas hasta aprobación. | plan-maestro.md | Validar diseño de ambos ámbitos a 1440 y 390 antes de implementar la web. |  |
+| ★ [Diseño aprobado](../../../../rules/documentacion.md) | Sí | P2-18 · Diseños de OpenRouter aprobados el 31/12/2026 para Plataforma y Organización. | [Conexión y titular](spec.md#conexión-y-titular) | Contrastar ambos ámbitos a 1440 y 390 con alta, prueba, conexión vigente, renovación, rechazo y conflicto. Verificar descarte ante cambio de sesión o pérdida del permiso. |  |
 | ★ [Textos y traducciones](../../../../rules/textos-y-traducciones.md) | Sí | P2-19 · Localizar estados, errores y etiquetas en español e inglés. | Errors.resx | Misma explicación sin credenciales en ambos idiomas. |  |
 | ★ [Paginado, búsqueda y filtros](../../../../rules/paginado-y-busqueda.md) | Sí | P2-20 · Reutilizar paginado de Uso para el detalle de consumo autorizado. | AssistantUsageReader.cs | Dos páginas sin repetición ni datos ajenos. |  |
 | ★ [Celular y accesibilidad](../../../../rules/tests.md) | Sí | P2-21 · Diseñar foco, lectura de errores y ocultación de la clave en ambos tamaños. | plan-maestro.md | Verificar teclado y móvil sin mostrar el secreto guardado. |  |

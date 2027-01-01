@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Controllers;
 [Access(Access.Business)]
 [FeatureGate(HelpdeskFeature.Key)]
 public sealed class BusinessHelpdeskController(IHelpdeskRequestService requests, IHelpdeskRequestQueryService queries,
-    IStoredFileService files) : ControllerBase
+    IStoredFileService files, IHelpdeskVideoPlaybackService playback) : ControllerBase
 {
     [HttpGet("limits")]
     [HasPermission(Permissions.Helpdesk.Request)]
@@ -93,13 +93,26 @@ public sealed class BusinessHelpdeskController(IHelpdeskRequestService requests,
     [ProducesProblem(500)]
     public async Task<IActionResult> Create([FromForm] CreateHelpdeskRequestHttpRequest request, CancellationToken ct) =>
         (await requests.CreateAsync(new CreateHelpdeskRequest(request.Type, request.Title, request.Description, request.Visibility,
-            request.LastTraceId), request.Screen, request.ScreenPath,
+            request.LastTraceId, request.VideoGrantId, Request.Form[nameof(request.VideoGrantId)].Count), request.Screen, request.ScreenPath,
             [.. Request.Form.Files.Select(part => new HelpdeskCapture(part.Name, part.FileName, part.ContentType, part.Length, part.OpenReadStream))],
             ct)).ToReferencedResult(this);
 
+    [HttpPost("requests/{id:guid}/captures/{fileId:guid}/playback")]
+    [HasAnyPermission(Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll)]
+    [ProducesResponseType(204)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    public Task<IActionResult> Playback([FromRoute] Guid id, [FromRoute] Guid fileId, CancellationToken ct) =>
+        this.IssueVideoAsync(playback, id, fileId, HelpdeskVideoResults.Lifetime, ct);
+
     [HttpGet("requests/{id:guid}/captures/{fileId:guid}")]
     [HasAnyPermission(Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll)]
-    [ProducesResponseType<byte[]>(200, "image/jpeg", "image/png")]
+    [ProducesResponseType<byte[]>(200, "image/jpeg", "image/png", "video/mp4")]
+    [ProducesResponseType<byte[]>(206, "video/mp4")]
+    [ProducesProblem(416)]
     [ProducesProblem(400)]
     [ProducesProblem(401)]
     [ProducesProblem(403)]
@@ -107,5 +120,7 @@ public sealed class BusinessHelpdeskController(IHelpdeskRequestService requests,
     [ProducesProblem(500)]
     public async Task<IActionResult> Capture([FromRoute] Guid id, [FromRoute] Guid fileId, [FromQuery] StoredFileVariant? variant,
         CancellationToken ct) =>
-        (await files.OpenAsync(HelpdeskCapture.Use, new(fileId, id), variant ?? StoredFileVariant.Content, ct)).ToFileResult(this);
+        this.HasVideoProof(variant)
+            ? await this.OpenVideoAsync(playback, id, fileId, ct)
+            : (await files.OpenAsync(HelpdeskCapture.Use, new(fileId, id), variant ?? StoredFileVariant.Content, ct)).ToFileResult(this);
 }

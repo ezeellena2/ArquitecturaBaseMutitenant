@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -14,13 +16,28 @@ public static partial class HelpdeskModule
     private static void AddRequestServices(this IServiceCollection services)
     {
         services.AddScoped<HelpdeskAccessGuard>();
+        services.AddScoped<HelpdeskInterventionGuard>();
+        services.AddScoped<HelpdeskInterventionWriter>();
+        services.AddScoped<IHelpdeskInterventionService, HelpdeskInterventionService>();
         services.AddScoped<IHelpdeskDeletionService, HelpdeskDeletionService>();
         services.AddScoped<IHelpdeskSimilarService, HelpdeskSimilarService>();
         services.AddScoped<IHelpdeskJoinService, HelpdeskJoinService>();
         services.AddScoped<IHelpdeskConversationService, HelpdeskConversationService>();
         services.AddScoped<IDurableIdempotencyContributor, HelpdeskMessageIdempotencyContributor>();
         services.AddScoped<HelpdeskSubmissionGuard>();
-        services.AddScoped<IFileUseContributor, HelpdeskFileUseContributor>();
+        services.AddScoped<HelpdeskFileUseContributor>();
+        services.AddScoped<IFileUseContributor>(provider => provider.GetRequiredService<HelpdeskFileUseContributor>());
+        services.AddScoped<HelpdeskVideoUseContributor>();
+        services.AddScoped<IFileUseContributor>(provider => provider.GetRequiredService<HelpdeskVideoUseContributor>());
+        services.AddScoped<HelpdeskVideoPlatformGuard>();
+        services.AddScoped<HelpdeskVideoDeliveryGuard>();
+        services.AddScoped<HelpdeskVideoPlaybackGuard>();
+        services.AddScoped<HelpdeskVideoProofGuard>();
+        services.AddScoped<HelpdeskVideoUploadGuard>();
+        services.AddScoped<IHelpdeskVideoPlaybackService, HelpdeskVideoPlaybackService>();
+        services.AddScoped<IHelpdeskVideoUploadService, HelpdeskVideoUploadService>();
+        services.AddScoped<IHelpdeskVideoReservationService, HelpdeskVideoReservationService>();
+        services.AddScoped<IDurableIdempotencyContributor, HelpdeskVideoIdempotencyContributor>();
         services.AddScoped<HelpdeskCaptureWriter>();
         services.AddScoped<PlatformHelpdeskAccessGuard>();
         services.AddScoped<IPlatformHelpdeskDetailService, PlatformHelpdeskDetailService>();
@@ -36,7 +53,16 @@ public static partial class HelpdeskModule
         services.AddScoped<IHelpdeskSyncStep, HelpdeskConversationDeliveryStep>();
         services.AddHelpdeskPrivacy();
         services.AddHelpdeskSync();
-        services.AddScoped<IHelpdeskRequestService, HelpdeskRequestService>();
+        services.AddScoped<HelpdeskRequestService>();
+        services.AddScoped<IHelpdeskRequestService>(sp => sp.GetRequiredService<HelpdeskRequestService>());
+        services.AddScoped<IHelpdeskChatOrderService>(sp => sp.GetRequiredService<HelpdeskRequestService>());
+        services.AddScoped<HelpdeskChatRouteResolver>();
+        services.AddScoped<IHelpdeskChatChannel, HelpdeskChatChannelResolver>();
+        services.AddScoped<IHelpdeskChatSource, HelpdeskChatSource>();
+        services.AddScoped<HelpdeskChatOrderRequester>();
+        services.AddScoped<HelpdeskChatReplyIssuer>();
+        services.AddScoped<IServiceRequestIntake, HelpdeskChatWriter>();
+        services.AddScoped<IServiceRequestReplySource, HelpdeskChatReplyBuilder>();
         services.AddScoped<IHelpdeskMessageQueryService, HelpdeskMessageQueryService>();
         services.AddScoped<IHelpdeskRequestQueryService, HelpdeskRequestQueryService>();
         services.AddScoped<IDurableIdempotencyContributor, HelpdeskRequestIdempotencyContributor>();

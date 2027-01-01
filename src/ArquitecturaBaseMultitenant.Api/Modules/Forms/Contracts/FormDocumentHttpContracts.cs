@@ -5,13 +5,16 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 
+/// <summary>Busca y cuenta documentos por formulario. Usá form para uno o forms para hasta 100, sin combinarlos.</summary>
 public sealed record FormDocumentFiltersHttpRequest(Guid? Form, IReadOnlyList<FormRecordRespondentFilterHttpInput>? Senders,
     FormRecordReceivedFilterHttpInput? Received, IReadOnlyList<FormDocumentState>? States, IReadOnlyList<string>? Companies,
-    string? Search, int? Page, int? PageSize, string? Sort, FormRespondentKind? SenderKind = null)
+    string? Search, int? Page, int? PageSize, string? Sort, FormRespondentKind? SenderKind = null,
+    IReadOnlyList<Guid>? Forms = null)
 {
     internal FormDocumentSearchRequest ToApplication() => new()
     {
         Form = Form,
+        Forms = Forms,
         SenderKind = SenderKind,
         Senders = Senders is null ? [] : [.. Senders.Select(sender =>
             sender is null ? null : new FormRecordRespondentInput(sender.Kind, sender.Id))],

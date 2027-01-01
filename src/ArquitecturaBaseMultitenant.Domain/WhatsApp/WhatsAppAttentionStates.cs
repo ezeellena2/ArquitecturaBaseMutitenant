@@ -49,7 +49,7 @@ public enum WhatsAppBroadcastPauseReason
 /// <summary><c>Uncertain</c> («Sin confirmar», decisión 255) se deriva al leer, desde la cola: no cuenta como enviado ni como «No llegó».</summary>
 public enum WhatsAppRecipientStatus { Pending, Sent, Delivered, Read, Replied, Unsubscribed, Failed, Uncertain, Queued }
 
-public enum WhatsAppBotAction { Team, Reply }
+public enum WhatsAppBotAction { Team, Reply, Support }
 
 public enum WhatsAppAudienceKind { AllAccepting, Tag }
 

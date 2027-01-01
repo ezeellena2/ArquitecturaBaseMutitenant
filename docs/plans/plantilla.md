@@ -34,6 +34,8 @@ Cada tablero con su nombre real del lienzo, los estados que se dibujan, el recor
 
 Tablas y columnas nuevas, con su tipo, regla, RLS, índices y migración. Si no hay, se dice: «Sin tablas nuevas».
 
+Enlazá la evaluación del paso 3 del plan, también para una consulta sobre datos existentes. Detallá por familia la conservación, recuperación y baja, el acceso operativo, histórico y analítico, el efecto de una organización grande sobre las demás y la prueba a diez años. Vinculá cada diferimiento técnico a su tarea y condición de activación.
+
 Para cada proceso por evento indicá familia RabbitMQ, identidad del efecto, outbox, señal, turnos, reintentos y recuperación. Separá calendario y transición de familias anteriores. Para cada estado compartido indicá la autoridad, el alcance de clave y qué pasa si solo una réplica pierde Redis. Aplicá [concurrencia y escalado horizontal](../guides/nuevo-desarrollo.md#4-probá-concurrencia-y-escalado-horizontal). Justificá lo que no aplique.
 
 ## Pasos ✓
@@ -80,6 +82,8 @@ En la spec enlazá el plan. Borrá esta tabla de la copia. El [comando de planif
 
 **Paso 2.** Al apagar o quitar el módulo, verificar que sus operaciones desaparezcan de Claude y del Asistente y no se puedan invocar por nombre. Revalidar antes de entregar.
 
+**Paso 3.** Respondé la [evaluación del ciclo de vida](../rules/ciclo-de-vida.md) antes de programar. En «Tarea o motivo» separá con « · » el identificador y los campos Crecimiento, Escala, Operación, Historia, Índices, Retención y Aislamiento. Empezá «Cómo se comprueba» con Volumen y describí el ensayo y el resultado esperado. Si no corresponde, escribí «No genera ni consulta datos crecientes · motivo concreto». En el cierre contrastá la decisión con el código y los resultados reales.
+
 **Paso 7. Usarlo desde Claude u otra IA.** Por cada consulta, alta, edición o baja de la función o módulo, indicar quién puede hacerlo. Responder sí con vista genérica o detalle propio, no con motivo o después con tarea. Usar la matriz de operaciones del plan para el detalle. Reservar MCP para el nombre, permisos, contrato y pruebas. Al cerrar, comparar permisos, efectos, errores y auditoría con la web y el Asistente. Al entregar B1 de vistas, sustituir `PlannedView` por la comprobación del aporte real en `CommonPieceIntegrationTests`.
 
 | Paso | Pregunta | Nivel | Fichas | Piezas | Cierre |
@@ -97,6 +101,7 @@ En la spec enlazá el plan. Borrá esta tabla de la copia. El [comando de planif
 | 3. Datos y seguridad | Base y migración, con dos versiones a la vez | 🔴 | [persistencia-ef](../rules/persistencia-ef.md) | — | Base de datos y migraciones |
 | 3. Datos y seguridad | Datos personales, exportar, baja de la cuenta y fin de la membresía | 🔴 | [datos-personales](../rules/datos-personales.md) | baja-de-cuenta, fin-de-membresia | — |
 | 3. Datos y seguridad | Auditoría | 🔴 | [auditoria](../rules/auditoria.md) | auditoria | — |
+| 3. Datos y seguridad | Crecimiento e históricos a diez años | 🔴 | [ciclo de vida](../rules/ciclo-de-vida.md) | — | — |
 | 4. Reglas del negocio | Validaciones y errores | 🔴 | [validacion](../rules/validacion.md) [result-y-errores](../rules/result-y-errores.md) [guardado](../rules/guardado.md) [textos-libres](../rules/textos-libres.md) | — | Guardado, errores y validación |
 | 4. Reglas del negocio | Dos personas a la vez y no repetir | 🔴 | [concurrencia](../rules/concurrencia.md) [idempotencia](../rules/idempotencia.md) | no-repetir | — |
 | 4. Reglas del negocio | Fechas, montos, monedas, teléfonos e identificación fiscal | 🟡 | [fechas-y-zonas](../rules/fechas-y-zonas.md) [numeros-y-moneda](../rules/numeros-y-moneda.md) [telefonos](../rules/telefonos.md) [identificacion-fiscal](../rules/identificacion-fiscal.md) [datos-de-referencia](../rules/datos-de-referencia.md) | — | Fechas, montos, teléfonos y formatos |

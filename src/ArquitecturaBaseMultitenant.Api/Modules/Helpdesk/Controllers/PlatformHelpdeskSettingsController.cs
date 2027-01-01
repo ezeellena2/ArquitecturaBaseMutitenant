@@ -24,6 +24,7 @@ public sealed class PlatformHelpdeskSettingsController(IHelpdeskSettingsService 
 {
     [HttpGet]
     [ProducesResponseType<HelpdeskSettingsResponse>(200)]
+    [ProducesProblem(409)]
     [ProducesProblem(401)]
     [ProducesProblem(403)]
     [ProducesProblem(404)]
@@ -43,5 +44,7 @@ public sealed class PlatformHelpdeskSettingsController(IHelpdeskSettingsService 
     public async Task<IActionResult> Update([FromBody] UpdateHelpdeskSettingsHttpRequest request, CancellationToken ct) =>
         (await settings.UpdateAsync(new UpdateHelpdeskSettingsRequest(
             request.RequestsPerHour, request.MaxCaptures, request.MaxCaptureMegabytes, request.ClosedRetentionDays,
-            request.InactiveRetentionDays, request.Version, request.Reason, request.ConfirmationDays), ct)).ToActionResult(this);
+            request.InactiveRetentionDays, request.Version, request.Reason, request.ConfirmationDays,
+            request.DailyIncidentLimit, request.VideoMaxBytes, request.VideoMaxDurationSeconds, request.VideoGrantsPerHour,
+            request.DailyClassificationBudget, request.MonthlyClassificationBudget), ct)).ToActionResult(this);
 }

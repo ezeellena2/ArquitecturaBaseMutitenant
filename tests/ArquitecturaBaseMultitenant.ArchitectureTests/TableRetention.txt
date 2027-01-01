@@ -16,7 +16,11 @@ identity.WhatsAppMessages | pendiente
 identity.WhatsAppTemplateRefreshes | se conserva | una fila por cuenta de Meta, que se pisa en cada pedido: no crece con el uso
 identity.WhatsAppTemplateStates | pendiente
 platform.AccountRecoveryNotices | pendiente
+platform.HelpdeskIncidents | purga: HelpdeskDailyJob | Cierre o inactividad tras retirar el resumen autorizado de la organización.
 platform.HelpdeskSettings | se conserva | Configuración única vigente de Soporte para toda la instalación.
+platform.PlatformClassificationOperations | se conserva | Hecho de gasto de Plataforma y referencia única para conciliar el intento sin repetir cargos.
+platform.PlatformClassificationPeriods | se conserva | Saldos por período UTC para conciliar operaciones de Plataforma incluso después del cambio de día.
+platform.HelpdeskChatDrafts | purga: HelpdeskDailyJob | Vencen a las 24 horas. Se retiran también al dar de baja la cuenta.
 platform.HelpdeskTickets | purga: HelpdeskDailyJob | Retira la proyección antes de borrar el pedido vencido.
 platform.ScheduledJobRuns | purga: ScheduledJobRunRepository | En cada final borra hasta 500 corridas terminadas hace más de 90 días.
 platform.AiKeyRingControls | pendiente
@@ -139,12 +143,15 @@ tenant.FormSuggestionTargets | pendiente
 tenant.FormVersions | pendiente
 tenant.FormWorkLeases | pendiente
 tenant.HelpdeskFacts | purga: HelpdeskDailyJob | El borrado del pedido vencido elimina en cascada sus novedades y retiros.
+tenant.HelpdeskIncidentSummaries | purga: HelpdeskDailyJob | El resumen se retira al vencer la incidencia de Plataforma.
 tenant.HelpdeskMessages | purga: HelpdeskDailyJob | La conversación se borra en cascada con el pedido vencido. La baja de cuenta quita antes la autoría.
 tenant.HelpdeskNoticeDeliveries | purga: HelpdeskAccountDeletionCleanupRepository | El fin del período o la baja retira los vínculos. También se eliminan en cascada con la participación o el hecho.
 tenant.HelpdeskNoticePreferences | purga: HelpdeskAccountDeletionCleanupRepository | Se borran al salir de la organización o dar de baja la cuenta.
 tenant.HelpdeskParticipants | purga: HelpdeskDailyJob | Retira los vínculos del pedido vencido junto con el pedido.
 tenant.HelpdeskRequestFiles | purga: HelpdeskDailyJob | Retira los vínculos y entrega los identificadores a la limpieza de archivos.
 tenant.HelpdeskRequests | purga: HelpdeskDailyJob | Vencimiento por cierre o inactividad según los plazos de la instalación.
+tenant.HelpdeskVideoBlocks | purga: HelpdeskDailyJob | Cada manifiesto se retira con su reserva. El diario de Archivos descarta las partes.
+tenant.HelpdeskVideoGrants | purga: HelpdeskDailyJob | Al día de vencer la reserva, libera solo el archivo que no se vinculó al pedido.
 tenant.IntegrationCredentialRoles | pendiente
 tenant.IntegrationCredentials | pendiente
 tenant.IntegrationFeedback | pendiente

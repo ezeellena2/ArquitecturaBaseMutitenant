@@ -74,6 +74,7 @@ public static class PlatformPermissions
     public static class Helpdesk
     {
         public const string Read = "platform.helpdesk.read";
+        public const string Manage = "platform.helpdesk.manage";
     }
 
     public static class Forms
@@ -87,7 +88,7 @@ public static class PlatformPermissions
     /// </summary>
     public static IReadOnlyCollection<string> RequiringRecentProof { get; } =
     [Tenants.Manage, Accounts.Manage, Recoveries.Manage, Legal.Manage, Operators.Manage, Settings.Manage,
-        Assistant.Configure, WhatsApp.Manage, Integrations.Manage, Forms.ManageTemplates, Modules.Manage];
+        Assistant.Configure, WhatsApp.Manage, Integrations.Manage, Forms.ManageTemplates, Modules.Manage, Helpdesk.Manage];
 
     /// <summary>Permisos iniciales anteriores a módulos opcionales; solo para reparar indicadores de operador legados.</summary>
     public static IReadOnlyCollection<string> LegacyBootstrap { get; } =
@@ -117,6 +118,7 @@ public static class PlatformPermissions
         Modules.Read,
         Modules.Manage,
         Helpdesk.Read,
+        Helpdesk.Manage,
     ];
 
     /// <summary>
@@ -133,6 +135,7 @@ public static class PlatformPermissions
             [Modules.Manage] = [Modules.Read],
             [Settings.Manage] = [Settings.Read],
             [Integrations.Manage] = [Integrations.Read],
+            [Helpdesk.Manage] = [Helpdesk.Read],
         }.AsReadOnly();
 
     /// <summary>El catálogo de Plataforma con lo que incluye cada permiso; lo efectivo es <see cref="PermissionInclusions.Effective"/>.</summary>

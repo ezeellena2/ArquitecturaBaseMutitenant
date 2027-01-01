@@ -81,7 +81,9 @@ Un puerto del núcleo, `IFileUploadGrants`, entrega el destino. Hoy lo cumple nu
 
 ### Clasificación · S5
 
-Un puerto neutral, como `IStructuredDocumentReader`, con su versión apagada. Recibe tipo, título, detalle y las opciones de Jira, y devuelve prioridad y componente. Nunca recibe nombre, correo, código ni capturas. Espera un minuto como mucho. Sin IA, sin cupo o con una respuesta que no está entre las opciones, el pedido sale igual, sin clasificar. A quien pide solo se le dice «Lo ordena: la IA de la app». Quién paga se pregunta al llegar a S5: ordena el trabajo del proveedor, no de la organización.
+Un puerto neutral, como `IStructuredDocumentReader`, con su versión apagada. Recibe tipo, título, detalle y las opciones de Jira, y devuelve prioridad y componente. Nunca recibe nombre, correo, código ni capturas. Espera un minuto como mucho. Sin IA, sin cupo o con una respuesta que no está entre las opciones, el pedido sale igual, sin clasificar. A quien pide solo se le dice «Lo ordena: la IA de la app». Plataforma paga la clasificación en producción y en las pruebas autorizadas, exclusivamente con su conexión general de OpenRouter. El pedido no usa credenciales, saldo ni cupos de la organización.
+
+En Configuración de Soporte, debajo de Pedidos, el operador con `platform.settings.manage` revisa juntos los topes diario y mensual, indica el motivo y confirma. El cambio queda auditado. No hay importes predeterminados. Se exige disponibilidad en ambos períodos UTC antes del único intento. Cambiar de día conserva lo ya consumido en el mes. Si falta un tope o no alcanza, no se consulta a la IA. Ante una confirmación perdida se busca el pedido original sin volver a clasificarlo ni crearlo.
 
 ## Controles previos
 
@@ -94,6 +96,12 @@ Que Jira conteste 404 no quiere decir que se borró: puede ser un permiso o un c
 | 404, sin permiso o un vínculo que no coincide | se conserva todo; se frenan envíos, borrado y limpieza de ese pedido, hasta que venza el plazo sin cambios | el último estado y, desde S2, que no se puede responder por ahora |
 | Volvió el acceso | se contrasta sitio, proyecto, id y etiquetas, se recupera lo que pasó y se manda solo lo que faltaba | lo de siempre |
 | Se comprobó que se eliminó | señal firmada de eliminación, o Plataforma lo confirma | «Borrado», sin respuestas nuevas |
+
+#### Intervención en la bandeja
+
+En `/api/platform/helpdesk/requests/{id}/intervention`, solo con `platform.helpdesk.manage` (incluye lectura), GET entrega la versión y la acción disponible. Link ofrece claves y fechas del pedido comprobado, sin elegir ninguna. Resume no ofrece claves. No se exponen datos de otra organización ni el contenido de Jira. Sin oferta vigente se responde 409. Una búsqueda incompleta o fallida devuelve 503.
+
+PUT exige acción, versión, motivo de hasta 500 caracteres, segundo factor reciente y solo para Link la clave elegida. Revalidar el permiso, comprobar la coincidencia y guardar una sola vez bajo bloqueo con evento y turno de sincronización. Responder 204 y releer la ficha. Al reanudar, conservar el vínculo existente o buscar el pedido antes de emitir. Probar lectura sin gestión, cancelación sin envío, cambios de versión y permisos, selección ajena y doble confirmación. Exclusivo de la web de Plataforma por decisión humana y segundo factor.
 
 Si la duda sigue, la resuelve un operador en la bandeja, con motivo, versión, segundo factor y su evento de seguridad. Ese permiso, `platform.helpdesk.manage`, entra en S2 con esa operación. Que pase el tiempo nunca es una prueba.
 

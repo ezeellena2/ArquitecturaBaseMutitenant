@@ -83,6 +83,8 @@ Una identidad nueva se crea ya vinculada a la membresía Business, con su métod
 
 ## 4. Tres clases de datos
 
+El [ciclo de vida](../rules/ciclo-de-vida.md) conserva el ámbito en cada revisión, agregado y recuperación. La antigüedad no amplía permisos ni convierte en pública una versión anterior.
+
 Todo dato nuevo se clasifica **antes** de escribir su entidad:
 
 | Clase | Qué es | Esquema | Interfaz | Quién lo ve (RLS) |

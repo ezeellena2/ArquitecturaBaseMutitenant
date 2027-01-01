@@ -1,15 +1,25 @@
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
 /// <summary>Topes visibles al pedir ayuda, sin exponer la configuración del proveedor.</summary>
 public sealed record HelpdeskLimitsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
-    IReadOnlyList<string> CaptureTypes, bool StorageAvailable);
+    IReadOnlyList<string> CaptureTypes, bool StorageAvailable, HelpdeskVideoLimitsResponse? Video = null);
 
 public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
     int ClosedRetentionDays, int InactiveRetentionDays, uint Version,
-    int ConfirmationDays = HelpdeskSettingsLimits.DefaultConfirmationDays);
+    int ConfirmationDays = HelpdeskSettingsLimits.DefaultConfirmationDays,
+    int DailyIncidentLimit = HelpdeskSettingsLimits.DefaultDailyIncidentLimit,
+    int VideoMaxBytes = HelpdeskSettingsLimits.DefaultVideoMaxBytes,
+    int VideoMaxDurationSeconds = HelpdeskSettingsLimits.DefaultVideoMaxDurationSeconds,
+    int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour)
+{
+    public string? ClassificationCurrency { get; init; }
+    public Money? DailyClassificationBudget { get; init; }
+    public Money? MonthlyClassificationBudget { get; init; }
+}
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)
 {
@@ -29,10 +39,12 @@ public sealed record HelpdeskRequestListItemResponse(Guid Id, string? Number, He
     string Title, HelpdeskRequestStatus Status, DateTime StatusChangedAtUtc, DateTime CreatedAtUtc,
     bool IsPrivate, string? RequestedBy, bool Unseen = false)
 {
+    public HelpdeskFailureSummary? SystemFailure { get; init; }
+
     public override string ToString() => nameof(HelpdeskRequestListItemResponse);
 }
 
-public sealed record HelpdeskCaptureResponse(Guid FileId, int Position);
+public sealed record HelpdeskCaptureResponse(Guid FileId, int Position, bool IsVideo = false);
 
 public sealed record HelpdeskRequestCapabilities(bool ViewCaptures)
 {

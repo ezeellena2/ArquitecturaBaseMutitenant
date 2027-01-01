@@ -14,7 +14,7 @@ Para ver qué va primero y qué depende de otra etapa, abrí la [hoja de ruta ge
 | [Formularios](formularios/README.md) | Hoja de ruta, lectura de documentos, carpetas, filtros múltiples y emoji. |
 | [Modernización visual](modernizacion-visual/README.md) | Diseños transversales, navegación y adopción por pantalla. |
 | [Despliegue](despliegue/README.md) | Contrato de E10, arranque, copias y protección del acceso. |
-| [Almacenamiento](almacenamiento/README.md) | Ubicación de datos y traslado de organizaciones. |
+| [Almacenamiento](almacenamiento/README.md) | Ubicación de datos, traslado de organizaciones y [E10-R · Históricos y capacidad](almacenamiento/10-historicos/plan.md). |
 | [Integraciones](integraciones/README.md) | ARCA, acceso a bases externas y validaciones de MCP. |
 | [Traspasos](traspasos/README.md) | Decisiones y requisitos compartidos por varias áreas. |
 | [Herramientas de desarrollo](herramientas/README.md) | Flujo del bot de desarrollo. |

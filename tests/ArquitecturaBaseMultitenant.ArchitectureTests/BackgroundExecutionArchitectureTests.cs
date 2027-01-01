@@ -19,6 +19,7 @@ public sealed partial class BackgroundExecutionArchitectureTests
 
     static partial void ContributeAssistantHostedServices(HashSet<string> declared);
     static partial void ContributeFormsHostedServices(HashSet<string> declared);
+    static partial void ContributeHelpdeskHostedServices(HashSet<string> declared);
     static partial void ContributeWhatsAppHostedServices(HashSet<string> declared);
 
     [Fact]
@@ -69,6 +70,7 @@ public sealed partial class BackgroundExecutionArchitectureTests
         var declared = new HashSet<string>(CoreHostedServices, StringComparer.Ordinal);
         ContributeAssistantHostedServices(declared);
         ContributeFormsHostedServices(declared);
+        ContributeHelpdeskHostedServices(declared);
         ContributeWhatsAppHostedServices(declared);
         return declared;
     }

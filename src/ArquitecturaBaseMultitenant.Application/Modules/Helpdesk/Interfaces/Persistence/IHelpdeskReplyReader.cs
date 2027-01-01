@@ -8,5 +8,7 @@ public interface IHelpdeskReplyReader
 {
     const int MaxReplies = 5;
 
+    Task<HelpdeskThreadScopeRow?> SharedScopeAsync(Guid requestId, CancellationToken ct);
+
     Task<IReadOnlyList<HelpdeskMessageRow>> LatestAsync(Guid requestId, int limit, CancellationToken ct);
 }

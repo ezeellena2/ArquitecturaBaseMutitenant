@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Domain.Auditing;
 
@@ -13,6 +14,10 @@ public sealed class SecurityEventChanges
         AddEnum<T>(key, before, (T?)after);
     public void AddEnum<T>(string key, T? before, T? after) where T : struct, Enum =>
         Add(key, before?.ToString(), after?.ToString());
+
+    public void AddMoney(string key, Money? before, Money? after) =>
+        Add(key, before is null ? null : new { amount = before.Amount, currency = before.Currency.Value },
+            after is null ? null : new { amount = after.Amount, currency = after.Currency.Value });
 
     public void AddUtc(string key, DateTime? before, DateTime? after)
     {

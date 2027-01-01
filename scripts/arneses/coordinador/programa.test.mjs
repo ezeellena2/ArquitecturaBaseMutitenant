@@ -7,6 +7,25 @@ import { preparar, ordenar } from './cola.mjs';
 import { evaluar, programa, porPlan, porSpec, comprobarPlan, declaraciones, pausa } from './programa.mjs';
 import { flujo } from './ticket.mjs';
 
+test('SEG-01 · la seguridad transversal arranca tras AUD con su contrato entero',()=>{
+  const dir = 'docs/plans/auditoria/seguridad/';
+  const ruta = dir+'plan.md';
+  const fase = porPlan(ruta);
+  assert.equal(fase?.id,'SEG');
+  assert.deepEqual(fase.requiere,['AUD']);
+  assert.equal(comprobarPlan(ruta),'SEG');
+  const partes = ['spec.md','spec-parte-casos.md','spec-parte-canales.md','spec-parte-preguntas.md'];
+  for (const archivo of partes) assert.equal(porSpec(dir+archivo),fase);
+  const texto = lista=>'**Spec:** '+lista.map(p=>'[texto]('+p+')').join(' ');
+  assert.equal(declaraciones(texto(partes),fase.spec,ruta).propias,true);
+  for (const parte of partes) {
+    const incompleto = declaraciones(texto(partes.filter(p=>p!==parte)),fase.spec,ruta);
+    assert.equal(incompleto.propias,false);
+    assert.deepEqual(incompleto.faltantes,[dir+parte]);
+  }
+  assert.equal(porPlan('docs/plans/otra/seguridad/plan.md'),undefined);
+});
+
 test('Pantallas MCP tiene una sola clave para el plan, el contrato y los casos, sin acreditar la etapa',()=>{
   const ruta = 'docs/plans/inteligencia-artificial/etapas/ia-pantallas-mcp/';
   const fase = porPlan(ruta+'plan.md');
@@ -297,4 +316,17 @@ test('cada entrega del rediseño espera la integración de la anterior', () => {
     assert.deepEqual(frenadas.map(f => f.id), Object.keys(rediseno).filter(id => rediseno[id].requiere.includes(integrada)));
     assert.ok(frenadas.length, integrada);
   }
+});
+
+test('E10-R vincula almacenamiento, spec y plan sin esperar una mudanza ni condicionar E10', () => {
+  const ruta = 'docs/plans/almacenamiento/10-historicos/';
+  const fase = porPlan(ruta+'plan.md');
+  assert.equal(fase?.id,'E10-R');
+  assert.equal(porSpec(ruta+'spec.md'),fase);
+  assert.equal(comprobarPlan(ruta+'plan.md'),'E10-R');
+  assert.deepEqual(fase.requiere,['H01']);
+  assert.equal(porPlan(ruta.replace('almacenamiento','despliegue')+'plan.md'),undefined);
+  assert.ok(!programa.find(f=>f.id==='E10').requiere.includes('E10-R'));
+  const plan = readFileSync(new URL('../../../'+ruta+'plan.md',import.meta.url),'utf8');
+  assert.ok(declaraciones(plan,fase.spec,ruta+'plan.md').propias);
 });

@@ -33,4 +33,6 @@ Para identificar qué corre hoy, consultá el [inventario de trabajos](../../arc
 - [Retención del transporte](10-tareas-de-plataforma/retencion-del-transporte.md)
 - [Panel de Plataforma · Cotejo de las vistas de los 20 trabajos](10-tareas-de-plataforma/jp1-cotejo-de-tableros.md)
 
+[E10-R](../almacenamiento/10-historicos/plan.md) coordina la retención de efectos con los trabajos, el archivo y la reconstrucción de estadísticas.
+
 [Todas las áreas](../README.md) · [Hoja de ruta](../plan-de-desarrollo.md)

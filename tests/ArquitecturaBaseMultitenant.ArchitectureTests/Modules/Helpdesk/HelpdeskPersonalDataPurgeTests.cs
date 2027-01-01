@@ -23,7 +23,12 @@ public sealed class HelpdeskPersonalDataPurgeTests
             ["tenant.HelpdeskMessages"] = ["AuthorId", "AuthorPeriodId", "Text"],
             ["tenant.HelpdeskFacts"] = [],
             ["tenant.HelpdeskRequestFiles"] = ["FileId"],
+            ["tenant.HelpdeskVideoGrants"] = ["CompletedFileId", "PeriodId", "UserId"],
+            ["tenant.HelpdeskVideoBlocks"] = [],
+            ["platform.HelpdeskChatDrafts"] = ["ProtectedDraft", "UserId"],
             ["platform.HelpdeskTickets"] = ["Title"],
+            ["platform.HelpdeskIncidents"] = [],
+            ["tenant.HelpdeskIncidentSummaries"] = [],
             // La participación termina con el período. La autoría de los ajustes de Plataforma queda para auditoría.
             ["tenant.HelpdeskParticipants"] = ["PeriodId", "UserId"],
             ["tenant.HelpdeskNoticeDeliveries"] = ["PeriodId", "UserId"],

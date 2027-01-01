@@ -18,6 +18,7 @@ Para crear o modificar una regla, seguí la [ficha de tests](tests.md) y la [gu�
 
 | Si vas a… | Leé |
 |---|---|
+| empezar o cerrar un desarrollo de cualquier área o canal | [ciclo de vida, históricos y escala](ciclo-de-vida.md) |
 | guardar algo en la base | [guardado](guardado.md) |
 | crear una entidad, una tabla o una migración | [persistencia-ef](persistencia-ef.md) |
 | hacer una pantalla que edita algo | [concurrencia](concurrencia.md) |

@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { git } from '../comun/git.mjs';
 import { fallosDeTests, resumenDeTests } from '../verificar.mjs';
 import { comandos, esPrueba } from './controles.mjs';
@@ -17,6 +17,29 @@ export async function guardar(ruta,datos) {
 export async function leer(ruta) {
   try { return JSON.parse(await readFile(ruta,'utf8')); }
   catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+}
+
+// El historial no es una entrega publicable. Un reinicio solo puede reutilizar los mismos bytes.
+export async function conservarEntrega(dir,key) {
+  const origen=join(dir,key+'.entrega.json');
+  const bytes=await readFile(origen).catch(e=>{ if (e.code==='ENOENT') return null; throw e; });
+  if (!bytes) return;
+  const previa=JSON.parse(bytes);
+  if (previa.key!==key || !previa.verde?.pasos) throw new Error('Revisá la entrega anterior de '+key);
+  const historial=join(dir,'historial');
+  await mkdir(historial,{recursive:true});
+  const huella=createHash('sha256').update(bytes).digest('hex');
+  const destino=join(historial,key+'.'+huella+'.entrega.json');
+  const temporal=destino+'.'+randomUUID();
+  await writeFile(temporal,bytes,{flag:'wx',mode:0o600});
+  try {
+    // Publicar el archivo completo sin sobrescribir un comprobante previo.
+    await link(temporal,destino).catch(e=>{ if (e.code!=='EEXIST') throw e; });
+    if (!(await readFile(destino)).equals(bytes) || !(await readFile(origen)).equals(bytes))
+      throw new Error('La entrega no coincide con el historial de '+key);
+  } finally {
+    await rm(temporal);
+  }
 }
 
 export async function invalidar(dir, key) {
@@ -102,7 +125,7 @@ function* blobs(diff) {
     const [,modo,,id] = partes[i].split(' ');
     const path = partes[i+1];
     if (!['100644','100755','000000'].includes(modo)) throw new Error('Modo de archivo no permitido en '+path);
-    yield [path,modo==='000000' ? null : id];
+    yield [path,modo==='000000' ? null : id,modo];
   }
 }
 
@@ -115,11 +138,15 @@ export async function validarPr(roots,dir,key,repo,sha) {
   const cwd = roots[repo];
   const padres = (await git(cwd,['rev-list','--parents','-1',sha])).trim().split(' ');
   if (padres.length!==2) throw new Error('El PR individual se prepara en un commit de un solo padre.');
+  if (entrega.tarjetas && padres[1]!==entrega.tarjetas.bases[repo])
+    throw new Error('El padre del PR no coincide con la base aprobada para tarjetas.');
   const rutas = entrega.rutas ?? Object.entries(entrega.archivos).flatMap(([r,archivos])=>Object.keys(archivos).map(p=>r+'/'+p));
   await comprobarBases(roots,entrega.verde.bases,{[repo]:padres[1]},rutas);
   const diff = await git(cwd,['diff','--raw','--no-abbrev','--no-renames','-z',padres[1],sha,'--']);
   const vistos = new Set();
-  for (const [path,id] of blobs(diff)) {
+  for (const [path,id,modo] of blobs(diff)) {
+    if (entrega.tarjetas && repo==='front' && path.endsWith('/assistant.json') && modo!=='100644')
+      throw new Error('Modo de archivo no admitido en la entrega con tarjetas.');
     if (!Object.hasOwn(esperados,path) || esperados[path]!==id)
       throw new Error('El commit no coincide con la entrega. Revisá '+path);
     vistos.add(path);

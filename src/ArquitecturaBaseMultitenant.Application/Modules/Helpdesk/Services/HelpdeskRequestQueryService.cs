@@ -109,12 +109,12 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         if (await validator.ValidateAsync(query, ct) is { } invalid) return invalid;
 
         var showUnseen = own && !channel;
-        if (!showUnseen && query.OnlyUnseen) return RequestErrors.InvalidRequest;
+        if (!own && query.OnlyUnseen) return RequestErrors.InvalidRequest;
         var privateTitle = channel ? PrivateTitle : null;
         var batch = await reader.ListAsync(query, actor.Value, own, privateTitle, ct);
         var page = batch.Page;
         var policy = actor.Value.Policy;
-        if (page.Items.Any(row => own ? !policy.CanFollow(row.Scope, row.Participates) : !policy.CanRead(row.Scope)))
+        if (page.Items.Any(row => !Visible(row, policy, own)))
             return HelpdeskRequestErrors.NotFound;
 
         Guid[] authors = own ? [] : [.. page.Items.Select(row => row.Scope.AuthorId).OfType<Guid>().Distinct()];
@@ -131,19 +131,42 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
             labels, closedDays, inactiveDays, incomplete);
     }
 
+    private static bool Visible(HelpdeskRequestRow row, HelpdeskAccessPolicy policy, bool own)
+    {
+        if (row.Item.SystemFailure is not { } failure)
+            return own ? policy.CanFollow(row.Scope, row.Participates) : policy.CanRead(row.Scope);
+
+        return !own && policy.CanRead(row.Scope) && !row.Participates
+            && row.Scope is { AuthorId: null, AuthorPeriodId: null } && row.Scope.Status == failure.Status
+            && failure.Status is HelpdeskRequestStatus.Received or HelpdeskRequestStatus.InProgress or HelpdeskRequestStatus.Resolved
+            && failure.OccurredAtUtc.Kind == DateTimeKind.Utc && !string.IsNullOrWhiteSpace(failure.Reference);
+    }
+
     private static HelpdeskRequestPageResponse PresentPage(HelpdeskRequestPageRow batch, HelpdeskAccessPolicy policy,
         string? privateTitle, bool showUnseen, IReadOnlyDictionary<Guid, string>? labels)
     {
         var page = batch.Page;
-        var items = page.Items.Select(row => row.Item with
+        var items = page.Items.Select(row => PresentItem(row, policy, privateTitle, showUnseen, labels)).ToArray();
+        const int cap = HelpdeskRequestPageResponse.CountLimit;
+        return new(items, page.NextCursor, page.HasMore, Math.Min(batch.BoundedCount, cap),
+            batch.BoundedCount > cap, showUnseen ? Math.Clamp(batch.Unseen, 0, cap + 1) : 0);
+    }
+
+    private static HelpdeskRequestListItemResponse PresentItem(HelpdeskRequestRow row, HelpdeskAccessPolicy policy,
+        string? privateTitle, bool showUnseen, IReadOnlyDictionary<Guid, string>? labels)
+    {
+        if (row.Item.SystemFailure is { } failure)
+            return new(row.Item.Id, failure.Reference, HelpdeskRequestType.Problem,
+                HelpdeskTexts.Get("Request.SystemFailureTitle", CultureInfo.CurrentUICulture), failure.Status,
+                failure.OccurredAtUtc, failure.OccurredAtUtc, false, null)
+            { SystemFailure = failure };
+
+        return row.Item with
         {
             Title = Title(row.Item, row.Scope, policy, privateTitle),
             Unseen = showUnseen && row.Item.Unseen,
             RequestedBy = row.Scope.AuthorId is { } id ? labels?.GetValueOrDefault(id) : null,
-        }).ToArray();
-        const int cap = HelpdeskRequestPageResponse.CountLimit;
-        return new(items, page.NextCursor, page.HasMore, Math.Min(batch.BoundedCount, cap),
-            batch.BoundedCount > cap, showUnseen ? Math.Clamp(batch.Unseen, 0, cap + 1) : 0);
+        };
     }
 
     // Un pedido que todavía sigue abierto solo puede faltar por el plazo sin cambios.

@@ -27,6 +27,20 @@ internal sealed class UpdateHelpdeskSettingsRequestValidator : AbstractValidator
             .WithMessage(_ => HelpdeskTexts.Get("Helpdesk.Validation.RetentionOrder", CultureInfo.CurrentUICulture));
         RuleFor(request => request.ConfirmationDays)
             .InclusiveBetween(Limits.MinConfirmationDays, Limits.MaxConfirmationDays).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.DailyIncidentLimit)
+            .InclusiveBetween(Limits.MinDailyIncidentLimit, int.MaxValue).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.VideoMaxBytes)
+            .InclusiveBetween(Limits.VideoMegabyte, Limits.MaxVideoBytes).WithMessage(_ => ValidationTexts.NumberRange)
+            .Must(value => value.GetValueOrDefault() % Limits.VideoMegabyte == 0).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.VideoMaxDurationSeconds)
+            .InclusiveBetween(Limits.VideoMinute, Limits.MaxVideoSeconds).WithMessage(_ => ValidationTexts.NumberRange)
+            .Must(value => value.GetValueOrDefault() % Limits.VideoMinute == 0).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.VideoGrantsPerHour)
+            .InclusiveBetween(Limits.MinRequestsPerHour, Limits.MaxRequestsPerHour).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.DailyClassificationBudget)
+            .Must(value => value is null || value.Amount >= 0).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.MonthlyClassificationBudget)
+            .Must(value => value is null || value.Amount >= 0).WithMessage(_ => ValidationTexts.NumberRange);
         RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Reason).Required().Description();
     }

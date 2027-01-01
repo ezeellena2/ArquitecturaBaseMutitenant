@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
@@ -7,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Solo en el alta inicial. La clasificación opcional no reintenta el envío ni decide el permiso de entregar.</summary>
 internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSource source,
-    IRequestClassifier classifier, TimeProvider clock)
+    IRequestClassifier classifier, TimeProvider clock, IPlatformClassificationBudget? budget)
 {
     internal async Task<HelpdeskTicketResult> CreateAsync(HelpdeskTicketDraft draft,
         Func<RequestClassification?, CancellationToken, Task<HelpdeskTicketResult>> issue, CancellationToken ct)
@@ -19,7 +20,7 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
         if (initial is null || !CanDeliver(initial, draft.Target)) return Denied;
 
         var input = Prepare(draft, initial);
-        var choice = input is null ? null : await ClassifyAsync(initial, input, ct);
+        var choice = input is null || budget is null ? null : await ClassifyAsync(initial, input, budget, ct);
         ct.ThrowIfCancellationRequested();
         var latest = await source.ReadAsync(draft.Target, ct);
         ct.ThrowIfCancellationRequested();
@@ -37,7 +38,7 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
 
     private static RequestClassificationInput? Prepare(HelpdeskTicketDraft draft, HelpdeskClassificationAccess access)
     {
-        if (!access.CanClassify || !access.HasQuota || access.AuthorizationId == Guid.Empty
+        if (!access.CanClassify || access.AuthorizationId == Guid.Empty
             || !Valid(access.Priorities) || !Valid(access.Components)) return null;
 
         return new(draft.Type.ToString(), draft.Title, draft.Description,
@@ -54,40 +55,52 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
 
     private static bool StillAllowed(HelpdeskClassificationAccess original, RequestClassificationInput input,
         HelpdeskClassificationAccess? current) =>
-        current is { CanDeliver: true, CanClassify: true, HasQuota: true }
+        current is { CanDeliver: true, CanClassify: true }
         && current.Target == original.Target && current.AuthorizationId == original.AuthorizationId
         && input.Priorities.SequenceEqual(current.Priorities) && input.Components.SequenceEqual(current.Components);
 
     private async Task<RequestClassification?> ClassifyAsync(HelpdeskClassificationAccess original,
-        RequestClassificationInput input, CancellationToken ct)
+        RequestClassificationInput input, IPlatformClassificationBudget platform, CancellationToken ct)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1), clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, ct);
         var token = linked.Token;
         var requested = 0;
-        var authorized = false;
+        RequestClassificationPermit? authorized = null;
 
-        async Task<bool> BeforeAttemptAsync(CancellationToken attemptToken)
+        async Task<RequestClassificationPermit?> BeforeAttemptAsync(CancellationToken attemptToken)
         {
             if (token.IsCancellationRequested || attemptToken.IsCancellationRequested
-                || Interlocked.Exchange(ref requested, 1) != 0) return false;
+                || Interlocked.Exchange(ref requested, 1) != 0) return null;
             var current = await source.ReadAsync(original.Target, token);
-            authorized = !token.IsCancellationRequested && !attemptToken.IsCancellationRequested
-                && StillAllowed(original, input, current);
-            return authorized;
+            if (attemptToken.IsCancellationRequested || token.IsCancellationRequested || !StillAllowed(original, input, current))
+                return null;
+            var target = original.Target;
+            var permit = await platform.TryClaimAsync(target.OrganizationId, target.RequestId, original.AuthorizationId, token);
+            if (permit is null || token.IsCancellationRequested || attemptToken.IsCancellationRequested) return null;
+            current = await source.ReadAsync(target, token);
+            if (token.IsCancellationRequested || attemptToken.IsCancellationRequested || !StillAllowed(original, input, current))
+                return null;
+            authorized = permit;
+            return permit;
         }
 
         try
         {
             var answer = await classifier.ClassifyAsync(input, BeforeAttemptAsync, token).WaitAsync(token);
-            if (token.IsCancellationRequested || !authorized || answer.IsFailure) return null;
+            if (token.IsCancellationRequested || authorized is not { } permit || answer.IsFailure) return null;
             var choice = answer.Value;
-            return choice is not null && input.Priorities.Any(p => p.Id == choice.PriorityId)
-                && input.Components.Any(c => c.Id == choice.ComponentId) ? choice : null;
+            if (choice is null || !input.Priorities.Any(p => p.Id == choice.PriorityId)
+                || !input.Components.Any(c => c.Id == choice.ComponentId)) return null;
+            var target = original.Target;
+            var current = await platform.CanDeliverAsync(target.OrganizationId, target.RequestId, original.AuthorizationId,
+                permit, token).WaitAsync(token);
+            return current && !token.IsCancellationRequested ? choice : null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
-        catch (TimeoutException) { return null; }
-        catch (HttpRequestException) { return null; }
+        catch (Exception ex) when (DatabaseFailure.IsTransient(ex)
+            || ex is TimeoutException or HttpRequestException or ConcurrencyConflictException)
+        { return null; }
         finally
         {
             await linked.CancelAsync();

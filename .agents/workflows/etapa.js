@@ -343,6 +343,7 @@ const CAZADORES = [
     id: 'volumen',
     titulo: 'Volumen y escala',
     foco: `- Pensalo con cientos de organizaciones, muchas personas a la vez, la hora pico y los topes reales que dicen la spec y las constantes del código (filas, opciones, archivos, tamaños). Recorré las cinco preguntas de «Las preguntas de escala» en docs/rules/rendimiento.md.
+- Contrastá el paso 3 con docs/rules/ciclo-de-vida.md. Seguí una familia durante diez años, con datos sesgados. Revisá índices, consulta actual e histórica, política, restauración y costo para las demás organizaciones contra SQL, pruebas y resultados. Si se excluyó, buscá también lecturas indirectas del front, reportes y MCP.
 - Lo que ocupa un lugar compartido mientras espera a un proveedor: un mensaje lento en la cola work (caso KAN-469), una llamada externa dentro de ExecuteInTransactionAsync, un pedido HTTP que espera a Meta, una conexión retenida.
 - Una organización que frena a las demás: ráfagas sin turno por organización (ADR 0080), un mensaje que hace miles de cosas, un lock global o una fila que todos actualizan.
 - El mismo pedido muchas veces: efectos duplicados, webhooks fuera de orden, un recálculo de caché que hacen todos a la vez, el front que pide por fila o por tecla, reintentos sin espera creciente.

@@ -7,5 +7,5 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Struct
 public interface IRequestClassifier
 {
     Task<Result<RequestClassification>> ClassifyAsync(RequestClassificationInput input,
-        Func<CancellationToken, Task<bool>> beforeProviderAttempt, CancellationToken ct);
+        Func<CancellationToken, Task<RequestClassificationPermit?>> beforeProviderAttempt, CancellationToken ct);
 }

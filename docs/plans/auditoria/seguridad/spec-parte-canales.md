@@ -1,14 +1,19 @@
 # Seguridad · Navegador, datos, canales y operación
 
-**Estado:** pendiente · Catálogo propuesto para la [especificación](spec.md) y el [plan](plan.md). Ningún resultado está acreditado.
+**Estado:** en curso · Catálogo para la [especificación](spec.md) y el [plan](plan.md). Ningún resultado está acreditado.
 
 V identifica ejemplos del video y A controles adicionales. El orden 1, 2 o 3 indica prioridad de incorporación. El control depende del cambio, incluso cuando su orden es 3. Q identifica la [pregunta que lo activa](spec-parte-preguntas.md). Aplicar también los demás disparadores del flujo. Los enlaces son antecedentes que hay que contrastar con las aserciones reales.
 
 Cada fila es una prueba de comportamiento y una prueba del arnés. Primero ejecutar el caso permitido y luego el escenario indicado. Con el mismo identificador, alimentar al detector con un resultado sintético que contenga la desviación descrita. Exigir que el detector la rechace, que acepte el resultado correcto y que diagnostique la falta de cualquiera de los dos. Un simulacro valida la detección, nunca sustituye al caso real.
 
+Sección generada desde el [catálogo](../../../../scripts/arneses/seguridad/catalogo.mjs). [Cómo actualizarla](../../../../scripts/arneses/seguridad/instrucciones.md).
+
+<!-- catálogo -->
 ## A17 · Texto enriquecido y enlaces
 
-Orden 3 · Q11 · F1 · Navegador · Caso nuevo
+Orden 3 · Q11 · F1 · Navegador · `front/src/modules/assistant/components/AssistantMarkdown.test.tsx`
+
+**Control permitido.** Texto legítimo y enlace permitido visibles.
 
 **Prueba.** Renderizar comentarios, etiquetas de formulario y Markdown del Asistente con texto de prueba que incluya marcas de formato.
 
@@ -18,7 +23,9 @@ Orden 3 · Q11 · F1 · Navegador · Caso nuevo
 
 ## A18 · Propiedades protegidas
 
-Orden 3 · Q04 · B8 · Integración · [api-http.md](../../../../docs/rules/api-http.md)
+Orden 3 · Q04 · B8 · Integración · [TenantColumnsImmutabilityTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/TenantColumnsImmutabilityTests.cs) · [api-http.md](../../../../docs/rules/api-http.md)
+
+**Control permitido.** Edición de campos públicos del contrato.
 
 **Prueba.** Comparar el contrato de edición con los campos internos de dueño, organización, permisos y estado.
 
@@ -28,7 +35,9 @@ Orden 3 · Q04 · B8 · Integración · [api-http.md](../../../../docs/rules/api
 
 ## A19 · Búsquedas y reportes
 
-Orden 3 · Q04 · B8 · Integración · [paginado-y-busqueda.md](../../../../docs/rules/paginado-y-busqueda.md)
+Orden 3 · Q04 · B8 · Integración · [ReportQueryValidatorTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Capabilities/ReportQueryValidatorTests.cs) · [paginado-y-busqueda.md](../../../../docs/rules/paginado-y-busqueda.md)
+
+**Control permitido.** Consulta parametrizada dentro del límite.
 
 **Prueba.** Revisar que las consultas usen parámetros, columnas permitidas y límites de página. Probar nombres con comillas y caracteres especiales.
 
@@ -40,6 +49,8 @@ Orden 3 · Q04 · B8 · Integración · [paginado-y-busqueda.md](../../../../doc
 
 Orden 3 · Q05 · B8 · Integración · [IdempotencyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Api/IdempotencyTests.cs)
 
+**Control permitido.** Reintento idéntico devuelve el resultado original sin duplicar el efecto.
+
 **Prueba.** Simular una desconexión tras guardar y un reintento. Reutilizar la clave con otro contenido y con otra identidad de prueba.
 
 **Resultado exigido.** La misma operación devuelve su resultado una sola vez. Un cambio incompatible se rechaza y otra identidad no recibe la respuesta original.
@@ -48,7 +59,9 @@ Orden 3 · Q05 · B8 · Integración · [IdempotencyTests.cs](../../../../tests/
 
 ## A21 · Ediciones simultáneas
 
-Orden 3 · Q05 · B8 · Integración · [concurrencia.md](../../../../docs/rules/concurrencia.md)
+Orden 3 · Q05 · B8 · Integración · [FormCatalogConcurrencyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/FormCatalogConcurrencyTests.cs) · [concurrencia.md](../../../../docs/rules/concurrencia.md)
+
+**Control permitido.** Edición autorizada de la versión vigente.
 
 **Prueba.** Dos personas autorizadas editan versiones distintas del mismo registro. Una deja de tener permiso antes de guardar.
 
@@ -58,7 +71,9 @@ Orden 3 · Q05 · B8 · Integración · [concurrencia.md](../../../../docs/rules
 
 ## A22 · Permiso al descargar
 
-Orden 2 · Q07 · B5 · Integración · [archivos.md](../../../../docs/rules/archivos.md)
+Orden 2 · Q07 · B5 · Integración · [StoredFileServiceTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/Files/StoredFileServiceTests.cs) · [archivos.md](../../../../docs/rules/archivos.md)
+
+**Control permitido.** Destinatario habilitado al abrir el archivo.
 
 **Prueba.** Revocar acceso entre la autorización inicial y la apertura del original, la miniatura o un adjunto retenido.
 
@@ -70,6 +85,8 @@ Orden 2 · Q07 · B5 · Integración · [archivos.md](../../../../docs/rules/arc
 
 Orden 3 · Q07 · B5 · Integración · [FileContentInspectorTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Files/FileContentInspectorTests.cs)
 
+**Control permitido.** Archivo válido dentro del máximo con metadatos permitidos.
+
 **Prueba.** Con datos sintéticos, comprobar límites de tamaño, dimensiones y procesamiento. Revisar fotos destinadas a terceros.
 
 **Resultado exigido.** El procesamiento se detiene dentro de sus topes. Las imágenes que requieren limpieza no conservan coordenadas ni metadatos personales.
@@ -80,6 +97,8 @@ Orden 3 · Q07 · B5 · Integración · [FileContentInspectorTests.cs](../../../
 
 Orden 2 · Q07 · B5 · Integración · [FormExcelRevocationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/FormExcelRevocationTests.cs)
 
+**Control permitido.** Descarga autorizada de la planilla al terminar.
+
 **Prueba.** Quitar acceso durante la generación de una planilla de Formularios. Verificar por separado las columnas y totales del caso permitido.
 
 **Resultado exigido.** Se cancela la entrega al perder permiso. El archivo permitido contiene únicamente las filas y columnas autorizadas.
@@ -88,7 +107,9 @@ Orden 2 · Q07 · B5 · Integración · [FormExcelRevocationTests.cs](../../../.
 
 ## A25 · Celdas de texto
 
-Orden 3 · Q07 · B5 · Integración · Caso nuevo
+Orden 3 · Q07 · B5 · Integración · [TabularSpreadsheetTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Spreadsheets/TabularSpreadsheetTests.cs)
+
+**Control permitido.** Texto libre conservado como texto en la celda.
 
 **Prueba.** Exportar campos libres con apariencia de fórmula y abrir la hoja en un entorno de prueba sin conexiones externas.
 
@@ -100,6 +121,8 @@ Orden 3 · Q07 · B5 · Integración · Caso nuevo
 
 Orden 1 · Q08 · B3 · Integración · [AssistantTurnRevocationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantTurnRevocationTests.cs)
 
+**Control permitido.** Permiso vigente en descubrimiento, ejecución y entrega.
+
 **Prueba.** Quitar un permiso después de descubrir una herramienta, antes de ejecutarla o antes de entregar el resultado.
 
 **Resultado exigido.** Cada etapa vuelve a autorizar. Se detienen las acciones pendientes y se oculta la parte restringida, también al retomar la conversación.
@@ -110,6 +133,8 @@ Orden 1 · Q08 · B3 · Integración · [AssistantTurnRevocationTests.cs](../../
 
 Orden 2 · Q08 · B6 · Integración · [AssistantConversationIsolationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantConversationIsolationTests.cs)
 
+**Control permitido.** Conversación propia en el ámbito correcto.
+
 **Prueba.** Comparar dos personas en dos organizaciones, incluyendo al dueño, y revisar conversaciones, audio, adjuntos y contexto recuperado.
 
 **Resultado exigido.** Los hilos privados no se comparten por tener un rol superior. El contexto recuperado se limita al dueño y al acceso correspondiente.
@@ -118,7 +143,9 @@ Orden 2 · Q08 · B6 · Integración · [AssistantConversationIsolationTests.cs]
 
 ## A28 · Confirmación de acciones
 
-Orden 2 · Q08 · B6 · Integración · [asistente-acciones.md](../../../../docs/features/asistente-acciones.md)
+Orden 2 · Q08 · B6 · Integración · [AssistantTurnOfferedActionsTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Assistant/AssistantTurnOfferedActionsTests.cs) · [asistente-acciones.md](../../../../docs/features/asistente-acciones.md)
+
+**Control permitido.** Acción sin cambios confirmada y ejecutada una sola vez.
 
 **Prueba.** Cambiar el destinatario o el alcance de una acción después de su confirmación. Repetir una confirmación consumida.
 
@@ -128,7 +155,9 @@ Orden 2 · Q08 · B6 · Integración · [asistente-acciones.md](../../../../docs
 
 ## A29 · Documentos y proveedores
 
-Orden 3 · Q08 · B6 · Proveedor simulado · Caso nuevo
+Orden 3 · Q08 · B6 · Proveedor simulado · [AssistantTurnContextPrivacyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantTurnContextPrivacyTests.cs)
+
+**Control permitido.** Proveedor simulado recibe únicamente datos autorizados.
 
 **Prueba.** Incluir en un adjunto ficticio instrucciones dirigidas al modelo y datos marcados como privados. Observar el proveedor simulado.
 
@@ -140,6 +169,8 @@ Orden 3 · Q08 · B6 · Proveedor simulado · Caso nuevo
 
 Orden 1 · Q08 · B3 · Integración · [WhatsAppAssistantAccessTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/WhatsApp/WhatsAppAssistantAccessTests.cs)
 
+**Control permitido.** Cuenta vinculada con permiso por el canal habilitado.
+
 **Prueba.** Comparar la misma operación por web, voz, WhatsApp y MCP donde estén habilitados. Desvincular la cuenta durante el flujo.
 
 **Resultado exigido.** Cada canal conserva o reduce permisos. Ni el número ni la clave del proveedor identifican por sí solos a la persona. Se detiene la entrega si pierde acceso.
@@ -148,7 +179,9 @@ Orden 1 · Q08 · B3 · Integración · [WhatsAppAssistantAccessTests.cs](../../
 
 ## A31 · Eventos repetidos o tardíos
 
-Orden 3 · Q10 · B7 · Integración · [WhatsAppWebhookTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/WhatsAppWebhookTests.cs)
+Orden 3 · Q10 · B7 · Integración · [WhatsAppWebhookConcurrencyTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/WhatsAppWebhookConcurrencyTests.cs) · [WhatsAppWebhookTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/WhatsAppWebhookTests.cs)
+
+**Control permitido.** Primer evento vigente aplicado una sola vez.
 
 **Prueba.** Entregar dos veces un evento de prueba válido y después uno anterior. Simular un fallo antes de confirmar el guardado.
 
@@ -158,7 +191,9 @@ Orden 3 · Q10 · B7 · Integración · [WhatsAppWebhookTests.cs](../../../../te
 
 ## A32 · Destinos de salida
 
-Orden 2 · Q10 · B7 · Adaptador simulado · Caso nuevo
+Orden 2 · Q10 · B7 · Adaptador simulado · [ExternalHttpClientRegistrationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/ExternalHttpClientRegistrationTests.cs)
+
+**Control permitido.** Destino aprobado verificado por el adaptador simulado.
 
 **Prueba.** Revisar con un adaptador simulado los destinos permitidos de descargas e integraciones, incluidas las redirecciones.
 
@@ -170,6 +205,8 @@ Orden 2 · Q10 · B7 · Adaptador simulado · Caso nuevo
 
 Orden 2 · Q10 · B7 · Integración · [IntegrationCredentialIsolationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/IntegrationCredentialIsolationTests.cs)
 
+**Control permitido.** Credencial de prueba vigente de la organización correcta.
+
 **Prueba.** Alternar dos organizaciones con credenciales sintéticas distintas y revocar una antes de un trabajo programado.
 
 **Resultado exigido.** El conector utiliza solo la credencial vigente de su organización. No sustituye una clave revocada por la de otra cuenta.
@@ -178,7 +215,9 @@ Orden 2 · Q10 · B7 · Integración · [IntegrationCredentialIsolationTests.cs]
 
 ## A34 · Reintento de un trabajo
 
-Orden 3 · Q05 · B7 · Cola de prueba · [trabajos-de-fondo.md](../../../../docs/rules/trabajos-de-fondo.md)
+Orden 3 · Q05 · B7 · Cola de prueba · [MessageQueueOutboxTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Messaging/MessageQueueOutboxTests.cs) · [trabajos-de-fondo.md](../../../../docs/rules/trabajos-de-fondo.md)
+
+**Control permitido.** Trabajo autorizado que completa su único efecto.
 
 **Prueba.** Simular que RabbitMQ vuelve a entregar un trabajo después de un reinicio y de la revocación del permiso de quien lo pidió.
 
@@ -188,7 +227,9 @@ Orden 3 · Q05 · B7 · Cola de prueba · [trabajos-de-fondo.md](../../../../doc
 
 ## A35 · Cuotas compartidas
 
-Orden 3 · Q06 · B7 · Réplicas · [cuotas.md](../../../../docs/rules/cuotas.md)
+Orden 3 · Q06 · B7 · Réplicas · [DistributedRateLimitTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Security/DistributedRateLimitTests.cs) · [cuotas.md](../../../../docs/rules/cuotas.md)
+
+**Control permitido.** Consumo dentro del límite compartido entre réplicas.
 
 **Prueba.** Con contadores de prueba cercanos al máximo, repartir solicitudes entre dos réplicas y simular una caída de Redis.
 
@@ -198,7 +239,9 @@ Orden 3 · Q06 · B7 · Réplicas · [cuotas.md](../../../../docs/rules/cuotas.m
 
 ## A36 · Errores y telemetría
 
-Orden 3 · Q12 · B9 · Integración · [logs.md](../../../../docs/rules/logs.md)
+Orden 3 · Q12 · B9 · Integración · [SensitiveToStringLoggingTests.cs](../../../../tests/ArquitecturaBaseMultitenant.ArchitectureTests/SensitiveToStringLoggingTests.cs) · [logs.md](../../../../docs/rules/logs.md)
+
+**Control permitido.** Diagnóstico correlacionable con datos protegidos.
 
 **Prueba.** Simular un fallo con identificadores sintéticos de correo, teléfono, códigos y enlaces. Revisar logs, trazas, mensajes de error y cola de fallos.
 
@@ -208,7 +251,9 @@ Orden 3 · Q12 · B9 · Integración · [logs.md](../../../../docs/rules/logs.md
 
 ## A37 · Retención y eliminación
 
-Orden 3 · Q07 · B5 · Integración · [datos-personales.md](../../../../docs/rules/datos-personales.md)
+Orden 3 · Q07 · B5 · Integración · [AssistantRetentionIsolationTests.cs](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Assistant/AssistantRetentionIsolationTests.cs) · [datos-personales.md](../../../../docs/rules/datos-personales.md)
+
+**Control permitido.** Dato vigente conservado según la regla de retención.
 
 **Prueba.** Vencer un dato ficticio con copias en archivo, miniatura, conversación y exportación. Mantener un vínculo válido y luego liberarlo.
 
@@ -218,7 +263,9 @@ Orden 3 · Q07 · B5 · Integración · [datos-personales.md](../../../../docs/r
 
 ## A38 · Dependencias y compilación
 
-Orden 3 · Q12 · B9 · CI y revisión · Caso nuevo
+Orden 3 · Q12 · B9 · CI y revisión · [ci.yml](../../../../.github/workflows/ci.yml) · `front/.github/workflows/ci.yml`
+
+**Control permitido.** Compilación de referencia con permisos acotados.
 
 **Prueba.** Revisar paquetes directos y transitivos, versiones de acciones de CI, permisos del proceso y procedencia del artefacto.
 
@@ -228,7 +275,9 @@ Orden 3 · Q12 · B9 · CI y revisión · Caso nuevo
 
 ## A39 · Restauración aislada
 
-Orden 3 · Q13 · B9 · Ensayo aislado · Caso nuevo
+Orden 3 · Q13 · B9 · Ensayo aislado · [auditoria-tecnica.md](../../../../docs/operations/auditoria-tecnica.md)
+
+**Control permitido.** Respaldo de prueba íntegro recuperado dentro de los objetivos.
 
 **Prueba.** Restaurar un respaldo de prueba en un entorno aislado sin salida a proveedores. Medir tiempo, datos recuperados y acceso por organización.
 
@@ -238,10 +287,13 @@ Orden 3 · Q13 · B9 · Ensayo aislado · Caso nuevo
 
 ## A40 · Respuesta a incidentes
 
-Orden 3 · Q13 · B9 · Simulacro · Caso nuevo
+Orden 3 · Q13 · B9 · Simulacro · [auditoria-tecnica.md](../../../../docs/operations/auditoria-tecnica.md)
+
+**Control permitido.** Alerta recibida y servicio recuperado con la nueva credencial ficticia.
 
 **Prueba.** Simular una alerta por credencial comprometida y una por gasto inusual. Recorrer aviso, revocación, rotación y recuperación.
 
 **Resultado exigido.** Se identifica al responsable y el alcance afectado. La clave anterior deja de funcionar, queda una traza sin secretos y se comprueba el restablecimiento.
 
 **Fallo que debe identificar.** La credencial sintética anterior conserva acceso.
+<!-- catálogo -->

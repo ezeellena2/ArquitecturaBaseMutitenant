@@ -6,6 +6,8 @@ _Fecha de origen · 2026-12-15_
 
 ## Tareas del back
 
+Para el retiro histórico, cruzar los recibos y las ventanas de reentrega con [R06–R08 y R12](../../almacenamiento/10-historicos/plan.md). Verificar que restaurar un corte no repita un envío ni duplique un agregado.
+
 | Alcance | Resultado local | Verificación |
 |---|---|---|
 | M1–M2 · Transporte | El productor escribe en el outbox de la base junto con el cambio de negocio. Todas las copias habilitadas escuchan antes de leer. El turno exclusivo del origen dura una página de hasta 64 eventos. Se guarda cada resultado confirmado, incluso ante un corte parcial. | `DispatchTransportTests`, `DispatchHandoverTests`, `DispatchReceiverTests` y `DispatchOutboxMigrationTests`. Índice concurrente con dos copias, relevo tras pérdida de sesión, señal perdida, reintento con identidad estable, linaje y generación. |

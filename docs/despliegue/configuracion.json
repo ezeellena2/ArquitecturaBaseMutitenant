@@ -316,6 +316,21 @@
       "tarea": null
     },
     {
+      "clave": "Files:VideoToolDirectory",
+      "grupo": "Archivos",
+      "descripcion": "Directorio absoluto de confianza con FFmpeg y FFprobe para procesar videos privados de Soporte. Si falta alguna herramienta no se ofrecen cargas.",
+      "tipo": "string (ruta)",
+      "defecto": "",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStore.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": false,
+      "lector": "src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs",
+      "enLocal": "solo para la prueba de video",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Assistant:Authoring:HomeHandoffWritesEnabled",
       "grupo": "Asistente",
       "descripcion": "Respaldo de compatibilidad antes del primer guardado de Funcionamiento en Plataforma. Después manda la política guardada en la base. Habilita que el Inicio escriba la preparación de formularios; se prende cuando todas las copias desplegadas la leen.",

@@ -135,6 +135,12 @@
   <data name="Bot.MenuButton" xml:space="preserve">
     <value>See options</value>
   </data>
+  <data name="Bot.ServiceRequest" xml:space="preserve">
+    <value>Support request</value>
+  </data>
+  <data name="WhatsApp.Bot.SupportUnavailable" xml:space="preserve">
+    <value>Support is unavailable. Keep the existing option or remove it.</value>
+  </data>
   <data name="Bot.SignInOption" xml:space="preserve">
     <value>Sign in to my account</value>
   </data>

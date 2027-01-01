@@ -5698,6 +5698,42 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("FormWorkLeases", "tenant");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskChatEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CompletedDraftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsVerification")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ProtectedDraft")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChatId")
+                        .IsUnique()
+                        .HasFilter("\"ProtectedDraft\" IS NOT NULL");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ExpiresAtUtc", "Id");
+
+                    b.ToTable("HelpdeskChatDrafts", "platform");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskFact", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -5743,6 +5779,149 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_HelpdeskFacts_Revision", "\"Revision\" > 0");
                         });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskIncident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ClaimedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CommentStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CreationStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EventId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ExceptionType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("JiraId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("LastChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastRepeatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastResolutionAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Occurrences")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PendingMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("ReopenStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReopenedResolution")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("Resolution")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("SummaryPending")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("UnverifiedSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Id")
+                        .HasFilter("\"SummaryPending\"");
+
+                    b.HasIndex("JiraId")
+                        .IsUnique()
+                        .HasFilter("\"JiraId\" IS NOT NULL");
+
+                    b.HasIndex("ClosedAtUtc", "Id")
+                        .HasFilter("\"ClosedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("LastChangedAtUtc", "Id");
+
+                    b.HasIndex("OccurredAtUtc", "Id");
+
+                    b.HasIndex("OrganizationId", "Fingerprint")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OrganizationId", "Fingerprint"), false);
+
+                    b.HasIndex("OrganizationId", "OccurredAtUtc", "Id");
+
+                    b.ToTable("HelpdeskIncidents", "platform");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskIncidentSummary", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "OccurredAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "Reference", "Id");
+
+                    b.HasIndex("TenantId", "Status", "Id");
+
+                    b.ToTable("HelpdeskIncidentSummaries", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskMessage", b =>
@@ -6072,7 +6251,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_HelpdeskRequests_Author", "(\"AuthorId\" IS NULL) = (\"AuthorPeriodId\" IS NULL) AND (\"CredentialId\" IS NULL OR \"AuthorId\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_HelpdeskRequests_Private", "\"Visibility\" <> 'Private' OR \"Origin\" = 'Web'");
+                            t.HasCheckConstraint("CK_HelpdeskRequests_Private", "\"Visibility\" <> 'Private' OR \"Origin\" IN ('Web', 'WhatsApp')");
                         });
                 });
 
@@ -6120,6 +6299,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("DailyIncidentLimit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(20);
+
                     b.Property<int>("InactiveRetentionDays")
                         .HasColumnType("integer");
 
@@ -6144,6 +6328,21 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<int>("VideoGrantsPerHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10);
+
+                    b.Property<int>("VideoMaxBytes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(104857600);
+
+                    b.Property<int>("VideoMaxDurationSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(300);
+
                     b.HasKey("Id");
 
                     b.ToTable("HelpdeskSettings", "platform", t =>
@@ -6151,6 +6350,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_HelpdeskSettings_ClosedRetentionDays", "\"ClosedRetentionDays\" BETWEEN 30 AND 365");
 
                             t.HasCheckConstraint("CK_HelpdeskSettings_ConfirmationDays", "\"ConfirmationDays\" BETWEEN 1 AND 90");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_DailyIncidentLimit", "\"DailyIncidentLimit\" >= 0");
 
                             t.HasCheckConstraint("CK_HelpdeskSettings_InactiveRetentionDays", "\"InactiveRetentionDays\" BETWEEN 180 AND 730");
 
@@ -6163,6 +6364,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_HelpdeskSettings_RetentionOrder", "\"InactiveRetentionDays\" >= \"ClosedRetentionDays\"");
 
                             t.HasCheckConstraint("CK_HelpdeskSettings_Singleton", "\"Id\" = '00000000-0000-0000-0000-000000000020'");
+
+                            t.HasCheckConstraint("CK_HelpdeskSettings_Video", "\"VideoMaxBytes\" BETWEEN 1048576 AND 104857600 AND \"VideoMaxBytes\" % 1048576 = 0 AND \"VideoMaxDurationSeconds\" BETWEEN 60 AND 600 AND \"VideoMaxDurationSeconds\" % 60 = 0 AND \"VideoGrantsPerHour\" BETWEEN 1 AND 100");
                         });
                 });
 
@@ -6245,6 +6448,91 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId", "CreatedAtUtc", "Id");
 
                     b.ToTable("HelpdeskTickets", "platform");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoBlock", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GrantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Index")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BlockKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Length")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TenantId", "GrantId", "Index");
+
+                    b.ToTable("HelpdeskVideoBlocks", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_HelpdeskVideoBlocks_Part", "(\"Index\" >= 0 AND \"Length\" > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoGrant", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ByteLength")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ChainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CompletedFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Consumed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("ExpiresAtUtc", "TenantId");
+
+                    b.HasIndex("TenantId", "CompletedFileId")
+                        .IsUnique()
+                        .HasFilter("\"CompletedFileId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ChainId", "Revision")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "ExpiresAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "UserId", "CreatedAtUtc", "Id");
+
+                    b.ToTable("HelpdeskVideoGrants", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_HelpdeskVideoGrants_Transfer", "NOT \"Consumed\" OR \"CompletedFileId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_HelpdeskVideoGrants_Window", "(\"ByteLength\" > 0 AND \"Revision\" >= 0 AND \"ExpiresAtUtc\" > \"CreatedAtUtc\")");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Idempotency.DurableIdempotencyBinding", b =>
@@ -11204,6 +11492,126 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("PendingTenantOwners", "platform");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationOperation", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<decimal?>("Charge")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<bool>("Claimed")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("ConnectionVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal>("DailyLimit")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<DateOnly>("DayUtc")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LimitsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Maximum")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("MonthlyLimit")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("Released")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("TariffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TurnId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WindowId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OperationId");
+
+                    b.HasIndex("AttemptId")
+                        .IsUnique();
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ActorId", "DayUtc");
+
+                    b.HasIndex("DayUtc", "OperationId");
+
+                    b.ToTable("PlatformClassificationOperations", "platform");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationPeriod", b =>
+                {
+                    b.Property<DateOnly>("StartUtc")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Monthly")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal>("Held")
+                        .HasPrecision(29, 12)
+                        .HasColumnType("numeric(29,12)");
+
+                    b.Property<decimal>("Spent")
+                        .HasPrecision(29, 12)
+                        .HasColumnType("numeric(29,12)");
+
+                    b.HasKey("StartUtc", "Monthly");
+
+                    b.ToTable("PlatformClassificationPeriods", "platform");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Infrastructure.Persistence.RateLimitCounter", b =>
                 {
                     b.Property<string>("Key")
@@ -14850,6 +15258,84 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "RequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettings", b =>
+                {
+                    b.OwnsOne("ArquitecturaBaseMultitenant.Domain.ValueObjects.Money", "DailyClassificationBudget", b1 =>
+                        {
+                            b1.Property<Guid>("HelpdeskSettingsId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 6)
+                                .HasColumnType("numeric(18,6)")
+                                .HasColumnName("DailyClassificationAmount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("DailyClassificationCurrency");
+
+                            b1.HasKey("HelpdeskSettingsId");
+
+                            b1.ToTable("HelpdeskSettings", "platform");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HelpdeskSettingsId");
+                        });
+
+                    b.OwnsOne("ArquitecturaBaseMultitenant.Domain.ValueObjects.Money", "MonthlyClassificationBudget", b1 =>
+                        {
+                            b1.Property<Guid>("HelpdeskSettingsId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 6)
+                                .HasColumnType("numeric(18,6)")
+                                .HasColumnName("MonthlyClassificationAmount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("MonthlyClassificationCurrency");
+
+                            b1.HasKey("HelpdeskSettingsId");
+
+                            b1.ToTable("HelpdeskSettings", "platform");
+
+                            b1.WithOwner()
+                                .HasForeignKey("HelpdeskSettingsId");
+                        });
+
+                    b.Navigation("DailyClassificationBudget");
+
+                    b.Navigation("MonthlyClassificationBudget");
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoBlock", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoGrant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "GrantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskVideoGrant", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CompletedFileId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Idempotency.DurableIdempotencyBinding", b =>

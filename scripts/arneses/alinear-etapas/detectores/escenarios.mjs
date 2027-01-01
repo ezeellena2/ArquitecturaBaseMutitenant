@@ -6,10 +6,10 @@ export const nombre = 'escenarios';
 const vacio = valor=>!valor || /^(?:—|-|pendiente)$/i.test(valor);
 const claveCaso = /^([A-Z][A-Z0-9]*-\d+[A-Z]*)\b/;
 
-// B del back, F del front, K del contrato y S del cierre. Un plan puede separar además por entrega, con A, H, O, P o W: esas
+// B del back, F del front, K del contrato y S del cierre. Un plan puede separar además por entrega, con A, H, O, P, R o W: esas
 // letras cuentan solo si el plan las usa, porque en otro nombran hallazgos o decisiones.
 const SIEMPRE = ['B','F','K','S'];
-const LETRAS = '[ABFHKOPSW]';
+const LETRAS = '[ABFHKOPRSW]';
 const tareaEnFila = new RegExp(`^(?:\\p{L}+\\s*·\\s*)?(${LETRAS}\\d+[a-z]?)\\b`,'u');
 const tareaEnTitulo = new RegExp(`^#{2,4} (${LETRAS}\\d+[a-z]?)\\b`);
 const tareasCitadas = new RegExp(`\\b(${LETRAS})(\\d+)([a-z]?)(?:\\s*[–-]\\s*(${LETRAS})?(\\d+))?\\b`,'g');
@@ -46,7 +46,7 @@ function comprobarTareas(texto, tareas, avisar) {
       continue;
     }
     for (let n=desde; n<=hasta; n++) {
-      const id = letra+n+sufijo;
+      const id = letra+String(n).padStart(inicio.startsWith('0') ? inicio.length : 1,'0')+sufijo;
       if (!tareas.has(id)) avisar('falta la tarea '+id);
     }
   }

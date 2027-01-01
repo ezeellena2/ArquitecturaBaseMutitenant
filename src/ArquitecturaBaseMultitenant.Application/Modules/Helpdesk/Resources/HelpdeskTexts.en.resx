@@ -12,11 +12,48 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Chat.Verify" xml:space="preserve"><value>You need a verified phone on an active account.</value></data>
+  <data name="Chat.None" xml:space="preserve"><value>No organization is available for this request. Check with your administrator.</value></data>
+  <data name="Chat.Organization" xml:space="preserve"><value>Which organization is this request for?</value></data>
+  <data name="Chat.Type" xml:space="preserve"><value>What would you like to report for {0}?</value></data>
+  <data name="Chat.Problem" xml:space="preserve"><value>A problem</value></data>
+  <data name="Chat.Improvement" xml:space="preserve"><value>An improvement</value></data>
+  <data name="Chat.ProblemText" xml:space="preserve"><value>{0} · What happened?</value></data>
+  <data name="Chat.ImprovementText" xml:space="preserve"><value>{0} · What would you like to improve?</value></data>
+  <data name="Chat.Privacy" xml:space="preserve"><value>Support gets your request and photos. If private, only you and people with full access in {0} can see it. If shared, authorized colleagues can see it while it’s open.</value></data>
+  <data name="Chat.Private" xml:space="preserve"><value>Private</value></data>
+  <data name="Chat.Shared" xml:space="preserve"><value>Shared</value></data>
+  <data name="Chat.Photos" xml:space="preserve"><value>{0} · You can attach photos. You have {1} of {2}.</value></data>
+  <data name="Chat.Full" xml:space="preserve"><value>{0} · You have {1} of {2} photos. You can now review the request.</value></data>
+  <data name="Chat.Review" xml:space="preserve"><value>Review request</value></data>
+  <data name="Chat.Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Chat.Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Chat.RemovePhoto" xml:space="preserve"><value>Remove photo {0}</value></data>
+  <data name="Chat.Part" xml:space="preserve"><value>Part {0} of {1}</value></data>
+  <data name="Chat.WhatToChange" xml:space="preserve"><value>What would you like to change in the request for {0}?</value></data>
+  <data name="Chat.Summary" xml:space="preserve"><value>Support will receive this request.
+Organization · {0}
+Type · {1}
+Message · {2}
+Privacy · {3}
+Photos · {4}</value></data>
+  <data name="Chat.Send" xml:space="preserve"><value>Send</value></data>
+  <data name="Chat.Change" xml:space="preserve"><value>Change something</value></data>
+  <data name="Chat.EditOrg" xml:space="preserve"><value>Organization</value></data>
+  <data name="Chat.EditType" xml:space="preserve"><value>Type</value></data>
+  <data name="Chat.EditText" xml:space="preserve"><value>Message</value></data>
+  <data name="Chat.EditPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="Chat.EditPhotos" xml:space="preserve"><value>Photos</value></data>
+  <data name="Chat.Confirmed" xml:space="preserve"><value>We received your request for {0}. It doesn't have a number yet.</value></data>
+  <data name="Chat.Uncertain" xml:space="preserve"><value>We’re checking whether we received your request. Wait for confirmation before submitting again.</value></data>
+  <data name="Chat.Expired" xml:space="preserve"><value>Your draft expired. Start a new request.</value></data>
+  <data name="Chat.Revoked" xml:space="preserve"><value>We can no longer continue with this request. Go back to the menu to review your options.</value></data>
   <data name="Request.PrivateTitle" xml:space="preserve"><value>Private request</value></data>
+  <data name="Request.SystemFailureTitle" xml:space="preserve"><value>The request could not be processed</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
   <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>My support requests</value></data>
-  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by status, type, date, title or number. If nothing matches, retry without the search text.</value></data>
-  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Your support requests. If none match, search without text. Explain retention periods if history may be incomplete.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by updates, status, type, date, title or number. If nothing matches, retry without the search text.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Your requests. onlyUnseen filters updates. If none match, search without text. Explain retention periods if history may be incomplete.</value></data>
   <data name="Read.my_helpdesk_requests@1.Subject" xml:space="preserve"><value>your support requests</value></data>
   <data name="Read.my_helpdesk_requests@1.Example" xml:space="preserve"><value>What happened to my request about the spreadsheet?</value></data>
   <data name="Read.my_helpdesk_request@1.Area" xml:space="preserve"><value>Support</value></data>
@@ -25,6 +62,18 @@
   <data name="Read.my_helpdesk_request@1.Prompt" xml:space="preserve"><value>Support request status and link.</value></data>
   <data name="Read.my_helpdesk_request@1.Subject" xml:space="preserve"><value>the support request</value></data>
   <data name="Read.my_helpdesk_request@1.Example" xml:space="preserve"><value>How long has this request been in progress?</value></data>
+  <data name="Read.my_helpdesk_messages@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.my_helpdesk_messages@1.CatalogDescription" xml:space="preserve"><value>Replies to my support request</value></data>
+  <data name="Read.my_helpdesk_messages@1.Description" xml:space="preserve"><value>See up to five recent replies from Support to a request you created, without marking them as read.</value></data>
+  <data name="Read.my_helpdesk_messages@1.Prompt" xml:space="preserve"><value>Your own request. Give the latest reply and date or say there are no replies. Link to the request for actions.</value></data>
+  <data name="Read.my_helpdesk_messages@1.Subject" xml:space="preserve"><value>replies to your request</value></data>
+  <data name="Read.my_helpdesk_messages@1.Example" xml:space="preserve"><value>What did Support reply to my request?</value></data>
+  <data name="Read.org_helpdesk_request@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.org_helpdesk_request@1.CatalogDescription" xml:space="preserve"><value>Replies to a shared request</value></data>
+  <data name="Read.org_helpdesk_request@1.Description" xml:space="preserve"><value>Read up to five recent Support replies to a shared request in this organization. No attachments or read receipts.</value></data>
+  <data name="Read.org_helpdesk_request@1.Prompt" xml:space="preserve"><value>Shared request replies only.</value></data>
+  <data name="Read.org_helpdesk_request@1.Subject" xml:space="preserve"><value>replies to a shared request</value></data>
+  <data name="Read.org_helpdesk_request@1.Example" xml:space="preserve"><value>What did Support reply to the shared request?</value></data>
   <data name="Read.org_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
   <data name="Read.org_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Organization support requests</value></data>
   <data name="Read.org_helpdesk_requests@1.Description" xml:space="preserve"><value>Check who asked for help and when. Other people’s private titles are hidden. If totalCapped is true, there are over 1,000 requests. If historyMayBeIncomplete is true, retention periods may have removed older requests.</value></data>
@@ -60,6 +109,7 @@
   <data name="Report.helpdesk_requests@1.Value.origin.Assistant" xml:space="preserve"><value>Assistant</value></data>
   <data name="Report.helpdesk_requests@1.Value.origin.WhatsApp" xml:space="preserve"><value>WhatsApp</value></data>
   <data name="Report.helpdesk_requests@1.Value.origin.Mcp" xml:space="preserve"><value>MCP integration</value></data>
+  <data name="Report.helpdesk_requests@1.Value.origin.System" xml:space="preserve"><value>System</value></data>
   <data name="Helpdesk.Request.NotFound" xml:space="preserve"><value>We couldn’t find the support request.</value></data>
   <data name="Helpdesk.Request.HourlyLimitReached" xml:space="preserve"><value>You’ve reached the hourly request limit. Try again later.</value></data>
   <data name="Helpdesk.Request.UploadBusy" xml:space="preserve"><value>An upload is already in progress. Wait a moment and try again.</value></data>
@@ -67,8 +117,8 @@
   <data name="Helpdesk.Request.TooManyFiles" xml:space="preserve"><value>You attached too many screenshots. Remove some and try again.</value></data>
   <data name="Helpdesk.Request.FileTypeNotAllowed" xml:space="preserve"><value>This file type isn’t supported. Choose another file.</value></data>
   <data name="Helpdesk.Request.DuplicateFile" xml:space="preserve"><value>You already attached that screenshot. Remove the duplicate.</value></data>
-  <data name="Helpdesk.Request.FileTooLarge" xml:space="preserve"><value>The screenshot exceeds the size limit. Choose a smaller one.</value></data>
-  <data name="Helpdesk.Request.FilesUnavailable" xml:space="preserve"><value>We can’t save screenshots right now. Try again later.</value></data>
+  <data name="Helpdesk.Request.FileTooLarge" xml:space="preserve"><value>The file exceeds the size limit. Choose a smaller one.</value></data>
+  <data name="Helpdesk.Request.FilesUnavailable" xml:space="preserve"><value>t’t save screenshots right now. Try again later.</value></data>
   <data name="Helpdesk.Webhook.InvalidSignature" xml:space="preserve"><value>The support notification signature is invalid.</value></data>
   <data name="Helpdesk.Webhook.PayloadTooLarge" xml:space="preserve"><value>The support notification exceeds the size limit.</value></data>
   <data name="Helpdesk.Validation.RetentionOrder" xml:space="preserve"><value>The inactivity period must be at least as long as the retention period after closure.</value></data>
@@ -134,4 +184,7 @@
   <data name="Helpdesk.Joined" xml:space="preserve"><value>This happens to me too.</value></data>
   <data name="Helpdesk.Fixed" xml:space="preserve"><value>It’s fixed.</value></data>
   <data name="Helpdesk.StillHappening" xml:space="preserve"><value>Still happens: {0}</value></data>
+  <data name="Helpdesk.IncidentRecurred" xml:space="preserve"><value>It happened again.</value></data>
+  <data name="Helpdesk.PlatformIncident" xml:space="preserve"><value>Platform failure.</value></data>
+  <data name="Classification.BillingCurrency" xml:space="preserve"><value>USD</value><comment>Moneda contractual de OpenRouter. Independiente del módulo Asistente.</comment></data>
 </root>

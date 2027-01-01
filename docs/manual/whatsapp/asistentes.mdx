@@ -109,6 +109,11 @@ Desde el detalle podés preguntarle al Asistente de la aplicación «¿Cómo se 
 
     La primera actualización permite responder a opciones ya recibidas. El envío de botones nuevos se habilita por separado. Cuando aparezca **Ver menú**, tocalo para consultar las opciones de ese número y los formularios disponibles para vos. Para pedir ayuda, tocá **Pedir una persona** o elegí **Hablar con una persona** en la lista. También podés escribir «Quiero hablar con una persona».
   </Accordion>
+  <Accordion title="¿Cuándo aparece «Escribiendo…»?">
+    En la simulación, la persona puede verlo mientras el Asistente prepara una respuesta automática si también está autorizado a marcar ese mensaje como leído en WhatsApp. El aviso no agrega mensajes al chat ni cambia el visto manual de la bandeja.
+
+    Si alguien toma el chat, se retira el permiso o falla la preparación, el Asistente deja de indicar que escribe. WhatsApp puede seguir mostrando el aviso ya emitido hasta que llegue la respuesta o se cumplan 25 segundos desde que apareció. El envío real de este aviso sigue desactivado.
+  </Accordion>
   <Accordion title="Cuando preguntás dos cosas juntas">
     Si preguntás por el horario y por un dato que el Asistente no tiene, puede contestar en dos mensajes. Cuando los botones están habilitados, aparecen una sola vez al final. Si también pedís hablar con una persona, se prioriza ese pedido.
   </Accordion>
@@ -132,6 +137,8 @@ Desde el detalle podés preguntarle al Asistente de la aplicación «¿Cómo se 
 | «No pudimos conectarnos. Revisá tu conexión.» | En la lista, **Reintentar** repite **Dar de baja** o **Reactivar**. En la ficha, lo que escribiste sigue ahí: tocá otra vez **Guardar cambios**. |
 
 ## Para probar
+
+En el simulador, demorá una respuesta autorizada y comprobá que aparezca una vez «Escribiendo…». Tomá el chat antes de que termine y comprobá que el aviso no se renueve. Sin autorización para marcar ese mensaje como leído, no debe aparecer. Repetí con una respuesta inmediata y revisá que la bandeja no haya cambiado de estado por la señal.
 
 Abrí el principal y después otro asistente. Preguntá por el nombre y el estado desde cada detalle y compará las respuestas con la lista de asistentes. Esta consulta no envía mensajes a los chats.
 

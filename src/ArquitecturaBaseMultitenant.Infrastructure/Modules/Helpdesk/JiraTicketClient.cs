@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -15,11 +16,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Habla con una instalación fija de Jira. Un fallo nunca devuelve cuerpos, rutas, etiquetas ni secretos.</summary>
 internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock, string? reporterId = null)
-    : IHelpdeskTicketClient, IHelpdeskConversationClient
+    : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient
 {
     private const string IssuePath = "rest/api/3/issue";
     private const string SearchPath = "rest/api/3/search/jql";
-    private const int PageSize = 100;
+    private const int PageSize = IHelpdeskTicketClient.PageSize;
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -30,12 +31,22 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     private string Customer => options.Value.CustomerLabel!;
     private string ProjectQuery => $"project = SOP AND labels = \"{Customer}\"";
 
+    private string RequestQuery(HelpdeskTicketTarget target) =>
+        $"{ProjectQuery} AND labels = \"{target.OrganizationLabel}\" AND labels = \"{target.RequestLabel}\"";
+
+    private static bool IsCompleteSearch(Page page) =>
+        page is { Issues: { Length: <= PageSize } issues, IsLast: true, NextPageToken: null, StartAt: null or 0 }
+        && page.WarningMessages is not { Length: > 0 } && page.ErrorMessages is not { Length: > 0 }
+        && page.Errors is not { Count: > 0 }
+        && (page.MaxResults is null || page.MaxResults > 0 && issues.Length <= page.MaxResults)
+        && (page.Total is null || page.Total == issues.Length);
+
     public async Task<HelpdeskTicketResult> FindAsync(HelpdeskTicketTarget target, CancellationToken ct)
     {
         if (!target.IsValid) return new(HelpdeskTicketOutcome.Inaccessible);
         var body = new
         {
-            jql = $"{ProjectQuery} AND labels = \"{target.OrganizationLabel}\" AND labels = \"{target.RequestLabel}\"",
+            jql = RequestQuery(target),
             fields = new[] { "project", "labels" },
             maxResults = 2,
         };
@@ -43,8 +54,7 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         if (response.Page is not { Issues: { } issues } page) return response.Failure;
         if (issues.Length > 1 || page.Total > 1 || (issues.Length == 1 && page.IsLast == false))
             return new(HelpdeskTicketOutcome.Ambiguous);
-        if (page.IsLast != true || page.NextPageToken is not null || page.Total is { } total && total != issues.Length)
-            return new(HelpdeskTicketOutcome.Unavailable);
+        if (!IsCompleteSearch(page)) return new(HelpdeskTicketOutcome.Unavailable);
         if (issues.Length == 0) return new(HelpdeskTicketOutcome.Missing);
         var item = issues[0];
         return Match(item, out var actual) && actual == target
@@ -64,9 +74,23 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
             ["description"] = Description(draft),
             ["labels"] = new[] { Customer, draft.Target.OrganizationLabel, draft.Target.RequestLabel },
         };
+        if (draft.Classification is { } choice)
+        {
+            fields.Add("priority", new { id = choice.PriorityId });
+            fields.Add("components", new[] { new { id = choice.ComponentId } });
+        }
         if (reporterId is not null) fields.Add("reporter", new { id = reporterId });
-        var response = await SendAsync(HttpMethod.Post, IssuePath, new { fields }, ct);
-        if (response.Issue is not { } issue) return response.Failure;
+        var body = new { fields };
+        var response = await SendJsonAsync<Issue>(HttpMethod.Post, IssuePath, body, HttpStatusCode.Created, ct,
+            classified: draft.Classification is not null);
+        if (response.ClassificationRejected)
+        {
+            // El rechazo es definitivo solo para las opciones. El despacho recibe un único resultado.
+            fields.Remove("priority");
+            fields.Remove("components");
+            response = await SendJsonAsync<Issue>(HttpMethod.Post, IssuePath, body, HttpStatusCode.Created, ct);
+        }
+        if (response.Data is not { } issue) return response.Failure;
         return IdentityMatches(issue) ? new(HelpdeskTicketOutcome.Linked, issue.Id, issue.Key)
             : new(HelpdeskTicketOutcome.Uncertain, RetryAfter: response.Failure.RetryAfter);
     }
@@ -148,14 +172,14 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
             var page = await SendJsonAsync<Page>(method, path, body, HttpStatusCode.OK, ct);
             return new(page.Failure, Page: page.Data);
         }
-        var issue = await SendJsonAsync<Issue>(method, path, body, path == IssuePath ? HttpStatusCode.Created : HttpStatusCode.OK, ct);
+        var issue = await SendJsonAsync<Issue>(method, path, body, HttpStatusCode.OK, ct);
         return new(issue.Failure, Issue: issue.Data);
     }
 
-    private async Task<(HelpdeskTicketResult Failure, T? Data)> SendJsonAsync<T>(HttpMethod method, string path,
-        object? body, HttpStatusCode expected, CancellationToken ct) where T : class
+    private async Task<JsonReply<T>> SendJsonAsync<T>(HttpMethod method, string path,
+        object? body, HttpStatusCode expected, CancellationToken ct, bool classified = false) where T : class
     {
-        if (ConfiguredSite() is not { } site) return (new(HelpdeskTicketOutcome.Unavailable), null);
+        if (ConfiguredSite() is not { } site) return new(new(HelpdeskTicketOutcome.Unavailable));
         using var request = new HttpRequestMessage(method, new Uri(site, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Jira.AccountEmail}:{Jira.ApiToken}")));
@@ -172,14 +196,35 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
             var delay = retry?.Delta ?? (retry?.Date - clock.GetUtcNow());
             if (delay > TimeSpan.Zero) retryAfter = delay;
             if (response.StatusCode != expected)
-                return (new(Failure(response.StatusCode, create, method == HttpMethod.Get), RetryAfter: retryAfter), null);
-            if (expected == HttpStatusCode.NoContent) return (new(HelpdeskTicketOutcome.Linked), null);
+            {
+                var rejected = classified && response.StatusCode == HttpStatusCode.BadRequest
+                    && await OnlyClassificationErrorsAsync(response.Content, ct);
+                return new(new(Failure(response.StatusCode, create, method == HttpMethod.Get), RetryAfter: retryAfter),
+                    ClassificationRejected: rejected);
+            }
+            if (expected == HttpStatusCode.NoContent) return new(new(HelpdeskTicketOutcome.Linked));
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            return (new(unknown, RetryAfter: retryAfter), await JsonSerializer.DeserializeAsync<T>(stream, Json, ct));
+            return new(new(unknown, RetryAfter: retryAfter), await JsonSerializer.DeserializeAsync<T>(stream, Json, ct));
         }
         catch (Exception exception) when (exception is JsonException || ExternalHttpFailureClassifier.TryClassify(exception, ct, out _))
         {
-            return (new(unknown, RetryAfter: retryAfter), null);
+            return new(new(unknown, RetryAfter: retryAfter));
+        }
+    }
+
+    private static async Task<bool> OnlyClassificationErrorsAsync(HttpContent content, CancellationToken ct)
+    {
+        try
+        {
+            await using var stream = await content.ReadAsStreamAsync(ct);
+            var rejection = await JsonSerializer.DeserializeAsync<CreationRejection>(stream, Json, ct);
+            return rejection is { ErrorMessages.Length: 0, Errors: { Count: > 0 } errors }
+                && errors.All(field => (field.Key is "priority" or "components") && !string.IsNullOrWhiteSpace(field.Value));
+        }
+        catch (JsonException)
+        {
+            // Un 400 ilegible sigue siendo un rechazo, sin autorización para repetir el alta.
+            return false;
         }
     }
 
@@ -216,9 +261,19 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     }
 
     private sealed record Reply(HelpdeskTicketResult Failure, Issue? Issue = null, Page? Page = null);
-    private sealed record Page(Issue[]? Issues, bool? IsLast, string? NextPageToken, int? Total);
+    private sealed record JsonReply<T>(HelpdeskTicketResult Failure, T? Data = null, bool ClassificationRejected = false) where T : class;
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    private sealed class CreationRejection
+    {
+        public Dictionary<string, string>? Errors { get; init; }
+        public string[] ErrorMessages { get; init; } = [];
+    }
+
+    private sealed record Page(Issue[]? Issues, bool? IsLast, string? NextPageToken, int? Total,
+        int? StartAt, int? MaxResults, string[]? WarningMessages, string[]? ErrorMessages, Dictionary<string, string>? Errors);
     private sealed record Issue(string? Id, string? Key, string? Self, IssueFields? Fields);
-    private sealed record IssueFields(KeyField? Project, string[]? Labels, string? Updated, StatusField? Status);
+    private sealed record IssueFields(KeyField? Project, string[]? Labels, string? Updated, StatusField? Status, string? Created);
     private sealed record StatusField(KeyField? StatusCategory);
     private sealed record KeyField(string? Key);
 }

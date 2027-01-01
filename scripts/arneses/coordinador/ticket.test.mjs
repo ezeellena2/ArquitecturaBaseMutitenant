@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, rm, cp, readFile, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, cp, readFile, access, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { git } from '../comun/git.mjs';
@@ -10,6 +10,9 @@ import { raizBackPorDefecto } from '../comun/repos.mjs';
 import { preparar } from './cola.mjs';
 import { incidencia, pr } from './fixtures/corte.mjs';
 import { flujo } from './ticket.mjs';
+import { comprobarBlancos } from './ficha-publicada.mjs';
+import { sinClave } from './titulo-publicado.mjs';
+import { huellaIndividual } from './devolucion.mjs';
 import { estadoFila } from '../fila.mjs';
 import { afecta } from './alcance.mjs';
 import { analizar, comandos, exigirResultado } from './controles.mjs';
@@ -158,6 +161,107 @@ test('retomar exige la mención revisada y su motivo, sin saltear PR ni nuevas m
   await ejecutar(['liberar',key]);
 });
 
+test('retoma del par integrado: revisa ambas menciones, preserva la entrega y exige otra verificación',async t=>{
+  const {roots,ejecutar,poner,corte}=await entorno(t);
+  const back='back/docs/manual-par.md',front='front/docs/lector.md';
+  const dir=join(roots.back,'.local/arneses/coordinador');
+  const activo=join(dir,key+'.activo.json'), entrega=join(dir,key+'.entrega.json');
+  await ejecutar(['iniciar',key,back,front]);
+  await poner(back,'Primera entrega.\n');
+  await poner(front,'Lector.\n');
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  const anterior=await readFile(entrega);
+  const historial=join(dir,'historial',key+'.'+huellaIndividual(anterior)+'.entrega.json');
+  const menciones=[];
+  let primera;
+  for (const [repo,ruta] of [['back',back],['front',front]]) {
+    const cwd=roots[repo];
+    const principal=(await git(cwd,['branch','--show-current'])).trim();
+    await git(cwd,['switch','-qc','trabajo']);
+    let sha=await confirmar(roots,ruta,'Primera entrega ('+key+')');
+    if (repo==='back') {
+      primera=sha.slice(0,10);
+      await poner(back,'Primera entrega con aclaración.\n');
+      sha=await confirmar(roots,back,'Aclaración ('+key+')');
+    }
+    menciones.push(repo+'/'+sha.slice(0,10));
+    await git(cwd,['switch','-q',principal]);
+    await git(cwd,['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false',
+      'merge','-q','--no-ff','trabajo','-m','Integrar cambios']);
+  }
+  const commit=menciones.join(','),motivo='Falta comprobar la convivencia entre versiones';
+  const args=['--retomar='+commit,'--motivo='+motivo,back,front];
+  const iniciar=['iniciar',key,...args];
+  await assert.rejects(ejecutar(['preparar',key,'--retomar='+menciones[0],...args.slice(1)]),/mención.*front/);
+  const consulta=await ejecutar(['preparar',key,...args]);
+  assert.ok(consulta.includes(commit) && consulta.includes(motivo));
+  assert.match(consulta,/Consulta sin reserva/);
+  await assert.rejects(ejecutar(iniciar.with(2,'--retomar=back/'+primera+','+menciones[1])),/mención.*back/);
+  await corte(preparar([incidencia(90001)],[pr(key,'front')]));
+  await assert.rejects(ejecutar(iniciar),/PR abierto/);
+  await corte();
+  await assert.rejects(access(historial),{code:'ENOENT'});
+  assert.deepEqual(await readFile(entrega),anterior);
+  await poner('back/.local/arneses/coordinador/historial/'+key+'.'+huellaIndividual(anterior)+'.entrega.json','incompleto');
+  await assert.rejects(ejecutar(iniciar),/historial/);
+  assert.deepEqual(await readFile(entrega),anterior);
+  await assert.rejects(access(activo),{code:'ENOENT'});
+  // Simula el reinicio después de conservar los bytes, antes de abrir la reserva.
+  await writeFile(historial,anterior);
+  await ejecutar(iniciar);
+  const reserva=JSON.parse(await readFile(activo,'utf8'));
+  assert.equal(reserva.reanudacion.commit,commit);
+  assert.equal(reserva.reanudacion.motivo,motivo);
+  assert.deepEqual(await readFile(historial),anterior);
+  await assert.rejects(access(entrega),{code:'ENOENT'});
+  await assert.rejects(ejecutar(iniciar),/Reserva local/);
+  await poner(back,'Complemento del manual.\n');
+  await assert.rejects(ejecutar(['entregar',key]),/Falta verificar/);
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  assert.equal(JSON.parse(await readFile(entrega,'utf8')).reanudacion.commit,commit);
+  assert.deepEqual(await readFile(historial),anterior);
+  const vuelta='1';
+  await ejecutar(['revision',key,vuelta,'1']);
+  const argumentosDevolucion=['iniciar',key,'--devolucion='+vuelta];
+  await ejecutar(argumentosDevolucion);
+  await alejar(roots.front,'Alcance nuevo '+key);
+  await assert.rejects(ejecutar(['revisar',key]),/mención.*front/);
+  assert.deepEqual(await readFile(historial),anterior);
+});
+
+test('retoma del par: rechaza referencias incompletas, ajenas, laterales o superadas en cualquiera de los repos',async t=>{
+  const {roots,ejecutar,poner}=await entorno(t);
+  const mencionar=async(repo,titulo)=>{
+    const ruta=repo+'/docs/otro.md';
+    await poner(ruta,titulo+'\n');
+    return repo+'/'+(await confirmar(roots,ruta,titulo)).slice(0,10);
+  };
+  const ajena=await mencionar('front',key+'0\n\n'+key);
+  const back=await mencionar('back','Servidor '+key);
+  const front=await mencionar('front','Web '+key);
+  const lateral='front/'+(await git(roots.front,['-c','user.email=test@example.invalid','-c','user.name=Test',
+    'commit-tree','HEAD^{tree}','-p','HEAD^','-m','En otra historia '+key])).trim().slice(0,10);
+  const par=back+','+front;
+  const iniciar=(refs,motivo='Falta probar el complemento')=>ejecutar(['iniciar',key,'--retomar='+refs,'--motivo='+motivo,service,prueba]);
+  for (const refs of [back+',',','+front,back+','+back,front+','+front,par+','+front,par.slice(0,-1)])
+    await assert.rejects(iniciar(refs),/retomar/);
+  await assert.rejects(iniciar(par,'  '),/motivo/);
+  await assert.rejects(iniciar(back+','+ajena),/asunto/);
+  await assert.rejects(iniciar(back+','+lateral),/no pertenece/);
+  await assert.rejects(iniciar(back+',front/0000000000'),/ausente/);
+  await assert.rejects(iniciar(front),/mención.*back/);
+  await alejar(roots.front);
+  await iniciar(par);
+  await poner(service,'class ReadingService { int x; }');
+  assert.match(await ejecutar(['revisar',key]),/Falta probar el complemento/);
+  await alejar(roots.back,'Nueva mención '+key);
+  await assert.rejects(ejecutar(['revisar',key]),/mención.*back/);
+});
+
 // Avanzar la historia ficticia sin lanzar centenares de procesos.
 async function alejar(cwd,asunto='Sin relación') {
   const ref=(await git(cwd,['symbolic-ref','HEAD'])).trim();
@@ -286,6 +390,243 @@ async function confirmar(roots, ruta, titulo='Cambio paralelo') {
     'commit','-qm',titulo,'--',archivo]);
   return (await git(roots[repo],['rev-parse','HEAD'])).trim();
 }
+
+test('ficha publicada: solo blancos sobrantes junto a títulos y sin cambiar los finales de línea',()=>{
+  const relleno='- punto\r\n'.repeat(58);
+  const valida='# Inicio\r\n## Detalle\r\n'+relleno;
+  const original='# Inicio\r\n\r\n## Detalle\r\n'+relleno;
+  comprobarBlancos(original,valida);
+  for(const origen of [valida,original.replace('\r\n\r\n','\r\n \r\n'),original.replace('- punto','~~~'),
+    original.replace('- punto','<pre>'),original.replace('- punto','    ejemplo')])
+    assert.throws(()=>comprobarBlancos(origen,valida),/vacías/);
+  for(const salida of [valida.replaceAll('\r',''),valida.replace('- punto\r\n',''),valida.trimEnd(),valida.replace('Inicio','Inicio ')])
+    assert.throws(()=>comprobarBlancos(original,salida),/vacías/);
+});
+
+test('título publicado: rechaza ejemplo de código, mención en texto y clave repetida o ajena',()=>{
+  const titulo='**'+key+' · Escribiendo.** En simulación.';
+  const otro='\r\n\r\nOtro caso KAN-123.\r\n';
+  assert.equal(sinClave(key,titulo+otro),'**Escribiendo.** En simulación.'+otro);
+  for(const s of ['Ejemplo '+titulo,'~~~\n'+titulo+'\n~~~',titulo+'\n'+titulo,titulo+' '+key,
+    titulo.replace(key,'KAN-123'),titulo.replace('** En',' En')])
+    assert.throws(()=>sinClave(key,s),/clave|título/);
+});
+
+test('título publicado: revalida la entrega del servidor y solo quita la clave del título convertido',async t=>{
+  const {roots,ejecutar,poner}=await entorno(t);
+  const ruta='back/docs/features/atencion-mensajes.md';
+  const texto='# Atención\n\n**Escribiendo.** Solo en simulación.\n\nOtro caso KAN-123.\n';
+  const original=texto.replace('**Escribiendo.', '**'+key+' · Escribiendo.');
+  await poner(ruta,'# Atención\n');
+  const base=await confirmar(roots,ruta);
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,original);
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  const registro=join(roots.back,'.local/arneses/coordinador',key+'.entrega.json');
+  const antes=await readFile(registro);
+  const padre=await confirmar(roots,ruta,'docs: caso ('+key+')');
+  const reservar=['reservar-titulo',key,'24',padre,ruta];
+  const pr={headRefOid:padre,baseRefName:'main',baseRefOid:base,state:'OPEN',isCrossRepository:false};
+  const simular=async cmd=>{
+    assert.equal(cmd[0],'gh');
+    assert.ok(cmd.includes('ezeellena2/ArquitecturaBaseMutitenant'));
+    return {codigo:0,stdout:JSON.stringify(pr)};
+  };
+  await assert.rejects(ejecutar(['reservar-ficha',...reservar.slice(1)],simular),/ficha/);
+  assert.match(await ejecutar(reservar,simular),/reserv/i);
+  await poner(ruta,texto);
+  const hijo=await confirmar(roots,ruta);
+  await assert.rejects(ejecutar(['validar-ficha',key,hijo],simular),/reserva/i);
+  await assert.rejects(ejecutar(['validar-pr',key,'back',hijo]),/coincide/);
+  const validar=sha=>ejecutar(['validar-titulo',key,sha],simular);
+  const tree=(await git(roots.back,['rev-parse',hijo+'^{tree}'])).trim();
+  const commit=async p=> (await git(roots.back,['-c','user.email=test@example.invalid','-c','user.name=Test',
+    'commit-tree',(await git(roots.back,['write-tree'])).trim(),'-p',p,'-m','prueba'])).trim();
+  await assert.rejects(validar(await commit(base)),/padre/);
+  await poner(ruta,texto.replace('Solo','También'));
+  await git(roots.back,['add','--',ruta.slice(5)]);
+  const distinto=await commit(padre);
+  await assert.rejects(validar(distinto),/cambios locales/);
+  await poner(ruta,texto);
+  await git(roots.back,['add','--',ruta.slice(5)]);
+  await assert.rejects(validar(distinto),/título/);
+  await poner('back/extra.md','otro');
+  await git(roots.back,['add','--','extra.md',ruta.slice(5)]);
+  await assert.rejects(validar(await commit(padre)),/ficha/);
+  pr.headRefOid=hijo;
+  await assert.rejects(validar(hijo),/punta/);
+  pr.headRefOid=padre;
+  const resultado=await validar(hijo);
+  for (const dato of [padre,hijo,tree,'Mintlify']) assert.ok(resultado.includes(dato));
+  await ejecutar(['liberar',key]);
+  assert.deepEqual(await readFile(registro),antes);
+});
+
+test('manual publicado: exige una aclaración acordada en cada sección y conserva la entrega',async t=>{
+  const {roots,ejecutar,poner}=await entorno(t);
+  const ruta='back/docs/manual/formularios/respuestas.mdx';
+  const inicial='---\ntitle: "Respuestas"\n---\n\n## Paso a paso\n\n<Steps>\n  <Step title="Filtrá">\n\n    Elegí dos estados.\n\n  </Step>\n</Steps>\n\n## Para probar\n\nElegí dos estados y una empresa.\n\nConservá los filtros al volver.\n';
+  const previsto=inicial.replace('Elegí dos estados.', 'Con aprobaciones, elegí **Por aprobar** y **Aprobada**.')
+    .replace('Elegí dos estados y una empresa.', 'Usá una empresa con respuestas en ambos estados.');
+  await poner(ruta,inicial.replace('dos estados.', 'un estado.'));
+  const base=await confirmar(roots,ruta);
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,inicial);
+  await ejecutar(['verificar',key],async()=>({codigo:0,stdout:'# pass 1'}));
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  const registro=join(roots.back,'.local/arneses/coordinador',key+'.entrega.json');
+  const entrega=await readFile(registro);
+  const padre=await confirmar(roots,ruta,'docs: guía inicial');
+  const pr={headRefOid:padre,baseRefName:'main',baseRefOid:base,state:'OPEN',isCrossRepository:false};
+  const simular=async cmd=>{
+    assert.equal(cmd[0],'gh');
+    assert.ok(cmd.includes('ezeellena2/ArquitecturaBaseMutitenant'));
+    return {codigo:0,stdout:JSON.stringify(pr)};
+  };
+  const reservar=['reservar-manual',key,'24',padre,ruta,'10','17',huellaIndividual(previsto)];
+  await assert.rejects(ejecutar(reservar.slice(0,-1),simular),/huella/i);
+  await assert.rejects(ejecutar(reservar.with(5,'17'),simular),/línea/i);
+  await assert.rejects(ejecutar(reservar.with(6,'19'),simular),/párrafo|sección/i);
+  await assert.rejects(ejecutar(reservar.with(4,'back/docs/features/respuestas.md'),simular),/ficha/i);
+  await assert.rejects(ejecutar(reservar.with(7,huellaIndividual(inicial)),simular),/huella/i);
+  assert.match(await ejecutar(reservar,simular),/reserv/i);
+  await poner(ruta,previsto);
+  const hijo=await confirmar(roots,ruta,'docs: aclarar requisitos');
+  const validar=sha=>ejecutar(['validar-manual',key,sha],simular);
+  await assert.rejects(ejecutar(['validar-pr',key,'back',hijo]),/coincide/);
+  await assert.rejects(ejecutar(['validar-titulo',key,hijo],simular),/reserva/i);
+  const resultado=await validar(hijo);
+  for (const dato of [padre,hijo,'Mintlify','10','17',reservar[7]]) assert.ok(resultado.includes(dato));
+  pr.headRefOid=hijo;
+  await assert.rejects(validar(hijo),/punta/);
+  pr.headRefOid=padre;
+  await ejecutar(['liberar',key]);
+  await ejecutar(reservar.with(7,'0'.repeat(64)),simular);
+  await assert.rejects(validar(hijo),/huella/i);
+  assert.deepEqual(await readFile(registro),entrega);
+});
+
+test('manual publicado: la huella por sí sola no habilita estructura, código ni otros párrafos',async()=>{
+  const { cotejarTexto }=await import('./manual-publicado.mjs');
+  const texto='## Paso a paso\n\nElegí dos estados.\n\n## Para probar\n\nUsá Norte.\n\nMantené el resto.\n';
+  const bueno=texto.replace('Elegí','Con aprobaciones, elegí').replace('Usá Norte','Elegí **Norte**');
+  const comparar=(a,b)=>cotejarTexto(a,b,{ejemplo:3,prueba:7,esperada:huellaIndividual(b)});
+  await comparar(texto,bueno);
+  const tarjetas='\n## Seguí con\n\n<CardGroup cols={2}>\n</CardGroup>\n';
+  await comparar(texto+tarjetas,bueno+tarjetas);
+  await assert.rejects(comparar(texto+tarjetas,bueno+tarjetas.replace('{2}','{3}')),/manual|líneas/i);
+  for (const otro of [bueno.replace('Mantené','Cambiá'),bueno.replace('Elegí **Norte**','Usá Norte'),
+    bueno.replaceAll('\n','\r\n'),bueno+'\n',bueno.replace('Con','  Con'),bueno.replace('Con','KAN-90001 Con'),
+    ...['{valor}','<Tip>Hola</Tip>','[enlace](url)','**sin cierre','## Título','https://ejemplo.test','import X from "x"']
+      .map(s=>bueno.replace('Elegí **Norte**',s))])
+    await assert.rejects(comparar(texto,otro),/manual|texto|línea|párrafo|sección/i);
+  for (const cerca of ['~~~','<!--','{','<CodeGroup>']) {
+    const envolver=s=>s.replace('paso\n\n','paso\n'+cerca+'\n');
+    await assert.rejects(comparar(envolver(texto),envolver(bueno)),/manual|texto|línea|párrafo|sección/i);
+  }
+});
+
+test('ficha publicada: reserva única, entrega intacta y dirigido solo en el árbol hijo',async t=>{
+  const {roots,ejecutar,poner}=await entorno(t);
+  const ruta='front/docs/rules/listas.md';
+  const original=['# Listas','','**Regla:** prueba','', '## Cómo se hace','', 'Parte uno','','Parte dos',
+    ...Array(52).fill('- texto'),'','## Detalle','Final'].join('\n')+'\n';
+  const ajustar=s=>s.replace('Listas\n\n','Listas\n').replace('\n\n## Cómo se hace\n\n','\n## Cómo se hace\n').replace('\n\n## Detalle','\n## Detalle');
+  const ajustada=ajustar(original);
+  const base=(await git(roots.front,['rev-parse','HEAD'])).trim();
+  await ejecutar(['iniciar',key,ruta]);
+  await poner(ruta,original);
+  await ejecutar(['verificar',key]);
+  await ejecutar(['entregar',key]);
+  await ejecutar(['liberar',key]);
+  const padre=await confirmar(roots,ruta,'fix: prueba ('+key+')');
+  const registro=join(roots.back,'.local/arneses/coordinador',key+'.entrega.json');
+  const antes=await readFile(registro);
+  const reservar=['reservar-ficha',key,'12',padre,ruta];
+  const pr={headRefOid:padre,baseRefName:'main',baseRefOid:base,state:'OPEN',isCrossRepository:false};
+  const validar=hijo=>['validar-ficha',key,hijo];
+  const informes=new Set();
+  let casos=0,alProbar=()=>{}, escenario='válido';
+  const simular=async (cmd,{cwd})=>{
+    if(cmd[0]==='gh') {
+      assert.ok(cmd.includes('12'));
+      return {codigo:0,stdout:JSON.stringify(pr)};
+    }
+    assert.ok(cmd.includes('src/test/harness.test.ts'));
+    assert.ok(cmd.some(s=>s.includes('mantiene completas todas las fichas')));
+    assert.notEqual(cwd,roots.front);
+    assert.equal((await git(cwd,['rev-parse','HEAD'])).trim(),hijo);
+    assert.equal((await readFile(join(cwd,ruta.slice(6)),'utf8')).replaceAll('\r',''),ajustada);
+    casos++;
+    const archivo=cmd.find(s=>s.startsWith('--outputFile='))?.slice('--outputFile='.length);
+    assert.ok(archivo && !informes.has(archivo));
+    informes.add(archivo);
+    await assert.rejects(access(archivo),{code:'ENOENT'});
+    const resultado={success:true,numPassedTests:1,numFailedTests:0,numFailedTestSuites:0,testResults:[{
+      name:join(cwd,'src/test/harness.test.ts').replaceAll('\\','/'),status:'passed',
+      assertionResults:[{title:'mantiene completas todas las fichas',status:'passed'},{title:'otra',status:'skipped'}],
+    }]};
+    // Vitest 5.1.2 escribe un archivo. Ni un informe anterior ni uno en la consola acreditan la ejecución.
+    if (escenario==='ausente') {
+      await writeFile(join(cwd,'output.json'),JSON.stringify(resultado));
+      return {codigo:0,stdout:JSON.stringify(resultado)};
+    }
+    const suite=resultado.testResults[0];
+    if (escenario==='otro archivo') suite.name=join(cwd,'src/test/otro.test.ts');
+    if (escenario==='otro caso') suite.assertionResults[0].title+=' adicional';
+    if (escenario==='caso fallido') suite.assertionResults[0].status='failed';
+    if (escenario==='fallo') resultado.success=false;
+    await writeFile(archivo,escenario==='incompleto' ? '{' : JSON.stringify(resultado),{flag:'wx'});
+    if (escenario==='anterior') await utimes(archivo,1,1);
+    await alProbar(cwd);
+    return {codigo:0,stdout:'JSON report written to '+archivo+'\n'};
+  };
+  await assert.rejects(ejecutar(validar(padre),simular),/reserva/i);
+  pr.baseRefOid=padre;
+  await assert.rejects(ejecutar(reservar,simular),/base/i);
+  pr.baseRefOid=base;
+  pr.headRefOid=base;
+  await assert.rejects(ejecutar(reservar,simular),/publicado|punta/i);
+  pr.headRefOid=padre;
+  await assert.rejects(ejecutar([...reservar.slice(0,4),'front/docs/rules/otra.md'],simular),/entrega/i);
+  assert.match(await ejecutar(reservar,simular),/reserv/i);
+  await assert.rejects(ejecutar(['ampliar',key,ui],simular),/ficha/i);
+  await assert.rejects(ejecutar(['verificar',key],simular),/ficha/i);
+  await poner(ruta,ajustada);
+  const hijo=await confirmar(roots,ruta,'docs: cuatro líneas');
+  await assert.rejects(ejecutar(['validar-pr',key,'front',hijo]),/coincide/);
+  const variante=async (texto,otro=false,p=padre)=>{
+    await poner(ruta,texto);
+    const rutas=[ruta.slice(6)];
+    if(otro){await poner('front/otro.txt','extra');rutas.push('otro.txt');}
+    await git(roots.front,['add','--',...rutas]);
+    const tree=(await git(roots.front,['write-tree'])).trim();
+    return (await git(roots.front,['-c','user.email=test@example.invalid','-c','user.name=Test',
+      'commit-tree',tree,'-p',p,'-m','otra versión'])).trim();
+  };
+  await assert.rejects(ejecutar(validar(await variante(ajustada,false,base)),simular),/padre/i);
+  await assert.rejects(ejecutar(validar(await variante(ajustada.replace('uno','otro'))),simular),/vacías/i);
+  await assert.rejects(ejecutar(validar(await variante(ajustada.replace('uno\n\n','uno\n').replace('Listas\n','Listas\n\n'))),simular),/vacías/i);
+  await assert.rejects(ejecutar(validar(await variante(ajustada,true)),simular),/ficha/i);
+  assert.equal(casos,0);
+  for (escenario of ['ausente','anterior','otro archivo','otro caso','caso fallido','fallo','incompleto'])
+    await assert.rejects(ejecutar(validar(hijo),simular),/dirigido/i,escenario);
+  escenario='válido';
+  alProbar=cwd=>writeFile(join(cwd,ruta.slice(6)),'alterada');
+  await assert.rejects(ejecutar(validar(hijo),simular),/árbol/i);
+  alProbar=()=>{pr.headRefOid=hijo;};
+  await assert.rejects(ejecutar(validar(hijo),simular),/punta|publicado/i);
+  pr.headRefOid=padre;
+  alProbar=()=>{};
+  const informe=await ejecutar(validar(hijo),simular);
+  for(const valor of [padre,hijo,(await git(roots.front,['rev-parse',hijo+'^{tree}'])).trim()]) assert.ok(informe.includes(valor));
+  await ejecutar(['liberar',key]);
+  assert.deepEqual(await readFile(registro),antes);
+  assert.match(await ejecutar(['validar-pr',key,'front',padre]),/coincide/);
+});
 
 test('paralelo: excluye ediciones ajenas, conserva el verde y exige el contenido exacto del PR', async t => {
   const {ejecutar,poner,roots} = await entorno(t);
@@ -563,6 +904,18 @@ test('las reglas revisan solo el cambio reservado y alcanzan archivos nuevos sin
   assert.match(await ejecutar(['revisar',key]),/Aviso.*Nuevo.cs:1.*guardado/);
 });
 
+test('la revisión de una reserva reconoce una consulta nueva sobre una entidad creciente de HEAD', async t => {
+  const {ejecutar, poner, roots} = await entorno(t);
+  const entidad = 'back/src/App.Domain/Events/Event.cs', lector = 'back/src/App.Infrastructure/Readers/EventReader.cs';
+  await poner(entidad,'public sealed class Event : Entity, IGrowsWithoutBound {}');
+  await confirmar(roots,entidad);
+  await ejecutar(['iniciar',key,service,prueba,lector]);
+  await poner(lector,'await db.Set<Event>().ToArrayAsync(ct);');
+  await assert.rejects(ejecutar(['revisar',key]),/EventReader.cs:1.*ciclo-de-vida/);
+  await poner(lector,'await db.Set<Event>().Take(batch).ToArrayAsync(ct);');
+  assert.doesNotMatch(await ejecutar(['revisar',key]),/ciclo-de-vida/);
+});
+
 test('una copia entre dos fuentes reservadas avisa una vez y no conserva el índice para la próxima revisión', async t => {
   const {ejecutar, poner} = await entorno(t);
   const otro = 'back/src/App.Application/Services/Forms/OtherService.cs';
@@ -626,6 +979,120 @@ test('un PR, un bloqueo, una copia vieja o una guía divergente impiden iniciar'
   await corte();
   await poner('back/.claude/skills/ticket/SKILL.md','viejo');
   await assert.rejects(ejecutar(['iniciar',key,service]),/sincroniz/i);
+});
+
+test('tarjetas aisladas: conserva el primer guardado y entrega solo las dos altas en cada idioma',async t=>{
+  const {ejecutar,poner,roots}=await entorno(t);
+  const idiomas=['es','en'];
+  const rutas=idiomas.map(i=>'src/modules/assistant/locales/'+i+'/assistant.json');
+  const dialogo='front/src/modules/forms/components/FormIconDialog.test.tsx';
+  const manual='back/docs/manual/asistente/acciones.mdx', imagen='back/docs/manual/asistente/img/tarjeta.jpg';
+  const tarjeta='src/modules/assistant/components/AssistantActionCard.test.tsx';
+  const textos={name:'Nombre',open:'Ver',applied:'Aplicada',appliedLink:'Abrir',target:'Objeto',noPermission:'Permiso',noTarget:'Falta',
+    fields:{icon:'Emoji',remove:'Quitar'}};
+  function contenido(firstSave,alta=false) {
+    const item=()=>({...alta && {icon:{edit:textos}},otra:'original'});
+    return JSON.stringify({operations:{firstSave},actionCard:{actions:{forms:item(),formcatalogs:item()}}},null,2)+'\n';
+  }
+  const rama='codex/kan-90001-iconos';
+  const copia=join(roots.back,'.local/copias/prueba/front');
+  await poner('front/'+tarjeta,'// contrato');
+  for(const r of rutas) await poner('front/'+r,contenido('base'));
+  await git(roots.front,['add','.']);
+  const autor=['-c','user.email=test@example.invalid','-c','user.name=Test','-c','commit.gpgsign=false'];
+  await git(roots.front,[...autor,'commit','-qm','Recursos']);
+  const bases=[];
+  for(const root of Object.values(roots)){
+    await git(root,['branch','-M','main']);
+    await git(root,['update-ref','refs/remotes/origin/main','HEAD']);
+    bases.push((await git(root,['rev-parse','HEAD'])).trim());
+  }
+  await git(roots.back,['clone','-q',roots.front,copia]);
+  await git(copia,['switch','-c',rama]);
+  const previos=idiomas.map(i=>contenido('modelo previo '+i).replaceAll('\n','\r\n'));
+  for(const [i,r] of rutas.entries()) await poner('front/'+r,previos[i]);
+  await ejecutar(['iniciar',key,dialogo,manual,imagen]);
+  const ampliar=['ampliar',key,'--tarjetas','prueba',rama,...bases,...previos.map(s=>huellaIndividual(Buffer.from(s)))];
+  await assert.rejects(ejecutar(['ampliar',key,...rutas.map(r=>'front/'+r)]),/Cambios previos/);
+  await assert.rejects(ejecutar(ampliar),/rojo/);
+  await poner(dialogo,'// comportamiento');
+  await ejecutar(['rojo',key],async()=>({codigo:1,stdout:'Tests  1 failed (1)\nAssertionError: expected 1 to be 2'}));
+  await assert.rejects(ejecutar(ampliar.with(-1,ampliar.at(-2))),/huella/i);
+  await assert.rejects(ejecutar(ampliar.with(6,bases[0])),/base/i);
+  const ajena=previos[0].replace('original','ajena');
+  await poner('front/'+rutas[0],ajena);
+  await assert.rejects(ejecutar(ampliar.with(-2,huellaIndividual(Buffer.from(ajena)))),/firstSave/);
+  await poner('front/'+rutas[0],previos[0]);
+  assert.match(await ejecutar(ampliar),/ampliada/);
+  await assert.rejects(ejecutar(ampliar),/reserva previa/i);
+  await poner(manual,'## Paso a paso\nRevisá el cambio de marca.\n<img src="/manual/asistente/img/tarjeta.jpg" alt="Cambio" />\n## Para probar\nConfirmá el resultado de la tarjeta.');
+  await poner(imagen,Buffer.from([255,216,255,1,255,217]));
+  const propuesto=contenido('base',true);
+  const preparar=async (r,valor)=>{
+    await writeFile(join(copia,r),valor);
+    await git(copia,['add','--',r]);
+  };
+  const revisar=()=>ejecutar(['revisar',key]);
+  await preparar(rutas[1],propuesto);
+  await assert.rejects(revisar(),/tarjeta|alta/i);
+  await preparar(rutas[0],propuesto);
+  assert.match(await revisar(),/AssistantActionCard.test.tsx/);
+  for(const ruta of rutas) {
+    for(const id of ['forms','formcatalogs']) {
+      for(const cambio of ['falta','extra']) {
+        const datos=JSON.parse(propuesto);
+        const edit=datos.actionCard.actions[id].icon.edit;
+        if(cambio==='falta') delete edit.appliedLink;
+        else edit.otra='Ajena';
+        await preparar(ruta,JSON.stringify(datos,null,2)+'\n');
+        await assert.rejects(revisar(),/dos altas de tarjetas/,[ruta,id,cambio].join(' '));
+      }
+    }
+    await preparar(ruta,propuesto);
+  }
+  for(const invalido of [contenido('modelo previo es',true),propuesto.replace('original','ajena'),
+    propuesto.replace('"name":','"name": "duplicada", "name":'),propuesto.replace('"remove":','"otro":')]){
+    await preparar(rutas[0],invalido);
+    await assert.rejects(revisar(),/tarjeta|alta/i);
+  }
+  await preparar(rutas[0],propuesto);
+  await writeFile(join(copia,rutas[0]),contenido('otro modelo',true));
+  await assert.rejects(revisar(),/índice/);
+  await writeFile(join(copia,rutas[0]),propuesto);
+  let vitest=false;
+  await ejecutar(['verificar',key],async(cmd,{cwd})=>{
+    if(cmd.includes(tarjeta)){
+      vitest=true;
+      for(const r of rutas) assert.equal((await readFile(join(cwd,r),'utf8')).replaceAll('\r\n','\n'),propuesto);
+    }
+    return {codigo:0,stdout:'Tests  2 passed (2)\n# pass 1'};
+  });
+  assert.ok(vitest);
+  await poner('front/'+rutas[0],contenido('otro modelo'));
+  await assert.rejects(ejecutar(['entregar',key]),/huella/i);
+  await poner('front/'+rutas[0],previos[0]);
+  await preparar(rutas[0],propuesto.replace('Emoji','Diferente'));
+  await assert.rejects(ejecutar(['entregar',key]),/verificar|huella/i);
+  await preparar(rutas[0],propuesto);
+  await ejecutar(['entregar',key]);
+  await git(roots.back,['add',manual.slice(5),imagen.slice(5)]);
+  await git(roots.back,[...autor,'commit','-qm','Manual']);
+  const docs=(await git(roots.back,['rev-parse','HEAD'])).trim();
+  await poner('back/.local/copias/prueba/'+dialogo,'// comportamiento');
+  await git(copia,['add',dialogo.slice(6)]);
+  async function validar(){
+    const arbol=(await git(copia,['write-tree'])).trim();
+    const hijo=(await git(copia,[...autor,'commit-tree',arbol,'-p',bases[1],'-m','Manual-QA: '+docs])).trim();
+    await git(roots.front,['fetch','-q',copia,hijo]);
+    return ejecutar(['validar-pr',key,'front',hijo]);
+  }
+  assert.match(await validar(),/coincide/);
+  await git(copia,['update-index','--chmod=+x',rutas[0]]);
+  await assert.rejects(validar(),/Modo/);
+  await git(copia,['update-index','--chmod=-x',rutas[0]]);
+  await preparar(rutas[0],contenido('modelo previo es',true));
+  await assert.rejects(validar(),/coincide/);
+  for(const [i,r] of rutas.entries()) assert.equal(await readFile(join(roots.front,r),'utf8'),previos[i]);
 });
 
 test('un ticket de front verifica en su copia con cupo de prueba dirigida', async t => {

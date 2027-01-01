@@ -21,7 +21,10 @@ internal sealed class HelpdeskUploadSlotAttribute : UploadSlotAttribute
     protected override IActionResult TimedOut(HttpContext http) => FilterProblemResult.From(http, HelpdeskRequestErrors.UploadQueueFull);
     protected override TimeSpan BodyTimeout(IServiceProvider services) => TimeSpan.FromMinutes(2);
 
-    protected override async Task<Result<IAsyncDisposable>> TakeAsync(IServiceProvider services, CancellationToken ct)
+    protected override Task<Result<IAsyncDisposable>> TakeAsync(IServiceProvider services, CancellationToken ct) =>
+        TakeSlotAsync(services, ct);
+
+    internal static async Task<Result<IAsyncDisposable>> TakeSlotAsync(IServiceProvider services, CancellationToken ct)
     {
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
         wait.CancelAfter(TimeSpan.FromSeconds(5));

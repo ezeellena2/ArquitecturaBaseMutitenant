@@ -37,6 +37,7 @@ public static class WhatsAppErrors
     public const string ConversationNumberRestrictedCode = "WhatsApp.Conversation.NumberRestricted";
     public const string ConversationReadOnlyCode = "WhatsApp.Conversation.ReadOnly";
     public const string BotTooManyOptionsCode = "WhatsApp.Bot.TooManyOptions";
+    public const string BotSupportUnavailableCode = "WhatsApp.Bot.SupportUnavailable";
     public const string TeamNotFoundCode = "WhatsApp.Team.NotFound";
     public const string TeamAssistantUnavailableCode = "WhatsApp.Team.AssistantUnavailable";
     public const string TeamNameTakenCode = "WhatsApp.Team.NameTaken";
@@ -136,6 +137,7 @@ public static class WhatsAppErrors
         : Error.Conflict(ConversationNumberRestrictedCode, "WhatsApp restricted this number from sending templates.");
     public static readonly Error ConversationReadOnly = Error.Conflict(ConversationReadOnlyCode, "The number of this conversation is disconnected.");
     public static readonly Error BotTooManyOptions = Field(BotTooManyOptionsCode, "The menu allows up to 10 options.", "menu", ErrorType.Validation);
+    public static readonly Error BotSupportUnavailable = Field(BotSupportUnavailableCode, "Support is unavailable.", "menu", ErrorType.Validation);
     public static readonly Error TeamNotFound = Error.NotFound(TeamNotFoundCode, "Team not found.");
     public static readonly Error TeamAssistantUnavailable = Error.Validation(TeamAssistantUnavailableCode,
         "That assistant is deactivated or doesn't exist.");

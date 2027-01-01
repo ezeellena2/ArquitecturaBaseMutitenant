@@ -10,6 +10,7 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 |---|---|---|
 | [`reglas`](#reglas-del-cambio) | comprueba las reglas del cambio preparado. Solo detección | back |
 | `coordinador` | cruza KAN con PR abiertos, commits y cambios locales. Agrupa las revisiones y propone trabajo sin tomar tickets | back y front |
+| [`seguridad`](seguridad/instrucciones.md) | comprueba preguntas, controles y referencias de los dos repositorios. Solo inventario con `--detectar` | back y front |
 | `regresiones` | prueba el lector de Excel y el servicio de autocarga de E25 en memoria, sin pagar un proveedor | back |
 | `realinear-docs` | alinea docs y punteros con el código: corrige rutas, símbolos, `arbol.md`, punteros e índices; crea y borra lo que quedó viejo | back y front |
 | `estado-docs` | dice qué documentos quedaron viejos, terminaron o están fuera de formato: el código de una ficha funcional que cambió después, los planes de etapas cerradas, lo que anuncia una etapa que ya cerró y lo que nadie enlaza. Solo informa, con `--detectar` | back |
@@ -20,7 +21,11 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 Para un desarrollo nuevo, seguí los [diez pasos](../../docs/guides/nuevo-desarrollo.md#premisas-del-plan). La [plantilla](../../docs/plans/plantilla.md#premisas-) mantiene la relación con las fichas, piezas y reglas de cierre. Desde el back, `node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/ejemplo/plan.md --crear "Ejemplo"` genera un borrador. Con la misma ruta usá `--actualizar` después de editar, `--verificar` para consultar y `--cierre` para la revisión final. Salida 0 si no hay bloqueos, 2 con pendientes obligatorios y 1 para errores de uso. Sin modelo ni dependencias nuevas.
 
+El paso 3 exige [crecimiento e históricos](../../docs/guides/nuevo-desarrollo.md#paso-3-crecimiento-e-históricos-a-diez-años). Un plan previo sin esa pregunta puede recibir ediciones de texto con aviso. Al retomarlo completá la fila. El coordinador, el índice y el CI usan el mismo evaluador. El revisor coteja el resultado observado con las pruebas.
+
 ## Reglas del cambio
+
+Los listados directos de tablas crecientes se comprueban con las marcas del índice o de la revisión. Para filtros ambiguos se pide revisión de volumen. [Alcance y excepciones](../../docs/guides/reglas-del-cambio.md).
 
 **Matriz de puertas.** `node scripts/arneses/reglas/puertas.mjs` genera por salida estándar la tabla TSV del índice de Git. Con `--resumen` solo muestra el conteo y los errores. Cruza OpenAPI, pantallas, acciones, capacidades y las excepciones de `CapabilityCoverage/*.tsv`. Las versiones se cotejan por separado.
 
@@ -131,6 +136,7 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `preparar` | Consulta archivos, planes, fichas, ADR, referencias y pruebas sin reservar. Admite rutas explícitas. |
 | `paralelos [KAN-90001 KAN-90002 ...]` | Agrupa candidatos del corte sin reservar. Sin claves revisa todos los pendientes. Separa las devoluciones y los archivos sin identificar o ambiguos. |
 | `iniciar` y `ampliar` | Una reserva por ticket en `.local/arneses/coordinador/KAN-<n>.activo.json`. Una reserva previa en `activo.json` sigue vigente hasta que la libere su dueño. Usá rutas completas desde `back/` o `front/`. Ampliá antes de editar. |
+| `renovar-bases` | Coteja el trabajo preparado en una copia con las dos bases acordadas antes de trasladarlo. [Cómo renovar](#renovar-las-bases-de-una-reserva). |
 | `rojo` | Con solo los tests modificados, exige una aserción fallida por archivo. No acepta fallos de compilación, filtros vacíos ni excepciones de entorno. Para .NET se ejecuta la clase y para Vitest o Node, el archivo. Los scripts de Node de `front/scripts/` y `back/scripts/arneses/` requieren una prueba `.test.mjs` del mismo repo. Revisá que falle por el motivo esperado. |
 | `revisar` | Analiza rutas nuevas y cambios respecto de HEAD. Aparta archivos ya sucios al reservar. Las reglas y comprobaciones están en [controles.mjs](coordinador/controles.mjs). |
 | `revisar KAN-90001 --ajenos="motivo" <rutas>` | Tras confirmar la independencia con el dueño, indicá todas las rutas dudosas exactas con prefijo `back/`. Solo admite texto de páginas existentes de manual o QA fuera de las áreas propias y JPG nuevos de `.codex-attachments/`. Guarda motivo, estado y huellas en la reserva. Si cambian, revisá otra vez la lista completa. |
@@ -139,7 +145,14 @@ node scripts/arneses/coordinador/ticket.mjs liberar KAN-90001
 | `entregar KAN-90001 --base-verificada` | Solo para revisión sobre el commit ya probado si entró código ajeno en `src` o `tests`. Muestra las bases originales. Rechaza historia divergente y cambios en las rutas reservadas, contratos o compilación. `validar-pr` sigue comprobando el padre del commit. Para publicar sobre código incompatible hace falta verificarlo. |
 | `liberar` | Quita la reserva incluso si se abandona. No da por aprobado el trabajo. |
 | `validar-pr KAN-90001 back <sha>` | Antes de publicar, compara base, rutas y contenido del commit individual con la entrega. Usá el SHA completo y repetí con `front` si corresponde. |
+| `reservar-ficha KAN-90001 <pr> <padre> front/docs/rules/<ficha>.md` | Solo para el exceso de líneas de una ficha web ya entregada. Comprueba el original con `validar-pr`, la punta y la base del PR abierto en GitHub y las reservas. Mantiene la entrega y la prueba anterior. |
+| `validar-ficha KAN-90001 <hijo>` | En la fila rápida verifica que el único cambio de un hijo directo quite exactamente los renglones vacíos sobrantes junto a títulos. Corre «mantiene completas todas las fichas» de `src/test/harness.test.ts` en una copia del hijo y vuelve a comprobar la entrega, la reserva y el PR. Exige el informe JSON nuevo de esa ejecución de Vitest, con el archivo y el caso exactos aprobados. La consola y los informes anteriores no acreditan el resultado. Informa ambos SHA y el árbol exacto. [Procedimiento](../../.agents/skills/ticket/SKILL.md#ficha-web-ya-publicada). |
+| `reservar-titulo KAN-90001 <pr> <padre> back/docs/features/<ficha>.md` | Reservá una ficha funcional del servidor incluida en la entrega validada. Exige el PR abierto del mismo repositorio y su punta y base exactas. |
+| `validar-titulo KAN-90001 <hijo>` | Solo permite retirar el prefijo del ticket del título en negrita. Compara el texto fuente y el convertido para Mintlify, controla las reglas y vuelve a cotejar la reserva y la entrega. [Procedimiento](../../.agents/skills/ticket/SKILL.md#título-de-una-ficha-del-servidor). |
+| `reservar-manual KAN-90001 <pr> <padre> back/docs/manual/<área>/<página>.mdx <ejemplo> <prueba> <sha256>` | Antes de editar, acordá con quien integra los dos números de línea y el SHA-256 de la fuente completa esperada en UTF-8 con LF. Solo una página ya entregada y libre. |
+| `validar-manual KAN-90001 <hijo>` | Verifica las dos aclaraciones de texto en Paso a paso y Para probar, la página convertida, las reglas y la cobertura de Manual y QA. Conserva el expediente y exige revisión del incremento. [Procedimiento](../../.agents/skills/ticket/SKILL.md#aclaración-del-manual-publicado). |
 | `revision KAN-90001 1 2` | Registra dos hallazgos de la primera vuelta. Invalida la entrega para el PR y conserva la base, las rutas y la huella en `KAN-90001.devuelta.json`. Cero indica aprobación. |
+| `preparar` e `iniciar` con `--retomar=back/0123456789,front/abcdef0123 --motivo="Qué queda pendiente"` | Para una entrega parcial integrada en ambos repos, después de la clave y antes de las rutas. Revisá la última mención de cada lado. Si solo uno menciona el ticket, usá únicamente su referencia. Se rechaza toda mención posterior en cualquiera de los dos. [Procedimiento](../../.agents/skills/ticket/SKILL.md). |
 | `preparar KAN-90001 --devolucion=1` e `iniciar KAN-90001 --devolucion=1` | Retoman solo la vuelta local indicada. Comprueban el contenido exacto, las rutas en Git y la mención revisada, si había una. Al retomar, la aprobación se comprueba en la historia de ambos repos aunque haya salido de los últimos 200 commits. No admiten rutas adicionales. La consulta no reserva. |
 | `metricas [KAN-90001]` | Resume tiempo transcurrido, controles, intentos, entregas, hallazgos, devoluciones y consumo registrado localmente. |
 
@@ -156,6 +169,40 @@ El coordinador no escribe en Jira ni GitHub. La comprobación previa a publicar 
 ```bash
 node --test "scripts/arneses/coordinador/*.test.mjs"
 ```
+
+### Retomar un par ya integrado
+
+`preparar` solo informa. Al iniciar con las dos referencias, si hay una entrega anterior, el coordinador guarda y compara sus bytes en `.local/arneses/coordinador/historial/<clave>.<sha256>.entrega.json` antes de abrir la reserva. Si se interrumpe antes de reservar, repetí con el mismo par comprobado. Solo se reutiliza una copia idéntica. Una diferencia detiene el inicio. Si ya hay reserva, consultá su estado y continuá con el dueño. El historial no habilita publicaciones. Cada complemento requiere sus propias pruebas y su entrega.
+
+### Renovar las bases de una reserva
+
+Solo el dueño de la reserva, antes de trasladar, con los dos índices respaldados y sin rojo, verificación, entrega ni devolución registrados. Si cambió una ruta reservada después de `iniciar` o `ampliar`, mantené la reserva y acordá con quien integra los dos commits completos de `main`. Compará los identificadores de los árboles con los respaldos. Usá el mismo nombre de rama del ticket en ambos repositorios de la copia. Desde el back principal, ejecutá el cotejo con los valores acordados.
+
+```text
+node scripts/arneses/coordinador/ticket.mjs renovar-bases KAN-90001 mi-copia codex/kan-90001-filtros <main-back> <main-front> <árbol-back> <árbol-front>
+```
+
+1. Sin huella solo informa. Revisá las bases de origen y destino, los dos árboles, el total de rutas, cada cruce y cada baja. La rama debe partir de la base original y el trabajo debe estar preparado en el índice, sin cambios sueltos. El principal debe estar alineado con `origin/main` y libre en las rutas afectadas.
+2. Solo pueden cruzarse `docs/contracts/openapi.json`, `src/shared/api/generated/schema.d.ts` y `validation.ts` intactos en el borrador, y bajas disjuntas de `FileSummaryBaseline.txt` respaldadas por los archivos propios. Otro cruce requiere resolverlo con quien integra. No edites el expediente.
+3. Confirmado el cotejo, repetí el comando agregando la huella como último argumento. Si cambió el corte, volvé a cotejar. Si se interrumpe, repetí la misma confirmación. Una sola sustitución conserva las rutas, las referencias anteriores y los índices. Ninguna prueba queda acreditada por renovar.
+4. Reservá cualquier ruta adicional con `ampliar` antes de editarla. Trasladá las fuentes intactas, conservá las bajas de ambos lados y regenerá desde las bases aprobadas con el build del back y `npm run contracts` en la copia web. Ejecutá el circuito habitual de revisión, prueba y entrega. Al verificar, la compilación aislada debe reproducir OpenAPI y el control web compara ambos lectores. Si falla una comprobación, coordiná el desvío antes de seguir.
+
+La regresión [renovar-bases.test.mjs](coordinador/renovar-bases.test.mjs) reproduce el cambio de reserva, los cruces, la interrupción y la verificación con repositorios ficticios.
+
+### Tarjetas de Formularios con una traducción previa
+
+Cuando los dos `src/modules/assistant/locales/{es,en}/assistant.json` de la web principal ya tenían un cambio sin preparar únicamente en `operations.firstSave`, conservá esos archivos tal como están. El dueño del ticket de Formularios acuerda con PR la copia, rama, bases y huellas SHA-256 de los archivos completos de la principal, primero español y después inglés. Compará las huellas con las del respaldo previo. No las recalcules para aceptar un cambio.
+
+1. Completá primero la renovación que corresponda y el traslado a la copia de trabajo. Si el ticket exige un rojo, registralo antes de sumar las tarjetas. Con los dos recursos todavía intactos en la copia, sin verificación ni entrega previa, ejecutá desde el back principal lo siguiente.
+
+   ```text
+   node scripts/arneses/coordinador/ticket.mjs ampliar KAN-<n> --tarjetas <copia> <rama> <base-back> <base-front> <sha256-es> <sha256-en>
+   ```
+
+2. Solo en esa copia web, en cada idioma agregá `icon` como primera propiedad de `actionCard.actions.forms` y de `actionCard.actions.formcatalogs`, con dos espacios por nivel. Cada `icon.edit` exige los siete textos `name`, `open`, `applied`, `appliedLink`, `target`, `noPermission` y `noTarget`, además de `fields` con solo `icon` y `remove`. Ambas acciones usan `appliedLink` para mostrar el enlace después de guardar. Prepará ambos archivos en el índice de esa rama. Al trasladar las demás rutas a las principales, **excluí estos dos archivos**.
+3. Seguí con `revisar`, `verificar` y `entregar`. El control incluye `AssistantActionCard.test.tsx` y mantiene las pruebas de Formularios, el manual y la captura de Asistente. El PR debe tener la base exacta y los archivos verificados. Conservá la revisión independiente y `validar-pr`. Si cambia una huella, la rama, el índice de los dos recursos o una base, detené el traslado y consultá con PR antes de seguir. Para alinear la principal después de integrar, acordá primero con su dueño cómo preservar el cambio pendiente.
+
+La [prueba con repositorios ficticios](coordinador/ticket.test.mjs) cubre las dos altas en ambos idiomas y el rechazo de cambios ajenos incluso al validar el commit.
 
 ## Turnos de pruebas
 

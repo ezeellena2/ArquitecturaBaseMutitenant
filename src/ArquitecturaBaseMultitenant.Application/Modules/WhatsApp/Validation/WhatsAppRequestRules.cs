@@ -59,7 +59,8 @@ internal static class WhatsAppRequestRules
     /// </summary>
     internal static void BotSetup<T>(this AbstractValidator<T> validator, Expression<Func<T, string?>> welcome,
         Expression<Func<T, string?>> outOfHours, Expression<Func<T, WhatsAppBotScheduleInput?>> schedule,
-        Expression<Func<T, IReadOnlyList<WhatsAppBotMenuOptionInput>?>> menu, Expression<Func<T, uint?>> version, ITimeZoneCatalog timeZones)
+        Expression<Func<T, IReadOnlyList<WhatsAppBotMenuOptionInput>?>> menu, Expression<Func<T, uint?>> version, ITimeZoneCatalog timeZones,
+        bool platform = false)
     {
         ArgumentNullException.ThrowIfNull(validator);
         ArgumentNullException.ThrowIfNull(welcome);
@@ -75,7 +76,7 @@ internal static class WhatsAppRequestRules
         validator.RuleFor(outOfHours).MaximumLength(WhatsAppTextLimits.BotText).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
         validator.RuleFor(schedule).Must(IsValidSchedule).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.ScheduleInvalid"));
         validator.RuleFor(schedule).ChildRules(input => input.RuleFor(value => value!.TimeZoneId).ValidTimeZone(timeZones));
-        validator.RuleFor(menu).Must(IsValidMenu).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.MenuInvalid"));
+        validator.RuleFor(menu).Must(options => IsValidMenu(options, platform)).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.MenuInvalid"));
         validator.RuleFor(version).NotNull().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.VersionRequired"));
     }
 
@@ -88,12 +89,11 @@ internal static class WhatsAppRequestRules
     /// La forma de cada opción. El tope de 10 es una regla del bot (WhatsApp.Bot.TooManyOptions): en Plataforma también
     /// cuenta la opción del sistema. Acá solo se cortan los pedidos desmedidos.
     /// </summary>
-    internal static bool IsValidMenu(IReadOnlyList<WhatsAppBotMenuOptionInput>? menu) =>
+    internal static bool IsValidMenu(IReadOnlyList<WhatsAppBotMenuOptionInput>? menu, bool platform) =>
         menu is not null && menu.Count <= WhatsAppFeature.MaxMenuOptions * 2 && menu.All(option =>
-            option is { Label: { Length: > 0 and <= WhatsAppTextLimits.MenuLabel }, Action: { } action } && Enum.IsDefined(action)
-            && (action == WhatsAppBotAction.Team
-                ? option.TeamId is { } team && team != Guid.Empty && option.Reply is null
-                : option.TeamId is null && option.Reply is { Length: > 0 and <= WhatsAppTextLimits.BotText }));
+            option is { Label: { Length: > 0 and <= WhatsAppTextLimits.MenuLabel }, Action: { } action }
+            && !string.IsNullOrWhiteSpace(option.Label)
+            && WhatsAppBotOption.IsValidDestination(action, option.TeamId, option.Reply, platform));
 
     internal static bool AreValidIds(IReadOnlyList<Guid>? ids) =>
         ids is not null && ids.All(id => id != Guid.Empty) && ids.Distinct().Count() == ids.Count;

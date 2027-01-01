@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,11 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 [Collection(ApiTestGroup.Name)]
 public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
 {
+    internal static JsonSerializerOptions BudgetJson { get; } = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new ArquitecturaBaseMultitenant.Api.Json.MoneyJsonConverter() },
+    };
+
     private const string Settings = "/api/platform/helpdesk/settings";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static UpdateHelpdeskSettingsRequest Change => new(24, 3, 8, 150, 400, 0, "Ajustar topes de Soporte");
@@ -51,7 +57,7 @@ public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
         var a = await AuthorizeAsync(replica, first, PlatformPermissions.Settings.Manage);
         var b = await AuthorizeAsync(host, second, PlatformPermissions.Settings.Manage);
 
-        var defaults = new HelpdeskSettingsResponse(10, 5, 5, 90, 365, 0);
+        var defaults = new HelpdeskSettingsResponse(10, 5, 5, 90, 365, 0) { ClassificationCurrency = "USD" };
         Assert.Equal(defaults, await first.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, Ct));
         Assert.Equal(defaults, await second.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, Ct));
         using var invalid = await second.PutAsJsonAsync(Settings, Change with
@@ -72,7 +78,7 @@ public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
         var initial = await created.Content.ReadFromJsonAsync<HelpdeskSettingsResponse>(Ct);
         Assert.NotNull(initial);
         Assert.NotEqual(0u, initial.Version);
-        Assert.Equal(new HelpdeskSettingsResponse(24, 3, 8, 150, 400, initial.Version), initial);
+        Assert.Equal(new HelpdeskSettingsResponse(24, 3, 8, 150, 400, initial.Version) { ClassificationCurrency = "USD" }, initial);
         Assert.Equal(initial, await second.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, Ct));
 
         using var edited = await second.PutAsJsonAsync(Settings, competing with { Version = initial.Version }, Ct);
@@ -98,6 +104,63 @@ public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
         Assert.Equal(12, requests.GetProperty("after").GetInt32());
     }
 
+    [Fact]
+    public async Task Classification_budgets_share_one_revision_and_one_operator_event_across_replicas()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var host = HelpdeskTestHost.Installed(isolated);
+        using var second = HelpdeskTestHost.Installed(isolated);
+        using var client = Client(host);
+        using var other = Client(second);
+        var actor = await AuthorizeAsync(host, client, PlatformPermissions.Settings.Manage);
+        await AuthorizeAsync(second, other, PlatformPermissions.Settings.Manage);
+        var initial = (await client.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, Ct))!;
+        Assert.Equal("USD", initial.ClassificationCurrency);
+        Assert.Null(initial.MonthlyClassificationBudget);
+        Assert.Null(initial.DailyClassificationBudget);
+        var currency = CurrencyCode.Create(initial.ClassificationCurrency!).Value;
+        var update = Change with
+        {
+            DailyClassificationBudget = new Money(1.125m, currency),
+            MonthlyClassificationBudget = new Money(32m, currency),
+        };
+        using var invalid = await client.PutAsJsonAsync(Settings, update with { Reason = " " }, BudgetJson, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var bad = await client.PutAsJsonAsync(Settings, update with
+        {
+            DailyClassificationBudget = new Money(2m, CurrencyCode.Create("ARS").Value),
+        }, BudgetJson, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        using var saved = await client.PutAsJsonAsync(Settings, update, BudgetJson, Ct);
+        saved.EnsureSuccessStatusCode();
+        var read = (await other.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, BudgetJson, Ct))!;
+        Assert.Equal(new Money(1.13m, currency), read.DailyClassificationBudget);
+        Assert.Equal(update.MonthlyClassificationBudget, read.MonthlyClassificationBudget);
+        using var stale = await other.PutAsJsonAsync(Settings, update, BudgetJson, Ct);
+        await AssertConflictAsync(stale);
+        using var edit = await other.PutAsJsonAsync(Settings, Change with
+        {
+            Version = read.Version,
+            DailyClassificationBudget = new Money(0m, currency),
+        }, BudgetJson, Ct);
+        edit.EnsureSuccessStatusCode();
+        var final = (await client.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, BudgetJson, Ct))!;
+        Assert.NotEqual(read.Version, final.Version);
+        Assert.Equal(new Money(0m, currency), final.DailyClassificationBudget);
+        Assert.Equal(read.MonthlyClassificationBudget, final.MonthlyClassificationBudget);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.False(db.Database.HasPendingModelChanges());
+        var change = await db.SecurityEvents.AsNoTracking().SingleAsync(row => row.ActorId == actor
+            && row.Type == SecurityEventType.PlatformSettingsChanged, Ct);
+        Assert.Equal(update.Reason, change.Reason);
+        using var diff = JsonDocument.Parse(change.Changes);
+        Assert.Equal(1.13m, diff.RootElement.GetProperty("helpdeskDailyClassificationBudget").GetProperty("after").GetProperty("amount").GetDecimal());
+        Assert.Equal(32m, diff.RootElement.GetProperty("helpdeskMonthlyClassificationBudget").GetProperty("after").GetProperty("amount").GetDecimal());
+    }
+
     private static async Task AssertConflictAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -108,7 +171,7 @@ public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
     private static HttpClient Client(WebApplicationFactory<Program> host) =>
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
-    private static async Task<Guid> AuthorizeAsync(WebApplicationFactory<Program> host, HttpClient client, string permission)
+    internal static async Task<Guid> AuthorizeAsync(WebApplicationFactory<Program> host, HttpClient client, string permission)
     {
         var account = await AccountJourney.RegisterAsync(host, client, Ct);
         await PlatformOperators.GrantAsync(host.Services, account.UserId, [permission], Ct);

@@ -51,7 +51,8 @@ internal sealed class HelpdeskVideoSessionReader(IHttpContextAccessor http, ICur
         context.User.Identity is { IsAuthenticated: true } identity
         && identity.AuthenticationType != IntegrationCredentialEndpoint.SchemeName
         && !context.User.HasClaim(claim => claim.Type == TenantClaimTypes.IntegrationCredentialId)
-        && context.User.HasTokenType(OpenIddictConstants.TokenTypeHints.AccessToken)
+        // El principal validado guarda el identificador de tipo, distinto del indicio de revocación.
+        && context.User.HasTokenType(OpenIddictConstants.TokenTypeIdentifiers.AccessToken)
         && AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization.ToString(), out var header)
         && string.Equals(header.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
         && !string.IsNullOrWhiteSpace(header.Parameter);

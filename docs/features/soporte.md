@@ -10,10 +10,17 @@ Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `Helpde
 | --- | --- |
 | Organización con `helpdesk.request` | Crear y consultar los pedidos propios y seguidos de la membresía actual. Un enlace compartido permite abrir un pedido de otra persona de la misma organización mientras siga abierto. |
 | Organización con `helpdesk.readall` | Consultar todos los pedidos de la organización, incluidos los privados. |
+| Plataforma con `platform.helpdesk.manage` | Incluye lectura. Puede elegir el pedido correcto entre coincidencias verificadas o reanudar un envío frenado. Ambas decisiones exigen motivo, versión, segundo factor reciente y evento de seguridad. Solo desde la bandeja web, porque la elección requiere intervención humana. |
 | Plataforma con `platform.helpdesk.read` | Leer la bandeja de todas las organizaciones. Abrir el detalle y cada captura registra por separado quién accedió, la organización, el pedido y su privacidad. |
 | Plataforma con permiso de configuración | Ajustar [topes y conservación](../manual/plataforma/soporte-topes.mdx). Guardar requiere segundo factor reciente, motivo y versión vigente. |
 
 El servidor vuelve a comprobar el acceso. El título y el texto de un pedido privado no se incluyen en el registro de acceso. Una persona que sale de la organización y vuelve a entrar tiene un nuevo período de membresía. Sus pedidos anteriores ya no figuran en **Míos**.
+
+## Configuración de Soporte
+
+Desde [Configuración de Soporte](../manual/plataforma/soporte-topes.mdx), el operador ajusta el tamaño y la duración del video y los permisos de carga por persona y hora. Los presupuestos diario y mensual de clasificación se guardan en la misma edición. Cada ajuste omitido conserva su valor. Un cambio simultáneo exige releer la configuración.
+
+En simulación se comprueban la autorización, la revisión del pedido y ambos saldos antes de clasificarlo. El consumo corresponde solo a Plataforma, incluso si el pedido se origina en una organización. Si falta presupuesto o la clasificación no está disponible, la entrega del pedido sigue sin clasificación. Guardar los importes no activa el proveedor.
 
 ## Pedidos parecidos y seguimiento
 
@@ -22,6 +29,16 @@ Al preparar un pedido compartido, la pantalla envía únicamente el título en e
 La persona puede consultar el detalle aunque todavía no esté disponible **Sumarse**. La opción aparece solo si está [habilitada la escritura de adhesiones](../despliegue/jira.md#cómo-habilitar-adhesiones-entre-versiones) y el pedido lo permite. Hace falta `helpdesk.request` y la versión vigente. Si el pedido cambió o se cerró, hay que volver a leerlo. El servidor conserva la identidad y la participación en la aplicación. A Jira van el aviso de que alguien se sumó y la aclaración opcional tal como la escribió. El sistema no agrega datos personales. Quienes pueden leer el pedido también pueden leer ese comentario. Repetir la misma solicitud con su clave no agrega otro comentario.
 
 El pedido pasa a **Míos** y se puede seguir leyendo al resolverse. Cada participante recibe las novedades posteriores a su adhesión y mantiene su propia lectura. Solo el autor puede confirmar la resolución. Al volver a entrar a la organización se necesita una nueva adhesión a un pedido que siga abierto.
+
+## Incidentes de Sistema
+
+En el banco aislado, cada copia escucha su cola local solo cuando Soporte está habilitado y el banco declara las fuentes de prueba. Un error de origen desconocido se descarta. Cada registro admitido lleva la huella y el ámbito originales. La cola admite 256 capturas por copia y cuenta los descartes sin bloquear al emisor. Una caída antes del guardado puede perder esas capturas. La recuperación por referencia parte del incidente ya guardado.
+
+Plataforma configura el límite de altas diarias con el mismo permiso, segundo factor reciente, versión y motivo que los demás [topes de Soporte](../manual/plataforma/soporte-topes.mdx). El valor inicial de `HelpdeskSettingsLimits.DefaultDailyIncidentLimit` es 20. El servidor lee el valor vigente al dar de alta una huella. La cuenta se reinicia a medianoche UTC y se lleva por separado en cada organización y en Plataforma. Con cero se siguen contando y reabriendo incidentes existentes.
+
+Con `helpdesk.readall`, la organización ve una proyección sin diagnóstico en **De todos**. La consulta de incidentes en Plataforma exige `platform.helpdesk.read`. Solo el detalle incluye tipo, categoría y código. La aplicación conserva la hora de la última falla para compararla con el cierre efectivo en SOP, incluso si recibe el historial después de la repetición.
+
+La simulación de SOP para Plataforma utiliza una referencia opaca del incidente y un resumen fijo. Cada cierre admite una reapertura y un comentario. Ante una interrupción, otra copia comprueba el estado y el identificador antes de continuar. Un alta o comentario sin acuse se busca sin volver a enviarlo. La captura y el envío reales siguen desactivados.
 
 ## Avisos de Soporte por WhatsApp
 
@@ -37,11 +54,14 @@ La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acce
 
 ## Canales
 
-El [plan de Soporte](../plans/soporte/plan.md) separa la entrega de pantallas de la de canales. La [matriz por operación](../plans/soporte/spec-parte-matriz-y-auditoria.md#matriz-por-operación) identifica los permisos, pruebas y exclusiones del Asistente, reportes y MCP. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar. Consultar por WhatsApp y crear pedidos desde el chat esperan a E2 y E3.
+Los [permisos de lectura](#quién-puede-ver-un-pedido) determinan qué pedidos podés [consultar desde el Asistente](../manual/organizacion/soporte.mdx#consultar-desde-el-asistente) y cuáles se incluyen en los reportes. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar.
+
+Por WhatsApp no se pueden consultar pedidos ni crearlos escribiendo un mensaje libre. Si Plataforma habilitó la opción, la persona puede [iniciar un pedido guiado desde el menú](../manual/whatsapp/whatsapp-de-la-plataforma.mdx#paso-a-paso). Necesita una cuenta activa, el teléfono verificado, una membresía activa en la organización y el permiso `helpdesk.request`. Contestar un aviso solo devuelve el enlace al pedido si todavía tiene acceso.
 
 | Consulta | Asistente | MCP de la organización |
 | --- | --- | --- |
 | Pedidos propios y ficha | `my_helpdesk_requests@1` y `my_helpdesk_request@1` con `helpdesk.request`, período vigente y visibilidad del pedido | Sin identidad de miembro, no se ofrecen |
+| Novedades y respuestas | `my_helpdesk_requests@1` con `onlyUnseen` para Míos, hasta cinco por consulta. `my_helpdesk_messages@1` para hasta cinco respuestas de Soporte a un pedido propio de la membresía actual | `org_helpdesk_request@1` con `helpdesk.readall` solo para un pedido compartido de la organización |
 | Lista y recuento de la organización | `org_helpdesk_requests@1` y reporte `helpdesk_requests@1` con `helpdesk.readall` | Mismo alcance con permiso asignado a la credencial |
 | Topes | `org_helpdesk_limits@1` con `helpdesk.request` | Mismo permiso, sin consultar pedidos |
 | Bandeja y resumen | `platform_helpdesk_requests@1` y `platform_helpdesk_summary@1` con `platform.helpdesk.read`. La ficha relee una fila de bandeja | Sin acceso a Plataforma |
@@ -51,6 +71,12 @@ Los canales omiten descripción y capturas. Un título privado ajeno se reemplaz
 ### `org_helpdesk_limits_v1`
 
 Llamada `{"name":"org_helpdesk_limits_v1","arguments":{}}`. Respuesta `{"value":{"requestsPerHour":3,"maxCaptures":5,"maxCaptureMegabytes":5,"captureTypes":["image/png","image/jpeg"],"storageAvailable":true}}`.
+
+### `org_helpdesk_request_v1`
+
+Devuelve el enlace y hasta cinco respuestas vigentes que Soporte publicó para el cliente, de más reciente a más antigua. Si aún no hay respuestas, la lista está vacía. No devuelve comentarios de participantes, datos de autor, adjuntos ni comprobantes de lectura. Consultar no modifica las novedades. Abrir el enlace requiere una sesión autorizada en la app.
+
+Llamada `{"name":"org_helpdesk_request_v1","arguments":{"id":"12345678-1234-4234-8234-123456789abc"}}`. Respuesta `{"value":{"url":"/org/soporte/12345678-1234-4234-8234-123456789abc","items":[{"text":"Ya podés volver a descargar el informe.","createdAtUtc":"2026-12-30T15:00:00Z"}]}}`.
 
 ### `org_helpdesk_requests_v1`
 
@@ -64,9 +90,15 @@ Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}]
 
 1. La API comprueba permisos, disponibilidad, formato de las capturas y cupo. Guarda el pedido y el turno de envío en la misma transacción. La clave de idempotencia evita duplicar el alta si se pierde la respuesta.
 2. El turno `helpdesk.sync-requests` actualiza la fila de Plataforma por revisión. El detalle se consulta en la organización de origen. Las capturas se referencian desde el registro común de archivos.
-3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md) como informante. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse, busca la coincidencia antes de volver a crear. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
+3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md) como informante. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse o se reanuda una entrega sin vínculo, antes de repetir el alta hacen falta dos búsquedas vacías fiables separadas por al menos cinco minutos. La bandeja y la cola aplican el mismo control de página completa. Una advertencia, un error, una página parcial o datos de paginación incompatibles no cuentan como ausencia. Lo comprueba `JiraTicketClientTests` con respuestas simuladas. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
 4. Una señal firmada inicia la relectura. Un borrado confirmado se registra directamente. Los avisos en vivo hacen que el navegador consulte con los permisos actuales.
 5. El trabajo diario contrasta cambios y retira pedidos vencidos. Durante el mantenimiento de una organización espera al siguiente recorrido. Apagar el módulo mantiene la conservación de los datos.
+
+## Video de un pedido
+
+La persona puede [revisar y subir un MP4](../manual/organizacion/soporte.mdx#revisar-y-subir-el-video) además de las capturas. La reserva pertenece a una organización, una cuenta y un período de acceso. La versión saneada se vincula una sola vez al confirmar el pedido. Las partes y las cargas abandonadas se limpian por separado. El archivo vinculado se retira con el pedido.
+
+La reproducción exige una sesión vigente y un permiso breve para ese archivo. Cada tramo vuelve a consultar el acceso al pedido, también en la [bandeja de Plataforma](../manual/plataforma/soporte.mdx). El aviso de un pedido no habilita la reproducción.
 
 ## Conversación y lectura en S2
 
@@ -82,6 +114,7 @@ La lectura se registra por pedido, persona y período de membresía. Un comproba
 | --- | --- |
 | `/api/organization/helpdesk` | Límites, pedidos propios, todos los autorizados, alta, detalle y capturas. |
 | `/api/platform/helpdesk/requests` | Bandeja, detalle y capturas. |
+| `/api/platform/helpdesk/requests/{id}/intervention` | [Consultar la acción disponible y confirmarla](../manual/plataforma/soporte.mdx#revisar-una-entrega-a-jira). El trabajo pendiente vuelve a la cola común sin repetir el alta. |
 | `/api/platform/helpdesk/settings` | Lectura y actualización de topes. |
 | `/webhooks/helpdesk/jira` | Recepción técnica de señales firmadas. |
 
@@ -96,5 +129,7 @@ La lectura se registra por pedido, persona y período de membresía. Un comproba
 | `src/modules/helpdesk/` del front | Listas, formulario, paneles, accesos y traducciones. |
 
 ## Lo verifica
+
+Los topes y su aplicación se verifican con `HelpdeskSettingsPersistenceTests`, `HelpdeskVideoJourneyTests` y `HelpdeskPlatformBudgetTests`. El saldo de Plataforma y la conciliación se comprueban con `PlatformClassificationStoreTests`.
 
 Para SP-13, `HelpdeskMcpReadTests`, `AssistantToolsExecutionTests` y `HelpdeskRequestDatasetTests` comprueban las lecturas, las denegaciones y los totales. Probá dos organizaciones, el retiro de permisos con el detalle abierto, una baja y reingreso, la última plaza simultánea y la pérdida de confirmación. Los casos de referencia están en `HelpdeskRequestPersistenceTests`, `HelpdeskInboxTests`, `HelpdeskDeliveryTests` y `HelpdeskRetentionTests`. Para sacar el módulo completo seguí la [guía de retiro](../guides/quitar-soporte.md).

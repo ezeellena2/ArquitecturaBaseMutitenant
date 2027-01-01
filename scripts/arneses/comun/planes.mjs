@@ -14,12 +14,13 @@ export function carpeta(clave) {
   if (/^v\d+[a-z]?-/.test(clave)) return RAIZ+'modernizacion-visual/etapas/'+clave;
   if (/^10-/.test(clave)) {
     const area = ['10-mensajeria','10-tareas-de-plataforma'].includes(clave) ? 'trabajos-de-fondo'
-      : clave==='10-almacenamiento-hibrido' ? 'almacenamiento' : 'despliegue';
+      : ['10-almacenamiento-hibrido','10-historicos'].includes(clave) ? 'almacenamiento' : 'despliegue';
     return RAIZ+area+'/'+clave;
   }
   const especiales = {
     '2026-12-07-bases-externas-por-tunel':'integraciones/bases-externas-por-tunel',
     'auditoria-tecnica':'auditoria',
+    'seguridad':'auditoria/seguridad',
     'ampliaciones-traspaso-22':'traspasos/22',
     'ms-modulos-y-suscripciones':'modulos-y-suscripciones',
     'modulos-y-suscripciones':'modulos-y-suscripciones',

@@ -107,6 +107,8 @@ el sistema; hay que confirmar que alcanza al desarrollo y que este no lo esquiva
 
 ### 3. Volumen
 
+Aplicá [ciclo de vida](../rules/ciclo-de-vida.md) a cada criterio. Partí del paso 3 del plan y contrastá estado actual, historia, estadísticas, política de conservación y recuperación con el código real. A diez años, identificá el costo de índices y el efecto de la organización más grande sobre las chicas. Para cada riesgo, pedí una prueba y su resultado o dejalo como pendiente con tarea. Revisá también las exclusiones de solo lectura.
+
 11. **Consultas.** ¿Cada filtro y cada orden tienen índice con `TenantId` adelante, sin una consulta por fila y sin traer
     tablas enteras? Mirar `HasIndex`, los bucles que llaman a repositorios y los `ToListAsync` sin tope.
 12. **Paginado y exportaciones.** ¿Todo listado tiene tope y orden estable, y una exportación grande se arma sin cargarla
