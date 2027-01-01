@@ -26,7 +26,7 @@ public sealed class WhatsAppServiceRequestSenderTests : IWhatsAppServiceRequestR
     {
         var now = _clock.GetUtcNow().UtcDateTime;
         _current = _original = new(_key, _id, new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), now.AddDays(-1)),
-            "1234567", "+5493515550145", "es", now, now.AddMinutes(10));
+            "1234567", "+5493515550145", "es", now, now.AddMinutes(10), Guid.NewGuid(), now.AddMinutes(1));
     }
 
     [Fact]
@@ -96,6 +96,21 @@ public sealed class WhatsAppServiceRequestSenderTests : IWhatsAppServiceRequestR
         Assert.Empty(_sent);
     }
 
+    [Theory]
+    [InlineData("held", 1, 1)]
+    [InlineData("missing", 0, 0)]
+    [InlineData("changed", 1, 0)]
+    [InlineData("lease-expired", 1, 0)]
+    public async Task The_same_live_lease_must_survive_preparation(string change, int prepared, int sent)
+    {
+        _change = change;
+        if (change == "missing") _current = _original with { LeaseId = Guid.Empty };
+        var receipt = await SendReplyAsync();
+        Assert.Equal(prepared, _prepared);
+        Assert.Equal(sent, _sent.Count);
+        Assert.Equal(sent == 1, receipt.IsUncertain);
+    }
+
     private Task<OutboxDeliveryReceipt> SendReplyAsync(string? reason = null) =>
         new WhatsAppServiceRequestSender(this, [this], this, _clock).SendWithReceiptAsync(reason == "injected"
                 ? JsonSerializer.Serialize(new { _key.ChatId, _key.MessageId, Text = "otro" }) : JsonSerializer.Serialize(_key),
@@ -117,6 +132,8 @@ public sealed class WhatsAppServiceRequestSenderTests : IWhatsAppServiceRequestR
         var expires = _clock.GetUtcNow().UtcDateTime.AddHours(1);
         switch (_change)
         {
+            case "changed": _current = _original with { LeaseId = Guid.NewGuid() }; break;
+            case "lease-expired": _clock.Advance(TimeSpan.FromMinutes(1)); break;
             case "withdraw": _current = null; break;
             case "phone": _current = _original with { Phone = "+5493515550146" }; break;
             case "reverified": _current = _original with { Contact = contact with { VerifiedAtUtc = expires } }; break;

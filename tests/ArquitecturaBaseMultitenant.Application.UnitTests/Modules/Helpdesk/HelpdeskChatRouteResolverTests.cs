@@ -16,7 +16,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
 /// <summary>La lista central propone organizaciones. Solo el permiso actual y el período local habilitan cada opción.</summary>
-public sealed class HelpdeskChatRouteResolverTests
+public sealed partial class HelpdeskChatRouteResolverTests
 {
     private readonly HelpdeskAccessFixture _member = new();
     private readonly FakeTimeProvider _clock = new();

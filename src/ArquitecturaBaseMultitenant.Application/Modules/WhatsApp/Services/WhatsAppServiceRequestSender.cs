@@ -55,6 +55,7 @@ internal sealed class WhatsAppServiceRequestSender(IWhatsAppServiceRequestReader
             && PhoneNumber.Create(route.Phone).IsSuccess
             && route.OccurredAtUtc.Kind == DateTimeKind.Utc && route.OccurredAtUtc <= now
             && route.OccurredAtUtc > now - WhatsAppChatBase.Window
+            && route.LeaseId != Guid.Empty && route.LeaseExpiresAtUtc.Kind == DateTimeKind.Utc && route.LeaseExpiresAtUtc > now
             && route.DeadlineUtc.Kind == DateTimeKind.Utc && route.DeadlineUtc > now;
     }
 
