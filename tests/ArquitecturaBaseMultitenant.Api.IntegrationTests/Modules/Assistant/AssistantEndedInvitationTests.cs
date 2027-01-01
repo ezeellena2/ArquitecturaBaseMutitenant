@@ -1,10 +1,10 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -140,6 +140,7 @@ public sealed class AssistantEndedInvitationTests(AssistantEndedInvitationTests.
         await AssistantExecutionActorTests.AcceptNoticeAsync(client, Session.Path + "/notice");
         await stage.InviteAsync(NewEmail(), client: client);
         await AskOnceAsync(client);
+        var month = await stage.UsageMonthAsync(account.UserId);
 
         await stage.DeleteAccountAsync(account.UserId);
 
@@ -147,8 +148,9 @@ public sealed class AssistantEndedInvitationTests(AssistantEndedInvitationTests.
         await AnsweredAsync(chat, "org_audit");
         Assert.Contains("Cuenta borrada", LastToolResult(), StringComparison.Ordinal);
         Assert.DoesNotContain(name, LastToolResult(), StringComparison.Ordinal);
-        await AnsweredAsync(chat, "org_assistant_usage", new() { ["month"] = stage.Month, ["groupBy"] = "Person", ["page"] = 1, ["pageSize"] = 20 });
+        await AnsweredAsync(chat, "org_assistant_usage", new() { ["month"] = month, ["groupBy"] = "Person", ["page"] = 1, ["pageSize"] = 20 });
         Assert.Contains("Cuenta no disponible", LastToolResult(), StringComparison.Ordinal);
+        Assert.DoesNotContain(name, LastToolResult(), StringComparison.Ordinal);
         await AnsweredAsync(chat);
     }
 
@@ -250,7 +252,17 @@ public sealed class AssistantEndedInvitationTests(AssistantEndedInvitationTests.
         internal AssistantTurnTestSession Session { get; private set; } = null!;
         private IServiceProvider Services => Session.Host.Services;
         internal DateTime NowUtc => Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        internal string Month => NowUtc.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+        /// <summary>La baja puede terminar en otro mes. Conservá el mes civil del turno antes de que se anonimice la cuenta.</summary>
+        internal async Task<string> UsageMonthAsync(Guid userId)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            var usageUtc = await services.GetRequiredService<ApplicationDbContext>().Set<AssistantFinancialOperation>()
+                .Where(row => row.ScopeTenantId == Session.TenantId && row.UserId == userId && row.State == AssistantFinancialState.Completed)
+                .Select(row => row.CreatedAtUtc).SingleAsync(AssistantTurnTestSession.Ct);
+            return AssistantTurnTestSession.OrganizationUsageMonth(services.GetRequiredService<ITimeZoneService>(), usageUtc);
+        }
 
         public async ValueTask InitializeAsync()
         {
