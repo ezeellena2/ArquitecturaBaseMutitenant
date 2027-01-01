@@ -13,8 +13,10 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Consultas de Soporte de la organización. Una credencial técnica nunca accede a «Míos» ni al enlace personal.</summary>
-internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, IHelpdeskRequestService requests) : IReadCapabilitySource
+internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, IHelpdeskRequestService requests,
+    HelpdeskReplyBuilder replies) : IReadCapabilitySource
 {
+    private const int OwnPageSize = 5;
     internal const string Own = "my_helpdesk_requests";
     internal const string Detail = "my_helpdesk_request";
     internal const string All = "org_helpdesk_requests";
@@ -37,7 +39,8 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
-        new(Own, 1, Access.Business, [Permissions.Helpdesk.Request], HelpdeskFeature.Key, Filters)
+        new(Own, 1, Access.Business, [Permissions.Helpdesk.Request], HelpdeskFeature.Key,
+            [.. Filters, new("onlyUnseen", "boolean")])
         {
             Exposure = Person,
             ExternalText = ["items[].title", "items[].number"],
@@ -51,6 +54,8 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
             Routes = ["GET api/organization/helpdesk/requests/{id}"],
             Screen = "business.helpdesk.detail",
         },
+        HelpdeskReplyBuilder.Read,
+        HelpdeskReplyBuilder.OrganizationRead,
         new(All, 1, Access.Business, [Permissions.Helpdesk.ReadAll], HelpdeskFeature.Key, [.. Filters, new("requestedByUserId", "uuid")])
         {
             Exposure = Organization,
@@ -76,6 +81,10 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
             case Own:
             case All:
                 return await PageAsync(capability, arguments, cancellationToken);
+            case HelpdeskReplyBuilder.Personal:
+                return await replies.BuildAsync(arguments, cancellationToken);
+            case HelpdeskReplyBuilder.Technical:
+                return await replies.ForOrganizationAsync(arguments, cancellationToken);
             case Detail:
                 var summary = await queries.GetSummaryAsync(arguments.Id("id")!.Value, cancellationToken);
                 if (summary.IsFailure) return summary.Error;
@@ -101,10 +110,11 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
 
     private async Task<Result<CapabilityData>> PageAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
     {
+        var own = capability.Key == Own;
         var query = new HelpdeskRequestsQuery(arguments.Text("search"), arguments.EnumValue<HelpdeskRequestType>("type"),
             arguments.Text("status"), arguments.Instant("fromUtc"), arguments.Instant("toUtc"), arguments.Text("cursor"),
-            CapabilityLimits.PageRows, arguments.Id("requestedByUserId"));
-        var result = await queries.ListForChannelAsync(query, capability.Key == Own, ct);
+            own ? OwnPageSize : CapabilityLimits.PageRows, arguments.Id("requestedByUserId"), arguments.Flag("onlyUnseen") == true);
+        var result = await queries.ListForChannelAsync(query, own, ct);
         if (result.IsFailure) return result.Error;
         var (page, authors, closedDays, inactiveDays, incomplete) = result.Value;
         var visible = new HelpdeskReadPage([.. page.Items.Select(HelpdeskReadItem.From)], page.NextCursor,

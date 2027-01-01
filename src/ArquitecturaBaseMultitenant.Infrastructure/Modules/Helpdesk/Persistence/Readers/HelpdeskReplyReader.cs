@@ -10,6 +10,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistenc
 /// <summary>Proyecta las últimas respuestas vigentes de Soporte sin registrar una visita a la conversación.</summary>
 internal sealed class HelpdeskReplyReader(ApplicationDbContext db, ITenantContext tenant) : IHelpdeskReplyReader
 {
+    public Task<HelpdeskThreadScopeRow?> SharedScopeAsync(Guid requestId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return db.Set<HelpdeskRequest>().AsNoTracking()
+            .Where(r => r.TenantId == tenantId && r.Id == requestId && r.Visibility == HelpdeskVisibility.Shared
+                && r.Status != HelpdeskRequestStatus.Deleted)
+            .Select(r => new HelpdeskThreadScopeRow(new HelpdeskRequestScope(r.TenantId, r.AuthorId, r.AuthorPeriodId,
+                r.Visibility, r.Status), r.ConversationRevision, false))
+            .SingleOrDefaultAsync(ct);
+    }
+
     public async Task<IReadOnlyList<HelpdeskMessageRow>> LatestAsync(Guid requestId, int limit, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;

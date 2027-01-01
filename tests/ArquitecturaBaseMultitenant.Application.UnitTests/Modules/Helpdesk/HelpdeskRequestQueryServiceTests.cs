@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Validation;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -149,17 +150,32 @@ public sealed class HelpdeskRequestQueryServiceTests
     }
 
     [Fact]
-    public async Task Only_own_web_inbox_can_filter_by_unseen_and_get_the_global_count()
+    public async Task Only_own_requests_can_filter_by_unseen_and_only_the_web_inbox_gets_flags_and_global_count()
     {
         using var scene = new Scene();
         var query = Query with { OnlyUnseen = true };
         var own = await scene.Service.ListOwnAsync(query, Ct);
         Assert.True(Assert.Single(own.Value.Items).Unseen);
         Assert.Equal(2, own.Value.Unseen);
-        Assert.True((await scene.Service.ListForChannelAsync(query, true, Ct)).IsFailure);
-        scene.Access.Granted = [Permissions.Helpdesk.ReadAll];
-        Assert.True((await scene.Service.ListAsync(query, Ct)).IsFailure);
         Assert.Equal(1, scene.Reads);
+
+        var channel = await scene.Service.ListForChannelAsync(query, true, Ct);
+        Assert.True(channel.IsSuccess);
+        Assert.True(scene.Own);
+        Assert.True(scene.OnlyUnseen);
+        var item = Assert.Single(channel.Value.Page.Items);
+        Assert.Equal(scene.Id, item.Id);
+        Assert.False(item.Unseen);
+        Assert.Equal(0, channel.Value.Page.Unseen);
+        Assert.Null(item.RequestedBy);
+        Assert.Null(channel.Value.Authors);
+        Assert.Equal(2, scene.Reads);
+
+        scene.Access.Granted = [Permissions.Helpdesk.ReadAll];
+        Assert.Equal(RequestErrors.InvalidRequest, (await scene.Service.ListAsync(query, Ct)).Error);
+        Assert.Equal(RequestErrors.InvalidRequest, (await scene.Service.ListForChannelAsync(query, false, Ct)).Error);
+        Assert.Equal(2, scene.Reads);
+        Assert.Equal(0, scene.Names);
     }
 
     private sealed class Scene : IDisposable
@@ -172,6 +188,7 @@ public sealed class HelpdeskRequestQueryServiceTests
         public int Reads { get; private set; }
         public int Names { get; private set; }
         public bool Own { get; private set; }
+        public bool OnlyUnseen { get; private set; }
         public HelpdeskRequestQueryService Service { get; }
 
         public Scene()
@@ -186,9 +203,9 @@ public sealed class HelpdeskRequestQueryServiceTests
                 [nameof(IHelpdeskRequestReader.ListAsync)] = args =>
                 {
                     Own = (bool)args[2]!;
-                    var unseen = ((HelpdeskRequestsQuery)args[0]!).OnlyUnseen;
-                    var row = new HelpdeskRequestRow(item with { Unseen = unseen }, Scope);
-                    return Read(new HelpdeskRequestPageRow(new([row], null, false), 1, unseen ? 2 : 0));
+                    OnlyUnseen = ((HelpdeskRequestsQuery)args[0]!).OnlyUnseen;
+                    var row = new HelpdeskRequestRow(item with { Unseen = OnlyUnseen }, Scope);
+                    return Read(new HelpdeskRequestPageRow(new([row], null, false), 1, OnlyUnseen ? 2 : 0));
                 },
                 [nameof(IHelpdeskRequestReader.FindDetailAsync)] = _ => Read<HelpdeskRequestDetailResponse?>(
                     new(item, "detalle", HelpdeskRequestOrigin.Web, null, [], new(false))),
@@ -204,7 +221,11 @@ public sealed class HelpdeskRequestQueryServiceTests
                     return Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string> { [Scope.AuthorId!.Value] = "Lucía" });
                 },
             });
-            Service = new(Access.Guard, reader, names, InterfaceStub.Of<IHelpdeskSettingsReader>(new()),
+            var settings = InterfaceStub.Of<IHelpdeskSettingsReader>(new()
+            {
+                [nameof(IHelpdeskSettingsReader.FindAsync)] = _ => Task.FromResult<HelpdeskSettingsResponse?>(null),
+            });
+            Service = new(Access.Guard, reader, names, settings,
                 Fixture.Validator, Fixture.TimeProvider, Fixture.Logger, Options.Create(new HelpdeskOptions()));
         }
 

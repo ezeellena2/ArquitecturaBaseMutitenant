@@ -42,6 +42,7 @@ public static partial class HelpdeskModule
         // El contrato publicado incluye la capacidad instalable. El servidor sin Soporte no la registra.
         if (configured || exportContract)
         {
+            services.AddScoped<HelpdeskReplyBuilder>();
             services.AddScoped<IReadCapabilitySource, HelpdeskReadSource>();
             services.AddScoped<IReadCapabilitySource, PlatformHelpdeskReadSource>();
             services.AddScoped<IAssistantActionSource, HelpdeskActionSource>();

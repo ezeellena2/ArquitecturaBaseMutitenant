@@ -109,7 +109,7 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
         if (await validator.ValidateAsync(query, ct) is { } invalid) return invalid;
 
         var showUnseen = own && !channel;
-        if (!showUnseen && query.OnlyUnseen) return RequestErrors.InvalidRequest;
+        if (!own && query.OnlyUnseen) return RequestErrors.InvalidRequest;
         var privateTitle = channel ? PrivateTitle : null;
         var batch = await reader.ListAsync(query, actor.Value, own, privateTitle, ct);
         var page = batch.Page;
