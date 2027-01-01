@@ -268358,6 +268358,7 @@
             "format": "uint32"
           },
           "candidates": {
+            "maxItems": 100,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HelpdeskInterventionCandidate"

@@ -211,7 +211,7 @@ public sealed class HelpdeskInterventionTests(ApiFactory factory)
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(target.OrganizationId, TenantKind.Business);
-        var row = await services.GetRequiredService<IHelpdeskInterventionReader>().FindAsync(target.RequestId, Ct);
+        var row = await services.GetRequiredService<IHelpdeskInboxRepository>().ReadRequestAsync(target.RequestId, Ct);
         Assert.NotNull(row);
         return row;
     }

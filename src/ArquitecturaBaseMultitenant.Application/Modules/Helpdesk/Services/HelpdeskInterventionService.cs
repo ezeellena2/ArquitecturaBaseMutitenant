@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
@@ -13,9 +14,9 @@ using Scope = ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services.
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Reconstruye la oferta en cada petición. Jira se consulta fuera de la transacción y no recibe escrituras directas.</summary>
-internal sealed class HelpdeskInterventionService(HelpdeskInterventionGuard guard, IHelpdeskInterventionReader reader,
+internal sealed class HelpdeskInterventionService(HelpdeskInterventionGuard guard, IHelpdeskInboxRepository inbox,
     IHelpdeskInterventionClient jira, HelpdeskInterventionWriter writer, IRequestValidator validator,
-    ILogger<HelpdeskInterventionService> logger, TimeProvider clock) : IHelpdeskInterventionService
+    IUnitOfWork unitOfWork, ILogger<HelpdeskInterventionService> logger, TimeProvider clock) : IHelpdeskInterventionService
 {
     public Task<Result<HelpdeskInterventionResponse>> GetAsync(Guid id, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskInterventionResponse>(logger, clock, "GetHelpdeskIntervention", () =>
@@ -40,13 +41,14 @@ internal sealed class HelpdeskInterventionService(HelpdeskInterventionGuard guar
                 if (request.Action != offer.Value.Action) return RequestErrors.ConcurrencyConflict;
                 var match = offer.Value.Choices.SingleOrDefault(x => x.Key == request.Key);
                 if (request.Action == "Link" && match is null) return RequestErrors.ConcurrencyConflict;
-                return await writer.ApplyAsync(scope, request, match, ct);
+                return await unitOfWork.ExecuteInTransactionAsync(
+                    token => writer.ApplyAsync(scope, request, match, token), CommitPolicy.OnSuccess, ct);
             }, ct));
 
     private async Task<Result<Offer>> FindAsync(Scope scope, uint? expected, CancellationToken ct)
     {
         var ticket = scope.Ticket;
-        var row = await reader.FindAsync(ticket.Id, ct);
+        var row = await inbox.ReadRequestAsync(ticket.Id, ct);
         if (row is null || row.TenantId != ticket.OrganizationId || (row.Visibility == HelpdeskVisibility.Private) != ticket.IsPrivate)
             return HelpdeskRequestErrors.NotFound;
         var access = await guard.RecheckAsync(scope, ct);
@@ -57,7 +59,7 @@ internal sealed class HelpdeskInterventionService(HelpdeskInterventionGuard guar
         // Un vínculo conocido solo admite releer su propio ticket, nunca buscar otro para reemplazarlo.
         IReadOnlyList<HelpdeskInterventionMatch>? matches = row.JiraId is null
             ? await jira.FindMatchesAsync(new(ticket.OrganizationId, ticket.Id), ct) : [];
-        var current = await reader.FindAsync(ticket.Id, ct);
+        var current = await inbox.ReadRequestAsync(ticket.Id, ct);
         var recheck = await guard.RecheckAsync(scope, ct);
         if (recheck.IsFailure) return recheck.Error;
         if (current is null || current.TenantId != ticket.OrganizationId) return HelpdeskRequestErrors.NotFound;

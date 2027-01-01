@@ -19,7 +19,7 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
 {
     private const string IssuePath = "rest/api/3/issue";
     private const string SearchPath = "rest/api/3/search/jql";
-    private const int PageSize = 100;
+    private const int PageSize = IHelpdeskTicketClient.PageSize;
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

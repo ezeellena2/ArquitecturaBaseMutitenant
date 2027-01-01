@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -33,6 +34,26 @@ public sealed partial class JiraTicketClientTests
             item => Assert.Equal(new HelpdeskInterventionMatch("123", "SOP-4", utc), item),
             item => Assert.Equal(new HelpdeskInterventionMatch("124", "SOP-5", utc), item));
         Assert.All(matches, item => Assert.Equal(DateTimeKind.Utc, item.CreatedAtUtc.Kind));
+    }
+
+    [Fact]
+    public async Task Intervention_accepts_one_full_page_and_rejects_an_oversized_selection_without_truncating_it()
+    {
+        using var scene = new Scene(call =>
+        {
+            var issues = Enumerable.Range(1, call == 1 ? 100 : 101)
+                .Select(i => i.ToString(CultureInfo.InvariantCulture))
+                .Select(id => Candidate(id, $"SOP-{id}")).ToArray();
+            return Json(new { issues, isLast = true, total = issues.Length });
+        });
+
+        var matches = await scene.Client.FindMatchesAsync(Target, Ct);
+        Assert.NotNull(matches);
+        Assert.Equal(100, matches.Count);
+        using var body = JsonDocument.Parse(scene.Body);
+        Assert.Equal(100, body.RootElement.GetProperty("maxResults").GetInt32());
+        Assert.Null(await scene.Client.FindMatchesAsync(Target, Ct));
+        Assert.Equal(2, scene.Calls);
     }
 
     [Fact]

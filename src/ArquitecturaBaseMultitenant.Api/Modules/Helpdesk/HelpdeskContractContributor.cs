@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -80,6 +81,7 @@ internal sealed class HelpdeskContractContributor : IHttpContractContributor
 
     private static void DescribeIntervention(OpenApiDocument document)
     {
+        LimitCollection(document, nameof(HelpdeskInterventionResponse), "candidates", IHelpdeskTicketClient.PageSize);
         RequireField(document, nameof(HelpdeskInterventionHttpRequest), "action", JsonSchemaType.String, 1);
         RequireField(document, nameof(HelpdeskInterventionHttpRequest), "reason", JsonSchemaType.String, 1);
         RequireField(document, nameof(HelpdeskInterventionHttpRequest), "version", JsonSchemaType.Integer);
