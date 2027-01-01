@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -111,6 +112,29 @@ public sealed class ModulePriceStorageTests
 
         async Task RejectAsync(Money money, ImmutableArray<ModuleLimitCeiling> limits) =>
             Assert.Equal(ModulePriceErrors.Invalid, (await Writer.PublishAsync(Module, money, Start, limits, "Prueba", Ct)).Error);
+    }
+
+    [Fact]
+    public async Task Publication_respects_catalog_precision_and_the_storage_scale_without_rounding_the_quote()
+    {
+        var resolver = new ModuleLimitResolver([new Contributor()]);
+        var writer = new ModulePriceWriter(store, Calendar, resolver, new Currencies(0));
+        Assert.Equal(ModulePriceErrors.Invalid, (await writer.PublishAsync(Module, Amount, Start, [], "Fracción", Ct)).Error);
+        var whole = new Money(90, Pesos);
+        Assert.True((await writer.PublishAsync(Module, whole, Start, [], "Entero", Ct)).IsSuccess);
+        writer = new ModulePriceWriter(store, Calendar, resolver, new Currencies(3));
+        Assert.Equal(ModulePriceErrors.Invalid,
+            (await writer.PublishAsync(Module, new Money(1.234m, Pesos), Start.AddDays(1), [], "Exceso", Ct)).Error);
+        Assert.Equal(whole, Assert.Single(store.Prices).Publication.Price.Amount);
+    }
+
+    private sealed class Currencies(int minorUnits) : ICurrencyCatalog
+    {
+        public Task<IReadOnlyList<CurrencyCatalogEntry>> ListAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<CurrencyCatalogEntry?> FindAsync(string code, CancellationToken cancellationToken) =>
+            Task.FromResult<CurrencyCatalogEntry?>(new(code, "032", minorUnits, "$", true, null, []));
     }
 
     private sealed class Contributor : IModuleLimitContributor

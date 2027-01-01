@@ -21,8 +21,8 @@ internal sealed class ModulePriceWriter(IModulePriceRepository repository, Modul
         if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || limits.IsDefault
             || amount.Currency.Value != ModuleCalendarPolicy.BillingCurrency
             || amount.Amount is <= 0 or >= 10_000_000_000_000_000m
-            || await currencies.FindAsync(amount.Currency.Value, ct) is not { IsEnabled: true, MinorUnits: 2 }
-            || amount.Round(2).Amount != amount.Amount)
+            || await currencies.FindAsync(amount.Currency.Value, ct) is not { IsEnabled: true, MinorUnits: int minorUnits }
+            || minorUnits < 0 || amount.Round(Math.Min(minorUnits, 2)).Amount != amount.Amount)
             return ModulePriceErrors.Invalid;
 
         var terms = await repository.LockTermsAsync(ct);
