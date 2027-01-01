@@ -6,18 +6,18 @@ _Fecha de origen · 2026-12-24_
 
 Inventario del [plan de E10-H](plan.md) según la [ADR 0081](../../../decisions/0081-almacenamiento-hibrido.md): en qué base va a vivir cada tabla, qué operaciones tocan las dos y cómo se recuperan si se cortan a la mitad. Hoy todo sigue en una sola base y nada de esto cambia lo que hace el sistema.
 
-El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. El inventario con los pedidos, las conversaciones y la configuración de Soporte y la conexión general con Jira reúne 209 tablas.
+El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el modelo y en una base migrada de cero. Para ver las tablas actuales y sus índices por familia ejecutá `StorageLocationTests.Every_table_has_a_growth_family`.
 
 ## Cómo leerlo
 
-| Ubicación | Qué quiere decir | Tablas |
-|---|---|---|
-| `central` | Una sola para toda la instalación | 102 |
-| `operativa` | Vive en la base asignada a la organización y se muda con ella | 81 |
-| `quien confirma` | La tabla existe en las dos. Cada fila queda en la base que guarda el cambio que la origina | 14 |
-| `referencia` | Manda la central y cada operativa tiene su copia de solo lectura | 12 |
+| Ubicación | Qué quiere decir |
+|---|---|
+| `central` | Una sola para toda la instalación |
+| `operativa` | Vive en la base asignada a la organización y se muda con ella |
+| `quien confirma` | La tabla existe en las dos. Cada fila queda en la base que guarda el cambio que la origina |
+| `referencia` | Manda la central y cada operativa tiene su copia de solo lectura |
 
-- **El esquema no decide.** 14 tablas de `tenant` quedan centrales y dos de `platform` se mudan con la organización.
+- **El esquema no decide.** Hay tablas de `tenant` que quedan centrales y tablas de `platform` que se mudan con la organización.
 - **Un espacio personal no se muda.** Su destino fijo es la base que aloja la central, así que esa base también lleva las tablas operativas.
 - **En `quien confirma` decide el guardado, no el alcance del pedido.** Si alguien de la empresa contrata un módulo, la suscripción es central: su clave de idempotencia, su comprobante y su auditoría van a la central aunque el pedido tenga organización.
 - **Las gemelas no cruzan.** `platform.PlatformX` y `tenant.X` son la misma pieza para Plataforma y para una organización. El código elige una.
@@ -27,144 +27,177 @@ El relevamiento original sobre `main` `9f1df12e5` encontró 192 tablas en el mod
 
 ## Tablas
 
-La última columna usa las clases de [Datos personales](#datos-personales).
+La cuarta columna usa las clases de [Datos personales](#datos-personales). La última asigna una [familia de crecimiento](../10-historicos/crecimiento.md#modelo-ef). El signo **?** señala una candidata sin marca de la deuda previa de R03. Una tabla nueva se clasifica sin signo, con `IGrowsWithoutBound` si crece con la actividad. Antes de retirar H01, trasladá esta asociación y su control a la fuente que la reemplace.
 
 ### Identidad e ingreso
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `identity.AspNetUsers`, `identity.LoginMethods` | central | La cuenta y sus contactos de ingreso, únicos para todas sus organizaciones | `propio` · nombre, correo, teléfono, idioma y zona |
-| `identity.AspNetUserClaims`, `identity.AspNetUserLogins`, `identity.AspNetUserTokens`, `identity.LoginCodes`, `identity.ClosedBrowserSessions`, `identity.AccountDeletionCancelTickets` | central | Credenciales, códigos y cierres de sesión: se usan antes de elegir organización | `técnico` · huellas, destino del código e identificador de Google |
-| `identity.LoginAudits`, `identity.LegalAcceptances`, `identity.NotificationReads` | central | Ingresos, aceptaciones legales y avisos abiertos de la cuenta | `propio` · método y fecha de ingreso, versión aceptada, IP y navegador |
-| `identity.ConsumerDataRetentions` | central | Plazo legal de la copia que una persona compartió: se marca junto con el reemplazo de esa copia | `técnico` · solo claves |
-| `identity.MessageQuotaBuckets` | central | Tope de códigos y correos por destino: vale entre organizaciones | `técnico` · seudónimo |
-| `identity.UserTenantAccesses`, `identity.LoginInvitations`, `identity.MemberAccessRoles` | central | Índices de ingreso: los triggers de miembros, roles e invitaciones los actualizan en el mismo guardado | `empresa` · membresías y contacto del invitado |
-| `identity.PlatformAuthenticators`, `identity.PlatformRecoveryCodes`, `identity.PlatformFactorChallenges`, `identity.PlatformFactorOperations`, `identity.PlatformSessions` | central | Segundo factor y sesiones de los operadores | `técnico` · secreto protegido y huellas |
-| `platform.AccountRecoveryRequests`, `platform.AccountRecoveryNotices` | central | Pedido público de recuperar una cuenta | `propio` · contacto anterior y nuevo |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `identity.AspNetUsers`, `identity.LoginMethods` | central | La cuenta y sus contactos de ingreso, únicos para todas sus organizaciones | `propio` · nombre, correo, teléfono, idioma y zona | Cuentas |
+| `identity.AspNetUserClaims`, `identity.AspNetUserLogins`, `identity.AspNetUserTokens` | central | Credenciales de cuenta compartidas por todos sus accesos | `técnico` · credenciales e identificador de Google | Cuentas |
+| `identity.LoginCodes`, `identity.ClosedBrowserSessions`, `identity.AccountDeletionCancelTickets` | central | Códigos, cierres y cancelaciones antes de elegir organización | `técnico` · huellas y destino del código | Códigos? |
+| `identity.LoginAudits` | central | Historial de accesos de la cuenta | `propio` · método y fecha de ingreso | Ingresos |
+| `identity.LegalAcceptances` | central | Prueba de aceptación de la cuenta | `propio` · versión aceptada, IP y navegador | Aceptaciones? |
+| `identity.NotificationReads` | central | Lecturas de los avisos de la cuenta | `propio` · identificador de aviso y fecha de lectura | Campana? |
+| `identity.ConsumerDataRetentions` | central | Plazo legal de la copia que una persona compartió: se marca junto con el reemplazo de esa copia | `técnico` · solo claves | Copias? |
+| `identity.MessageQuotaBuckets` | central | Tope de códigos y correos por destino: vale entre organizaciones | `técnico` · seudónimo | Cuotas |
+| `identity.UserTenantAccesses`, `identity.LoginInvitations`, `identity.MemberAccessRoles` | central | Índices de ingreso: los triggers de miembros, roles e invitaciones los actualizan en el mismo guardado | `empresa` · membresías y contacto del invitado | Acceso |
+| `identity.PlatformAuthenticators`, `identity.PlatformRecoveryCodes` | central | Segundo factor del operador | `técnico` · secreto protegido y huellas | Factor |
+| `identity.PlatformFactorChallenges`, `identity.PlatformFactorOperations`, `identity.PlatformSessions` | central | Desafíos, operaciones y evidencia de sesión del operador | `técnico` · secreto protegido y huellas | Sesiones? |
+| `platform.AccountRecoveryRequests`, `platform.AccountRecoveryNotices` | central | Pedido público de recuperar una cuenta | `propio` · contacto anterior y nuevo | Recuperación? |
 
 ### Organización, accesos y sitio público
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `platform.Tenants` | central | Registro de organizaciones y espacios personales. Cada operativa necesita solo su **ancla** | `empresa` · quién la registró |
-| `platform.TenantCounters`, `platform.PendingTenantOwners` | central | Resúmenes que mantienen los triggers de miembros, empresas e invitaciones | `empresa` · contacto del Dueño invitado |
-| `platform.ModuleRequests` | central | Pedidos de cada organización y decisión de Plataforma sobre su derecho de uso | — |
-| `platform.ReservedTenantSlugs`, `platform.TenantDomains` | central | Dirección pública y dominio, únicos en todo el sistema | — |
-| `platform.ModuleOffers` | central | Oferta global de Plataforma por módulo, con motivo y autoría | — |
-| `platform.TenantFeatures` | central | Derecho a usar cada módulo: lo decide Plataforma | — |
-| `tenant.Members` | central | El miembro mantiene los índices de ingreso y emite el [período de membresía](../../../rules/multitenancy.md#período-de-membresía). La operativa copia `PeriodId` sin clave foránea | `empresa` · vínculo con la cuenta y período vigente |
-| `tenant.Companies`, `tenant.CompanyMemberships`, `tenant.Roles`, `tenant.RoleAssignments` | central | Los accesos: actualizan los índices de ingreso en el mismo guardado (ADR 0081) | `empresa` · vínculo con la cuenta y permisos |
-| `tenant.Invitations` | central | Crea el miembro, el índice de ingreso y el envío en un solo guardado | `empresa` · correo o teléfono del invitado |
-| `tenant.OrganizationBrands`, `tenant.OrganizationBrandRevisions` | central | La sesión lee la marca y la organización confirma la revisión junto con el cambio | `empresa` · autor de cada versión |
-| `tenant.TenantSettings` | central | Idioma, moneda y zona: los usan el ingreso y el sitio público | `propio` en Personal · preferencias |
-| `public_site.PublicPages` | central | El sitio público y el directorio se leen sin sesión y entre organizaciones (ADR 0081). Guarda también el logo | — |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `platform.Tenants` | central | Registro de organizaciones y espacios personales. Cada operativa necesita solo su **ancla** | `empresa` · quién la registró | Organizaciones |
+| `platform.TenantCounters`, `platform.PendingTenantOwners` | central | Resúmenes que mantienen los triggers de miembros, empresas e invitaciones | `empresa` · contacto del Dueño invitado | Organizaciones |
+| `platform.ModuleRequests` | central | Pedidos de cada organización y decisión de Plataforma sobre su derecho de uso | — | Módulos? |
+| `platform.ReservedTenantSlugs`, `platform.TenantDomains` | central | Dirección pública y dominio, únicos en todo el sistema | — | Organizaciones |
+| `platform.ModuleOffers` | central | Oferta global de Plataforma por módulo, con motivo y autoría | — | Oferta |
+| `platform.TenantFeatures` | central | Derecho a usar cada módulo: lo decide Plataforma | — | Oferta |
+| `tenant.Members` | central | El miembro mantiene los índices de ingreso y emite el [período de membresía](../../../rules/multitenancy.md#período-de-membresía). La operativa copia `PeriodId` sin clave foránea | `empresa` · vínculo con la cuenta y período vigente | Miembros |
+| `tenant.Companies`, `tenant.CompanyMemberships`, `tenant.Roles`, `tenant.RoleAssignments` | central | Los accesos: actualizan los índices de ingreso en el mismo guardado (ADR 0081) | `empresa` · vínculo con la cuenta y permisos | Miembros |
+| `tenant.Invitations` | central | Crea el miembro, el índice de ingreso y el envío en un solo guardado | `empresa` · correo o teléfono del invitado | Invitaciones? |
+| `tenant.OrganizationBrands`, `tenant.OrganizationBrandRevisions` | central | La sesión lee la marca y la organización confirma la revisión junto con el cambio | `empresa` · autor de cada versión | Marca |
+| `tenant.TenantSettings` | central | Idioma, moneda y zona: los usan el ingreso y el sitio público | `propio` en Personal · preferencias | Preferencias |
+| `public_site.PublicPages` | central | El sitio público y el directorio se leen sin sesión y entre organizaciones (ADR 0081). Guarda también el logo | — | Público |
 
 ### Plataforma
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `platform.PlatformSettings`, `platform.LegalDocuments`, `platform.LegalDocumentContents` | central | Reglas y textos legales de Plataforma | — |
-| `platform.JiraConnections` | central | Una conexión técnica de Plataforma independiente de Soporte, con clave protegida | `técnico` · cuenta técnica y operador del cambio |
-| `platform.PlatformPermissionAssignments` | central | Permisos de los operadores | `operador` |
-| `platform.SecurityEvents` | central | Auditoría de seguridad de Plataforma y de las cuentas. No se edita | `registro` · cuenta e IP enmascarada |
-| `platform.OpenIddictApplications`, `platform.OpenIddictScopes`, `platform.OpenIddictAuthorizations`, `platform.OpenIddictTokens` | central | Clientes y sesiones de ingreso | `técnico` · sesiones de la cuenta |
-| `platform.DataProtectionKeys` | central | Anillo de claves con el que todas las copias abren cookies, chats y secretos | `técnico` · claves |
-| `platform.ScheduledJobRuns` | central | El historial global solo guarda horarios y resultados de todas las copias del servicio | — |
-| `platform.RateLimitCounters` | central | Cuotas por cuenta, IP o ruta: valen entre organizaciones | `técnico` · seudónimo |
-| `platform.PlatformStoredFiles` | central | Archivos de los chats, del trabajo de Plataforma y de la exportación personal | `autoría` · archivos que mandó la persona. La copia de exportación se libera al vencer o al pedir la baja |
-| `platform.DataExports` | central | Pedido de exportación de la cuenta, independiente del acceso. El JSON se guarda como archivo privado | `técnico` · cuenta, estado, fechas y referencia al archivo |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `platform.PlatformSettings` | central | Configuración general de la instalación | — | Preferencias |
+| `platform.LegalDocuments`, `platform.LegalDocumentContents` | central | Textos legales vigentes y anteriores de la instalación | — | Legales? |
+| `platform.JiraConnections` | central | Una conexión técnica de Plataforma independiente de Soporte, con clave protegida | `técnico` · cuenta técnica y operador del cambio | Preferencias |
+| `platform.PlatformPermissionAssignments` | central | Permisos de los operadores | `operador` | Preferencias |
+| `platform.SecurityEvents` | central | Auditoría de seguridad de Plataforma y de las cuentas. No se edita | `registro` · cuenta e IP enmascarada | Seguridad |
+| `platform.OpenIddictApplications`, `platform.OpenIddictScopes` | central | Clientes y alcances de la instalación | `técnico` · identificación de la aplicación | Clientes |
+| `platform.OpenIddictAuthorizations`, `platform.OpenIddictTokens` | central | Sesiones de ingreso anteriores a la elección de organización | `técnico` · sesiones de la cuenta | Tokens? |
+| `platform.DataProtectionKeys` | central | Anillo de claves con el que todas las copias abren cookies, chats y secretos | `técnico` · claves | Claves? |
+| `platform.ScheduledJobRuns` | central | El historial global solo guarda horarios y resultados de todas las copias del servicio | — | Trabajos |
+| `platform.RateLimitCounters` | central | Cuotas por cuenta, IP o ruta: valen entre organizaciones | `técnico` · seudónimo | Cuotas |
+| `platform.PlatformStoredFiles` | central | Archivos de los chats, del trabajo de Plataforma y de la exportación personal | `autoría` · archivos que mandó la persona. La copia de exportación se libera al vencer o al pedir la baja | Archivos? |
+| `platform.DataExports` | central | Pedido de exportación de la cuenta, independiente del acceso. El JSON se guarda como archivo privado | `técnico` · cuenta, estado, fechas y referencia al archivo | Exportaciones? |
 
 ### Datos de referencia
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `platform.Currencies`, `platform.Countries`, `platform.Cultures`, `platform.TimeZones`, `platform.TaxIdTypes`, `platform.CurrencyTranslations`, `platform.CountryTranslations`, `platform.CultureTranslations`, `platform.TimeZoneTranslations`, `platform.TaxIdTypeTranslations`, `platform.TimeZoneCountries` | referencia | Se cargan del repositorio: la misma carga se repite en cada base. 41 claves foráneas de tablas que viven con la organización apuntan a monedas y zonas | — |
-| `platform.BankEntities` | referencia | Nómina de bancos del repositorio, que se consulta al numerar una respuesta | — |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `platform.Currencies`, `platform.Countries`, `platform.Cultures`, `platform.TimeZones`, `platform.TaxIdTypes`, `platform.CurrencyTranslations`, `platform.CountryTranslations`, `platform.CultureTranslations`, `platform.TimeZoneTranslations`, `platform.TaxIdTypeTranslations`, `platform.TimeZoneCountries` | referencia | Se cargan del repositorio: la misma carga se repite en cada base. 41 claves foráneas de tablas que viven con la organización apuntan a monedas y zonas | — | Referencia |
+| `platform.BankEntities` | referencia | Nómina de bancos del repositorio, que se consulta al numerar una respuesta | — | Referencia |
 
 ### Mensajería, auditoría y archivos
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `platform.OutboxMessages` | quien confirma | El envío nace en el guardado que lo origina: una invitación, en la central. Un mensaje de chat o un correo de formulario, en la operativa | `técnico` · destinatario y contenido cifrados |
-| `platform.IdempotencyKeys` | quien confirma | Acompaña a lo que confirma el pedido. La base sale de la ruta | `técnico` · cuenta y respuesta guardada |
-| `tenant.DurableIdempotencyBindings`, `platform.PlatformDurableIdempotencyBindings` | quien confirma | Comprobante del efecto: se confirma con él, también cuando actúa un operador dentro de la organización | `técnico` · cuenta |
-| `tenant.AuditEntries` | quien confirma | Se escribe en el mismo guardado que el cambio: accesos, en la central. Formularios y chats, en la operativa | `registro` · quién hizo cada cambio |
-| `platform.CacheTagVersions` | quien confirma | Generaciones de caché. Hoy solo cambian datos centrales, pero cada base necesita su propia identidad | — |
-| `tenant.StoredFiles`, `tenant.StoredFileLinks` | operativa | Los archivos los suben los módulos y se borran con su uso | `autoría` · lo que subió o mandó cada persona |
-| `tenant.WindowQuotaCounters` | operativa | Topes por organización de formularios y del bot, reservados en su mismo guardado | `técnico` · seudónimo |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `platform.OutboxMessages` | quien confirma | El envío nace en el guardado que lo origina: una invitación, en la central. Un mensaje de chat o un correo de formulario, en la operativa | `técnico` · destinatario y contenido cifrados | Salida? |
+| `platform.IdempotencyKeys` | quien confirma | Acompaña a lo que confirma el pedido. La base sale de la ruta | `técnico` · cuenta y respuesta guardada | Idempotencia? |
+| `tenant.DurableIdempotencyBindings`, `platform.PlatformDurableIdempotencyBindings` | quien confirma | Comprobante del efecto: se confirma con él, también cuando actúa un operador dentro de la organización | `técnico` · cuenta | Idempotencia? |
+| `tenant.AuditEntries` | quien confirma | Se escribe en el mismo guardado que el cambio: accesos, en la central. Formularios y chats, en la operativa | `registro` · quién hizo cada cambio | Auditoría |
+| `platform.CacheTagVersions` | quien confirma | Generaciones de caché. Hoy solo cambian datos centrales, pero cada base necesita su propia identidad | — | Generaciones |
+| `tenant.StoredFiles`, `tenant.StoredFileLinks` | operativa | Los archivos los suben los módulos y se borran con su uso | `autoría` · lo que subió o mandó cada persona | Archivos? |
+| `tenant.WindowQuotaCounters` | operativa | Topes por organización de formularios y del bot, reservados en su mismo guardado | `técnico` · seudónimo | Cuotas |
 
 ### Integraciones
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `tenant.IntegrationCredentials`, `tenant.IntegrationCredentialRoles`, `identity.IntegrationCredentialSecrets` | central | Una credencial técnica es un acceso: revocarla cambia el acceso y su clave juntos, y la clave se busca antes de saber la organización | `técnico` · huella de la clave y quién la creó |
-| `tenant.IntegrationFeedback` | central | Comentario de una credencial: se guarda con ella bloqueada y se borra con ella | `empresa` · texto libre del cliente técnico |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `tenant.IntegrationCredentials`, `tenant.IntegrationCredentialRoles`, `identity.IntegrationCredentialSecrets` | central | Una credencial técnica es un acceso: revocarla cambia el acceso y su clave juntos, y la clave se busca antes de saber la organización | `técnico` · huella de la clave y quién la creó | Integraciones |
+| `tenant.IntegrationFeedback` | central | Comentario de una credencial: se guarda con ella bloqueada y se borra con ella | `empresa` · texto libre del cliente técnico | Devoluciones |
 
 ### Soporte
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `platform.HelpdeskTickets` | central | Bandeja por revisión, sin detalle, capturas ni autor | `autoría` · título del pedido |
-| `platform.HelpdeskIncidents` | central | Huella, diagnóstico, contador, vínculo de SOP, reserva e identificador de salida por resolución. El tope se calcula por ámbito y día de alta | `técnico` · tipo, categoría y código del servidor, sin mensaje, actor ni traza |
-| `platform.HelpdeskSettings` | central | Límites de la instalación compartidos por las organizaciones | — |
-| `tenant.HelpdeskRequests` | operativa | El pedido y su estado se mudan con la organización. La central no guarda el detalle | `autoría` · título, descripción y contexto que comunicó la persona |
-| `tenant.HelpdeskIncidentSummaries` | operativa | Proyección de Sistema para la lectura total. Se reconstruye por id desde el incidente y se retira antes de purgarlo | `técnico` · referencia, fecha y estado, sin diagnóstico |
-| `tenant.HelpdeskMessages` | operativa | Conversación y envíos pendientes del pedido en la misma transacción | `autoría` · texto de quien responde y referencia a su período |
-| `tenant.HelpdeskFacts` | operativa | Novedades y retiros por episodio del pedido de cada organización | `técnico` · identificadores y fechas sin texto de la respuesta |
-| `tenant.HelpdeskNoticePreferences` | operativa | La elección de avisos se aplica solo al período vigente en esa organización. Se retira al terminar el período | `técnico` · cuenta, período y tres preferencias de envío |
-| `tenant.HelpdeskNoticeDeliveries` | operativa | Cada hecho avisado se vincula a una participación del pedido para impedir duplicados. Se elimina con el hecho o la participación | `técnico` · referencias al hecho, al mensaje y a la participación |
-| `tenant.HelpdeskParticipants`, `tenant.HelpdeskRequestFiles` | operativa | Vinculan al pedido el período de la membresía y las capturas de la misma organización | `técnico` · referencias a las personas y a sus archivos |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `platform.HelpdeskTickets` | central | Bandeja por revisión, sin detalle, capturas ni autor | `autoría` · título del pedido | Soporte |
+| `platform.HelpdeskIncidents` | central | Huella, diagnóstico, contador, vínculo de SOP, reserva e identificador de salida por resolución. El tope se calcula por ámbito y día de alta | `técnico` · tipo, categoría y código del servidor, sin mensaje, actor ni traza | Soporte |
+| `platform.HelpdeskSettings` | central | Límites de la instalación compartidos por las organizaciones | — | Preferencias |
+| `tenant.HelpdeskRequests` | operativa | El pedido y su estado se mudan con la organización. La central no guarda el detalle | `autoría` · título, descripción y contexto que comunicó la persona | Soporte |
+| `tenant.HelpdeskIncidentSummaries` | operativa | Proyección de Sistema para la lectura total. Se reconstruye por id desde el incidente y se retira antes de purgarlo | `técnico` · referencia, fecha y estado, sin diagnóstico | Soporte |
+| `tenant.HelpdeskMessages` | operativa | Conversación y envíos pendientes del pedido en la misma transacción | `autoría` · texto de quien responde y referencia a su período | Soporte |
+| `tenant.HelpdeskFacts` | operativa | Novedades y retiros por episodio del pedido de cada organización | `técnico` · identificadores y fechas sin texto de la respuesta | Soporte |
+| `tenant.HelpdeskNoticePreferences` | operativa | La elección de avisos se aplica solo al período vigente en esa organización. Se retira al terminar el período | `técnico` · cuenta, período y tres preferencias de envío | Participación |
+| `tenant.HelpdeskNoticeDeliveries` | operativa | Cada hecho avisado se vincula a una participación del pedido para impedir duplicados. Se elimina con el hecho o la participación | `técnico` · referencias al hecho, al mensaje y a la participación | Soporte |
+| `tenant.HelpdeskParticipants`, `tenant.HelpdeskRequestFiles` | operativa | Vinculan al pedido el período de la membresía y las capturas de la misma organización | `técnico` · referencias a las personas y a sus archivos | Participación |
 
 ### Formularios
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `platform.FormTemplates`, `platform.FormTemplateVersions`, `platform.FormTemplateCategories`, `platform.FormTemplateUsages`, `platform.FormPlatformSettings` | central | Biblioteca de plantillas, su contador entre organizaciones y los topes que fija Plataforma | `operador` · autoría |
-| `tenant.FormWorkLeases` | central | El tope de importaciones y exportaciones a la vez vale para toda la instalación. Ya usa su propia conexión, fuera del guardado que protege | `técnico` · cuenta, vence sola |
-| `tenant.FormDefinitions`, `tenant.FormDefinitionStates`, `tenant.FormVersions`, `tenant.FormRuleSets`, `tenant.FormSuggestionSets`, `tenant.FormSuggestionTargets`, `tenant.FormPdfDesigns`, `tenant.FormPublications`, `platform.FormPublicationWorks` | operativa | El formulario, sus versiones y su publicación. La versión, la publicación y su trabajo pendiente se guardan juntos | `empresa` · autoría |
-| `platform.FormMetaCallCounters` | operativa | Tope de consultas a Meta por organización y minuto, no entre organizaciones | — |
-| `tenant.FormCatalogs`, `tenant.FormCatalogItems`, `tenant.FormCatalogReferences`, `tenant.FormCatalogFieldReferences`, `tenant.FormCatalogUses`, `tenant.FormCatalogHistoryKeys` | operativa | Las listas de la organización, los resúmenes que mantienen sus triggers y la evidencia de uso (320) | `empresa` · lo que cargue la organización |
-| `tenant.FormRecords`, `tenant.FormRecordValues`, `tenant.FormRecordRowValues`, `tenant.FormRecordCatalogFields`, `tenant.FormRecordFiles`, `tenant.FormRecordDocuments` | operativa | Las respuestas: número, valores, adjuntos y PDF. Es lo que más crece | `autoría` · todo lo que respondió la persona |
-| `tenant.FormActionExecutions`, `tenant.FormActionRecipients`, `tenant.FormActionDeliveryEvents`, `tenant.FormApprovalTasks` | operativa | Lo que las reglas mandan hacer por cada respuesta: nace con ella | `empresa` · destinatarios, con dirección cifrada, y motivos |
-| `tenant.FormDocuments`, `tenant.FormDocumentCorrections`, `tenant.FormAuthoringOutcomes` | operativa | Documentos recibidos, lo que leyó la IA y lo que se creó con ellos | `autoría` · quién lo mandó y lo que leyó la IA |
-| `tenant.FormPersonDataDefinitions`, `tenant.FormPersonDataValues` | operativa | Datos que la organización carga de su gente para filtrar opciones: la oferta los cruza con sus catálogos | `empresa` · datos de cada miembro |
-| `tenant.FormMissingTopics`, `tenant.FormMissingTopicReporters`, `tenant.FormDashboardSettings`, `tenant.FormOrganizationSettings` | operativa | Temas pedidos por chat, tableros y límites propios | `técnico` · seudónimo de quien preguntó y preferencias |
-| `tenant.FormFolders`, `tenant.FormFolderForms`, `tenant.FormFolderCatalogs` | operativa | Carpetas en dos niveles y sus vínculos con formularios y catálogos de la organización (E26) | `empresa` · autoría |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `platform.FormTemplates`, `platform.FormTemplateCategories`, `platform.FormTemplateUsages`, `platform.FormPlatformSettings` | central | Biblioteca de plantillas, su contador entre organizaciones y los topes que fija Plataforma | `operador` · autoría | Biblioteca |
+| `platform.FormTemplateVersions` | central | Versiones de la biblioteca de Plataforma | `operador` · autoría | Plantillas? |
+| `tenant.FormWorkLeases` | central | El tope de importaciones y exportaciones a la vez vale para toda la instalación. Ya usa su propia conexión, fuera del guardado que protege | `técnico` · cuenta, vence sola | Reservas |
+| `tenant.FormDefinitions`, `tenant.FormDefinitionStates` | operativa | El formulario y las referencias a revisiones activas son de la organización | `empresa` · autoría | Definiciones |
+| `tenant.FormVersions`, `tenant.FormRuleSets`, `tenant.FormSuggestionSets`, `tenant.FormSuggestionTargets`, `tenant.FormPdfDesigns` | operativa | Versiones y reglas que definen sus respuestas | `empresa` · autoría | Versiones? |
+| `tenant.FormPublications`, `platform.FormPublicationWorks` | operativa | La versión, la publicación y su trabajo pendiente se guardan juntos | `empresa` · autoría | Publicaciones? |
+| `platform.FormMetaCallCounters` | operativa | Tope de consultas a Meta por organización y minuto, no entre organizaciones | — | Reservas |
+| `tenant.FormCatalogs`, `tenant.FormCatalogItems`, `tenant.FormCatalogReferences`, `tenant.FormCatalogFieldReferences`, `tenant.FormCatalogUses` | operativa | Las listas de la organización y los resúmenes que mantienen sus triggers | `empresa` · lo que cargue la organización | Catálogos |
+| `tenant.FormCatalogHistoryKeys` | operativa | Evidencia histórica del catálogo que protege la retirada de opciones (320) | `empresa` · lo que cargue la organización | Huella? |
+| `tenant.FormRecords`, `tenant.FormRecordValues`, `tenant.FormRecordRowValues` | operativa | Las respuestas y sus valores, lo que más crece | `autoría` · todo lo que respondió la persona | Respuestas |
+| `tenant.FormRecordCatalogFields` | operativa | Qué campos del catálogo usa cada formulario | `autoría` · referencias de los campos | Catálogos |
+| `tenant.FormRecordFiles`, `tenant.FormRecordDocuments` | operativa | Archivos y PDF de las respuestas de la organización | `autoría` · todo lo que respondió la persona | Adjuntos? |
+| `tenant.FormActionExecutions`, `tenant.FormActionRecipients`, `tenant.FormActionDeliveryEvents` | operativa | Las reglas de cada respuesta generan las acciones y sus entregas | `empresa` · destinatarios, con dirección cifrada, y motivos | Acciones |
+| `tenant.FormApprovalTasks` | operativa | Cada tarea nace con la respuesta que hay que aprobar | `empresa` · destinatarios, con dirección cifrada, y motivos | Aprobaciones? |
+| `tenant.FormDocuments` | operativa | Documento recibido y respuesta vinculada | `autoría` · quién lo mandó y lo que leyó la IA | Documentos |
+| `tenant.FormDocumentCorrections`, `tenant.FormAuthoringOutcomes` | operativa | Correcciones y resultados de creación a partir de los documentos | `autoría` · quién lo mandó y lo que leyó la IA | Correcciones? |
+| `tenant.FormPersonDataDefinitions` | operativa | Datos que la organización define para filtrar opciones | `empresa` · datos de cada miembro | Definiciones |
+| `tenant.FormPersonDataValues` | operativa | Valores de cada miembro que la oferta cruza con los catálogos | `empresa` · datos de cada miembro | Personas |
+| `tenant.FormMissingTopics`, `tenant.FormMissingTopicReporters` | operativa | Temas pedidos en los chats de la organización | `técnico` · seudónimo de quien preguntó | Temas? |
+| `tenant.FormDashboardSettings`, `tenant.FormOrganizationSettings` | operativa | Tableros y límites propios | `técnico` · preferencias | Preferencias |
+| `tenant.FormFolders`, `tenant.FormFolderForms`, `tenant.FormFolderCatalogs` | operativa | Carpetas en dos niveles y sus vínculos con formularios y catálogos de la organización (E26) | `empresa` · autoría | Carpetas |
 
 ### WhatsApp
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `engagement.WhatsAppConversationLinks`, `engagement.WhatsAppLinkedMessages` | central | El vínculo y la copia son de la persona: su lista junta varias organizaciones, y quitar el teléfono o darse de baja los borra en el momento | `propio` · conversaciones copiadas a «Mensajes», cifradas |
-| `identity.WhatsAppChannels` | central | El número dice de qué organización es lo que llega: hace falta antes de elegir la base, y es único en todo el sistema | `técnico` · token y PIN cifrados |
-| `identity.WhatsAppMessages` | central | Recepción durable de Meta: se acepta aunque la base de la organización no responda, y traduce el wamid al envío | `autoría` · texto cifrado, hasta 90 días |
-| `identity.WhatsAppContacts` | central | Une un teléfono con su cuenta para el ingreso. El mismo teléfono puede escribirle a varias organizaciones | `propio` · teléfono y fecha del último mensaje |
-| `identity.WhatsAppChannelUsages`, `identity.WhatsAppCodeQuotas`, `identity.WhatsAppCodeQuotaIps` | central | Consumo mensual de cada número y cupo diario de códigos de ingreso: acompañan al número, que es central | `técnico` · huella de la IP |
-| `identity.WhatsAppTemplateStates`, `identity.WhatsAppTemplateRefreshes`, `tenant.WhatsAppTemplates` | central | La plantilla vale junto con su estado, que Meta informa por cuenta. La lista filtra y ordena por ese estado, y seis operaciones los guardan juntos | — |
-| `platform.WhatsAppPlatformSettings`, `platform.WhatsAppRates` | central | Topes y tarifas que fija Plataforma | — |
-| `platform.PlatformWhatsAppBots`, `platform.PlatformWhatsAppChatFiles`, `platform.PlatformWhatsAppChatMessages`, `platform.PlatformWhatsAppChats`, `platform.PlatformWhatsAppTeamNotices`, `platform.PlatformWhatsAppTeams`, `platform.PlatformWhatsAppTemplates` | central | La atención del número de Plataforma. Son gemelas de las de la organización | `autoría` · chats con Plataforma, cifrados |
-| `tenant.WhatsAppChats`, `tenant.WhatsAppChatMessages`, `tenant.WhatsAppChatFiles`, `tenant.WhatsAppChatModeChanges`, `tenant.WhatsAppCustomers` | operativa | La bandeja: contactos, chats y mensajes. Nace de cada mensaje y crece con el uso | `autoría` · teléfono, nombre, textos, audios, ubicaciones y contactos compartidos |
-| `tenant.WhatsAppMemberAssistantAccesses` | central | El permiso privado se retira con la membresía y pasa al vínculo personal cuando se crea. Ambos están en la central | `técnico` · referencia del teléfono, últimos cuatro dígitos, fecha y versión del aviso |
-| `tenant.WhatsAppTeams`, `tenant.WhatsAppTeamNotices`, `tenant.WhatsAppInboxAttention`, `tenant.WhatsAppBots`, `tenant.WhatsAppOrganizationSettings` | operativa | Quién atiende, cómo contesta el bot y los plazos que elige la organización: se leen con cada mensaje | `empresa` · integrantes de cada equipo |
-| `tenant.WhatsAppBroadcasts`, `tenant.WhatsAppBroadcastRecipients` | operativa | Difusiones: la tanda, sus destinatarios y sus envíos se guardan juntos | `empresa` · a qué teléfonos se mandó |
-| `tenant.WhatsAppFlowBindings`, `tenant.WhatsAppFlowSessions` | operativa | El formulario publicado en Meta y cada oferta mandada, que se cierra con su respuesta | `autoría` · ubicación y datos precargados, cifrados |
-| `tenant.WhatsAppAssistantActions`, `tenant.WhatsAppUnansweredTopics`, `tenant.WhatsAppUnansweredTopicReporters` | operativa | Decisiones del Asistente en los chats y temas sin respuesta | `técnico` · seudónimo de quien preguntó |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `engagement.WhatsAppConversationLinks` | central | El vínculo es de la persona y junta varias organizaciones. Se elimina al quitar el teléfono o darse de baja | `propio` · conversaciones copiadas a «Mensajes», cifradas | Vínculo |
+| `engagement.WhatsAppLinkedMessages` | central | La copia pertenece a la persona. Quitar el teléfono o darse de baja la borra en el momento | `propio` · conversaciones copiadas a «Mensajes», cifradas | Mensajes |
+| `identity.WhatsAppChannels` | central | El número dice de qué organización es lo que llega: hace falta antes de elegir la base, y es único en todo el sistema | `técnico` · token y PIN cifrados | Canales |
+| `identity.WhatsAppMessages` | central | Recepción durable de Meta: se acepta aunque la base de la organización no responda, y traduce el wamid al envío | `autoría` · texto cifrado, sin retirar entradas aún pendientes | Entrada |
+| `identity.WhatsAppContacts` | central | Une un teléfono con su cuenta para el ingreso. El mismo teléfono puede escribirle a varias organizaciones | `propio` · teléfono y fecha del último mensaje | Contactos |
+| `identity.WhatsAppChannelUsages`, `identity.WhatsAppCodeQuotas`, `identity.WhatsAppCodeQuotaIps` | central | Consumo mensual de cada número y cupo diario de códigos de ingreso: acompañan al número, que es central | `técnico` · huella de la IP | Uso? |
+| `identity.WhatsAppTemplateStates`, `identity.WhatsAppTemplateRefreshes`, `tenant.WhatsAppTemplates` | central | La plantilla vale junto con su estado, que Meta informa por cuenta. La lista filtra y ordena por ese estado, y seis operaciones los guardan juntos | — | Canales |
+| `platform.WhatsAppPlatformSettings` | central | Topes de la instalación | — | Preferencias |
+| `platform.WhatsAppRates` | central | Tarifas históricas que fija Plataforma | — | Uso? |
+| `platform.PlatformWhatsAppBots`, `platform.PlatformWhatsAppTeamNotices`, `platform.PlatformWhatsAppTeams`, `platform.PlatformWhatsAppTemplates` | central | Configuración del canal de Plataforma | `autoría` · equipos de atención y plantillas | Canales |
+| `platform.PlatformWhatsAppChatFiles` | central | Adjuntos de los chats de Plataforma | `autoría` · chats con Plataforma, cifrados | Chats? |
+| `platform.PlatformWhatsAppChatMessages`, `platform.PlatformWhatsAppChats` | central | La bandeja y los chats de Plataforma son gemelos de los de cada organización | `autoría` · chats con Plataforma, cifrados | Chats |
+| `tenant.WhatsAppChats`, `tenant.WhatsAppChatMessages` | operativa | Bandeja y mensajes de la organización | `autoría` · teléfono, nombre, textos, audios, ubicaciones y contactos compartidos | Chats |
+| `tenant.WhatsAppChatFiles` | operativa | Adjuntos de la bandeja | `autoría` · archivos y audios | Chats? |
+| `tenant.WhatsAppChatModeChanges` | operativa | Historial de cambios de atención | `autoría` · quién cambió el modo | Cambios? |
+| `tenant.WhatsAppCustomers` | operativa | Contactos de la organización | `autoría` · teléfono y nombre | Contactos |
+| `tenant.WhatsAppMemberAssistantAccesses` | central | El permiso privado se retira con la membresía y pasa al vínculo personal cuando se crea. Ambos están en la central | `técnico` · referencia del teléfono, últimos cuatro dígitos, fecha y versión del aviso | Canales |
+| `tenant.WhatsAppTeams`, `tenant.WhatsAppTeamNotices`, `tenant.WhatsAppInboxAttention`, `tenant.WhatsAppBots`, `tenant.WhatsAppOrganizationSettings` | operativa | Quién atiende, cómo contesta el bot y los plazos que elige la organización: se leen con cada mensaje | `empresa` · integrantes de cada equipo | Canales |
+| `tenant.WhatsAppBroadcasts`, `tenant.WhatsAppBroadcastRecipients` | operativa | Difusiones: la tanda, sus destinatarios y sus envíos se guardan juntos | `empresa` · a qué teléfonos se mandó | Difusiones? |
+| `tenant.WhatsAppFlowBindings` | operativa | Vínculo del formulario publicado en Meta con su organización | `autoría` · referencia del proveedor | Canales |
+| `tenant.WhatsAppFlowSessions` | operativa | Cada oferta enviada se cierra con su respuesta | `autoría` · ubicación y datos precargados, cifrados | Ofertas? |
+| `tenant.WhatsAppAssistantActions` | operativa | Decisiones del Asistente en chats de la organización | `técnico` · seudónimo de quien preguntó | Propuestas? |
+| `tenant.WhatsAppUnansweredTopics`, `tenant.WhatsAppUnansweredTopicReporters` | operativa | Temas sin respuesta de esos chats | `técnico` · seudónimo de quien preguntó | Temas? |
 
 ### Asistente
 
-| Tabla | Ubicación | Motivo | Datos personales |
-|---|---|---|---|
-| `platform.AssistantPlatformSettings`, `platform.AssistantModelPrices`, `platform.AssistantOrganizationPolicies`, `platform.AssistantPlatformProviderIssues`, `platform.AiKeyRingControls` | central | Clave, modelos, tarifas, topes y permisos que fija Plataforma para todos | `técnico` · clave cifrada |
-| `platform.AssistantNoticeAcceptances` | central | Aceptar el aviso vale para la cuenta en todos sus accesos | `propio` · versión y fecha |
-| `platform.PlatformAssistantConversations`, `platform.PlatformAssistantConversationActivities`, `platform.PlatformAssistantMessages`, `platform.PlatformAssistantTurns`, `platform.PlatformAssistantDurableOperations`, `platform.PlatformAssistantAttachments`, `platform.PlatformAssistantFileCleanups`, `platform.PlatformAssistantUsageDaily` | central | Las consultas de los operadores. Son gemelas de las de la organización | `operador` · texto, adjuntos y personas citadas |
-| `platform.AssistantFinancialOperations`, `platform.AssistantFinancialCalls`, `platform.AssistantBudgetMonths`, `platform.AssistantPlatformKeyDailyQuotas`, `platform.AssistantTurnWorks`, `platform.AssistantSnapshotRetentionIndices` | quien confirma | Reserva, gasto, cupo y trabajo se guardan con el turno que los origina: separarlos permite gastar de más o pagar dos veces. Las filas de Personal y de los operadores quedan en la central | `registro` · cuenta, anonimizada en la baja |
-| `platform.AssistantBudgetAlerts`, `platform.AssistantBudgetDeliveries` | quien confirma | El aviso del tope nace con el gasto que lo cruza y se cierra con su correo | `técnico` · cuenta y huella del correo |
-| `tenant.AssistantConversations`, `tenant.AssistantConversationActivities`, `tenant.AssistantMessages`, `tenant.AssistantTurns`, `tenant.AssistantDurableOperations`, `tenant.AssistantAttachments`, `tenant.AssistantFileCleanups`, `tenant.AssistantUsageFacts` | operativa | Las conversaciones de Inicio, con sus turnos, adjuntos y recibos. Guardan también las de cada espacio personal | `propio` en Personal, `empresa` en la organización · texto, adjuntos y personas citadas |
-| `tenant.AssistantAudios`, `tenant.AssistantProposals`, `tenant.AssistantReports` | operativa | Grabaciones, propuestas y reportes del chat de un miembro | `empresa` · transcripción y personas citadas |
-| `tenant.AssistantOrganizationSettings`, `tenant.AssistantOrganizationProviderIssues`, `tenant.AssistantOwnKeyDailyQuotas` | operativa | Quién paga, modelo, topes, clave propia y su cupo | `técnico` · clave cifrada y consultas por persona |
-| `tenant.AssistantAgents`, `tenant.AssistantKnowledge` | operativa | Los asistentes que atienden los chats y la información del negocio | — |
-| `tenant.AssistantDocumentWorkResults` | operativa | Resultado cifrado que evita pagar dos veces la misma lectura: se guarda con su cobro | `autoría` · lo leído de un documento, 24 horas |
-| `tenant.AssistantUsageDaily` | operativa | Contador que hoy nadie escribe ni lee. Conviene retirarlo antes que mudarlo, igual que su gemela | — |
+| Tabla | Ubicación | Motivo | Datos personales | Familia |
+|---|---|---|---|---|
+| `platform.AssistantPlatformSettings`, `platform.AssistantModelPrices`, `platform.AssistantOrganizationPolicies`, `platform.AssistantPlatformProviderIssues`, `platform.AiKeyRingControls` | central | Clave, modelos, tarifas, topes y permisos que fija Plataforma para todos | `técnico` · clave cifrada | Modelos |
+| `platform.AssistantNoticeAcceptances` | central | Aceptar el aviso vale para la cuenta en todos sus accesos | `propio` · versión y fecha | Avisos? |
+| `platform.PlatformAssistantConversations`, `platform.PlatformAssistantConversationActivities`, `platform.PlatformAssistantMessages`, `platform.PlatformAssistantTurns` | central | Conversaciones de los operadores, gemelas de las de la organización | `operador` · texto, adjuntos y personas citadas | Conversaciones |
+| `platform.PlatformAssistantDurableOperations` | central | Recibos de las operaciones de los operadores | `operador` · texto, adjuntos y personas citadas | Operaciones? |
+| `platform.PlatformAssistantAttachments`, `platform.PlatformAssistantFileCleanups` | central | Adjuntos y limpiezas de conversaciones de operadores | `operador` · texto, adjuntos y personas citadas | Artefactos? |
+| `platform.PlatformAssistantUsageDaily` | central | Contador de Plataforma sin uso según el relevamiento de H01 | `operador` · consumo diario de la cuenta | Diario? |
+| `platform.AssistantFinancialOperations`, `platform.AssistantFinancialCalls`, `platform.AssistantBudgetMonths`, `platform.AssistantPlatformKeyDailyQuotas` | quien confirma | Reserva, gasto y cupo se guardan con el turno que los origina para impedir pagos dobles. Personal y operadores quedan en la central | `registro` · cuenta, anonimizada en la baja | Finanzas? |
+| `platform.AssistantTurnWorks`, `platform.AssistantSnapshotRetentionIndices` | quien confirma | Trabajo y vencimiento de vistas acompañan al turno que los genera | `registro` · cuenta, anonimizada en la baja | Turnos? |
+| `platform.AssistantBudgetAlerts`, `platform.AssistantBudgetDeliveries` | quien confirma | El aviso del tope nace con el gasto que lo cruza y se cierra con su correo | `técnico` · cuenta y huella del correo | Alertas? |
+| `tenant.AssistantConversations`, `tenant.AssistantConversationActivities`, `tenant.AssistantMessages`, `tenant.AssistantTurns` | operativa | Conversaciones de Inicio y turnos, también de cada espacio personal | `propio` en Personal, `empresa` en la organización · texto, adjuntos y personas citadas | Conversaciones |
+| `tenant.AssistantDurableOperations` | operativa | Recibos de las operaciones de cada conversación | `propio` en Personal, `empresa` en la organización · texto, adjuntos y personas citadas | Operaciones? |
+| `tenant.AssistantAttachments`, `tenant.AssistantFileCleanups` | operativa | Adjuntos y limpiezas de las conversaciones de Inicio | `propio` en Personal, `empresa` en la organización · texto, adjuntos y personas citadas | Artefactos? |
+| `tenant.AssistantUsageFacts` | operativa | Hechos de consumo de la organización o del espacio personal | `propio` en Personal, `empresa` en la organización · texto, adjuntos y personas citadas | Consumo |
+| `tenant.AssistantAudios`, `tenant.AssistantProposals`, `tenant.AssistantReports` | operativa | Grabaciones, propuestas y reportes del chat de un miembro | `empresa` · transcripción y personas citadas | Artefactos? |
+| `tenant.AssistantOrganizationSettings`, `tenant.AssistantOrganizationProviderIssues` | operativa | Quién paga, modelo, topes y clave propia | `técnico` · clave cifrada y consultas por persona | Modelos |
+| `tenant.AssistantOwnKeyDailyQuotas` | operativa | El cupo diario se gasta junto con el turno de la organización | `técnico` · consultas por persona | Finanzas? |
+| `tenant.AssistantAgents`, `tenant.AssistantKnowledge` | operativa | Los asistentes que atienden los chats y la información del negocio | — | Agentes |
+| `tenant.AssistantDocumentWorkResults` | operativa | Resultado cifrado que evita pagar dos veces la misma lectura: se guarda con su cobro | `autoría` · lo leído de un documento, 24 horas | Lecturas |
+| `tenant.AssistantUsageDaily` | operativa | Contador que hoy nadie escribe ni lee. Conviene retirarlo antes que mudarlo, igual que su gemela | — | Diario? |
 
 ### Fuera del modelo de EF
 

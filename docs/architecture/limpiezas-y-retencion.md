@@ -15,6 +15,8 @@ flowchart TD
 
 Las tablas muestran los **valores iniciales** con los módulos instalados. Para investigar un caso, consultá los [plazos configurados en pantalla](../despliegue/en-pantalla.md), la configuración efectiva de la instalación y el [calendario de trabajos](trabajos-de-fondo.md#3-trabajos-por-reloj). Todas las horas de esta guía son UTC. El plazo indica desde cuándo se puede procesar el dato. El momento efectivo depende de la siguiente pasada y del atraso que haya.
 
+El inventario por familia de [E10-R](../plans/almacenamiento/10-historicos/crecimiento.md) enlaza estas políticas con los accesos y riesgos a escala. Las alternativas de archivo no cambian las limpiezas vigentes.
+
 ## 1. Cuentas, acceso y avisos
 
 | Qué se conserva y por qué | Cuándo se procesa | Qué pasa si se demora |

@@ -95,6 +95,7 @@ Estas diez explican casi todo el sistema:
 | [0060](0060-dos-versiones-conviven.md) | Dos versiones conviven en cada despliegue: se agrega antes de borrar, un valor nuevo se lee un despliegue antes de escribirse y las colas no pierden lo que una copia no entiende. | enmendada | parcial (E10) |
 | [0075](0075-archivos-en-el-nucleo.md) | Un archivo vive solo en `StoredFiles` (de la organización, con RLS, o de Plataforma); cada módulo declara sus usos y guarda solo el vínculo. Se sube, se descarga y se borra por un solo camino. | enmendada | sí |
 | [0081](0081-almacenamiento-hibrido.md) | Almacenamiento híbrido por organización: destinos compartidos o dedicados para los datos operativos, con compatibilidad entre los dos, mantenimiento por organización y una herramienta administrativa. En pausa hasta que un cliente lo necesite: hoy hay una sola base. | enmendada | parcial (E10-H) |
+| [0084](0084-ciclo-de-vida.md) | Evaluar el ciclo de vida a diez años desde el plan. Separar estado e historial, preservar la integridad y activar almacenamiento adicional solo por medición. | vigente | parcial (E10-R) |
 
 ## Mensajería, colas y trabajos
 

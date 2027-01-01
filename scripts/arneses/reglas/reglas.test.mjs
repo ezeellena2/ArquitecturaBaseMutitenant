@@ -20,6 +20,7 @@ test('cada ficha del back produce un hallazgo real al revisar el índice', async
       'db.AuditEntries.Add(e);', 'rows.IgnoreQueryFilters();', 'db.SaveChanges();',
       'db.Orders.FromSqlRaw(sql);', 'context.Users.Remove(user);',
       'rows.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize);',
+      'await db.Set<OrderEvent>().ToListAsync(ct);',
     ],
     'src/App.Application/Services/Orders/OrderService.cs': [
       'using AutoMapper;', 'using ArquitecturaBaseMultitenant.Domain.Forms;',
@@ -30,6 +31,7 @@ test('cada ficha del back produce un hallazgo real al revisar el índice', async
     ],
     'src/App.Application/Interfaces/Integrations/Reminders/IReminderSource.cs': ['public interface IReminderSource;'],
     'src/App.Domain/Orders/Order.cs': [
+      'public sealed class OrderEvent : Entity, IGrowsWithoutBound {}',
       'class Order : Entity { public string StorageKey => key; }',
       'public record Person(string Email, string Phone);',
     ],

@@ -21,7 +21,7 @@ const ocultar = valor => valor.replace(/[^\n]/g, ' ');
 export const esConfiguracion = archivo => /(?:^|\/)appsettings(?:\.[^/]+)?\.json$/i.test(archivo);
 const detalle = 'Desactivá Include Error Detail para que una falla de PostgreSQL no exponga valores de la fila.';
 
-export function inspeccionar(archivo, texto, tocada, codigos) {
+export function inspeccionar(archivo, texto, tocada, codigos, crecientes) {
   const hallazgos = [];
   const inicios = [0];
   for (const m of texto.matchAll(/\n/g)) inicios.push(m.index + 1);
@@ -90,7 +90,7 @@ export function inspeccionar(archivo, texto, tocada, codigos) {
     revisarValores(archivo,codigo,buscar,marcar);
     revisarContactos(archivo,codigo,buscar,marcar);
     revisarTextos(archivo,codigo,buscar,marcar);
-    revisarListados(archivo,codigo,buscar,marcar);
+    revisarListados(archivo,codigo,buscar,marcar,crecientes);
     revisarArquitectura(archivo,codigo,buscar,marcar);
     revisarModulos(archivo,codigo,buscar,marcar,texto);
   }

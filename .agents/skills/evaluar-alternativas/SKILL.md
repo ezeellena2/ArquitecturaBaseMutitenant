@@ -5,6 +5,8 @@ description: Compará la solución existente con librerías, servicios externos 
 
 # Evaluar alternativas técnicas
 
+**[Ciclo de vida](../../../docs/rules/ciclo-de-vida.md).** Compará costo de escritura y lectura a diez años, preservación de PK, FK y RLS, disponibilidad histórica, recuperación y carga sobre otras organizaciones. Conservá la opción simple hasta que fallen las mediciones acordadas.
+
 ## Antes de elegir
 
 1. Delimitá el problema en un caso verificable. Identificá usuario, ámbito, datos, resultado, fallos que no se admiten y qué motivó revisar la solución. Separá decisiones aprobadas, propuestas y supuestos. Respetá el alcance solicitado, incluidos los límites de una revisión sin implementación.

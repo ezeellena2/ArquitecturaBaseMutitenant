@@ -1,0 +1,56 @@
+# E10-R · Consultas que necesitan adecuación
+
+**Estado:** insumo · 2026-12-31 · se retira cuando R03 y R04 del [plan](plan.md) hayan resuelto o trasladado cada pendiente con su prueba.
+
+## Punto de partida
+
+En el corte del back `34947e146` y del front `2f5992a3d`, [GrowingTablePaging](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/GrowingTablePaging.cs) tiene **12** pares de ruta y tabla y [GrowingTableIndexPlan](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/GrowingTableIndexPlan.cs) otros **5**. Son excepciones declaradas, pendientes de medir a escala. Los diccionarios y sus techos mandan. No aumentar ninguno. La lista congelada de pruebas delimita qué se puede retirar, no cuántas siguen activas.
+
+Hoy [ConstantQueryCount](../../../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/ConstantQueryCount.cs) compara normalmente 10 y 100 filas tras calentar. La cantidad de consultas puede mantenerse constante aunque aumenten mucho las filas leídas. En la página grande se inspecciona el SQL y se pide el plan con `enable_seqscan = off`. El detector de paginado mira el `count(*)` inicial y el `OFFSET` parametrizado sobre la tabla principal. No garantiza detectar SQL artesanal, un salto literal, subconsultas correlacionadas ni materializaciones por fuera del recorrido. `QueryIndexPlanTests` comprueba índices en Formularios después de `ANALYZE` con rol de aplicación.
+
+## R03 · Paginado y conteos
+
+Todas las filas están **pendientes**. Tras R01 y R02, capturar la consulta por acceso y priorizar según costo, dispersión entre organizaciones y uso. Ruta relativa a `/api/organization/`. En el front los archivos de módulos cuelgan de `src/modules/`. Los lectores pertenecen a Infrastructure.
+
+| Tarea y ruta | Tabla y lector | Consumidor y ajuste a probar |
+|---|---|---|
+| R03.01 · GET `audit/actors/paged` | AuditEntries · `OrganizationAuditReader.ListActorsPagedAsync` | `src/areas/business/audit/api/audit.ts`. El historial ya usa cursor. Para el selector evaluar actores únicos por período con búsqueda y agrupación por tipo, nombre e Id. Preservar «Todo», cuentas borradas, eventos de Plataforma y separación entre búsqueda del movimiento y del actor. |
+| R03.02 · GET `forms/catalogs/sample-contacts` | WhatsAppCustomers · `WhatsAppContactReader.ListStructuredPageAsync` | `forms/api/catalogs.ts`. Buscar con índice por nombre e Id, en ambos sentidos. Separar la consulta acotada de identidades elegidas. Probar homónimos, contacto sin nombre, seleccionado en otra página y módulo apagado. |
+| R03.03 · GET `forms/catalogs/sources/contacts/tags` | WhatsAppCustomers · `WhatsAppContactReader.ListTagCountsAsync` | `forms/api/catalogs.ts`. Proyectar etiquetas agrupadas por minúscula y cantidad solo de contactos con nombre. Conservar etiqueta representativa y orden. Probar variantes de mayúsculas y el retiro del último contacto. |
+| R03.04 · GET `integrations/{id}/feedback` | IntegrationFeedback · `IntegrationFeedbackReader.ListAsync` | `integrations/api/credentials.ts`. Evaluar cursor descendente por fecha de creación e Id bajo organización y credencial. Probar empate, limpieza entre páginas, baja de credencial y acceso denegado a Plataforma. |
+| R03.05 · GET `whatsapp/broadcasts/tags` | WhatsAppCustomers · `WhatsAppContactReader.ListTagsAsync` | `whatsapp/broadcasts/api/broadcasts.ts`. Consultar un directorio de etiquetas distintas por organización, ordenado e indexado. Comparar búsqueda y selección en difusión con contactos sin nombre. La etiqueta sola no otorga consentimiento. |
+| R03.06 · GET `whatsapp/contacts/tags` | WhatsAppCustomers · `WhatsAppContactReader.ListTagsAsync` | `whatsapp/contacts/api/contacts.ts`. Compartir R03.05 y sus actualizaciones al importar o editar. Probar ausencia de duplicados y último uso eliminado. No usar la agrupación ni el filtro de nombre de R03.03. |
+| R03.07 · GET `whatsapp/contacts/{id}/conversations` | WhatsAppChats · `WhatsAppContactReader.ListConversationsAsync` | `whatsapp/contacts/api/contacts.ts`. Indexar por organización, contacto, inicio e Id. Medir proyección de cantidad de mensajes para evitar recuento correlacionado. Probar también orden por cantidad y equipo, nulos y caducidad de la vista previa. |
+| R03.08 · POST `forms/documents/search` | FormDocuments · `FormDocumentReader.SearchAsync` | `forms/documents/api.ts`. Probar índice de recepción e Id en el ámbito autorizado y claves de continuación de cada orden de `SortMap`. Comparar remitentes, empresas, ventana de conservación y pérdida de permiso de bandeja. |
+| R03.09 · POST `forms/{id}/own-records/facet-options` | FormRecordValues · `FormRecordReader.Facets.cs` | `forms/api/records.ts`, alcance propio. Proyectar opciones por autor, versión y pregunta. Comparar selecciones múltiples, etiquetas selladas y conteos sin el filtro de la dimensión. Una respuesta de otro autor no aporta ni opciones ni cantidades. |
+| R03.10 · POST `forms/{id}/own-records/search` | FormRecords · `FormRecordReader.SearchAsync` | `forms/api/records.ts`, alcance propio. Filtrar por autor antes del corte, con índice por organización, definición, autor, envío e Id. Probar correcciones, anulaciones, adjuntos y orden al volver del detalle. |
+| R03.11 · POST `forms/{id}/records/facet-options` | FormRecords · `FormRecordReader.Facets.cs` | `forms/api/records.ts`, alcance autorizado. Agregar solo dimensiones frecuentes bajo los mismos permisos. Mantener opciones históricas con cero, «Sin empresa» y desempate por fecha, tipo e Id. Probar filtros cruzados y cambio de empresa. |
+| R03.12 · POST `forms/{id}/records/search` | FormRecords · `FormRecordReader.SearchAsync` | `forms/api/records.ts`. Reutilizar `FormRecordQueryFilters`, su orden y `SortPrecedes` para continuidad, detalle y exportación. Leer valores y archivos solo por los Id de la página. Probar distintas versiones y evitar contar revisiones sustituidas dos veces. |
+
+**Compatibilidad por fila.** Tomar [QueryableExtensions](../../../../src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Extensions/QueryableExtensions.cs) como referencia. `ToPagedResultAsync` conserva número, total exacto y página vacía fuera de rango. `ToCursorResultAsync` usa instante e Id descendentes y una fila extra. No sustituye por sí solo órdenes mixtos, nulos o textos. Validar claves de continuación con todos los criterios de orden, desempate único, filtros y alcance vigente. Invalidar al cambiar actor, acceso, organización, empresa o filtros. Revalidar permisos siempre. Los filtros privados siguen en el cuerpo de POST.
+
+Para el salto arbitrario y el total exacto comparar proyección indexada con posiciones de corte y conteos mantenidos junto al dato, frente a un contrato adicional por cursor. Una proyección que no puede reproducir todos los filtros queda descartada. Mantener la versión actual mientras existan lectores anteriores. Probar en paralelo `usePagedQuery`, `useResourceOptions` y, donde sea compatible, `useCursorList` sin datos del dueño previo. Cualquier pérdida de total, salto, selección, precisión o disponibilidad requiere decisión de producto. Nunca inventar un total con un conteo truncado.
+
+**Pruebas por fila.** Ampliar `OrganizationListQueryCountTests` (01), `FormLookupQueryCountTests` (02–03), `IntegrationListQueryCountTests` (04), `WhatsAppContactListQueryCountTests` (05–07), `FormWorkQueryCountTests` (08–11) y `ConstantQueryCountTests` (12). Comparar respuesta y orden de ambas versiones sobre el mismo corte, con RLS, dos organizaciones y dos empresas. Incluir primera página, profunda, última, vacía, cambios concurrentes y revocación. Probar cliente web y móvil, cancelación y navegación atrás. Exigir consultas por página constantes, lectura acotada, sin saltos ni repeticiones sobre el corte y cumplimiento del perfil aplicable de [auditoría técnica](../../../operations/auditoria-tecnica.md). Volver al lector anterior si divergen. Solo retirar la excepción y bajar su techo en el mismo cambio que elimina la causa y pasa el recorrido original.
+
+### Otros pendientes de R03
+
+Estos casos no forman parte de las doce excepciones. Aplicar el mismo control de acceso, comparación y reversión.
+
+- **R03.13.** `WhatsAppContactReader.ListAudienceAsync` materializa en un arreglo todos los destinatarios aceptados del segmento. En `WhatsAppBroadcastService.AudienceAsync`, evaluar corte estable y lotes por Id para estimar y preparar la difusión. Probar coincidencia de cantidades y costo, reanudación sin doble destinatario y baja de consentimiento antes del envío.
+- **R03.14.** `FormRecordReader.ListFacetIdsAsync` materializa todos los Id distintos antes de la búsqueda de empresa o persona en `FormRecordFacetsBuilder`. Evaluar cruce indexado o lotes limitados por los puertos vigentes. Comparar resultados, tope de memoria y ausencia de consultas por persona.
+- **R03.15.** `WhatsAppConversationReader.CountAsync` cuenta toda `PlatformWhatsAppChats` sin filtro para uno de los totales de `WhatsAppConversationResponseBuilder`. Comparar contadores por bandeja y estado con el total real en transferencias, cierres y reintentos. Preservar la precisión de `whatsapp/chats/api/chats.ts` y la separación de Plataforma.
+
+## R04 · Índices
+
+Cinco tareas pendientes e independientes del uso de cursor, vinculadas a KAN-845 y KAN-852. Tras capturar el SQL en R03 evaluar estos candidatos sobre el modelo actual.
+
+| Tarea y ruta GET | Candidato y comprobación |
+|---|---|
+| R04.01 · `/api/me/assistant/conversations` | `AssistantConversationReader` sobre AssistantConversations por TenantId, OwnerUserId y Access, o entrar por actividad. Probar lista personal, guardadas y expiradas. |
+| R04.02 · `/api/organization/assistant/conversations` | Reutilizar el candidato de R04.01 y comprobar el otro acceso con el mismo titular, una organización grande y otra pequeña. No mezclar conversaciones. |
+| R04.03 · `/api/organization/forms/pending` | `FormApprovalQueryFilters` sobre FormRecords. Evaluar índice parcial por organización, definición e Id para pendientes vigentes. Probar exclusiones de corrector y de respuesta reemplazada. |
+| R04.04 · `/api/platform/assistant/conversations` | `AssistantConversationReader` sobre PlatformAssistantConversations por OwnerUserId e Id. Probar actividad y exclusión de otros operadores. |
+| R04.05 · `/api/platform/whatsapp/conversations/{id}/transfer-options/people` | `WhatsAppConversationReader.ListTakenCountsAsync` sobre PlatformWhatsAppChats. Evaluar índice de AssigneeUserId donde tenga valor. Comparar responsables sin chats, con muchos y transferencias simultáneas. |
+
+Ejecutar `AssistantListQueryCountTests` (01, 02, 04), `FormWorkQueryCountTests` (03) y `PlatformWhatsAppListQueryCountTests` (05). Además del control estructural, comparar con el planificador normal tras `ANALYZE` en laboratorio, `EXPLAIN (ANALYZE, BUFFERS)`, lecturas, p95, bytes de índice, WAL y costo de escritura. Activar solo si mejora la consulta sin degradar el perfil de otras organizaciones. Seguir la [migración compatible](../../../guides/migracion.md). Revertir primero la consulta y retirar después el índice prescindible. Bajar el techo independiente solo al pasar la prueba con rol real.

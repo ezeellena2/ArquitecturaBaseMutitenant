@@ -6,6 +6,8 @@ _Fecha de origen · 2026-12-12_
 
 ## En pausa
 
+[E10-R](../10-historicos/plan.md) usa H01 y avanza con una sola base. Al retomar H08, incorporar R09 al traslado de ida y vuelta, incluidos historial, referencias, archivos, bloqueos de conservación y claves.
+
 Hoy hay una sola base para todas las organizaciones. H02 a H10 se programan cuando un cliente necesite mudarse, o antes si el usuario lo decide. Lo que sigue en este plan es cómo hacerlo ese día.
 
 - **Qué se mantiene solo.** El [inventario](inventario.md), el [contrato](#contrato--k1-con-h01) y los [controles](#controles-que-crecen-con-el-proyecto) ya hechos. Quien suma una tabla, una ruta o un trabajo de fondo los cumple como cualquier otra prueba. No hace falta probar nada con dos bases.

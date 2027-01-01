@@ -7,6 +7,8 @@ description: Arma el plan ejecutable de una etapa (contrato; back y front en par
 
 El plan tiene que poder ejecutarse sin adivinar. Las decisiones de producto las toma el usuario. Las técnicas las toma quien planifica, y quedan anotadas en el plan.
 
+**[Ciclo de vida](../../../docs/rules/ciclo-de-vida.md).** Incorporá el paso 3 por familia en K0 y K1. Enlazá cada estrategia de crecimiento a tarea, lector, índice, política, ensayo de sesgo y reversión. Al cerrar contrastá los resultados con el código de ambos repos.
+
 ## Qué hacer
 
 Para un desarrollo nuevo, después de consultar el manual, empezá por [Premisas](../../../docs/guides/nuevo-desarrollo.md#premisas-del-plan). Desde el back usá `node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/<área>/plan.md --crear "Título"` o `--actualizar` sobre su plan abierto. Mostrá los pendientes al planificar, resolvé los rojos antes de programar y verificá con `--cierre` contra código y pruebas al entregar. Respetá las respuestas y tareas existentes. Los bugs y arreglos quedan fuera.

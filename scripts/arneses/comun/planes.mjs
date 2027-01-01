@@ -14,7 +14,7 @@ export function carpeta(clave) {
   if (/^v\d+[a-z]?-/.test(clave)) return RAIZ+'modernizacion-visual/etapas/'+clave;
   if (/^10-/.test(clave)) {
     const area = ['10-mensajeria','10-tareas-de-plataforma'].includes(clave) ? 'trabajos-de-fondo'
-      : clave==='10-almacenamiento-hibrido' ? 'almacenamiento' : 'despliegue';
+      : ['10-almacenamiento-hibrido','10-historicos'].includes(clave) ? 'almacenamiento' : 'despliegue';
     return RAIZ+area+'/'+clave;
   }
   const especiales = {

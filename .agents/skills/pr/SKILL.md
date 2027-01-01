@@ -9,6 +9,8 @@ Lleva a `main` un trabajo terminado y le explica a una persona en qué está cad
 
 Para un ticket individual rige además [la guía de tickets](../ticket/SKILL.md), que define los estados, la reserva y la entrega.
 
+**[Ciclo de vida](../../../docs/rules/ciclo-de-vida.md).** En cada desarrollo revisá la fila de crecimiento del paso 3, la clasificación de las tablas y el cierre contra código y resultados. Contrastá consultas operativas, históricas y analíticas con el volumen y la concentración a diez años, también en el cliente.
+
 ## 1. Antes de empezar
 
 1. **Traé `main` a tu rama:** `git fetch -q origin` y `git merge origin/main`. Resolvé lo que choque y volvé a probar eso. El CI compila tu rama unida con `main`, y una prueba nueva de otro chat puede no compilar con tu cambio.

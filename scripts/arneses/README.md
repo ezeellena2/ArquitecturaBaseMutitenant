@@ -21,7 +21,11 @@ No es lo mismo que [el arnés estático](../../docs/architecture/arnes.md) (fich
 
 Para un desarrollo nuevo, seguí los [diez pasos](../../docs/guides/nuevo-desarrollo.md#premisas-del-plan). La [plantilla](../../docs/plans/plantilla.md#premisas-) mantiene la relación con las fichas, piezas y reglas de cierre. Desde el back, `node scripts/arneses/alinear-etapas/premisas.mjs docs/plans/ejemplo/plan.md --crear "Ejemplo"` genera un borrador. Con la misma ruta usá `--actualizar` después de editar, `--verificar` para consultar y `--cierre` para la revisión final. Salida 0 si no hay bloqueos, 2 con pendientes obligatorios y 1 para errores de uso. Sin modelo ni dependencias nuevas.
 
+El paso 3 exige [crecimiento e históricos](../../docs/guides/nuevo-desarrollo.md#paso-3-crecimiento-e-históricos-a-diez-años). Un plan previo sin esa pregunta puede recibir ediciones de texto con aviso. Al retomarlo completá la fila. El coordinador, el índice y el CI usan el mismo evaluador. El revisor coteja el resultado observado con las pruebas.
+
 ## Reglas del cambio
+
+Los listados directos de tablas crecientes se comprueban con las marcas del índice o de la revisión. Para filtros ambiguos se pide revisión de volumen. [Alcance y excepciones](../../docs/guides/reglas-del-cambio.md).
 
 **Matriz de puertas.** `node scripts/arneses/reglas/puertas.mjs` genera por salida estándar la tabla TSV del índice de Git. Con `--resumen` solo muestra el conteo y los errores. Cruza OpenAPI, pantallas, acciones, capacidades y las excepciones de `CapabilityCoverage/*.tsv`. Las versiones se cotejan por separado.
 
