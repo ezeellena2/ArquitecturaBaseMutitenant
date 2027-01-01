@@ -18,6 +18,7 @@ public sealed partial class HelpdeskAutomaticRecoveryTests
         private const string Key = "SOP-216";
         private HelpdeskTicketTarget target;
         private HelpdeskComment? accepted;
+        private (Guid Id, string Text)? join;
         private volatile bool visible;
         private volatile bool resolved;
         private int creates;
@@ -30,10 +31,17 @@ public sealed partial class HelpdeskAutomaticRecoveryTests
         internal void RevealReceipt() => visible = true;
         internal void ResolveWithoutWebhook() => resolved = true;
 
-        internal WebApplicationFactory<Program> Start(ApiFactory database, bool worker) =>
+        internal void ExpectJoin(HelpdeskTicketTarget existing, Guid id, string text)
+        {
+            target = existing;
+            join = (id, text);
+        }
+
+        internal WebApplicationFactory<Program> Start(ApiFactory database, bool worker, bool joins = false) =>
             database.WithWebHostBuilder(builder =>
             {
                 HelpdeskTestHost.Configure(builder, syncWorker: worker);
+                if (joins) builder.UseSetting("Helpdesk:JoinWritesEnabled", "true");
                 builder.UseSetting("Authentication:Issuer", "https://localhost");
                 builder.ConfigureTestServices(services =>
                 {
@@ -72,18 +80,23 @@ public sealed partial class HelpdeskAutomaticRecoveryTests
         }
 
         public Task<HelpdeskTicketResult> CommentAsync(HelpdeskTicketTarget requested, string jiraId, Guid messageId,
-            string text, CancellationToken ct)
+            string text, CancellationToken ct) => LoseReceiptAsync(requested, jiraId, messageId, text, isJoin: false);
+
+        public Task<HelpdeskTicketResult> JoinCommentAsync(HelpdeskTicketTarget requested, string jiraId, Guid messageId,
+            string text, CancellationToken ct) => LoseReceiptAsync(requested, jiraId, messageId, text, isJoin: true);
+
+        private Task<HelpdeskTicketResult> LoseReceiptAsync(HelpdeskTicketTarget requested, string jiraId, Guid messageId,
+            string text, bool isJoin)
         {
             Assert.Equal(target, requested);
             Assert.Equal(Issue, jiraId);
+            Assert.Equal(join.HasValue, isJoin);
+            if (join is { } expected) Assert.Equal(expected, (messageId, text));
             var now = GetUtcNow().UtcDateTime;
-            accepted = new("901", null, now, now, messageId);
+            accepted = new("901", null, now, now, messageId) { JoinReceipt = isJoin };
             Assert.Equal(1, Interlocked.Increment(ref posts));
             return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Uncertain, RetryAfter: TimeSpan.FromSeconds(5)));
         }
-
-        public Task<HelpdeskTicketResult> JoinCommentAsync(HelpdeskTicketTarget requested, string jiraId, Guid messageId,
-            string text, CancellationToken ct) => throw new InvalidOperationException("No se solicitó una adhesión.");
 
         public Task<HelpdeskConversationResult> ReadConversationAsync(HelpdeskTicketTarget requested, string jiraId, CancellationToken ct)
         {
