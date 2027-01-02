@@ -11,6 +11,57 @@ public sealed class OutboxMessageTests
     private static readonly DateTime NowUtc = new(2026, 9, 29, 12, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime DefaultDeadlineUtc = NowUtc.AddDays(1);
 
+    [Theory]
+    [InlineData(0, 60, true, true)]
+    [InlineData(0, 60, false, false)]
+    [InlineData(0, 0, true, false)]
+    [InlineData(30, 60, true, false)]
+    [InlineData(29, 29, true, false)]
+    public void Only_a_deferred_live_reply_under_its_current_lease_remembers_a_pause(
+        int elapsed, int deadline, bool ownsLease, bool paused)
+    {
+        var message = EnqueueDefault("test", "cipher");
+        var lease = Guid.NewGuid();
+        Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromSeconds(30), 3));
+        Assert.Equal(ownsLease, message.TryComplete(ownsLease ? lease : Guid.NewGuid(), OutboxAttemptOutcome.Deferred,
+            null, "Delivery.TechnicalPause", NowUtc.AddSeconds(elapsed), TimeSpan.FromSeconds(15), 3,
+            pausedReplyExpiresAtUtc: NowUtc.AddSeconds(deadline)));
+        Assert.Equal(paused, message.DeferredForPause == true);
+        if (!ownsLease) return;
+        Assert.Equal(0, message.Attempts);
+        Assert.True(message.TryExpire(DefaultDeadlineUtc));
+        Assert.Equal(OutboxMessage.ExpiredCode, message.LastErrorCode);
+        Assert.Equal(paused, message.DeferredForPause == true);
+    }
+
+    [Fact]
+    public void An_ordinary_deferral_does_not_mark_a_pause_even_with_the_same_code()
+    {
+        var message = EnqueueDefault("test", "cipher");
+        var lease = Guid.NewGuid();
+        Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromSeconds(30), 3));
+        Assert.True(message.TryComplete(lease, OutboxAttemptOutcome.Deferred, null, "Delivery.TechnicalPause",
+            NowUtc, TimeSpan.FromSeconds(15), 3));
+        Assert.Null(message.DeferredForPause);
+    }
+
+    [Theory]
+    [InlineData(29, true, true)]
+    [InlineData(30, true, false)]
+    [InlineData(29, false, false)]
+    public void A_rejection_code_alone_does_not_prove_the_transport_was_never_called(
+        int elapsed, bool beforeSend, bool recorded)
+    {
+        var message = EnqueueDefault("test", "cipher");
+        var lease = Guid.NewGuid();
+        Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromSeconds(30), 3));
+        Assert.True(message.TryComplete(lease, OutboxAttemptOutcome.Rejected, null, "Delivery.WindowClosed",
+            NowUtc.AddSeconds(elapsed), TimeSpan.FromSeconds(1), 3, expiredBeforeSend: beforeSend));
+        Assert.Equal(recorded, message.ExpiredBeforeSend == true);
+        Assert.Null(message.DeferredForPause);
+        Assert.Equal("Delivery.WindowClosed", message.LastErrorCode);
+    }
+
     private static OutboxMessage EnqueueDefault(
         string channel,
         string encryptedPayload,

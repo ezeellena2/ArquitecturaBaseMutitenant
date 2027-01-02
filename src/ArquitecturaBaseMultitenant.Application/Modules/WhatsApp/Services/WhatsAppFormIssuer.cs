@@ -236,6 +236,7 @@ internal sealed class WhatsAppFormIssuer(
     {
         chats.Add(message);
         chat.RecordOutbound(nowUtc, built.BodyText);
+        if (author is null && message.OutboxMessageId is { } id) chat.TrackAutomaticReply(id);
         var afterRequest = nowUtc.AddMilliseconds(1);
         if (built.LocationSkip is { } skip && discardAfterUtc > afterRequest)
             outbox.Enqueue("whatsapp", JsonSerializer.Serialize(skip), author, skip.QueueOptions(OutboxPriority.Reply, discardAfterUtc, afterRequest));

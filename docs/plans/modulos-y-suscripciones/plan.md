@@ -6,7 +6,7 @@ _Fecha de origen · 2026-12-16_
 
 **Estado:** en curso · entrega 1 integrada · entrega 2 pendiente · 28/12/2026.
 
-**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Para cada entrega pendiente esperar el sí de Ezequiel en el corte del 3/1 y el turno que avise el coordinador.
+**Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Para cada entrega pendiente esperar el sí de Ezequiel en el corte del 3/1 y el turno que avise el coordinador. B13 ya tiene autorización del 31/12/2026 solo para corte técnico temporal o mantenimiento.
 
 **Spec:** [Módulos y suscripciones](spec.md) · [Detalle de tareas](spec-parte-tareas.md) · [Casos](spec-parte-casos.md) · [Canales y preguntas](spec-parte-canales.md) · [Datos y contrato, entregas 2 a 5](spec-parte-datos-y-contrato.md) · [Invariantes](spec-parte-invariantes.md) · [Pasos y verificar](spec-parte-pasos-y-verificar.md) · [Cómo se cierra](spec-parte-cierre.md).
 
@@ -18,7 +18,7 @@ _Fecha de origen · 2026-12-16_
 |---|---|---|
 | **1 · Ver y pedir** | La organización ve sus módulos y pide uno. Plataforma decide | Integrada en #262 y front #105 |
 | **2 · Prueba, precios y topes** | Probar gratis, ver cuánto sale y qué límite rige, y enterarse antes de que un módulo se termine | Tras el sí del 3/1 y el historial de avisos. Coordinar base y catálogo |
-| **3 · WhatsApp apagado y de vuelta** | Cortar WhatsApp de verdad en una emergencia, y revisar lo que quedó esperando al reactivarlo | B13 puede hacerse sin la 2. Esperar autorización y turno tras el corte |
+| **3 · WhatsApp apagado y de vuelta** | Retomar tras un corte técnico o mantenimiento, sin duplicar respuestas | Autorizado el 31/12/2026 solo B13 para la pausa técnica. B14, B15 y F12 siguen pendientes |
 | **4 · Mercado Pago en Prueba** | Suscribirse, cambiar la tarjeta y darse de baja, sin plata real | Entrega 2 en `main`. K2, con la cuenta de prueba |
 | **5 · Exportar y borrar** | Llevarse los datos de un módulo apagado | La decisión de KAN-573 |
 
@@ -124,7 +124,7 @@ Con la entrega 2 habilitada tras el corte, seguir este orden.
 
 | Tarea | Prueba |
 |---|---|
-| B13 · R · Apagado de emergencia | [Corte inmediato](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
+| B13 · R · Apagado de emergencia | [Corte y reanudación](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) · `WhatsAppInboundPauseTests` verifica orden por conversación entre copias y revalidación al despachar |
 | B14 · R · Desde cuándo estuvo apagado | [Último derecho](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
 | B15 · R · Lo que quedó esperando | [Recepción única](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
 | F12 · Reactivar y pendientes | [Pendientes al volver](spec-parte-tareas.md#entrega-3--whatsapp-apagado-y-de-vuelta) |
@@ -176,9 +176,9 @@ Módulos les deja:
 
 ## Para decidir
 
-Lo de la entrega 1 está [decidido](spec.md#qué-está-decidido). Quedan tres, cada una antes de su entrega:
+Lo de la entrega 1 está [decidido](spec.md#qué-está-decidido). Decisiones por entrega:
 
-1. **Antes de la 3 · ¿Qué hace el bot con lo que llegó durante un corte de emergencia?** Un cliente escribe 10:05 y WhatsApp vuelve a las 11. **Recomiendo que conteste,** en orden y si sigue abierta la ventana de 24 horas. Es la misma pregunta que la del mantenimiento, la decisión 2 del [inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto).
+1. **Entrega 3 · Resuelta el 31/12/2026.** Retomar en orden por conversación, sin duplicar respuestas. Aplicar la [decisión 2](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto) también en mantenimiento. La baja del módulo por organización sigue aparte.
 2. **Antes de la 4 · ¿Qué pasa con el cobro de una organización suspendida?** Mi recomendación está en [esa entrega](spec-parte-tareas.md#entrega-4--mercado-pago-en-prueba).
 3. **Antes de la 5 · ¿Cuánto se guardan los datos de un módulo apagado?** KAN-573.
 

@@ -146,6 +146,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         var outboxId = outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
         chats.Add(WhatsAppChatMessage.Outbound(turn.Chat.Id, WhatsAppChatMessageKind.Text, null, null, body, outboxId, null, turn.NowUtc));
         turn.Chat.RecordBotReply(turn.NowUtc, body);
+        turn.Chat.TrackAutomaticReply(outboxId);
         await links.CopyAsync(turn.Chat.Id, WhatsAppMessageDirection.Outbound, body, null, turn.NowUtc, null, ct);
         return outboxId;
     }

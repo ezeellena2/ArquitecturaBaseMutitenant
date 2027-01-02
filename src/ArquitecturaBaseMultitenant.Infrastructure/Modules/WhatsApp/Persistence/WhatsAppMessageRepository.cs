@@ -37,7 +37,8 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
     public Task<bool> HasPostponedInboundAsync(DateTime nowUtc, CancellationToken ct) =>
         PendingInbound(context.Set<WhatsAppMessage>().AsNoTracking()).AnyAsync(message => message.NextAttemptAtUtc > nowUtc, ct);
 
-    public Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit, CancellationToken ct)
+    public Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit,
+        bool technicalPause, CancellationToken ct)
     {
         context.RequireTransaction();
         return context.Database.ExecuteSqlAsync($"""

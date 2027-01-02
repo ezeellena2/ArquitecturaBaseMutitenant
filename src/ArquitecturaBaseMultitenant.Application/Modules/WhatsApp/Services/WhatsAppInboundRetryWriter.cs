@@ -34,14 +34,16 @@ internal sealed class WhatsAppInboundRetryWriter(IWhatsAppMessageRepository mess
     /// Cada cuánto se vuelve a probar lo de una organización en pausa (E10-H, K1), o null si se la puede atender. Como el módulo, se pregunta
     /// antes de abrir la transacción. El número de Plataforma no depende de ninguna.
     /// </summary>
-    internal async Task<TimeSpan?> FindPauseAsync(WhatsAppInboundClaim claim, CancellationToken ct)
+    internal async Task<(TimeSpan Wait, bool Technical)?> FindPauseAsync(WhatsAppInboundClaim claim, CancellationToken ct)
     {
         if (claim.OrganizationId is not { } organizationId) return null;
+        // La configuración no emite la señal de una reactivación. Usar la vuelta de una caída, con una señal por organización.
+        if (module.IsTemporarilyPaused) return (settings.DataUnavailableDelay, true);
         return (await availability.GetAsync(organizationId, ct)).State switch
         {
             TenantAvailabilityState.Available => null,
-            TenantAvailabilityState.Maintenance => settings.PostponeDelay,
-            _ => settings.DataUnavailableDelay,
+            TenantAvailabilityState.Maintenance => (settings.PostponeDelay, true),
+            _ => (settings.DataUnavailableDelay, false),
         };
     }
 
@@ -51,18 +53,18 @@ internal sealed class WhatsAppInboundRetryWriter(IWhatsAppMessageRepository mess
     /// hora es de otra pausa y su señal existe. Si no hay nada, la deja esta: una por vuelta, porque el lock ordena a dos copias. Lo demás que
     /// ya estaba listo pasa a esa hora en este guardado, así una cola larga no se reclama de a una ni demora a otra organización.
     /// </summary>
-    internal async Task PostponePausedAsync(WhatsAppInboundClaim claim, TimeSpan wait, CancellationToken ct)
+    internal async Task PostponePausedAsync(WhatsAppInboundClaim claim, (TimeSpan Wait, bool Technical) pause, CancellationToken ct)
     {
         if (claim.OrganizationId is not { } organizationId) return;
         await features.LockAsync(organizationId, WhatsAppFeature.Key, ct);
         var message = await messages.GetForUpdateAsync(claim.MessageId, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var resumeAtUtc = nowUtc.AddTicks(wait.Ticks - nowUtc.Ticks % wait.Ticks);
-        if (message is null || !message.Postpone(claim.LeaseId, nowUtc, resumeAtUtc - nowUtc)) return;
+        var resumeAtUtc = nowUtc.AddTicks(pause.Wait.Ticks - nowUtc.Ticks % pause.Wait.Ticks);
+        if (message is null || !message.Postpone(claim.LeaseId, nowUtc, resumeAtUtc - nowUtc, pause.Technical)) return;
 
         // Si otra copia se lleva lo que ya esperaba antes de este commit, su drenaje todavía ve reservada esta entrada y agenda su vencimiento.
         var signaled = await messages.HasPostponedToAsync(organizationId, resumeAtUtc, ct);
-        await messages.PostponeReadyAsync(organizationId, message.Id, nowUtc, resumeAtUtc, PauseBatchSize, ct);
+        await messages.PostponeReadyAsync(organizationId, message.Id, nowUtc, resumeAtUtc, PauseBatchSize, pause.Technical, ct);
         if (!signaled) await queue.SendAsync(new DrainWhatsAppInbound(null, organizationId, resumeAtUtc), resumeAtUtc - nowUtc, ct);
     }
 

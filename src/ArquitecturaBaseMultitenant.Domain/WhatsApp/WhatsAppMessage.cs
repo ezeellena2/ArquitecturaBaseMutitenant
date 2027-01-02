@@ -47,6 +47,8 @@ public sealed class WhatsAppMessage : Entity, IVersioned, IGrowsWithoutBound
     public int Attempts { get; private set; }
     public Guid? LeaseId { get; private set; }
     public DateTime? LeaseUntilUtc { get; private set; }
+    private bool? _deferredForPause;
+    public bool? DeferredForPause => _deferredForPause;
     public DateTime? NextAttemptAtUtc { get; private set; }
     public uint Version { get; private set; }
 
@@ -167,10 +169,11 @@ public sealed class WhatsAppMessage : Entity, IVersioned, IGrowsWithoutBound
         return true;
     }
     /// <summary>No se procesa ahora (por ejemplo, el módulo de la organización está apagado): se conserva sin gastar un intento.</summary>
-    public bool Postpone(Guid leaseId, DateTime nowUtc, TimeSpan delay)
+    public bool Postpone(Guid leaseId, DateTime nowUtc, TimeSpan delay, bool technicalPause = false)
     {
         if (nowUtc.Kind != DateTimeKind.Utc || delay <= TimeSpan.Zero) throw new ArgumentException("Invalid postponement.");
         if (LeaseId != leaseId || ProcessedAtUtc is not null) return false;
+        if (technicalPause && LeaseUntilUtc > nowUtc) _deferredForPause = true;
         Attempts = Math.Max(0, Attempts - 1); Status = WhatsAppMessageStatus.Pending; LeaseId = null; LeaseUntilUtc = null;
         NextAttemptAtUtc = nowUtc + delay;
         return true;

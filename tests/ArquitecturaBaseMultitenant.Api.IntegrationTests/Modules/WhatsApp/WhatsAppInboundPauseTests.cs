@@ -8,16 +8,19 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -34,6 +37,118 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppInboundPauseTests
 {
     private const string Contract = "whatsapp.drain-inbound";
+
+    [Theory]
+    [InlineData("emergency")]
+    [InlineData("expired")]
+    [InlineData("maintenance")]
+    [InlineData("second-cut")]
+    public Task Technical_pause_preserves_order_and_checks_each_bot_dispatch(string scenario) => CheckRecoveryAsync(scenario);
+
+    [Theory]
+    [InlineData("reconnect")]
+    [InlineData("second-maintenance")]
+    [InlineData("quota")]
+    [InlineData("free")]
+    public Task Technical_pause_rechecks_number_and_maintenance_before_sending(string scenario) => CheckRecoveryAsync(scenario);
+
+    private async Task CheckRecoveryAsync(string scenario)
+    {
+        var clock = new RoundClock();
+        var arrivals = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var half = new HalfwayConsumer { Observed = arrivals.Enqueue };
+        var posts = 0;
+        void Configure(IWebHostBuilder builder)
+        {
+            Simulate(builder);
+            half.Install(builder);
+            clock.Install(builder);
+            builder.ConfigureTestServices(services => services.AddHttpClient<WhatsAppCloudClient>()
+                .AddHttpMessageHandler(() => new CountPosts(() => Interlocked.Increment(ref posts))));
+        }
+
+        await using var world = await FlowRetirementWorld.StartAsync(transport: false, Configure);
+        await using var other = world.NewHost(transport: false, Configure);
+        var organization = await world.OrganizationAsync();
+        var settings = new[] { world.Host, other }.Select(host => host.Services.GetRequiredService<IConfiguration>()).ToArray();
+        void Cut(bool cut)
+        {
+            foreach (var config in settings) config["FeatureManagement:whatsapp"] = cut ? "false" : "true";
+        }
+
+        clock.Freeze(TimeSpan.Zero);
+        if (scenario == "emergency") Cut(true);
+        else _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
+        var phone = NewPhone();
+        // La única respuesta se prepara con segundos de ventana por delante, sin agotar la vigencia propia del bot.
+        var age = scenario == "expired" ? (int)(WhatsAppChatBase.Window - WaitOf(TenantAvailabilityState.Maintenance)).TotalSeconds - 30 : 10;
+        var first = Text(phone, "Hola", age + 2);
+        var last = Text(phone, "¿Abren hoy?", age);
+        await ReceiveAsync(world, organization, first, last);
+        await ReceiveAsync(other, organization, first);
+        await WhatsAppAttentionJourney.ProcessInboundAsync(world.Host, Ct);
+        var queued = await QueuedAsync(world, organization);
+        Assert.Equal(2, queued.Length);
+        Assert.All(queued, entry => Assert.Equal((0, WhatsAppMessageStatus.Pending), (entry.Attempts, entry.Status)));
+        Assert.Empty(arrivals);
+        var signal = Assert.Single(await SignalsAsync(world, organization)).Message;
+        Cut(false);
+        _availability.Reopen(organization.Id);
+        clock.Freeze(RoundOf(TenantAvailabilityState.Maintenance));
+        await Task.WhenAll(DrainAsync(world.Host, signal), DrainAsync(other, signal));
+        await ReceiveAsync(other, organization, last);
+        await DrainAsync(other, signal);
+        Assert.Equal(queued.Select(entry => entry.Wamid), arrivals);
+        Assert.Equal(["Hola", "¿Abren hoy?"], await TextsAsync(world, organization));
+
+        await using var scope = world.Host.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organization.Id);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var outbound = await db.Set<WhatsAppChatMessage>().AsNoTracking()
+            .SingleAsync(row => row.Direction == WhatsAppMessageDirection.Outbound, Ct);
+        Assert.NotNull(outbound.OutboxMessageId);
+        if (scenario == "expired")
+        {
+            var deadline = Assert.NotNull((await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(Ct)).WindowOpenUntilUtc);
+            clock.Freeze(deadline - clock.GetUtcNow().UtcDateTime);
+        }
+        if (scenario is "reconnect" or "quota" or "free")
+            await world.SaveAsync(null, async (services, token) =>
+            {
+                var channel = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>()
+                    .SingleAsync(row => row.Id == organization.Channel.Id, token);
+                Assert.True(scenario == "reconnect" ? channel.MarkReconnectRequired() : channel.ApplyPayment(false));
+                services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                    AuditActorKind.System, Guid.Empty, organization.Id, "Cambio de estado de prueba", clock.GetUtcNow().UtcDateTime));
+            });
+        if (scenario == "quota") await WhatsAppAttentionJourney.SpendFreeServiceQuotaAsync(world.Host.Services, organization.Channel.Id, Ct);
+        if (scenario == "second-cut") Cut(true);
+        if (scenario == "second-maintenance") _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
+        await Task.WhenAll(WhatsAppFormSendTests.DrainOutboxAsync(world.Host.Services), WhatsAppFormSendTests.DrainOutboxAsync(other.Services));
+        if (scenario is "second-cut" or "second-maintenance")
+        {
+            Assert.Equal(0, posts);
+            var pending = await db.OutboxMessages.AsNoTracking().SingleAsync(row => row.Id == outbound.OutboxMessageId, Ct);
+            Assert.Equal(0, pending.Attempts);
+            Cut(false);
+            _availability.Reopen(organization.Id);
+            clock.Freeze(TimeSpan.FromMinutes(1));
+            await WhatsAppFormSendTests.DrainOutboxAsync(other.Services);
+        }
+        var blocked = scenario is "expired" or "reconnect" or "quota";
+        Assert.Equal(blocked ? 0 : 1, posts);
+        var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(Ct);
+        if (blocked) Assert.NotNull(chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
+    private sealed class CountPosts(Action observed) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            observed();
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
 
     private readonly SimulatedTenantAvailability _availability = new();
 
@@ -749,12 +864,14 @@ public sealed class WhatsAppInboundPauseTests
     private sealed class HalfwayConsumer : IWhatsAppInboundConsumer
     {
         public Action? Consuming { get; set; }
+        public Action<string>? Observed { get; init; }
 
         public void Install(IWebHostBuilder builder) =>
             builder.ConfigureTestServices(services => services.AddSingleton<IWhatsAppInboundConsumer>(this));
 
         public Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
         {
+            Observed?.Invoke(context.Message.Wamid);
             Consuming?.Invoke();
             return Task.CompletedTask;
         }
