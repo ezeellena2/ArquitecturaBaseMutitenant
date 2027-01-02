@@ -22,8 +22,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 
 public sealed class McpIpAdmissionTests
 {
-    [Fact]
-    public async Task Disabled_module_spends_one_ip_admission_and_the_next_request_skips_credential_lookup()
+    [Theory]
+    [InlineData("/mcp")]
+    [InlineData("/mcp/vistas")]
+    public async Task Disabled_module_spends_one_ip_admission_and_the_next_request_skips_credential_lookup(string address)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var database = new ApiFactory();
@@ -45,11 +47,11 @@ public sealed class McpIpAdmissionTests
         await TestRateLimits.SetAsync(host.Services, TestRateLimits.Unlimited with { Ip = new(1, 86_400) }, ct);
         var token = await SeedCredentialForDisabledModuleAsync(host.Services, ct);
 
-        using var first = await PostAsync(client, token, ct);
+        using var first = await PostAsync(client, address, token, ct);
         Assert.Equal(HttpStatusCode.NotFound, first.StatusCode);
         Assert.Equal(1, counter.Count);
 
-        using var exhausted = await PostAsync(client, token, ct);
+        using var exhausted = await PostAsync(client, address, token, ct);
         Assert.Equal(HttpStatusCode.TooManyRequests, exhausted.StatusCode);
         Assert.NotNull(exhausted.Headers.RetryAfter);
         var problem = await exhausted.Content.ReadFromJsonAsync<JsonElement>(ct);
@@ -84,9 +86,9 @@ public sealed class McpIpAdmissionTests
         return token;
     }
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string token, CancellationToken ct)
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string address, string token, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+        using var request = new HttpRequestMessage(HttpMethod.Post, address)
         {
             Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/list" }),
         };

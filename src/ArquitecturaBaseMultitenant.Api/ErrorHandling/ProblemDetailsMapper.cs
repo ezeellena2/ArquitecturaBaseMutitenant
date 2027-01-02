@@ -104,7 +104,7 @@ internal static class ProblemDetailsMapper
     };
 
     // La descripción traducida se busca por código; si no hay traducción, queda la del error.
-    private static string? FindText(string code, HttpContext context) => ErrorTexts.Find(code)
+    internal static string? FindText(string code, HttpContext context) => ErrorTexts.Find(code)
         ?? context.RequestServices?.GetServices<IErrorTextSource>().Select(source => source.Find(code, CultureInfo.CurrentUICulture)).FirstOrDefault(value => value is not null);
 
     private static void AddErrorExtensions(ProblemDetails problem, Error error, HttpContext context)

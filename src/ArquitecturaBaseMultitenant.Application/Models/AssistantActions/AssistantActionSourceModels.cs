@@ -14,6 +14,12 @@ public sealed record AssistantActionDraft(AssistantActionDefinition Action, stri
 
     /// <summary>Una acción de MCP requiere referencias inequívocas porque se ejecuta directamente.</summary>
     public bool RequireExactReferences { get; init; }
+
+    /// <summary>
+    /// Un borrador que se revisa en la vista común: puede estar incompleto y nombra lo elegido por su identificador. La fuente
+    /// conserva lo válido y devuelve en <see cref="AssistantActionResolution.Issues"/> el motivo de lo que no.
+    /// </summary>
+    public bool ForReview { get; init; }
 }
 
 /// <summary>Un campo resuelto: lo que escribió el modelo, el id permitido y la duda («Revisá»), nunca un nombre.</summary>
@@ -38,6 +44,9 @@ public sealed record AssistantActionResolution(
     internal IReadOnlyDictionary<string, int>? PreviousNumbers { get; init; }
     public bool NeedsScreen { get; init; }
     public IReadOnlyList<AssistantActionReference> References { get; init; } = [];
+
+    /// <summary>Solo en un borrador <see cref="AssistantActionDraft.ForReview"/>: la ruta de cada dato rechazado con su código.</summary>
+    public IReadOnlyDictionary<string, string[]>? Issues { get; init; }
 }
 
 /// <summary>Etiqueta visible de una persona incluida al resolver una acción (KAN-51).</summary>
@@ -58,6 +67,9 @@ public sealed record AssistantActionValueView(string Field, JsonElement Value, s
 {
     public string? FieldName { get; init; }
     public string? Before { get; init; }
+
+    /// <summary>En una fila, el nombre de cada opción o registro que propone, por columna. Nunca su identificador.</summary>
+    public IReadOnlyDictionary<string, string>? RowLabels { get; init; }
 }
 
 /// <summary>Una propuesta guardada, vuelta a resolver con los permisos de ahora: el destino de ahora y lo que se muestra.</summary>
@@ -72,11 +84,24 @@ public sealed record AssistantActionReview(AssistantActionTargetView? Target, IR
     public string? Effect { get; init; }
     public bool NeedsScreen { get; init; }
     public IReadOnlyList<AssistantActionReference> References { get; init; } = [];
+
+    /// <summary>El detalle del área para leer antes de confirmar: qué va a poder hacer la persona o qué se va al quitar.</summary>
+    public IReadOnlyList<string> Details { get; init; } = [];
+
+    /// <summary>
+    /// Cómo está hoy cada campo que se puede corregir, con la misma forma que lo propuesto. Un <c>Choices</c> lleva un
+    /// <c>{op: "add", id}</c> por elegido. Un campo sin lectura no figura: la vista muestra solo lo propuesto.
+    /// </summary>
+    public IReadOnlyList<AssistantActionValueView> Current { get; init; } = [];
 }
 
 /// <summary>Una página de opciones de un <c>Choice</c> o un <c>Choices</c>, con la búsqueda y el valor del campo del que depende.</summary>
 public sealed record AssistantActionChoiceRequest(
-    AssistantActionDefinition Action, string Field, string? Search, int Page, string? DependsOnValue);
+    AssistantActionDefinition Action, string Field, string? Search, int Page, string? DependsOnValue)
+{
+    /// <summary>El registro elegido en el campo del que depende, por su identificador: la vista no vuelve a buscarlo por nombre.</summary>
+    public Guid? DependsOnId { get; init; }
+}
 
 /// <summary>Una opción de una definición: su id y su nombre.</summary>
 public sealed record AssistantActionChoiceRow(string Id, string Name);

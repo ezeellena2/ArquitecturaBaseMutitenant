@@ -14,8 +14,8 @@
       "en": "integrations/connect.en.md"
     },
     "keywords": {
-      "es": ["copiar dirección", "probar conexión", "separar credenciales", "Codex"],
-      "en": ["copy address", "test connection", "separate credentials", "Codex"]
+      "es": ["copiar dirección", "hacer cambios desde Claude", "probar conexión", "separar credenciales", "Codex"],
+      "en": ["copy address", "make changes from Claude", "test connection", "separate credentials", "Codex"]
     }
   },
   {

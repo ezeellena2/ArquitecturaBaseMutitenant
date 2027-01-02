@@ -73,7 +73,7 @@ internal sealed class FormFolderActionSource(
     [
         new()
         {
-            Id = CreateId, Version = 1, Kind = AssistantActionKind.Create,
+            Id = CreateId, HasView = true, Version = 1, Kind = AssistantActionKind.Create,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "POST api/organization/forms/folders",
             Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
@@ -82,7 +82,7 @@ internal sealed class FormFolderActionSource(
         },
         new()
         {
-            Id = EditId, Version = 1, Kind = AssistantActionKind.Edit,
+            Id = EditId, HasView = true, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/folders/{id}",
             Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
@@ -91,7 +91,7 @@ internal sealed class FormFolderActionSource(
         },
         new()
         {
-            Id = MoveId, Version = 1, Kind = AssistantActionKind.Edit,
+            Id = MoveId, HasView = true, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/folders/{id}/parent",
             Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
@@ -100,7 +100,7 @@ internal sealed class FormFolderActionSource(
         },
         new()
         {
-            Id = RemoveId, Version = 1, Kind = AssistantActionKind.Remove,
+            Id = RemoveId, HasView = true, Version = 1, Kind = AssistantActionKind.Remove,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "DELETE api/organization/forms/folders/{id}",
             Confirmation = AssistantActionConfirmation.RemoveConfirmation, ConfirmIn = AssistantActionConfirmIn.Screen,
@@ -109,7 +109,7 @@ internal sealed class FormFolderActionSource(
         },
         new()
         {
-            Id = FolderFormsId, Version = 1, Kind = AssistantActionKind.Edit,
+            Id = FolderFormsId, HasView = true, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/folders/{id}/forms",
             Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
@@ -119,7 +119,7 @@ internal sealed class FormFolderActionSource(
         },
         new()
         {
-            Id = FormFoldersId, Version = 1, Kind = AssistantActionKind.Edit,
+            Id = FormFoldersId, HasView = true, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
             Module = Module, SaveRoute = "PUT api/organization/forms/{id}/folders",
             Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
@@ -129,7 +129,7 @@ internal sealed class FormFolderActionSource(
         },
         new()
         {
-            Id = CatalogFoldersId, Version = 1, Kind = AssistantActionKind.Edit,
+            Id = CatalogFoldersId, HasView = true, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.CatalogsManage),
             Module = Module, SaveRoute = "PUT api/organization/forms/catalogs/{id}/folders",
             Confirmation = AssistantActionConfirmation.Dialog, ConfirmIn = AssistantActionConfirmIn.Chat,
@@ -233,9 +233,7 @@ internal sealed class FormFolderActionSource(
             ResolveScalarOrParent(input, byId, draft.RequireExactReferences, values, errors);
 
         RequireField(NameField, values, errors);
-        return errors.Count > 0
-            ? new ValidationError(errors)
-            : WithReferences(new(draft.Action, null, null, values), byId);
+        return AssistantActionInputs.Close(draft, WithReferences(new(draft.Action, null, null, values), byId), errors);
     }
 
     private async Task<Result<AssistantActionResolution>> ResolveFolderTargetAsync(AssistantActionDraft draft, CancellationToken ct)
@@ -264,9 +262,8 @@ internal sealed class FormFolderActionSource(
         // Olvidarse del destino no es mover al primer nivel: ese se pide con el campo vacío.
         if (draft.Action.Id == MoveId) RequireField(ParentFolderField, values, errors);
         if (draft.Action.Id == FolderFormsId) RequireField(FormsField, values, errors);
-        return errors.Count > 0
-            ? new ValidationError(errors)
-            : WithReferences(new(draft.Action, folder.Id, folder.Version, values), byId, references);
+        return AssistantActionInputs.Close(draft,
+            WithReferences(new(draft.Action, folder.Id, folder.Version, values), byId, references), errors);
     }
 
     private async Task<Result<AssistantActionResolution>> ResolveFormFoldersAsync(AssistantActionDraft draft, CancellationToken ct)
@@ -277,10 +274,9 @@ internal sealed class FormFolderActionSource(
         var currentIds = await folders.ListFolderIdsForFormAsync(form.Value.Id, ct) ?? [];
         var byId = await ListFoldersAsync(ct);
         var (values, errors) = ResolveFoldersOps(draft, byId);
-        return errors.Count > 0
-            ? new ValidationError(errors)
-            : WithReferences(new(draft.Action, form.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values), byId,
-                [new("form", form.Value.Id, form.Value.Version)]);
+        return AssistantActionInputs.Close(draft,
+            WithReferences(new(draft.Action, form.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values), byId,
+                [new("form", form.Value.Id, form.Value.Version)]), errors);
     }
 
     private async Task<Result<AssistantActionResolution>> ResolveCatalogFoldersAsync(AssistantActionDraft draft, CancellationToken ct)
@@ -291,10 +287,9 @@ internal sealed class FormFolderActionSource(
         var currentIds = await folders.ListFolderIdsForCatalogAsync(catalog.Value.Id, ct) ?? [];
         var byId = await ListFoldersAsync(ct);
         var (values, errors) = ResolveFoldersOps(draft, byId);
-        return errors.Count > 0
-            ? new ValidationError(errors)
-            : WithReferences(new(draft.Action, catalog.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values), byId,
-                [new("catalog", catalog.Value.Id, catalog.Value.Version)]);
+        return AssistantActionInputs.Close(draft,
+            WithReferences(new(draft.Action, catalog.Value.Id, FormFolderMembershipRevision.ToVersion(currentIds), values), byId,
+                [new("catalog", catalog.Value.Id, catalog.Value.Version)]), errors);
     }
 
     private async Task<Dictionary<Guid, FormFolderMetaRow>> ListFoldersAsync(CancellationToken ct) =>
@@ -507,7 +502,18 @@ internal sealed class FormFolderActionSource(
                 _ => view.Before,
             },
         })])
-        { References = WithReferences(resolution, byId, references).References };
+        {
+            References = WithReferences(resolution, byId, references).References,
+            Current = resolution.Action.Id switch
+            {
+                EditId => [Now(NameField, folder.Name), Now(IconField, folder.Icon)],
+                MoveId => [Now(ParentFolderField, folder.ParentFolderId?.ToString("D"), previous), Now(IconField, folder.Icon)],
+                _ => [],
+            },
+        };
+
+        static AssistantActionValueView Now(string field, string? value, string? label = null) =>
+            new(field, JsonSerializer.SerializeToElement(value), label, null);
     }
 
     private async Task<Result<IReadOnlyList<AssistantActionValueView>>> BuildFormViewsAsync(AssistantActionResolution resolution,
@@ -570,7 +576,11 @@ internal sealed class FormFolderActionSource(
         }
 
         return new AssistantActionReview(new(target.Id, targetName, FormFolderMembershipRevision.ToVersion(currentIds)), views)
-        { References = WithReferences(resolution, byId, [target]).References };
+        {
+            References = WithReferences(resolution, byId, [target]).References,
+            Current = [.. currentIds.Where(byId.ContainsKey)
+                .Select(id => AssistantActionInputs.Chosen(FoldersField, id.ToString("D"), FolderLabel(byId[id], byId)))],
+        };
     }
 
     private static string Assignment(bool assigned) => FormsTexts.Get(assigned ? "Folder.Assigned" : "Folder.Unassigned");

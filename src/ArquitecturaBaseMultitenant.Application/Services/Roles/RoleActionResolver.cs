@@ -23,9 +23,26 @@ internal sealed class RoleActionResolver(IRoleReader roles)
     /// <summary>Un rol se nombra como lo muestra la pantalla, en el idioma de la persona o en el de los recursos, o como se guardó.</summary>
     internal static IEnumerable<string> Names(RoleRow role) => NamesOf(role.Name);
 
-    /// <summary>Una página de los roles de un lugar, con la búsqueda y el orden del listado de siempre.</summary>
-    internal Task<PagedResult<RoleRow>> PageAsync(ListRolesRequest request, CancellationToken cancellationToken) =>
-        roles.ListAsync(request, cancellationToken);
+    /// <summary>
+    /// Una página de los roles de un lugar que quien pide puede dar, con la búsqueda y el orden del listado de siempre. Lo que puede
+    /// dar se decide en memoria, así que lee las páginas del lector hasta completar la pedida. El total es el exacto si llegó al
+    /// final; si no, lo leído más uno, que alcanza para saber que hay otra.
+    /// </summary>
+    internal async Task<PagedResult<AssistantActionChoiceRow>> PageAllowedAsync(ListRolesRequest place, int page, Func<RoleRow, bool> allowed,
+        CancellationToken cancellationToken)
+    {
+        const int size = AssistantActionLimits.ChoicesPerPage;
+        var wanted = (long)page * size;
+        var found = new List<AssistantActionChoiceRow>();
+        var request = place with { Page = PagedRequest.DefaultPage, PageSize = PagedRequest.MaxPageSize };
+        for (; ; request = request with { Page = request.Page + 1 })
+        {
+            var listed = await roles.ListAsync(request, cancellationToken);
+            found.AddRange(listed.Items.Where(allowed).Select(role => new AssistantActionChoiceRow(role.Id.ToString("D"), RoleTexts.Name(role.Name))));
+            if (found.Count > wanted || !listed.HasNext) break;
+        }
+        return new PagedResult<AssistantActionChoiceRow>([.. found.Skip((int)Math.Min(wanted - size, int.MaxValue)).Take(size)], page, size, found.Count);
+    }
 
     /// <summary>
     /// Los roles del lugar (<paramref name="place"/>: alcance o empresa) que pueden ser el texto: los que el lector encuentra con

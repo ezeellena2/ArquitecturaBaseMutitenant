@@ -798,4 +798,8 @@
   <data name="Notice.Source.formDecisions" xml:space="preserve"><value>the decisions on your requests</value></data>
   <data name="Notice.formApproved" xml:space="preserve"><value>Your request {subject} was approved</value></data>
   <data name="Notice.formRejected" xml:space="preserve"><value>Your request {subject} was rejected</value></data>
+  <data name="Action.formfolders.move@1.Confirm" xml:space="preserve"><value>Move</value></data>
+  <data name="Action.formfolders.remove@1.Confirm" xml:space="preserve"><value>Delete</value></data>
+  <data name="Action.formcatalogs.discard@1.Confirm" xml:space="preserve"><value>Discard</value></data>
+  <data name="Action.missingforms.dismiss@1.Confirm" xml:space="preserve"><value>Dismiss</value></data>
 </root>

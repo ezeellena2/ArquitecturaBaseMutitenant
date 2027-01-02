@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 
 namespace ArquitecturaBaseMultitenant.Application.Resources;
@@ -23,6 +24,21 @@ public static class ActionTexts
 
     /// <summary>Una opción fija de un campo, como los alcances de un rol: <c>Action.&lt;id&gt;@&lt;versión&gt;.Field.&lt;campo&gt;.&lt;opción&gt;</c>.</summary>
     public static string OptionKey(AssistantActionDefinition action, string field, string option) => $"{FieldKey(action, field)}.{option}";
+
+    /// <summary>Un texto común de la vista, como el botón de cada clase de acción: <c>ActionView.&lt;parte&gt;</c>.</summary>
+    internal static string View(string part) => Get("ActionView." + part);
+
+    /// <summary>El motivo propio de la vista para un dato, con su nombre visible; <c>null</c> si el código es de un área.</summary>
+    public static string? FindViewIssue(string code, string field) => code switch
+    {
+        AssistantActionViewIssues.Required => DisplayFormatter.FormatResource(View("Issue.Required"), CultureInfo.CurrentCulture, field),
+        AssistantActionViewIssues.NoChanges => View("Issue.NoChanges"),
+        AssistantActionViewIssues.Similar => DisplayFormatter.FormatResource(View("Issue.Similar"), CultureInfo.CurrentCulture, field),
+        _ => null,
+    };
+
+    /// <summary>Un texto propio de la acción, como el detalle de lo que se pierde al quitar: <c>Action.&lt;id&gt;@&lt;versión&gt;.&lt;parte&gt;</c>.</summary>
+    internal static string Part(AssistantActionDefinition action, string part) => Get($"Action.{action.Key}.{part}");
 
     public static string Name(AssistantActionDefinition action) => Get(NameKey(action));
 

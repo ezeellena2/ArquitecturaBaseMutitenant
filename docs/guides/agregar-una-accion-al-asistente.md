@@ -105,6 +105,15 @@ Para una acción con `Target`, declarale a la integración una [lectura](agregar
 
 Probá el recorrido desde `tools/list` hasta `tools/call` con datos ficticios. Leé el destino, guardá, comprobá que la versión anterior ya no permita repetir el cambio y que sin permiso no se pueda invocar la herramienta por nombre. Copiá de `McpFormManagementTests` y `McpWhatsAppManagementTests`.
 
+## Si se ve en otro programa
+
+Una acción que guarda por MCP se puede revisar en la [vista común](../features/mcp.md#revisar-y-confirmar-en-una-vista) sin programar pantalla.
+
+1. Poné `HasView = true` en su definición y sumala a la lista de `McpViewContractTests`, que comprueba los nombres y los tipos de cada campo en los dos idiomas.
+2. En la fuente, con `ForReview`, conservá lo válido y cerrá con `AssistantActionInputs.Close`. Aceptá el identificador de lo que se elige.
+3. En `ReviewAsync`, completá `Current` con cómo está hoy cada campo que se puede corregir y, si ayuda a decidir, `Details` con lo que se da o se pierde. En una fila con opciones o registros, `RowLabels`. Sin ese nombre, la vista deriva a la aplicación.
+4. Si el botón común no alcanza («Crear», «Guardar cambios», «Quitar»), sumá el texto `Action.<id>@<versión>.Confirm`.
+
 ## Si se confirma con un botón
 
 Una acción con `ConfirmIn = Chat` que admite WhatsApp también la tiene que poder guardar el servidor:
