@@ -1134,4 +1134,5 @@
   <data name="Template.HelpdeskUpdate.Body" xml:space="preserve"><value>Hay novedades en un pedido de soporte de {{1}} en ArquitecturaBase. Podés verlas con el botón.</value></data>
   <data name="ServiceNotice.Body" xml:space="preserve"><value>Hay novedades en un pedido de soporte.</value></data>
   <data name="ServiceNotice.Link" xml:space="preserve"><value>Ver pedido</value></data>
+  <data name="Channel.WhatsApp" xml:space="preserve"><value>por WhatsApp</value></data>
 </root>

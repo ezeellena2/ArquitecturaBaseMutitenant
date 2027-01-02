@@ -43,7 +43,7 @@ internal sealed class OrganizationUserInvitationWriter(
         var assigned = await assignmentManager.SetAsync(issued.Value.MemberId, desired, ct,
             memberInUnitOfWork: issued.Value.Member);
         if (assigned.IsFailure) return assigned.Error;
-        idempotency.BindIntegration(IntegrationWriteReceipts.Invitation, issued.Value.InvitationId);
+        idempotency.BindReceipt(IntegrationWriteReceipts.Invitation, issued.Value.InvitationId);
         return new OrganizationInvitationIssuedResponse(issued.Value.InvitationId, issued.Value.ExpiresAtUtc);
     }
 
@@ -100,8 +100,10 @@ internal sealed class OrganizationUserInvitationWriter(
         if (revoked.IsFailure) return revoked.Error;
         if (currentUser.UserId is not { } inviterId || inviterId == Guid.Empty) return AccessErrors.NotMember;
         // Reenviar no vuelve a preguntar: la invitación nueva conserva el consentimiento de la que reemplaza (179).
-        return await issuer.IssueAsync(new IssueInvitationRequest(invitation.Destination, inviterId,
+        var issued = await issuer.IssueAsync(new IssueInvitationRequest(invitation.Destination, inviterId,
             invitation.Channel, invitation.MemberId, invitation.Id, invitation.GetConsent()), ct);
+        if (issued.IsSuccess) idempotency.BindReceipt(IntegrationWriteReceipts.Invitation, issued.Value);
+        return issued;
     }
 
     internal async Task<Result> RevokeAsync(Guid invitationId, CompanyInvitationScope? company, CancellationToken ct)

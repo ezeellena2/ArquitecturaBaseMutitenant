@@ -4,14 +4,16 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
+using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
 
-/// <summary>Prepara el pedido o su cancelación con la misma lista y permisos de la pantalla. Ninguna propuesta guarda.</summary>
-internal sealed class ModuleActionSource(OrganizationModuleResolver modules) : IAssistantActionSource
+/// <summary>Prepara el pedido o su cancelación con la misma lista y permisos de la pantalla. Arma el pedido de la ruta sin guardarlo.</summary>
+internal sealed class ModuleActionSource(OrganizationModuleResolver modules) : IAssistantActionPreparationSource
 {
     private const string Module = "module";
     private const string Request = "modules.request";
@@ -105,11 +107,16 @@ internal sealed class ModuleActionSource(OrganizationModuleResolver modules) : I
         return new AssistantActionReview(null, [new(Module, key, selected.Name, null)]);
     }
 
-    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
+    async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
         var review = await ReviewAsync(resolution, cancellationToken);
         if (review.IsFailure) return review.Error;
-        if (review.Value.Target is { } target && resolution.BaseVersion != target.Version) return ModuleRequestErrors.NotPending;
-        return Result.Success();
+        if (review.Value.Target is not { } target)
+            return new AssistantActionSaveRequest(new RequestModuleActionRequest(
+                AssistantActionInputs.ResolvedOf(resolution, Module)!.Value.GetString()!));
+        if ((expectedVersion ?? resolution.BaseVersion) != target.Version)
+            return writing ? RequestErrors.ConcurrencyConflict : ModuleRequestErrors.NotPending;
+        return new AssistantActionSaveRequest(new WithdrawModuleActionRequest(target.Id, target.Version));
     }
 }

@@ -130,7 +130,7 @@ public sealed class OrganizationAuditReadSourceTests
         var (item, _) = await ReadAsync(row);
 
         Assert.Equal(expected, item.GetProperty("actorDisplayName").GetString());
-        Assert.Equal(["occurredAtUtc", "actionText", "entityText", "affectedDisplayName", "whereText", "actorDisplayName", "changes"],
+        Assert.Equal(["occurredAtUtc", "actionText", "entityText", "affectedDisplayName", "whereText", "actorDisplayName", "channelText", "changes"],
             item.EnumerateObject().Select(field => field.Name));
     }
 

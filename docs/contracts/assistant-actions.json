@@ -1238,6 +1238,25 @@
       ]
     },
     {
+      "id": "users.invitation.resend",
+      "version": 1,
+      "kind": "other",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.invite"
+      },
+      "saveRoute": "POST api/users/invitations/{invitationId}/resend",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.users",
+      "effect": "sendsMessage",
+      "target": {
+        "readRoute": "GET api/users/{memberId}"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
       "id": "users.invite",
       "version": 1,
       "kind": "create",
@@ -1294,6 +1313,31 @@
       },
       "fieldsFromTarget": false,
       "fields": []
+    },
+    {
+      "id": "users.status.edit",
+      "version": 1,
+      "kind": "other",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.manage"
+      },
+      "saveRoute": "PUT api/users/{memberId}/status",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.users.detail",
+      "effect": "sendsMessage",
+      "target": {
+        "readRoute": "GET api/users/{memberId}"
+      },
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "isActive",
+          "type": "boolean",
+          "required": true
+        }
+      ]
     },
     {
       "id": "whatsappattention.edit",

@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persisten
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using CatalogFilters = ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogFilters;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -20,6 +21,13 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
     IFormFolderReader folderReader, FormCatalogPresentationBuilder presentations, FormCatalogFiltersPolicy filters,
     IUserDisplayNameReader names, IPermissionService permissions, ICurrentUser user)
 {
+    public async Task<Result<PagedResult<FormCatalogUsedByRow>>> ListUsedByAsync(Guid catalogId, CatalogUsedByRequest request,
+        CancellationToken ct)
+    {
+        if (await reader.FindAsync(catalogId, ct) is null) return FormCatalogErrors.NotFound;
+        return await formReader.ListUsingCatalogAsync(catalogId, request, ct);
+    }
+
     public Task<bool> CanReadFormsAsync(CancellationToken ct) =>
         user.UserId is { } me ? permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct) : Task.FromResult(false);
 

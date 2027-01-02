@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -73,7 +74,7 @@ public sealed class FormPersonDataEditorTests
 
         public Task<Result<FormPersonDataDefinition>> UpdateAsync(FormPersonDataDefinition data, string name, FormPersonDataType type,
             Guid? catalogId, bool isActive, bool confirm = false) =>
-            new FormPersonDataEditor(Repository(), Reader(), Catalogs()).UpdateAsync(
+            new FormPersonDataEditor(Repository(), Reader(), Catalogs(), InterfaceStub.Of<IDurableIdempotencyWriter>(new() { ["BindReceipt"] = _ => null })).UpdateAsync(
                 new UpdateFormPersonDataRequest(data.Id, name, type, catalogId, isActive, data.Version, confirm), canReadForms: true, Ct);
 
         private FormPersonDataDefinition Add(string name)

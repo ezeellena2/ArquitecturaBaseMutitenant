@@ -132,7 +132,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
             entry.Changes, entry.ActorId is { } emailOwner ? actorEmails.GetValueOrDefault(emailOwner) : null,
             displayData[entry.Id].AffectedUserId, displayData[entry.Id].AffectedMemberId,
             entry is { ActorKind: AuditActorKind.User, ActorId: { } person } && DeletionStarted(accounts, person),
-            displayData[entry.Id].AffectedDeletionStarted));
+            displayData[entry.Id].AffectedDeletionStarted, entry.Channel));
     }
 
     /// <summary>Las cuentas pedidas, con el nombre que se muestra y si su baja ya empezó. La que falta no está más en la base.</summary>
@@ -149,7 +149,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
     // Sin búsqueda ni persona: la búsqueda mira los cambios y quién actuó, y una acción de Plataforma no muestra ninguno
     // de los dos. «Quién» puede ser «Plataforma». El tema es «Organización».
     private static bool ShowsPlatformActions(ListOrganizationAuditRequest request) =>
-        string.IsNullOrWhiteSpace(request.Search) && request.ActorId is null
+        string.IsNullOrWhiteSpace(request.Search) && request.ActorId is null && request.Channel is null
         && (request.ActorKind is null or nameof(AuditActorKind.PlatformOperator))
         && (request.Category is null || OrganizationAuditCategories.EntityTypes[request.Category].Contains(nameof(Tenant)));
 
@@ -459,6 +459,12 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
         {
             var entityTypes = OrganizationAuditCategories.EntityTypes[category];
             entries = entries.Where(entry => entityTypes.Contains(entry.EntityType));
+        }
+
+        if (request.Channel is { } channelName)
+        {
+            var channel = Enum.Parse<AuditChannel>(channelName);
+            entries = entries.Where(entry => entry.Channel == channel);
         }
 
         return entries;

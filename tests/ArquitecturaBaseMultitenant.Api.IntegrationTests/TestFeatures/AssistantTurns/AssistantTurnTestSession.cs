@@ -103,16 +103,20 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
     internal AssistantQuotaDay QuotaDay(IServiceProvider services) => services.GetRequiredService<AssistantQuotaDayResolver>().Of(
         Access == "business" ? TenantId : null, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, TestTimeZoneId);
 
-    internal async Task<HttpClient> LoginReplicaAsync(WebApplicationFactory<Program> replica)
+    internal Task<HttpClient> LoginReplicaAsync(WebApplicationFactory<Program> replica) =>
+        LoginAsync(replica, Account.Email, Access, TenantId);
+
+    /// <summary>Ingresa de verdad en otro host, que comparte la base, con la cuenta que ya existe.</summary>
+    internal static async Task<HttpClient> LoginAsync(WebApplicationFactory<Program> replica, Email email, string access, Guid? tenantId)
     {
         // Cada host Testing firma sus propios tokens. Ingresar realmente, sin copiar el bearer del primero.
-        using (var scope = Host.Services.CreateScope())
+        using (var scope = replica.Services.CreateScope())
         {
             var services = scope.ServiceProvider;
             var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
                 var db = services.GetRequiredService<ApplicationDbContext>();
-                var consumed = await db.LoginCodes.Where(row => row.Destination == Account.Email.Value
+                var consumed = await db.LoginCodes.Where(row => row.Destination == email.Value
                     && row.ConsumedAtUtc != null).ToArrayAsync(ct);
                 var setupUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddHours(-1);
                 foreach (var row in consumed) db.Entry(row).Property(value => value.CreatedAtUtc).CurrentValue = setupUtc;
@@ -123,13 +127,13 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
         var client = NewClient(replica);
         try
         {
-            using var requested = await AccountJourney.PostAsync(client, "/api/auth/login-code", new { email = Account.Email.Value }, Ct);
+            using var requested = await AccountJourney.PostAsync(client, "/api/auth/login-code", new { email = email.Value }, Ct);
             Assert.Equal(HttpStatusCode.Accepted, requested.StatusCode);
-            var code = await PickupCodeReader.ReadAsync(replica.Services, Account.Email.Value, Ct);
+            var code = await PickupCodeReader.ReadAsync(replica.Services, email.Value, Ct);
             using var verified = await AccountJourney.PostAsync(client, "/api/auth/login-code/verify",
-                new { email = Account.Email.Value, code, returnUrl = "/invitacion" }, Ct);
+                new { email = email.Value, code, returnUrl = "/invitacion" }, Ct);
             Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
-            await AccountJourney.AuthorizeAsync(client, Access, Ct, TenantId);
+            await AccountJourney.AuthorizeAsync(client, access, Ct, tenantId);
             return client;
         }
         catch { client.Dispose(); throw; }

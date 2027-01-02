@@ -1134,4 +1134,5 @@
   <data name="Template.HelpdeskUpdate.Body" xml:space="preserve"><value>There is an update on a support request from {{1}} in ArquitecturaBase. You can view it using the button.</value></data>
   <data name="ServiceNotice.Body" xml:space="preserve"><value>There is an update on a support request.</value></data>
   <data name="ServiceNotice.Link" xml:space="preserve"><value>View request</value></data>
+  <data name="Channel.WhatsApp" xml:space="preserve"><value>via WhatsApp</value></data>
 </root>

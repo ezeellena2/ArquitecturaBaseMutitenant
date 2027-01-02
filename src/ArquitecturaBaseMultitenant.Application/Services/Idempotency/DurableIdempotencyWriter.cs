@@ -1,6 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
@@ -21,9 +23,16 @@ internal sealed class DurableIdempotencyWriter(
 {
     private readonly HashSet<string> declaredKinds = contributors.Select(contributor => contributor.Kind).ToHashSet(StringComparer.Ordinal);
 
-    public void BindIntegration(string kind, Guid targetId)
+    public void BindReceipt(string kind, Guid targetId)
     {
-        if (currentUser.IntegrationCredentialId is not null) Bind(kind, targetId);
+        if (requestContext.ActionCaller is not { } caller) return;
+        var credential = currentUser.IntegrationCredentialId;
+        var channel = credential is null ? CapabilityChannel.WhatsApp : CapabilityChannel.Mcp;
+        if (caller.Access != Access.Business || currentUser.Access != Access.Business || caller.Channel != channel
+            || requestContext.ActionOwner is not { } expected || tenantContext.TenantId != expected.TenantId
+            || (credential ?? currentUser.UserId) != expected.OwnerId)
+            throw Invariant.Broken("An action receipt requires its authenticated business owner.");
+        Bind(kind, targetId);
     }
 
     public void Bind(string kind, Guid targetId)

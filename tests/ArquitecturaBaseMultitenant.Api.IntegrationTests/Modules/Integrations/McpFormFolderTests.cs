@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -77,6 +78,13 @@ public sealed class McpFormFolderTests(ApiFactory factory)
         Assert.Equal(["Archivo", "Despachos", "Ventas"], (await RowsAsync("org_form_folders_v1", new { page = 1, pageSize = 10 })).Select(row => row.GetProperty("name").GetString()!));
         Assert.Equal(2, Assert.Single(await RowsAsync("org_forms_v1", new { page = 1, pageSize = 10 })).GetProperty("folderCount").GetInt32());
 
+        // Con clave o sin ella, cada cambio dice que llegó por MCP, y la pantalla lo filtra.
+        var audited = await client.GetFromJsonAsync<JsonElement>("/api/organization/audit?period=all&channel=Mcp&limit=50", Ct);
+        var movements = audited.GetProperty("items").EnumerateArray().ToArray();
+        Assert.True(movements.Length >= 9, $"{movements.Length}");
+        Assert.All(movements, row => Assert.Equal(("Integration", "Mcp", "por MCP"),
+            (row.GetProperty("actorKind").GetString(), row.GetProperty("channel").GetString(), row.GetProperty("channelText").GetString())));
+
         Task<JsonElement> CallAsync(string tool, object arguments) => McpTestData.ReadAsync(mcp, token, tool, arguments);
 
         async Task<JsonElement[]> RowsAsync(string tool, object arguments) =>
@@ -90,6 +98,36 @@ public sealed class McpFormFolderTests(ApiFactory factory)
             if (parent is { } parentFolder) arguments["parentFolder"] = parentFolder;
             return Id(await CallAsync("formfolders_create_v1", arguments));
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_key_taken_over_by_another_copy_creates_one_folder_and_both_calls_get_it(bool slowSavesFirst)
+    {
+        var (owner, _, _) = await BusinessAsync("Clave retomada por MCP");
+        using var client = owner;
+        var token = await McpTestData.IssueAsync(owner, Permissions.Forms.Manage);
+        using var slow = new HeldActionWriters(factory);
+        using var taker = new HeldActionWriters(factory);
+        using var first = McpTestData.Client(slow.Host);
+        using var second = McpTestData.Client(taker.Host);
+        var create = new { name = "Operaciones", idempotencyKey = Guid.NewGuid() };
+
+        var slowCall = McpTestData.ReadAsync(first, token, "formfolders_create_v1", create);
+        await slow.ReachedAsync();
+        await HeldActionWriters.AgeReservationAsync(factory, create.idempotencyKey);
+        var takerCall = McpTestData.ReadAsync(second, token, "formfolders_create_v1", create);
+        await taker.ReachedAsync();
+        var (winner, winnerCall, loser, loserCall) = slowSavesFirst ? (slow, slowCall, taker, takerCall) : (taker, takerCall, slow, slowCall);
+        winner.Resume();
+        var created = Id(await winnerCall);
+        loser.Resume();
+
+        Assert.Equal(created, Id(await loserCall));
+        using var mcp = McpTestData.Client(factory);
+        var listed = (await McpTestData.ReadAsync(mcp, token, "org_form_folders_v1", new { page = 1, pageSize = 10 })).GetProperty("value").GetProperty("items");
+        Assert.Equal(created, Id(Assert.Single(listed.EnumerateArray())));
     }
 
     [Fact]

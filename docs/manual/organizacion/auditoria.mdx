@@ -27,7 +27,7 @@ Necesitás el permiso **Ver la auditoría**.
     En **Período**: **Hoy**, **Últimos 7 días**, **Últimos 30 días** (el de entrada) o **Todo**. Los días se cuentan en la zona horaria de la organización.
   </Step>
   <Step title="Acotá">
-    Usá **Tema** (**Usuarios**, **Roles**, **Empresas**, **Configuración** u **Organización**), **Quién**, o **Buscar en la auditoría**. Si abrís un enlace filtrado por **Plataforma**, **Sistema** o **Integración**, el filtro **Quién** conserva esa selección aunque no haya resultados.
+    Usá **Tema** (**Usuarios**, **Roles**, **Empresas**, **Configuración** u **Organización**), **Quién**, **Por dónde**, o **Buscar en la auditoría**. Con **Por dónde** (si no entra en la barra, está en **Filtros**) ves solo lo que se hizo por **WhatsApp** o por **MCP**. Si abrís un enlace filtrado por **Plataforma**, **Sistema** o **Integración**, el filtro **Quién** conserva esa selección aunque no haya resultados.
   </Step>
   <Step title="Mirá el detalle">
     En **Movimiento** buscá la acción y quién la hizo. Compará la **Fecha y hora** y tocá la acción para ver dónde ocurrió, quién intervino y, cuando corresponda, los valores anteriores y nuevos. Si necesitás ver movimientos anteriores, tocá **Cargar más**.
@@ -46,6 +46,12 @@ Necesitás el permiso **Ver la auditoría**.
 | **Plataforma** | Por ejemplo, la aprobación de tu organización. Borrá el texto de búsqueda, quitá el filtro de persona y elegí **Tema → Organización**. El nombre del operador y el motivo quedan reservados a Plataforma. |
 | **Integración** | Lo que hizo un sistema externo con una [credencial de integración](/manual/organizacion/integraciones). |
 
+Si el cambio no se hizo en la aplicación, al lado de quién dice por dónde llegó: **Ana Gómez, por WhatsApp** o **Integración BI de ventas, por MCP**.
+
+<Frame caption="Al lado del nombre se lee por dónde llegó el cambio.">
+  <img src="/manual/organizacion/img/auditoria-canal.jpg" alt="Auditoría con un cambio que Martín Pérez hizo por WhatsApp, otro que hizo una integración por MCP y dos hechos en la aplicación." />
+</Frame>
+
 ## Comportamientos no obvios
 
 <AccordionGroup>
@@ -54,6 +60,9 @@ Necesitás el permiso **Ver la auditoría**.
   </Accordion>
   <Accordion title="Datos tapados">
     El correo de la persona invitada, los teléfonos y los números fiscales aparecen tapados. Si la persona invitada todavía no tiene nombre, la identificás por su correo tapado.
+  </Accordion>
+  <Accordion title="Cambios sin canal">
+    Lo que se hizo en la aplicación y lo guardado antes de que existiera este dato no dice por dónde. Por eso, al filtrar por **WhatsApp** o **MCP** no aparece. Confirmar con un botón desde WhatsApp todavía no está prendido: hasta que lo esté, ese filtro queda vacío. Un formulario o un pedido a Soporte armado en un chat tampoco lo dice por ahora.
   </Accordion>
   <Accordion title="Sin códigos internos">
     El detalle muestra nombres y valores en tu idioma, nunca identificadores internos. Lo técnico no se muestra.
@@ -89,6 +98,8 @@ Invitá a dos correos de prueba y cargale un dato solo al segundo, en la pestañ
 Elegí **Todo**, quitá la búsqueda y el filtro de persona y seleccioná **Organización**. Si la organización tuvo una aprobación de Plataforma, abrila. Debe figurar **Plataforma** y el cambio de estado. El nombre y el correo del operador, el motivo interno y la dirección IP deben quedar fuera del detalle.
 
 En **Quién**, elegí **Plataforma** y volvé a abrir el enlace de la lista. Antes de desplegar las opciones, comprobá que **Quién** muestre **Plataforma**. Buscá un texto que no tenga coincidencias y recargá. El filtro debe seguir indicando **Plataforma** junto al mensaje «Nada coincide con los filtros». Limpiá los filtros y comprobá que vuelvan todos los movimientos del período.
+
+**Por dónde llegó un cambio.** Con una credencial de prueba, creá una carpeta de formularios por MCP y otra desde **Formularios**. En **Auditoría**, la primera dice **por MCP** al lado de la integración y la segunda no dice nada. Elegí **Por dónde → MCP**: queda solo la primera. Abrila y comprobá que el detalle diga lo mismo. Recargá y fijate que el filtro siga elegido. Elegí **WhatsApp**: la lista tiene que quedar vacía.
 
 Con acceso a dos organizaciones de prueba, abrí un movimiento de la primera. Cambiá a la segunda y entrá en **Auditoría**. No deben quedar el detalle ni las filas de la primera. Abrí **Quién** y verificá que tampoco aparezcan personas que solo tuvieron actividad en la primera.
 

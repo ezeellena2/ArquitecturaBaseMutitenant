@@ -46,7 +46,7 @@ internal sealed class FormPersonDataActionSource(
     MemberActionResolver members,
     IEnumerable<IValidator<CreateFormPersonDataRequest>> createValidators,
     IEnumerable<IValidator<UpdateFormPersonDataRequest>> updateValidators,
-    IEnumerable<IValidator<UpdateMemberPersonDataRequest>> memberValidators) : IAssistantActionSource
+    IEnumerable<IValidator<UpdateMemberPersonDataRequest>> memberValidators) : IAssistantActionPreparationSource
 {
     internal const string NameField = "name";
     internal const string CodeField = "code";
@@ -185,10 +185,12 @@ internal sealed class FormPersonDataActionSource(
     /// Arma el pedido de la pantalla con lo resuelto y lo que hay ahora, corre su validador y las reglas que decide la ruta
     /// (la clave, el catálogo, el tope de activos, el nombre y la clave repetidos, el valor de cada dato), sin guardar.
     /// </summary>
-    public Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
+    Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolution);
-        return resolution.Action.Id == ValuesId ? ValidateValuesAsync(resolution, cancellationToken) : ValidateDataAsync(resolution, cancellationToken);
+        return resolution.Action.Id == ValuesId ? PrepareValuesAsync(resolution, writing, cancellationToken)
+            : PrepareDataAsync(resolution, expectedVersion, writing, cancellationToken);
     }
 
     private async Task<Result<AssistantActionResolution>> ResolveDataAsync(AssistantActionDraft draft, CancellationToken cancellationToken)
@@ -297,17 +299,33 @@ internal sealed class FormPersonDataActionSource(
         _ => null,
     };
 
-    private async Task<Result> ValidateDataAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
+    private async Task<Result<AssistantActionSaveRequest>> PrepareDataAsync(AssistantActionResolution resolution, uint? expectedVersion,
+        bool writing, CancellationToken cancellationToken)
     {
         FormPersonDataRow? target = null;
         if (resolution.Action.Target is not null)
         {
             target = await FindTargetAsync(resolution.TargetId, cancellationToken);
-            if (target is null) return Invalid(TargetPath, FormPersonDataErrors.NotFoundCode);
+            if (target is null) return writing ? FormPersonDataErrors.NotFound : Invalid(TargetPath, FormPersonDataErrors.NotFoundCode);
+            if (expectedVersion is { } version && target.Version != version) return RequestErrors.ConcurrencyConflict;
         }
 
-        var name = TextOf(resolution, NameField) ?? target?.Name;
-        var code = TextOf(resolution, CodeField);
+        var desired = DesiredOf(resolution, target);
+        var create = new CreateFormPersonDataRequest(desired.Name, desired.Code, desired.Type, desired.CatalogId);
+        // Borrar valores al cambiar el tipo se confirma solo en la pantalla: el guardado del servidor nunca lo da por confirmado.
+        var update = target is null ? null : new UpdateFormPersonDataRequest(target.Id, desired.Name, desired.Type, desired.CatalogId, desired.IsActive,
+            resolution.BaseVersion ?? target.Version, null);
+        var failure = update is null
+            ? await RequestValidator.ValidateAsync(create, createValidators, cancellationToken)
+            : await RequestValidator.ValidateAsync(update, updateValidators, cancellationToken);
+        if (failure is not null) return AssistantActionInputs.OnActionFields(failure, FieldOfProperty);
+        var allowed = await CheckSourceAsync(target, desired, cancellationToken) ?? await CheckIdentityAsync(target, desired, cancellationToken);
+        return allowed is null ? new AssistantActionSaveRequest((object?)update ?? create) : allowed;
+    }
+
+    // Lo propuesto sobre lo que hay ahora: lo que no se nombra queda como está.
+    private static DesiredData DesiredOf(AssistantActionResolution resolution, FormPersonDataRow? target)
+    {
         var type = TypeOf(AssistantActionInputs.ResolvedOf(resolution, TypeField)) ?? target?.Type;
         // Sin un catálogo propuesto queda el del dato, salvo que pase a ser de texto.
         var catalogId = AssistantActionInputs.IdOf(AssistantActionInputs.ResolvedOf(resolution, CatalogField))
@@ -315,32 +333,33 @@ internal sealed class FormPersonDataActionSource(
         var isActive = AssistantActionInputs.ResolvedOf(resolution, ActiveField) is { ValueKind: JsonValueKind.True or JsonValueKind.False } active
             ? active.GetBoolean()
             : target?.IsActive ?? true;
+        return new(TextOf(resolution, NameField) ?? target?.Name, TextOf(resolution, CodeField), type, catalogId, isActive);
+    }
 
-        var failure = target is null
-            ? await RequestValidator.ValidateAsync(new CreateFormPersonDataRequest(name, code, type, catalogId), createValidators, cancellationToken)
-            : await RequestValidator.ValidateAsync(new UpdateFormPersonDataRequest(target.Id, name, type, catalogId, isActive,
-                resolution.BaseVersion ?? target.Version, null), updateValidators, cancellationToken);
-        if (failure is not null) return AssistantActionInputs.OnActionFields(failure, FieldOfProperty);
-
-        // Las reglas del dato (FormPersonDataDefinition y su editor) con lo que se lee ahora: la clave nace del nombre si no se
-        // escribe, el catálogo va con el tipo y es a mano y activo, y nada se repite, tampoco con un dato dado de baja.
-        var trimmed = name!.Trim();
-        var key = target?.Key ?? code ?? FormCatalogField.KeyFromName(trimmed);
-        if (target is null && !FormCatalogField.IsValidKey(key)) return Invalid(CodeField, FormPersonDataErrors.KeyInvalidCode);
-        if (type == FormPersonDataType.Catalog ? catalogId is null : catalogId is not null) return Invalid(CatalogField, FormPersonDataErrors.SourceInvalidCode);
-        if (catalogId is { } source && (target is null || isActive || source != target.CatalogId)
-            && await UsableSourceAsync(source, cancellationToken) is null)
+    // Las reglas del dato (FormPersonDataDefinition y su editor) con lo que se lee ahora: el catálogo va con el tipo y es a mano y
+    // activo, y los activos tienen un tope.
+    private async Task<Error?> CheckSourceAsync(FormPersonDataRow? target, DesiredData desired, CancellationToken ct)
+    {
+        if (desired.Type == FormPersonDataType.Catalog != desired.CatalogId is not null) return Invalid(CatalogField, FormPersonDataErrors.SourceInvalidCode);
+        if (desired.CatalogId is { } source && (target is null || desired.IsActive || source != target.CatalogId)
+            && await UsableSourceAsync(source, ct) is null)
             return Invalid(CatalogField, FormPersonDataErrors.SourceInvalidCode);
-        if (isActive && target is not { IsActive: true }
-            && (await personData.ListActiveAsync(cancellationToken)).Count >= FormPersonDataDefinition.MaxActive)
-            return FormPersonDataErrors.TooMany;
-        var normalized = IdentifierNormalizer.NormalizeKey(trimmed);
-        if ((await SearchAsync(trimmed, cancellationToken)).Any(row => row.Id != target?.Id
+        return desired.IsActive && target is not { IsActive: true }
+            && (await personData.ListActiveAsync(ct)).Count >= FormPersonDataDefinition.MaxActive ? FormPersonDataErrors.TooMany : null;
+    }
+
+    // La clave nace del nombre si no se escribe, y nada se repite, tampoco con un dato dado de baja.
+    private async Task<Error?> CheckIdentityAsync(FormPersonDataRow? target, DesiredData desired, CancellationToken ct)
+    {
+        var name = desired.Name!.Trim();
+        var key = target?.Key ?? desired.Code ?? FormCatalogField.KeyFromName(name);
+        if (target is null && !FormCatalogField.IsValidKey(key)) return Invalid(CodeField, FormPersonDataErrors.KeyInvalidCode);
+        var normalized = IdentifierNormalizer.NormalizeKey(name);
+        if ((await SearchAsync(name, ct)).Any(row => row.Id != target?.Id
                 && string.Equals(IdentifierNormalizer.NormalizeKey(row.Name), normalized, StringComparison.Ordinal)))
             return Invalid(NameField, FormPersonDataErrors.NameDuplicateCode);
-        if (target is null && (await SearchAsync(key, cancellationToken)).Any(row => string.Equals(row.Key, key, StringComparison.Ordinal)))
-            return Invalid(CodeField, FormPersonDataErrors.KeyDuplicateCode);
-        return Result.Success();
+        return target is null && (await SearchAsync(key, ct)).Any(row => string.Equals(row.Key, key, StringComparison.Ordinal))
+            ? Invalid(CodeField, FormPersonDataErrors.KeyDuplicateCode) : null;
     }
 
     // Cada valor por la clave del dato, como lo escribe el modelo: un texto limpio, la opción activa de su fuente que nombra por su
@@ -424,13 +443,16 @@ internal sealed class FormPersonDataActionSource(
 
     // Arma el pedido de la pestaña (el cambio por la identidad de cada dato y la versión que mostró la propuesta), corre su
     // validador y la regla de FormPersonDataValueEditor: una opción nueva es una activa de la fuente; la que ya tenía se conserva.
-    private async Task<Result> ValidateValuesAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
+    private async Task<Result<AssistantActionSaveRequest>> PrepareValuesAsync(AssistantActionResolution resolution, bool writing,
+        CancellationToken cancellationToken)
     {
         if (await members.FindAsync(resolution.TargetId, cancellationToken) is not { } member)
-            return Invalid(TargetPath, FormPersonDataErrors.MemberNotFoundCode);
+            return writing ? FormPersonDataErrors.MemberNotFound : Invalid(TargetPath, FormPersonDataErrors.MemberNotFoundCode);
         var active = await personData.ListActiveAsync(cancellationToken);
         if (await personData.FindMemberAsync(member.MemberId, active, cancellationToken) is not { } current)
-            return Invalid(TargetPath, FormPersonDataErrors.MemberNotFoundCode);
+            return writing ? FormPersonDataErrors.MemberNotFound : Invalid(TargetPath, FormPersonDataErrors.MemberNotFoundCode);
+        // Sin fila todavía, la versión es null: otra primera carga en el medio también es un conflicto.
+        if (writing && current.Version != resolution.BaseVersion) return RequestErrors.ConcurrencyConflict;
         var proposed = ProposedValues(resolution, active);
         if (proposed.Failed is { } failed) return Invalid(failed, FormPersonDataErrors.ValueInvalidCode);
 
@@ -442,7 +464,7 @@ internal sealed class FormPersonDataActionSource(
         var options = await OptionsAsync(proposed.Values, cancellationToken);
         var refused = proposed.Values.FirstOrDefault(item => item is { Value: not null, Data.Type: FormPersonDataType.Catalog }
             && Offered(item, options, current) is null);
-        return refused is null ? Result.Success() : Invalid(refused.Data.Key, FormPersonDataErrors.ValueInvalidCode);
+        return refused is null ? new AssistantActionSaveRequest(request) : Invalid(refused.Data.Key, FormPersonDataErrors.ValueInvalidCode);
     }
 
     // Lo resuelto, por la identidad de cada dato activo; uno que ya no está activo, o un valor que ya no es de su tipo, falla con el
@@ -595,6 +617,9 @@ internal sealed class FormPersonDataActionSource(
     };
 
     private static ValidationError Invalid(string path, string code) => AssistantActionInputs.Invalid(path, code);
+
+    /// <summary>Cómo tiene que quedar el dato.</summary>
+    private sealed record DesiredData(string? Name, string? Code, FormPersonDataType? Type, Guid? CatalogId, bool IsActive);
 
     /// <summary>Un valor propuesto de una persona: el dato activo, el texto o la identidad de la opción (null lo limpia) y su duda.</summary>
     private sealed record ProposedValue(FormPersonDataActiveRow Data, string? Value, string? Doubt);

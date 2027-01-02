@@ -45,7 +45,7 @@ internal static class AssistantToolSelectionPolicy
             && !reads.Any(tool => tool.Capability.Screen?.ForAccess(access) == screen);
         if (count || asksForReport || ContinuesReport(reply, datasets))
             selected.Add(AssistantReportBuilder.ToolKey);
-        if (Changes.Overlaps(tokens) || ContinuesProposal(reply, actions))
+        if (AsksForChange(question.Text) || ContinuesProposal(reply, actions))
             selected.UnionWith(AssistantActionTools.Keys);
         if (continuing || question.Attachments.Count > 0 || words.Overlaps(Authoring))
             selected.Add(AssistantHomeAuthoringTool.Name);
@@ -103,10 +103,87 @@ internal static class AssistantToolSelectionPolicy
         "ayuda guia como pasos explicar usar significa decir pasa corre ejecutar programar help guide how why steps explain meaning mean use instructions move run schedule".Split(' '),
         StringComparer.Ordinal);
     private static readonly HashSet<string> Reports = Words("reporte informe grafico tabla agrupa agrupar agrupado tendencia comparar exportar desglose report chart table group breakdown trends compare export");
-    private static readonly HashSet<string> Changes = new(
-        ("accion acciones crear crea creame editar edita cambiar cambia modificar modifica agregar agrega invitar invita invitas asignar asigna borrar borra " +
+    /// <summary>
+    /// Si pide un cambio, por cómo usa el verbo y no por la palabra suelta. Un verbo con pronombre («sacale») o en infinitivo cuenta
+    /// siempre. Sin pronombre no cuenta detrás de un artículo, una pregunta o «se», porque ahí nombra algo o habla de otra persona («la
+    /// carga», «quién invita»). Dar cuenta por lo que da. Mandar, abrir o sacar algo para quien pregunta, o un listado, es leer.
+    /// Cada frase se mira sola: en «¿qué roles hay? Creá un rol», la pregunta no cambia lo que pide la orden.
+    /// </summary>
+    internal static bool AsksForChange(string question) => Sentences(question).Any(sentence => AsksForChange(
+        IdentifierNormalizer.ToAsciiIdentifier(sentence, ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+
+    // Un punto adentro de un correo o de un número no corta la frase: tiene que seguir un espacio o terminar el texto.
+    private static IEnumerable<string> Sentences(string question)
+    {
+        var start = 0;
+        for (var index = 0; index < question.Length; index++)
+        {
+            var ends = question[index] is '¿' or '¡' or '\n'
+                || (question[index] is '.' or '?' or '!' or ';' or ':' && (index + 1 == question.Length || char.IsWhiteSpace(question[index + 1])));
+            if (!ends) continue;
+            yield return question[start..index];
+            start = index + 1;
+        }
+        yield return question[start..];
+    }
+
+    private static bool AsksForChange(string[] tokens)
+    {
+        for (var index = 0; index < tokens.Length; index++)
+            if (AsksForChangeAt(tokens, index)) return true;
+        return false;
+    }
+
+    private static bool AsksForChangeAt(string[] tokens, int index)
+    {
+        if (tokens[index] is "accion" or "acciones" or "action") return true;
+        var pronoun = Changes.Contains(tokens[index]) ? string.Empty : Pronouns.FirstOrDefault(ending =>
+            tokens[index].EndsWith(ending, StringComparison.Ordinal) && Changes.Contains(tokens[index][..^ending.Length]));
+        if (pronoun is null) return false;
+        var verb = tokens[index][..^pronoun.Length];
+        var next = tokens.Skip(index + 1).ToArray();
+        var forMe = pronoun is "me" or "melo" or "mela" || next is ["me" or "us", ..];
+        if (Giving.Contains(verb)) return GivesAChange(next, forMe);
+        if (Handing.Contains(verb))
+        {
+            if (next.Take(2).Any(Readings.Contains)) return false;
+            // «Abrime un pedido» crea uno; «abrime el pedido» lo muestra.
+            if (forMe) return verb is "abrir" or "abri" && next is ["un" or "una" or "otro" or "otra", ..];
+        }
+        return pronoun.Length > 0 || verb.EndsWith('r') || index == 0 || !Naming.Contains(tokens[index - 1]);
+    }
+
+    private static bool GivesAChange(string[] next, bool forMe)
+    {
+        if (forMe) return next is ["de", "baja" or "alta", ..];
+        foreach (var word in next)
+        {
+            if (Granted.Contains(word)) return true;
+            if (Readings.Contains(word)) return false;
+        }
+        return false;
+    }
+
+    private static HashSet<string> Exact(string words) => new(words.Split(' '), StringComparer.Ordinal);
+
+    // Primero los que contienen a otro: «mandámela» es «mandá» + «mela», no «mandame» + «la».
+    private static readonly string[] Pronouns = ["selo", "sela", "melo", "mela", "les", "los", "las", "le", "lo", "la", "me"];
+    private static readonly HashSet<string> Giving = Exact("dar da give");
+    private static readonly HashSet<string> Granted = Exact("baja alta acceso accesos permiso permisos rol roles access permission permissions role");
+    private static readonly HashSet<string> Handing = Exact("mandar manda enviar envia abrir abri sacar saca send open");
+    // Lo que se lee, y las palabras con que empieza una pregunta o un pedido de lectura.
+    private static readonly HashSet<string> Readings = Exact("lista listas listado listados reporte reportes informe informes grafico graficos tabla tablas resumen detalle planilla " +
+        "list lists report reports chart charts table tables summary que quien quienes cual cuales cuanto cuanta cuantos cuantas como cuando donde mostrame mostra decime contame " +
+        "what who which how when where show tell");
+    private static readonly HashSet<string> Naming = Exact("que quien quienes cual cuales cuando cuanto cuanta cuantos cuantas donde como se el la lo los las un una al del de por en con sin su sus " +
+        "mi mis tu tus este esta estos estas ese esa esos esas es son esta estan hay otra ultima ultimo " +
+        "a an the this that which who what when how is are was were any my your last open show list all every no of in for with by");
+    private static readonly HashSet<string> Changes = Exact(
+        "dar da give dejar deja quedar crear crea editar edita cambiar cambia modificar modifica agregar agrega invitar invita invitas asignar asigna borrar borra " +
+        "preparar prepara mandar manda abrir abri reabrir reabri reenviar reenvia pedir pedi solicitar solicita sumar suma sacar saca poner pone cargar carga mover move " +
+        "descartar descarta cancelar cancela suspender suspende habilitar habilita open reopen resend request move discard cancel suspend enable disable " +
         "eliminar elimina quitar quita activar activa desactivar desactiva enviar envia guardar guarda actualizar actualiza publicar publica duplicar duplica renombrar renombra " +
-        "action create edit change add invite assign delete remove activate deactivate send save update publish duplicate rename").Split(' '), StringComparer.Ordinal);
+        "create edit change add invite assign delete remove activate deactivate send save update publish duplicate rename");
     private static readonly HashSet<string> Authoring = Words("formulario catalogo excel planilla importar form catalog spreadsheet import");
 
     internal static IEnumerable<string> Discovered(AssistantCapabilityItem item) =>

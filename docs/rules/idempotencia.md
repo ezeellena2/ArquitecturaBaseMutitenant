@@ -36,13 +36,16 @@ flowchart TD
 - El vínculo va en `DurableIdempotencyBindings` (o `PlatformDurableIdempotencyBindings`) y se confirma en la misma unidad de trabajo que el efecto. Cada caso nuevo se declara con un `IDurableIdempotencyContributor`, sin sumar `IdempotencyKey` ni `BodyHash` a una tabla de negocio.
 - **`DurableStream`:** admite un stream; este mecanismo no lo habilita para replay.
 - **Escrituras por MCP:** el dueño del vínculo es la credencial de integración firmada, y la ruta lógica es `mcp:<herramienta>`.
+- **Acciones confirmadas en otro canal:** el dueño es la persona, la clave es la del intento de la propuesta y la ruta lógica es `action:<id>@<versión>`. Un pedido HTTP empieza siempre con `/`, así que no la puede imitar. El servicio deja el vínculo con `BindReceipt`, que no hace nada si el guardado viene de la pantalla.
 
 ### Qué revalida el replay
 - Toda acción durable declara su verificador. `[IdempotencyDurable]` usa `DurableIdempotencyAdapter` por defecto. Para uno propio se indica su tipo concreto. Autoriza antes de reservar y busca su vínculo privado antes de consultar la reserva global.
 - Antes del replay, el módulo revalida el dueño, el acceso, la organización, la cuenta, la membresía, los legales, la habilitación, los permisos y el objeto. Vencer las 24 h, perder la confirmación o cortar la respuesta después del commit no habilitan repetir un efecto ya confirmado.
 - Lo borrado deja una marca técnica sin contenido: otra ruta o cuerpo da 422, y la misma operación, 404.
 - `[IdempotencyReplay(typeof(...))]` revalida una prueba sensible antes de devolver lo guardado, también un 4xx (`AssistantNoticeReplayVerifier`).
-- Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`.
+- Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`. Vale para el filtro HTTP y para `ActionSaveInvoker`.
+- **Si la copia que se demoró sigue viva,** las dos pueden llegar a guardar y el índice único del vínculo deja pasar una sola. `CompleteReferenceAsync` no falla si la reserva ya es de otra copia. Antes de devolver un rechazo, `ActionSaveInvoker` vuelve a mirar el vínculo y autoriza de nuevo: si lo guardó la otra, responde eso. Vale también para MCP con clave.
+- **Una acción que falla al guardar** (`ActionSaveInvoker`) suelta la clave solo si es seguro que no quedó nada: la base rechazó la transacción (clave única, clave foránea, versión, interbloqueo) o se canceló antes del commit. Lo decide `DatabaseFailure.IsRolledBack`. Con una conexión caída o un commit sin respuesta (`CommitCanceledException`), la clave sigue tomada hasta que se retoma: pudo haber guardado.
 
 ### Vencimiento
 - La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por día entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.
@@ -63,7 +66,7 @@ flowchart TD
 ## Lo verifica
 - `IdempotentActionsTests` (E1): comprueba los `POST` que declaran 201 o 202 o llaman a `ToCreatedResult` o `ToAcceptedResult`. Verifica el tipo concreto del verificador durable salvo los contratos 501 temporales admitidos.
 - `IdempotencyTests` (E2): reserva, replay, clave en curso, otra ruta u otro cuerpo.
-- `DurableIdempotencyArchitectureTests` (E18) y `DurableIdempotencyTests` (E18): el modo durable usa la pieza común y no repite un efecto confirmado.
+- `DurableIdempotencyArchitectureTests` (E18) y `DurableIdempotencyTests` (E18): el modo durable usa la pieza común y no repite un efecto confirmado. `ActionSaveInvokerTests` (E26) y `AssistantActionContractTests` (E12): qué fallas sueltan la clave, dos copias que llegan a guardar la misma acción y dos toques cruzados con la aplicación. `McpFormFolderTests` (E26) repite el cruce por MCP.
 - `IdempotencyRequestDigestTests` (E13): el multipart, con otro boundary y otro orden, y lo que no se vuelve a leer.
 - `IdempotencyCleanupTests` (E13): las vencidas por lotes, sin esperar una fila tomada ni tocar las vigentes.
 

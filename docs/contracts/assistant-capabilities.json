@@ -3189,6 +3189,36 @@
       ]
     },
     {
+      "id": "users.invitation.resend",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.invite"
+      },
+      "saveRoute": "POST api/users/invitations/{invitationId}/resend",
+      "confirmation": "dialog",
+      "confirmIn": "chat",
+      "screen": "business.users",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "La invitaci\u00F3n nueva la firma la persona que la reenv\u00EDa."
+        }
+      ]
+    },
+    {
       "id": "users.invite",
       "version": 1,
       "kind": "create",
@@ -3243,6 +3273,36 @@
         {
           "channel": "mcp",
           "on": true
+        }
+      ]
+    },
+    {
+      "id": "users.status.edit",
+      "version": 1,
+      "kind": "other",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.manage"
+      },
+      "saveRoute": "PUT api/users/{memberId}/status",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "business.users.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Dar de baja o reactivar a alguien se confirma en su ficha."
         }
       ]
     },

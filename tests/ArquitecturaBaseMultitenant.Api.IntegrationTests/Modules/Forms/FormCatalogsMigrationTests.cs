@@ -229,7 +229,9 @@ public sealed partial class FormCatalogsMigrationTests
         var migrator = db.GetService<IMigrator>();
         // La reversión de E12/E13 se prueba antes de instalar la captura irreversible de altas.
         await migrator.MigrateAsync(BeforeHistory, ct);
-        var catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: false, ct);
+        Guid catalogId;
+        await using (await AuditChannelOnOldSchema.AddAsync(isolated, ct))
+            catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: false, ct);
         await InTenantAsync(isolated, tenantId, """INSERT INTO tenant."FormWorkLeases" ("Id", "TenantId", "UserId", "Kind", "ExpiresAtUtc") VALUES (gen_random_uuid(), @tenant, @id, 'Export', now()) RETURNING 1""", owner.UserId, ct);
 
         // Con un catálogo guardado, el Down se niega: las tablas, el catálogo y su opción quedan, con la RLS forzada.
@@ -279,7 +281,9 @@ public sealed partial class FormCatalogsMigrationTests
         var migrator = db.GetService<IMigrator>();
         // La reversión de E12/E13 se prueba antes de instalar la captura irreversible de altas.
         await migrator.MigrateAsync(BeforeHistory, ct);
-        var catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: true, ct);
+        Guid catalogId;
+        await using (await AuditChannelOnOldSchema.AddAsync(isolated, ct))
+            catalogId = await CatalogWithAnOptionAsync(isolated, tenantId, withFieldValue: true, ct);
 
         // Después de cada negativa queda una sola de las tres cosas: los valores, una presentación propia y los campos.
         string[] onlyOneLeft =

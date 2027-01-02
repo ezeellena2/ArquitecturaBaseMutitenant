@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -17,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// escribe ni se audita (concurrencia).
 /// </summary>
 internal sealed class FormPersonDataValueEditor(IFormPersonDataRepository repository, IFormPersonDataReader reader,
-    IFormCatalogReader catalogs)
+    IFormCatalogReader catalogs, IDurableIdempotencyWriter idempotency)
 {
     /// <summary>
     /// Aplica el cambio con la versión leída: <c>null</c> si la persona todavía no tenía fila, y entonces la crea si el cambio guarda
@@ -40,6 +41,7 @@ internal sealed class FormPersonDataValueEditor(IFormPersonDataRepository reposi
 
         var normalized = await NormalizeAsync(delta, definitions, row?.ReadValues() ?? new Dictionary<Guid, string>(), ct);
         if (normalized.IsFailure) return normalized.Error;
+        idempotency.BindReceipt(FormPersonDataReceipts.Values, request.MemberId);
         if (row is not null)
         {
             row.Apply(normalized.Value);

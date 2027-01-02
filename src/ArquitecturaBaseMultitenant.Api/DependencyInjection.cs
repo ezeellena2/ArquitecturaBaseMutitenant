@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.AssistantActions;
 using ArquitecturaBaseMultitenant.Api.Notifications;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Features;
@@ -60,6 +61,7 @@ public static class DependencyInjection
             provider => provider.GetRequiredService<IdempotentRequestContext>());
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency.IIdempotentRequestScope>(
             provider => provider.GetRequiredService<IdempotentRequestContext>());
+        services.AddAssistantActionWriters();
         services.AddScoped<IPlatformFactorBrowser, PlatformFactorCookie>();
         services.AddScoped<RecentPlatformProofFilter>();
         services.AddScoped<TenantAvailabilityFilter>();

@@ -83,4 +83,21 @@
   <data name="Action.brand.edit@1.Field.font.nunito-sans" xml:space="preserve"><value>Nunito Sans</value></data>
   <data name="Action.brand.edit@1.Field.font.poppins" xml:space="preserve"><value>Poppins</value></data>
   <data name="Action.users.invite@1.Effect" xml:space="preserve"><value>La persona va a recibir una invitación por correo.</value></data>
+  <data name="Action.users.invitation.resend@1.Name" xml:space="preserve"><value>Reenviar invitación</value></data>
+  <data name="Action.users.invitation.resend@1.Description" xml:space="preserve"><value>Le manda otra invitación a una persona que todavía no aceptó la suya, también si venció. La anterior deja de servir. No cambia sus roles ni sus empresas.</value></data>
+  <data name="Action.users.invitation.resend@1.Example" xml:space="preserve"><value>Reenviale la invitación a ana@ejemplo.com</value></data>
+  <data name="Action.users.invitation.resend@1.Area" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Action.users.invitation.resend@1.CatalogDescription" xml:space="preserve"><value>Le manda otra invitación a quien todavía no aceptó la suya.</value></data>
+  <data name="Action.users.invitation.resend@1.Effect" xml:space="preserve"><value>Le llega otro correo con un enlace nuevo. El anterior deja de servir.</value></data>
+  <data name="Action.users.invitation.resend@1.EffectPhone" xml:space="preserve"><value>Le llega otro mensaje con un enlace nuevo. El anterior deja de servir.</value></data>
+  <data name="Action.users.status.edit@1.Name" xml:space="preserve"><value>Dar de baja o reactivar</value></data>
+  <data name="Action.users.status.edit@1.Description" xml:space="preserve"><value>Da de baja a una persona de la organización, sin quitarla, o la reactiva. Dada de baja no puede entrar y conserva sus roles. Se puede revertir. Para sacarla del todo, la acción es «Quitar de la organización».</value></data>
+  <data name="Action.users.status.edit@1.Field.isActive" xml:space="preserve"><value>Estado</value></data>
+  <data name="Action.users.status.edit@1.Value.Active" xml:space="preserve"><value>Activo</value></data>
+  <data name="Action.users.status.edit@1.Value.Inactive" xml:space="preserve"><value>De baja</value></data>
+  <data name="Action.users.status.edit@1.Example" xml:space="preserve"><value>Dá de baja a Bruno Díaz</value></data>
+  <data name="Action.users.status.edit@1.Area" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Action.users.status.edit@1.CatalogDescription" xml:space="preserve"><value>Le corta el acceso a una persona, o se lo devuelve, sin quitarla de la organización.</value></data>
+  <data name="Action.users.status.edit@1.Effect" xml:space="preserve"><value>La persona deja de poder entrar a la organización y se le avisa.</value></data>
+  <data name="Action.users.status.edit@1.EffectActivate" xml:space="preserve"><value>La persona vuelve a poder entrar a la organización con los roles que tenía.</value></data>
 </root>

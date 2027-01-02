@@ -50,7 +50,7 @@ public static class AssistantModule
         services.AddScoped<AssistantUploadPolicy>();
         services.AddScoped<AssistantAttachmentWriter>();
         services.AddScoped<IAssistantExportService, AssistantExportService>();
-        services.AddScoped<IAssistantProposalService, AssistantProposalService>();
+        AddProposals(services);
         services.AddScoped<IAssistantReportService, AssistantReportService>();
         services.AddScoped<AssistantProposalBuilder>();
         AddProposalWriters(services);
@@ -243,5 +243,13 @@ public static class AssistantModule
         services.AddScoped<IEmailDispatchPolicy>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());
         services.AddScoped<IOutboxDeliveryObserver>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());
         services.AddScoped<IOutboxRetentionParticipant>(provider => provider.GetRequiredService<AssistantBudgetDeliveryPolicy>());
+    }
+
+    /// <summary>Las propuestas: las rutas de la pantalla y la confirmación desde un canal vinculado.</summary>
+    private static void AddProposals(IServiceCollection services)
+    {
+        services.AddScoped<IAssistantProposalService, AssistantProposalService>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations.ILinkedPersonActions,
+            LinkedPersonActionRequester>();
     }
 }

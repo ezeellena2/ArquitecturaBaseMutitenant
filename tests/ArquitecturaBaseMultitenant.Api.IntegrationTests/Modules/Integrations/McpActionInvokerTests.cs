@@ -1,5 +1,7 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.AssistantActions;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
@@ -10,9 +12,12 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 
@@ -149,19 +154,102 @@ public sealed class McpActionInvokerTests
         Assert.Equal(2, writer.Writes);
     }
 
+    [Fact]
+    public async Task Revocation_while_rebuilding_a_receipt_blocks_the_replay_without_writing_again()
+    {
+        var action = Action("roles.create", "POST api/roles", AssistantActionKind.Create, AssistantActionEffect.None);
+        var source = new Source(action);
+        var writer = new Writer(action.SaveRoute);
+        var caller = new Caller();
+        var store = new Store { DuringReplay = () => caller.Allowed = false };
+        var invoker = Create(source, writer, store);
+
+        Assert.True((await invoker.InvokeAsync(source, action, ToolName(action), ArgumentsOf(action), caller, Ct)).IsSuccess);
+        var replay = await invoker.InvokeAsync(source, action, ToolName(action), ArgumentsOf(action), caller, Ct);
+
+        Assert.Equal(CapabilityErrors.NotAvailable, replay.Error);
+        Assert.Equal(1, writer.Commits);
+        Assert.Equal(0, store.Releases);
+    }
+
     private static readonly Error TestValidationError = new ValidationError(new Dictionary<string, string[]>
     {
         ["name"] = [ValidationError.ErrorCode],
     });
 
+    [Theory]
+    [InlineData("success")]
+    [InlineData("error")]
+    [InlineData("exception")]
+    [InlineData("cancel")]
+    public async Task Only_the_authorized_versioned_write_has_a_channel_without_a_key(string outcome)
+    {
+        var action = Action("roles.edit", "PUT api/roles/{id}", AssistantActionKind.Edit, AssistantActionEffect.None);
+        var source = new Source(action);
+        var actor = new CurrentIntegration();
+        var binding = new IdempotentRequestContext();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var checks = 0;
+        var caller = new Caller
+        {
+            DuringCheck = () =>
+            {
+                Assert.Null(AuditActorResolver.ForWrite(actor, TenantId, binding).Channel);
+                checks++;
+            },
+        };
+        var writer = new Writer(action.SaveRoute)
+        {
+            DuringWrite = async ct =>
+            {
+                Assert.Equal(2, checks);
+                await Task.Yield();
+                Assert.Null(binding.Request);
+                Assert.Null(binding.ActionCaller);
+                Assert.Null(binding.ActionOwner);
+                var audited = AuditActorResolver.ForWrite(actor, TenantId, binding);
+                Assert.Equal(CredentialId, audited.Id);
+                Assert.Equal(Domain.Auditing.AuditChannel.Mcp, audited.Channel);
+                if (outcome == "exception") throw new StatementTimeout();
+                if (outcome == "error") return TestValidationError;
+                if (outcome == "cancel") await stop.CancelAsync();
+                ct.ThrowIfCancellationRequested();
+                return new McpActionWriteResult(new { version = 20 });
+            },
+        };
+        var store = new Store();
+        var invoker = new McpActionInvoker([writer], Invoker(source, store, actor, binding), actor, new CurrentTenant());
+        Task<Result<object>> SaveAsync() => invoker.InvokeAsync(source, action, ToolName(action), ArgumentsOf(action), caller, stop.Token);
+
+        if (outcome == "exception") await Assert.ThrowsAsync<StatementTimeout>(SaveAsync);
+        else if (outcome == "cancel") await Assert.ThrowsAnyAsync<OperationCanceledException>(SaveAsync);
+        else
+        {
+            var result = await SaveAsync();
+            if (outcome == "error") Assert.Equal(TestValidationError, result.Error);
+            else Assert.True(result.IsSuccess, result.Error.Code);
+        }
+
+        Assert.Equal(outcome == "success" ? 3 : 2, checks);
+        Assert.Equal(1, writer.Writes);
+        Assert.Equal(Guid.Empty, store.Scope.Key);
+        Assert.Null(binding.CommittedBinding);
+        Assert.Null(binding.UnreservedMcpOwner);
+        Assert.Null(AuditActorResolver.ForWrite(actor, TenantId, binding).Channel);
+    }
+
     private static McpActionInvoker Create(Source source, Writer writer, Store store)
     {
         var binding = new IdempotentRequestContext();
         writer.Binding = binding;
-        return new McpActionInvoker([writer], new ReadOnly(source), store, new CurrentIntegration(), new CurrentTenant(), store, binding);
+        var actor = new CurrentIntegration();
+        return new McpActionInvoker([writer], Invoker(source, store, actor, binding), actor, new CurrentTenant());
     }
 
-    private static AssistantActionDefinition Action(string id, string route, AssistantActionKind kind, AssistantActionEffect effect) =>
+    internal static ActionSaveInvoker Invoker(Source source, Store store, ICurrentUser actor, IdempotentRequestContext binding) =>
+        new(new ReadOnly(source), store, actor, new CurrentTenant(), store, binding, Options.Create(new IdempotencyOptions()), TimeProvider.System);
+
+    internal static AssistantActionDefinition Action(string id, string route, AssistantActionKind kind, AssistantActionEffect effect) =>
         new()
         {
             Id = id,
@@ -192,18 +280,25 @@ public sealed class McpActionInvokerTests
 
     private static string ToolName(AssistantActionDefinition definition) => definition.Id.Replace('.', '_') + "_v1";
 
-    private sealed class Caller : ICapabilityCaller
+    internal sealed class Caller : ICapabilityCaller
     {
         internal Guid? AllowedCompany { get; init; }
         public Access? Access => Domain.Users.Access.Business;
-        public CapabilityChannel Channel => CapabilityChannel.Assistant;
+        internal string? DisabledModule { get; set; }
+        internal bool Allowed { get; set; } = true;
+        internal Action? DuringCheck { get; init; }
+        public CapabilityChannel Channel { get; init; } = CapabilityChannel.Mcp;
         public Task<IReadOnlySet<Guid>?> PermittedCompanyIdsAsync(Access? access, IReadOnlyList<string> permissions, string? module,
             CancellationToken cancellationToken) => Task.FromResult<IReadOnlySet<Guid>?>(null);
         public Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
-            CancellationToken cancellationToken) => Task.FromResult(companyId is null || companyId == AllowedCompany);
+            CancellationToken cancellationToken)
+        {
+            DuringCheck?.Invoke();
+            return Task.FromResult(Allowed && (module is null || module != DisabledModule) && (companyId is null || companyId == AllowedCompany));
+        }
     }
 
-    private sealed class ReadOnly(Source source) : ICapabilityReadOnlyScope
+    internal sealed class ReadOnly(Source source) : ICapabilityReadOnlyScope
     {
         public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
             CancellationToken cancellationToken) where TService : notnull =>
@@ -220,22 +315,25 @@ public sealed class McpActionInvokerTests
         public Guid? IntegrationCredentialId => CredentialId;
     }
 
-    private sealed class CurrentTenant : ITenantContext
+    internal sealed class CurrentTenant : ITenantContext
     {
         public Guid? TenantId => McpActionInvokerTests.TenantId;
         public Guid RequiredTenantId => McpActionInvokerTests.TenantId;
         public TenantKind? TenantKind => Domain.Tenancy.TenantKind.Business;
     }
 
-    private sealed class Source(AssistantActionDefinition definition) : IAssistantActionSaveSource
+    internal sealed class Source(AssistantActionDefinition definition) : IAssistantActionSaveSource
     {
+        internal uint Version { get; set; } = 19;
+        internal bool NeedsScreen { get; set; }
+        internal IReadOnlyList<AssistantActionReference> References { get; set; } = [];
         internal Guid? Company { get; init; }
         internal Error? ValidationError { get; init; }
         internal int ValidationCalls { get; private set; }
         public IReadOnlyList<AssistantActionDefinition> Definitions { get; } = [definition];
 
         public Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken ct) =>
-            Task.FromResult(Result.Success(new AssistantActionResolution(definition, draft.TargetId, 19, []) { CompanyId = Company }));
+            Task.FromResult(Result.Success(new AssistantActionResolution(definition, draft.TargetId, Version, []) { CompanyId = Company, NeedsScreen = NeedsScreen }));
 
         public Task<Result<AssistantActionSaveRequest>> ValidateAsync(AssistantActionResolution resolution, uint? expectedVersion, CancellationToken ct)
         {
@@ -246,7 +344,9 @@ public sealed class McpActionInvokerTests
         }
 
         public Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken ct) => throw new NotSupportedException();
-        public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken ct) =>
+            Task.FromResult(Result.Success(new AssistantActionReview(new(resolution.TargetId!.Value, "Rol", Version), [])
+            { NeedsScreen = NeedsScreen, References = References }));
         public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request, CancellationToken ct) => throw new NotSupportedException();
     }
@@ -256,29 +356,37 @@ public sealed class McpActionInvokerTests
         public IReadOnlyList<string> SaveRoutes { get; } = [route];
         internal int Writes { get; private set; }
         internal IdempotentRequestContext? Binding { get; set; }
+        internal Func<CancellationToken, Task<Result<McpActionWriteResult>>>? DuringWrite { get; init; }
         internal Exception? FailNext { get; set; }
         internal int Commits { get; private set; }
         public Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct)
         {
             Writes++;
+            if (DuringWrite is not null) return DuringWrite(ct);
             if (FailNext is { } failure)
             {
                 FailNext = null;
                 throw failure;
             }
             Commits++;
+            if (Binding?.Request is null)
+                return Task.FromResult<Result<McpActionWriteResult>>(new McpActionWriteResult(new { version = 20 }));
             var receipt = IntegrationWriteReceipts.RoleCreated(TargetId);
-            Binding?.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
+            Binding.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
             return Task.FromResult<Result<McpActionWriteResult>>(McpActionWriteResult.FromReceipt(receipt));
         }
     }
 
-    private sealed class Store : IIdempotencyStore, IDurableIdempotencyService
+    internal sealed class Store : IIdempotencyStore, IDurableIdempotencyService
     {
         private IdempotentReference? _reference;
         private bool _reserved;
+        /// <summary>La reserva quedó de una copia que se cortó y ya pasó el tope.</summary>
+        internal bool Stale { get; init; }
         internal (Guid? Tenant, Guid Actor, Guid Key, string Route) Scope { get; private set; }
         internal int Releases { get; private set; }
+        internal Action? DuringReplay { get; init; }
+        internal bool SkipDurable { get; set; }
 
         public Task<IdempotencyReservation> ReserveAsync(Guid? tenantId, Guid userId, Guid key, string bodyHash, string route,
             CancellationToken ct)
@@ -300,6 +408,12 @@ public sealed class McpActionInvokerTests
 
         public Task CompleteAsync(Guid id, int statusCode, string responseBody, string? responseLocation, CancellationToken ct) =>
             throw new InvalidOperationException("The global store cannot hold tool output.");
+        public Task<Guid?> TakeOverStaleAsync(Guid id, DateTime createdBeforeUtc, CancellationToken cancellationToken)
+        {
+            Assert.InRange(TimeProvider.System.GetUtcNow().UtcDateTime - createdBeforeUtc, TimeSpan.FromMinutes(14), TimeSpan.FromMinutes(16));
+            return Task.FromResult<Guid?>(Stale ? Guid.NewGuid() : null);
+        }
+
         public Task ReleaseAsync(Guid id, CancellationToken ct)
         {
             Releases++;
@@ -309,10 +423,13 @@ public sealed class McpActionInvokerTests
         public Task<int> CleanupExpiredAsync(CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Result<IdempotentReference?>> ValidateAsync(IdempotentRequest request, CancellationToken ct) =>
-            Task.FromResult(Result.Success<IdempotentReference?>(_reference));
+            Task.FromResult(Result.Success<IdempotentReference?>(SkipDurable ? null : _reference));
 
-        public Task<Result<IdempotentReplayResponse>> ReplayAsync(string kind, Guid targetId, CancellationToken ct) =>
-            Task.FromResult(Result.Success(IntegrationWriteReceipts.RoleCreated(targetId)));
+        public Task<Result<IdempotentReplayResponse>> ReplayAsync(string kind, Guid targetId, CancellationToken ct)
+        {
+            DuringReplay?.Invoke();
+            return Task.FromResult(Result.Success(IntegrationWriteReceipts.RoleCreated(targetId)));
+        }
 
         public Task<Result<IReadOnlyList<Guid>>> ListTenantsWithExpiredAsync(CancellationToken ct) => throw new NotSupportedException();
 
