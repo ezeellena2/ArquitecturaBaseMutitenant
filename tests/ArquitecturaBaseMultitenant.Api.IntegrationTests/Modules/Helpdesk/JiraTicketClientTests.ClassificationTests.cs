@@ -63,6 +63,7 @@ public sealed partial class JiraTicketClientTests
     [InlineData("""{"errors":{"priority":"Error"},"detail":"Otro error"}""")]
     [InlineData("""{"errors":{"reporter":"Obligatorio"},"errors":{"priority":"Error"}}""")]
     [InlineData("""{"errors":{"priority":"Error","priority":"Otro error"}}""")]
+    [InlineData("""{"errorMessages":[],"errors":{"customfield_10050":"Equipo es obligatorio"}}""")]
     public async Task An_incomplete_ambiguous_or_mixed_rejection_never_repeats_the_post(string body)
     {
         using var scene = new Scene(_ => ErrorResponse(body));

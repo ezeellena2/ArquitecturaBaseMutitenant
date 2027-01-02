@@ -30,6 +30,9 @@ public sealed class HelpdeskClassificationTests
     [InlineData("permission lost during claim", 0)]
     [InlineData("classifier unavailable", 1)]
     [InlineData("no options", 0)]
+    [InlineData("only priorities", 1)]
+    [InlineData("only components", 1)]
+    [InlineData("unasked component", 1)]
     [InlineData("repeated option", 0)]
     [InlineData("too many", 0)]
     [InlineData("lost before attempt", 0)]
@@ -48,7 +51,9 @@ public sealed class HelpdeskClassificationTests
         f.Current = scenario switch
         {
             "no permission" => access with { CanClassify = false },
-            "no options" => access with { Components = [] },
+            "no options" => access with { Priorities = [], Components = [] },
+            "only priorities" or "unasked component" => access with { Components = [] },
+            "only components" => access with { Priorities = [] },
             "repeated option" => access with { Priorities = [access.Priorities[0], access.Priorities[0]] },
             "too many" => access with
             {
@@ -60,7 +65,13 @@ public sealed class HelpdeskClassificationTests
         var result = await f.CreateAsync(Ct);
         Assert.Equal(HelpdeskTicketOutcome.Linked, result.Outcome);
         var proposal = Assert.Single(f.Issued);
-        Assert.Equal(scenario == "allowed" ? new RequestClassification("p", "c") : null, proposal);
+        Assert.Equal(scenario switch
+        {
+            "allowed" => new RequestClassification("p", "c"),
+            "only priorities" => new("p"),
+            "only components" => new(ComponentId: "c"),
+            _ => null,
+        }, proposal);
         Assert.Equal(expectedAttempts, f.Attempts);
         Assert.InRange(f.Claims, expectedAttempts, 1);
         if (scenario.StartsWith("budget ", StringComparison.Ordinal)) Assert.Equal(1, f.Claims);
@@ -296,6 +307,8 @@ public sealed class HelpdeskClassificationTests
                 case "delivery revoked": Current = Current with { CanDeliver = false }; break;
                 case "changed scope": Current = Current with { AuthorizationId = Guid.CreateVersion7() }; break;
                 case "changed options": Current = Current with { Priorities = [new("p", "Urgente")] }; break;
+                case "only priorities": return new RequestClassification("p");
+                case "only components": return new RequestClassification(ComponentId: "c");
                 case "foreign priority": return new RequestClassification("c", "c");
                 case "foreign component": return new RequestClassification("p", "p");
             }

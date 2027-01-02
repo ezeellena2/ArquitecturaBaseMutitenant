@@ -240,12 +240,10 @@ public sealed class PlatformRequestClassifierTests
         Assert.Single(transport.Messages);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Missing_options_do_not_consume_an_authorization(bool missingPriority)
+    [Fact]
+    public async Task Without_any_option_the_authorization_is_not_consumed()
     {
-        var input = missingPriority ? Input with { Priorities = [] } : Input with { Components = [] };
+        var input = Input with { Priorities = [], Components = [] };
         var transport = new Transport(() => Valid);
         var result = await new PlatformRequestClassifier(transport).ClassifyAsync(input,
             _ => throw new InvalidOperationException("No attempt expected."), Ct);

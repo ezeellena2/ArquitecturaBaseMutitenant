@@ -10,6 +10,9 @@ public interface IHelpdeskRequestService
 {
     Task<Result<HelpdeskLimitsResponse>> GetLimitsAsync(CancellationToken ct);
 
+    /// <summary>Los mismos topes y si la app puede clasificar el pedido. Puede consultar a Jira: nunca dentro de una transacción.</summary>
+    Task<Result<HelpdeskLimitsResponse>> GetFormLimitsAsync(CancellationToken ct);
+
     Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(CreateHelpdeskRequest request,
         string? screen, string? screenPath, IReadOnlyList<HelpdeskCapture> captures, CancellationToken ct);
 

@@ -122,6 +122,8 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
     private static void DescribeSettings(OpenApiDocument document)
     {
         const string Settings = "/api/platform/settings";
+        HttpContractDocumentation.AddErrors(document, Settings + "/integrations/jira/test", HttpMethod.Post,
+            [HttpContractDocumentation.CoreError(400, SettingsErrors.JiraServiceAccountEmailRequiredCode, "email")]);
         Append(document, Settings, HttpMethod.Get,
             "Plazos (272): loginAuditRetentionMonths, loginCodeRetentionDays y closedInvitationRetentionDays. Nombre y correos (273): appName y senderName (sin guardar, los de la configuración de arranque), emailLogoUrl (null sin logo) y senderAddress, la dirección del «De» que fija la instalación y no se edita (null sin configurar). outboxValidity trae las cinco vigencias máximas de los nuevos envíos (270).");
         Append(document, Settings, HttpMethod.Put,

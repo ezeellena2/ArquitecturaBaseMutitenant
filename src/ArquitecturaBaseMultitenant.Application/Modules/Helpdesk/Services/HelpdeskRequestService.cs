@@ -29,23 +29,35 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
     private static readonly string? ApiVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
 
     public Task<Result<HelpdeskLimitsResponse>> GetLimitsAsync(CancellationToken ct) =>
-        OperationLog.RunAsync<HelpdeskLimitsResponse>(logger, clock, "HelpdeskLimitsGet", async () =>
+        OperationLog.RunAsync(logger, clock, "HelpdeskLimitsGet", () => ReadLimitsAsync(ct));
+
+    public Task<Result<HelpdeskLimitsResponse>> GetFormLimitsAsync(CancellationToken ct) =>
+        OperationLog.RunAsync<HelpdeskLimitsResponse>(logger, clock, "HelpdeskFormLimitsGet", async () =>
         {
             var actor = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
             if (actor.IsFailure) return actor.Error;
-            var limits = await submission.SettingsAsync(ct);
-            var video = actor.Value.Member is not null && uploads.Available
-                ? await uploads.VideoLimitsAsync(ct) : null;
-            var classifies = actor.Value.Member is not null && await submission.CanClassifyAsync(limits, ct);
-            var current = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
-            if (current.IsFailure) return current.Error;
-            if (!current.Value.SameActor(actor.Value)) return HelpdeskAccessGuard.Forbidden;
-            return new HelpdeskLimitsResponse(limits?.RequestsPerHour ?? HelpdeskSettingsLimits.DefaultRequestsPerHour,
-                limits?.MaxCaptures ?? HelpdeskSettingsLimits.DefaultCaptures,
-                limits?.MaxCaptureMegabytes ?? HelpdeskSettingsLimits.DefaultCaptureMegabytes,
-                HelpdeskCapture.Types, uploads.Available, video)
-            { Classifies = classifies };
+            var classifies = actor.Value.Member is not null
+                && await submission.CanClassifyAsync(await submission.SettingsAsync(ct), ct);
+            // Vuelve a comprobar el acceso: saber si Jira admite la clasificación pudo demorar.
+            var limits = await ReadLimitsAsync(ct);
+            return limits.IsSuccess ? limits.Value with { Classifies = classifies } : limits.Error;
         });
+
+    private async Task<Result<HelpdeskLimitsResponse>> ReadLimitsAsync(CancellationToken ct)
+    {
+        var actor = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
+        if (actor.IsFailure) return actor.Error;
+        var limits = await submission.SettingsAsync(ct);
+        var video = actor.Value.Member is not null && uploads.Available
+            ? await uploads.VideoLimitsAsync(ct) : null;
+        var current = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
+        if (current.IsFailure) return current.Error;
+        if (!current.Value.SameActor(actor.Value)) return HelpdeskAccessGuard.Forbidden;
+        return new HelpdeskLimitsResponse(limits?.RequestsPerHour ?? HelpdeskSettingsLimits.DefaultRequestsPerHour,
+            limits?.MaxCaptures ?? HelpdeskSettingsLimits.DefaultCaptures,
+            limits?.MaxCaptureMegabytes ?? HelpdeskSettingsLimits.DefaultCaptureMegabytes,
+            HelpdeskCapture.Types, uploads.Available, video);
+    }
 
     public Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(CreateHelpdeskRequest request,
         string? screen, string? screenPath, IReadOnlyList<HelpdeskCapture> captures, CancellationToken ct) =>

@@ -42,8 +42,10 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
     {
         var budget = new PlatformBudget(day, month);
         var jira = new LocalClient(ticket.ToString(System.Globalization.CultureInfo.InvariantCulture), $"SOP-{ticket}");
+        var notices = new HelpdeskNoticeRecorder();
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = jira.Attach(installed, configured ? budget.Requester : null);
+        using var recorded = notices.Attach(installed);
+        using var host = jira.Attach(recorded, configured ? budget.Requester : null);
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Reentrega");
@@ -54,10 +56,13 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         var first = await StepAsync(host.Services);
         Assert.Equal(HelpdeskDeliveryState.Uncertain, first.DeliveryState);
         Assert.Equal(0, first.Attempts);
+        Assert.Equal(0, notices.Count(id, owner.UserId));
         var next = await StepAsync(replica.Services);
         Assert.Equal(HelpdeskDeliveryState.Delivered, next.DeliveryState);
         Assert.Equal($"SOP-{ticket}", next.JiraKey);
         Assert.NotNull(next.RefreshPendingSinceUtc);
+        // El número llega solo a la ficha abierta, aunque el estado en Jira siga igual.
+        Assert.Equal(1, notices.Count(id, owner.UserId));
         var updated = await StepAsync(host.Services);
         Assert.Equal(HelpdeskRequestStatus.InProgress, updated.Status);
         Assert.Null(updated.RefreshPendingSinceUtc);

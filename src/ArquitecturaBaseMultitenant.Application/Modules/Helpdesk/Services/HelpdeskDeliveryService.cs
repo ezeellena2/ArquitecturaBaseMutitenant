@@ -77,7 +77,12 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
                         row.MarkInaccessible();
                     else row.RetrySync(due);
                 }
-                else ApplyDelivery(row, work, reply, now, due);
+                else
+                {
+                    ApplyDelivery(row, work, reply, now, due);
+                    // La ficha abierta recibe el número sin esperar a que cambie el estado en Jira.
+                    if (row.JiraId is not null) await notices.ChangedAsync(row, token);
+                }
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
 

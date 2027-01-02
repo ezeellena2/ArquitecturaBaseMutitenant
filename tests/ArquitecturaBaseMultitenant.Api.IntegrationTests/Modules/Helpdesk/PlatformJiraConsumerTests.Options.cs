@@ -49,7 +49,6 @@ public sealed partial class PlatformJiraConsumerTests
     [InlineData("type")]
     [InlineData("badName")]
     [InlineData("changedTotal")]
-    [InlineData("missing")]
     [InlineData("duplicateField")]
     [InlineData("duplicateOption")]
     [InlineData("badId")]
@@ -58,12 +57,24 @@ public sealed partial class PlatformJiraConsumerTests
     [InlineData("failure")]
     [InlineData("expired")]
     [InlineData("rotation")]
-    [InlineData("oversized")]
     public async Task Options_discard_partial_or_changed_catalogues(string fault)
     {
         using var test = new OptionScene(fault);
         Assert.Null(await test.ReadAsync());
         Assert.InRange(test.Paths.Count, 1, 3);
+    }
+
+    [Theory]
+    [InlineData("missing", 0, 1, 2)]
+    [InlineData("oversized", 1, 0, 3)]
+    public async Task Options_use_one_list_when_the_other_is_missing_or_too_long(string project, int priorities, int components, int calls)
+    {
+        using var test = new OptionScene(project);
+        var row = await test.ReadAsync();
+        Assert.NotNull(row);
+        Assert.Equal(priorities, row.Priorities.Count);
+        Assert.Equal(components, row.Components.Count);
+        Assert.Equal(calls, test.Paths.Count);
     }
 
     [Fact]

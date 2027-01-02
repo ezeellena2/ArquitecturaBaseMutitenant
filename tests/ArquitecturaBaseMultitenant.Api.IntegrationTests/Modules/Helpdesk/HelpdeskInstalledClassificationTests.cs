@@ -257,6 +257,10 @@ public sealed partial class HelpdeskInstalledClassificationTests
         internal HttpStatusCode? Refusal { get; set; }
         /// <summary>Lo que pasa mientras el servicio externo todavía no contestó.</summary>
         internal Func<Uri, Task>? Before { get; set; }
+        /// <summary>Los campos del alta. Sin ninguno, Jira no deja leerla.</summary>
+        internal object[] Fields { get; set; } = [Field("components", 1), Field("priority", 1)];
+        /// <summary>Los de una mejora, si son distintos.</summary>
+        internal object[]? ImprovementFields { get; set; }
         internal int Tickets => tickets.Count;
         internal JsonElement LastTicket => tickets[^1];
 
@@ -297,7 +301,7 @@ public sealed partial class HelpdeskInstalledClassificationTests
                     Questions.Add(body);
                     if (Down) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
                     if (Refusal is { } refusal) return new HttpResponseMessage(refusal) { Content = JsonContent.Create(new { error = new { } }) };
-                    var message = new { role = "assistant", content = "```json\n{\"priorityId\":\"2\",\"componentId\":\"31\"}\n```" };
+                    var message = new { role = "assistant", content = $"```json\n{{{Choose(body)}}}\n```" };
                     return Ok(new
                     {
                         id = Generations + Questions.Count,
@@ -308,6 +312,15 @@ public sealed partial class HelpdeskInstalledClassificationTests
                 default:
                     throw new InvalidOperationException(uri.AbsolutePath);
             }
+        }
+
+        // Elige una opción de cada lista que le mandan, como haría el modelo.
+        private static string Choose(string body)
+        {
+            using var question = JsonDocument.Parse(body);
+            using var data = JsonDocument.Parse(question.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!);
+            return string.Join(',', new[] { ("priorities", "\"priorityId\":\"2\""), ("components", "\"componentId\":\"31\"") }
+                .Where(item => data.RootElement.TryGetProperty(item.Item1, out _)).Select(item => item.Item2));
         }
 
         private HttpResponseMessage Tracker(HttpMethod method, Uri uri, string body)
@@ -330,17 +343,11 @@ public sealed partial class HelpdeskInstalledClassificationTests
                         .ToDictionary(name => name, _ => new { havePermission = true }),
                 });
             if (path.StartsWith("/rest/api/3/issue/createmeta/SOP/issuetypes/", StringComparison.Ordinal))
-                return Ok(new
-                {
-                    startAt = 0,
-                    total = 2,
-                    maxResults = 100,
-                    fields = new object[]
-                    {
-                        new { fieldId = "components", allowedValues = new[] { new { id = "31", name = "Accesos" } } },
-                        new { fieldId = "priority", allowedValues = new[] { new { id = "2", name = "Alta" } } },
-                    },
-                });
+            {
+                var fields = path.EndsWith("/2", StringComparison.Ordinal) ? ImprovementFields ?? Fields : Fields;
+                return fields.Length == 0 ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                    : Ok(new { startAt = 0, total = fields.Length, maxResults = 100, fields });
+            }
             return path == "/rest/api/3/priority/2"
                 ? Ok(new { id = "2", name = "Alta", description = "Un bloqueo" })
                 : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);

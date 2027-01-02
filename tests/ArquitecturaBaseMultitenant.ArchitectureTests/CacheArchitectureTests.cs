@@ -36,6 +36,7 @@ public sealed class CacheArchitectureTests
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.PublicSiteReader",
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.ReferenceDataReader",
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.LegalReader",
+        "ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskClassificationIssueReader",
     };
 
     // Solo CacheKeys arma una clave con su alcance (t:, s:, u:, p:). AdvisoryLockKeys arma las de los locks con los mismos

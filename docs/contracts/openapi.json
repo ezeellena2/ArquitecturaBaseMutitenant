@@ -215386,11 +215386,43 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request; Settings.Jira.ServiceAccountEmailRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Settings.Jira.ServiceAccountEmailRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Esa clave es de una cuenta de servicio. Usá el correo de esa cuenta, que termina en @serviceaccount.atlassian.com. Está en admin.atlassian.com, en Directorio → Cuentas de servicio.",
+                      "code": "Settings.Jira.ServiceAccountEmailRequired",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "email": [
+                          "Esa clave es de una cuenta de servicio. Usá el correo de esa cuenta, que termina en @serviceaccount.atlassian.com. Está en admin.atlassian.com, en Directorio → Cuentas de servicio."
+                        ]
+                      }
+                    }
+                  },
+                  "Settings.Jira.ServiceAccountEmailRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "That key belongs to a service account. Use that account’s email, which ends in @serviceaccount.atlassian.com. Find it at admin.atlassian.com under Directory → Service accounts.",
+                      "code": "Settings.Jira.ServiceAccountEmailRequired",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "email": [
+                          "That key belongs to a service account. Use that account’s email, which ends in @serviceaccount.atlassian.com. Find it at admin.atlassian.com under Directory → Service accounts."
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -215511,6 +215543,13 @@
           }
         },
         "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Settings.Jira.ServiceAccountEmailRequired",
+            "field": "email",
+            "es": "Esa clave es de una cuenta de servicio. Usá el correo de esa cuenta, que termina en @serviceaccount.atlassian.com. Está en admin.atlassian.com, en Directorio → Cuentas de servicio.",
+            "en": "That key belongs to a service account. Use that account’s email, which ends in @serviceaccount.atlassian.com. Find it at admin.atlassian.com under Directory → Service accounts."
+          },
           {
             "status": 429,
             "code": "Security.RateLimit.Exceeded",
@@ -275519,6 +275558,18 @@
           }
         }
       },
+      "HelpdeskClassificationIssue": {
+        "enum": [
+          "NoOptions",
+          "TooManyOptions",
+          "Unreadable",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
+      },
       "HelpdeskConfirmationHttpRequest": {
         "required": [
           "resolution"
@@ -276219,6 +276270,17 @@
               },
               {
                 "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "classificationIssue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Con los dos presupuestos cargados, por qué Jira no puede recibir la sugerencia. Ausente si puede.",
+                "$ref": "#/components/schemas/HelpdeskClassificationIssue"
               }
             ]
           }

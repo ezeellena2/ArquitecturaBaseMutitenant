@@ -14,6 +14,10 @@ public sealed class PlatformJiraConnection : Entity, IGlobalSecurityAudited, IVe
     public const int MaxSiteLength = 2048;
     public const int MaxKeyLength = 4096;
 
+    // Atlassian separa las dos identidades: una clave de cuenta de servicio solo vale con el correo de esa cuenta.
+    private const string ServiceAccountDomain = "@serviceaccount.atlassian.com";
+    private const string ServiceAccountKeyPrefix = "ATSTT";
+
     private PlatformJiraConnection() : base(SingletonId) { }
 
     SecurityEventType IGlobalSecurityAudited.SecurityEventType => SecurityEventType.PlatformSettingsChanged;
@@ -34,6 +38,20 @@ public sealed class PlatformJiraConnection : Entity, IGlobalSecurityAudited, IVe
     public Guid? ModifiedBy { get; private set; }
 
     public static PlatformJiraConnection Create() => new();
+
+    public static bool IsServiceAccount(string email)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        return email.EndsWith(ServiceAccountDomain, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Jira rechaza esta combinación sin decir el motivo. Alcanza con el prefijo, que no identifica a la clave.</summary>
+    public static bool NeedsServiceAccount(string apiKey, Email email)
+    {
+        ArgumentNullException.ThrowIfNull(apiKey);
+        ArgumentNullException.ThrowIfNull(email);
+        return apiKey.StartsWith(ServiceAccountKeyPrefix, StringComparison.Ordinal) && !IsServiceAccount(email.Value);
+    }
 
     /// <summary>Solo el origen canónico de un sitio de Jira Cloud. Se verifica también la entrada antes de normalizar la ruta.</summary>
     public static string? NormalizeSite(string? value)
