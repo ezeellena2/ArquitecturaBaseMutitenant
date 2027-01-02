@@ -269,7 +269,7 @@ auditoria | Helpdesk | sí | HelpdeskSettings
 no-repetir | cuenta | sí | SignupController, LoginCodeController, AccountRecoveryController, AccountDeletionController, DataExportsController
 no-repetir | organizacion | sí | OrganizationDomainsController, OrganizationModulesController
 no-repetir | marca | no | El guardado compara la versión vigente y omite cambios idénticos
-no-repetir | usuarios | sí | OrganizationUsersController, RolesController, cuenta/InvitationsController
+no-repetir | usuarios | sí | OrganizationUsersController, RolesController, cuenta/InvitationsController, ActionRoleReplayContributor, ActionInvitationReplayContributor, ActionMemberRemovalReplayContributor
 no-repetir | empresas | sí | CompaniesController, CompanyMembersController, CompanyInvitationsController
 no-repetir | pagina-publica | no | Hay una sola página, y guardar o publicar pide la versión que se está viendo: un segundo toque no pisa nada
 no-repetir | personal | no | No tiene rutas propias que creen o manden algo: las de sus chats son de WhatsApp
@@ -277,7 +277,7 @@ no-repetir | plataforma | sí | PlatformTenantsController, PlatformOperatorsCont
 no-repetir | WhatsApp | sí | WhatsAppChatFileDurableContributor, WhatsAppAgentCreationIdempotencyContributor
 no-repetir | Assistant | sí | AssistantAudioDurableContributor
 no-repetir | Forms | sí | FormEntryIdempotencyContributor, FormDocumentRecordIdempotencyContributor
-no-repetir | Integrations | sí | IntegrationCredentialReplayContributor, IntegrationRoleReplayContributor
+no-repetir | Integrations | sí | IntegrationCredentialReplayContributor
 no-repetir | Helpdesk | sí | BusinessHelpdeskController
 
 # paneles: cada horario y cada tipo de mensaje se puede ubicar por la función a la que pertenece.

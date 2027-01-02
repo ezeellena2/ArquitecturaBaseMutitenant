@@ -8,6 +8,6 @@ public interface IDurableIdempotencyWriter
 {
     void Bind(string kind, Guid targetId);
 
-    /// <summary>Registra un efecto confirmado por MCP. Los pedidos de una persona conservan su propio protocolo.</summary>
-    void BindIntegration(string kind, Guid targetId);
+    /// <summary>Vincula un efecto del invocador de acciones. El guardado ordinario conserva su propio protocolo.</summary>
+    void BindReceipt(string kind, Guid targetId);
 }

@@ -25,9 +25,6 @@ public static class IntegrationsRegistration
             .AddScoped<IIntegrationToolsService, IntegrationToolsService>()
             .AddScoped<IDurableIdempotencyContributor, IntegrationCredentialReplayContributor>()
             .AddScoped<IntegrationCapabilityCaller>()
-            .AddScoped<IDurableIdempotencyContributor, IntegrationRoleReplayContributor>()
-            .AddScoped<IDurableIdempotencyContributor, IntegrationInvitationReplayContributor>()
-            .AddScoped<IDurableIdempotencyContributor, IntegrationMemberRemovalReplayContributor>()
             .AddIntegrationExpiry()
             .AddIntegrationFeedback();
 }

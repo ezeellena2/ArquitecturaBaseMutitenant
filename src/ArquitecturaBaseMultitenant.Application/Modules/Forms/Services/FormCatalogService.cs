@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
@@ -21,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// las fuentes de sus campos; el armado de las respuestas de lectura, su estado «No se puede usar» y los avisos de WhatsApp viven
 /// en <see cref="FormCatalogResponseBuilder"/>.
 /// </summary>
-internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalogRepository repository, IFormReader formReader,
+internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalogRepository repository, IDurableIdempotencyWriter idempotency,
     FormCatalogItemEditor editor, FormCatalogFieldEditor fieldEditor, FormCatalogFiltersPolicy filters, FormCatalogCreator creator,
     FormCatalogResponseBuilder responses, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormCatalogService> logger) : IFormCatalogService
@@ -81,8 +82,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         return OperationLog.RunAsync<PagedResult<FormCatalogUsedByRow>>(logger, clock, "ListFormCatalogUsedBy", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            if (await reader.FindAsync(catalogId, cancellationToken) is null) return FormCatalogErrors.NotFound;
-            return await formReader.ListUsingCatalogAsync(catalogId, request, cancellationToken);
+            return await responses.ListUsedByAsync(catalogId, request, cancellationToken);
         });
     }
 
@@ -219,6 +219,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
 
         if (!request.IsActive.Value) catalog.Deactivate();
         repository.MarkUpdated(catalog);
+        idempotency.BindReceipt(FormEditReceipts.Options, catalog.Id);
         return (catalog, identities, fields.Value.Identities);
     }
 
