@@ -113,7 +113,7 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
                 requests.Add(row, HelpdeskParticipant.ForAuthor(row));
                 uploads.Link(row.Id, received, video.Value);
                 await sync.SendAsync(token);
-                RecordChannel(row);
+                RecordChannel(row, origin);
                 idempotency.Bind(HelpdeskRequestIdempotencyContributor.ReferenceKind, row.Id);
                 committed = null;
                 return HelpdeskRequestIdempotencyContributor.Response(row.Id, row.Title);
@@ -140,9 +140,10 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
     }
 
     // Por dónde se confirmó solo queda en la auditoría: quien prestó el teléfono tiene que poder verlo.
-    private void RecordChannel(HelpdeskRequest row)
+    // El pedido guiado de Plataforma también nace con origen WhatsApp, pero no pasa por el canal de la organización.
+    private void RecordChannel(HelpdeskRequest row, HelpdeskRequestOrigin channel)
     {
-        if (row.Origin == HelpdeskRequestOrigin.WhatsApp)
+        if (channel == HelpdeskRequestOrigin.WhatsApp)
             audit.Record(AuditAction.Created, nameof(HelpdeskRequest), row.Id, new Dictionary<string, object?>());
     }
 
