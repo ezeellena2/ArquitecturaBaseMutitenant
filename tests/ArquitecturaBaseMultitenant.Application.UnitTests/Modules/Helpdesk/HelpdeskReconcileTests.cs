@@ -49,6 +49,19 @@ public sealed class HelpdeskReconcileTests
         Assert.Equal([true], cleanup);
     }
 
+    [Fact]
+    public async Task A_ticket_that_is_not_a_request_does_not_stop_the_others()
+    {
+        Page(null, new(default, "9", Now.AddMinutes(-1)), new(other, "2", Now));
+        Assert.Equal(JobRunOutcome.Completed, (await RunAsync()).Outcome);
+        Assert.Equal(["2"], scheduled);
+        // A un pedido vinculado le quitaron las etiquetas: se relee solo ese, que queda para revisar.
+        Page(null, new(default, "1", Now), new(other, "2", Now));
+        Assert.Equal(JobRunOutcome.Completed, (await RunAsync()).Outcome);
+        Assert.Equal(["2", "1", "2"], scheduled);
+        Assert.Equal([true, true], cleanup);
+    }
+
     [Theory]
     [InlineData("cycle")]
     [InlineData("empty")]

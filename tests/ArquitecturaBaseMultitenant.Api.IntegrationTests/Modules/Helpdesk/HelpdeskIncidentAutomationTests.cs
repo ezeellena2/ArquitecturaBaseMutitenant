@@ -1,8 +1,10 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -83,6 +85,49 @@ public sealed class HelpdeskIncidentAutomationTests
     }
 
     [Fact]
+    public async Task A_request_and_a_platform_failure_in_the_same_daily_page_are_both_read()
+    {
+        await using var database = new ApiFactory();
+        await database.InitializeAsync();
+        var jira = new HelpdeskIncidentSimulation();
+        using var host = Start(database, jira);
+        using var client = Client(host);
+        var tenant = await EnableAsync(host, client);
+        var request = await SeedLinkedAsync(host, tenant, "80001");
+        var key = Guid.CreateVersion7().ToString("N");
+        var at = TimeProvider.System.GetUtcNow().UtcDateTime.AddHours(-1);
+        Assert.Equal(HelpdeskFailureAction.Create, await CaptureAsync(host, null, key, at));
+        jira.Close((await ReadAsync(host, key)).Reference, at.AddMinutes(1));
+        jira.Move(new(tenant, request), "80001");
+
+        Assert.Equal(JobRunOutcome.Completed, (await DailyAsync(host)).Outcome);
+
+        Assert.Equal(HelpdeskRequestStatus.Resolved, (await ReadAsync(host, key)).Status);
+        await using var scope = HelpdeskPermissionChange.Open(host.Services, tenant);
+        Assert.NotNull((await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<HelpdeskRequest>()
+            .AsNoTracking().SingleAsync(row => row.TenantId == tenant && row.Id == request, Ct)).RefreshPendingSinceUtc);
+    }
+
+    /// <summary>Un pedido ya entregado y leído, sin nada pendiente.</summary>
+    private static async Task<Guid> SeedLinkedAsync(WebApplicationFactory<Program> host, Guid tenant, string number)
+    {
+        await using var scope = HelpdeskPermissionChange.Open(host.Services, tenant);
+        var services = scope.ServiceProvider;
+        var at = TimeProvider.System.GetUtcNow().UtcDateTime.AddHours(-2);
+        var row = HelpdeskRequest.CreateForIntegration(Guid.NewGuid(), HelpdeskRequestType.Problem, "Prueba", "Detalle", at).Value;
+        Assert.True(row.LinkTicket(number, "SOP-" + number, at));
+        Assert.True(row.ApplyStatus(HelpdeskRequestStatus.InProgress, at.AddMinutes(1)));
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().Add(row);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        Assert.True((await services.GetRequiredService<IHelpdeskInboxService>().PublishAsync(row.Id, Ct)).IsSuccess);
+        return row.Id;
+    }
+
+    [Fact]
     public async Task The_scheduled_dispatcher_recovers_both_pages_of_previously_captured_incidents()
     {
         await using var database = new ApiFactory { BackgroundJobs = false };
@@ -123,10 +168,10 @@ public sealed class HelpdeskIncidentAutomationTests
             builder.ConfigureTestServices(services => services.AddHelpdeskIncidentSimulation(jira));
         });
 
-    private static async Task DailyAsync(WebApplicationFactory<Program> host)
+    private static async Task<ScheduledJobResult> DailyAsync(WebApplicationFactory<Program> host)
     {
         await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<HelpdeskDailyJob>().RunAsync(Ct);
+        return await scope.ServiceProvider.GetRequiredService<HelpdeskDailyJob>().RunAsync(Ct);
     }
 
     private static async Task<HelpdeskIncident> ReadAsync(WebApplicationFactory<Program> host, string key)

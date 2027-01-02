@@ -244,6 +244,29 @@ public sealed partial class JiraTicketClientTests
         Assert.Empty(foreign.Items);
     }
 
+    [Fact]
+    public async Task A_platform_failure_shares_the_page_with_a_request_but_never_without_the_installation_label()
+    {
+        const string root = Site + "/rest/api/3/issue/";
+        using var scene = new Scene(call => Json(new
+        {
+            issues = new[]
+            {
+                Issue(),
+                Issue(id: "124", self: root + "124", labels: [Customer, $"S-{Guid.CreateVersion7():N}"]),
+                Issue(id: "125", self: root + "125", labels: call == 1 ? [Customer] : ["cliente-otro"]),
+            },
+            isLast = true,
+        }));
+        var page = await scene.Issuer.ChangesAsync(null, Ct);
+        Assert.Equal(HelpdeskTicketOutcome.Linked, page.Outcome);
+        Assert.Equal(["123", "124", "125"], page.Items.Select(item => item.JiraId));
+        Assert.Equal([Target, default, default], page.Items.Select(item => item.Target));
+        var foreign = await scene.Issuer.ChangesAsync(null, Ct);
+        Assert.Equal(HelpdeskTicketOutcome.Inaccessible, foreign.Outcome);
+        Assert.Empty(foreign.Items);
+    }
+
     private static object Issue(string id = "123", string self = Self, string project = "SOP",
         string[]? labels = null, string category = "new") =>
         new

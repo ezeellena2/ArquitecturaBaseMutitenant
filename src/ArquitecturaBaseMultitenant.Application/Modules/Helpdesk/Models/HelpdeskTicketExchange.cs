@@ -65,6 +65,7 @@ public sealed record HelpdeskTicketResult(HelpdeskTicketOutcome Outcome, string?
     public override string ToString() => nameof(HelpdeskTicketResult);
 }
 
+/// <summary>Un destino inválido es un ticket de la instalación que no identifica un pedido, como una falla de Plataforma.</summary>
 public sealed record HelpdeskTicketChange(HelpdeskTicketTarget Target, string JiraId, DateTime UpdatedAtUtc)
 {
     public override string ToString() => nameof(HelpdeskTicketChange);

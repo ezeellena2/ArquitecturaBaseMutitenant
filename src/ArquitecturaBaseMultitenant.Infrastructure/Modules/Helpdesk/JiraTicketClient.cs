@@ -140,7 +140,9 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var issue in issues)
         {
-            if (!Match(issue, out var target)) return new(HelpdeskTicketOutcome.Inaccessible, []);
+            // Las fallas de Plataforma y lo que se cargó a mano llevan la etiqueta de la instalación, pero no son pedidos.
+            if (!IsInstalled(issue)) return new(HelpdeskTicketOutcome.Inaccessible, []);
+            _ = Match(issue, out var target);
             if (!seen.Add(issue.Id!) || Updated(issue.Fields?.Updated) is not { } updated)
                 return new(HelpdeskTicketOutcome.Unavailable, []);
             changes.Add(new(target, issue.Id!, updated));
@@ -256,6 +258,10 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         return issue is { Fields: { Project.Key: "SOP", Labels: { } labels } } && IdentityMatches(issue)
             && HelpdeskTicketTarget.TryFromLabels(labels, Customer, out target);
     }
+
+    private bool IsInstalled(Issue? issue) =>
+        issue is { Fields: { Project.Key: "SOP", Labels: { } labels } } && IdentityMatches(issue)
+        && labels.Contains(Customer, StringComparer.Ordinal);
 
     private bool IdentityMatches(Issue issue) =>
         NumericId(issue.Id) && issue.Key is { } key && key.StartsWith("SOP-", StringComparison.Ordinal)

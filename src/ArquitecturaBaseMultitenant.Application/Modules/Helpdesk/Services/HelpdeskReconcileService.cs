@@ -49,9 +49,10 @@ internal sealed class HelpdeskReconcileService(HelpdeskTicketIssuer tickets, IHe
                 foreach (var change in page.Items)
                 {
                     if (!linked.TryGetValue(change.JiraId, out var link)) continue;
-                    if (link.Target != change.Target) return Incomplete;
+                    if (change.Target.IsValid && link.Target != change.Target) return Incomplete;
+                    // Si al ticket vinculado le quitaron las etiquetas, la relectura deja solo ese pedido para revisar.
                     if (change.UpdatedAtUtc <= link.UpdatedAtUtc) continue;
-                    var result = await webhook.ScheduleRefreshAsync(change, ct);
+                    var result = await webhook.ScheduleRefreshAsync(change with { Target = link.Target }, ct);
                     if (result.IsFailure) return result.Error;
                     if (result.Value) scheduled++;
                 }
@@ -61,7 +62,7 @@ internal sealed class HelpdeskReconcileService(HelpdeskTicketIssuer tickets, IHe
 
     // La consulta usa updated e id numérico ascendentes. Los ids llegan como texto y pueden superar un entero local.
     private static bool IsValidChange(HelpdeskTicketChange item, DateTime fromUtc, DateTime nowUtc) =>
-        item.Target.IsValid && !string.IsNullOrEmpty(item.JiraId) && item.JiraId.All(char.IsAsciiDigit)
+        !string.IsNullOrEmpty(item.JiraId) && item.JiraId.All(char.IsAsciiDigit)
         && item.UpdatedAtUtc.Kind == DateTimeKind.Utc && item.UpdatedAtUtc >= fromUtc && item.UpdatedAtUtc <= nowUtc;
 
     private static bool Follows(HelpdeskTicketChange previous, HelpdeskTicketChange current) =>
