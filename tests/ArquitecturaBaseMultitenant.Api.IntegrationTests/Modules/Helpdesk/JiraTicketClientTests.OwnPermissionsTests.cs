@@ -61,6 +61,18 @@ public sealed partial class JiraTicketClientTests
         await AssertInconclusiveAsync(broken);
         using var slow = new CloudTransport { Permissions = () => throw new TaskCanceledException("sintético") };
         await AssertInconclusiveAsync(slow);
+        using var hanging = new CloudTransport { Hanging = () => { } };
+        await AssertInconclusiveAsync(hanging);
+    }
+
+    [Fact]
+    public async Task Own_permissions_stop_when_the_caller_cancels()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        using var transport = new CloudTransport { Hanging = caller.Cancel };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new JiraAccountClient(transport, [new Project("SOP")])
+            .CheckAsync(new(CloudSite, Email.Create(NativeEmail).Value, "synthetic", null), caller.Token));
+        Assert.Equal(2, transport.Authenticated.Count);
     }
 
     [Theory]

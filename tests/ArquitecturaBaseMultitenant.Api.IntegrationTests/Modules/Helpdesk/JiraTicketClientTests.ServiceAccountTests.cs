@@ -83,6 +83,7 @@ public sealed partial class JiraTicketClientTests
         public string ResponseOrigin { get; init; } = CloudSite;
         public Func<HttpResponseMessage>? Permissions { get; init; }
         public bool Active { get; init; } = true;
+        public Action? Hanging { get; init; }
         public HttpClient CreateClient(string name) => new(this, false);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -99,7 +100,12 @@ public sealed partial class JiraTicketClientTests
 
             Authenticated.Add(url);
             Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
-            if (request.Method == HttpMethod.Get && url.Contains("/mypermissions?", StringComparison.Ordinal)) return Permissions!();
+            if (request.Method == HttpMethod.Get && url.Contains("/mypermissions?", StringComparison.Ordinal))
+            {
+                Hanging?.Invoke();
+                if (Hanging is not null) await Task.Delay(Timeout.Infinite, ct);
+                return Permissions!();
+            }
             if (request.Method == HttpMethod.Get) return Json(new { active = Active, accountId = "cuenta" });
             Assert.Equal(HttpMethod.Post, request.Method);
             var fields = (await request.Content!.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("fields");
