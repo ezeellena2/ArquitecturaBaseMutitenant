@@ -54,6 +54,12 @@ Entrá en **Plataforma → Configuración → Integraciones → Conexión con Ji
   <img src="/manual/plataforma/img/jira-alta.jpg" alt="Alta de la cuenta técnica de Jira con el sitio, el correo y el campo de clave vacío." />
 </Frame>
 
+Si al lado de un permiso dice **falta**, pedile a quien administra Jira que lo habilite para la cuenta técnica en el proyecto de Soporte y volvé a probar. Cuando la conexión ya está guardada, los permisos se ven debajo de su estado después de cada prueba.
+
+<Frame caption="La prueba avisa si a la cuenta le falta un permiso en el proyecto de Soporte.">
+  <img src="/manual/plataforma/img/jira-permisos.jpg" alt="Prueba correcta de Jira con permiso para ver, crear y comentar pedidos, y el aviso de que falta cambiar el estado." />
+</Frame>
+
 Si aparece **Revisar acceso**, comprobá el sitio, la cuenta y sus permisos.
 
 - Para probar una clave distinta, elegí **Revisar conexión**, volvé a ingresar la clave y probala antes de guardar.
@@ -167,7 +173,7 @@ Durante una renovación, completá el motivo y probá la clave. Intentá salir y
 
 Simulá un rechazo al renovar y comprobá que se conserve la conexión anterior. Hacé vencer una prueba antes de guardar y verificá que se pida volver a leer la configuración. Al cambiar de cuenta o perder el permiso, el borrador debe desaparecer.
 
-En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Con una cuenta de servicio, simulá primero un sitio sin identificador de nube válido. La prueba debe fallar antes de enviar la clave. Repetí con el identificador correcto y verificá que la consulta de identidad se dirija solo a la nube de ese sitio. Probá también una conexión anterior con su dirección habitual. Con el proyecto de Soporte configurado, simulá los cuatro permisos concedidos, uno denegado y una respuesta incompleta. Deben verse los cuatro permitidos, el que falta o el aviso de que no se pudieron comprobar, y en los tres casos se puede guardar. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
+En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Con una cuenta de servicio, simulá primero un sitio sin identificador de nube válido. La prueba debe fallar antes de enviar la clave. Repetí con el identificador correcto y verificá que la consulta de identidad se dirija solo a la nube de ese sitio. Probá también una conexión anterior con su dirección habitual. Con el proyecto de Soporte configurado, simulá los cuatro permisos concedidos, uno denegado y una respuesta incompleta. Deben verse los cuatro permitidos, el que falta o el aviso de que no se pudieron comprobar, y en los tres casos se puede guardar. Tocá **Volver a editar** y comprobá que los permisos desaparezcan hasta la próxima prueba. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
 
 Simulá un rechazo en el alta. Verificá que aparezca **Revisar conexión** sin **Volver a probar**. Ingresá otra clave ficticia, probala, completá el alta con un motivo y recargá la página. Buscá **Conectada**, la fecha de la prueba y el último cambio. Comprobá que la clave no aparezca.
 
