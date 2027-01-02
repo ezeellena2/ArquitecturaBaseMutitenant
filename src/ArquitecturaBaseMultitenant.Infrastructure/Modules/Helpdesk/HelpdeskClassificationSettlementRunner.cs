@@ -14,33 +14,42 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 /// nunca vuelve a clasificar ni a enviar el pedido, y una falla no frena a las demás.
 /// </summary>
 internal sealed class HelpdeskClassificationSettlementRunner(HelpdeskClassificationPendingReader pending, TenantJobRunner runner,
-    ILogger<HelpdeskClassificationSettlementRunner> logger) : IHelpdeskClassificationSettlement
+    TimeProvider clock, ILogger<HelpdeskClassificationSettlementRunner> logger) : IHelpdeskClassificationSettlement
 {
     private const int PageSize = 50;
     // Con la cuenta caída o la clave revocada, no insistir con cada reserva. La próxima pasada las retoma.
     private const int MaxUnresolvedInARow = 20;
 
-    public async Task<int> RunAsync(CancellationToken ct)
+    public async Task<HelpdeskClassificationSettlementResult> RunAsync(CancellationToken ct)
     {
         var failures = 0;
         var unresolved = 0;
+        var left = false;
+        var page = new Queue<HelpdeskTicketTarget>();
         (DateOnly, Guid)? cursor = null;
-        do
+        var last = false;
+        var finished = await CleanupDrain.RunAsync(clock, [SettleNextAsync], ct);
+        if (!finished) CleanupDrain.LogUnfinished(logger, HelpdeskDailyJob.Id);
+        return new(failures, !finished, left);
+
+        // Una reserva por vuelta: el tiempo se mira entre una y otra.
+        async Task<bool> SettleNextAsync(CancellationToken token)
         {
-            var (items, next) = await pending.PageAsync(cursor, PageSize, ct);
-            foreach (var target in items)
+            if (page.Count == 0)
             {
-                ct.ThrowIfCancellationRequested();
-                var settled = await SettleAsync(target, ct);
-                if (settled == false) failures++;
-                unresolved = settled == true ? 0 : unresolved + 1;
-                if (unresolved == MaxUnresolvedInARow) return failures;
+                var (items, next) = await pending.PageAsync(cursor, PageSize, token);
+                foreach (var item in items) page.Enqueue(item);
+                cursor = next;
+                last = next is null;
             }
 
-            cursor = next;
-        } while (cursor is not null);
-
-        return failures;
+            if (!page.TryDequeue(out var target)) return false;
+            var settled = await SettleAsync(target, token);
+            if (settled == false) failures++;
+            if (settled != true) left = true;
+            unresolved = settled == true ? 0 : unresolved + 1;
+            return unresolved < MaxUnresolvedInARow && (page.Count > 0 || !last);
+        }
     }
 
     // Null si el costo todavía no está disponible.

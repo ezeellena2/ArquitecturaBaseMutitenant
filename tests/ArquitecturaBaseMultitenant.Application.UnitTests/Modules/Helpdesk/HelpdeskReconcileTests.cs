@@ -24,6 +24,7 @@ public sealed class HelpdeskReconcileTests
     private readonly List<string?> visited = [];
     private readonly List<string> scheduled = [];
     private readonly List<bool> cleanup = [];
+    private IHelpdeskClassificationSettlement? costs;
 
     [Fact]
     public async Task No_remote_calls_without_any_link_and_cleanup_always_runs()
@@ -77,6 +78,26 @@ public sealed class HelpdeskReconcileTests
         Assert.DoesNotContain("3", scheduled);
     }
 
+    [Theory]
+    [InlineData(0, false, false, JobRunOutcome.Completed, false)]
+    [InlineData(0, false, true, JobRunOutcome.Partial, true)]
+    [InlineData(0, true, true, JobRunOutcome.Partial, true)]
+    [InlineData(1, false, true, JobRunOutcome.Partial, true)]
+    public async Task Costs_left_for_tomorrow_are_reported_and_never_hold_the_cleanup(int failures, bool outOfTime, bool pending,
+        JobRunOutcome expected, bool hasPending)
+    {
+        costs = InterfaceStub.Of<IHelpdeskClassificationSettlement>(new()
+        {
+            [nameof(IHelpdeskClassificationSettlement.RunAsync)] = _ =>
+                Task.FromResult(new HelpdeskClassificationSettlementResult(failures, outOfTime, pending)),
+        });
+        var result = await RunAsync(linked: false);
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal(hasPending, result.HasPendingWork);
+        Assert.Equal(failures == 0 ? null : failures, result.FailedScopes);
+        Assert.Equal([true], cleanup);
+    }
+
     private void Page(string? next, params HelpdeskTicketChange[] changes) =>
         pages.Enqueue(new(HelpdeskTicketOutcome.Linked, changes, next));
 
@@ -119,6 +140,6 @@ public sealed class HelpdeskReconcileTests
         var service = new HelpdeskReconcileService(new HelpdeskTicketIssuer(client), repository, webhook,
             new HelpdeskAvailability(installed, false), new FakeTimeProvider(new DateTimeOffset(Now)),
             NullLogger<HelpdeskReconcileService>.Instance);
-        return new HelpdeskDailyJob(service, retention).RunAsync(Ct);
+        return new HelpdeskDailyJob(service, retention, classification: costs).RunAsync(Ct);
     }
 }

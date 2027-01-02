@@ -67,11 +67,11 @@ public sealed partial class HelpdeskInstalledClassificationTests
         await AssertLedgerAsync(app.Services, id, held: true, 0m);
 
         // Mientras el costo no está disponible se conserva el máximo. Después lo reemplaza, una sola vez.
-        Assert.Equal(0, await SettleAsync(app.Services));
+        Assert.Equal(new(0, false, true), await SettleAsync(app.Services));
         await AssertLedgerAsync(app.Services, id, held: true, 0m);
         net.Cost = 0.000213m;
-        Assert.Equal(0, await SettleAsync(app.Services));
-        Assert.Equal(0, await SettleAsync(app.Services));
+        Assert.Equal(new(0, false, false), await SettleAsync(app.Services));
+        Assert.Equal(new(0, false, false), await SettleAsync(app.Services));
         await AssertLedgerAsync(app.Services, id, held: false, 0.000213m);
 
         // Con el servicio caído el pedido sale igual, una vez.
@@ -195,7 +195,7 @@ public sealed partial class HelpdeskInstalledClassificationTests
             Assert.True((await step.ExecuteAsync(id, Ct)).IsSuccess);
     }
 
-    private static async Task<int> SettleAsync(IServiceProvider provider)
+    private static async Task<HelpdeskClassificationSettlementResult> SettleAsync(IServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IHelpdeskClassificationSettlement>().RunAsync(Ct);

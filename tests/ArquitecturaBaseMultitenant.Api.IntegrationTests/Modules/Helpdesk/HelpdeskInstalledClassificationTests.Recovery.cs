@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -10,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -91,6 +93,35 @@ public sealed partial class HelpdeskInstalledClassificationTests
         await AssertLedgerAsync(app.Services, id, held: false, 0.000213m);
     }
 
+    [Fact]
+    public async Task A_slow_account_stops_the_pass_on_time_and_reports_what_is_left()
+    {
+        await using var database = new ApiFactory();
+        await database.InitializeAsync();
+        using var net = new Network();
+        var clock = new FakeTimeProvider();
+        await using var app = Install(database, net, services => services.AddScoped<IHelpdeskClassificationSettlement>(provider =>
+            ActivatorUtilities.CreateInstance<HelpdeskClassificationSettlementRunner>(provider, clock)));
+        using var admin = await FundedAsync(app);
+        using var member = Client(app);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(app, member,
+            await AccountJourney.RegisterAsync(app, member, Ct), "Cuenta lenta");
+        var ids = new List<Guid>();
+        foreach (var title in new[] { "Uno", "Dos", "Tres" }) ids.Add(await SendAsync(app, member, tenant, title));
+
+        net.Cost = 0.0002m;
+        net.Before = uri =>
+        {
+            if (uri.AbsolutePath == "/api/v1/generation") clock.Advance(TimeSpan.FromMinutes(3));
+            return Task.CompletedTask;
+        };
+        Assert.Equal(new(0, true, false), await SettleAsync(app.Services));
+        Assert.Single(await EntriesAsync(app.Services, [.. ids]), entry => entry.Charge is null);
+
+        Assert.Equal(new(0, false, false), await SettleAsync(app.Services));
+        Assert.All(await EntriesAsync(app.Services, [.. ids]), entry => Assert.Equal(0.0002m, entry.Charge));
+    }
+
     /// <summary>Las dos conexiones comprobadas y presupuesto de sobra. Devuelve la sesión del operador.</summary>
     private static async Task<HttpClient> FundedAsync(WebApplicationFactory<Program> app)
     {
@@ -137,6 +168,15 @@ public sealed partial class HelpdeskInstalledClassificationTests
         await using var scope = provider.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
         return (await scope.ServiceProvider.GetRequiredService<IHelpdeskInboxRepository>().ReadRequestAsync(id, Ct))!;
+    }
+
+    private static async Task<PlatformClassificationOperation[]> EntriesAsync(IServiceProvider provider, Guid[] ids)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<PlatformClassificationOperation>()
+            .AsNoTracking().Where(row => ids.Contains(row.OperationId)).ToArrayAsync(Ct);
+        Assert.Equal(ids.Length, rows.Length);
+        return rows;
     }
 
     /// <summary>Guarda la referencia en la misma conexión del turno y tarda lo suficiente para que venza la espera.</summary>

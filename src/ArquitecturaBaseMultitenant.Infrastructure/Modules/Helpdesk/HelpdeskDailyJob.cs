@@ -23,8 +23,9 @@ internal sealed class HelpdeskDailyJob(IHelpdeskReconcileService reconciliation,
         var complete = incidents is null || await incidents.ReconcileAsync(ct);
         var cleanup = await retention.RunAsync(read.IsSuccess && complete, ct);
         // Los costos no condicionan la retención: una cuenta de IA caída no conserva pedidos de más.
-        var costs = classification is null ? 0 : await classification.RunAsync(ct);
-        var failures = costs + (read.IsFailure ? 1 : 0) + (cleanup.IsFailure ? 1 : 0) + (complete ? 0 : 1);
-        return CleanupProgress.Result(failures, false, read.IsSuccess ? read.Value : null, retained: failures != 0);
+        var costs = classification is null ? null : await classification.RunAsync(ct);
+        var failures = (costs?.Failures ?? 0) + (read.IsFailure ? 1 : 0) + (cleanup.IsFailure ? 1 : 0) + (complete ? 0 : 1);
+        return CleanupProgress.Result(failures, costs is { OutOfTime: true }, read.IsSuccess ? read.Value : null,
+            retained: failures != 0 || costs is { Pending: true });
     }
 }
