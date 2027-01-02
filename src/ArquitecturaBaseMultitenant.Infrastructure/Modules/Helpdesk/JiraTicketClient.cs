@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>Habla con una instalación fija de Jira. Un fallo nunca devuelve cuerpos, rutas, etiquetas ni secretos.</summary>
-internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock, string? reporterId = null)
+internal sealed partial class JiraTicketClient(HttpClient http, IOptions<HelpdeskOptions> options, TimeProvider clock, string? accountId = null)
     : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient
 {
     private const string IssuePath = "rest/api/3/issue";
@@ -73,6 +73,7 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
     {
         if (!draft.Target.IsValid || !Enum.IsDefined(draft.Type)) return new(HelpdeskTicketOutcome.Inaccessible);
         var typeId = draft.Type == HelpdeskRequestType.Problem ? Jira.ProblemIssueTypeId : Jira.ImprovementIssueTypeId;
+        // Jira pone como informante a la cuenta que crea. Mandarlo exigiría además el permiso de modificar informantes.
         var fields = new Dictionary<string, object>
         {
             ["project"] = new { key = Jira.ProjectKey },
@@ -86,7 +87,6 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
             fields.Add("priority", new { id = choice.PriorityId });
             fields.Add("components", new[] { new { id = choice.ComponentId } });
         }
-        if (reporterId is not null) fields.Add("reporter", new { id = reporterId });
         var body = new { fields };
         var response = await SendJsonAsync<Issue>(HttpMethod.Post, IssuePath, body, HttpStatusCode.Created, ct,
             classified: draft.Classification is not null);
