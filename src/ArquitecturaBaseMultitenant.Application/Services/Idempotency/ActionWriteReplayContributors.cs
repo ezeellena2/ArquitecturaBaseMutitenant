@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotenc
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -35,6 +36,37 @@ internal sealed class ActionInvitationReplayContributor(IInvitationReader invita
             || !await caller.CanInvokeAsync(Access.Business, [Permissions.Users.Invite], null, null, cancellationToken))
             return InvitationErrors.NotFound;
         return IntegrationWriteReceipts.InvitationIssued(targetId);
+    }
+}
+
+/// <summary>Entrega el pedido de un módulo solo si sigue en la organización y quien lo pidió todavía administra los módulos.</summary>
+internal sealed class ActionModuleRequestReplayContributor(IOrganizationModuleStateReader modules, IIdempotentRequestContext context)
+    : IDurableIdempotencyContributor
+{
+    public string Kind => ActionWriteReceipts.ModuleRequest;
+
+    public async Task<Result<IdempotentReplayResponse>> ReplayAsync(Guid targetId, CancellationToken cancellationToken)
+    {
+        if (context.ActionCaller is not { } caller || await modules.FindRequestKeyAsync(targetId, cancellationToken) is null
+            || !await caller.CanInvokeAsync(Access.Business, [Permissions.Modules.Manage], null, null, cancellationToken))
+            return ModuleRequestErrors.NotFound;
+        return ActionWriteReceipts.ModuleRequested(targetId);
+    }
+}
+
+/// <summary>Confirma el cambio de estado original, sin atribuirle el estado que la persona tenga después.</summary>
+internal sealed class ActionMemberStatusReplayContributor(IOrganizationUserReader users, IIdempotentRequestContext context, TimeProvider clock)
+    : IDurableIdempotencyContributor
+{
+    public string Kind => ActionWriteReceipts.MemberStatus;
+
+    public async Task<Result<IdempotentReplayResponse>> ReplayAsync(Guid targetId, CancellationToken cancellationToken)
+    {
+        if (context.ActionCaller is not { } caller
+            || await users.FindByIdAsync(targetId, clock.GetUtcNow().UtcDateTime, cancellationToken) is null
+            || !await caller.CanInvokeAsync(Access.Business, [Permissions.Users.Manage], null, null, cancellationToken))
+            return MemberErrors.NotFound;
+        return ActionWriteReceipts.MemberStatusChanged(targetId);
     }
 }
 

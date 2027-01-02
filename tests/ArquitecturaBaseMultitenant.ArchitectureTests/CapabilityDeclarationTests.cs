@@ -81,6 +81,29 @@ public sealed partial class CapabilityDeclarationTests
     }
 
     [Fact]
+    public void Every_button_action_open_to_a_linked_channel_can_be_saved_by_the_server()
+    {
+        var writers = typeof(ControllerResultExtensions).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IAssistantActionWriter).IsAssignableFrom(type))
+            .Select(type => type.GetConstructors().Single())
+            .Select(constructor => (IAssistantActionWriter)constructor.Invoke(new object?[constructor.GetParameters().Length]))
+            .ToArray();
+        // Una ruta con dos escritores tira una excepción al guardar, en lugar de guardar.
+        Assert.Empty(writers.SelectMany(writer => writer.SaveRoutes).GroupBy(route => route, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1).Select(group => group.Key));
+        Assert.Empty(ButtonActionsWithoutWriter(DeclaredActions(), writers));
+        // Sin escritores, el control marca las acciones que hoy se confirman con un botón.
+        Assert.NotEmpty(ButtonActionsWithoutWriter(DeclaredActions(), []));
+    }
+
+    private static IEnumerable<string> ButtonActionsWithoutWriter(IEnumerable<AssistantActionDefinition> actions,
+        IReadOnlyCollection<IAssistantActionWriter> writers) =>
+        actions.Where(action => action.ConfirmIn == AssistantActionConfirmIn.Chat
+                && action.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business)
+                && !writers.Any(writer => writer.SaveRoutes.Contains(action.SaveRoute, StringComparer.Ordinal)))
+            .Select(action => $"{action.Key}: se confirma con un botón y no tiene un ActionWriter para «{action.SaveRoute}»");
+
+    [Fact]
     public void Every_read_dataset_and_action_has_bilingual_area_texts_and_no_central_read_duplicates()
     {
         var violations = new List<string>();

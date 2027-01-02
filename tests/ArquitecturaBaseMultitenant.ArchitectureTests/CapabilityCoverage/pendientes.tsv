@@ -255,7 +255,6 @@ Business	POST api/organization/whatsapp/phone-imports/preview
 Business	POST api/organization/whatsapp/teams
 Business	POST api/organization/whatsapp/templates
 Business	POST api/organization/whatsapp/unanswered-topics/{id}/review
-Business	POST api/users/invitations/{invitationid}/resend
 Business	PUT api/companies/{companyid}
 Business	PUT api/companies/{companyid}/members/{memberid}/roles
 Business	PUT api/companies/{companyid}/members/{memberid}/status
@@ -279,7 +278,6 @@ Business	PUT api/organization/whatsapp/numbers/{id}
 Business	PUT api/organization/whatsapp/numbers/{id}/bot
 Business	PUT api/organization/whatsapp/settings
 Business	PUT api/organization/whatsapp/teams/{id}
-Business	PUT api/users/{memberid}/status
 Platform	DELETE api/me/login-methods/{methodid}
 Platform	DELETE api/platform/accounts/{id}/operator
 Platform	DELETE api/platform/assistant/conversations/{id}

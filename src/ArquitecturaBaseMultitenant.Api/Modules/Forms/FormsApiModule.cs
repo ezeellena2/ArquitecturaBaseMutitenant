@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using Microsoft.AspNetCore.Http.Timeouts;
@@ -18,6 +19,11 @@ public static class FormsApiModule
     {
         services.AddSingleton<IHttpContractContributor, FormsContractContributor>();
         services.AddSingleton<FormsEntryUploadQueue>();
+        services.AddScoped<IAssistantActionWriter, FormCatalogActionWriter>();
+        services.AddScoped<IAssistantActionWriter, FormSettingsActionWriter>();
+        services.AddScoped<IAssistantActionWriter, FormFolderActionWriter>();
+        services.AddScoped<IAssistantActionWriter, FormPersonDataActionWriter>();
+        services.AddScoped<IAssistantActionWriter, FormDocumentActionWriter>();
         services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
         services.AddScoped<IMcpActionWriter, FormSettingsMcpWriter>();
         services.AddScoped<IMcpActionWriter, FormMissingTopicMcpWriter>();

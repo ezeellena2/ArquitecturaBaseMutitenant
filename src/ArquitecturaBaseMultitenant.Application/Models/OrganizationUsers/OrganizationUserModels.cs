@@ -77,4 +77,7 @@ public sealed record UpdateOrganizationUserRequest(Guid MemberId, IReadOnlyColle
 
 public sealed record ChangeOrganizationUserStatusRequest(Guid MemberId, bool? IsActive, uint? Version);
 
+/// <summary>La invitación que se reenvía: la ruta emite otra y esta deja de valer.</summary>
+public sealed record ResendOrganizationInvitationRequest(Guid InvitationId);
+
 public sealed record RemoveOrganizationUserRequest(Guid MemberId, uint? Version);

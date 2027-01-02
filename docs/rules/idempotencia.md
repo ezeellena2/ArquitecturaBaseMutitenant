@@ -36,13 +36,14 @@ flowchart TD
 - El vínculo va en `DurableIdempotencyBindings` (o `PlatformDurableIdempotencyBindings`) y se confirma en la misma unidad de trabajo que el efecto. Cada caso nuevo se declara con un `IDurableIdempotencyContributor`, sin sumar `IdempotencyKey` ni `BodyHash` a una tabla de negocio.
 - **`DurableStream`:** admite un stream; este mecanismo no lo habilita para replay.
 - **Escrituras por MCP:** el dueño del vínculo es la credencial de integración firmada, y la ruta lógica es `mcp:<herramienta>`.
+- **Acciones confirmadas en otro canal:** el dueño es la persona, la clave es la del intento de la propuesta y la ruta lógica es `action:<id>@<versión>`. Un pedido HTTP empieza siempre con `/`, así que no la puede imitar. El servicio deja el vínculo con `BindReceipt`, que no hace nada si el guardado viene de la pantalla.
 
 ### Qué revalida el replay
 - Toda acción durable declara su verificador. `[IdempotencyDurable]` usa `DurableIdempotencyAdapter` por defecto. Para uno propio se indica su tipo concreto. Autoriza antes de reservar y busca su vínculo privado antes de consultar la reserva global.
 - Antes del replay, el módulo revalida el dueño, el acceso, la organización, la cuenta, la membresía, los legales, la habilitación, los permisos y el objeto. Vencer las 24 h, perder la confirmación o cortar la respuesta después del commit no habilitan repetir un efecto ya confirmado.
 - Lo borrado deja una marca técnica sin contenido: otra ruta o cuerpo da 422, y la misma operación, 404.
 - `[IdempotencyReplay(typeof(...))]` revalida una prueba sensible antes de devolver lo guardado, también un 4xx (`AssistantNoticeReplayVerifier`).
-- Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`.
+- Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`. Vale para el filtro HTTP y para `ActionSaveInvoker`.
 
 ### Vencimiento
 - La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por día entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.

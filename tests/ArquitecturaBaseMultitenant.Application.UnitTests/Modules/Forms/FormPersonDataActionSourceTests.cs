@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -9,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using FluentValidation;
 using Microsoft.Extensions.Time.Testing;
@@ -140,7 +142,15 @@ public sealed class FormPersonDataActionSourceTests
             new("catalog", Zones, 11)], resolved.Value.References);
         Assert.Equal(resolved.Value.References, review.Value.References);
         Assert.Equal((Zone.Id.ToString("D"), North.Id.ToString("D"), "Norte"), (zone.Field, zone.Value.GetString(), zone.Label));
-        Assert.True((await source.ValidateAsync(resolved.Value, Ct)).IsSuccess);
+        Assert.True((await ValidateAsync(source, resolved.Value, Ct)).IsSuccess);
+
+        // El guardado del servidor recibe el mismo pedido que manda la pestaña, con la versión que mostró la propuesta.
+        var saved = await PrepareAsync(source, resolved.Value, 5u);
+        var request = Assert.IsType<UpdateMemberPersonDataRequest>(saved.Value.Request);
+        Assert.Equal((Ana.MemberId, (uint?)5), (request.MemberId, request.Version));
+        Assert.Equal(new Dictionary<Guid, string?> { [Zone.Id] = North.Id.ToString("D"), [File.Id] = "A-12" }, request.Values);
+        var older = await PrepareAsync(source, resolved.Value with { BaseVersion = 4 }, 4u);
+        Assert.Equal(RequestErrors.ConcurrencyConflict, older.Error);
     }
 
     [Fact]
@@ -163,8 +173,8 @@ public sealed class FormPersonDataActionSourceTests
         var resolution = new AssistantActionResolution(Values, Ana.MemberId, 5,
             [new(Zone.Id.ToString("D"), Json("Norte"), Json(North.Id.ToString("D")), null)]);
 
-        var refused = await Source(northActive: false).ValidateAsync(resolution, Ct);
-        var kept = await Source(northActive: false, stored: North.Id).ValidateAsync(resolution, Ct);
+        var refused = await ValidateAsync(Source(northActive: false), resolution, Ct);
+        var kept = await ValidateAsync(Source(northActive: false, stored: North.Id), resolution, Ct);
 
         var errors = Assert.IsType<ValidationError>(refused.Error).Errors;
         Assert.Equal([FormPersonDataErrors.ValueInvalidCode], Assert.Single(errors, error => error.Key == "zona").Value);
@@ -172,6 +182,12 @@ public sealed class FormPersonDataActionSourceTests
     }
 
     private static JsonElement Json(string value) => JsonSerializer.SerializeToElement(value);
+
+    private static Task<Result> ValidateAsync<T>(T source, AssistantActionResolution resolution, CancellationToken ct)
+        where T : IAssistantActionSaveSource => source.ValidateAsync(resolution, ct);
+
+    private static Task<Result<AssistantActionSaveRequest>> PrepareAsync<T>(T source, AssistantActionResolution resolution, uint version)
+        where T : IAssistantActionSaveSource => source.ValidateAsync(resolution, version, Ct);
 
     private static FormPersonDataActionSource Source(bool northActive = true, Guid? stored = null, FormPersonDataActiveRow[]? fields = null)
     {

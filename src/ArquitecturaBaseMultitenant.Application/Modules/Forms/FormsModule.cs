@@ -216,6 +216,9 @@ public static class FormsModule
         services.AddScoped<IFormPersonDataService, FormPersonDataService>();
         services.AddScoped<FormPersonDataEditor>();
         services.AddScoped<FormPersonDataValueEditor>();
+        foreach (var kind in FormPersonDataReceipts.Kinds)
+            services.AddScoped<IDurableIdempotencyContributor>(provider => new FormPersonDataReplayContributor(kind,
+                provider.GetRequiredService<IIdempotentRequestContext>(), provider.GetRequiredService<IFormPersonDataReader>()));
         services.AddScoped<IAssistantActionWriteGuard, FormPersonDataWriteGuard>();
         services.AddScoped<IMembershipEndParticipant, FormsMembershipEndParticipant>();
         services.AddScoped<IMembershipRetentionParticipant, FormsMembershipRetentionParticipant>();
@@ -286,6 +289,7 @@ public static class FormsModule
         services.AddScoped<IFormFolderQueryService, FormFolderQueryService>();
         services.AddScoped<IFormFolderAssignmentService, FormFolderAssignmentService>();
         services.AddScoped<IDurableIdempotencyContributor, FormFolderCreateIdempotencyContributor>();
+        services.AddScoped<IDurableIdempotencyContributor, FormDocumentReopenReplayContributor>();
         foreach (var kind in FormEditReceipts.Kinds)
             services.AddScoped<IDurableIdempotencyContributor>(provider => new FormEditReplayContributor(kind,
                 provider.GetRequiredService<IIdempotentRequestContext>(), provider.GetRequiredService<IFormFolderReader>(),

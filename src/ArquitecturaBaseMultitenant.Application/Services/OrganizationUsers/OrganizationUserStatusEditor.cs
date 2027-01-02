@@ -1,4 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -21,6 +23,7 @@ internal sealed class OrganizationUserStatusEditor(
     OrganizationUserAdministratorGuard administrators,
     OrganizationMembershipEndNotifier membershipEndNotifier,
     OrganizationDelegationGuard delegation,
+    IDurableIdempotencyWriter idempotency,
     TimeProvider timeProvider)
 {
     internal async Task<Result<Member>> ChangeStatusAsync(ChangeOrganizationUserStatusRequest request,
@@ -36,6 +39,7 @@ internal sealed class OrganizationUserStatusEditor(
         if (actedOn.IsFailure) return actedOn.Error;
         var applied = await ApplyAsync(member, request.IsActive!.Value, currentUserId, ct);
         if (applied.IsFailure) return applied.Error;
+        idempotency.BindReceipt(ActionWriteReceipts.MemberStatus, member.Id);
         return member;
     }
 

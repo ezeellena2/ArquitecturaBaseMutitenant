@@ -103,6 +103,16 @@ Para una acción con `Target`, declarale a la integración una [lectura](agregar
 
 Probá el recorrido desde `tools/list` hasta `tools/call` con datos ficticios. Leé el destino, guardá, comprobá que la versión anterior ya no permita repetir el cambio y que sin permiso no se pueda invocar la herramienta por nombre. Copiá de `McpFormManagementTests` y `McpWhatsAppManagementTests`.
 
+## Si se confirma con un botón
+
+Una acción con `ConfirmIn = Chat` que admite WhatsApp también la tiene que poder guardar el servidor:
+
+1. La fuente implementa `IAssistantActionPreparationSource` y devuelve el mismo `*Request` de la ruta, con la versión que mostró la propuesta.
+2. Un `<Área>ActionWriter` de la Api llama al servicio del controller y devuelve un comprobante con `AssistantActionWriteResult.FromReceipt`. Registralo como `IAssistantActionWriter`.
+3. El servicio llama a `IDurableIdempotencyWriter.BindReceipt` dentro de su transacción, y un `IDurableIdempotencyContributor` rearma el comprobante después de volver a autorizar. Solo lleva identificadores.
+
+`CapabilityDeclarationTests` falla si falta el escritor. Sumá la acción a `AssistantActionContractTests.ButtonActions`: la prueba la confirma en dos copias y comprueba que la aplicación la vea guardada. Copiá de `FormPersonDataActionWriter` y `FormPersonDataReplayContributor`.
+
 ## Ejemplo: «Proveedores»
 
 **Si es un catálogo cargado a mano** en Formularios, no hay que programar nada: lo cubren las acciones de las opciones de un catálogo.

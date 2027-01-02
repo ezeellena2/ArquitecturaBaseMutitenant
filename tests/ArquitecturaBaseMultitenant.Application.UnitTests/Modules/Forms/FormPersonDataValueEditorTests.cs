@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -168,7 +169,7 @@ public sealed class FormPersonDataValueEditorTests
         }
 
         public Task<Result<FormPersonDataValues>> SaveAsync(uint? version, params (Guid DataId, string? Value)[] values) =>
-            new FormPersonDataValueEditor(Repository(), Reader(), Catalogs())
+            new FormPersonDataValueEditor(Repository(), Reader(), Catalogs(), InterfaceStub.Of<IDurableIdempotencyWriter>(new() { ["BindReceipt"] = _ => null }))
                 .SaveAsync(new UpdateMemberPersonDataRequest(Member, values.ToDictionary(pair => pair.DataId, pair => pair.Value), version), Ct);
 
         private IFormPersonDataRepository Repository() => InterfaceStub.Of<IFormPersonDataRepository>(new()

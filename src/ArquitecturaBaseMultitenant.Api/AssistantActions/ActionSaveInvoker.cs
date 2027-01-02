@@ -12,12 +12,15 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.AssistantActions;
 
 /// <summary>Coordina la autorización y el guardado. El recibo confirmado precede a la versión del borrador.</summary>
 internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdempotencyStore store,
-    ICurrentUser currentUser, ITenantContext tenant, IDurableIdempotencyService durable, IdempotentRequestContext binding)
+    ICurrentUser currentUser, ITenantContext tenant, IDurableIdempotencyService durable, IdempotentRequestContext binding,
+    IOptions<IdempotencyOptions> options, TimeProvider clock)
 {
     internal sealed record Destination(IReadOnlyList<string> SaveRoutes,
         Func<object, CancellationToken, Task<Result<AssistantActionWriteResult>>> WriteAsync)
@@ -26,42 +29,93 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
     }
 
     private sealed record Input(AssistantActionDraft Draft, uint? Version, ICapabilityCaller Caller,
-        CapabilityChannel Channel, Guid TenantId, Guid Owner);
+        CapabilityChannel Channel, Guid TenantId, Guid Owner)
+    {
+        /// <summary>Lo que mostró la propuesta, con sus identificadores y versiones. Sin esto, la fuente resuelve el borrador.</summary>
+        internal AssistantActionResolution? Confirmed { get; init; }
+    }
 
+    /// <summary>Guarda un borrador que trae los valores del canal, como los argumentos de una herramienta MCP.</summary>
     internal async Task<Result<object>> InvokeAsync(IAssistantActionSaveSource source, Destination writer,
         AssistantActionDraft draft, uint? version, ICapabilityCaller caller, IdempotentRequest? request, CancellationToken ct)
     {
+        var saved = await RunAsync(source, writer, draft, version, null, caller, request, ct);
+        return saved.IsFailure ? Result.Failure<object>(saved.Error) : Result.Success(saved.Value.Value);
+    }
+
+    /// <summary>Guarda una propuesta confirmada por sus identificadores: nunca vuelve a buscar por el nombre.</summary>
+    internal Task<Result<AssistantActionSaved>> InvokeAsync(IAssistantActionSaveSource source, Destination writer,
+        AssistantActionResolution confirmed, ICapabilityCaller caller, IdempotentRequest request, CancellationToken ct) =>
+        RunAsync(source, writer, DraftOf(confirmed), confirmed.BaseVersion, confirmed, caller, request, ct);
+
+    /// <summary>Solo lee el comprobante del intento, con la misma autorización que el guardado.</summary>
+    internal async Task<Result<AssistantActionSaved?>> RecoverAsync(AssistantActionResolution confirmed, ICapabilityCaller caller,
+        IdempotentRequest request, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!IsComplete(request)) return RequestErrors.InvalidRequest;
+        if (InputOf(DraftOf(confirmed), confirmed.BaseVersion, confirmed, caller) is not { } input) return CapabilityErrors.NotAvailable;
+        if (await AuthorizeAsync(input, input.Draft.CompanyId, ct) is { } denied) return denied;
+        using var authorization = binding.EnterAction(caller, input.TenantId, input.Owner);
+        var recovered = await RecoverAsync(input, request, ct);
+        if (recovered is null) return Result.Success<AssistantActionSaved?>(null);
+        return recovered.IsFailure ? recovered.Error : recovered.Value;
+    }
+
+    private static AssistantActionDraft DraftOf(AssistantActionResolution confirmed) => new(confirmed.Action, null, [])
+    {
+        TargetId = confirmed.TargetId,
+        CompanyId = confirmed.CompanyId,
+    };
+
+    private static bool IsComplete(IdempotentRequest request) => request.Key != Guid.Empty
+        && !string.IsNullOrWhiteSpace(request.Route) && !string.IsNullOrWhiteSpace(request.BodyHash);
+
+    private Input? InputOf(AssistantActionDraft draft, uint? version, AssistantActionResolution? confirmed, ICapabilityCaller caller) =>
+        tenant.TenantId is { } tenantId && tenantId != Guid.Empty && Owner(caller.Channel) is { } owner && owner != Guid.Empty
+            ? new Input(draft, version, caller, caller.Channel, tenantId, owner) { Confirmed = confirmed } : null;
+
+    private async Task<Result<AssistantActionSaved>> RunAsync(IAssistantActionSaveSource source, Destination writer, AssistantActionDraft draft,
+        uint? version, AssistantActionResolution? confirmed, ICapabilityCaller caller, IdempotentRequest? request, CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
         var action = draft.Action;
-        if (tenant.TenantId is not { } tenantId || tenantId == Guid.Empty || Owner(caller.Channel) is not { } owner
-            || owner == Guid.Empty || !writer.SaveRoutes.Contains(action.SaveRoute, StringComparer.Ordinal)
+        if (InputOf(draft, version, confirmed, caller) is not { } input || !writer.SaveRoutes.Contains(action.SaveRoute, StringComparer.Ordinal)
             || !source.Definitions.Contains(action))
             return CapabilityErrors.NotAvailable;
-        if (request is not null && (request.Key == Guid.Empty || string.IsNullOrWhiteSpace(request.Route)
-            || string.IsNullOrWhiteSpace(request.BodyHash))) return RequestErrors.InvalidRequest;
+        if (request is not null && !IsComplete(request)) return RequestErrors.InvalidRequest;
         if (caller.Channel != CapabilityChannel.Mcp
             && (action.ConfirmIn != AssistantActionConfirmIn.Chat || request is null
-                || (action.Kind is AssistantActionKind.Edit or AssistantActionKind.Remove && version is null)))
+                || (confirmed is null && action.Kind is AssistantActionKind.Edit or AssistantActionKind.Remove && version is null)))
             return CapabilityErrors.NotAvailable;
 
-        var input = new Input(draft, version, caller, caller.Channel, tenantId, owner);
         var initial = await AuthorizeAsync(input, draft.CompanyId, ct);
         if (initial is not null) return initial;
 
         if (request is null) return await ExecuteAsync(source, writer, input, null, ct);
-        using var authorization = binding.EnterAction(caller, tenantId, owner);
+        using var authorization = binding.EnterAction(caller, input.TenantId, input.Owner);
         var recovered = await RecoverAsync(input, request, ct);
         if (recovered is not null) return recovered;
 
-        var reservation = await store.ReserveAsync(tenantId, owner, request.Key, request.BodyHash, request.Route, ct);
+        var reservation = await store.ReserveAsync(input.TenantId, input.Owner, request.Key, request.BodyHash, request.Route, ct);
         return reservation.State switch
         {
             IdempotencyReservationState.Reserved => await ExecuteAsync(source, writer, input, (reservation.Id, request), ct),
             IdempotencyReservationState.Reused => RequestErrors.IdempotencyKeyReused,
-            IdempotencyReservationState.InProgress => await RecoverAsync(input, request, ct) ?? RequestErrors.InProgress,
+            IdempotencyReservationState.InProgress => await RecoverAsync(input, request, ct)
+                ?? await TakeOverAsync(source, writer, input, (reservation.Id, request), ct),
             IdempotencyReservationState.Replay when reservation.Reference is { } reference => await ReplayAsync(input, reference, ct),
             _ => throw new InvalidOperationException("Unknown or incomplete action reservation."),
         };
+    }
+
+    // Una reserva sin comprobante y más vieja que el tope quedó de una copia que se cortó antes del commit, como en el filtro HTTP.
+    private async Task<Result<AssistantActionSaved>> TakeOverAsync(IAssistantActionSource source, Destination writer, Input input,
+        (Guid Id, IdempotentRequest Request) reserved, CancellationToken ct)
+    {
+        var createdBefore = clock.GetUtcNow().UtcDateTime.AddMinutes(-options.Value.StaleReservationMinutes);
+        return await store.TakeOverStaleAsync(reserved.Id, createdBefore, ct) is { } taken
+            ? await ExecuteAsync(source, writer, input, (taken, reserved.Request), ct) : RequestErrors.InProgress;
     }
 
     private Guid? Owner(CapabilityChannel channel) => channel switch
@@ -71,7 +125,7 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         _ => null,
     };
 
-    private async Task<Result<object>> ExecuteAsync(IAssistantActionSource source, Destination writer, Input input,
+    private async Task<Result<AssistantActionSaved>> ExecuteAsync(IAssistantActionSource source, Destination writer, Input input,
         (Guid Id, IdempotentRequest Request)? reserved, CancellationToken ct)
     {
         var reservation = reserved?.Id;
@@ -131,27 +185,27 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
             if (scope is null && reserved is not null) binding.Request = null;
         }
         if (await AuthorizeAsync(input, prepared.Value.CompanyId, ct) is { } revoked) return revoked;
-        return result.Value.Value;
+        return new AssistantActionSaved(result.Value.Value, AlreadySaved: false);
     }
 
-    private async Task<Result<object>?> RecoverAsync(Input input, IdempotentRequest request, CancellationToken ct)
+    private async Task<Result<AssistantActionSaved>?> RecoverAsync(Input input, IdempotentRequest request, CancellationToken ct)
     {
         var recovered = await durable.ValidateAsync(request, ct);
         ct.ThrowIfCancellationRequested();
-        if (recovered.IsFailure) return Result.Failure<object>(recovered.Error);
+        if (recovered.IsFailure) return Result.Failure<AssistantActionSaved>(recovered.Error);
         return recovered.Value is { } reference ? await ReplayAsync(input, reference, ct) : null;
     }
 
-    private async Task<Result<object>> ReplayAsync(Input input, IdempotentReference reference, CancellationToken ct)
+    private async Task<Result<AssistantActionSaved>> ReplayAsync(Input input, IdempotentReference reference, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var replay = await durable.ReplayAsync(reference.Kind, reference.Id, ct);
         if (replay.IsFailure) return replay.Error;
         if (await AuthorizeAsync(input, input.Draft.CompanyId, ct) is { } denied) return denied;
-        return AssistantActionWriteResult.FromReceipt(replay.Value).Value;
+        return new AssistantActionSaved(AssistantActionWriteResult.FromReceipt(replay.Value).Value, AlreadySaved: true);
     }
 
-    private async Task<Result<object>> RejectAsync(Guid? reservation, Error error)
+    private async Task<Result<AssistantActionSaved>> RejectAsync(Guid? reservation, Error error)
     {
         if (reservation is { } id) await store.ReleaseAsync(id, CancellationToken.None);
         return error;
@@ -167,6 +221,7 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
                 {
                     var isolated = sources.OfType<IAssistantActionSaveSource>().Single(candidate =>
                         candidate.GetType() == source.GetType() && candidate.Definitions.Any(action => action.Key == input.Draft.Action.Key));
+                    if (input.Confirmed is { } confirmed) return await PrepareConfirmedAsync(isolated, confirmed, inner);
                     var resolved = await isolated.ResolveAsync(input.Draft, inner);
                     if (resolved.IsFailure) return resolved.Error;
                     if (input.Channel != CapabilityChannel.Mcp && resolved.Value.NeedsScreen)
@@ -183,6 +238,21 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         {
             return ReportQueryErrors.Timeout;
         }
+    }
+
+    // La fuente relee por id lo que nombró la propuesta. Lo que cambió desde que se mostró, aunque sea un rol, no se guarda.
+    private static async Task<Result<AssistantActionSaveRequest>> PrepareConfirmedAsync(IAssistantActionSaveSource source,
+        AssistantActionResolution confirmed, CancellationToken ct)
+    {
+        if (confirmed.NeedsScreen || confirmed.Values.Any(value => value.Doubt is not null)) return CapabilityErrors.NotAvailable;
+        var review = await source.ReviewAsync(confirmed, ct);
+        if (review.IsFailure) return review.Error;
+        if (review.Value.NeedsScreen) return CapabilityErrors.NotAvailable;
+        var target = review.Value.Target;
+        var sameVersion = confirmed.BaseVersion == target?.Version || (confirmed.BaseVersion is null && target?.Version == 0);
+        if (target?.Id != confirmed.TargetId || !sameVersion
+            || !confirmed.References.ToHashSet().SetEquals(review.Value.References)) return RequestErrors.ConcurrencyConflict;
+        return await source.ValidateAsync(confirmed, confirmed.BaseVersion, ct);
     }
 
     /// <summary>

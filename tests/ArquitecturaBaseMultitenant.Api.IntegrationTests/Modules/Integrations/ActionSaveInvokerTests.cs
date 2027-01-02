@@ -125,6 +125,54 @@ public sealed class ActionSaveInvokerTests
         Assert.Equal(0, f.Writes);
     }
 
+    [Fact]
+    public async Task A_confirmed_proposal_saves_by_its_identifiers_and_recovers_before_the_version()
+    {
+        var f = new Fixture { Confirmed = true };
+        Assert.Null((await f.RecoverAsync()).Value);
+        var first = await f.ConfirmAsync();
+        Assert.True(first.IsSuccess, first.Error.Code);
+        Assert.False(first.Value.AlreadySaved);
+        f.Source.Version++;
+        Assert.True((await f.RecoverAsync()).Value?.AlreadySaved);
+        var second = await f.ConfirmAsync();
+        Assert.True(second.Value.AlreadySaved);
+        Assert.Equal(first.Value.Value, second.Value.Value);
+        Assert.Equal(1, f.Writes);
+        f.Caller.Allowed = false;
+        Assert.Equal(CapabilityErrors.NotAvailable, (await f.RecoverAsync()).Error);
+    }
+
+    [Theory]
+    [InlineData("version")]
+    [InlineData("reference")]
+    [InlineData("sealedScreen")]
+    [InlineData("screen")]
+    public async Task A_confirmed_proposal_that_changed_or_needs_the_screen_is_not_saved(string change)
+    {
+        var f = new Fixture { Confirmed = true, SealedScreen = change == "sealedScreen" };
+        if (change == "version") f.Source.Version++;
+        if (change == "reference") f.Source.References = [new("role", Guid.CreateVersion7(), 4)];
+        if (change == "screen") f.Source.NeedsScreen = true;
+        Assert.Equal(change is "version" or "reference" ? RequestErrors.ConcurrencyConflict : CapabilityErrors.NotAvailable,
+            (await f.ConfirmAsync()).Error);
+        Assert.Equal(0, f.Writes);
+        Assert.Equal(1, f.Store.Releases);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_reservation_left_by_a_dead_copy_is_taken_over_only_when_it_is_stale(bool stale)
+    {
+        var f = new Fixture { Store = new Store { Stale = stale } };
+        await f.Store.ReserveAsync(null, f.UserId!.Value, f.Request.Key, f.Request.BodyHash, f.Request.Route, Ct);
+        var result = await f.InvokeAsync();
+        if (stale) Assert.True(result.IsSuccess, result.Error.Code);
+        else Assert.Equal(RequestErrors.InProgress, result.Error);
+        Assert.Equal(stale ? 1 : 0, f.Writes);
+    }
+
     private sealed class Fixture : ICurrentUser
     {
         private readonly AssistantActionDefinition action = Action("roles.edit", "PUT api/roles/{id}",
@@ -135,7 +183,9 @@ public sealed class ActionSaveInvokerTests
         };
         private readonly Guid target = Guid.CreateVersion7();
         internal Source Source { get; }
-        internal Store Store { get; } = new();
+        internal Store Store { get; init; } = new();
+        internal bool Confirmed { get; init; }
+        internal bool SealedScreen { get; init; }
         internal Caller Caller { get; } = new() { Channel = CapabilityChannel.WhatsApp };
         internal IdempotentRequest Request { get; } = new(Guid.CreateVersion7(), "test-body", "test:roles.edit");
         internal int Writes { get; private set; }
@@ -148,7 +198,7 @@ public sealed class ActionSaveInvokerTests
         internal async Task<Result<object>> InvokeAsync(string? missing = null)
         {
             var binding = new IdempotentRequestContext();
-            var save = new ActionSaveInvoker(new ReadOnly(Source), Store, this, new CurrentTenant(), Store, binding);
+            var save = Invoker(Source, Store, this, binding);
             var draft = new AssistantActionDraft(action, null, []) { TargetId = target };
             var result = await save.InvokeAsync(Source, new ActionSaveInvoker.Destination(new Writer(this, binding)),
                 draft, missing == "version" ? null : 19u,
@@ -157,6 +207,19 @@ public sealed class ActionSaveInvokerTests
             Assert.Null(binding.CommittedBinding);
             return result;
         }
+
+        private AssistantActionResolution Shown => new(action, target, 19, []) { NeedsScreen = SealedScreen };
+
+        internal Task<Result<AssistantActionSaved>> ConfirmAsync()
+        {
+            Assert.True(Confirmed);
+            var binding = new IdempotentRequestContext();
+            return Invoker(Source, Store, this, binding).InvokeAsync(Source, new ActionSaveInvoker.Destination(new Writer(this, binding)),
+                Shown, Caller, Request, Ct);
+        }
+
+        internal Task<Result<AssistantActionSaved?>> RecoverAsync() =>
+            Invoker(Source, Store, this, new IdempotentRequestContext()).RecoverAsync(Shown, Caller, Request, Ct);
 
         private sealed class Writer(Fixture owner, IdempotentRequestContext binding) : IAssistantActionWriter
         {

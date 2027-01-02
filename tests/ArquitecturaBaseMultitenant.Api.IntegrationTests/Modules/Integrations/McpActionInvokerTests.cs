@@ -1,5 +1,7 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.AssistantActions;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
@@ -15,6 +17,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 
@@ -215,7 +218,7 @@ public sealed class McpActionInvokerTests
             },
         };
         var store = new Store();
-        var invoker = new McpActionInvoker([writer], new ReadOnly(source), store, actor, new CurrentTenant(), store, binding);
+        var invoker = new McpActionInvoker([writer], Invoker(source, store, actor, binding), actor, new CurrentTenant());
         Task<Result<object>> SaveAsync() => invoker.InvokeAsync(source, action, ToolName(action), ArgumentsOf(action), caller, stop.Token);
 
         if (outcome == "exception") await Assert.ThrowsAsync<StatementTimeout>(SaveAsync);
@@ -239,8 +242,12 @@ public sealed class McpActionInvokerTests
     {
         var binding = new IdempotentRequestContext();
         writer.Binding = binding;
-        return new McpActionInvoker([writer], new ReadOnly(source), store, new CurrentIntegration(), new CurrentTenant(), store, binding);
+        var actor = new CurrentIntegration();
+        return new McpActionInvoker([writer], Invoker(source, store, actor, binding), actor, new CurrentTenant());
     }
+
+    internal static ActionSaveInvoker Invoker(Source source, Store store, ICurrentUser actor, IdempotentRequestContext binding) =>
+        new(new ReadOnly(source), store, actor, new CurrentTenant(), store, binding, Options.Create(new IdempotencyOptions()), TimeProvider.System);
 
     internal static AssistantActionDefinition Action(string id, string route, AssistantActionKind kind, AssistantActionEffect effect) =>
         new()
@@ -319,6 +326,7 @@ public sealed class McpActionInvokerTests
     {
         internal uint Version { get; set; } = 19;
         internal bool NeedsScreen { get; set; }
+        internal IReadOnlyList<AssistantActionReference> References { get; set; } = [];
         internal Guid? Company { get; init; }
         internal Error? ValidationError { get; init; }
         internal int ValidationCalls { get; private set; }
@@ -336,7 +344,9 @@ public sealed class McpActionInvokerTests
         }
 
         public Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken ct) => throw new NotSupportedException();
-        public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken ct) =>
+            Task.FromResult(Result.Success(new AssistantActionReview(new(resolution.TargetId!.Value, "Rol", Version), [])
+            { NeedsScreen = NeedsScreen, References = References }));
         public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request, CancellationToken ct) => throw new NotSupportedException();
     }
@@ -371,6 +381,8 @@ public sealed class McpActionInvokerTests
     {
         private IdempotentReference? _reference;
         private bool _reserved;
+        /// <summary>La reserva quedó de una copia que se cortó y ya pasó el tope.</summary>
+        internal bool Stale { get; init; }
         internal (Guid? Tenant, Guid Actor, Guid Key, string Route) Scope { get; private set; }
         internal int Releases { get; private set; }
         internal Action? DuringReplay { get; init; }
@@ -396,6 +408,12 @@ public sealed class McpActionInvokerTests
 
         public Task CompleteAsync(Guid id, int statusCode, string responseBody, string? responseLocation, CancellationToken ct) =>
             throw new InvalidOperationException("The global store cannot hold tool output.");
+        public Task<Guid?> TakeOverStaleAsync(Guid id, DateTime createdBeforeUtc, CancellationToken cancellationToken)
+        {
+            Assert.InRange(TimeProvider.System.GetUtcNow().UtcDateTime - createdBeforeUtc, TimeSpan.FromMinutes(14), TimeSpan.FromMinutes(16));
+            return Task.FromResult<Guid?>(Stale ? Guid.NewGuid() : null);
+        }
+
         public Task ReleaseAsync(Guid id, CancellationToken ct)
         {
             Releases++;

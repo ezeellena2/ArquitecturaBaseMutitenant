@@ -131,8 +131,8 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     }
 
     /// <summary>
-    /// Lo que el almacén sabe de las claves de la propuesta. Al crear, una clave cuenta como guardada solo si terminó en 2xx
-    /// en la ruta que guarda la acción, para esa persona y en esa organización.
+    /// Lo que el almacén sabe de las claves de la propuesta. Una clave cuenta como guardada solo si terminó en 2xx para esa persona
+    /// y en esa organización: al crear, en la ruta que guarda la acción; desde otro canal, en el guardado de esa misma acción.
     /// </summary>
     internal async Task<AssistantProposalAttempts> ReadAttemptsAsync(AssistantProposal proposal, AssistantActionDefinition? action, CancellationToken ct)
     {
@@ -156,7 +156,10 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     internal static bool SavedBy(AssistantActionDefinition? action, string route, IReadOnlyList<AssistantActionResolvedValue> values,
         string? location = null)
     {
-        if (action is not { Kind: AssistantActionKind.Create }) return false;
+        if (action is null) return false;
+        // Guardada por el servidor desde otro canal: la ruta lógica nombra la acción entera, también al editar.
+        if (string.Equals(route, AssistantActionSaved.RouteOf(action), StringComparison.Ordinal)) return true;
+        if (action.Kind != AssistantActionKind.Create) return false;
         var path = "/" + action.SaveRoute[(action.SaveRoute.IndexOf(' ', StringComparison.Ordinal) + 1)..];
         if (!path.Contains('{')) return string.Equals(route, path, StringComparison.Ordinal);
 

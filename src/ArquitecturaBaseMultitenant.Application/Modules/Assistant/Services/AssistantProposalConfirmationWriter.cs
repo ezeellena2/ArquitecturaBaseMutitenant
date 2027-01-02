@@ -84,6 +84,18 @@ internal sealed class AssistantProposalConfirmationWriter(IAssistantProposalRepo
         }
     }
 
+    /// <summary>
+    /// El guardado del servidor ya dejó su comprobante: la propuesta queda aplicada. Si otra la reemplazó en el medio, el efecto
+    /// igual quedó y la tarjeta conserva su estado.
+    /// </summary>
+    internal async Task<Result> AcknowledgeAsync(Guid id, CancellationToken ct)
+    {
+        if (user.UserId is not { } owner || user.Access is not { } access) return AssistantErrors.ProposalNotFound;
+        if (await proposals.LockAsync(owner, access, id, ct) is not { } proposal) return AssistantErrors.ProposalNotFound;
+        if (proposal.State == AssistantProposalStatus.New) proposal.MarkApplied(null, Now);
+        return Result.Success();
+    }
+
     // La revisión previa a la transacción solo identifica qué bloquear. Bajo esos bloqueos se vuelve a autorizar y a
     // contrastar el sello antes de marcar, también si la UoW reintenta la operación.
     private async Task<bool> CheckWriteAsync(AssistantProposal proposal, AssistantActionReview review, uint version, CancellationToken ct)

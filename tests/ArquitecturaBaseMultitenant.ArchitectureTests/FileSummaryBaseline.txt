@@ -657,7 +657,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentD
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentDraftIdempotencyContributor.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentDraftWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentFileUseContributor.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentLifecycleService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentNoticeIssuer.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentOfferService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentOfferSource.cs
