@@ -57,7 +57,8 @@ internal sealed class HelpdeskOutgoingService(IHelpdeskSyncRepository requests, 
                     && message.Acknowledge(sent.MessageId, comment))
                 {
                     row.RetrySync(now);
-                    if (message.IsJoin && message.AuthorId is { } member)
+                    // Hasta este aviso la pantalla la muestra pendiente y no deja escribir otra.
+                    if (message.AuthorId is { } member)
                         outbox.Add(LiveNoticeAddress.User(member), new LiveNotice(LiveNoticeKind.Helpdesk, row.Id));
                 }
                 else if (result.Outcome is HelpdeskTicketOutcome.Inaccessible or HelpdeskTicketOutcome.Ambiguous)

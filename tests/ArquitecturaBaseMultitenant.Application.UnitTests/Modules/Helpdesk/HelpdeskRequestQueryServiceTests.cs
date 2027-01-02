@@ -68,6 +68,24 @@ public sealed class HelpdeskRequestQueryServiceTests
     }
 
     [Fact]
+    public async Task A_delivery_that_writes_while_the_author_opens_the_request_does_not_hide_it()
+    {
+        using var scene = new Scene();
+        scene.OnRead = () =>
+        {
+            if (scene.Reads <= 3) scene.Version++;
+            if (scene.Reads == 2) scene.Scope = scene.Scope with { Status = HelpdeskRequestStatus.InProgress };
+        };
+        var opened = await scene.Service.GetAsync(scene.Id, Ct);
+        Assert.Equal(3u, opened.Value.Version);
+        Assert.Equal(4, scene.Reads);
+
+        scene.OnRead = () => scene.Version++;
+        Assert.Equal(HelpdeskRequestErrors.NotFound, (await scene.Service.GetAsync(scene.Id, Ct)).Error);
+        Assert.Equal(9, scene.Reads);
+    }
+
+    [Fact]
     public async Task A_shared_request_closed_while_opening_is_no_longer_visible_to_a_colleague()
     {
         using var scene = new Scene();
@@ -185,6 +203,7 @@ public sealed class HelpdeskRequestQueryServiceTests
         public Guid Id { get; } = Guid.CreateVersion7();
         public HelpdeskRequestScope Scope { get; set; }
         public Action? OnRead { get; set; }
+        public uint Version { get; set; }
         public int Reads { get; private set; }
         public int Names { get; private set; }
         public bool Own { get; private set; }
@@ -208,9 +227,9 @@ public sealed class HelpdeskRequestQueryServiceTests
                     return Read(new HelpdeskRequestPageRow(new([row], null, false), 1, OnlyUnseen ? 2 : 0));
                 },
                 [nameof(IHelpdeskRequestReader.FindDetailAsync)] = _ => Read<HelpdeskRequestDetailResponse?>(
-                    new(item, "detalle", HelpdeskRequestOrigin.Web, null, [], new(false))),
+                    new(item, "detalle", HelpdeskRequestOrigin.Web, null, [], new(false)) { Version = Version }),
                 [nameof(IHelpdeskRequestReader.ConversationAsync)] = _ => Task.FromResult<HelpdeskConversationStateRow?>(
-                    new(Scope, item.Type, 0, HelpdeskDeliveryState.Delivered, true, true, false, null, null, null)),
+                    new(Scope, item.Type, Version, HelpdeskDeliveryState.Delivered, true, true, false, null, null, null)),
                 [nameof(IHelpdeskRequestReader.FindTitleAsync)] = _ => Read<string?>(item.Title),
             });
             var names = InterfaceStub.Of<IUserDisplayNameReader>(new()

@@ -146,6 +146,25 @@ public sealed class PlatformHelpdeskDetailServiceTests
         Assert.Null(scene.Active);
     }
 
+    [Fact]
+    public async Task A_delivery_that_advances_while_the_operator_reads_does_not_hide_the_request()
+    {
+        using var scene = new Scene();
+        scene.Ticket = scene.Ticket! with { DeliveryState = HelpdeskDeliveryState.Pending, JiraLink = null };
+        scene.OnRead = () =>
+        {
+            scene.Ticket = scene.Ticket! with { DeliveryState = HelpdeskDeliveryState.Delivered, Status = HelpdeskRequestStatus.InProgress };
+            scene.Scope = scene.Scope with { Status = HelpdeskRequestStatus.InProgress };
+        };
+        Assert.Equal("Texto reservado", (await scene.Service.GetAsync(scene.Id, Ct)).Value.Description);
+        scene.Ticket = scene.Ticket! with { DeliveryState = HelpdeskDeliveryState.Uncertain };
+        await using var capture = (await scene.CaptureAsync()).Value.Content;
+        Assert.True(capture.CanRead);
+        scene.OnRead = () => scene.Ticket = scene.Ticket! with { IsPrivate = false };
+        Assert.Equal(HelpdeskRequestErrors.NotFound, (await scene.Service.GetAsync(scene.Id, Ct)).Error);
+        Assert.Null(scene.Active);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

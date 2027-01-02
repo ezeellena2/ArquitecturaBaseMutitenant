@@ -84,9 +84,11 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
     public async Task A_lost_acknowledgement_is_reconciled_from_storage_without_reposting_or_creating_a_support_reply(bool interrupted)
     {
         var jira = new HelpdeskDeliveryTests.LocalClient();
+        var notices = new HelpdeskNoticeRecorder();
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = jira.Attach(installed);
-        using var replica = jira.Attach(installed);
+        using var recorded = notices.Attach(installed);
+        using var host = jira.Attach(recorded);
+        using var replica = jira.Attach(recorded);
         using var client = Client(host);
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Acuse de respuesta");
@@ -104,6 +106,7 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         var uncertain = await OnlyMessageAsync(replica.Services, tenant, request.Id);
         Assert.Equal(HelpdeskDeliveryState.Uncertain, uncertain.DeliveryState);
         Assert.Null(uncertain.CommentId);
+        var before = notices.Count(request.Id, owner.UserId);
         if (interrupted)
         {
             jira.Inaccessible = true;
@@ -123,6 +126,8 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         var reconciled = await OnlyMessageAsync(host.Services, tenant, request.Id);
         Assert.Equal(HelpdeskDeliveryState.Delivered, reconciled.DeliveryState);
         Assert.Equal("901", reconciled.CommentId);
+        // Sin este aviso la respuesta sigue como pendiente en la ficha abierta y no se puede escribir otra.
+        Assert.Equal(before + 1, notices.Count(request.Id, owner.UserId));
         await DeliverAsync(host.Services);
 
         var saved = await OnlyMessageAsync(replica.Services, tenant, request.Id);

@@ -71,7 +71,10 @@ internal sealed class PlatformHelpdeskDetailService(PlatformHelpdeskAccessGuard 
         try
         {
             // La retención retira primero la fila de la bandeja. La baja puede haber quitado al autor.
-            if (await tickets.FindAsync(id, ct) != ticket || (await FindScopeAsync())?.Scope != scope)
+            // Un avance de la entrega o del estado no cambia quién lo ve: se muestra lo leído y la pantalla se actualiza después.
+            if (await tickets.FindAsync(id, ct) is not { } latest || latest.OrganizationId != ticket.OrganizationId
+                || latest.IsPrivate != ticket.IsPrivate
+                || await FindScopeAsync() is not { Scope: var reread } || reread with { Status = scope.Status } != scope)
                 return HelpdeskRequestErrors.NotFound;
             var current = await access.CheckAsync(ct);
             if (current.IsFailure || current.Value != actor.Value) return HelpdeskAccessGuard.Forbidden;
