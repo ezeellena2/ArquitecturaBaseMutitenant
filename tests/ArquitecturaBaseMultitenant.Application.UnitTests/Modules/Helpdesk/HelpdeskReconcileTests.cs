@@ -142,12 +142,12 @@ public sealed class HelpdeskReconcileTests
                 return Task.FromResult(Result.Success(true));
             },
         });
-        var retention = InterfaceStub.Of<IHelpdeskRetentionService>(new()
+        var retention = InterfaceStub.Of<IHelpdeskRetention>(new()
         {
-            [nameof(IHelpdeskRetentionService.RunAsync)] = args =>
+            [nameof(IHelpdeskRetention.RunAsync)] = args =>
             {
                 cleanup.Add((bool)args[0]!);
-                return Task.FromResult(Result.Success());
+                return Task.FromResult(new ScheduledJobResult(JobRunOutcome.Completed));
             },
         });
         var service = new HelpdeskReconcileService(new HelpdeskTicketIssuer(client), repository, webhook,

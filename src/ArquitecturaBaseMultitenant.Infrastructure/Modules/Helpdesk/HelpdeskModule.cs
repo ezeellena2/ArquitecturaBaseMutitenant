@@ -53,6 +53,7 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskInboxRepository, HelpdeskInboxRepository>();
         services.AddScoped<IHelpdeskAccountDeletionCleanupRepository, HelpdeskAccountDeletionCleanupRepository>();
         services.AddScoped<IHelpdeskRetentionRepository, HelpdeskRetentionRepository>();
+        services.AddScoped<IHelpdeskRetention, HelpdeskRetentionRunner>();
         services.AddHelpdeskJira();
         if (incidentWrites) services.AddHelpdeskIncidents();
         if (classification) services.AddHelpdeskClassificationInfrastructure();

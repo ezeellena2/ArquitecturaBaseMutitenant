@@ -1,16 +1,20 @@
+using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization;
 using Microsoft.AspNetCore.TestHost;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,8 +52,8 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         async Task RunAsync(bool reconciled, params HelpdeskRequest[] survivors)
         {
             await using var run = host.Services.CreateAsyncScope();
-            var result = await run.ServiceProvider.GetRequiredService<IHelpdeskRetentionService>().RunAsync(reconciled, Ct);
-            Assert.True(result.IsSuccess);
+            var result = await run.ServiceProvider.GetRequiredService<IHelpdeskRetention>().RunAsync(reconciled, Ct);
+            Assert.Equal(JobRunOutcome.Completed, result.Outcome);
             var expected = survivors.Select(row => row.Id).Order().ToArray();
             var actual = await db.Set<HelpdeskRequest>().AsNoTracking().Where(row => row.TenantId == tenant).Select(row => row.Id).ToArrayAsync(Ct);
             var projections = await db.Set<HelpdeskTicket>().AsNoTracking().Where(row => row.OrganizationId == tenant).Select(row => row.Id).ToArrayAsync(Ct);
@@ -87,6 +91,64 @@ public sealed class HelpdeskRetentionTests(ApiFactory factory)
         await RunAsync(true, rows[2], rows[3], rows[6], rows[7]);
         await RunAsync(true, rows[2], rows[3], rows[6], rows[7]);
         Assert.Empty(SignalQueue.Of(host).Pending);
+    }
+
+    [Fact]
+    public async Task An_organization_that_fails_is_counted_and_does_not_stop_the_next_one()
+    {
+        var failing = Guid.Empty;
+        using var installed = HelpdeskTestHost.Installed(factory);
+        using var host = installed.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var inner = services.Last(row => row.ServiceType == typeof(IHelpdeskRetentionRepository)).ImplementationType!;
+            services.AddScoped<IHelpdeskRetentionRepository>(provider => FailingRetention.Wrap(
+                (IHelpdeskRetentionRepository)ActivatorUtilities.CreateInstance(provider, inner),
+                () => provider.GetRequiredService<ITenantContext>().TenantId == failing));
+        }));
+        var tenants = new List<Guid>();
+        foreach (var name in new[] { "Falla", "Sigue" })
+        {
+            using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+            var account = await AccountJourney.RegisterAsync(host, client, Ct);
+            tenants.Add(await OrganizationJourney.StageAsync(host, account, name, Ct));
+            await using var seed = HelpdeskPermissionChange.Open(host.Services, tenants[^1]);
+            await SeedAsync(seed.ServiceProvider, account.UserId);
+        }
+        // El descubrimiento va por identificador: la que falla es la primera.
+        tenants.Sort((a, b) => string.CompareOrdinal(a.ToString("N"), b.ToString("N")));
+        failing = tenants[0];
+
+        await using var run = host.Services.CreateAsyncScope();
+        var result = await run.ServiceProvider.GetRequiredService<HelpdeskDailyJob>().RunAsync(Ct);
+
+        Assert.Equal(JobRunOutcome.Partial, result.Outcome);
+        Assert.Equal(8, await CountAsync(tenants[0]));
+        Assert.True(await CountAsync(tenants[1]) < 8);
+
+        async Task<int> CountAsync(Guid tenant)
+        {
+            await using var scope = HelpdeskPermissionChange.Open(host.Services, tenant);
+            return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<HelpdeskRequest>()
+                .CountAsync(row => row.TenantId == tenant, Ct);
+        }
+    }
+
+    /// <summary>La base no responde para una sola organización.</summary>
+    public class FailingRetention : DispatchProxy
+    {
+        private IHelpdeskRetentionRepository inner = null!;
+        private Func<bool> fails = null!;
+
+        internal static IHelpdeskRetentionRepository Wrap(IHelpdeskRetentionRepository inner, Func<bool> fails)
+        {
+            var proxy = Create<IHelpdeskRetentionRepository, FailingRetention>();
+            ((FailingRetention)(object)proxy).inner = inner;
+            ((FailingRetention)(object)proxy).fails = fails;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            fails() ? throw new IOException("unavailable") : targetMethod!.Invoke(inner, args);
     }
 
     private static async Task<HelpdeskRequest[]> SeedAsync(IServiceProvider services, Guid userId)

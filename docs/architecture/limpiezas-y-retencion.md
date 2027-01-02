@@ -36,7 +36,7 @@ El inventario por familia de [E10-R](../plans/almacenamiento/10-historicos/creci
 | Historial de correos y WhatsApp de la cola de salida | A las 03:30, `messaging.outbox-retention` toma de a 100 envíos con más de 30 días de terminados. Excluye reservas activas, reintentos pendientes y referencias de invitaciones protegidas. Antes de borrar consolida el resultado en el área correspondiente. | Si falla la consolidación, conserva las filas afectadas. Un resultado incierto requiere comprobar la entrega antes de reenviar. |
 | Devoluciones de integraciones | A las 03:30, `integrations.feedback-retention` purga las antiguas, con 90 días iniciales, de a 1.000, también donde el módulo está apagado. El aviso de una credencial por vencer sale aparte, [a su hora](trabajos-de-fondo.md#avisos-con-fecha). | Queda historial viejo. Las credenciales no dependen de esta pasada. |
 
-## 3. WhatsApp, Formularios y Asistente
+## 3. WhatsApp, Formularios, Asistente y Soporte
 
 | Datos | Regla y frecuencia | Efecto de un atraso |
 |---|---|---|
@@ -45,6 +45,7 @@ El inventario por familia de [E10-R](../plans/almacenamiento/10-historicos/creci
 | **Formularios · documentos recibidos** | A diario a las 04:00, `forms.document-retention` vence propuestas y elimina descartados o sin clasificar sin respuesta vinculada cuando llega su fecha de borrado. Son dos plazos configurables, inicialmente de 90 días cada uno. Procesa de a 100 y comparte 10 minutos entre organizaciones. | Si una organización consume el tiempo disponible, las siguientes esperan otra pasada. Un documento vencido deja de verse, de descargarse y de contar como repetido aunque siga guardado. El documento puede vencer primero y liberar el archivo más adelante. Esta tarea no purga las respuestas aceptadas. |
 | **Asistente · conversaciones y adjuntos** | A diario a las 04:20, `assistant.retention` elimina conversaciones sin guardar tras 30 días de inactividad por defecto. Revisa adjuntos y audios sin vincular tras 24 horas. Procesa páginas de 100, cuatro espacios u organizaciones a la vez. Los archivos que se sueltan, por esta limpieza o porque una persona borró la conversación, salen del almacén enseguida por RabbitMQ. | Una conversación vencida sale de la lista en el momento, aunque siga guardada hasta la pasada. Un archivo que no se pudo borrar se reintenta durante un día y después lo vuelve a pedir la pasada diaria. Las conversaciones guardadas quedan fuera de esta regla. Los archivos sin confirmar se buscan en todas las organizaciones a la vez antes de borrarlos. |
 | **Asistente · vistas guardadas de operaciones** | Cada hora al minuto 07, `assistant.snapshot-retention` busca vistas con 24 horas desde su creación, las junta por organización y vacía hasta 100 en cada transacción, sin leer su contenido. | Se conserva más tiempo la vista de una operación. Su plazo es independiente del de la conversación. |
+| **Soporte · pedidos, videos sin usar y fallas** | A diario a las 04:40, `helpdesk.daily` lee los cambios de Jira y borra de a 50 lo vencido según los plazos de Plataforma, también con el módulo apagado. Cada organización tiene su turno y todas comparten cinco minutos. | Lo que no entra queda para el día siguiente. Una organización que falla se anota y las demás siguen. Si Jira no respondió, lo cerrado y vinculado espera. |
 
 ## 4. Cuándo desaparece un archivo
 

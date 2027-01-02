@@ -15,10 +15,6 @@ internal sealed class HelpdeskRetentionBatchService(IHelpdeskSettingsReader sett
     TimeProvider clock, ILogger<HelpdeskRetentionBatchService> logger)
     : IHelpdeskRetentionBatchService
 {
-    public Task<Result<Guid[]>> VideoOwnersAsync(DateTime cutoffUtc, Guid after, int take, CancellationToken ct) =>
-        OperationLog.RunAsync<Guid[]>(logger, clock, "HelpdeskVideoOwners", async () =>
-            await videos.ExpiredOrganizationsAsync(cutoffUtc, after, take, ct));
-
     public Task<Result<int>> DeleteChatStepsAsync(DateTime nowUtc, int take, CancellationToken ct) =>
         OperationLog.RunAsync<int>(logger, clock, "HelpdeskChatExpire", () =>
             unitOfWork.ExecuteInTransactionAsync<Result<int>>(async token =>

@@ -81,7 +81,7 @@ Con 0 se impide crear incidentes nuevos. Las repeticiones de una falla ya regist
 
 Al configurar los presupuestos por primera vez, completá los dos importes. Si después modificás solo uno, el otro conserva su valor. Si dejás un importe en blanco mientras editás los presupuestos o ingresás un valor fuera de rango, al tocar **Revisar cambios** el foco pasa al campo que tenés que corregir. No se guarda nada.
 
-Antes de acortar un plazo de conservación, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer.
+Antes de acortar un plazo de conservación, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer. La limpieza reparte el trabajo entre las organizaciones. Si falla en una, sigue con las demás y [Trabajos](/manual/plataforma/trabajos) la muestra como **Parcial**. Lo que no entra en el día queda para el siguiente.
 
 ## Clasificación con IA
 
@@ -147,6 +147,7 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 - Sin modificar valores, comprobá que **Revisar cambios** esté deshabilitado. Cambiá un tope, tocá **Descartar cambios** y verificá que vuelva al valor guardado.
 - En un entorno de prueba, guardá **Capturas por pedido** en 0, con motivo. Desde una organización, abrí **Nuevo pedido**. Comprobá que puedas enviar texto y que no puedas adjuntar imágenes. Si se admite video, verificá que la opción de subirlo siga disponible.
 - Probá 0 pedidos por hora y 11 capturas. Confirmá que se indiquen los límites y no se pueda guardar. Con **Después de cerrado** en 365 y **Sin cambios** en 180, comprobá que se marque el segundo plazo.
+- En una instalación de prueba con pedidos vencidos en dos organizaciones, hacé fallar la limpieza de la primera. Comprobá que los de la segunda se borren igual y que **Trabajos** muestre la corrida como **Parcial**.
 - Acortá un plazo y elegí **Revisar cambios**. Leé la advertencia de borrado. Sin motivo, **Guardar cambios** debe seguir deshabilitado. Cancelá y verificá que los valores guardados se mantengan.
 - En una instalación de prueba con videos, guardá 1 MiB, 1 minuto y 1 permiso por hora. Comprobá que se conserven los presupuestos. Desde **Nuevo pedido**, probá un MP4 de más de 1 MiB y después uno más chico de menos de un minuto. El primero debe quedar afuera. Una segunda carga nueva de la misma persona dentro de la hora debe avisar que alcanzó el límite.
 - Con otra cuenta que tenga permiso para pedir ayuda, probá un MP4 de menos de 1 MiB que dure más de un minuto. Verificá que no puedas adjuntarlo. Restaurá los límites anteriores y comprobá que queden registrados los motivos de ambos cambios.

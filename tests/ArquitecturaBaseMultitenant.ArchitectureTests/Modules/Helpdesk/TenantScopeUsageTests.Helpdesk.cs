@@ -7,8 +7,6 @@ public sealed partial class TenantScopeUsageTests
     static partial void ContributeHelpdeskScopeCallers(HashSet<string> declared)
     {
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services.HelpdeskWebhookService");
-        // B7. Solo organizaciones descubiertas por la función de vencimientos, también si están suspendidas.
-        declared.Add("ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services.HelpdeskRetentionService");
     }
 
     // B18/B19. La reserva del envío o el aviso enviado al titular determinan la organización de tipo Business.
@@ -27,6 +25,8 @@ public sealed partial class TenantScopeUsageTests
     static partial void ContributeHelpdeskTenantJobRunnerCallers(HashSet<string> declared)
     {
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskSafetyNetParticipant");
+        // B7. Solo organizaciones descubiertas por sus vencimientos, también si están suspendidas.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskRetentionRunner");
         // B23. El teléfono verificado limita los destinos. El ámbito aislado comprueba el período actual.
         // HelpdeskChatDeliveryTests.Two_replicas_recover_one_private_order_without_exposing_the_description_or_the_photo.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskChatScope");

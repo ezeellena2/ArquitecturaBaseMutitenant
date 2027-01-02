@@ -12,13 +12,21 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistenc
 internal sealed class HelpdeskIncidentProjectionRepository(ApplicationDbContext db, ITenantContext tenant)
     : IHelpdeskIncidentProjectionRepository
 {
-    public Task<HelpdeskIncidentWorkRow[]> DueAsync(HelpdeskRetentionWindow window, Guid after, int take, CancellationToken ct) =>
-        db.Set<HelpdeskIncident>().AsNoTracking()
-            .Where(x => x.Id.CompareTo(after) > 0 && (x.SummaryPending || x.LastChangedAtUtc <= window.InactiveBeforeUtc
-                || x.ClosedAtUtc <= window.ClosedBeforeUtc))
+    public Task<Guid[]> OrganizationsAsync(HelpdeskRetentionWindow window, Guid after, int take, CancellationToken ct) =>
+        Due(window).Where(x => x.OrganizationId != null).Select(x => x.OrganizationId!.Value).Where(id => id.CompareTo(after) > 0)
+            .Distinct().OrderBy(id => id).Take(take).ToArrayAsync(ct);
+
+    public Task<HelpdeskIncidentWorkRow[]> DueAsync(HelpdeskRetentionWindow window, Guid after, int take, CancellationToken ct)
+    {
+        var organization = tenant.TenantId;
+        return Due(window).Where(x => x.OrganizationId == organization && x.Id.CompareTo(after) > 0)
             .OrderBy(x => x.Id).Take(take)
             .Select(x => new HelpdeskIncidentWorkRow(x.Id, new HelpdeskFailureKey(x.OrganizationId, x.Fingerprint),
                 x.Occurrences, x.LastChangedAtUtc, false)).ToArrayAsync(ct);
+    }
+
+    private IQueryable<HelpdeskIncident> Due(HelpdeskRetentionWindow window) => db.Set<HelpdeskIncident>().AsNoTracking()
+        .Where(x => x.SummaryPending || x.LastChangedAtUtc <= window.InactiveBeforeUtc || x.ClosedAtUtc <= window.ClosedBeforeUtc);
 
     public async Task<HelpdeskIncident?> LockAsync(HelpdeskFailureKey key, bool tracking, CancellationToken ct)
     {

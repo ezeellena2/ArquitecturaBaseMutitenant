@@ -2,12 +2,13 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +38,8 @@ public sealed class HelpdeskVideoRetentionTests(ApiFactory factory)
 
         // No hay pedidos vencidos en esta organización. El barrido debe encontrarla por los permisos.
         await using (var run = host.Services.CreateAsyncScope())
-            Assert.True((await run.ServiceProvider.GetRequiredService<IHelpdeskRetentionService>().RunAsync(false, Ct)).IsSuccess);
+            Assert.Equal(JobRunOutcome.Completed,
+                (await run.ServiceProvider.GetRequiredService<IHelpdeskRetention>().RunAsync(false, Ct)).Outcome);
 
         var survivors = new[] { seed.Active, seed.Grace }.Order().ToArray();
         var grants = await db.Set<HelpdeskVideoGrant>().Where(row => row.TenantId == tenant).Select(row => row.Id).ToArrayAsync(Ct);
