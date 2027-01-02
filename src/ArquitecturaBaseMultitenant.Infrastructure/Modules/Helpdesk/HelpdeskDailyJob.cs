@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>La retención sigue vigente con el módulo apagado. Una lectura parcial protege los cierres vinculados.</summary>
 internal sealed class HelpdeskDailyJob(IHelpdeskReconcileService reconciliation, IHelpdeskRetentionService retention,
-    IHelpdeskIncidentAutomation? incidents = null) : IScheduledJob
+    IHelpdeskIncidentAutomation? incidents = null, IHelpdeskClassificationSettlement? classification = null) : IScheduledJob
 {
     public static string Id => "helpdesk.daily";
     public static string Function => "helpdesk.requests";
@@ -22,7 +22,10 @@ internal sealed class HelpdeskDailyJob(IHelpdeskReconcileService reconciliation,
         var read = await reconciliation.RunAsync(ct);
         var complete = incidents is null || await incidents.ReconcileAsync(ct);
         var cleanup = await retention.RunAsync(read.IsSuccess && complete, ct);
-        var failures = (read.IsFailure ? 1 : 0) + (cleanup.IsFailure ? 1 : 0) + (complete ? 0 : 1);
-        return CleanupProgress.Result(failures, false, read.IsSuccess ? read.Value : null, retained: failures != 0);
+        // Los costos no condicionan la retención: una cuenta de IA caída no conserva pedidos de más.
+        var costs = classification is null ? null : await classification.RunAsync(ct);
+        var failures = (costs?.Failures ?? 0) + (read.IsFailure ? 1 : 0) + (cleanup.IsFailure ? 1 : 0) + (complete ? 0 : 1);
+        return CleanupProgress.Result(failures, costs is { OutOfTime: true }, read.IsSuccess ? read.Value : null,
+            retained: failures != 0 || costs is { Pending: true });
     }
 }

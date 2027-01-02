@@ -160,7 +160,8 @@ public partial class Program
                 ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.AddHelpdeskModule(builder.Services, builder.Configuration, isOpenApiExporter),
                 isOpenApiExporter || helpdesk,
                 incidentWrites: helpdesk && builder.Configuration.GetValue<bool>("Helpdesk:IncidentWritesEnabled"),
-                failureHost: helpdesk ? typeof(Program).Assembly : null));
+                failureHost: helpdesk ? typeof(Program).Assembly : null,
+                classification: helpdesk));
 
         var app = builder.Build();
         _ = app.Services.GetRequiredService<WorkFunctionCatalog>();

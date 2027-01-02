@@ -20,7 +20,7 @@ internal sealed class PlatformClassificationBudgetGuard(IPlatformClassificationR
         if (opened.IsFailure || (await usage.ClaimAsync(attempt, opened.Value, ct)).IsFailure) return null;
 
         return new(attempt, opened.Value, token => IsCurrentAsync(organizationId, requestId, authorizationId,
-            attempt, opened.Value, OpenRouterUsagePhase.Send, token));
+            attempt, opened.Value, OpenRouterUsagePhase.Send, token), token => usage.ReleaseRejectedAsync(attempt, token));
     }
 
     public Task<bool> CanDeliverAsync(Guid organizationId, Guid requestId, Guid authorizationId,

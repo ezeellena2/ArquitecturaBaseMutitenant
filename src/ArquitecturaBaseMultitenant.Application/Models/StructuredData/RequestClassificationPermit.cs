@@ -12,12 +12,13 @@ public sealed class RequestClassificationPermit
 {
     private Func<CancellationToken, Task<bool>>? check;
     private Func<CancellationToken, Task<bool>>? dispatch;
+    private Func<CancellationToken, Task>? release;
 
     internal RequestClassificationPermit(Func<CancellationToken, Task<bool>> revalidate) => check = revalidate;
 
     internal RequestClassificationPermit(OpenRouterUsageAttempt attempt, OpenRouterUsageConnection opened,
-        Func<CancellationToken, Task<bool>> revalidate) : this(revalidate) =>
-        (Attempt, Opened) = (attempt, opened);
+        Func<CancellationToken, Task<bool>> revalidate, Func<CancellationToken, Task>? returnReservation = null) : this(revalidate) =>
+        (Attempt, Opened, release) = (attempt, opened, returnReservation);
 
     internal OpenRouterUsageAttempt? Attempt { get; }
     internal OpenRouterUsageConnection? Opened { get; }
@@ -62,6 +63,10 @@ public sealed class RequestClassificationPermit
         ct.ThrowIfCancellationRequested();
         return true;
     }
+
+    /// <summary>Solo si el proveedor rechazó el pedido sin generar: devuelve la reserva una vez. No habilita otro envío.</summary>
+    public Task ReleaseRefusedAsync(CancellationToken ct) =>
+        Started && Interlocked.Exchange(ref release, null) is { } give ? give(ct) : Task.CompletedTask;
 
     public override string ToString() => nameof(RequestClassificationPermit);
 }

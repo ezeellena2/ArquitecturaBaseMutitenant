@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 public static class HelpdeskModule
 {
     public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, bool includeReports,
-        bool incidentWrites = false, Assembly? failureHost = null)
+        bool incidentWrites = false, Assembly? failureHost = null, bool classification = false)
     {
         if (includeReports)
             services.AddReportDataset<HelpdeskRequestDatasetSource>();
@@ -55,6 +55,7 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskRetentionRepository, HelpdeskRetentionRepository>();
         services.AddHelpdeskJira();
         if (incidentWrites) services.AddHelpdeskIncidents();
+        if (classification) services.AddHelpdeskClassificationInfrastructure();
         services.AddHelpdeskNoticePersistence();
         services.AddHelpdeskSyncInfrastructure();
         return services;

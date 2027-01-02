@@ -20,6 +20,7 @@ internal sealed class PlatformClassificationOfferConfiguration : IEntityTypeConf
         builder.Property(row => row.Model).HasMaxLength(TextLimits.Description);
         builder.Property(row => row.Provider).HasMaxLength(TextLimits.Description);
         builder.Property(row => row.Reference).HasMaxLength(TextLimits.Description).IsConcurrencyToken();
+        builder.Property(row => row.GenerationId).HasMaxLength(PlatformClassificationOffer.MaxGenerationLength);
         builder.Property(row => row.Ceiling).HasPrecision(24, 12);
         builder.Property(row => row.Confirmed).HasPrecision(24, 12);
         builder.Property(row => row.Daily).HasPrecision(24, 12);

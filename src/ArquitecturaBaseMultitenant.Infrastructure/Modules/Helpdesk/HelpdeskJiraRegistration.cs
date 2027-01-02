@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +47,8 @@ internal static class HelpdeskJiraRegistration
         services.AddTransient<IHelpdeskTicketClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
         services.AddTransient<IHelpdeskConversationClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
         services.AddTransient<IHelpdeskInterventionClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
+        services.AddTransient<IHelpdeskJiraOptionsClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
+        services.AddScoped<IHelpdeskJiraSelectionReader, HelpdeskJiraSelectionReader>();
         services.AddExternalHttpClient<HelpdeskPlatformJiraClient>(ExternalHttpProfile.ProviderApi,
             client =>
             {

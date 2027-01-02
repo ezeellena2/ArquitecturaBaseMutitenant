@@ -65,8 +65,13 @@ internal sealed class OpenRouterConnectionService(IOpenRouterConnectionRepositor
             var delivery = await guard.AuthorizeAsync(true, ct, actor);
             if (delivery.IsFailure) return delivery.Error;
             if (candidate is not null && (testId is null || validity?.IsValidAt(clock.GetUtcNow().UtcDateTime) != true))
-                return new OpenRouterConnectionTestResponse(false, tested, null);
-            return new OpenRouterConnectionTestResponse(success, tested, testId);
+                return new OpenRouterConnectionTestResponse(false, tested, null) { Version = version };
+            if (candidate is not null) return new OpenRouterConnectionTestResponse(success, tested, testId) { Version = version };
+            // La versión nueva solo vale si sigue siendo la de esta prueba y no la de otro operador.
+            var (latest, saved) = await repository.ReadAsync(ct);
+            if (saved is null || StoredInstant.Truncate(saved.LastTestedAtUtc) != StoredInstant.Truncate(tested))
+                return RequestErrors.ConcurrencyConflict;
+            return new OpenRouterConnectionTestResponse(success, tested, null) { Version = latest };
         });
 
     public Task<Result<OpenRouterConnectionResponse>> SaveAsync(SaveOpenRouterConnectionRequest request, CancellationToken ct) =>
