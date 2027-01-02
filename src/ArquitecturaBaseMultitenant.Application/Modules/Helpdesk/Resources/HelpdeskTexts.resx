@@ -52,7 +52,7 @@ Fotos · {4}</value></data>
   <data name="Request.SystemFailureTitle" xml:space="preserve"><value>No se pudo procesar la solicitud</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Soporte</value></data>
   <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>Mis pedidos de soporte</value></data>
-  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá tus pedidos por novedades, estado, tipo, fechas, título o número. Si no hay coincidencias, probá sin el texto de búsqueda.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Consultá tus pedidos por novedades, estado, tipo, fechas, título, descripción o número. Si no hay coincidencias, probá sin el texto de búsqueda.</value></data>
   <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Tus pedidos. onlyUnseen filtra novedades. Sin coincidencias, buscá sin texto. Si el historial puede estar incompleto, explicá los plazos.</value></data>
   <data name="Read.my_helpdesk_requests@1.Subject" xml:space="preserve"><value>tus pedidos de soporte</value></data>
   <data name="Read.my_helpdesk_requests@1.Example" xml:space="preserve"><value>¿Cómo sigue mi pedido sobre la planilla?</value></data>

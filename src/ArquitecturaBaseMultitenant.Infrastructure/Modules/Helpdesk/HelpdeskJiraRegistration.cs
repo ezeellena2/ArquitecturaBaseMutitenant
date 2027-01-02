@@ -16,15 +16,21 @@ internal static class HelpdeskJiraRegistration
         ArgumentNullException.ThrowIfNull(respond);
         services.PostConfigure<HttpClientFactoryOptions>(nameof(HelpdeskPlatformJiraClient), options =>
             options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new SimulationHandler(respond)));
-        services.AddScoped<IHelpdeskPlatformIncidentClient, HelpdeskPlatformIncidentClient>();
-        services.AddScoped<IHelpdeskOrganizationIncidentClient, HelpdeskPlatformIncidentClient>();
-        services.AddHelpdeskIncidentSimulationSteps();
+        services.AddHelpdeskIncidents();
     }
 
-    internal static void AddHelpdeskIncidentSimulationSteps(this IServiceCollection services)
+    /// <summary>La salida real de las fallas, con la misma conexión de Plataforma que usan los pedidos.</summary>
+    internal static void AddHelpdeskIncidents(this IServiceCollection services)
+    {
+        services.AddScoped<IHelpdeskPlatformIncidentClient, HelpdeskPlatformIncidentClient>();
+        services.AddScoped<IHelpdeskOrganizationIncidentClient, HelpdeskPlatformIncidentClient>();
+        services.AddHelpdeskIncidentSteps();
+    }
+
+    internal static void AddHelpdeskIncidentSteps(this IServiceCollection services)
     {
         services.AddScoped<HelpdeskIncidentAutomationReader>();
-        services.AddHelpdeskIncidentStepForSimulation();
+        services.AddHelpdeskIncidentStep();
         services.AddScoped<IHelpdeskIncidentAutomation, HelpdeskIncidentAutomationRunner>();
     }
 

@@ -134,6 +134,6 @@ internal static class HelpdeskIncidentSimulationRegistration
         services.AddSingleton<IHelpdeskTicketClient>(jira);
         services.AddSingleton<IHelpdeskConversationClient>(jira);
         services.AddSingleton<IHelpdeskPlatformIncidentClient>(jira);
-        services.AddHelpdeskIncidentSimulationSteps();
+        services.AddHelpdeskIncidentSteps();
     }
 }

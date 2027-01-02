@@ -16,6 +16,9 @@ internal sealed class HelpdeskRequestsQueryValidator : CursorRequestValidator<He
         RuleFor(x => x.Type).IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid);
         RuleFor(x => x.Status).Must(value => value is null or "Open" || Enum.IsDefined(typeof(HelpdeskRequestStatus), value))
             .WithMessage(_ => ValidationTexts.FilterInvalid);
+        RuleFor(x => x.Statuses).Must((query, values) => values is null or { Count: 0 }
+            || query.Status is null && values.Count <= Enum.GetValues<HelpdeskRequestStatus>().Length && values.All(Enum.IsDefined))
+            .WithMessage(_ => ValidationTexts.FilterInvalid);
         RuleFor(x => x.CreatedFromUtc).Must(value => value is null or { Kind: DateTimeKind.Utc })
             .WithMessage(_ => ValidationTexts.FilterInvalid);
         RuleFor(x => x.CreatedToUtc).Must((query, value) => value is null || value.Value.Kind == DateTimeKind.Utc

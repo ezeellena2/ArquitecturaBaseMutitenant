@@ -83,6 +83,19 @@ public sealed class SearchIndexTests(ApiFactory factory)
             new("FormRecordReader.Facets.cs", "Label"),
             new("FormDocumentReader.cs", "Label"),
         ]),
+        new("Helpdesk", Path.Combine("Persistence", "Readers"),
+        [
+            new("tenant", "HelpdeskRequests", "Title"),
+            new("tenant", "HelpdeskRequests", "Description"),
+            new("tenant", "HelpdeskRequests", "JiraKey"),
+            new("platform", "HelpdeskTickets", "Title"),
+            new("platform", "HelpdeskTickets", "JiraKey"),
+        ],
+        // Las fallas de Sistema llevan un título fijo y su referencia. Son pocas por organización y se acotan antes de buscar.
+        Projections:
+        [
+            new("HelpdeskRequestReader.cs", "Number"),
+        ]),
     ];
 
     private static readonly Regex SqlLike = new(@"\bI?LIKE\b", RegexOptions.CultureInvariant);

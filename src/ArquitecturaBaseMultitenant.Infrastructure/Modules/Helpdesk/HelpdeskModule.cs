@@ -1,3 +1,4 @@
+using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence;
@@ -12,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 /// <summary>Incorpora al contexto las tablas de Soporte mientras el módulo está instalado.</summary>
 public static class HelpdeskModule
 {
-    public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, bool includeReports)
+    public static IServiceCollection AddHelpdeskModule(this IServiceCollection services, bool includeReports,
+        bool incidentWrites = false, Assembly? failureHost = null)
     {
         if (includeReports)
             services.AddReportDataset<HelpdeskRequestDatasetSource>();
@@ -31,6 +33,12 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskFailureRepository, HelpdeskFailureRepository>();
         services.AddScoped<IHelpdeskIncidentProjectionRepository, HelpdeskIncidentProjectionRepository>();
         services.AddScoped<IHelpdeskIncidentDispatchRepository, HelpdeskIncidentDispatchRepository>();
+        if (failureHost is not null)
+        {
+            services.AddHttpContextAccessor();
+            services.AddSingleton<HelpdeskFailureOriginReader>();
+            services.AddSingleton(provider => HelpdeskFailureOriginReader.Sources(failureHost, provider.GetRequiredService<HelpdeskFailureOriginReader>()));
+        }
         services.AddSingleton<HelpdeskFailureQueue>();
         services.AddSingleton<HelpdeskFailurePump>();
         services.AddHostedService<HelpdeskFailureWorker>();
@@ -45,6 +53,7 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskAccountDeletionCleanupRepository, HelpdeskAccountDeletionCleanupRepository>();
         services.AddScoped<IHelpdeskRetentionRepository, HelpdeskRetentionRepository>();
         services.AddHelpdeskJira();
+        if (incidentWrites) services.AddHelpdeskIncidents();
         services.AddHelpdeskNoticePersistence();
         services.AddHelpdeskSyncInfrastructure();
         return services;

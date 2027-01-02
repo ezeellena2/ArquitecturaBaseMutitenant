@@ -33,7 +33,7 @@ Primero el contrato (K), con OpenAPI y los tipos del front. Después back y fron
 
 ## S1 · Pedir y ver
 
-**T23 · KAN-811.** AB-406 era el borrador de Soporte. Probar que el error sugerido, adjunto y contexto no se hereden al cambiar de cuenta, acceso, organización o empresa en el mismo navegador, incluso con Atrás o una respuesta tardía.
+**T23 · KAN-811.** AB-406 era el borrador de Soporte. Probar que el error sugerido, adjunto y contexto no se hereden al cambiar de cuenta, acceso, organización o empresa en el mismo navegador, incluso con Atrás o una respuesta tardía. Entre empresas de una misma organización no aplica: no hay un cambio de empresa activa, el pedido es de la organización y abrir la ficha de una empresa es navegar dentro del mismo acceso.
 
 ### Qué se podrá pedir desde Claude u otra IA en S1
 

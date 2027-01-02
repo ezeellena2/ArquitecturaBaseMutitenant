@@ -26,6 +26,7 @@ Escribí un motivo sin claves ni identificadores de prueba. Si pegás la clave n
 | `Helpdesk:CustomerLabel` | Etiqueta única de la instalación. Después de `cliente-` usá de 2 a 12 letras minúsculas sin acentos o dígitos. Empezá con una letra. |
 | `Helpdesk:Jira:WebhookSecret` | Secreto de firma de los avisos entrantes, independiente del token. Sin él no se habilita la recepción. |
 | `Helpdesk:SyncWorkerEnabled` | Controla el consumo de turnos de esta copia. Apagarlo mantiene el guardado de pedidos y la tarea diaria. |
+| `Helpdesk:IncidentWritesEnabled` | Lleva a Jira las fallas automáticas, con referencias internas y un resumen fijo, sin el diagnóstico. Por defecto está apagado. Sin él las fallas se registran y se ven en la aplicación. Encendelo después de probar la conexión y los permisos, en todas las copias a la vez. Al encenderlo, la tarea diaria envía las fallas de los últimos siete días que no habían salido. Las anteriores salen solo si se repiten. |
 | `Helpdesk:JoinWritesEnabled` | Permite guardar adhesiones. Por defecto está apagado, incluso con Soporte activo. |
 
 ## Cómo habilitar adhesiones entre versiones

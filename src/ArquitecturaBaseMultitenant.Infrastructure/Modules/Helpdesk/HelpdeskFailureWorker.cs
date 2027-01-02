@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
-/// <summary>Solo el banco aislado aporta categorías, tipos y origen. Sin origen conocido se descarta la falla.</summary>
+/// <summary>Qué categorías y tipos se miran y de quién es cada falla. Sin origen conocido se descarta la falla.</summary>
 internal sealed record HelpdeskFailureSources(IReadOnlyCollection<Type> Categories, Func<HelpdeskFailureOrigin?> Origin,
     IReadOnlyCollection<Type> Exceptions);
 

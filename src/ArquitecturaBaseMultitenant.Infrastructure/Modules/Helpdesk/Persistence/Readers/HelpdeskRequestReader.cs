@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence.Readers;
 
-/// <summary>Aplica organización y período antes de buscar, contar y paginar. La lista nunca carga el cuerpo del pedido.</summary>
+/// <summary>Aplica organización y período antes de buscar, contar y paginar. La descripción se busca y nunca se carga.</summary>
 internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenantContext tenant) : IHelpdeskRequestReader
 {
     public async Task<HelpdeskRequestPageRow> ListAsync(HelpdeskRequestsQuery query, HelpdeskReadAccess access,
@@ -41,18 +41,29 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
         if (query.OnlyUnseen) inbox = inbox.Where(row => row.Unseen);
         if (query.Type is { } type) inbox = inbox.Where(row => row.Request.Type == type);
 
-        // Primero se sustituyen los títulos privados. No se puede buscar ni contar por un valor oculto.
+        // Primero se sustituyen los privados. No se puede buscar ni contar por un título o una descripción ocultos.
         var canOwn = access.Member is { CanRequest: true };
         var userId = access.Member?.UserId;
         var periodId = access.Member?.PeriodId;
-        var visible = inbox.Select(row => new ListRow
+        var visible = inbox.Select(row => new
+        {
+            row.Request,
+            row.Unseen,
+            Hidden = privateTitle != null && row.Request.Visibility == HelpdeskVisibility.Private
+                && !(canOwn && row.Request.AuthorId == userId && row.Request.AuthorPeriodId == periodId),
+        }).Select(row => new
+        {
+            row.Request,
+            row.Unseen,
+            Title = row.Hidden ? privateTitle : row.Request.Title,
+            Description = row.Hidden ? null : row.Request.Description,
+        }).ApplySearch(query.Search, row => row.Title, row => row.Request.JiraKey, row => row.Description).Select(row => new ListRow
         {
             Id = row.Request.Id,
             CreatedAtUtc = row.Request.CreatedAtUtc,
             Number = row.Request.JiraKey,
             Improvement = row.Request.Type == HelpdeskRequestType.Improvement,
-            Title = privateTitle != null && row.Request.Visibility == HelpdeskVisibility.Private
-                && !(canOwn && row.Request.AuthorId == userId && row.Request.AuthorPeriodId == periodId) ? privateTitle : row.Request.Title,
+            Title = row.Title!,
             Status = row.Request.Status,
             StatusChangedAtUtc = row.Request.StatusChangedAtUtc,
             TenantId = row.Request.TenantId,
@@ -63,7 +74,7 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
             Incident = false,
         });
         if (!own && query is { RequestedByUserId: null, OnlyUnseen: false, Type: null or HelpdeskRequestType.Problem })
-            visible = visible.Concat(Incidents(access.TenantId));
+            visible = visible.Concat(Incidents(access.TenantId).ApplySearch(query.Search, item => item.Title, item => item.Number));
 
         return await PageAsync(visible, query, own, unseen, ct);
     }
@@ -103,14 +114,7 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
     {
         if (query.CreatedFromUtc is { } from) visible = visible.Where(row => row.CreatedAtUtc >= from);
         if (query.CreatedToUtc is { } to) visible = visible.Where(row => row.CreatedAtUtc < to);
-        if (query.Status == "Open")
-            visible = visible.Where(row => row.Status == HelpdeskRequestStatus.Received || row.Status == HelpdeskRequestStatus.InProgress);
-        else if (query.Status is { } status)
-        {
-            var exact = Enum.Parse<HelpdeskRequestStatus>(status);
-            visible = visible.Where(row => row.Status == exact);
-        }
-        visible = visible.ApplySearch(query.Search, item => item.Title, item => item.Number);
+        if (query.SelectedStatuses() is { } statuses) visible = visible.Where(row => statuses.Contains(row.Status));
         var count = await visible.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
         var page = await visible.ToCursorResultAsync(query, item => item.CreatedAtUtc, item => item.Id, ct);
         var rows = page.Items.Select(item => new HelpdeskRequestRow(

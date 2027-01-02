@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Infrastructure.RequestContext;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
@@ -53,6 +54,7 @@ internal sealed class TenantContext(Func<bool>? hasActiveTransaction = null,
 
         TenantId = tenantId;
         TenantKind = kind;
+        AmbientTenant.Replace(new(tenantId, kind));
     }
 
     void ITenantAccessInitializer.SetFromAccess(Guid tenantId, TenantKind kind) => SetFromAccess(tenantId, kind);
@@ -101,7 +103,7 @@ internal sealed class TenantContext(Func<bool>? hasActiveTransaction = null,
             throw new InvalidOperationException("A different tenant kind is already active in this scope.");
         }
 
-        var scope = new Scope(this, TenantId, TenantKind, _activeScope);
+        var scope = new Scope(this, TenantId, TenantKind, _activeScope, AmbientTenant.Replace(new(tenantId, kind)));
         _activeScope = scope;
         TenantId = tenantId;
         TenantKind = kind;
@@ -112,7 +114,8 @@ internal sealed class TenantContext(Func<bool>? hasActiveTransaction = null,
         TenantContext context,
         Guid? previousTenantId,
         TenantKind? previousTenantKind,
-        Scope? parent) : IDisposable
+        Scope? parent,
+        AmbientTenant.Binding? ambient) : IDisposable
     {
         private bool _disposed;
 
@@ -131,6 +134,7 @@ internal sealed class TenantContext(Func<bool>? hasActiveTransaction = null,
             context._activeScope = parent;
             context.TenantId = previousTenantId;
             context.TenantKind = previousTenantKind;
+            AmbientTenant.Replace(ambient);
             _disposed = true;
         }
     }

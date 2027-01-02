@@ -1,7 +1,7 @@
 ---
 title: "Crear y consultar un pedido de soporte"
 sidebarTitle: "Pedidos de soporte"
-description: "Contá qué pasó, revisá quién puede ver tus capturas y buscá un pedido anterior por título o número."
+description: "Contá qué pasó, revisá quién puede ver tus capturas y buscá un pedido anterior por título, descripción o número."
 orden: 10
 icon: "life-buoy"
 keywords: ["soporte", "pedidos", "ayuda", "Ver más", "estado", "capturas", "privado", "reportar un problema"]
@@ -242,9 +242,13 @@ Si usás una integración como Claude por MCP, los permisos de la conexión dete
 
 ## Encontrar un pedido anterior
 
-1. Escribí una parte del título o el número del pedido. La búsqueda incluye los pedidos anteriores aunque todavía no los hayas cargado.
-2. Si hace falta, filtrá por tipo, estado o fecha. En **De todos**, con **Ver usuarios**, también podés filtrar por **Solicitante**. Si el pedido ya se resolvió, revisá que el filtro de estado lo incluya.
+1. Escribí una parte del título, algo que hayas contado en la descripción o el número del pedido. La búsqueda incluye los pedidos anteriores aunque todavía no los hayas cargado.
+2. Si hace falta, filtrá por tipo, estado o fecha. En **Estado** podés elegir varios a la vez, por ejemplo **Recibido** y **En curso**. En **De todos**, con **Ver usuarios**, también podés filtrar por **Solicitante**. Si el pedido ya se resolvió, revisá que el filtro de estado lo incluya.
 3. Elegí el título para abrir el detalle y consultar el estado.
+
+<Frame caption="Elegí varios estados para ver juntos los pedidos que siguen abiertos.">
+  <img src="/manual/organizacion/img/soporte-estados.jpg" alt="Lista de pedidos filtrada por Recibido y En curso, con el menú de estados abierto." />
+</Frame>
 
 Los pedidos más nuevos aparecen primero. **Ver más** agrega la tanda siguiente sin quitar los que ya estás viendo. Cuando el contador dice **Más de 1.000 pedidos**, podés seguir avanzando hasta el último o buscarlo directamente.
 
@@ -316,6 +320,8 @@ Si estás revisando el pedido en el celular y cambia el espacio disponible, al e
 - Con 1.000 pedidos con novedades en **Míos**, buscá uno por su título. El contador de novedades tiene que seguir en 1.000. Sumá una novedad en otro pedido ya leído y comprobá que diga **más de 1.000**. Pasá a **De todos** y verificá que desaparezca el contador personal.
 - Abrí la campana en una pestaña y la conversación en otra. Revisá que el aviso no muestre el título ni el mensaje privado y que abrir la campana no dé por leída la respuesta. Cuando la segunda pestaña muestre la respuesta, comprobá que se actualice la campana de la primera.
 - Sin tocar **Ver más**, buscá un pedido anterior a esos 1.000 y abrilo. Comprobá que el título, el estado y el detalle correspondan al pedido que buscaste.
+- Creá un pedido con una palabra que esté solo en la descripción y buscala en **Míos** y en **De todos**. Debe aparecer. Si es privado, pedile al Asistente con otra cuenta que tenga lectura de todos que busque esa palabra. No debe encontrarlo.
+- Elegí dos estados y comprobá la lista y el total. Abrí un pedido y volvé. Los dos estados tienen que seguir elegidos. Limpialos y probalo también en el celular.
 - Borrá la búsqueda, tocá **Ver más** y comprobá que sigan los pedidos anteriores sin repetir el último. Probalo también desde el teléfono.
 - Cambiá de organización mientras se carga la siguiente tanda. Comprobá que desaparezcan los pedidos y el total de la organización anterior.
 - Con datos simulados, consultá las respuestas de tu pedido compartido desde el Asistente y desde una conexión de tu organización con lectura general. Compará los textos, fechas y enlaces. Usá otra conexión con el mismo permiso en otra organización. No debe recibir respuestas ni el enlace. Verificá que las novedades sigan pendientes y que las consultas no generen avisos.

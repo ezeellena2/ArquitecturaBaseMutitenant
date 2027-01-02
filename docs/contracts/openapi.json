@@ -57391,6 +57391,16 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "statuses",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/HelpdeskRequestStatus"
+              }
+            }
           }
         ],
         "responses": {
@@ -57940,6 +57950,16 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "statuses",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/HelpdeskRequestStatus"
+              }
             }
           }
         ],
@@ -70112,6 +70132,16 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/HelpdeskDeliveryState"
+            }
+          },
+          {
+            "name": "statuses",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/HelpdeskRequestStatus"
+              }
             }
           }
         ],

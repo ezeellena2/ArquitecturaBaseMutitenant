@@ -172,8 +172,9 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
     // Un pedido que todavía sigue abierto solo puede faltar por el plazo sin cambios.
     private bool MayOmitHistory(HelpdeskRequestsQuery query, int closedDays, int inactiveDays)
     {
-        var days = query.Status is "Open" or nameof(HelpdeskRequestStatus.Received) or nameof(HelpdeskRequestStatus.InProgress)
-            ? inactiveDays : closedDays;
+        var onlyOpen = query.SelectedStatuses() is { } statuses
+            && statuses.All(status => status is HelpdeskRequestStatus.Received or HelpdeskRequestStatus.InProgress);
+        var days = onlyOpen ? inactiveDays : closedDays;
         return query.CreatedFromUtc is null || query.CreatedFromUtc <= clock.GetUtcNow().UtcDateTime.AddDays(-days);
     }
 }

@@ -52,7 +52,7 @@ Photos · {4}</value></data>
   <data name="Request.SystemFailureTitle" xml:space="preserve"><value>The request could not be processed</value></data>
   <data name="Read.my_helpdesk_requests@1.Area" xml:space="preserve"><value>Support</value></data>
   <data name="Read.my_helpdesk_requests@1.CatalogDescription" xml:space="preserve"><value>My support requests</value></data>
-  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by updates, status, type, date, title or number. If nothing matches, retry without the search text.</value></data>
+  <data name="Read.my_helpdesk_requests@1.Description" xml:space="preserve"><value>Check your requests by updates, status, type, date, title, description or number. If nothing matches, retry without the search text.</value></data>
   <data name="Read.my_helpdesk_requests@1.Prompt" xml:space="preserve"><value>Your requests. onlyUnseen filters updates. If none match, search without text. Explain retention periods if history may be incomplete.</value></data>
   <data name="Read.my_helpdesk_requests@1.Subject" xml:space="preserve"><value>your support requests</value></data>
   <data name="Read.my_helpdesk_requests@1.Example" xml:space="preserve"><value>What happened to my request about the spreadsheet?</value></data>

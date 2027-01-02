@@ -154,10 +154,13 @@ public partial class Program
 {
     private static WebApplication BuildValidatedApi(WebApplicationBuilder builder, bool isOpenApiExporter)
     {
+        var helpdesk = ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.IsConfigured(builder.Configuration);
         ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.HelpdeskApiModule.AddHelpdeskApiModule(
             ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskModule.AddHelpdeskModule(
                 ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.AddHelpdeskModule(builder.Services, builder.Configuration, isOpenApiExporter),
-                isOpenApiExporter || ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.IsConfigured(builder.Configuration)));
+                isOpenApiExporter || helpdesk,
+                incidentWrites: helpdesk && builder.Configuration.GetValue<bool>("Helpdesk:IncidentWritesEnabled"),
+                failureHost: helpdesk ? typeof(Program).Assembly : null));
 
         var app = builder.Build();
         _ = app.Services.GetRequiredService<WorkFunctionCatalog>();
