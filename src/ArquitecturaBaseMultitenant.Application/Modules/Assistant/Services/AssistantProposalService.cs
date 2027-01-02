@@ -55,6 +55,10 @@ internal sealed class AssistantProposalService(IAssistantProposalRepository prop
             return after.IsFailure ? after.Error : after.Value.Response;
         });
 
+    public Task<Result> AcknowledgeAsync(Guid proposalId, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantProposalAcknowledge", () =>
+            unitOfWork.ExecuteInTransactionAsync(c => writer.AcknowledgeAsync(proposalId, c), CommitPolicy.OnSuccess, ct));
+
     private async Task<Result<AssistantProposalView>> ReadAsync(Guid proposalId, CancellationToken ct, uint? appliedVersion = null)
     {
         var allowed = await policy.AuthorizeAsync(ct);

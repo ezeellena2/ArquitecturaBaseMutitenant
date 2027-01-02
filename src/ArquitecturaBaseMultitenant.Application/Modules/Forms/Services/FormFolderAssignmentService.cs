@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -30,6 +31,7 @@ internal sealed partial class FormFolderAssignmentService(
     ICurrentUser currentUser,
     IAuditLog auditLog,
     ILiveNoticeOutbox liveNotices,
+    IDurableIdempotencyWriter idempotency,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -126,6 +128,7 @@ internal sealed partial class FormFolderAssignmentService(
         var linkedIds = links.Select(link => link.FormId).ToHashSet();
         Guid[] toAdd = [.. addIds.Where(id => !linkedIds.Contains(id))];
         FormFolderForm[] toRemove = [.. links.Where(link => !addSet.Contains(link.FormId))];
+        idempotency.BindReceipt(FormEditReceipts.FolderForms, folder.Id);
         if (toAdd.Length == 0 && toRemove.Length == 0) return folder;
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
@@ -168,6 +171,7 @@ internal sealed partial class FormFolderAssignmentService(
             StageLiveNotice(request.TargetId);
         }
 
+        idempotency.BindReceipt(FormEditReceipts.FormFolders, request.TargetId);
         return FormAssignedFoldersResponse.Of(desiredIds);
     }
 
@@ -196,6 +200,7 @@ internal sealed partial class FormFolderAssignmentService(
             StageLiveNotice(request.TargetId);
         }
 
+        idempotency.BindReceipt(FormEditReceipts.CatalogFolders, request.TargetId);
         return FormAssignedFoldersResponse.Of(desiredIds);
     }
 

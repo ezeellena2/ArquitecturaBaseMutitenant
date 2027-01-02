@@ -1193,4 +1193,5 @@ See it in the app: {1}</value>
 
 Then ask me again.</value>
   </data>
+  <data name="Channel.WhatsApp" xml:space="preserve"><value>via WhatsApp</value></data>
 </root>

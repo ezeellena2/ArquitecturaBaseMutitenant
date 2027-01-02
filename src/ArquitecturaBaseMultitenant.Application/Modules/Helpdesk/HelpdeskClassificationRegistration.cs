@@ -2,31 +2,40 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 
-/// <summary>Composición cerrada para una oferta de Plataforma. Solo el montaje con dobles aporta la conexión y el transporte.</summary>
+/// <summary>
+/// Circuito de clasificación a cargo de Plataforma. Nace sin efecto: hasta que haya conexión comprobada y presupuesto,
+/// los pedidos salen sin clasificar. La infraestructura aporta la persistencia y el transporte.
+/// </summary>
 internal static class HelpdeskClassificationRegistration
 {
-    internal static void AddHelpdeskClassificationOffers(this IServiceCollection services,
-        HelpdeskClassificationPublication? publication = null)
+    internal static void AddHelpdeskClassification(this IServiceCollection services)
     {
-        if (publication is not null)
-        {
-            services.AddSingleton(publication);
-            services.AddScoped<HelpdeskClassificationAvailability>();
-        }
+        services.AddSingleton(provider => provider.GetRequiredService<IOptions<HelpdeskOptions>>().Value.Classification.ToTariff());
+        services.AddSingleton(provider => provider.GetRequiredService<OpenRouterClassificationTariff>().Route);
+        services.AddScoped<HelpdeskClassificationTermsResolver>();
+        services.AddScoped<HelpdeskClassificationAvailability>();
+        services.AddScoped<IPlatformClassificationOfferService, PlatformClassificationOfferService>();
+        services.AddScoped<IHelpdeskClassificationSettlementStep, HelpdeskClassificationSettlementStep>();
+        services.AddScoped<HelpdeskClassificationOfferCreator>();
         services.AddScoped<HelpdeskClassificationOfferReader>();
         services.AddScoped<IHelpdeskClassificationOfferReader>(p => p.GetRequiredService<HelpdeskClassificationOfferReader>());
+        services.AddHelpdeskClassificationSteps();
     }
 
-    internal static void AddHelpdeskClassification(this IServiceCollection services)
+    /// <summary>Solo los pasos del intento. Quien los monta aislados aporta la oferta, la ruta y la conexión.</summary>
+    internal static void AddHelpdeskClassificationSteps(this IServiceCollection services)
     {
         services.AddScoped<HelpdeskClassificationReader>();
         services.AddScoped<IPlatformClassificationSource>(p => p.GetRequiredService<HelpdeskClassificationReader>());
@@ -42,6 +51,7 @@ internal static class HelpdeskClassificationRegistration
         services.AddScoped<IPlatformClassificationBudget, PlatformClassificationBudgetGuard>();
         services.AddScoped<IHelpdeskClassificationCatalog, HelpdeskClassificationCatalogGuard>();
         services.AddScoped<IHelpdeskClassificationSource, HelpdeskClassificationGuard>();
+        services.AddSingleton<PlatformClassificationOutageGuard>();
         services.AddScoped<HelpdeskClassificationRequester>();
     }
 }

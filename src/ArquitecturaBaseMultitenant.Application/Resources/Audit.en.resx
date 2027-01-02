@@ -191,4 +191,6 @@
   <data name="Value.OrganizationBrand.Font.hanken-grotesk" xml:space="preserve"><value>Hanken Grotesk</value></data>
   <data name="Value.OrganizationBrand.Font.nunito-sans" xml:space="preserve"><value>Nunito Sans</value></data>
   <data name="Value.OrganizationBrand.Font.poppins" xml:space="preserve"><value>Poppins</value></data>
+  <data name="Channel.Linked" xml:space="preserve"><value>via a linked chat</value></data>
+  <data name="Channel.Mcp" xml:space="preserve"><value>via MCP</value></data>
 </root>

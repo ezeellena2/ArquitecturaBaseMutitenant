@@ -28,8 +28,11 @@ public sealed class AuditEntry : Entity, ITenantOwned, IGrowsWithoutBound
 
     public DateTime OccurredAtUtc { get; private set; }
 
+    public AuditChannel? Channel { get; private set; }
+
     public static AuditEntry Create(Guid tenantId, AuditActorKind actorKind, Guid? actorId,
-        AuditAction action, string entityType, Guid entityId, string changes, DateTime occurredAtUtc)
+        AuditAction action, string entityType, Guid entityId, string changes, DateTime occurredAtUtc,
+        AuditChannel? channel = null)
     {
         if (tenantId == Guid.Empty)
         {
@@ -44,6 +47,11 @@ public sealed class AuditEntry : Entity, ITenantOwned, IGrowsWithoutBound
         if (!Enum.IsDefined(action))
         {
             throw new ArgumentOutOfRangeException(nameof(action));
+        }
+
+        if (channel is { } through && !Enum.IsDefined(through))
+        {
+            throw new ArgumentOutOfRangeException(nameof(channel));
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(entityType);
@@ -74,6 +82,7 @@ public sealed class AuditEntry : Entity, ITenantOwned, IGrowsWithoutBound
             EntityId = entityId,
             Changes = changes,
             OccurredAtUtc = occurredAtUtc,
+            Channel = channel,
         };
     }
 }

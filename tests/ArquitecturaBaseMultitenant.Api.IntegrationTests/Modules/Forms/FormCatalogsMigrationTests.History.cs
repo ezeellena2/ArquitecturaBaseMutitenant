@@ -76,6 +76,7 @@ public sealed partial class FormCatalogsMigrationTests
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(BeforeHistory, ct);
 
+        var channel = await AuditChannelOnOldSchema.AddAsync(isolated, ct);
         var draft = await FormsTestData.CreateManualAsync(isolated, tenant, "Antes");
         var version = await FormsTestData.CreateManualAsync(isolated, tenant, "Retirado");
         var live = await FormsTestData.CreateManualAsync(isolated, tenant, "Después");
@@ -95,6 +96,7 @@ public sealed partial class FormCatalogsMigrationTests
         var rules = await FormsTestData.CreateManualAsync(isolated, tenant, "Reglas");
         var source = await FormsTestData.CreateManualAsync(isolated, tenant, "Fuente");
         var data = await FormsTestData.CreateManualAsync(isolated, tenant, "Dato");
+        await channel.DisposeAsync();
         await InTenantAsync(isolated, tenant, """
             INSERT INTO tenant."FormRuleSets" ("Id", "TenantId", "DefinitionId", "Revision", "Rules", "Questions", "CreatedAtUtc", "CreatedByUserId")
             SELECT gen_random_uuid(), @tenant, "Id", 1, '[]', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid)), now(), gen_random_uuid()

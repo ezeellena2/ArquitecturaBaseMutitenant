@@ -134,11 +134,12 @@ public sealed class HelpdeskPlatformBudgetTests
 
         public void Install(IServiceCollection services)
         {
+            services.WithoutInstalledOffers();
             services.AddSingleton<IHelpdeskClassificationOfferReader>(this);
             services.AddSingleton<IPlatformClassificationTransport>(this);
             services.AddSingleton<IOpenRouterConnectionRepository>(this);
             services.AddScoped<IPlatformClassificationStore, PlatformClassificationStore>();
-            services.AddHelpdeskClassification();
+            services.AddHelpdeskClassificationSteps();
             services.AddScoped<IRequestClassifier, PlatformRequestClassifier>();
         }
 

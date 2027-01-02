@@ -198,7 +198,7 @@ flowchart TD
 
 | Ruta | Permiso | Qué hace |
 |---|---|---|
-| `GET /api/organization/audit` | `audit.read` | entradas traducidas, con cursor y filtros de período, tema, búsqueda y quién |
+| `GET /api/organization/audit` | `audit.read` | entradas traducidas, con cursor y filtros de período, tema, búsqueda, quién y canal (`channel`, `WhatsApp` o `Mcp`) |
 | `GET /api/organization/audit/actors/paged` | `audit.read` | las opciones de «Quién», de a 10 |
 
 - El día se interpreta en la zona de la organización; los datos de contacto y fiscales van enmascarados. La consulta no cuenta toda la tabla.
@@ -228,6 +228,7 @@ flowchart TD
 ## Lo que propone y lee el asistente
 
 - `OrganizationUserActionSource` declara `users.invite@1` (pide `users.invite`), `users.edit@1` y `users.remove@1` (piden `users.manage`). Cada una abre su pantalla de siempre y guarda la persona por las rutas de arriba; qué roles cambia lo decide `OrganizationUserRoleChangePolicy`, la misma regla que «Guardar cambios» ([Asistente](asistente.md)).
+- `OrganizationUserAccessActionSource` declara `users.invitation.resend@1` (pide `users.invite`) y `users.status.edit@1` (pide `users.manage`). Reenviar se confirma con un botón y avisa que sale otro mensaje. Su destino es la invitación vigente o vencida: al reenviarla deja de valer y un segundo intento no manda otra. Dar de baja o reactivar se confirma en la ficha. Ninguna sale por MCP: la invitación la firma una persona y el cambio de estado se revisa en pantalla. Ambas esperan la calificación del modelo.
 - Lecturas para el asistente y el servidor [MCP](mcp.md): `OrganizationUserReadSource` (`org_users`, `org_find_person`, `org_invitations`, con `users.read`, y `org_pending`), `CompanyReadSource` (`org_companies` con `companies.read`, `org_company_members` con `company.members.read`) y `OrganizationAuditReadSource` (`org_audit` con `audit.read`).
 
 ## Carpetas

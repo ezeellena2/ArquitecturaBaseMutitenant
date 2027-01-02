@@ -72,6 +72,8 @@ internal static class PlatformRegistration
         services.AddScoped<PlatformSettingsAuditWriter>();
         services.AddScoped<JiraConnectionGuard>();
         services.AddScoped<IJiraConnectionService, JiraConnectionService>();
+        services.AddScoped<OpenRouterConnectionGuard>();
+        services.AddScoped<IOpenRouterConnectionService, OpenRouterConnectionService>();
         services.AddScoped<IRateLimitService, RateLimitService>();
         services.AddOptions<RateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();

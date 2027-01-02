@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.AssistantActions;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -195,25 +196,13 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
         ICapabilityCaller company, CancellationToken ct)
     {
         var requirement = action.Requirement;
-        if (requirement.Permission is not { } permission || !await AlsoRequiredModulesOnAsync(organization, action, ct)) return false;
+        if (requirement.Permission is not { } permission || !await ActionSaveInvoker.AlsoRequiredModulesOnAsync(organization, action, ct)) return false;
         if (requirement.Kind == AssistantActionRequirementKind.Organization)
             return await organization.CanInvokeAsync(Access.Business, [permission], action.Module, null, ct);
         if (requirement.Kind != AssistantActionRequirementKind.Company) return false;
         return await company.CanInvokeAsync(Access.Business, [permission], action.Module, null, ct)
             || (requirement.OrganizationPermission is { } organizationPermission
                 && await organization.CanInvokeAsync(Access.Business, [organizationPermission], action.Module, null, ct));
-    }
-
-    /// <summary>
-    /// Los otros módulos que pide la ruta que guarda, como la compuerta de su <c>[FeatureGate]</c>: <see
-    /// cref="ICapabilityCaller.CanInvokeAsync"/> mira uno solo, el de <see cref="AssistantActionDefinition.Module"/>.
-    /// </summary>
-    internal static async Task<bool> AlsoRequiredModulesOnAsync(ICapabilityCaller caller, AssistantActionDefinition action,
-        CancellationToken ct)
-    {
-        foreach (var module in action.AlsoRequires)
-            if (!await caller.CanInvokeAsync(Access.Business, [], module, null, ct)) return false;
-        return true;
     }
 
     internal static string Name(string key, int version) => string.Concat(key.Replace('.', '_'), "_v",

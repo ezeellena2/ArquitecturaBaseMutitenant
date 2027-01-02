@@ -218,7 +218,8 @@ public sealed class IdempotencyTests(ApiFactory factory)
         var clock = new FakeTimeProvider(new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero));
         var store = new IdempotencyStore(factory.ConnectionString, clock);
         var ct = TestContext.Current.CancellationToken;
-        var reservation = await store.ReserveAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "hash", "/route", ct);
+        var (tenantId, userId, key) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var reservation = await store.ReserveAsync(tenantId, userId, key, "hash", "/route", ct);
         var cutoff = clock.GetUtcNow().UtcDateTime.AddMinutes(-15);
 
         Assert.Null(await store.TakeOverStaleAsync(reservation.Id, cutoff, ct));
@@ -230,8 +231,9 @@ public sealed class IdempotencyTests(ApiFactory factory)
         Assert.Null(await store.TakeOverStaleAsync(reservation.Id, cutoff, ct));
         Assert.Null(await store.TakeOverStaleAsync(taken.Value, cutoff, ct));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            store.CompleteReferenceAsync(reservation.Id, new IdempotentReference("probe", Guid.NewGuid(), 201, null), ct));
+        // La copia vieja pudo guardar igual: completar lo que ya es de otra no es una falla, y tampoco la toca.
+        await store.CompleteReferenceAsync(reservation.Id, new IdempotentReference("probe", Guid.NewGuid(), 201, null), ct);
+        Assert.Null((await store.FindAsync(tenantId, userId, key, ct))!.ResponseStatusCode);
         await store.CompleteReferenceAsync(taken.Value, new IdempotentReference("probe", Guid.NewGuid(), 201, null), ct);
         Assert.Null(await store.TakeOverStaleAsync(taken.Value, clock.GetUtcNow().UtcDateTime, ct));
     }

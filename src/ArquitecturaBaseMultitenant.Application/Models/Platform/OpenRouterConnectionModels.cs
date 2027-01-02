@@ -6,6 +6,8 @@ public sealed record OpenRouterConnectionResponse(uint Version, bool Configured,
 
 public sealed record OpenRouterConnectionTestResponse(bool Success, DateTime TestedAtUtc, Guid? TestId)
 {
+    /// <summary>Comprobar la clave vigente también guarda el resultado. Es la versión para el próximo cambio.</summary>
+    public uint Version { get; init; }
     public override string ToString() => nameof(OpenRouterConnectionTestResponse);
 }
 

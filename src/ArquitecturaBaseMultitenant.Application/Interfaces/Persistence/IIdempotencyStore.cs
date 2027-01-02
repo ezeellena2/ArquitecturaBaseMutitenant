@@ -39,6 +39,10 @@ public interface IIdempotencyStore
 
     Task CompleteAsync(Guid id, int statusCode, string responseBody, string? responseLocation, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Anota en la reserva el vínculo que ya se confirmó con el efecto. Si otra copia la retomó no cambia nada ni falla: el
+    /// vínculo confirmado es lo que vale, y quien la tiene lo encuentra.
+    /// </summary>
     Task CompleteReferenceAsync(Guid id, IdempotentReference reference, CancellationToken cancellationToken) =>
         throw new NotSupportedException("This store does not support durable references.");
 

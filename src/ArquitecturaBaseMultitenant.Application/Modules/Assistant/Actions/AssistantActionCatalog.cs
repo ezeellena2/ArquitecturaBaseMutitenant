@@ -74,6 +74,10 @@ internal sealed class AssistantActionCatalog
         return offered;
     }
 
+    /// <summary>La acción declarada con esa clave, sin autorizar a nadie; null si esta versión ya no existe.</summary>
+    internal AssistantActionDefinition? DefinitionOf(string key) =>
+        _entries.SingleOrDefault(entry => string.Equals(entry.Action.Key, key, StringComparison.Ordinal))?.Action;
+
     /// <summary>Los recursos con los textos de una acción, los que declara su fuente: del núcleo o de su módulo (KAN-218).</summary>
     internal ResourceManager TextsOf(AssistantActionDefinition action) => _texts[action.Key];
 

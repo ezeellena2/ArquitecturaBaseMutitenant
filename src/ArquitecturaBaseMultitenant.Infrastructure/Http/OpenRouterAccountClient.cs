@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
@@ -10,8 +9,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Http;
 /// <summary>Comprueba la clave de inferencia sin generar contenido. El transporte no debe seguir redirecciones ni reintentar.</summary>
 internal sealed class OpenRouterAccountClient(HttpClient http, TimeProvider clock) : IOpenRouterAccountClient
 {
-    private const int MaxResponseBytes = 1024 * 1024;
-
     public async Task<OpenRouterKeyValidity?> CheckAsync(string apiKey, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -19,30 +16,13 @@ internal sealed class OpenRouterAccountClient(HttpClient http, TimeProvider cloc
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://openrouter.ai/api/v1/key");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        using var timeout = new CancellationTokenSource(http.Timeout, clock);
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
-        try
-        {
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
-            if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength > MaxResponseBytes) return null;
-
-            await response.Content.LoadIntoBufferAsync(MaxResponseBytes, budget.Token);
-            var body = await response.Content.ReadAsByteArrayAsync(budget.Token);
-            using var json = JsonDocument.Parse(body, new JsonDocumentOptions { AllowDuplicateProperties = false });
-            return InferenceKeyValidity(json.RootElement);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or OperationCanceledException)
-        {
-            ct.ThrowIfCancellationRequested();
-            return null;
-        }
+        using var response = await OpenRouterJsonReader.SendAsync(http, request, clock, ct);
+        return OpenRouterJsonReader.Data(response) is { } data ? InferenceKeyValidity(data) : null;
     }
 
-    private OpenRouterKeyValidity? InferenceKeyValidity(JsonElement root)
+    private OpenRouterKeyValidity? InferenceKeyValidity(JsonElement data)
     {
-        if (root.ValueKind != JsonValueKind.Object || root.TryGetProperty("error", out _)
-            || !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object
-            || !data.TryGetProperty("is_management_key", out var management) || management.ValueKind != JsonValueKind.False
+        if (!data.TryGetProperty("is_management_key", out var management) || management.ValueKind != JsonValueKind.False
             || !data.TryGetProperty("expires_at", out var expires)) return null;
 
         if (expires.ValueKind == JsonValueKind.Null) return new(ExpiresAtUtc: null);

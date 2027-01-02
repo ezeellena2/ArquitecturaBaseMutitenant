@@ -522,8 +522,9 @@ internal sealed class FormFolderActionSource(
         var badges = await folders.ListFormBadgesAsync([.. rows.Keys], FormFolderLimits.MaxFoldersPerOrganization, ct);
         return ops.Select(op => OpView(FormsField, op, rows[op.Id].Name) with
         {
-            Before = badges.TryGetValue(op.Id, out var row) && row.TotalCount == row.Badges.Count
-                ? Assignment(row.Badges.Any(item => item.Id == resolution.TargetId)) : null,
+            // El formulario existe (arriba): sin fila es que no está en ninguna carpeta, y con más de las que se leyeron no se sabe.
+            Before = !badges.TryGetValue(op.Id, out var row) ? Assignment(false)
+                : row.TotalCount == row.Badges.Count ? Assignment(row.Badges.Any(item => item.Id == resolution.TargetId)) : null,
         }).ToArray();
     }
 

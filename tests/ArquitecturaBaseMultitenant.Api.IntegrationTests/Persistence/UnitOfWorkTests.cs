@@ -1,3 +1,4 @@
+using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
@@ -138,6 +139,31 @@ public sealed class UnitOfWorkTests(ApiFactory factory)
         Assert.Equal(0, await CountAsync(tenant.RequiredTenantId, widget.Id));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_cancellation_says_whether_the_commit_was_already_requested(bool whileConfirming)
+    {
+        var tenant = NewTenant();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await using var context = CreateContext(tenant, whileConfirming ? new CancelOnCommit(stop) : null);
+        var widget = new Widget(tenant.RequiredTenantId, "canceled");
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            CreateUnitOfWork(context, tenant).ExecuteInTransactionAsync(async ct =>
+            {
+                context.Set<Widget>().Add(widget);
+                if (!whileConfirming) await stop.CancelAsync();
+                ct.ThrowIfCancellationRequested();
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, stop.Token));
+
+        // Pedido el commit, no se sabe si quedó guardado. Antes, seguro que no.
+        Assert.Equal(whileConfirming, exception is CommitCanceledException);
+        Assert.Equal(!whileConfirming, DatabaseFailure.IsRolledBack(exception));
+        if (!whileConfirming) Assert.Equal(0, await CountAsync(tenant.RequiredTenantId, widget.Id));
+    }
+
     private static TenantContext NewTenant()
     {
         var tenant = new TenantContext();
@@ -145,7 +171,7 @@ public sealed class UnitOfWorkTests(ApiFactory factory)
         return tenant;
     }
 
-    private IsolationApplicationDbContext CreateContext(TenantContext tenant, SaveCounter? saves = null)
+    private IsolationApplicationDbContext CreateContext(TenantContext tenant, IInterceptor? saves = null)
     {
         var builder = new DbContextOptionsBuilder<IsolationApplicationDbContext>()
             .UseNpgsql(factory.RuntimeConnectionString)
@@ -179,6 +205,16 @@ public sealed class UnitOfWorkTests(ApiFactory factory)
             "SELECT count(*) FROM tenant.\"Widgets\" WHERE \"Id\" = @id", connection);
         command.Parameters.AddWithValue("id", id);
         return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    private sealed class CancelOnCommit(CancellationTokenSource stop) : DbTransactionInterceptor
+    {
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction,
+            TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            await stop.CancelAsync();
+            return result;
+        }
     }
 
     private sealed class SaveCounter : SaveChangesInterceptor

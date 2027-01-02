@@ -83,4 +83,21 @@
   <data name="Action.brand.edit@1.Field.font.nunito-sans" xml:space="preserve"><value>Nunito Sans</value></data>
   <data name="Action.brand.edit@1.Field.font.poppins" xml:space="preserve"><value>Poppins</value></data>
   <data name="Action.users.invite@1.Effect" xml:space="preserve"><value>The person will receive an invitation by email.</value></data>
+  <data name="Action.users.invitation.resend@1.Name" xml:space="preserve"><value>Resend invitation</value></data>
+  <data name="Action.users.invitation.resend@1.Description" xml:space="preserve"><value>Sends another invitation to a person who hasn't accepted theirs yet, even if it expired. The previous one stops working. Their roles and companies don't change.</value></data>
+  <data name="Action.users.invitation.resend@1.Example" xml:space="preserve"><value>Resend the invitation to ana@example.com</value></data>
+  <data name="Action.users.invitation.resend@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Action.users.invitation.resend@1.CatalogDescription" xml:space="preserve"><value>Sends another invitation to someone who hasn't accepted theirs yet.</value></data>
+  <data name="Action.users.invitation.resend@1.Effect" xml:space="preserve"><value>They receive another email with a new link. The previous one stops working.</value></data>
+  <data name="Action.users.invitation.resend@1.EffectPhone" xml:space="preserve"><value>They receive another message with a new link. The previous one stops working.</value></data>
+  <data name="Action.users.status.edit@1.Name" xml:space="preserve"><value>Deactivate or reactivate</value></data>
+  <data name="Action.users.status.edit@1.Description" xml:space="preserve"><value>Deactivates a person in the organization without removing them, or reactivates them. While deactivated they can't sign in and they keep their roles. It can be undone. To take them out completely, the action is “Remove from the organization”.</value></data>
+  <data name="Action.users.status.edit@1.Field.isActive" xml:space="preserve"><value>Status</value></data>
+  <data name="Action.users.status.edit@1.Value.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Action.users.status.edit@1.Value.Inactive" xml:space="preserve"><value>Deactivated</value></data>
+  <data name="Action.users.status.edit@1.Example" xml:space="preserve"><value>Deactivate Bruno Diaz</value></data>
+  <data name="Action.users.status.edit@1.Area" xml:space="preserve"><value>Users</value></data>
+  <data name="Action.users.status.edit@1.CatalogDescription" xml:space="preserve"><value>Turns off someone's access, or turns it back on, without removing them from the organization.</value></data>
+  <data name="Action.users.status.edit@1.Effect" xml:space="preserve"><value>The person can't sign in to the organization anymore and is notified.</value></data>
+  <data name="Action.users.status.edit@1.EffectActivate" xml:space="preserve"><value>The person can sign in to the organization again with the roles they had.</value></data>
 </root>

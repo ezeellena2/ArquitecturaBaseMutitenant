@@ -1,5 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Api.Idempotency;
 
@@ -8,21 +11,97 @@ internal sealed class IdempotentRequestContext(IHttpContextAccessor? http = null
 {
     private readonly Lock _gate = new();
     private IdempotentRequest? _request;
+    private Guid? _reservationId;
+    private bool _hasReference;
 
     public IdempotentRequest? Request
     {
         get => _request;
         internal set
         {
-            _request = value;
-            CommittedBinding = null;
+            lock (_gate)
+            {
+                EnsureReservable();
+                _request = value;
+                CommittedBinding = null;
+            }
         }
     }
-    internal Guid? ReservationId { get; set; }
-    internal bool HasReference { get; set; }
+
+    internal Guid? ReservationId
+    {
+        get => _reservationId;
+        set
+        {
+            lock (_gate)
+            {
+                EnsureReservable();
+                _reservationId = value;
+            }
+        }
+    }
+
+    internal bool HasReference
+    {
+        get => _hasReference;
+        set
+        {
+            lock (_gate)
+            {
+                EnsureReservable();
+                _hasReference = value;
+            }
+        }
+    }
+
     internal (string Kind, Guid TargetId)? CommittedBinding { get; private set; }
 
     (string Kind, Guid TargetId)? IIdempotentRequestScope.CommittedBinding => CommittedBinding;
+
+    public ICapabilityCaller? ActionCaller { get; private set; }
+
+    public (Guid TenantId, Guid OwnerId)? ActionOwner { get; private set; }
+
+    public (Guid TenantId, Guid CredentialId)? UnreservedMcpOwner { get; private set; }
+
+    internal IDisposable EnterUnreservedMcpWrite(ICapabilityCaller caller, Guid tenantId, Guid credentialId)
+    {
+        if (caller is not { Access: Access.Business, Channel: CapabilityChannel.Mcp }
+            || tenantId == Guid.Empty || credentialId == Guid.Empty)
+            throw new InvalidOperationException("An MCP write requires its authenticated business owner.");
+        lock (_gate)
+        {
+            EnsureActionAvailable();
+            UnreservedMcpOwner = (tenantId, credentialId);
+            return new Attempt(this, AttemptKind.UnreservedMcp);
+        }
+    }
+
+    private void EnsureReservable()
+    {
+        if (UnreservedMcpOwner is not null)
+            throw new InvalidOperationException("An unreserved MCP write cannot acquire a request or receipt.");
+    }
+
+    private void EnsureActionAvailable()
+    {
+        EnsureReservable();
+        if (ActionCaller is not null || ActionOwner is not null || Request is not null
+            || ReservationId is not null || HasReference || CommittedBinding is not null)
+            throw new InvalidOperationException("An action cannot replace an existing caller or receipt.");
+    }
+
+    internal IDisposable EnterAction(ICapabilityCaller caller, Guid tenantId, Guid ownerId)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        lock (_gate)
+        {
+            EnsureActionAvailable();
+            ActionCaller = caller;
+            ActionOwner = (tenantId, ownerId);
+            return new Attempt(this, AttemptKind.Action);
+        }
+    }
 
     public IDisposable Enter(IdempotentRequest request)
     {
@@ -35,11 +114,13 @@ internal sealed class IdempotentRequestContext(IHttpContextAccessor? http = null
             if (http?.HttpContext is not null || Request is not null || ReservationId is not null || HasReference || CommittedBinding is not null)
                 throw new InvalidOperationException("A consumer cannot replace an existing request or receipt.");
             Request = request;
-            return new Attempt(this);
+            return new Attempt(this, AttemptKind.Request);
         }
     }
 
-    private sealed class Attempt(IdempotentRequestContext owner) : IDisposable
+    private enum AttemptKind { Request, Action, UnreservedMcp }
+
+    private sealed class Attempt(IdempotentRequestContext owner, AttemptKind kind) : IDisposable
     {
         private bool _disposed;
 
@@ -49,7 +130,13 @@ internal sealed class IdempotentRequestContext(IHttpContextAccessor? http = null
             {
                 if (_disposed) return;
                 _disposed = true;
-                owner.Request = null;
+                if (kind == AttemptKind.UnreservedMcp) owner.UnreservedMcpOwner = null;
+                else if (kind == AttemptKind.Action)
+                {
+                    owner.ActionCaller = null;
+                    owner.ActionOwner = null;
+                }
+                else owner.Request = null;
             }
         }
     }
@@ -62,6 +149,10 @@ internal sealed class IdempotentRequestContext(IHttpContextAccessor? http = null
             throw new ArgumentException("A target resource ID is required.", nameof(targetId));
         }
 
-        CommittedBinding = (kind, targetId);
+        lock (_gate)
+        {
+            EnsureReservable();
+            CommittedBinding = (kind, targetId);
+        }
     }
 }

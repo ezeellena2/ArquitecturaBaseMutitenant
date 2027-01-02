@@ -1,7 +1,6 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
@@ -50,7 +49,7 @@ internal sealed class OrganizationUserActionSource(
     DelegationPermissionsResolver delegation,
     IEnumerable<IValidator<InviteOrganizationUserRequest>> inviteValidators,
     IEnumerable<IValidator<UpdateOrganizationUserRequest>> updateValidators,
-    ICurrentUser currentUser) : IAssistantActionPreparationSource
+    MemberActionPolicy policy) : IAssistantActionPreparationSource
 {
     internal const string EmailField = "email";
     internal const string RolesField = "roles";
@@ -279,7 +278,7 @@ internal sealed class OrganizationUserActionSource(
         if (roleValues.Any(value => value.Field == CompanyRolesField) && companyId is null) return CompanyErrors.NotFound;
         if (roleValues.Any(value => value.Ops.Length > 0) && !RoleActionResolver.CanRead(held)) return RoleErrors.NotFound;
         var known = await roles.ListByIdsAsync(roleValues.SelectMany(value => value.Ops).Select(op => op.Id), cancellationToken);
-        var current = Assignments(member).ToHashSet();
+        var current = MemberActionPolicy.Assignments(member).ToHashSet();
         foreach (var value in roleValues)
         {
             var place = value.Field == RolesField ? null : companyId;
@@ -334,9 +333,9 @@ internal sealed class OrganizationUserActionSource(
         if (failure is not null) return AssistantActionInputs.OnActionFields(failure, FieldOf);
 
         // La regla del Guard de la ruta (0061): cada rol que se da, se quita o vuelve, lo tiene quien pide donde se da.
-        var changes = OrganizationUserRoleChangePolicy.Decide(Assignments(target).ToArray(), desired.Keys, key => key,
+        var changes = OrganizationUserRoleChangePolicy.Decide(MemberActionPolicy.Assignments(target).ToArray(), desired.Keys, key => key,
             target?.Companies.Where(row => row.Status != CompanyMembershipStatus.Active).Select(row => row.CompanyId).ToHashSet() ?? [],
-            desired.Companies.Select(row => row.CompanyId).ToArray(), target is null || IsInvited(target));
+            desired.Companies.Select(row => row.CompanyId).ToArray(), target is null || MemberActionPolicy.IsInvited(target));
         (Guid RoleId, Guid? CompanyId)[] changed = [.. changes.Granted, .. changes.Removed, .. changes.Revived];
         var permissions = await roles.ListPermissionsAsync(changed.Select(row => row.RoleId), cancellationToken);
         if (!OrganizationDelegationPolicy.CanChangeRoles(held,
@@ -405,21 +404,11 @@ internal sealed class OrganizationUserActionSource(
         context.Values.Add(new(input.Field, input.Value, JsonSerializer.SerializeToElement(resolved, AssistantActionInputs.Json), doubt));
     }
 
-    // Actuar sobre alguien (0061): tener todo lo que le dan sus roles, en cada lugar. Sobre uno mismo, siempre; quitar a un
-    // invitado es revocar su invitación, que no pide nada. Se leen solo los permisos de sus roles.
+    // Quitar a un invitado es revocar su invitación, que no pide nada. Lo demás, la regla común de actuar sobre alguien (0061).
     private async Task<bool> CanActOnAsync(PermissionsByPlace held, AssistantActionDefinition action, OrganizationUserRow target,
-        CancellationToken cancellationToken)
-    {
-        var self = target.UserId is { } userId && userId == currentUser.UserId;
-        if (self || (action.Kind == AssistantActionKind.Remove && IsInvited(target))) return true;
-        var permissions = await roles.ListPermissionsAsync(Assignments(target).Select(row => row.RoleId), cancellationToken);
-        var organization = target.Roles.SelectMany(role => PermissionsOf(role.Id));
-        var byCompany = target.Companies.ToDictionary(company => company.CompanyId,
-            company => company.Roles.SelectMany(role => PermissionsOf(role.Id)));
-        return OrganizationDelegationPolicy.CanActOn(self, held, PermissionsByPlace.Of(organization, byCompany));
-
-        IEnumerable<string> PermissionsOf(Guid roleId) => permissions.GetValueOrDefault(roleId) ?? [];
-    }
+        CancellationToken cancellationToken) =>
+        (action.Kind == AssistantActionKind.Remove && MemberActionPolicy.IsInvited(target))
+        || await policy.CanActOnAsync(held, target, cancellationToken);
 
     // Los roles de un lugar, como los filtra la lista de la pantalla: los de la organización, o los que valen en una empresa.
     private static ListRolesRequest Place(bool organization, Guid? companyId) => organization
@@ -436,10 +425,6 @@ internal sealed class OrganizationUserActionSource(
         AssistantActionInputs.ResolvedOf(resolution, EmailField) is { ValueKind: JsonValueKind.String } email
             ? email.GetString() : null;
 
-    private static IEnumerable<(Guid RoleId, Guid? CompanyId)> Assignments(OrganizationUserRow? row) => row is null ? []
-        : row.Roles.Select(role => (role.Id, (Guid?)null))
-            .Concat(row.Companies.SelectMany(company => company.Roles.Select(role => (role.Id, (Guid?)company.CompanyId))));
-
     // El pedido nombra los campos del HTTP; la propuesta, los de la pantalla.
     internal static string FieldOf(string property) => property switch
     {
@@ -449,9 +434,6 @@ internal sealed class OrganizationUserActionSource(
         _ when property.StartsWith(nameof(InviteOrganizationUserRequest.Companies), StringComparison.Ordinal) => CompanyRolesField,
         _ => TargetPath,
     };
-
-    // Un invitado, con la invitación vigente o vencida: lo que tiene guardado no vale hasta que acepte.
-    private static bool IsInvited(OrganizationUserRow row) => row.State is OrganizationUserState.Invited or OrganizationUserState.Expired;
 
     private static ValidationError Invalid(string path, string code) => AssistantActionInputs.Invalid(path, code);
 

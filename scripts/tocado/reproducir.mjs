@@ -29,7 +29,7 @@ export function comandoDeClase(clase) {
 const PASOS = {
   reglas: ['Una regla del cambio no se cumple', 'node scripts/arneses/reglas/cambio.mjs --desde origin/main'],
   generador: ['Falló el generador de datos de referencia', 'npm --prefix scripts/datos-de-referencia test'],
-  arneses: ['Falló una prueba de los scripts', 'node --test "scripts/arneses/**/*.test.mjs" "scripts/tocado/*.test.mjs" "scripts/cobertura/*.test.mjs" "scripts/carga/*.test.mjs"'],
+  arneses: ['Falló una prueba de los scripts', 'node --test "scripts/arneses/**/*.test.mjs" "scripts/tocado/*.test.mjs" "scripts/cobertura/*.test.mjs" "scripts/carga/*.test.mjs" "scripts/calificacion/*.test.mjs"'],
   restaurar: ['No se pudieron bajar las dependencias, o una tiene una falla conocida', 'dotnet restore ArquitecturaBaseMultitenant.slnx'],
   compilar: ['No compila', 'dotnet build ArquitecturaBaseMultitenant.slnx'],
   contrato: ['El contrato publicado quedó viejo: compilá y commiteá docs/contracts', 'dotnet build ArquitecturaBaseMultitenant.slnx'],

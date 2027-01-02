@@ -13,7 +13,9 @@ internal static class OrganizationUsersRegistration
         services.AddScoped<IAssistantScreenSource, OrganizationUserScreenSource>();
         services.AddScoped<IPendingItemSource, OrganizationUserPendingItems>();
         services.AddScoped<MemberActionResolver>();
+        services.AddScoped<MemberActionPolicy>();
         services.AddScoped<IAssistantActionSource, OrganizationUserActionSource>();
+        services.AddScoped<IAssistantActionSource, OrganizationUserAccessActionSource>();
         services.AddScoped<IOrganizationUserService, OrganizationUserService>();
         services.AddScoped<OrganizationUserAssignmentWriter>();
         services.AddScoped<OrganizationUserAdministratorGuard>();

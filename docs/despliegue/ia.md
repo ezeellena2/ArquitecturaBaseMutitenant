@@ -35,6 +35,12 @@ La clave y el modelo se administran en `/plataforma/asistente/configuracion?tab=
 
 En la misma pestaña se seleccionan modelos del catálogo para autoría, canal y documentos. Los ajustes avanzados reúnen el plazo del turno, espera del proveedor y capacidad y plazo de subidas. Los demás tiempos de coordinación son internos. Se guarda con motivo, auditoría y revisión; un cambio concurrente conserva el borrador y exige revisar la versión nueva. Las llamadas y subidas iniciadas conservan sus valores; los pasos posteriores vuelven a comprobar la configuración vigente.
 
+### La clasificación de Soporte
+
+La paga Plataforma con su conexión de OpenRouter, que se carga en `/plataforma/configuracion`, sección Integraciones. La clave queda cifrada en `platform.OpenRouterConnections` y no tiene respaldo en archivos. Los topes diario y mensual se cargan en la configuración de Soporte. Sin las dos cosas no sale ninguna consulta.
+
+`Helpdesk:Classification:*` fija el modelo, el proveedor, los tamaños y los precios máximos por millón de tokens. Los valores iniciales son `anthropic/claude-haiku-5.5` en `anthropic`, con 0,11 dólares de entrada y 0,55 de salida ([tarifa publicada](https://openrouter.ai/anthropic/claude-haiku-5.5), consultada el 1/1/2027: 0,10 y 0,50). Esos máximos viajan con cada consulta: si el proveedor cobra más, no la atiende y el pedido sale sin clasificar. Están en la configuración, y no en pantalla, porque describen una ruta técnica y no cuánto se quiere gastar. Cambiarlos exige reiniciar y los valores se validan al arrancar.
+
 ### El anillo de claves
 
 Todas las claves guardadas se cifran con Data Protection, cuyo anillo vive en `platform.DataProtectionKeys` y, fuera de desarrollo, lo protege el certificado `DataProtection:Certificate` ([Identidad y certificados](identidad-y-certificados.md)). Para no mezclar anillos, cada copia compara al arrancar sus claves con un valor de control guardado en `platform.AiKeyRingControls`: la primera copia que tiene una clave escribe su control y las demás lo recalculan.

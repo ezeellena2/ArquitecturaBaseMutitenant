@@ -167,7 +167,7 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
         if (await roles.ExistsByNameAsync(role.Name, role.CompanyId, excludedRoleId: null, cancellationToken))
             return RoleErrors.AlreadyExists;
         repository.Add(role);
-        idempotency?.BindIntegration(IntegrationWriteReceipts.Role, role.Id);
+        idempotency?.BindReceipt(IntegrationWriteReceipts.Role, role.Id);
         return role.Id;
     }
 

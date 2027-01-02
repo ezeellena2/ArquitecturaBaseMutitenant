@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20270102034148_WhatsAppPersonQuestionRoutes")]
-    partial class WhatsAppPersonQuestionRoutes
+    [Migration("20270102060101_AssistantPersonChannelTurns")]
+    partial class AssistantPersonChannelTurns
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -2090,6 +2090,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("Channel")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uuid");
 
@@ -2108,6 +2112,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"EntityType\" = 'Invitation' AND \"Action\" = 'Created'");
 
                     b.HasIndex("TenantId", "OccurredAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "Channel", "OccurredAtUtc", "Id")
+                        .HasDatabaseName("IX_AuditEntries_Channel")
+                        .HasFilter("\"Channel\" IS NOT NULL");
 
                     b.ToTable("AuditEntries", "tenant");
                 });
@@ -11598,6 +11606,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("FromUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GenerationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
 
                     b.Property<int>("MaxTokens")
                         .HasColumnType("integer");

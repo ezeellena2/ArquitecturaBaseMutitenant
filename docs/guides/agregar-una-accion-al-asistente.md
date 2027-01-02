@@ -92,6 +92,8 @@ flowchart TD
 7. **Calificala y ofrecela.**
    - La acción entra registrada y sin ofrecer.
    - Sus casos se califican con el modelo real contra cada modelo con el que se va a ofrecer, con el visto bueno del usuario, y se anota su costo.
+   - **Cómo se corre.** Sumá cómo la pide una persona en `QualificationPrompts`. Los datos de los cinco casos salen de su escenario, y el comando no manda a un modelo real una acción sin redacción propia. Probala sin gastar con `node scripts/calificacion/calificar-acciones.mjs --acciones <id@versión> --tope 1`, que usa el modelo simulado y no califica nada. `--tope` es obligatorio: antes de cada llamada se reserva lo peor que puede costar, un token por byte enviado, y sin lugar se corta. El gasto nunca pasa el tope, así que la corrida puede cortar un poco antes: dejá libre la reserva de una llamada, que el comando informa al terminar.
+   - **La corrida paga** agrega `--real` y la autoriza el dueño cada vez. Pasa solo la acción que acierta los cinco casos en las tres vueltas, sin inconclusos, y que ningún caso general confunde. `--guardar` suma lo que pasó a `qualified-actions.json`, que entra por PR.
    - Se ofrece en el despliegue siguiente ([0060](../decisions/0060-dos-versiones-conviven.md)), y solo con los modelos con los que pasó.
 8. **Para cambiarla, una versión nueva.** Sumar, quitar o cambiar un campo es `@2`:
    - el `@1` se sigue leyendo un despliegue más;
@@ -102,6 +104,16 @@ flowchart TD
 Para una acción con `Target`, declarale a la integración una [lectura](agregar-una-herramienta-al-asistente.md) cuya lista `Routes` incluya la `ReadRoute` del destino. La credencial necesita el permiso de esa consulta para obtener el identificador y la versión. Conservá los controles de la escritura al guardar. En `Edit` y `Remove` la versión es obligatoria. En `Other` con destino, `McpActionArguments` permite omitirla por compatibilidad y exige compararla si se envía.
 
 Probá el recorrido desde `tools/list` hasta `tools/call` con datos ficticios. Leé el destino, guardá, comprobá que la versión anterior ya no permita repetir el cambio y que sin permiso no se pueda invocar la herramienta por nombre. Copiá de `McpFormManagementTests` y `McpWhatsAppManagementTests`.
+
+## Si se confirma con un botón
+
+Una acción con `ConfirmIn = Chat` que admite WhatsApp también la tiene que poder guardar el servidor:
+
+1. La fuente implementa `IAssistantActionPreparationSource` y devuelve el mismo `*Request` de la ruta, con la versión que mostró la propuesta.
+2. Un `<Área>ActionWriter` de la Api llama al servicio del controller y devuelve un comprobante con `AssistantActionWriteResult.FromReceipt`. Registralo como `IAssistantActionWriter`.
+3. El servicio llama a `IDurableIdempotencyWriter.BindReceipt` dentro de su transacción, y un `IDurableIdempotencyContributor` rearma el comprobante después de volver a autorizar. Solo lleva identificadores.
+
+`CapabilityDeclarationTests` falla si falta el escritor. Sumá la acción a `AssistantActionContractTests.ButtonActions`: la prueba la confirma en dos copias y comprueba que la aplicación la vea guardada. Copiá de `FormPersonDataActionWriter` y `FormPersonDataReplayContributor`.
 
 ## Ejemplo: «Proveedores»
 

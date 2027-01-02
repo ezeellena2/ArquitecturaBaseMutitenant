@@ -12,6 +12,11 @@ internal static class IdempotencyRegistration
         services.AddScoped<IDurableIdempotencyService, DurableIdempotencyService>();
         services.AddScoped<IDurableIdempotencyWriter, DurableIdempotencyWriter>();
         services.AddScoped<IAccountDeletionParticipant, DurableIdempotencyDeletionParticipant>();
+        services.AddScoped<IDurableIdempotencyContributor, ActionRoleReplayContributor>();
+        services.AddScoped<IDurableIdempotencyContributor, ActionInvitationReplayContributor>();
+        services.AddScoped<IDurableIdempotencyContributor, ActionMemberRemovalReplayContributor>();
+        services.AddScoped<IDurableIdempotencyContributor, ActionMemberStatusReplayContributor>();
+        services.AddScoped<IDurableIdempotencyContributor, ActionModuleRequestReplayContributor>();
         return services;
     }
 }

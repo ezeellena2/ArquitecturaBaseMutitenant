@@ -158,8 +158,8 @@ public sealed class IdempotencyStore : IIdempotencyStore
         command.Parameters.AddWithValue("kind", reference.Kind);
         command.Parameters.AddWithValue("reference", reference.Id);
         command.Parameters.AddWithValue("location", NpgsqlDbType.Text, (object?)reference.Location ?? DBNull.Value);
-        if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
-            throw new InvalidOperationException("The durable transport reservation could not be completed.");
+        // Sin fila, otra copia ya la retomó: lo guardado vale igual, y quien la tiene encuentra el vínculo confirmado.
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>Se llama solo después de que terminó el UoW de la acción.</summary>

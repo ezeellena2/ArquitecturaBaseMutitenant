@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -20,7 +21,8 @@ internal sealed class AuditTrailInterceptor(
     ITenantContext tenantContext,
     TimeProvider timeProvider,
     IRequestInfo requestInfo,
-    LoginInvitationScope? loginInvitations = null) : SaveChangesInterceptor
+    LoginInvitationScope? loginInvitations = null,
+    IIdempotentRequestContext? operation = null) : SaveChangesInterceptor
 {
     private const string CounterpartSql =
         "SELECT set_config('app.audit_counterpart_tenant_ids', @tenant_ids, true)";
@@ -89,7 +91,7 @@ internal sealed class AuditTrailInterceptor(
         }
 
         var activeTenantId = tenantContext.RequiredTenantId;
-        var (actorKind, actorId) = AuditActorResolver.Resolve(currentUser);
+        var actor = AuditActorResolver.ForWrite(currentUser, activeTenantId, operation);
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var counterparts = new HashSet<Guid>();
         // Invitar a alguien, revocar su invitación, agregarlo a una empresa o quitarlo de ella, o crear una empresa deja
@@ -102,8 +104,8 @@ internal sealed class AuditTrailInterceptor(
                 throw new InvalidOperationException("The audited entity does not belong to the active tenant.");
             }
 
-            context.Add(AuditEntry.Create(activeTenantId, actorKind, actorId, AuditAction.Updated,
-                nameof(RoleAssignment), change.Place.MemberId, JsonSerializer.Serialize(change.Diff(roleNames)), nowUtc));
+            context.Add(AuditEntry.Create(activeTenantId, actor.Kind, actor.Id, AuditAction.Updated,
+                nameof(RoleAssignment), change.Place.MemberId, JsonSerializer.Serialize(change.Diff(roleNames)), nowUtc, actor.Channel));
         }
 
         foreach (var entry in changed)
@@ -133,8 +135,8 @@ internal sealed class AuditTrailInterceptor(
                 throw new InvalidOperationException("An auditable entity must have an Id.");
             foreach (var tenantId in tenants)
             {
-                context.Add(AuditEntry.Create(tenantId, actorKind, actorId, action,
-                    entry.Metadata.ClrType.Name, entityId, changes, nowUtc));
+                context.Add(AuditEntry.Create(tenantId, actor.Kind, actor.Id, action,
+                    entry.Metadata.ClrType.Name, entityId, changes, nowUtc, actor.Channel));
                 if (tenantId != activeTenantId)
                 {
                     counterparts.Add(tenantId);

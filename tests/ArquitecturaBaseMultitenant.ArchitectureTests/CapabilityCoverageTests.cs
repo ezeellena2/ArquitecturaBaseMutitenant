@@ -12,7 +12,7 @@ public sealed class CapabilityCoverageTests
         "ArquitecturaBaseMultitenant.ArchitectureTests", "CapabilityCoverage");
 
     [Theory]
-    [InlineData(Access.Business, 285)]
+    [InlineData(Access.Business, 283)]
     [InlineData(Access.Platform, 134)]
     public void Every_route_is_declared_explained_or_in_the_closed_backlog(Access access, int maximum)
     {

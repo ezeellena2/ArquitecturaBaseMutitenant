@@ -36,6 +36,7 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
                 new("actorId", "uuid"),
                 new("actorKind", "string", Values: Enum.GetNames<AuditActorKind>()),
                 new("search", "string"),
+                new("channel", "string", Values: Enum.GetNames<AuditChannel>()),
             ])
         {
             Exposure = CapabilityExposure.Organization,
@@ -60,6 +61,7 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
             ActorId = arguments.Id("actorId"),
             ActorKind = arguments.Text("actorKind"),
             Search = arguments.Text("search"),
+            Channel = arguments.Text("channel"),
         }, cancellationToken);
         if (result.IsFailure) return result.Error;
         var page = result.Value;
@@ -94,6 +96,7 @@ internal sealed class OrganizationAuditReadSource(IOrganizationAuditService audi
             row.WhereText,
             // Quién fue, como en la pantalla: su nombre o, si no fue una persona, «Sistema», «Plataforma» o la integración.
             ActorDisplayName = row.ActorDeletionStarted ? FormattingTexts.DeletedAccount : row.ActorDisplayName ?? row.ActorText,
+            row.ChannelText,
             Changes = changes,
         };
     }

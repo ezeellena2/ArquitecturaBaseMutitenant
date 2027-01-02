@@ -53,6 +53,7 @@ public sealed class HelpdeskClassificationDeliveryTests(ApiFactory factory)
         using var target = jira.Attach(installed);
         using var host = target.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
+            services.WithoutInstalledOffers();
             services.AddSingleton<IPlatformClassificationReader>(platform);
             services.AddSingleton<IHelpdeskClassificationOptionsReader>(platform);
             services.AddScoped<IHelpdeskClassificationCatalog, HelpdeskClassificationCatalogGuard>();

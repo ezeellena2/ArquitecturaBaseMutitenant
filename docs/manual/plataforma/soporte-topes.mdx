@@ -73,7 +73,17 @@ Antes de acortar un plazo de conservación, tené en cuenta los pedidos existent
 
 ## Clasificación con IA
 
-Guardar los topes no activa el envío a un proveedor. La clasificación se prueba en simulación. Los pedidos siguen entrando aunque esté apagada.
+La IA elige la prioridad y el componente con los que cada pedido nuevo llega a Jira. Nace apagada. Para encenderla:
+
+1. Conectá [Jira](/manual/plataforma/configuracion#conectar-jira) desde **Integraciones**.
+2. Conectá [OpenRouter](/manual/plataforma/configuracion#conectar-openrouter) desde la misma sección.
+3. Cargá los presupuestos **Diario** y **Mensual** y guardalos con su motivo.
+
+Desde ese momento, quien escribe un pedido ve **Lo ordena: La IA de la app** antes de enviarlo. Los pedidos siguen entrando aunque esté apagada.
+
+A OpenRouter van el tipo, el título y el detalle del pedido, también si es privado, y las opciones de prioridad y componente de Jira. Antes de salir se ocultan las direcciones web, los correos, los números largos, como teléfonos y documentos, y lo que sigue a palabras como **clave**, **contraseña**, **código**, **token** o **PIN**. La aplicación no agrega el nombre de la persona, la organización, la pantalla ni las capturas.
+
+Los nombres que alguien escribe dentro del título o del detalle sí salen. El ocultamiento reduce lo que se envía, pero no garantiza que no quede ningún dato. Pedile a tu equipo que no escriba claves en un pedido. Solo se admiten proveedores que no guardan ese contenido para entrenar.
 
 Debajo de **Pedidos**, configurá juntos los presupuestos **Diario** y **Mensual**. Plataforma paga con su conexión general de OpenRouter. Los dos límites se comparten entre los pedidos de Soporte de todas las organizaciones. Esta función no usa claves, saldo ni cupos de las organizaciones.
 
@@ -81,6 +91,12 @@ Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene q
 
 - Si alguno de los dos topes falta, está en cero o no alcanza, el pedido entra una sola vez sin clasificación automática. No hace falta reenviarlo.
 - Si Jira rechaza el pedido solo por la prioridad o el componente sugeridos, la aplicación vuelve a enviarlo una vez sin esos dos datos. Conserva el mismo pedido y no vuelve a pedirle una clasificación a la IA. Si el rechazo incluye otros motivos o no está claro qué pasó, revisá [la entrega en la bandeja de Soporte](/manual/plataforma/soporte#revisar-una-entrega-a-jira).
+- Cada pedido reserva el costo máximo posible, menos de un centavo de dólar con el modelo inicial. Una vez por día se reemplaza por lo que cobró OpenRouter. Por eso un presupuesto muy chico puede agotarse antes de gastarse. Si algún costo no se pudo leer, la tarea diaria de Soporte figura como **Parcial** en [Trabajos](/manual/plataforma/trabajos) y lo vuelve a intentar al día siguiente.
+- Si OpenRouter no responde o devuelve algo que no sirve, el pedido sale sin clasificar. La aplicación no insiste ni cambia de cuenta, de modelo o de proveedor.
+- Si OpenRouter deja sin respuesta tres pedidos seguidos, la clasificación se detiene cinco minutos para no demorar a los demás. Mientras tanto los pedidos salen sin clasificar. Después se prueba con uno y, si responde a tiempo, sigue sola. La pausa queda registrada en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema).
+- Si OpenRouter rechaza el pedido porque la clave no es válida, falta saldo, ningún proveedor admite la configuración o hay demasiadas consultas, no hay cargo y la reserva se devuelve enseguida. Salvo el exceso de consultas, el rechazo aparece en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema), con el origen de la organización que envió el pedido y la categoría `OpenRouterClassificationTransport`. Revisá la clave y el saldo de la cuenta.
+- Si se apaga Soporte o se suspende la organización mientras se espera a la IA, el pedido no se pierde. Queda pendiente y sale una sola vez cuando vuelven a estar activos.
+- Si renovás la clave, los pedidos siguientes usan la nueva. Uno que se estaba clasificando en ese momento sale sin clasificar.
 - Para pausar la clasificación, escribí **0** en uno de los importes. Antes de guardar, revisá el cambio e indicá el motivo. La intervención queda registrada en la auditoría de Plataforma.
 
 <Frame caption="Ejemplo de revisión en el celular. Con el importe diario en cero, Soporte sigue recibiendo pedidos sin clasificarlos.">
@@ -116,6 +132,12 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 - En un simulador con ambos presupuestos sin configurar, completá solo **Diario** y tocá **Revisar cambios**. Verificá que **Mensual** reciba el foco, que se pida completar los dos importes y que **Diario** conserve el valor. Completá **Mensual**, ingresá un valor que supere el máximo en **Diario** y volvé a revisar. Comprobá que se señale **Diario**. En los dos casos, verificá que no se abra la confirmación ni se guarden cambios.
 - En un simulador, editá los dos presupuestos. Revisá el valor anterior y el nuevo de cada uno. Comprobá que no puedas confirmar con un motivo en blanco. Cancelá y verificá que no haya cambios guardados.
 - En ese mismo entorno, guardá un presupuesto diario de cero con un motivo de prueba. Volvé a abrir la pantalla y comprobá los dos importes y el registro de auditoría. Enviá un pedido de prueba y verificá que figure una sola vez, sin clasificación automática.
+- En una instalación de prueba con Jira y OpenRouter simulados, conectá solo Jira y enviá un pedido. Tiene que llegar sin prioridad sugerida y **Nuevo pedido** no debe mostrar **Lo ordena**. Conectá OpenRouter sin cargar presupuestos y repetí: el resultado es el mismo. Cargá 1 y 5 dólares, volvé a entrar en **Nuevo pedido** y comprobá que aparezca **Lo ordena: La IA de la app**. Enviá un pedido privado que incluya un correo y un teléfono. En Jira debe quedar uno solo, con prioridad y componente. En lo que recibió OpenRouter no deben figurar el correo, el teléfono, tu nombre ni la organización. Repetí con «Mi clave es Prueba1 y falla https://ejemplo.com/a?b=1». No deben figurar la clave ni la dirección. Con «No me llega el código», el texto tiene que salir completo.
+- En la misma instalación, demorá la respuesta de OpenRouter y apagá Soporte en la organización mientras el pedido espera. Comprobá que no llegue a Jira. Volvé a encenderlo y verificá que llegue una sola vez.
+- En la misma instalación, hacé que OpenRouter no responda y enviá cuatro pedidos, uno después de otro. Los tres primeros esperan un minuto. El cuarto tiene que salir enseguida y sin consultar a la IA.
+- En la misma instalación, clasificá un pedido, hacé que OpenRouter no informe su costo y ejecutá la tarea diaria de Soporte. Comprobá que figure como **Parcial**. Hacé que lo informe, repetila y verificá que figure como **Completada**.
+- En la misma instalación, hacé que OpenRouter responda que falta saldo y enviá un pedido. Debe llegar sin clasificar y la falla tiene que aparecer en **Incidentes**. Los presupuestos no deben quedar con un importe reservado por ese pedido.
+- En la misma instalación, apagá OpenRouter y enviá otro pedido. Debe llegar una sola vez, sin clasificar. Guardá el presupuesto **Diario** en 0 y comprobá que **Lo ordena** desaparezca.
 - Con presupuesto disponible y Jira simulado, hacé que rechace solo la prioridad de un pedido clasificado. Comprobá que el segundo envío conserve la referencia, omita prioridad y componente y genere un solo pedido en Jira. Verificá que la IA se haya consultado una sola vez. Repetí la prueba con otro pedido y un rechazo que incluya también el título. Esta vez no debe haber un segundo envío inmediato.
 - Dejá abierta la revisión con un cambio y su motivo. Desde otra sesión, retirale al operador de prueba el permiso **Administrar configuración de plataforma**. Volvé a la primera pestaña e intentá confirmar mientras se comprueba el permiso. Verificá que se cierre la revisión y que el valor guardado no cambie.
 - En computadora y celular, cambiá **Pedidos por hora** y volvé a la pestaña antes de abrir la revisión. Mientras se comprueba el permiso, verificá que no aparezcan **Revisar cambios** ni **Descartar cambios**. Con el permiso vigente, ambos botones deben volver con el valor que escribiste, sin guardar.

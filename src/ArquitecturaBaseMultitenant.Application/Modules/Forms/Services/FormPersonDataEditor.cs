@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -15,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// pide confirmar cuántos, y los borra.
 /// </summary>
 internal sealed class FormPersonDataEditor(IFormPersonDataRepository repository, IFormPersonDataReader reader,
-    IFormCatalogReader catalogs)
+    IFormCatalogReader catalogs, IDurableIdempotencyWriter idempotency)
 {
     /// <summary>El alta, al final de la organización; la fuente tiene que ser un catálogo a mano activo de la organización.</summary>
     public async Task<Result<FormPersonDataDefinition>> CreateAsync(CreateFormPersonDataRequest request, CancellationToken ct)
@@ -30,6 +31,7 @@ internal sealed class FormPersonDataEditor(IFormPersonDataRepository repository,
         var usable = await CheckSourceAsync(source, ct);
         if (usable.IsFailure) return usable.Error;
         repository.Add(created.Value);
+        idempotency.BindReceipt(FormPersonDataReceipts.Created, created.Value.Id);
         return created.Value;
     }
 
@@ -81,6 +83,7 @@ internal sealed class FormPersonDataEditor(IFormPersonDataRepository repository,
         if (updated.IsFailure) return updated.Error;
         var cleared = new Dictionary<Guid, string?> { [data.Id] = null };
         foreach (var values in withValue) values.Apply(cleared);
+        idempotency.BindReceipt(FormPersonDataReceipts.Edited, data.Id);
         return data;
     }
 

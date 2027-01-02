@@ -2,7 +2,7 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** en curso · 30/12/2026 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú y W1 integrados. Siguen H1 y verificar E2, con la pantalla (F6) lista.
+**Estado:** en curso · 02/01/2027 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú, W1 y H1 integrados. H2 y H3 integrados. W2 a W6 y F6 con el código listo. Siguen H4 y la corrida paga de H5.
 
 **Responsables:** IA lleva H1 y el catálogo de acciones. Traspaso lleva W2 y la entrada de WhatsApp. [Revisión independiente](../../../../guides/condicion-de-cierre.md).
 
@@ -91,11 +91,11 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 
 | Tarea | Estado | Prueba y detalle |
 |---|---|---|
-| H1 · La propuesta (R) | Código listo, falta revisión | [AssistantActionCatalogTests](spec-parte-tareas.md#e3) |
-| H2 · Guardar del lado del servidor (R) | Pendiente | [ActionSaveInvokerTests](spec-parte-tareas.md#e3) |
-| H3 · Las que faltan | Pendiente | [Auditoría equivalente](spec-parte-tareas.md#e3) |
+| H1 · La propuesta (R) | Hecha | [AssistantActionCatalogTests](spec-parte-tareas.md#e3) |
+| H2 · Guardar del lado del servidor (R) | Código listo, falta revisión | [ActionSaveInvokerTests](spec-parte-tareas.md#e3) |
+| H3 · Las que faltan | Código listo, falta revisión | [Auditoría equivalente](spec-parte-tareas.md#e3) |
 | H4 · El botón en WhatsApp (R) | Pendiente | [WhatsAppActionButtonTests](spec-parte-tareas.md#e3) |
-| H5 · La calificación | Pendiente | [Calificación simulada](spec-parte-tareas.md#e3) |
+| H5 · La calificación | Motor, casos y comando listos con el modelo simulado. Falta la corrida paga | [Calificación simulada](spec-parte-tareas.md#e3) |
 
 [Medición por paso y examen H5](spec-parte-casos.md#medición-por-paso-y-examen-h5).
 
@@ -194,6 +194,8 @@ El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/
 
 H1 mantiene los campos de la propuesta y suma `fieldName` para el nombre del campo y `before` para el texto anterior que autoriza la fuente. Se conserva cada operación de un mismo campo. Un valor anterior desconocido queda ausente. `confirmIn` solo puede subir de chat a pantalla. Las propuestas anteriores sin sello se revisan en pantalla.
 
+H2 suma `channel` y `channelText` a la auditoría, con su filtro. `ILinkedPersonActions` confirma una propuesta desde un canal vinculado y `IAssistantActionSaveInvoker` la guarda con la clave de `attempts`. H4 lo llama desde su consumidor, después de comprobar el vínculo y el chat. `users.invitation.resend@1` y `users.status.edit@1` no salen por MCP: la primera necesita quién firma la invitación y la segunda se confirma en pantalla.
+
 ## Decidido
 
 Ezequiel lo contestó el 26/12, con lo recomendado. No se vuelve a preguntar.
@@ -249,7 +251,7 @@ Cada identificador distingue una comprobación de la tarea que lo encabeza. Sele
 | ★ [Permisos](../../../../rules/permisos.md) | Sí | Resolver-07 · Revalidar al descubrir, leer, reabrir, ejecutar y entregar | `CapabilityInvoker.cs` | Revocar entre páginas o con respuesta pendiente bloquea el dato |  |
 | ★ [Base y migración, con dos versiones a la vez](../../../../rules/persistencia-ef.md) | Sí | W5-version · Agregar por entrega, lectores primero | `AssistantTurnWork.cs` | Volver atrás sin perder elecciones en curso |  |
 | ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../../rules/datos-personales.md) | Sí | A5-baja · Depurar proyecciones y vínculos al salir | `AssistantMembershipEndParticipant.cs`, `AssistantAccountDeletionParticipant.cs` | Exportación propia depurada, volver no restaura historial ni botones |  |
-| ★ [Auditoría](../../../../rules/auditoria.md) | Sí | H2-auditar · Guardar canal y resultado sin contenido privado | `AssistantSettingsAuditWriter.cs` | Pase y rechazo identificables sin adjuntos |  |
+| ★ [Auditoría](../../../../rules/auditoria.md) | Sí | H2-auditar · Guardar canal y resultado sin contenido privado | `AssistantSettingsAuditWriter.cs` | Pase y rechazo identificables sin adjuntos | Hecho · src/ArquitecturaBaseMultitenant.Domain/Auditing/AuditChannel.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Organization/OrganizationAuditChannelTests.cs · Lo confirmado desde WhatsApp y lo guardado por MCP dicen su canal. Lo de la pantalla queda sin canal |
 | ★ [Crecimiento e históricos a diez años](../../../../rules/ciclo-de-vida.md) | Sí | W3-historia · Crecimiento ilimitado de mensajes de conversaciones y pedidos, estimar 2 KiB por fila con índices, adjuntos y revisiones aparte · Escala a diez años con mil mensajes diarios por familia, 3,65 millones y unos 7 GiB por familia antes de bajas · Operación B15 relee hasta cinco respuestas propias sin marcar leído ni crear otra copia en Soporte · Historia por cursor, sin reconstruir el pedido al consultar · Índices por organización, conversación o pedido, fecha e identificador · Retención H01 y R04 por inactividad salvo conversaciones guardadas, pedidos por cierre conciliado o inactividad máxima, respetar bajas y bloqueos · Aislamiento por cuenta, organización, vínculo y período vigentes también al entregar | `HelpdeskReplyBuilder.cs` | Volumen R04 con 90 % en una organización y pico diez veces mayor. Medir bytes e índices en PostgreSQL, verificar lectura acotada sin degradar al vecino ni revelar respuestas al revocar el acceso. |  |
 
 ## 4. Reglas del negocio

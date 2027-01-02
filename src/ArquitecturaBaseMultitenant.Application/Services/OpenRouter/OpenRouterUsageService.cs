@@ -122,6 +122,17 @@ internal sealed class OpenRouterUsageService(IOpenRouterUsageRepository reposito
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
 
+    public Task<Result> ReleaseRejectedAsync(OpenRouterUsageAttempt attempt, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "ReleaseRejectedOpenRouterUsage", () =>
+            work.ExecuteInTransactionAsync<Result>(async token =>
+            {
+                var ledger = await repository.LockAsync(attempt, token);
+                token.ThrowIfCancellationRequested();
+                if (ledger?.Entry is not { Receipt: null } entry || entry.Attempt != attempt || attempt.AttemptId == Guid.Empty
+                    || entry.Reservation.ClaimedAttemptId != attempt.AttemptId) return RequestErrors.ConcurrencyConflict;
+                return Release(attempt, entry, ledger.Budget);
+            }, CommitPolicy.OnSuccess, ct));
+
     private OpenRouterUsageQuote? CurrentQuote(OpenRouterUsageLedger ledger, OpenRouterUsageAttempt attempt)
     {
         if (ledger.Tariff is not { Authorized: true, Quote: { } quote } tariff
@@ -149,6 +160,11 @@ internal sealed class OpenRouterUsageService(IOpenRouterUsageRepository reposito
     {
         if (entry.Receipt is not null || entry.Quote.ExpiresAtUtc > clock.GetUtcNow().UtcDateTime)
             return RequestErrors.ConcurrencyConflict;
+        return Release(attempt, entry, budget);
+    }
+
+    private Result Release(OpenRouterUsageAttempt attempt, OpenRouterUsageEntry entry, OpenRouterUsageBudget budget)
+    {
         if (entry.Released) return Result.Success();
         if (!Covered(attempt, entry, budget)) return RequestErrors.ConcurrencyConflict;
 

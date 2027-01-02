@@ -13,5 +13,8 @@ public interface IAssistantProposalService
 
     Task<Result<AssistantProposalAttemptResponse>> AttemptAsync(Guid proposalId, CancellationToken ct);
 
+    /// <summary>El guardado del servidor dejó su comprobante desde otro canal: la propuesta queda aplicada. No sale por HTTP.</summary>
+    internal Task<Result> AcknowledgeAsync(Guid proposalId, CancellationToken ct);
+
     Task<Result<AssistantProposalResponse>> AppliedAsync(Guid proposalId, AssistantProposalAppliedRequest request, CancellationToken ct);
 }

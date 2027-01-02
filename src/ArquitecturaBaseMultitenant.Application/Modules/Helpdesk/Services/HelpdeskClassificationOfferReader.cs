@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Solo la preparación puede consultar Jira. La reserva y la conciliación releen datos locales.</summary>
 internal sealed class HelpdeskClassificationOfferReader(HelpdeskSyncGuard scope, IPlatformClassificationOfferReader finance,
     IHelpdeskJiraOptionsClient jira, IHelpdeskJiraSelectionReader selections, OpenRouterClassificationRoute route,
-    TimeProvider clock) : IHelpdeskClassificationOfferReader
+    HelpdeskClassificationOfferCreator creator, TimeProvider clock) : IHelpdeskClassificationOfferReader
 {
     private HelpdeskJiraSelection? selection;
     private PlatformClassificationOfferRow? original;
@@ -23,6 +23,8 @@ internal sealed class HelpdeskClassificationOfferReader(HelpdeskSyncGuard scope,
         requested = true;
         if (!target.IsValid || scope.TenantId != target.OrganizationId || !await scope.IsEnabledAsync(ct)) return false;
         var current = await finance.FindAsync(target.OrganizationId, target.RequestId, ct);
+        if (current is null && await creator.CreateAsync(target, revision, ct))
+            current = await finance.FindAsync(target.OrganizationId, target.RequestId, ct);
         if (current is null || current.Revision != revision || !Valid(current, target)) return false;
 
         var tariff = current.Tariff;
