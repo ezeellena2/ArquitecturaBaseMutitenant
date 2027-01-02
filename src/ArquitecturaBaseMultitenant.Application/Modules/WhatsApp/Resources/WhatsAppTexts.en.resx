@@ -1184,4 +1184,13 @@ See it in the app: {1}</value>
     <value>You need to accept the new terms first:
 {0}</value>
   </data>
+  <data name="Person.Changed" xml:space="preserve">
+    <value>That changed since I looked it up. Ask me again and I'll tell you how it is now.</value>
+  </data>
+  <data name="Person.ConsentPhoneAnswered" xml:space="preserve">
+    <value>To answer with data from {0}, allow it once from your account:
+{1}
+
+Then ask me again.</value>
+  </data>
 </root>

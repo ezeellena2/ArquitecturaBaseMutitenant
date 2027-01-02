@@ -26,6 +26,26 @@ public sealed class WhatsAppPersonChoiceTests
     [InlineData("¿Cuántas facturas vencen hoy?")]
     public void An_ambiguous_or_foreign_text_is_another_message(string text) => Assert.Null(WhatsAppPersonContextResolver.Choose(Companies, text));
 
+    [Theory]
+    [InlineData("no")]
+    [InlineData("si")]
+    [InlineData("nor")]
+    public void Part_of_a_word_never_chooses(string text) =>
+        Assert.Null(WhatsAppPersonContextResolver.Choose([new(Guid.NewGuid(), "Norte"), new(Guid.NewGuid(), "Sigma")], text));
+
+    [Theory]
+    [InlineData(1024, 3, false)]
+    [InlineData(1025, 3, true)]
+    [InlineData(20, 11, true)]
+    public void Options_that_do_not_fit_as_buttons_are_listed_with_their_number(int length, int count, bool listed)
+    {
+        var choices = Enumerable.Range(1, count).Select(number => new LinkedPersonChoice(Guid.NewGuid(), $"Empresa {number}")).ToArray();
+        var text = WhatsAppPersonTextBuilder.Offer(new string('x', length), choices);
+        Assert.Equal(listed ? 0 : count, text.Choices.Count);
+        Assert.Equal(listed, text.Phone.EndsWith($"\n{count}. Empresa {count}", StringComparison.Ordinal));
+        Assert.Equal(choices[1], WhatsAppPersonContextResolver.Choose(choices, "2"));
+    }
+
     [Fact]
     public void Titles_that_look_the_same_after_cutting_them_carry_their_number()
     {

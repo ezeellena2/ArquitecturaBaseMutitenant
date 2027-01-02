@@ -65,11 +65,36 @@ public sealed partial class WhatsAppPersonQuestionTests
         private Scene(AssistantTurnTestProvider model, Classifier intent, Cloud meta) => (Model, Intent, Meta) = (model, intent, meta);
 
         /// <summary>Escribe por WhatsApp y atiende la ráfaga, que es lo que hace el turno de la organización al vencer.</summary>
-        internal async Task WriteAsync(Employee employee, string text)
+        internal async Task WriteAsync(Employee employee, params string[] burst)
         {
-            await Journey.ReceiveAsync(employee, text);
+            await PassAsync(employee, TimeSpan.FromSeconds(30));
+            foreach (var text in burst) await Journey.ReceiveAsync(employee, text);
             await BurstAsync(employee);
         }
+
+        /// <summary>Pasa un rato en el chat: lo que ya tiene queda más atrás y lo próximo es otra ráfaga.</summary>
+        internal Task PassAsync(Employee employee, TimeSpan time) => Journey.InTenantAsync(async db =>
+        {
+            if (await db.Set<WhatsAppChat>().AsNoTracking().SingleOrDefaultAsync(row => row.WaId == employee.Phone, Ct) is not { } chat) return;
+            await db.Set<WhatsAppChatMessage>().Where(row => row.ChatId == chat.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.CreatedAtUtc, row => row.CreatedAtUtc - time), Ct);
+            await db.Set<WhatsAppChat>().Where(row => row.Id == chat.Id).ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.LastMessageAtUtc, row => row.LastMessageAtUtc - time)
+                .SetProperty(row => row.LastInboundAtUtc, row => row.LastInboundAtUtc - time)
+                .SetProperty(row => row.WaitingSinceUtc, row => row.WaitingSinceUtc - time), Ct);
+        });
+
+        /// <summary>Entra algo que no es texto: un audio, con lo que dice, o una foto.</summary>
+        internal Task AddMediaAsync(Employee employee, WhatsAppMediaKind kind, string? transcript = null) => Journey.InTenantAsync(async db =>
+        {
+            var chat = await db.Set<WhatsAppChat>().SingleAsync(row => row.WaId == employee.Phone, Ct);
+            // Un poco antes de lo próximo: Meta informa la hora en segundos enteros.
+            var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(-3);
+            var message = WhatsAppChatMessage.Inbound(chat.Id, "wamid.media." + Guid.NewGuid().ToString("N"), null, kind, nowUtc);
+            if (transcript is not null) Assert.True(message.RecordTranscription(transcript));
+            db.Add(message);
+            chat.RecordInbound(nowUtc, null);
+        });
 
         internal async Task BurstAsync(Employee employee)
         {
@@ -147,6 +172,8 @@ public sealed partial class WhatsAppPersonQuestionTests
     {
         internal ConcurrentQueue<string> Seen { get; } = new();
         internal string Answer { get; set; } = "question";
+        /// <summary>Lo que propone el asistente de Internos, que usa el mismo proveedor que el clasificador.</summary>
+        internal string Bot { get; set; } = """{"actions":[{"kind":"AnswerFromKnowledge","reply":"Hola, ¿en qué te ayudo?"}]}""";
 
         public bool Fits(AssistantChatBinding binding, IReadOnlyList<ChatMessage> messages) => true;
         public Task<Result<IChatClient>> OpenAsync(AssistantChatBinding binding, CancellationToken ct) =>
@@ -154,8 +181,9 @@ public sealed partial class WhatsAppPersonQuestionTests
 
         public Task<AssistantChannelProviderResponse> InvokeAsync(IChatClient client, IReadOnlyList<ChatMessage> messages, CancellationToken ct)
         {
-            Seen.Enqueue(messages[^1].Text);
-            return Task.FromResult(new AssistantChannelProviderResponse(Answer, new AssistantCallUsage(10, 1, 0, 0, 0, 0, 0, false), null));
+            var classifies = messages[0].Text.Contains("clasificador", StringComparison.Ordinal);
+            if (classifies) Seen.Enqueue(messages[^1].Text);
+            return Task.FromResult(new AssistantChannelProviderResponse(classifies ? Answer : Bot, new AssistantCallUsage(10, 1, 0, 0, 0, 0, 0, false), null));
         }
 
         private sealed class Silent : IChatClient

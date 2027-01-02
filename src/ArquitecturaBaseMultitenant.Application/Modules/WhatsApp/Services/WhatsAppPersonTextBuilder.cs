@@ -18,8 +18,10 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
 {
     // Lo que no entra se corta en un renglón y sigue en la app, donde está la conversación entera.
     private const int MaxAnswerLength = 1500;
+    private const int MaxInteractiveBody = 1024;
 
-    internal async Task<WhatsAppPersonText> ConsentAsync(WhatsAppChat chat, bool pendingTerms, CancellationToken ct)
+    /// <summary>Con <paramref name="waits"/> nadie más le contesta ahora, así que su pregunta queda esperando el permiso.</summary>
+    internal async Task<WhatsAppPersonText> ConsentAsync(WhatsAppChat chat, bool pendingTerms, bool waits, CancellationToken ct)
     {
         var profile = await ProfileAsync(chat, ct);
         // Con espacio Personal el permiso vive en el vínculo del chat. Quien entró por una invitación lo permite desde Mi cuenta.
@@ -29,7 +31,7 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
         // Al entrar, la app pide primero los términos y después abre esa pantalla.
         if (pendingTerms) return new(WhatsAppTexts.Format("Person.TermsPhone", profile, origin.Absolute(path)), WhatsAppTexts.Get("Person.Terms", profile));
         var name = await OrganizationAsync(ct);
-        return new(WhatsAppTexts.Format("Person.ConsentPhone", profile, name, origin.Absolute(path)), WhatsAppTexts.Format("Person.Consent", profile, name));
+        return new(WhatsAppTexts.Format(waits ? "Person.ConsentPhone" : "Person.ConsentPhoneAnswered", profile, name, origin.Absolute(path)), WhatsAppTexts.Format("Person.Consent", profile, name));
     }
 
     internal async Task<WhatsAppPersonText> AttendedAsync(WhatsAppChat chat, CancellationToken ct)
@@ -43,9 +45,14 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
         var profile = await ProfileAsync(chat, ct);
         // WhatsApp marca la negrita con un asterisco y no tiene títulos.
         var text = Heading().Replace(Bold().Replace(answer.Text!.Trim(), "*$1*"), string.Empty);
-        if (answer.Choices.Count > 0) return new(Cut(text)) { Choices = answer.Choices };
+        if (answer.Choices.Count > 0) return Offer(Cut(text), answer.Choices);
         return new(WhatsAppTexts.Format("Person.AnswerLink", profile, Cut(text), Assistant(conversationId)));
     }
+
+    /// <summary>Lo que no entra en botones ni en una lista va escrito: se elige con el número o con el nombre.</summary>
+    internal static WhatsAppPersonText Offer(string question, IReadOnlyList<LinkedPersonChoice> choices) =>
+        question.Length <= MaxInteractiveBody && choices.Count <= WhatsAppFeature.MaxMenuOptions ? new(question) { Choices = choices }
+            : new(question + "\n\n" + string.Join('\n', choices.Select((choice, index) => FormattableString.Invariant($"{index + 1}. {choice.Label}"))));
 
     internal async Task<WhatsAppPersonText> OutcomeAsync(WhatsAppChat chat, WhatsAppPersonOutcome outcome, Guid? conversationId, Error? limit, CancellationToken ct)
     {
@@ -54,6 +61,7 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
         {
             WhatsAppPersonOutcome.InApp => WhatsAppTexts.Format("Person.InApp", profile, Assistant(conversationId)),
             WhatsAppPersonOutcome.Revoked => WhatsAppTexts.Get("Person.Revoked", profile),
+            WhatsAppPersonOutcome.Changed => WhatsAppTexts.Get("Person.Changed", profile),
             WhatsAppPersonOutcome.DailyLimit => await DailyLimitAsync(limit!, profile, ct),
             WhatsAppPersonOutcome.MonthlyLimit => WhatsAppTexts.Format("Person.MonthlyLimit", profile, await OrganizationAsync(ct)),
             _ => WhatsAppTexts.Get("Person.Failed", profile),
@@ -63,6 +71,9 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
     /// <summary>Lo que ve quien atiende Internos, en el idioma de la organización.</summary>
     internal async Task<string> PrivateReplyAsync(CancellationToken ct) =>
         WhatsAppTexts.Get("Person.PrivateReply", (await settings.FindCurrentAsync(ct))?.DefaultCulture ?? "es");
+
+    /// <summary>Lo mismo que dice el asistente cuando alguien pide hablar con una persona.</summary>
+    internal async Task<string> PassAsync(WhatsAppChat chat, CancellationToken ct) => WhatsAppTexts.Get("Menu.Handoff", await ProfileAsync(chat, ct));
 
     internal async Task<string> ListButtonAsync(WhatsAppChat chat, CancellationToken ct) => WhatsAppTexts.Get("Person.ListButton", await ProfileAsync(chat, ct));
 

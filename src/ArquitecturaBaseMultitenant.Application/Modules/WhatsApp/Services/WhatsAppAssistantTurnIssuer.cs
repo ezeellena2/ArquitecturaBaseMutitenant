@@ -40,6 +40,6 @@ internal sealed class WhatsAppAssistantTurnIssuer(IOrganizationTurnQueue turns, 
     }
 
     private async Task<bool> MayAskAsync(WhatsAppChat chat, CancellationToken ct) =>
-        chat is { Inbox: WhatsAppInbox.Internal, MemberUserId: { } member } && employees.SingleOrDefault() is { } employee
-        && await employee.IsOfferedAsync(member, ct);
+        chat is { Inbox: WhatsAppInbox.Internal, MemberUserId: not null } && employees.SingleOrDefault() is { } employee
+        && await employee.IsEnabledAsync(ct);
 }

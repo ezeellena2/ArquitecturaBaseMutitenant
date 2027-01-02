@@ -10,6 +10,7 @@ public sealed class AssistantPersonIntentPolicyTests
     [InlineData("question", LinkedPersonIntent.Question)]
     [InlineData(" \"Authoring\". ", LinkedPersonIntent.Authoring)]
     [InlineData("unclear", LinkedPersonIntent.Unclear)]
+    [InlineData("Mixed", LinkedPersonIntent.Mixed)]
     [InlineData("other", LinkedPersonIntent.Other)]
     public void A_single_known_word_is_read(string text, LinkedPersonIntent expected) => Assert.Equal(expected, AssistantPersonIntentPolicy.Parse(text));
 

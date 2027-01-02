@@ -138,13 +138,11 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     }
 
     /// <summary>
-    /// El Asistente de quien escribió contestó lo que preguntó a esa hora. Si el chat empezó a esperar por esa pregunta deja de esperar.
-    /// Si ya esperaba por otra cosa, o escribió algo después, sigue igual.
+    /// El Asistente de quien escribió contestó todo lo que el chat tenía sin contestar: deja de esperar a una persona. Quien llama comprobó
+    /// antes, con el chat bloqueado, que no quede nada más.
     /// </summary>
-    public void CompletePrivateQuestion(DateTime askedAtUtc, bool startedWaiting)
+    public void CompletePrivateAnswers()
     {
-        RequireUtc(askedAtUtc);
-        if (!startedWaiting || LastInboundAtUtc > askedAtUtc) return;
         AwaitingReply = false;
         StopWaiting();
     }

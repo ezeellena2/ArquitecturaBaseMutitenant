@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -12,6 +13,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed record WhatsAppPersonContext(WhatsAppChat Chat, ConversationTurnMessage Trigger, IReadOnlyList<ConversationTurnMessage> History,
     WhatsAppPersonAccess Access)
 {
+    /// <summary>Lo que escribió de corrido, con <c>Trigger</c> al final. Se clasifica y se contesta junto.</summary>
+    public required IReadOnlyList<ConversationTurnMessage> Burst { get; init; }
+    /// <summary>En la ráfaga también pidió hablar con una persona.</summary>
+    public bool RequestsPerson { get; init; }
     /// <summary>Lo último que recibió fue de su Asistente, hace menos de una hora.</summary>
     public bool FollowsAnswer { get; init; }
     public LinkedPersonSelection? Selection { get; init; }
@@ -20,9 +25,9 @@ internal sealed record WhatsAppPersonContext(WhatsAppChat Chat, ConversationTurn
     public override string ToString() => nameof(WhatsAppPersonContext);
 }
 
-/// <summary>Junta el contexto sin clasificar ni escribir. Devuelve null cuando el mensaje sigue como hoy.</summary>
+/// <summary>Junta el contexto sin clasificar ni escribir. Devuelve null cuando el mensaje sigue como hoy. Apagado no abre ningún alcance.</summary>
 internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityReadOnlyScope accounts, IWhatsAppAssistantTurnReader history,
-    IWhatsAppAssistantActionRepository actions, TimeProvider clock)
+    IWhatsAppAssistantActionRepository actions, IEnumerable<IEmployeeAssistantConsent> employees, TimeProvider clock)
 {
     private static readonly TimeSpan FollowWindow = TimeSpan.FromHours(1);
     private static readonly TimeSpan DailyNotice = TimeSpan.FromDays(1);
@@ -30,24 +35,37 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
     internal async Task<WhatsAppPersonContext?> ReadAsync(WhatsAppChat chat, Guid messageId, CancellationToken ct)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (chat is not { Inbox: WhatsAppInbox.Internal, MemberUserId: { } member } || !chat.IsWindowOpen(nowUtc)) return null;
+        if (chat is not { Inbox: WhatsAppInbox.Internal, MemberUserId: { } member } || !chat.IsWindowOpen(nowUtc)
+            || employees.SingleOrDefault() is not { } employee || !await employee.IsEnabledAsync(ct)) return null;
         var access = await accounts.RunForLinkedAccountAsync<WhatsAppPersonAccessResolver, WhatsAppPersonAccess>(member,
             (resolver, token) => resolver.ReadAsync(chat.Id, member, token), ct);
         if (access.IsFailure || !access.Value.Offered) return null;
 
         var recent = await history.ListHistoryAsync(chat.Id, messageId, nowUtc - WhatsAppChatBase.Window, ct);
-        if (recent.FirstOrDefault(item => item.IsIncoming) is not { } trigger || trigger.Id != messageId || string.IsNullOrWhiteSpace(trigger.Text)
-            || WhatsAppGuidancePolicy.IsGreeting(trigger.Text) || ConversationCasePolicy.RequestsPerson(trigger.Text)) return null;
+        if (recent.FirstOrDefault(item => item.IsIncoming) is not { } trigger || trigger.Id != messageId || string.IsNullOrWhiteSpace(trigger.Text)) return null;
+        var burst = await BurstAsync(chat.Id, trigger, ct);
+        var said = burst.Where(message => !WhatsAppGuidancePolicy.IsGreeting(message.Text)).ToArray();
+        var requests = said.Count(message => ConversationCasePolicy.RequestsPerson(message.Text));
+        // Un saludo o solo pedir una persona siguen como siempre.
+        if (requests == said.Length) return null;
 
-        var context = new WhatsAppPersonContext(chat, trigger, [.. recent.Reverse()], access.Value);
+        var together = burst.Select(message => message.Id).ToHashSet();
+        var context = new WhatsAppPersonContext(chat, trigger, [.. recent.Where(message => !together.Contains(message.Id)).Reverse(), .. burst], access.Value)
+        {
+            Burst = burst,
+            RequestsPerson = requests > 0,
+        };
         if (access.Value.Grant is null)
         {
-            // Atendido por personas, el enlace llega una sola vez. Con el asistente de Internos, hasta una vez por día.
+            // Una vez por versión del aviso o de los términos y por período en la organización. Permitirlo cierra el aviso: si después lo corta,
+            // recibe otro. Con el asistente de Internos se repite, hasta una vez por día.
             var notice = await actions.FindLatestAsync(chat.Id,
                 access.Value.PendingTerms ? WhatsAppPersonActionKind.Terms : WhatsAppPersonActionKind.Consent, ct);
             return context with
             {
-                ConsentNoticed = notice is not null && (chat.AttentionMode == WhatsAppAttentionMode.Person || notice.DecidedAtUtc > nowUtc - DailyNotice),
+                ConsentNoticed = notice is { ConsolidatedAtUtc: null }
+                    && WhatsAppAssistantActionDetails.Read(notice.Details)?.PersonNotice == access.Value.Notice
+                    && (chat.AttentionMode == WhatsAppAttentionMode.Person || notice.DecidedAtUtc > nowUtc - DailyNotice),
             };
         }
         if (access.Value.Attended)
@@ -56,6 +74,15 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
             return context with { AttendedNoticed = notice is not null && notice.DecidedAtUtc >= (chat.TakenAtUtc ?? chat.NeedsPersonAtUtc ?? notice.DecidedAtUtc) };
         }
         return await FollowAsync(context, member, ct);
+    }
+
+    private async Task<IReadOnlyList<ConversationTurnMessage>> BurstAsync(Guid chatId, ConversationTurnMessage trigger, CancellationToken ct)
+    {
+        var sinceUtc = trigger.AtUtc - WhatsAppPersonBurstPolicy.MaxLength;
+        var lines = await history.ListInboundAsync(chatId, sinceUtc, WhatsAppPersonBurstPolicy.MaxLines, ct);
+        var asked = (await actions.ListPersonRowsAsync(chatId, WhatsAppPersonActionKind.Question, sinceUtc, WhatsAppPersonBurstPolicy.MaxLines, ct))
+            .SelectMany(row => WhatsAppPersonQuestionWriter.Read(row)?.Messages ?? []).ToHashSet();
+        return WhatsAppPersonBurstPolicy.Select(lines, trigger, asked);
     }
 
     private async Task<WhatsAppPersonContext> FollowAsync(WhatsAppPersonContext context, Guid member, CancellationToken ct)
@@ -74,7 +101,7 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
             ? following with { Selection = new(answer.Value.MessageId, chosen.Id) } : following;
     }
 
-    /// <summary>El número de la lista, el botón tocado o una parte del nombre que señala a una sola opción.</summary>
+    /// <summary>El número de la lista, el botón tocado o palabras enteras del nombre que señalan a una sola opción.</summary>
     internal static LinkedPersonChoice? Choose(IReadOnlyList<LinkedPersonChoice> choices, string text)
     {
         var written = Fold(text);
@@ -85,9 +112,13 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
             var index = Array.FindIndex(WhatsAppPersonTextBuilder.Titles(choices, length), title => Fold(title) == written);
             if (index >= 0) return choices[index];
         }
-        return written.Length < 2 ? null
-            : choices.Where(choice => Fold(choice.Label).Contains(written, StringComparison.Ordinal)).Take(2).ToArray() is [var only] ? only : null;
+        var words = Words(text);
+        return words.Trim().Length < 2 ? null
+            : choices.Where(choice => Words(choice.Label).Contains(words, StringComparison.Ordinal)).Take(2).ToArray() is [var only] ? only : null;
     }
+
+    // Con un espacio a cada lado, «no» no señala a «Norte».
+    private static string Words(string value) => $" {IdentifierNormalizer.ToAsciiIdentifier(value, ' ')} ";
 
     private static string Fold(string value) => IdentifierNormalizer.FoldDiacritics(value, collapseWhitespace: true).Trim(' ', '.', ',', '¿', '?', '¡', '!');
 }

@@ -25,11 +25,14 @@ internal sealed class EmployeeAssistantConsentPolicy(ITenantContext tenant, IPla
 {
     public string NoticeVersion => notices.CurrentVersion;
 
-    public async Task<bool> IsOfferedAsync(Guid userId, CancellationToken ct) =>
-        options.Value.Channel.PersonQuestionsEnabled && userId != Guid.Empty
-        && tenant.TenantKind == TenantKind.Business && tenant.TenantId is { } organization
+    public async Task<bool> IsEnabledAsync(CancellationToken ct) =>
+        options.Value.Channel.PersonQuestionsEnabled
+        && tenant.TenantKind != TenantKind.Personal && tenant.TenantId is { } organization
         && await features.IsBusinessModuleEnabledAsync(organization, AssistantFeature.Key, ct)
-        && await settings.FindOrganizationAsync(ct) is { EmployeeWhatsAppEnabled: true }
+        && await settings.FindOrganizationAsync(ct) is { EmployeeWhatsAppEnabled: true };
+
+    public async Task<bool> IsOfferedAsync(Guid userId, CancellationToken ct) =>
+        userId != Guid.Empty && tenant.TenantKind == TenantKind.Business && await IsEnabledAsync(ct)
         && await permissions.HasPermissionAsync(userId, Permissions.Assistant.Use, ct);
 
     public async Task<Result> CheckAsync(Guid userId, string noticeVersion, CancellationToken ct)

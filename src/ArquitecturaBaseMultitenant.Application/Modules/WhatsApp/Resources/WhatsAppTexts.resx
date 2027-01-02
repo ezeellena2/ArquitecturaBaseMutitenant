@@ -1184,4 +1184,13 @@ Ver en la app: {1}</value>
     <value>Antes tenés que aceptar los términos nuevos:
 {0}</value>
   </data>
+  <data name="Person.Changed" xml:space="preserve">
+    <value>Eso cambió desde que lo consulté. Preguntame de nuevo y te digo cómo está ahora.</value>
+  </data>
+  <data name="Person.ConsentPhoneAnswered" xml:space="preserve">
+    <value>Para contestarte con datos de {0}, permitilo una vez desde tu cuenta:
+{1}
+
+Después volvé a preguntarme.</value>
+  </data>
 </root>

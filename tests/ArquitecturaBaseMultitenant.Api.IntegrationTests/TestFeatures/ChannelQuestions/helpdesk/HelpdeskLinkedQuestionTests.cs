@@ -97,7 +97,9 @@ public sealed class HelpdeskLinkedQuestionTests(ApiFactory factory)
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);
-        Assert.True((await ReadAsync()).IsFailure);
+        // Conserva el permiso y cambió el contenido: no sale el texto, y tampoco se dice que perdió el acceso.
+        var replaced = await ReadAsync();
+        Assert.Equal((LinkedPersonAnswerState.Changed, null), (replaced.Value.State, replaced.Value.Text));
         Assert.Equal(1, state.Admissions);
         Assert.Equal(2, state.Reads);
     }

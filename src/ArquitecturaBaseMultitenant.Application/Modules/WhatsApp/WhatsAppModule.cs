@@ -290,6 +290,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppPersonContextResolver>();
         services.AddScoped<WhatsAppPersonQuestionResolver>();
         services.AddScoped<WhatsAppPersonTextBuilder>();
+        services.AddScoped<WhatsAppPersonHandoffWriter>();
         services.AddScoped<WhatsAppPersonQuestionWriter>();
         services.AddScoped<WhatsAppLinkedDeliveryGuard>();
         services.AddScoped<WhatsAppEmployeeRequestRequester>();

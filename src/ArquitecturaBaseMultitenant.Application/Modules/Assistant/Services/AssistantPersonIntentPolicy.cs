@@ -11,6 +11,7 @@ internal static class AssistantPersonIntentPolicy
     {
         "question" => LinkedPersonIntent.Question,
         "authoring" => LinkedPersonIntent.Authoring,
+        "mixed" => LinkedPersonIntent.Mixed,
         "unclear" => LinkedPersonIntent.Unclear,
         "other" => LinkedPersonIntent.Other,
         _ => null,

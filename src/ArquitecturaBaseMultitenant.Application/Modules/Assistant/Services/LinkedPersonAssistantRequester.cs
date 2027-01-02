@@ -75,8 +75,12 @@ internal sealed class LinkedPersonAssistantRequester(IExecutionActorContext acto
             || reply.Reads is null) return AccessErrors.Wrong;
         var allowed = await access.StillMeetsAsync(reply.Reads, ct);
         ct.ThrowIfCancellationRequested();
-        if (!allowed || !SameActor(actor)) return AccessErrors.Wrong;
-        return answer;
+        if (!SameActor(actor)) return AccessErrors.Wrong;
+        if (allowed) return answer;
+        // Con los permisos y las empresas en orden, lo que ya no coincide es lo consultado.
+        var permitted = await access.StillMeetsAsync([.. reply.Reads.Select(read => read with { Recheck = null })], ct);
+        ct.ThrowIfCancellationRequested();
+        return permitted && SameActor(actor) ? new LinkedPersonAnswer(LinkedPersonAnswerState.Changed, null) : AccessErrors.Wrong;
     }
 
     private async Task<bool> AuthorizedAsync(ExecutionActor actor, LinkedPersonOrigin origin, CancellationToken ct)

@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
 
@@ -26,9 +27,9 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
         OperationLog.RunValueAsync(logger, clock, "TakeWhatsAppPersonBurst", async () =>
         {
             if (await contexts.ReadAsync(chat, burst.MessageId, ct) is not { } context) return false;
-            var step = await DecideAsync(context, burst, ct);
+            var (step, mixed) = await DecideAsync(context, burst, ct);
             if (step == WhatsAppPersonStep.None) return false;
-            var applied = await unitOfWork.ExecuteInTransactionAsync(token => writer.ApplyAsync(burst, context, step, token), CommitPolicy.OnSuccess, ct);
+            var applied = await unitOfWork.ExecuteInTransactionAsync(token => writer.ApplyAsync(burst, context, step, mixed, token), CommitPolicy.OnSuccess, ct);
             return applied.IsSuccess && applied.Value;
         });
 
@@ -37,11 +38,14 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
         {
             if (message.TenantId is not { } organization) return Result.Success();
             if (message.MessageId is not { } messageId) return await RearmAsync(organization, message.ChatId, ct);
-            if (await questions.FindAsync(message.ChatId, messageId, ct) is not { } question) return Result.Success();
-            var admitted = await accounts.RunForLinkedAccountAsync<WhatsAppLinkedQuestionRequester, LinkedPersonTurn>(question.Grant.UserId,
-                (requester, token) => requester.AskAsync(question.Grant, messageId, token, question.Selection), ct);
-            // La anterior se sigue contestando: su cierre despierta a esta, que queda anotada en el chat.
-            if (admitted.IsFailure && admitted.Error == LinkedPersonErrors.Busy) return Result.Success();
+            if (await questions.FindWaitingAsync(message.ChatId, messageId, ct) is not { } waiting)
+                return await unitOfWork.ExecuteInTransactionAsync(token => writer.FinishAsync(message.ChatId, messageId, token), CommitPolicy.OnSuccess, ct);
+            // Sin sus referencias no se puede preguntar: se cierra sin decir nada y sigue la próxima.
+            var admitted = WhatsAppPersonQuestionWriter.Read(waiting) is not { } question ? AccessErrors.Wrong
+                : await accounts.RunForLinkedAccountAsync<WhatsAppLinkedQuestionRequester, LinkedPersonTurn>(question.Grant.UserId,
+                    (requester, token) => requester.AskAsync(question.Grant, messageId, token, question.Selection, question.Messages), ct);
+            if (admitted.IsFailure && admitted.Error == LinkedPersonErrors.Busy)
+                return await unitOfWork.ExecuteInTransactionAsync(token => writer.WaitAsync(message, messageId, token), CommitPolicy.OnSuccess, ct);
             WhatsAppPersonOutcome? outcome = admitted.IsSuccess ? null : admitted.Error.Code switch
             {
                 LinkedPersonErrors.DailyLimitCode => WhatsAppPersonOutcome.DailyLimit,
@@ -49,7 +53,7 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
                 LinkedPersonErrors.UnavailableCode => WhatsAppPersonOutcome.Failed,
                 _ => null,
             };
-            return await unitOfWork.ExecuteInTransactionAsync(token => writer.SettleAsync(message.ChatId, messageId, outcome,
+            return await unitOfWork.ExecuteInTransactionAsync(token => writer.SettleAsync(message, messageId, outcome,
                 admitted.IsFailure ? admitted.Error : null, token), CommitPolicy.OnSuccess, ct);
         });
 
@@ -82,31 +86,34 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
         return Result.Success();
     }, CommitPolicy.OnSuccess, ct);
 
-    private async Task<WhatsAppPersonStep> DecideAsync(WhatsAppPersonContext context, RunWhatsAppAssistantTurn burst, CancellationToken ct)
+    /// <summary>Mixed: además de la consulta hay otra cosa, que su Asistente no hace y queda sin contestar.</summary>
+    private async Task<(WhatsAppPersonStep Step, bool Mixed)> DecideAsync(WhatsAppPersonContext context, RunWhatsAppAssistantTurn burst, CancellationToken ct)
     {
         if (context.Access.Grant is null)
         {
-            if (context.ConsentNoticed) return WhatsAppPersonStep.None;
+            if (context.ConsentNoticed) return (WhatsAppPersonStep.None, false);
             // A Internos lo atienden personas y esta todavía no lo permitió: su mensaje no se lee con IA. El aviso es fijo.
-            if (burst.Manual) return WhatsAppPersonStep.Consent;
-            return await ClassifyAsync(context, ct) == LinkedPersonIntent.Question ? WhatsAppPersonStep.Consent : WhatsAppPersonStep.None;
+            return (burst.Manual || await AsksAsync(context, ct) ? WhatsAppPersonStep.Consent : WhatsAppPersonStep.None, false);
         }
         if (context.Access.Attended)
-            return !context.AttendedNoticed && await ClassifyAsync(context, ct) == LinkedPersonIntent.Question
-                ? WhatsAppPersonStep.Attended : WhatsAppPersonStep.None;
-        if (context.Selection is not null) return WhatsAppPersonStep.Ask;
+            return (!context.AttendedNoticed && await AsksAsync(context, ct) ? WhatsAppPersonStep.Attended : WhatsAppPersonStep.None, false);
+        if (context is { Selection: not null, Burst.Count: 1 }) return (WhatsAppPersonStep.Ask, false);
         return await ClassifyAsync(context, ct) switch
         {
-            LinkedPersonIntent.Question => WhatsAppPersonStep.Ask,
-            LinkedPersonIntent.Unclear when context.FollowsAnswer => WhatsAppPersonStep.Ask,
-            _ => WhatsAppPersonStep.None,
+            LinkedPersonIntent.Question => (WhatsAppPersonStep.Ask, false),
+            LinkedPersonIntent.Mixed => (WhatsAppPersonStep.Ask, true),
+            LinkedPersonIntent.Unclear when context.FollowsAnswer => (WhatsAppPersonStep.Ask, false),
+            _ => (WhatsAppPersonStep.None, false),
         };
     }
+
+    private async Task<bool> AsksAsync(WhatsAppPersonContext context, CancellationToken ct) =>
+        await ClassifyAsync(context, ct) is LinkedPersonIntent.Question or LinkedPersonIntent.Mixed;
 
     private async Task<LinkedPersonIntent> ClassifyAsync(WhatsAppPersonContext context, CancellationToken ct)
     {
         if (classifiers.SingleOrDefault() is not { } classifier) return LinkedPersonIntent.Other;
-        var intent = await classifier.ClassifyAsync(new(context.Trigger.Id, context.Chat.ChannelId, context.Chat.Id, context.History), ct);
+        var intent = await classifier.ClassifyAsync(new(context.Trigger.Id, context.Chat.ChannelId, context.Chat.Id, context.History, context.Burst.Count), ct);
         return intent.IsSuccess ? intent.Value : LinkedPersonIntent.Other;
     }
 }

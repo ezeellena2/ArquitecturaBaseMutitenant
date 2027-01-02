@@ -36,10 +36,12 @@ Mi cuenta suma una caja, según el tablero `IA-CtxCuenta`: dice si está permiti
 
 | A Internos lo atiende | Quien no lo permitió | Quien lo permitió |
 |---|---|---|
-| el asistente | se clasifica, como hoy. Si es una consulta, le llega el enlace, hasta una vez por día | se clasifica. La consulta va a su Asistente |
-| una persona | no se clasifica. El enlace le llega una sola vez, con un texto fijo | se clasifica. La consulta va a su Asistente; lo demás, a quien atiende |
+| el asistente | se clasifica, como hoy. Le contesta el asistente y, si es una consulta, además le llega el enlace, hasta una vez por día | se clasifica. La consulta va a su Asistente |
+| una persona | no se clasifica. Lo ve quien atiende y además le llega el enlace, una vez, con un texto fijo | se clasifica. La consulta va a su Asistente; lo demás, a quien atiende |
 
-**La pregunta que espera no suma dónde guardar.** Es el último mensaje del chat, si tiene menos de una hora: se clasifica al permitirlo. Cada aviso (el enlace, o que lo atiende una persona) deja su fila en `WhatsAppAssistantActions`, sin contenido, y antes de mandar otro se mira la última.
+**WhatsApp contesta siempre.** El enlace es otro mensaje y nunca reemplaza la respuesta de quien contesta hoy. «Una vez» es por versión del aviso o de los términos y por período en la organización. Si lo permitió y después lo cortó, la próxima consulta vuelve a traer el enlace.
+
+**La pregunta que espera no suma dónde guardar.** Es el último mensaje del chat, si tiene menos de una hora y nadie lo contestó: se clasifica al permitirlo. Con la respuesta del asistente o de una persona ya no espera, y el enlace dice que vuelva a preguntar. Cada aviso (el enlace, o que lo atiende una persona) deja su fila en `WhatsAppAssistantActions`, sin contenido, y antes de mandar otro se mira la última.
 
 **No alcanza con el vínculo de hoy.** Se puede hacer con un botón en el mismo chat, y muchos se hicieron solo para ver «Mensajes». Los que ya existen no ganan nada hasta que la persona lo permita. Por eso tampoco se acepta el aviso con un botón de WhatsApp: podría tocarlo otra persona.
 
@@ -60,12 +62,12 @@ Si la organización usa el mismo número en la app WhatsApp Business de un celul
    | lo demás, o si no está claro | quien contesta hoy |
 
    **Si lo último que recibió fue de su Asistente, hace menos de una hora,** lo que no está claro va a su Asistente: «Norte», «1», «dale» o lo que sigue a «Cambiar algo».
-2. **La pregunta entra en su conversación,** una por día y solo con lo que se habló por WhatsApp. En la app aparece como «Por WhatsApp · 26/12/2026». Si la sigue en la app o se llena, por WhatsApp empieza otra. Si la anterior todavía se está contestando, la nueva espera y la despierta el cierre de la otra.
+2. **La pregunta entra en su conversación,** una por día y solo con lo que se habló por WhatsApp. En la app aparece como «Por WhatsApp · 26/12/2026». Si la sigue en la app o se llena, por WhatsApp empieza otra. Si la anterior todavía se está contestando, la nueva espera y la despierta el cierre de la otra, también si no se pudo admitir. Si ese cierre no llega porque borró la conversación, vuelve sola al minuto y después cada vez más tarde, dentro de las 24 horas.
 3. **Corre igual que en el Inicio,** con el mismo modelo y el mismo catálogo. Lo que un área excluyó de WhatsApp no se ofrece ni se ejecuta: el canal viaja sellado con el turno hasta cada herramienta.
 4. **Vuelve en texto corto:** hasta cinco filas y el total («Te muestro 5 de 34»), y el enlace a esa conversación en la app, donde están la tabla, la planilla y las fuentes. Si hay que elegir, van botones, hasta tres, o una lista, hasta diez. Un audio usa la transcripción que ya se hace.
-5. **Justo antes de mandar** se vuelve a autorizar cada consulta que se usó, con su empresa. Si algo se quitó, no sale: «Ya no puedo mostrarte eso».
+5. **Justo antes de mandar** se vuelve a autorizar cada consulta que se usó, con su empresa. Si algo se quitó, no sale: «Ya no puedo mostrarte eso». Si conserva el permiso y cambió el dato: «Eso cambió desde que lo consulté».
 
-**Una foto, un documento o una planilla** siguen el camino de hoy: cargar documentos o armar un formulario. Su Asistente no los lee por WhatsApp en esta entrega. **Si pide varias cosas juntas,** contesta la consulta y dice qué quedó sin hacer.
+**Una foto, un documento o una planilla** siguen el camino de hoy: cargar documentos o armar un formulario. Su Asistente no los lee por WhatsApp en esta entrega. **Si pide varias cosas juntas,** contesta la consulta y dice qué quedó sin hacer. Lo que escribe de corrido, también en un audio, se clasifica y se contesta junto. El chat deja de esperar solo cuando todo lo que llegó desde que espera está contestado. Si entre esos mensajes pidió hablar con una persona y a Internos lo atiende el asistente, el chat pasa a una persona después de la respuesta.
 
 ## Quién paga y con qué tope
 

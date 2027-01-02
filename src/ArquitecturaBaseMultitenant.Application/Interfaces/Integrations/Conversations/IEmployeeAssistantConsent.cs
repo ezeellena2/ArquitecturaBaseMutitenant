@@ -12,6 +12,12 @@ public interface IEmployeeAssistantConsent
     /// <summary>La versión vigente del aviso de IA, que la pantalla muestra antes de «Permitir».</summary>
     string NoticeVersion { get; }
 
+    /// <summary>
+    /// Si la instalación y la organización del alcance lo tienen prendido, sin mirar a nadie. Sirve en un trabajo de la cola, que entra a la
+    /// organización sin decir su clase y ahí no puede resolver permisos. No autoriza nada.
+    /// </summary>
+    Task<bool> IsEnabledAsync(CancellationToken ct);
+
     Task<bool> IsOfferedAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Además de ofrecerse, no puede tener documentos legales pendientes y el aviso que leyó tiene que ser el vigente.</summary>

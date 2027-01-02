@@ -77,11 +77,23 @@ internal sealed class WhatsAppAssistantActionRepository(ApplicationDbContext db,
             """).SingleOrDefaultAsync(ct);
     }
 
-    public Task<Guid?> FindWaitingPersonQuestionAsync(Guid chatId, CancellationToken ct) =>
+    public Task<Guid?> FindWaitingPersonQuestionAsync(Guid chatId, DateTime sinceUtc, Guid? exceptMessageId, CancellationToken ct) =>
         db.Set<WhatsAppAssistantAction>().AsNoTracking()
-            .Where(action => action.TenantId == tenant.RequiredTenantId && action.ChatId == chatId
-                && action.Kind == WhatsAppPersonActionKind.Question && action.ConsolidatedAtUtc == null)
+            .Where(action => action.TenantId == tenant.RequiredTenantId && action.ChatId == chatId && action.DecidedAtUtc > sinceUtc
+                && action.Kind == WhatsAppPersonActionKind.Question && action.ConsolidatedAtUtc == null && action.Details != null
+                && (exceptMessageId == null || action.TurnId != exceptMessageId))
             .OrderBy(action => action.DecidedAtUtc).ThenBy(action => action.Id).Select(action => (Guid?)action.TurnId).FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<WhatsAppAssistantAction>> ListPersonRowsAsync(Guid chatId, string kind, DateTime sinceUtc, int take,
+        CancellationToken ct) =>
+        await db.Set<WhatsAppAssistantAction>().AsNoTracking()
+            .Where(action => action.TenantId == tenant.RequiredTenantId && action.ChatId == chatId && action.DecidedAtUtc >= sinceUtc
+                && action.Kind == kind)
+            .OrderByDescending(action => action.DecidedAtUtc).ThenByDescending(action => action.Id).Take(take).ToListAsync(ct);
+
+    public Task<bool> IsSentAsync(Guid outboxMessageId, CancellationToken ct) =>
+        db.OutboxMessages.AsNoTracking().AnyAsync(message => message.TenantId == tenant.RequiredTenantId && message.Id == outboxMessageId
+            && message.Status == OutboxStatus.Sent, ct);
 
     public Task<bool> IsTerminalFailureAsync(Guid outboxMessageId, CancellationToken ct) =>
         db.OutboxMessages.AsNoTracking().AnyAsync(message => message.TenantId == tenant.RequiredTenantId && message.Id == outboxMessageId &&

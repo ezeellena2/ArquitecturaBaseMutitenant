@@ -10,16 +10,26 @@ public static class WhatsAppPersonActionKind
     public const string Consent = "PersonConsentNotice";
     public const string Terms = "PersonTermsNotice";
     public const string Attended = "PersonAttendedNotice";
+
+    /// <summary>Todas: son del Asistente de la persona, no decisiones del bot que atiende el chat.</summary>
+    public static readonly string[] All = [Question, Answer, Consent, Terms, Attended];
 }
 
+/// <summary>Para quién y por qué versión del aviso o de los términos salió un enlace. Si cambia cualquiera, corresponde otro.</summary>
+public sealed record WhatsAppPersonNotice(Guid? PeriodId, string Version);
+
 /// <summary>
-/// Referencias de una pregunta o de su respuesta. <c>StartedWaiting</c>: el chat empezó a esperar por esta pregunta, así que contestarla
-/// termina la espera. <c>Outcome</c> dice qué se mandó; solo <c>Answer</c> lleva datos.
+/// Referencias de una pregunta o de su respuesta. <c>Messages</c> son todos los mensajes de la ráfaga que se contestan juntos.
+/// <c>LeavesPending</c>: entre ellos había algo más que una consulta, así que el chat sigue esperando. <c>NeedsPerson</c>: pidió hablar con
+/// una persona y el chat lo atiende el asistente, así que pasa a una persona después de la respuesta. <c>Outcome</c> dice qué se mandó;
+/// solo <c>Answer</c> lleva datos.
 /// </summary>
 public sealed record WhatsAppPersonDetails(WhatsAppAssistantGrant Grant, Guid MessageId)
 {
     public LinkedPersonSelection? Selection { get; init; }
-    public bool StartedWaiting { get; init; }
+    public IReadOnlyList<Guid> Messages { get; init; } = [];
+    public bool LeavesPending { get; init; }
+    public bool NeedsPerson { get; init; }
     public Guid? ConversationId { get; init; }
     public Guid? TurnId { get; init; }
     public WhatsAppPersonOutcome? Outcome { get; init; }
@@ -31,8 +41,11 @@ public sealed record WhatsAppPersonDetails(WhatsAppAssistantGrant Grant, Guid Me
     public override string ToString() => nameof(WhatsAppPersonDetails);
 }
 
-/// <summary><c>InApp</c>: el número también está en un celular, así que solo va el enlace.</summary>
-public enum WhatsAppPersonOutcome { Answer, InApp, Revoked, Failed, DailyLimit, MonthlyLimit }
+/// <summary>
+/// <c>InApp</c>: el número también está en un celular, así que solo va el enlace. <c>Changed</c>: conserva el permiso, pero lo que se consultó
+/// ya es otra cosa.
+/// </summary>
+public enum WhatsAppPersonOutcome { Answer, InApp, Revoked, Failed, DailyLimit, MonthlyLimit, Changed }
 
 /// <summary>Lo que va al teléfono y lo que queda en el chat. Con <c>Chat</c> en null, el chat solo dice que se contestó en privado.</summary>
 internal sealed record WhatsAppPersonText(string Phone, string? Chat = null)
@@ -46,4 +59,13 @@ internal sealed record WhatsAppPersonAccess(bool Offered, WhatsAppAssistantGrant
 {
     /// <summary>Le faltan aceptar términos: hasta que no los acepte no puede usar su Asistente, aunque ya lo haya permitido.</summary>
     public bool PendingTerms { get; init; }
+
+    /// <summary>Sin permiso, el aviso que le corresponde ahora.</summary>
+    public WhatsAppPersonNotice? Notice { get; init; }
+}
+
+/// <summary>Un mensaje recibido. <c>Text</c> es lo escrito o la transcripción; sin ninguno de los dos es null, como en una foto.</summary>
+public sealed record WhatsAppInboundRow(Guid Id, DateTime AtUtc, bool Audio, string? Text)
+{
+    public override string ToString() => nameof(WhatsAppInboundRow);
 }

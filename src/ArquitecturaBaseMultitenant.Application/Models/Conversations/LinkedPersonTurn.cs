@@ -28,8 +28,11 @@ public sealed record LinkedPersonAnswer(LinkedPersonAnswerState State, string? T
     public override string ToString() => nameof(LinkedPersonAnswer);
 }
 
-/// <summary><c>Revoked</c>: se consultó algo que esa persona ya no puede ver. No dice qué.</summary>
-public enum LinkedPersonAnswerState { Pending, Complete, Stopped, Expired, Failed, Revoked }
+/// <summary>
+/// <c>Revoked</c>: se consultó algo que esa persona ya no puede ver. No dice qué. <c>Changed</c>: conserva el permiso, pero la misma consulta ya no
+/// trae lo mismo.
+/// </summary>
+public enum LinkedPersonAnswerState { Pending, Complete, Stopped, Expired, Failed, Revoked, Changed }
 
 public sealed record LinkedPersonChoice(Guid Id, string Label)
 {

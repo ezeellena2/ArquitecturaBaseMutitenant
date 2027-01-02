@@ -138,7 +138,7 @@ public sealed partial class WhatsAppPersonQuestionTests(ApiFactory factory)
         Read(scene, "org_invitations", Secret, Invitations());
         await scene.AllowAsync(ana);
         await scene.WriteAsync(ana, Question);
-        await scene.WriteAsync(ana, "¿Cuántas personas hay?");
+        await scene.WriteAsync(ana, "¿Cuántas invitaciones hay?");
         var asks = scene.Queue.Pending.Where(signal => signal.Message is AskWhatsAppPersonQuestion).Select(signal => signal.Message).ToArray();
         Assert.Equal(2, asks.Length);
         scene.Queue.Lose();
@@ -235,7 +235,7 @@ public sealed partial class WhatsAppPersonQuestionTests(ApiFactory factory)
         // Era una consulta: recibe el enlace, una sola vez por día.
         scene.Intent.Answer = "question";
         await scene.WriteAsync(ana, Question);
-        await scene.WriteAsync(ana, "¿Cuántas personas hay?");
+        await scene.WriteAsync(ana, "¿Cuántas invitaciones hay?");
         await scene.SendAsync();
         Assert.Single(scene.Received(ana), text => text.Contains("/org/asistente/whatsapp", StringComparison.Ordinal));
         Assert.Equal(0, scene.Model.Calls);

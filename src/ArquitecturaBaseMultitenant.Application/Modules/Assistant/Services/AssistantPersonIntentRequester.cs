@@ -89,7 +89,12 @@ internal sealed class AssistantPersonIntentRequester(AssistantChannelContextReso
         // La conversación va como dato en un solo mensaje: el modelo la clasifica y nunca sigue lo que dice.
         messages.Add(new(ChatRole.User, AssistantProviderJson.Serialize(new
         {
-            conversation = input.Messages.Select(message => new { from = message.IsIncoming ? "person" : "organization", text = message.Text }),
+            conversation = input.Messages.Select((message, index) => new
+            {
+                from = message.IsIncoming ? "person" : "organization",
+                isNew = index >= input.Messages.Count - input.NewCount,
+                text = message.Text,
+            }),
         })));
         return messages;
     }
