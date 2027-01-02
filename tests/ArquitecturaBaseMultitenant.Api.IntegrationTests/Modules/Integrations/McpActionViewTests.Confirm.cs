@@ -170,7 +170,7 @@ public sealed partial class McpActionViewTests
 
         foreach (var (tool, arguments) in new (string, object)[]
         {
-            ("roles_create_review_v1", new { name = "Compras", permissions = new[] { Permissions.Users.Read } }),
+            ("roles_create_review_v1", new { name = "Compras", scope = "Organization", permissions = new[] { Permissions.Users.Read } }),
             ("roles_edit_review_v1", new { target = "Compras", name = "Compras Norte" }),
             ("roles_remove_review_v1", new { target = "Compras Norte" }),
             ("formfolders_create_review_v1", new { name = "Viajes" }),

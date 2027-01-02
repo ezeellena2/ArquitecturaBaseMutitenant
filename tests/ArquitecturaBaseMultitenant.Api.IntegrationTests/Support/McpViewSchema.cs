@@ -17,8 +17,10 @@ internal static class McpViewSchema
         var branch = Assert.Single(branches);
         Check(Root.GetProperty("properties").GetProperty("viewVersion"), view.GetProperty("viewVersion"), "viewVersion", problems);
         var declared = branch.GetProperty("properties");
-        foreach (var required in branch.GetProperty("required").EnumerateArray())
-            if (!view.TryGetProperty(required.GetString()!, out _)) problems.Add($"falta {required}");
+        // «unconfirmed» no obliga a nada.
+        if (branch.TryGetProperty("required", out var obligatory))
+            foreach (var required in obligatory.EnumerateArray())
+                if (!view.TryGetProperty(required.GetString()!, out _)) problems.Add($"falta {required}");
         foreach (var property in view.EnumerateObject().Where(property => property.Name != "viewVersion"))
             if (declared.TryGetProperty(property.Name, out var schema)) Check(schema, property.Value, property.Name, problems);
             else problems.Add($"sobra {property.Name}");
