@@ -13,7 +13,8 @@ internal sealed class WhatsAppLinkedDeliveryGuard(IWhatsAppConversationLinkRepos
     WhatsAppPersonQuestionResolver questions, WhatsAppPersonTextBuilder texts, WhatsAppPersonQuestionWriter writer, TimeProvider clock)
 {
     internal static bool IsPerson(WhatsAppAssistantAction action) =>
-        action.Kind is WhatsAppPersonActionKind.Answer or WhatsAppPersonActionKind.Consent or WhatsAppPersonActionKind.Attended;
+        action.Kind is WhatsAppPersonActionKind.Answer or WhatsAppPersonActionKind.Consent or WhatsAppPersonActionKind.Terms
+            or WhatsAppPersonActionKind.Attended;
 
     /// <summary>
     /// La respuesta sale aunque a Internos lo atiendan personas, pero solo si hoy se armaría igual: mismo permiso, mismos datos a la vista,

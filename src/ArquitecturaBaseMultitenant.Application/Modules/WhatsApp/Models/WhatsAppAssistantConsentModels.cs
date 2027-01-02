@@ -3,9 +3,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 /// <summary>Un teléfono de la cuenta y su permiso vigente. <c>LastInboundAtUtc</c> es lo último que escribió desde ese número.</summary>
 public sealed record WhatsAppAssistantConsentPhone(Guid Id, string Ending, DateTime? AllowedAtUtc, DateTime? LastInboundAtUtc, bool RequiresPersonal);
 
-public sealed record WhatsAppAssistantConsentState(IReadOnlyList<WhatsAppAssistantConsentPhone> Phones, string? FormerPhoneEnding);
+public sealed record WhatsAppAssistantConsentMemberRow(IReadOnlyList<WhatsAppAssistantConsentPhone> Phones, string? FormerPhoneEnding);
 
-public sealed record WhatsAppAssistantConsentChat(Guid OrganizationId, string OrganizationName, bool Linked, string? Ending,
+public sealed record WhatsAppAssistantConsentLinkRow(Guid OrganizationId, string OrganizationName, bool Linked, string? Ending,
     DateTime? AllowedAtUtc, DateTime? LastInboundAtUtc);
 
 /// <summary>Un renglón de «Tu Asistente por WhatsApp» en Mi cuenta.</summary>

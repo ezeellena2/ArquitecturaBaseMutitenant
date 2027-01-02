@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -21,7 +22,7 @@ internal sealed class WhatsAppPersonQuestionResolver(IWhatsAppAssistantActionRep
             return read.Value.State switch
             {
                 LinkedPersonAnswerState.Complete => (read.Value.Text is null ? WhatsAppPersonOutcome.InApp : WhatsAppPersonOutcome.Answer, read.Value),
-                LinkedPersonAnswerState.Pending => throw new InvalidOperationException("The answer was announced before its turn finished."),
+                LinkedPersonAnswerState.Pending => throw Invariant.Broken("The answer was announced before its turn finished."),
                 LinkedPersonAnswerState.Stopped => (null, null),
                 LinkedPersonAnswerState.Revoked => (WhatsAppPersonOutcome.Revoked, null),
                 _ => (WhatsAppPersonOutcome.Failed, null),

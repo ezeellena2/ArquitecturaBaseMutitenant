@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolver contexts, IEnumerable<ILinkedPersonClassifier> classifiers,
     ILinkedAccountScope accounts, WhatsAppPersonQuestionWriter writer, WhatsAppPersonQuestionResolver questions, ITenantScope organizations,
-    IOrganizationTurnQueue turns, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppPersonQuestionService> logger)
+    IOrganizationTurnQueue turns, IMessageQueue queue, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppPersonQuestionService> logger)
     : IWhatsAppPersonQuestionService
 {
     public Task<bool> TryTakeBurstAsync(WhatsAppChat chat, RunWhatsAppAssistantTurn burst, CancellationToken ct) =>
@@ -35,9 +35,11 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
     public Task<Result> ConsumeAsync(AskWhatsAppPersonQuestion message, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AskWhatsAppPersonQuestion", async () =>
         {
-            if (await questions.FindAsync(message.ChatId, message.MessageId, ct) is not { } question) return Result.Success();
+            if (message.TenantId is not { } organization) return Result.Success();
+            if (message.MessageId is not { } messageId) return await RearmAsync(organization, message.ChatId, ct);
+            if (await questions.FindAsync(message.ChatId, messageId, ct) is not { } question) return Result.Success();
             var admitted = await accounts.RunForLinkedAccountAsync<WhatsAppLinkedQuestionRequester, LinkedPersonTurn>(question.Grant.UserId,
-                (requester, token) => requester.AskAsync(question.Grant, message.MessageId, token, question.Selection), ct);
+                (requester, token) => requester.AskAsync(question.Grant, messageId, token, question.Selection), ct);
             // La anterior se sigue contestando: su cierre despierta a esta, que queda anotada en el chat.
             if (admitted.IsFailure && admitted.Error == LinkedPersonErrors.Busy) return Result.Success();
             WhatsAppPersonOutcome? outcome = admitted.IsSuccess ? null : admitted.Error.Code switch
@@ -47,7 +49,7 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
                 LinkedPersonErrors.UnavailableCode => WhatsAppPersonOutcome.Failed,
                 _ => null,
             };
-            return await unitOfWork.ExecuteInTransactionAsync(token => writer.SettleAsync(message.ChatId, message.MessageId, outcome,
+            return await unitOfWork.ExecuteInTransactionAsync(token => writer.SettleAsync(message.ChatId, messageId, outcome,
                 admitted.IsFailure ? admitted.Error : null, token), CommitPolicy.OnSuccess, ct);
         });
 
@@ -66,13 +68,19 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
             using var entered = organizations.Enter(message.OrganizationId);
             return await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
-                if (await writer.RearmAsync(message.ChatId, token) is not { } dueAtUtc) return Result.Success();
-                var delay = dueAtUtc - clock.GetUtcNow().UtcDateTime;
-                await turns.TrySendAsync((id, lane) => new RunWhatsAppAssistantTurns(message.OrganizationId, id, lane),
-                    delay > TimeSpan.Zero ? delay : TimeSpan.Zero, token);
+                await queue.SendAsync(new AskWhatsAppPersonQuestion(message.OrganizationId, message.ChatId, null), token);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         });
+
+    private Task<Result> RearmAsync(Guid organization, Guid chatId, CancellationToken ct) => unitOfWork.ExecuteInTransactionAsync(async token =>
+    {
+        if (await writer.RearmAsync(chatId, token) is not { } dueAtUtc) return Result.Success();
+        var delay = dueAtUtc - clock.GetUtcNow().UtcDateTime;
+        await turns.TrySendAsync((id, lane) => new RunWhatsAppAssistantTurns(organization, id, lane),
+            delay > TimeSpan.Zero ? delay : TimeSpan.Zero, token);
+        return Result.Success();
+    }, CommitPolicy.OnSuccess, ct);
 
     private async Task<WhatsAppPersonStep> DecideAsync(WhatsAppPersonContext context, RunWhatsAppAssistantTurn burst, CancellationToken ct)
     {

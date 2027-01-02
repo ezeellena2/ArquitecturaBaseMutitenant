@@ -7,8 +7,6 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
@@ -32,9 +30,8 @@ internal sealed class WhatsAppAssistantConsentPolicy(WhatsAppAssistantOrganizati
             var member = await services.GetRequiredService<IMemberReader>().FindByUserIdAsync(userId, ct);
             if (member is not { Status: MemberStatus.Active, UserStatus: UserStatus.Active, PeriodId: { } period } || period != periodId)
                 return AccessErrors.NotMember;
-            var verified = await services.GetRequiredService<ApplicationDbContext>().LoginMethods.AsNoTracking().AnyAsync(
-                method => method.Id == phoneId && method.UserId == userId && method.Type == LoginMethodType.Phone
-                    && method.VerifiedAtUtc != null, ct);
+            var verified = (await services.GetRequiredService<ILoginMethodReader>().ListByUserIdAsync(userId, ct))
+                .Any(method => method.Id == phoneId && method.Type == LoginMethodType.Phone && method.VerifiedAtUtc != null);
             return verified ? await Consent(services)!.CheckAsync(userId, noticeVersion, ct) : AccessErrors.Wrong;
         });
 

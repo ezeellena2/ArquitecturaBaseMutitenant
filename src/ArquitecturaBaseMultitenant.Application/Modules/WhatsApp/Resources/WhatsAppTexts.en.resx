@@ -1177,4 +1177,11 @@ See it in the app: {1}</value>
   <data name="Person.ListButton" xml:space="preserve">
     <value>Choose</value>
   </data>
+  <data name="Person.Terms" xml:space="preserve">
+    <value>You need to accept the new terms first.</value>
+  </data>
+  <data name="Person.TermsPhone" xml:space="preserve">
+    <value>You need to accept the new terms first:
+{0}</value>
+  </data>
 </root>

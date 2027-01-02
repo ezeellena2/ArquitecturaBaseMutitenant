@@ -29,8 +29,7 @@ internal sealed class WhatsAppAssistantConsentRepository(ApplicationDbContext db
         await accounts.LockUserAsync(owner, ct);
         if (await PeriodAsync(db, organization, owner, ct) is not { } period) return null;
 
-        var phone = await db.LoginMethods.AsNoTracking()
-            .SingleOrDefaultAsync(row => row.Id == phoneId && row.UserId == owner && row.Type == LoginMethodType.Phone, ct);
+        var phone = (await accounts.ListByUserIdAsync(owner, ct)).SingleOrDefault(row => row.Id == phoneId && row.Type == LoginMethodType.Phone);
         var grant = await db.Set<WhatsAppMemberAssistantAccess>().FromSqlInterpolated($"""
             SELECT * FROM tenant."WhatsAppMemberAssistantAccesses"
             WHERE "TenantId" = {organization} AND "UserId" = {owner} AND "PeriodId" = {period} AND "PhoneId" = {phoneId} FOR UPDATE
@@ -71,8 +70,7 @@ internal sealed class WhatsAppAssistantConsentRepository(ApplicationDbContext db
             return (Number: number, Period: await PeriodAsync(context, link.BusinessTenantId, owner, ct));
         });
         if (member is not { Number: { } waId, Period: { } period }) return null;
-        var phone = await db.LoginMethods.AsNoTracking()
-            .SingleOrDefaultAsync(row => row.UserId == owner && row.Type == LoginMethodType.Phone && row.Value == waId, ct);
+        var phone = (await accounts.ListByUserIdAsync(owner, ct)).SingleOrDefault(row => row.Type == LoginMethodType.Phone && row.Value == waId);
         return phone is null ? null
             : new(link.BusinessTenantId, owner, period, phone.Id, phone, link.ChatId, link, Grant: null, HasPersonalSpace: true);
     }

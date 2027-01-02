@@ -8,6 +8,7 @@ public static class WhatsAppPersonActionKind
     public const string Question = "PersonQuestion";
     public const string Answer = "PersonAnswer";
     public const string Consent = "PersonConsentNotice";
+    public const string Terms = "PersonTermsNotice";
     public const string Attended = "PersonAttendedNotice";
 }
 
@@ -41,4 +42,8 @@ internal sealed record WhatsAppPersonText(string Phone, string? Chat = null)
 }
 
 /// <summary>Lo que se sabe de quien escribió en Internos, releído con su cuenta. Sin permiso todavía, <c>Grant</c> es null.</summary>
-internal sealed record WhatsAppPersonAccess(bool Offered, WhatsAppAssistantGrant? Grant, bool Attended);
+internal sealed record WhatsAppPersonAccess(bool Offered, WhatsAppAssistantGrant? Grant, bool Attended)
+{
+    /// <summary>Le faltan aceptar términos: hasta que no los acepte no puede usar su Asistente, aunque ya lo haya permitido.</summary>
+    public bool PendingTerms { get; init; }
+}

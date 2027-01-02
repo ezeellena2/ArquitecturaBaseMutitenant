@@ -43,7 +43,8 @@ internal sealed class WhatsAppPersonQuestionWriter(IWhatsAppChatRepository chats
         }
 
         var (kind, text) = step == WhatsAppPersonStep.Consent
-            ? (WhatsAppPersonActionKind.Consent, await texts.ConsentAsync(chat, ct))
+            ? (context.Access.PendingTerms ? WhatsAppPersonActionKind.Terms : WhatsAppPersonActionKind.Consent,
+                await texts.ConsentAsync(chat, context.Access.PendingTerms, ct))
             : (WhatsAppPersonActionKind.Attended, await texts.AttendedAsync(chat, ct));
         // El aviso no ocupa el lugar del mensaje: su fila lleva un identificador propio y el mensaje puede contestarse después.
         await SendAsync(chat, Decide(chat, Guid.CreateVersion7(), 0, kind, null, nowUtc), text, nowUtc, ct);

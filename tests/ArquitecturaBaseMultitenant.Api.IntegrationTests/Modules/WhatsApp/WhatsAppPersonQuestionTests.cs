@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -33,11 +34,11 @@ public sealed partial class WhatsAppPersonQuestionTests(ApiFactory factory)
         await scene.WriteAsync(ana, Question);
         await scene.SendAsync();
         var invited = Assert.Single(scene.Received(ana));
-        Assert.Contains("/cuenta/asistente?tenant=" + scene.Journey.Tenant, invited, StringComparison.Ordinal);
+        Assert.Contains("/org/asistente/whatsapp?tenant=" + scene.Journey.Tenant, invited, StringComparison.Ordinal);
         Assert.Contains("queda esperando una hora", invited, StringComparison.Ordinal);
         Assert.Empty(scene.Intent.Seen);
         Assert.Equal(0, scene.Model.Calls);
-        Assert.DoesNotContain("/cuenta/asistente", (await scene.ChatTextsAsync(ana))[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain("/org/asistente/whatsapp", (await scene.ChatTextsAsync(ana))[^1], StringComparison.Ordinal);
         Assert.NotNull((await scene.ChatAsync(ana)).WaitingSinceUtc);
 
         using (var allowed = await AllowAsync(ana)) Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
@@ -48,7 +49,7 @@ public sealed partial class WhatsAppPersonQuestionTests(ApiFactory factory)
 
         var answer = scene.Received(ana)[^1];
         Assert.Contains(Secret, answer, StringComparison.Ordinal);
-        Assert.Contains("/asistente?tenant=" + scene.Journey.Tenant + "&conversation=", answer, StringComparison.Ordinal);
+        Assert.Contains("/org/asistente?tenant=" + scene.Journey.Tenant + "&conversation=", answer, StringComparison.Ordinal);
         Assert.Equal(Private, (await scene.ChatTextsAsync(ana))[^1]);
         Assert.Null((await scene.ChatAsync(ana)).WaitingSinceUtc);
         await AssertNobodyElseSeesAsync(scene, ana);
@@ -229,14 +230,14 @@ public sealed partial class WhatsAppPersonQuestionTests(ApiFactory factory)
         scene.Intent.Answer = "other";
         await scene.WriteAsync(ana, "Mañana llego tarde");
         await scene.SendAsync();
-        Assert.DoesNotContain(scene.Received(ana), text => text.Contains("/cuenta/asistente", StringComparison.Ordinal));
+        Assert.DoesNotContain(scene.Received(ana), text => text.Contains("/org/asistente/whatsapp", StringComparison.Ordinal));
 
         // Era una consulta: recibe el enlace, una sola vez por día.
         scene.Intent.Answer = "question";
         await scene.WriteAsync(ana, Question);
         await scene.WriteAsync(ana, "¿Cuántas personas hay?");
         await scene.SendAsync();
-        Assert.Single(scene.Received(ana), text => text.Contains("/cuenta/asistente", StringComparison.Ordinal));
+        Assert.Single(scene.Received(ana), text => text.Contains("/org/asistente/whatsapp", StringComparison.Ordinal));
         Assert.Equal(0, scene.Model.Calls);
 
         await scene.AllowAsync(ana);
@@ -245,6 +246,29 @@ public sealed partial class WhatsAppPersonQuestionTests(ApiFactory factory)
         Assert.Contains(Secret, scene.Received(ana)[^1], StringComparison.Ordinal);
         Assert.Equal(Private, (await scene.ChatTextsAsync(ana))[^1]);
         Assert.Equal(WhatsAppAttentionMode.Assistant, (await scene.ChatAsync(ana)).AttentionMode);
+    }
+
+    [Fact]
+    public async Task New_terms_stop_the_answers_and_are_asked_once_even_if_the_permission_was_given()
+    {
+        await using var scene = await Scene.StartAsync(factory);
+        var ana = await scene.Journey.EmployeeAsync(Reader);
+        Read(scene, "org_invitations", Secret, Invitations());
+        await scene.AllowAsync(ana);
+        // La app no puede borrar una aceptación: se quita como dueño de la base para no publicarles términos nuevos a las demás pruebas.
+        await using (var admin = Npgsql.NpgsqlDataSource.Create(factory.AdminConnectionString))
+        await using (var remove = admin.CreateCommand("""DELETE FROM identity."LegalAcceptances" WHERE "UserId" = $1"""))
+        {
+            remove.Parameters.AddWithValue(ana.UserId);
+            Assert.NotEqual(0, await remove.ExecuteNonQueryAsync(Ct));
+        }
+        await CacheGenerations.AdvanceAsync(scene.Host.Services, Ct, CacheTags.LegalAcceptances(ana.UserId));
+
+        await scene.WriteAsync(ana, Question);
+        await scene.WriteAsync(ana, Question);
+        await scene.AnswerAsync();
+        Assert.Contains("aceptar los términos nuevos", Assert.Single(scene.Received(ana)), StringComparison.Ordinal);
+        Assert.Equal(0, scene.Model.Calls);
     }
 
     private static void Read(Scene scene, string tool, string reply, Dictionary<string, object?>? arguments = null)

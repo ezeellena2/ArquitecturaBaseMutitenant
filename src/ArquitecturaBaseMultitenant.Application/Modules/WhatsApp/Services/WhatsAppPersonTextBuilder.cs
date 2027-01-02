@@ -19,13 +19,15 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
     // Lo que no entra se corta en un renglón y sigue en la app, donde está la conversación entera.
     private const int MaxAnswerLength = 1500;
 
-    internal async Task<WhatsAppPersonText> ConsentAsync(WhatsAppChat chat, CancellationToken ct)
+    internal async Task<WhatsAppPersonText> ConsentAsync(WhatsAppChat chat, bool pendingTerms, CancellationToken ct)
     {
         var profile = await ProfileAsync(chat, ct);
         // Con espacio Personal el permiso vive en el vínculo del chat. Quien entró por una invitación lo permite desde Mi cuenta.
         var path = await links.GetByChatAsync(chat.Id, ct) is { } link && link.AccountId == chat.MemberUserId
-            ? FormattableString.Invariant($"/mensajes/asistente?chat={link.Id:D}")
-            : FormattableString.Invariant($"/cuenta/asistente?tenant={tenant.RequiredTenantId:D}");
+            ? FormattableString.Invariant($"{ReturnUrls.PersonalAssistantWhatsAppPath}?chat={link.Id:D}")
+            : FormattableString.Invariant($"{ReturnUrls.OrganizationAssistantWhatsAppPath}?tenant={tenant.RequiredTenantId:D}");
+        // Al entrar, la app pide primero los términos y después abre esa pantalla.
+        if (pendingTerms) return new(WhatsAppTexts.Format("Person.TermsPhone", profile, origin.Absolute(path)), WhatsAppTexts.Get("Person.Terms", profile));
         var name = await OrganizationAsync(ct);
         return new(WhatsAppTexts.Format("Person.ConsentPhone", profile, name, origin.Absolute(path)), WhatsAppTexts.Format("Person.Consent", profile, name));
     }
@@ -88,7 +90,7 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
 
     private async Task<string> OrganizationAsync(CancellationToken ct) => (await settings.FindCurrentAsync(ct))?.TenantName ?? string.Empty;
 
-    private string Assistant(Guid? conversationId) => origin.Absolute(FormattableString.Invariant($"/asistente?tenant={tenant.RequiredTenantId:D}")
+    private string Assistant(Guid? conversationId) => origin.Absolute(FormattableString.Invariant($"{ReturnUrls.OrganizationAssistantPath}?tenant={tenant.RequiredTenantId:D}")
         + (conversationId is { } id ? FormattableString.Invariant($"&conversation={id:D}") : string.Empty));
 
     private static string Cut(string text)

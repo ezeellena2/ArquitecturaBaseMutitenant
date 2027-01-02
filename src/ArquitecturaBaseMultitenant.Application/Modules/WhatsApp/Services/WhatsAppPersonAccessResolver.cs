@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -15,6 +16,9 @@ internal sealed class WhatsAppPersonAccessResolver(IWhatsAppAssistantAccessReade
             || !await consent.IsOfferedAsync(userId, ct)) return new WhatsAppPersonAccess(false, null, false);
         var row = await reader.FindAsync(chatId, ct);
         var grant = row is not null && row.Grant.UserId == userId && await assistant.CanUseAsync(userId, ct) ? row.Grant : null;
-        return new WhatsAppPersonAccess(true, grant, row?.TakenOrRequested ?? false);
+        return new WhatsAppPersonAccess(true, grant, row?.TakenOrRequested ?? false)
+        {
+            PendingTerms = grant is null && (await consent.CheckAsync(userId, consent.NoticeVersion, ct)).Error == LegalErrors.AcceptanceRequired,
+        };
     }
 }

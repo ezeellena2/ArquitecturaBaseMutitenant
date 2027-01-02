@@ -12,10 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
 /// <summary>Arma el estado visible con las mismas reglas que <see cref="WhatsAppAssistantAccessReader"/>: un vínculo es la única fuente si existe.</summary>
-internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, ITenantContext tenant, IUserTenantAccessReader accesses,
+internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, ITenantContext tenant, IUserTenantAccessReader accesses, ILoginMethodReader methods,
     WhatsAppAssistantOrganizationScope organizations) : IWhatsAppAssistantConsentReader
 {
-    public async Task<WhatsAppAssistantConsentState?> FindMemberAsync(Guid userId, CancellationToken ct)
+    public async Task<WhatsAppAssistantConsentMemberRow?> FindMemberAsync(Guid userId, CancellationToken ct)
     {
         var organization = tenant.RequiredTenantId;
         var period = await db.Members.AsNoTracking()
@@ -24,7 +24,7 @@ internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, IT
             .Select(row => row.PeriodId).SingleOrDefaultAsync(ct);
         if (period is null) return null;
 
-        var phones = await PhonesAsync(db, userId, ct);
+        var phones = await PhonesAsync(userId, ct);
         var grants = await db.Set<WhatsAppMemberAssistantAccess>().AsNoTracking()
             .Where(row => row.TenantId == organization && row.UserId == userId && row.PeriodId == period).ToArrayAsync(ct);
         string[] numbers = [.. phones.Select(phone => phone.Value)];
@@ -60,7 +60,7 @@ internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, IT
             .Select(row => row.UserId).SingleOrDefaultAsync(ct);
     }
 
-    public async Task<WhatsAppAssistantConsentChat?> FindLinkAsync(Guid userId, Guid linkId, CancellationToken ct)
+    public async Task<WhatsAppAssistantConsentLinkRow?> FindLinkAsync(Guid userId, Guid linkId, CancellationToken ct)
     {
         var personal = tenant.RequiredTenantId;
         var link = await db.Set<WhatsAppConversationLink>().AsNoTracking()
@@ -72,17 +72,16 @@ internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, IT
                 && row.MemberUserId == userId)
             .Select(row => new { row.WaId, row.LastInboundAtUtc }).SingleOrDefaultAsync(ct));
         if (chat is null) return null;
-        var phone = (await PhonesAsync(db, userId, ct)).SingleOrDefault(row => row.Value == chat.WaId);
+        var phone = (await PhonesAsync(userId, ct)).SingleOrDefault(row => row.Value == chat.WaId);
         return new(link.BusinessTenantId, link.OrganizationName, link.State == WhatsAppConversationLinkState.Linked,
             phone is null ? null : Ending(phone.Value), phone is not null && link.AssistantAllowedAtUtc >= phone.VerifiedAtUtc
                 ? link.AssistantAllowedAtUtc : null, chat.LastInboundAtUtc);
     }
 
-    private static Task<Phone[]> PhonesAsync(ApplicationDbContext context, Guid userId, CancellationToken ct) =>
-        context.LoginMethods.AsNoTracking()
-            .Where(row => row.UserId == userId && row.Type == LoginMethodType.Phone && row.VerifiedAtUtc != null)
+    private async Task<Phone[]> PhonesAsync(Guid userId, CancellationToken ct) =>
+        [.. (await methods.ListByUserIdAsync(userId, ct)).Where(row => row.Type == LoginMethodType.Phone && row.VerifiedAtUtc != null)
             .OrderByDescending(row => row.IsPrimary).ThenBy(row => row.VerifiedAtUtc).ThenBy(row => row.Id)
-            .Select(row => new Phone(row.Id, row.Value, row.VerifiedAtUtc!.Value)).Take(WhatsAppFeature.MaxAccountPhones).ToArrayAsync(ct);
+            .Select(row => new Phone(row.Id, row.Value, row.VerifiedAtUtc!.Value)).Take(WhatsAppFeature.MaxAccountPhones)];
 
     private static string Ending(string number) => number[^WhatsAppMemberAssistantAccess.EndingLength..];
 

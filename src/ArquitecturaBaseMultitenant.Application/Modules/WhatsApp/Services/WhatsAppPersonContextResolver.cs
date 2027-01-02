@@ -43,7 +43,8 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
         if (access.Value.Grant is null)
         {
             // Atendido por personas, el enlace llega una sola vez. Con el asistente de Internos, hasta una vez por día.
-            var notice = await actions.FindLatestAsync(chat.Id, WhatsAppPersonActionKind.Consent, ct);
+            var notice = await actions.FindLatestAsync(chat.Id,
+                access.Value.PendingTerms ? WhatsAppPersonActionKind.Terms : WhatsAppPersonActionKind.Consent, ct);
             return context with
             {
                 ConsentNoticed = notice is not null && (chat.AttentionMode == WhatsAppAttentionMode.Person || notice.DecidedAtUtc > nowUtc - DailyNotice),
