@@ -44,6 +44,7 @@ flowchart TD
 - Lo borrado deja una marca técnica sin contenido: otra ruta o cuerpo da 422, y la misma operación, 404.
 - `[IdempotencyReplay(typeof(...))]` revalida una prueba sensible antes de devolver lo guardado, también un 4xx (`AssistantNoticeReplayVerifier`).
 - Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`. Vale para el filtro HTTP y para `ActionSaveInvoker`.
+- **Una acción que falla al guardar** (`ActionSaveInvoker`) suelta la clave solo si es seguro que no quedó nada: la base rechazó la transacción (clave única, clave foránea, versión, interbloqueo) o se canceló antes del commit. Lo decide `DatabaseFailure.IsRolledBack`. Con una conexión caída o un commit sin respuesta (`CommitCanceledException`), la clave sigue tomada hasta que se retoma: pudo haber guardado.
 
 ### Vencimiento
 - La clave es un UUID válido 24 h. `IdempotencyCleanupJob` (una vez por día entre copias, [trabajos-de-fondo](trabajos-de-fondo.md)) borra las vencidas y los vínculos durables vencidos por lotes de 5.000 con `FOR UPDATE SKIP LOCKED`, con un carril de `CleanupDrain` para las claves, uno para Plataforma y uno por organización: un carril que falla no frena a los demás y deja la corrida fallida.

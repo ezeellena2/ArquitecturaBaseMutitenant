@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -98,6 +100,39 @@ public sealed partial class AssistantActionContractTests
             using var attempt = await client.PostAsJsonAsync(path + "/attempts", new { }, Ct);
             await AssertProblemAsync(attempt, HttpStatusCode.Conflict, AssistantErrors.ProposalAlreadyAppliedCode);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_save_the_database_undid_leaves_the_same_key_to_the_channel_and_to_the_application(bool fromApplication)
+    {
+        var scenario = await ButtonScenarioAsync("users.invite@1");
+        using var client = scenario.Client;
+        var (actor, proposal) = await SealedProposalAsync(scenario, existing: false);
+        var path = Root + proposal.Id.ToString("D");
+        var key = Guid.Parse(await AttemptAsync(client, path));
+        var review = await ReviewAsync(actor, (await ProposeAsync(actor, Arguments(scenario.Action, scenario.Valid))).Resolution!);
+        var failures = 0;
+        await using var failing = HeldActionWriters.With(factory, () => ++failures == 1
+            ? throw new UniqueConstraintViolationException("Another request saved the same unique key first.") : Task.CompletedTask);
+
+        await Assert.ThrowsAsync<UniqueConstraintViolationException>(() => ConfirmAsync(failing.Services, scenario, proposal));
+        Assert.Equal(0, await InvitationsAsync(scenario));
+        if (fromApplication)
+        {
+            using var saved = await scenario.SaveAsync(client, review, key, Ct);
+            Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+        }
+        else
+        {
+            var retry = await ConfirmAsync(failing.Services, scenario, proposal);
+            Assert.True(retry.IsSuccess, retry.Error.Code);
+            Assert.Equal(LinkedPersonActionOutcome.Saved, retry.Value.Outcome);
+        }
+
+        Assert.Equal(1, await InvitationsAsync(scenario));
+        await AssertStateAsync(client, path, "applied", null);
     }
 
     [Fact]

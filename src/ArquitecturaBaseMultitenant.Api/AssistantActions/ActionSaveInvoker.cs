@@ -164,9 +164,9 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
                 return await RejectAsync(reservation, RequestErrors.ConcurrencyConflict);
             }
             catch (Exception exception) when (reservation is { } cut && binding.CommittedBinding is null
-                && readOnly.IsStatementTimeout(exception))
+                && (DatabaseFailure.IsRolledBack(exception) || readOnly.IsStatementTimeout(exception)))
             {
-                // El tope de la consulta deshizo la transacción: nada quedó guardado y la clave se libera para el reintento.
+                // Una falla que no asegura la reversión deja la clave tomada: pudo haber guardado, y repetirla duplicaría.
                 await store.ReleaseAsync(cut, CancellationToken.None);
                 throw;
             }

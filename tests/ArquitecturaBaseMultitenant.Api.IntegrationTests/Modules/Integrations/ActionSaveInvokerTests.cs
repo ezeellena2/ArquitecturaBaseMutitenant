@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.AssistantActions;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
@@ -13,6 +14,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using static ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations.McpActionInvokerTests;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
@@ -172,6 +174,61 @@ public sealed class ActionSaveInvokerTests
         else Assert.Equal(RequestErrors.InProgress, result.Error);
         Assert.Equal(stale ? 1 : 0, f.Writes);
     }
+
+    public static TheoryData<string> Undone() => ["unique", "foreign key", "version", "deadlock", "serialization", "deferred constraint", "canceled"];
+
+    [Theory]
+    [MemberData(nameof(Undone))]
+    public async Task A_write_the_database_undid_releases_its_key_once_and_the_retry_saves(string failure)
+    {
+        var f = new Fixture();
+        f.DuringWrite = _ =>
+        {
+            f.DuringWrite = null;
+            throw Failure(failure);
+        };
+        if (failure == "version") Assert.Equal(RequestErrors.ConcurrencyConflict, (await f.InvokeAsync()).Error);
+        else await Assert.ThrowsAnyAsync<Exception>(() => f.InvokeAsync());
+        Assert.Equal(1, f.Store.Releases);
+
+        var retry = await f.InvokeAsync();
+        Assert.True(retry.IsSuccess, retry.Error.Code);
+        Assert.Equal(1, f.Store.Releases);
+        Assert.Equal(2, f.Writes);
+    }
+
+    [Theory]
+    [InlineData("connection lost")]
+    [InlineData("server shutdown")]
+    [InlineData("connection failure")]
+    [InlineData("canceled while confirming")]
+    public async Task A_commit_without_an_answer_keeps_the_key_because_it_may_have_saved(string failure)
+    {
+        var f = new Fixture { DuringWrite = _ => throw Failure(failure) };
+        await Assert.ThrowsAnyAsync<Exception>(() => f.InvokeAsync());
+        Assert.Equal(0, f.Store.Releases);
+        Assert.Equal(RequestErrors.InProgress, (await f.InvokeAsync()).Error);
+        Assert.Equal(1, f.Writes);
+    }
+
+    private static Exception Failure(string name) => name switch
+    {
+        "unique" => new UniqueConstraintViolationException("unique"),
+        "foreign key" => new ForeignKeyViolationException("foreign key"),
+        "version" => new ConcurrencyConflictException("version"),
+        // Como las envuelve EF, y como llega la restricción diferida que se revisa recién en el commit.
+        "deadlock" => new DbUpdateException("save", Postgres(PostgresErrorCodes.DeadlockDetected)),
+        "serialization" => new InvalidOperationException("transient", Postgres(PostgresErrorCodes.SerializationFailure)),
+        "deferred constraint" => Postgres(PostgresErrorCodes.ForeignKeyViolation),
+        "canceled" => new OperationCanceledException(),
+        "connection lost" => new NpgsqlException("lost", new IOException("reset")),
+        "server shutdown" => Postgres(PostgresErrorCodes.AdminShutdown),
+        "connection failure" => Postgres(PostgresErrorCodes.ConnectionFailure),
+        "canceled while confirming" => new CommitCanceledException("canceled"),
+        _ => throw new InvalidOperationException(name),
+    };
+
+    private static PostgresException Postgres(string state) => new("failure", "ERROR", "ERROR", state);
 
     private sealed class Fixture : ICurrentUser
     {

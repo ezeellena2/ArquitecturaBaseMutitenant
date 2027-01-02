@@ -51,6 +51,7 @@ internal sealed partial class UnitOfWork(
             IsolationLevel.ReadCommitted, cancellationToken);
         _transaction = transaction;
         recipients?.Clear();
+        var confirming = false;
 
         try
         {
@@ -73,6 +74,7 @@ internal sealed partial class UnitOfWork(
 
             await dbContext.SaveChangesAsync(cancellationToken);
             await NotifyRecipientsAsync(cancellationToken);
+            confirming = true;
             await transaction.CommitAsync(cancellationToken);
             return result;
         }
@@ -88,6 +90,12 @@ internal sealed partial class UnitOfWork(
             if (ConstraintViolations.Translate(exception) is { } violation)
             {
                 throw violation;
+            }
+
+            // Cancelado con el commit ya pedido, sin que la base diga que lo deshizo: pudo haber guardado igual.
+            if (confirming && exception is OperationCanceledException canceled && !DatabaseFailure.IsRejectedByDatabase(exception))
+            {
+                throw new CommitCanceledException("The commit was canceled before the database answered.", exception, canceled.CancellationToken);
             }
 
             throw;
