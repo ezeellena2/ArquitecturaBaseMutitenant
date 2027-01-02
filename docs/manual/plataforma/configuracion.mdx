@@ -138,9 +138,13 @@ Para verificar la clave guardada, tocá **Probar conexión**. Para cambiarla, el
 | | **Organizaciones propias por persona** | Cuántas organizaciones puede crear una persona, de 1 a 50. |
 | **Contacto** | **Correo de ventas**, **Correo de soporte** | El de soporte figura en los avisos de recuperación y de borrado de una cuenta, y si falla la conexión de un número. Ahí llegan también los avisos del tope de la IA que paga la plataforma. El de ventas se guarda, pero todavía no se muestra. Los dos son obligatorios al guardar. |
 | **Nombre y correos** | **Nombre de la aplicación**, **Nombre del remitente**, **Logo de los correos** | Cómo se presenta el servicio en los correos, el bot de WhatsApp y la pestaña del navegador. **Así llega** muestra el correo de un código como lo recibe una persona. |
-| **Privacidad y retención** | **Datos de los ingresos**, **Códigos y enlaces**, **Invitaciones cerradas** y otros plazos | Cuánto se guarda cada dato antes de borrarse. Cada campo dice su mínimo y su máximo. **Invitaciones cerradas** vale también para las que vencieron y nadie aceptó. |
+| **Privacidad y retención** | **Datos de los ingresos**, **Códigos y enlaces**, **Invitaciones cerradas**, **Novedades de la campana** y otros plazos | Cuánto se guarda cada dato antes de borrarse. Cada campo dice su mínimo y su máximo. **Invitaciones cerradas** vale también para las que vencieron y nadie aceptó. |
 | **Vigencia máxima de la cola de salida** | Respuestas del bot, chat, difusiones, avisos de cuenta y avisos legales | Cuánto espera un mensaje que no pudo salir antes de descartarse. |
 | **Límites de uso** | Pedidos y **Cada**, por perfil | Cuántos pedidos se aceptan por dirección IP, cuenta u organización, y en el ingreso, el Asistente, WhatsApp y las integraciones. |
+
+<Frame caption="Los plazos que se conservan. Novedades de la campana vale para las que lleguen después de guardar.">
+  <img src="/manual/plataforma/img/configuracion-plazos.jpg" alt="Sección Privacidad y retención con cinco plazos, entre ellos 90 días para las novedades de la campana." />
+</Frame>
 
 ## Comportamientos no obvios
 
@@ -220,7 +224,7 @@ Con dos sesiones de prueba abiertas, cambiá un plazo en ambas. Guardá primero 
 
 Con un entorno de prueba, pasá **Registro de personas** a **Cerrado** y guardá. En otra pestaña, sin sesión, intentá crear una cuenta: el registro tiene que estar cerrado. Volvé a **Abierto** y comprobá que se puede crear de nuevo. En **Auditoría**, filtrá por **Configuración**: están los dos cambios con su motivo.
 
-Poné **Novedades de la campana** en 30 y guardá. Aprobá una respuesta de prueba y comprobá en **Avisos** que venza a los 30 días y que las anteriores conserven su fecha. Probá con 20 y con 400: no deja guardar. Con dos operadores a la vez, el segundo recibe el aviso de conflicto.
+Poné **Novedades de la campana** en 30 y guardá. Aprobá una respuesta de prueba y comprobá en **Avisos** que venza a los 30 días y que las anteriores conserven su fecha. Probá con 20 y con 400: no deja guardar. Con dos operadores a la vez, el segundo recibe el aviso de conflicto y su cambio no se guarda.
 
 Bajá **Invitaciones cerradas** a 7 días y guardá. En una organización de prueba, invitá a dos correos, cargale un dato de Formularios a uno y simulá que las dos invitaciones vencieron hace 8 días. Al día siguiente sale de **Usuarios** solo quien no tiene datos. Hacé lo mismo con una organización creada desde Plataforma cuyo Dueño todavía no aceptó: su invitación tiene que seguir ahí. Volvé el plazo a su valor.
 
