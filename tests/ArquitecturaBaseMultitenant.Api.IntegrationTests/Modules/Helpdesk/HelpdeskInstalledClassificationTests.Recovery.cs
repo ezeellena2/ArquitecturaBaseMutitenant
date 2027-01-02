@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -167,6 +169,68 @@ public sealed partial class HelpdeskInstalledClassificationTests
 
         Assert.Equal(new(0, false, false), await SettleAsync(app.Services));
         Assert.All(await EntriesAsync(app.Services, [.. ids]), entry => Assert.Equal(0.0002m, entry.Charge));
+    }
+
+    [Fact]
+    public async Task Late_costs_settle_after_revoking_disabling_deleting_and_rotating()
+    {
+        await using var database = new ApiFactory();
+        await database.InitializeAsync();
+        using var net = new Network();
+        await using var app = Install(database, net);
+        using var admin = await FundedAsync(app);
+        using var member = Client(app);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(app, member,
+            await AccountJourney.RegisterAsync(app, member, Ct), "Costos tardíos");
+        var revoked = await SendAsync(app, member, tenant, "Autorización retirada");
+        var deleted = await SendAsync(app, member, tenant, "Pedido borrado");
+        var plain = await SendAsync(app, member, tenant, "Solo la clave cambia");
+        Assert.Equal(3, net.Questions.Count);
+
+        await WriteAsync(app.Services, null, async services => (await services.GetRequiredService<ApplicationDbContext>()
+            .Set<PlatformClassificationOffer>().AsTracking().SingleAsync(row => row.OperationId == revoked, Ct)).Revoke());
+        await WriteAsync(app.Services, tenant, async services =>
+        {
+            var requests = services.GetRequiredService<IHelpdeskRetentionRepository>();
+            var rows = await requests.LockAsync([deleted], lockRequests: true, Ct);
+            await requests.WithdrawAsync([deleted], Ct);
+            await requests.DeleteAsync(rows, Ct);
+        });
+        net.Accepted = "openrouter-ficticia-renovada";
+        var version = (await admin.GetFromJsonAsync<JsonElement>(OpenRouter, Ct)).GetProperty("version").GetUInt32();
+        await ConnectAsync(admin, OpenRouter, new { version, apiKey = net.Accepted }, version);
+        await ToggleAsync(app.Services, tenant, suspend: false, active: false);
+
+        // Una cuenta distinta no conoce esas consultas: las reservas siguen retenidas.
+        net.Cost = 0.0002m;
+        net.OtherAccount = true;
+        Assert.Equal(new(0, false, true), await SettleAsync(app.Services));
+        Guid[] all = [revoked, deleted, plain];
+        Assert.All(await EntriesAsync(app.Services, all), entry => Assert.Null(entry.Charge));
+
+        net.OtherAccount = false;
+        Assert.Equal(new(0, false, false), await SettleAsync(app.Services));
+        Assert.Equal(new(0, false, false), await SettleAsync(app.Services));
+        var settled = await EntriesAsync(app.Services, all);
+        Assert.Equal(3, settled.Select(entry => entry.Reference).Distinct().Count());
+        Assert.All(settled, entry => Assert.Equal(0.0002m, entry.Charge));
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.All(await db.Set<PlatformClassificationPeriod>().AsNoTracking().ToListAsync(Ct), period =>
+        {
+            Assert.Equal(0m, period.Held);
+            Assert.Equal(0.0006m, period.Spent);
+        });
+        Assert.Equal(3, net.Questions.Count);
+
+        // El comprobante solo vale para la cotización original, cerrado y de la misma organización.
+        var row = await db.Set<PlatformClassificationOffer>().AsNoTracking().SingleAsync(item => item.OperationId == plain, Ct);
+        var reader = scope.ServiceProvider.GetRequiredService<IPlatformClassificationOfferReader>();
+        var proof = (await reader.FindReceiptAsync(plain, row.AttemptId, Ct))!.Reading;
+        Assert.Null(await reader.FindAsync(Guid.NewGuid(), plain, Ct));
+        Assert.Null(await reader.FindReceiptAsync(plain, Guid.NewGuid(), Ct));
+        Assert.Throws<ArgumentException>(() => row.Confirm(proof with { Final = false }));
+        Assert.Throws<ArgumentException>(() => row.Confirm(proof with { Quote = proof.Quote with { TariffId = Guid.NewGuid() } }));
     }
 
     /// <summary>Las dos conexiones comprobadas y presupuesto de sobra. Devuelve la sesión del operador.</summary>
