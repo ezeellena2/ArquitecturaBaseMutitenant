@@ -3151,6 +3151,36 @@
       "tarea": null
     },
     {
+      "clave": "Integrations:Views:ConfirmingCredentials",
+      "grupo": "Módulos",
+      "descripcion": "Identificadores de las credenciales que pueden confirmar una acción desde la vista de otro programa. Vacía, solo se revisa. Sumá una cuando comprobaste con ese programa que la IA no recibe el comprobante ni puede pedirlo.",
+      "tipo": "lista de Guid",
+      "defecto": null,
+      "dondeEstaElDefecto": null,
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Configuration/IntegrationViewOptions.cs",
+      "enLocal": "user-secrets",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
+      "clave": "Integrations:Views:FilePath",
+      "grupo": "Módulos",
+      "descripcion": "Ruta del archivo compilado de la vista de acciones. Sin ella se usa wwwroot/mcp-views/accion.html, que trae el build del front. Si falta, la dirección de vistas contesta en texto.",
+      "tipo": "string",
+      "defecto": null,
+      "dondeEstaElDefecto": null,
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Integrations/Configuration/IntegrationViewOptions.cs",
+      "enLocal": "user-secrets",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Helpdesk:Classification:CompletionPricePerMillion",
       "grupo": "Soporte",
       "descripcion": "Precio máximo por millón de tokens de salida, en la moneda de OpenRouter. Si el proveedor cobra más, no atiende y el pedido sale sin clasificar.",

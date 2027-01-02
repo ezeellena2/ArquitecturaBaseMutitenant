@@ -1,6 +1,6 @@
 # Integraciones
 
-**Revisado:** 2026-12-28
+**Revisado:** 2027-01-02
 
 Módulo quitable `integrations`: una organización les da a sistemas externos credenciales con roles propios, y esos sistemas leen, piden reportes y hacen cambios por un servidor MCP (Model Context Protocol) con las mismas reglas que la web.
 
@@ -529,6 +529,35 @@ Recibe comentarios sin permiso adicional para una credencial válida. `kind` adm
 
 Llamada `{"name":"submit_feedback_v1","arguments":{"kind":"unclear","tool":"org_users_v1","detail":"Necesito un ejemplo del filtro de estado."}}`. Respuesta `{"received":true}`.
 
+## Revisar y confirmar en una vista
+
+En el mismo origen hay una segunda dirección, `POST /mcp/vistas`, para los programas que muestran vistas ([MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview.md)). Usa la misma credencial, el mismo módulo y las mismas cuotas que `/mcp`. La ruta elige qué herramientas se ofrecen, nunca acredita quién llama.
+
+```mermaid
+flowchart TD
+  A["La IA pide revisar una acción"] --> B["El servidor la prepara sin guardar"]
+  B --> C["La persona ve cómo quedaría"]
+  C -->|"Corrige"| B
+  C -->|"La conexión está verificada y toca el botón"| D["La vista pide el comprobante"]
+  D --> E["El servidor vuelve a comprobar todo y guarda una vez"]
+  C -->|"La conexión no está verificada"| F["Abre la aplicación"]
+```
+
+| Operación | Herramienta | Quién la ve | Permiso | Guarda |
+|---|---|---|---|---|
+| Revisar | `<acción>_review_v<n>`, como `users_invite_review_v1` | la IA y la vista | el de la acción | no |
+| Corregir y volver a revisar | `action_update_v1` | la vista | el de la acción | no |
+| Opciones de un campo | `action_options_v1` | la vista | el de la acción y el de leer lo que se elige | no |
+| Pedir el comprobante y confirmar | `action_confirm_v1` | la vista, solo en una conexión verificada | el de la acción | sí |
+
+- **Las 24 acciones que ya guardan por `/mcp`** se revisan con una sola vista, que se arma con lo que cada área declara (`HasView` en su `ActionSource`). Ahí la herramienta directa no existe, tampoco si se la llama por su nombre. Lo demás, como `brand_edit_v1`, las lecturas y los reportes, sigue igual. `/mcp` no cambia.
+- **Confirmar está apagado de fábrica.** Se prende sumando el identificador de la credencial a `Integrations:Views:ConfirmingCredentials`, después de comprobar con ese programa que la IA no recibe el comprobante ni puede pedirlo. El servidor no puede distinguir por sí solo una llamada de la vista de otra del mismo programa. Sin eso, la vista revisa y ofrece «Abrir en la aplicación».
+- **El comprobante** ata la credencial, la organización, la empresa, la acción, el tipo de destino, su identificador y su versión, y todo lo que se mostró. Vence a los 30 minutos. Si cambia un nombre, un permiso de un rol o el registro, hay que revisar de nuevo. El borrador que acompaña a la revisión no sirve de comprobante.
+- **Una sola vez.** Las cinco acciones con clave recuperan su recibo al repetir. Las otras 19 van con la versión que se vio. Si se pierde la respuesta, la vista dice «Sin confirmar» y no deja repetir.
+- **Lo que recibe cada uno.** La IA, un texto corto que dice que todavía no se guardó; si el programa no avisó que muestra vistas, también el resumen. La vista, los datos de [`mcp-views.json`](../contracts/mcp-views.json) y el borrador sellado. El comprobante viaja solo en la respuesta a la vista.
+- **Sin el archivo de la vista** (`wwwroot/mcp-views/accion.html`, del build del front) queda un aviso en los registros y la revisión sale en texto con el enlace. No se puede confirmar.
+- **Queda afuera:** corregir filas, como las opciones de un catálogo, que se ven y se corrigen en la aplicación; las consultas en una vista; y Plataforma.
+
 ## Comentarios del agente
 
 - `submit_feedback_v1` permite que el agente cuente qué le faltó o qué resultado no esperaba. La organización lo ve en la ficha de la credencial que lo mandó; Plataforma recibe solo cantidades por tipo y herramienta.
@@ -574,4 +603,5 @@ Al desplegar por primera vez una versión con el actor de integración, el módu
 - `McpPausedOrganizationTests` comprueba que una organización en mantenimiento o sin sus datos no ejecuta ninguna herramienta, no entrega guías ni gasta la clave, y que lo demás responde igual.
 - `CapabilityCoverageTests` controla las rutas de Empresa y Plataforma y las excepciones por canal. `CapabilityDeclarationTests` cruza cada acción MCP con la consulta de su destino. `McpDocumentationTests` comprueba los ejemplos de todas las fichas.
 - `McpFormManagementTests` y `McpWhatsAppManagementTests` consultan identificadores y versiones, guardan con los datos vigentes y prueban el rechazo de versiones viejas. `IntegrationToolsEndpointTests` compara la vista previa con `tools/list`.
+- `McpActionViewTests` recorre la dirección de vistas: qué se ofrece en cada una, que revisar no guarda, un solo cambio con dos toques en dos copias, y el rechazo por versión, permiso, otra credencial, otra organización o vencimiento. `McpViewContractTests` comprueba que cada acción activada se dibuja entera en los dos idiomas y cumple el contrato.
 - `McpFormFolderTests` organiza carpetas solo con lo que devuelven las herramientas, prueba qué queda sin cada permiso y qué ayuda recibe cada credencial. `McpHelpTests` comprueba que el servidor siga en pie sin los artículos.

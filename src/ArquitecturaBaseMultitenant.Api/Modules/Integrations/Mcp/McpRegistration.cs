@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.Authentication;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Views;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using ModelContextProtocol.AspNetCore;
@@ -8,6 +10,10 @@ using OpenIddict.Validation.AspNetCore;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
+/// <summary>
+/// Arma el servidor MCP de Integraciones: su ingreso con credencial y sus dos direcciones, <c>/mcp</c> y <c>/mcp/vistas</c>, cada una con sus
+/// herramientas.
+/// </summary>
 internal static class McpRegistration
 {
     internal static IServiceCollection AddIntegrationCredentialAuthentication(this IServiceCollection services)
@@ -31,21 +37,51 @@ internal static class McpRegistration
         services.AddScoped<McpFeedbackTool>();
         services.AddScoped<McpHelpTool>();
         services.AddMcpActionWriters();
+        services.AddScoped<McpToolResults>();
+        services.AddActionViews();
         services.AddMcpServer(options => options.ServerInfo = new Implementation
         {
             Name = "ArquitecturaBaseMultitenant",
             Version = "1.0.0",
         })
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
-            .WithListToolsHandler((request, ct) => request.Services!.GetRequiredService<McpToolEndpoint>().ListAsync(ct))
-            .WithCallToolHandler((request, ct) => request.Services!.GetRequiredService<McpToolEndpoint>().CallAsync(request.Params, ct))
-            .WithListResourcesHandler((request, ct) => request.Services!.GetRequiredService<McpHelpTool>().ListResourcesAsync(ct))
-            .WithReadResourceHandler((request, ct) => request.Services!.GetRequiredService<McpHelpTool>().ReadResourceAsync(request.Params, ct));
+            .WithListToolsHandler((request, ct) => ShowsViews(request.Services!)
+                ? request.Services!.GetRequiredService<McpViewToolEndpoint>().ListAsync(ct)
+                : request.Services!.GetRequiredService<McpToolEndpoint>().ListAsync(ct))
+            .WithCallToolHandler((request, ct) => ShowsViews(request.Services!)
+                ? request.Services!.GetRequiredService<McpViewToolEndpoint>().CallAsync(request.Params, request.Server.ClientCapabilities, ct)
+                : request.Services!.GetRequiredService<McpToolEndpoint>().CallAsync(request.Params, ct))
+            .WithListResourcesHandler((request, ct) => request.Services!.GetRequiredService<McpResourceEndpoint>().ListAsync(ct))
+            .WithReadResourceHandler((request, ct) => request.Services!.GetRequiredService<McpResourceEndpoint>().ReadAsync(request.Params, ct));
         return services;
     }
 
-    internal static void MapIntegrationsMcp(this WebApplication app) =>
-        app.MapMcp(IntegrationCredentialMiddleware.Path)
-            .WithMetadata(new IntegrationCredentialEndpoint())
-            .ExcludeFromDescription();
+    // Cada clase hace una cosa: revisar, dar opciones, confirmar y entregar el archivo.
+    private static void AddActionViews(this IServiceCollection services)
+    {
+        services.AddOptions<IntegrationViewOptions>().BindConfiguration(IntegrationViewOptions.SectionName)
+            .Validate(IntegrationViewOptions.IsValid, "Invalid Integrations:Views configuration.").ValidateOnStart();
+        services.AddSingleton<McpViewFile>();
+        services.AddScoped<McpViewCatalog>();
+        services.AddScoped<McpReviewReceiptProtector>();
+        services.AddScoped<McpActionReviewInvoker>();
+        services.AddScoped<McpActionReviewTool>();
+        services.AddScoped<McpViewReferenceReader>();
+        services.AddScoped<McpActionChoicesTool>();
+        services.AddScoped<McpActionConfirmTool>();
+        services.AddScoped<McpViewToolEndpoint>();
+        services.AddScoped<McpResourceEndpoint>();
+    }
+
+    // La dirección se mira en cada pedido: el servidor no guarda sesión.
+    private static bool ShowsViews(IServiceProvider services) =>
+        McpViewEndpoint.IsCurrent(services.GetRequiredService<IHttpContextAccessor>().HttpContext);
+
+    internal static void MapIntegrationsMcp(this WebApplication app)
+    {
+        app.MapMcp(IntegrationCredentialMiddleware.Path).WithMetadata(new IntegrationCredentialEndpoint()).ExcludeFromDescription();
+        app.MapMcp(McpViewEndpoint.Path).WithMetadata(new IntegrationCredentialEndpoint(), new McpViewEndpoint()).ExcludeFromDescription();
+        // El archivo se lee al arrancar: si falta, el aviso queda en los registros antes del primer pedido.
+        _ = app.Services.GetRequiredService<McpViewFile>();
+    }
 }

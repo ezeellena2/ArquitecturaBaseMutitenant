@@ -43,9 +43,12 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         return saved.IsFailure ? Result.Failure<object>(saved.Error) : Result.Success(saved.Value.Value);
     }
 
-    /// <summary>Guarda una propuesta confirmada por sus identificadores: nunca vuelve a buscar por el nombre.</summary>
+    /// <summary>
+    /// Guarda una propuesta confirmada por sus identificadores: nunca vuelve a buscar por el nombre. Sin clave, solo por MCP y para
+    /// las acciones que no dejan comprobante: las protege la versión que la persona vio.
+    /// </summary>
     internal Task<Result<AssistantActionSaved>> InvokeAsync(IAssistantActionSaveSource source, Destination writer,
-        AssistantActionResolution confirmed, ICapabilityCaller caller, IdempotentRequest request, CancellationToken ct) =>
+        AssistantActionResolution confirmed, ICapabilityCaller caller, IdempotentRequest? request, CancellationToken ct) =>
         RunAsync(source, writer, DraftOf(confirmed), confirmed.BaseVersion, confirmed, caller, request, ct);
 
     /// <summary>Solo lee el comprobante del intento, con la misma autorización que el guardado.</summary>
@@ -239,7 +242,7 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
                 {
                     var isolated = sources.OfType<IAssistantActionSaveSource>().Single(candidate =>
                         candidate.GetType() == source.GetType() && candidate.Definitions.Any(action => action.Key == input.Draft.Action.Key));
-                    if (input.Confirmed is { } confirmed) return await PrepareConfirmedAsync(isolated, confirmed, inner);
+                    if (input.Confirmed is { } confirmed) return await PrepareConfirmedAsync(isolated, confirmed, input.Channel, inner);
                     var resolved = await isolated.ResolveAsync(input.Draft, inner);
                     if (resolved.IsFailure) return resolved.Error;
                     if (input.Channel != CapabilityChannel.Mcp && resolved.Value.NeedsScreen)
@@ -260,12 +263,14 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
 
     // La fuente relee por id lo que nombró la propuesta. Lo que cambió desde que se mostró, aunque sea un rol, no se guarda.
     private static async Task<Result<AssistantActionSaveRequest>> PrepareConfirmedAsync(IAssistantActionSaveSource source,
-        AssistantActionResolution confirmed, CancellationToken ct)
+        AssistantActionResolution confirmed, CapabilityChannel channel, CancellationToken ct)
     {
-        if (confirmed.NeedsScreen || confirmed.Values.Any(value => value.Doubt is not null)) return CapabilityErrors.NotAvailable;
+        // Abrir la pantalla es la regla del chat. Por MCP se confirma en la vista, que muestra todo lo que se guarda.
+        var screenOnly = channel != CapabilityChannel.Mcp;
+        if ((screenOnly && confirmed.NeedsScreen) || confirmed.Values.Any(value => value.Doubt is not null)) return CapabilityErrors.NotAvailable;
         var review = await source.ReviewAsync(confirmed, ct);
         if (review.IsFailure) return review.Error;
-        if (review.Value.NeedsScreen) return CapabilityErrors.NotAvailable;
+        if (screenOnly && review.Value.NeedsScreen) return CapabilityErrors.NotAvailable;
         var target = review.Value.Target;
         var sameVersion = confirmed.BaseVersion == target?.Version || (confirmed.BaseVersion is null && target?.Version == 0);
         if (target?.Id != confirmed.TargetId || !sameVersion
@@ -298,7 +303,8 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         return SameOwner(input) ? denied : CapabilityErrors.NotAvailable;
     }
 
-    private static async Task<Error?> PermissionAsync(ICapabilityCaller caller, AssistantActionDefinition action, Guid? companyId,
+    /// <summary>El permiso, el módulo y la empresa de una acción para quien llama, ahora. <c>null</c> si puede.</summary>
+    internal static async Task<Error?> PermissionAsync(ICapabilityCaller caller, AssistantActionDefinition action, Guid? companyId,
         CancellationToken ct)
     {
         if (!action.Exposure.Allows(caller.Channel, Access.Business)) return CapabilityErrors.NotAvailable;

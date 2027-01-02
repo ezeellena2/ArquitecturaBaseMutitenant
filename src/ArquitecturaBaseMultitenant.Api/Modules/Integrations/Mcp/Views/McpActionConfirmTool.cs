@@ -1,0 +1,71 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ModelContextProtocol.Protocol;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Views;
+
+/// <summary>
+/// Confirma desde la vista, en dos llamadas que hace solo la vista al tocar el botón. Con el borrador emite el comprobante de
+/// exactamente lo que se vio; con el comprobante vuelve a comprobar todo y guarda. Apagado salvo para una conexión verificada.
+/// </summary>
+internal sealed class McpActionConfirmTool(McpActionReviewInvoker reviews, McpReviewReceiptProtector protector, McpViewCatalog catalog,
+    McpActionReviewTool review, McpActionInvoker actions, IntegrationCapabilityCaller caller, McpToolResults results, TimeProvider clock)
+{
+    internal async Task<CallToolResult> ConfirmAsync(JsonElement arguments, CancellationToken ct)
+    {
+        if (!catalog.CanConfirm) return results.Error(CapabilityErrors.NotAvailable);
+        // Una de las dos: el pedido del comprobante o el comprobante.
+        if (McpActionReviewTool.Read<ConfirmInput>(arguments) is not { } input || input.Draft is null == input.Receipt is null) return results.Error(McpActionReviewTool.Stale);
+        var saving = input.Receipt is not null;
+        if ((saving ? protector.OpenReceipt(input.Receipt) : protector.OpenDraft(input.Draft)) is not { } seal) return results.Error(McpActionReviewTool.Stale);
+        if (await catalog.FindByKeyAsync(seal.ActionKey, ct) is not { } action) return await review.BlockAsync(seal.ActionKey, ct);
+
+        // Lo que se compara es lo que se vio, en el idioma en que se vio.
+        CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(seal.Culture);
+        var confirmed = seal.ToResolution(action.Definition);
+        var request = RequestOf(action.Definition, seal);
+        if (request is not null)
+        {
+            // Si ya se guardó, lo dice aunque haya vencido: volver a tocar o a abrir nunca repite.
+            var recovered = await actions.RecoverAsync(confirmed, request, caller, ct);
+            if (recovered.IsFailure) return await review.FailAsync(action, recovered.Error, ct);
+            if (recovered.Value is not null) return Done(action, seal);
+        }
+        if (!seal.IsReady || seal.ExpiresAtUtc <= clock.GetUtcNow().UtcDateTime || seal.TargetKind != action.Definition.Target?.ReadRoute)
+            return results.Error(McpActionReviewTool.Stale);
+
+        var current = await reviews.ReadAgainAsync(action, seal, ct);
+        if (current.IsFailure) return await review.FailAsync(action, current.Error, ct);
+        if (current.Value is not { Result: not null, Seal: { IsReady: true } now } || now.ContentHash != seal.ContentHash)
+            return results.Error(McpActionReviewTool.Stale);
+        if (!saving)
+            return results.View(new { ready = true }, McpTexts.Get("View.Ready"), new JsonObject
+            {
+                [McpActionReviewTool.MetaKey] = new JsonObject { ["receipt"] = protector.SealReceipt(now with { Culture = seal.Culture }) },
+            });
+
+        var saved = await actions.ConfirmAsync(action.Source, confirmed, request, caller, ct);
+        return saved.IsFailure ? await review.FailAsync(action, saved.Error, ct) : Done(action, seal);
+    }
+
+    // La misma clave para todos los comprobantes de una revisión: tocar dos veces es un solo intento. Las ediciones y las bajas sin
+    // comprobante durable van con la versión que se vio.
+    private static IdempotentRequest? RequestOf(AssistantActionDefinition action, McpSealedReview seal) =>
+        McpActionArguments.NeedsKey(action)
+            ? new IdempotentRequest(seal.AttemptKey, seal.ContentHash, $"mcp:{McpCapabilityCatalog.Name(action.Id, action.Version)}") : null;
+
+    private CallToolResult Done(McpAction action, McpSealedReview seal)
+    {
+        var title = action.Source.Texts.GetString($"Action.{action.Definition.Key}.Name", CultureInfo.CurrentUICulture)!;
+        var summary = seal.Subject is { } subject ? $"{title}: {subject}" : title;
+        return results.View(new AssistantActionView(AssistantActionView.Done) { Summary = summary }, summary);
+    }
+
+    private sealed record ConfirmInput(string? Draft, string? Receipt);
+}
