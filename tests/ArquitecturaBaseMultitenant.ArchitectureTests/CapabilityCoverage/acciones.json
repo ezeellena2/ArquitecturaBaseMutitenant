@@ -1,0 +1,8 @@
+[
+  {
+    "accion": "helpdesk.create@2",
+    "mcp": "helpdesk.create@1",
+    "ruta": "POST api/organization/helpdesk/requests",
+    "motivo": "La integración solo puede crear pedidos compartidos con la versión 1."
+  }
+]

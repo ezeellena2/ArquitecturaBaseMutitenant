@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
-/// <summary>El alta de integración tiene su recorrido en HelpdeskMcpTests. No es una propuesta de chat.</summary>
+/// <summary>El alta técnica se prueba por MCP y la personal en la API instalada con Soporte.</summary>
 public sealed partial class AssistantActionContractTests
 {
     static partial void AddHelpdeskMcpScenario(ApiFactory api, List<string> keys, ref WebApplicationFactory<Program>? installed)
@@ -13,5 +13,6 @@ public sealed partial class AssistantActionContractTests
         installed = HelpdeskTestHost.Installed(api);
         HelpdeskActionScenarios.AssertOnlyMcp(installed.Services);
         keys.Add("helpdesk.create@1");
+        keys.Add(HelpdeskCreate);
     }
 }
