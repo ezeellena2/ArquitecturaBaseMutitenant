@@ -3,8 +3,9 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.RequestContext;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -13,8 +14,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
 /// <summary>
-/// De quién es una falla: la organización del trabajo de fondo o del pedido HTTP, y si no es de ninguna, Plataforma. Lo que hace un
-/// operador es siempre de Plataforma, aunque haya entrado a una organización. Fuera de un pedido o un trabajo no hay origen.
+/// De quién es una falla: la organización en la que trabajaba el pedido o el proceso de fondo. Lo del acceso personal, lo que no es de
+/// ninguna organización y lo que hace un operador, aunque haya entrado a una, es de Plataforma.
 /// </summary>
 internal sealed class HelpdeskFailureOriginReader(IHttpContextAccessor accessor)
 {
@@ -28,16 +29,17 @@ internal sealed class HelpdeskFailureOriginReader(IHttpContextAccessor accessor)
                 .Where(type => typeof(Exception).IsAssignableFrom(type))]);
     }
 
-    internal HelpdeskFailureOrigin? Read()
+    internal HelpdeskFailureOrigin Read()
     {
-        if (TenantJobRunner.Current is { } work) return new(work.TenantId, null);
-        if (accessor.HttpContext is not { } http) return null;
+        if (accessor.HttpContext is not { } http) return new(Business(AmbientTenant.Current), null);
         // Al manejar el error, ASP.NET ya retiró el endpoint del pedido y lo deja en la excepción.
         var endpoint = http.Features.Get<IExceptionHandlerFeature>()?.Endpoint ?? http.GetEndpoint();
         var route = (endpoint as RouteEndpoint)?.RoutePattern.RawText;
-        var services = http.RequestServices;
-        var organization = services.GetRequiredService<ICurrentUser>().Access == Access.Platform
-            ? null : services.GetRequiredService<ITenantContext>().TenantId;
-        return new(organization, route);
+        if (http.RequestServices.GetRequiredService<ICurrentUser>().Access == Access.Platform) return new(null, route);
+        // Quien maneja el error está afuera del tramo que fijó la organización. El ámbito del pedido la conserva.
+        var tenant = http.RequestServices.GetRequiredService<ITenantContext>();
+        return new(Business(AmbientTenant.Current ?? (tenant.TenantId is { } id ? new(id, tenant.TenantKind) : null)), route);
     }
+
+    private static Guid? Business(AmbientTenant.Binding? tenant) => tenant is { Kind: null or TenantKind.Business } ? tenant.Id : null;
 }

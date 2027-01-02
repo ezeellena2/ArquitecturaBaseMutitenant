@@ -19,17 +19,18 @@ internal sealed class HelpdeskFailureQueue
     internal bool Suppressed => suppressed.Value;
 
     // Una misma falla pasa por varios registros del mismo pedido: cuenta la primera, que es la más cercana al problema.
+    // Sin tipo de excepción no se sabe si es la misma: solo se descarta la repetición exacta.
     private readonly Lock recentGate = new();
-    private readonly HashSet<(string Trace, Guid? Organization, string? Type)> recent = [];
-    private readonly Queue<(string Trace, Guid? Organization, string? Type)> order = new();
+    private readonly HashSet<(string Trace, Guid? Organization, string Type)> recent = [];
+    private readonly Queue<(string Trace, Guid? Organization, string Type)> order = new();
 
     internal void Write(HelpdeskFailure failure)
     {
-        if (failure.TraceId is { } trace && !IsFirst((trace, failure.Key.OrganizationId, failure.ExceptionType))) return;
+        if (failure.TraceId is { } trace && !IsFirst((trace, failure.Key.OrganizationId, failure.ExceptionType ?? failure.Key.Fingerprint))) return;
         if (!channel.Writer.TryWrite(failure)) RecordDrop();
     }
 
-    private bool IsFirst((string Trace, Guid? Organization, string? Type) seen)
+    private bool IsFirst((string Trace, Guid? Organization, string Type) seen)
     {
         lock (recentGate)
         {

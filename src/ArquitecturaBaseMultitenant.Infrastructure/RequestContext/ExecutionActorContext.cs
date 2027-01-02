@@ -49,7 +49,8 @@ internal sealed class ExecutionActorContext(Func<bool>? hasHttpRequest = null,
             _ => false,
         };
         if (!validBinding) throw new ArgumentException("The actor has an incompatible access binding.", nameof(actor));
-        var scope = new Scope(this, actor, _current.Value);
+        var scope = new Scope(this, actor, _current.Value,
+            AmbientTenant.Replace(actor.TenantId is { } tenant ? new(tenant, actor.TenantKind) : null));
         _current.Value = scope;
         return scope;
     }
@@ -60,7 +61,8 @@ internal sealed class ExecutionActorContext(Func<bool>? hasHttpRequest = null,
         _current.Value = null;
     }
 
-    private sealed class Scope(ExecutionActorContext context, ExecutionActor actor, Scope? parent) : IDisposable
+    private sealed class Scope(ExecutionActorContext context, ExecutionActor actor, Scope? parent,
+        AmbientTenant.Binding? ambient) : IDisposable
     {
         private volatile bool _disposed;
         internal ExecutionActor Actor => actor;
@@ -74,6 +76,7 @@ internal sealed class ExecutionActorContext(Func<bool>? hasHttpRequest = null,
                 throw new InvalidOperationException("Execution actor scopes must be disposed in reverse order.");
             _disposed = true;
             context._current.Value = parent;
+            AmbientTenant.Replace(ambient);
         }
     }
 }

@@ -101,6 +101,8 @@ public sealed class HelpdeskIncidentAutomationTests
                 var at = now.AddDays(-(i / 17));
                 db.Add(HelpdeskIncident.Create(null, Guid.CreateVersion7().ToString("N"), at, at, "Synthetic", 42, null));
             }
+            // Al habilitar la salida no se manda el historial.
+            db.Add(HelpdeskIncident.Create(null, Guid.CreateVersion7().ToString("N"), now.AddDays(-8), now.AddDays(-8), "Synthetic", 42, null));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(seeded.IsSuccess);

@@ -12,11 +12,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// <summary>Ejecuta trabajo técnico en un scope independiente por organización.</summary>
 public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<TenantJobRunner> logger)
 {
-    private static readonly AsyncLocal<TenantJobScope?> Ambient = new();
-
-    /// <summary>El trabajo en curso, para saber de quién es una falla que se registra adentro. Nulo fuera de un trabajo.</summary>
-    internal static TenantJobScope? Current => Ambient.Value;
-
     private static readonly Func<ILogger, Guid, IDisposable?> BeginTenantScope =
         LoggerMessage.DefineScope<Guid>("TenantId:{TenantId}");
 
@@ -91,8 +86,6 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
         using var tenantScope = tenantId is { } id
             ? scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(id)
             : null;
-        // El valor vale para este trabajo y lo que inicia. Al volver, quien llamó conserva el suyo.
-        Ambient.Value = new(tenantId);
         return await job(scope.ServiceProvider, cancellationToken);
     }
 
@@ -206,6 +199,3 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
         return failures;
     }
 }
-
-/// <summary>Organización del trabajo en curso. Nula cuando corre como Plataforma.</summary>
-internal sealed record TenantJobScope(Guid? TenantId);

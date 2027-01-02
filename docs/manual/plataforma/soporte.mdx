@@ -63,9 +63,9 @@ Tocá la referencia para consultar **Diagnóstico**. Ahí podés ver la categor�
 
 ### Incidentes de Plataforma y de organizaciones en Jira
 
-Con Soporte instalado, la aplicación registra sola sus fallas inesperadas, tanto las de un pedido de la pantalla como las de un trabajo de fondo. Lo que hace un operador y lo que no es de ninguna organización queda en Plataforma. Las fallas de la base de datos, de la mensajería y del propio Soporte no crean incidentes.
+Con Soporte instalado, la aplicación registra sola sus fallas inesperadas, tanto las de un pedido de la pantalla como las de un trabajo de fondo. Lo que hace un operador, lo que le pasa a una persona en su acceso personal y lo que no es de ninguna organización queda en Plataforma. Las fallas de una organización que no tiene Soporte no aparecen acá. Las fallas de la base de datos, de la mensajería y del propio Soporte no crean incidentes.
 
-El envío de esas fallas a Jira está apagado hasta que quien instala la aplicación lo habilite. Mientras tanto se consultan acá. Con el envío habilitado se usa la conexión general de Jira de Plataforma. Si falta esa conexión o la aplicación no puede leer su clave, el incidente queda pendiente. No hace falta que un operador mantenga abierta su sesión.
+El envío de esas fallas a Jira está apagado hasta que quien instala la aplicación lo habilite. Mientras tanto se consultan acá. Con el envío habilitado se usa la conexión general de Jira de Plataforma. Al habilitarlo salen las fallas de los últimos siete días. Las más viejas salen solo si se repiten. Si falta esa conexión o la aplicación no puede leer su clave, el incidente queda pendiente. No hace falta que un operador mantenga abierta su sesión.
 
 En el proyecto **SOP**, una falla de Plataforma lleva una referencia propia y un resumen fijo. Una falla de una organización lleva las referencias internas de la organización y del pedido, con el resumen «No se pudo procesar la solicitud». Si la misma falla afecta a dos organizaciones y a Plataforma, se gestionan tres incidentes independientes. El diagnóstico queda en la aplicación. No se envían nombres, datos de contacto ni el mensaje del error.
 
@@ -108,7 +108,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 ## Para probar
 
-- Con Jira simulado y el envío a Jira apagado, provocá un error inesperado en una pantalla de una organización. En **Incidentes** debe aparecer una sola falla con esa organización como origen. Repetila y comprobá que suba **Veces**. Provocá otra desde Plataforma y verificá que no aparezca en ninguna organización. En ningún caso debe verse el mensaje del error ni crearse un incidente en Jira.
+- Con Jira simulado y el envío a Jira apagado, provocá un error inesperado en una pantalla de una organización. En **Incidentes** debe aparecer una sola falla con esa organización como origen. Repetila y comprobá que suba **Veces**. Provocá otra desde Plataforma y verificá que no aparezca en ninguna organización. En ningún caso debe verse el mensaje del error ni crearse un incidente en Jira. Hacé fallar una consulta del Asistente de la organización y comprobá que quede a nombre de esa organización. Después habilitá el envío con una falla de hace más de siete días. No debe llegar a Jira hasta que se repita.
 - Elegí **Recibido** y **Resuelto** en **Estado**. Comprobá que la bandeja muestre solo esos pedidos y que el total coincida. Abrí uno, volvé y verificá que los dos estados sigan elegidos.
 - Con dos copias de prueba y Jira simulado, interrumpí el envío después de guardar la falla. Comprobá que la tarea diaria de la otra copia recupere el incidente una sola vez. Pasalo a **Listo** y verificá que se cierre sin esperar otra falla.
 - Con Jira simulado, quitá la conexión general de prueba. Comprobá que la falla global quede pendiente. Restaurá la conexión ficticia y simulá que se pierde la confirmación del alta. En **SOP** debe haber un solo incidente con la referencia y el resumen seguro, sin datos de la organización ni de personas.
