@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -47,6 +48,36 @@ public sealed class RolePersistenceTests(ApiFactory factory)
         Assert.Equal(row.Permissions, details?.Permissions);
         Assert.True(await reader.ExistsByNameAsync(" lector ", companyId: null, excludedRoleId: null, Ct));
         Assert.False(await reader.ExistsByNameAsync(" lector ", Guid.CreateVersion7(), excludedRoleId: null, Ct));
+    }
+
+    /// <summary>KAN-886: un rol guardado antes de retirar un permiso cuenta, ordena y muestra solo los que siguen en el catálogo.</summary>
+    [Fact]
+    public async Task A_retired_permission_is_neither_shown_nor_counted()
+    {
+        var owner = await CreateBusinessTenantAsync("Organización con permiso retirado");
+        var old = Role.Create("Anterior", null, RoleScope.Organization, null, [Permissions.Roles.Read]).Value;
+        var current = Role.Create("Vigente", null, RoleScope.Organization, null, [Permissions.Roles.Read, Permissions.Users.Read]).Value;
+        await AddRoleAsync(owner.Id, old);
+        await AddRoleAsync(owner.Id, current);
+        await using (var admin = NpgsqlDataSource.Create(factory.AdminConnectionString))
+        {
+            await using var retire = admin.CreateCommand("""
+                SELECT set_config('app.tenant_id', @tenant, false);
+                UPDATE tenant."Roles" SET "Permissions" = "Permissions" || ARRAY['retired.read', 'retired.manage']
+                WHERE "Id" = @role AND "TenantId" = @tenant::uuid
+                """);
+            retire.Parameters.AddWithValue("tenant", owner.Id.ToString());
+            retire.Parameters.AddWithValue("role", old.Id);
+            await retire.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(owner.Id);
+        var reader = scope.ServiceProvider.GetRequiredService<IRoleReader>();
+        var page = await reader.ListAsync(new ListRolesRequest { Sort = "-permissions" }, Ct);
+        Assert.Equal(["Vigente", "Anterior"], page.Items.Select(role => role.Name));
+        Assert.Equal([Permissions.Roles.Read], page.Items[1].Permissions);
+        Assert.Equal([Permissions.Roles.Read], (await reader.FindByIdAsync(old.Id, Ct))?.Permissions);
     }
 
     [Fact]

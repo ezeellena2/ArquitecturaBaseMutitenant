@@ -72,6 +72,12 @@ Tocá el nombre para consultar el detalle. Si dos roles se llaman igual, comprob
   <Accordion title="«Asignar roles» no alcanza para asignar">
     El permiso **Asignar roles** hoy solo deja ver los roles. Para dar o quitar roles a una persona hace falta **Administrar usuarios** (o **Invitar usuarios**, al invitar), y en una empresa, **Administrar miembros**.
   </Accordion>
+  <Accordion title="Abrir un rol en otra pestaña">
+    En **⋮**, **Ver permisos** y **Editar** son enlaces. Abrilos en otra pestaña como cualquier enlace, con la rueda del mouse, el botón derecho o manteniéndolo apretado en el celular. La lista queda con su búsqueda y sus filtros. La pestaña nueva comprueba tus permisos: si solo podés ver roles, no deja editar, y si perdiste el acceso, no muestra los datos.
+  </Accordion>
+  <Accordion title="Permisos que ya no existen">
+    Si un permiso dejó de existir, los roles que lo tenían no lo muestran ni lo cuentan en **Permisos**.
+  </Accordion>
   <Accordion title="Antes de dar de baja un rol">
     La confirmación muestra la organización y el rol, y un aviso con la consecuencia. Si alguien todavía lo tiene, el aviso lo dice y no deja confirmar.
   </Accordion>
@@ -106,6 +112,8 @@ Si alcanzás el límite de consultas al listar los roles, el botón indica cuán
 </Frame>
 
 ## Para probar
+
+Buscá un rol y filtrá por una empresa. Abrí **Editar** en otra pestaña y comprobá que la lista siga igual. Con una cuenta que solo puede ver roles, abrí el mismo enlace: se ven los permisos, sin **Guardar cambios**. Quitale ese permiso y volvé a abrirlo: no tiene que mostrar el rol.
 
 Simulá un límite de consultas con una espera breve en Roles. Verificá que el botón esté desactivado durante la cuenta regresiva y que el pedido se repita solo al tocarlo.
 

@@ -52,7 +52,7 @@ En Organización → Roles y en la pestaña Roles de una empresa, el nombre abre
 | `GET /api/companies/{companyId}/roles/paged` | `company.members.read` de esa empresa | los roles que se pueden asignar ahí: los de cada empresa y los de esa empresa |
 
 - Filtrar por una empresa trae sus roles y los que valen en cada empresa; una empresa sin clave en `companies` usa `anyCompany`. Una empresa inexistente da 404.
-- Los dos listados ordenan por `name`, `type`, `scope`, `userCount`, `permissions` (los que valen en el alcance del rol) y `createdAtUtc`, con desempate por nombre e Id ([paginado](../rules/paginado-y-busqueda.md)).
+- Los dos listados ordenan por `name`, `type`, `scope`, `userCount`, `permissions` (los que valen en el alcance del rol; un código retirado del catálogo no se cuenta ni se entrega) y `createdAtUtc`, con desempate por nombre e Id ([paginado](../rules/paginado-y-busqueda.md)).
 
 ## Escrituras
 

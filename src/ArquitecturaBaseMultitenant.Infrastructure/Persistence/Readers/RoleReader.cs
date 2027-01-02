@@ -25,7 +25,9 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
     };
 
     // La columna «Permisos» cuenta los que valen en el alcance del rol: los de empresa en un rol de empresa y los demás en
-    // uno de la organización. El rol de sistema de empresa trae además uno de la organización que no se muestra.
+    // uno de la organización. El rol de sistema de empresa trae además uno de la organización que no se muestra. Un código
+    // retirado del catálogo, que un rol viejo todavía guarda, no vale ni se cuenta (KAN-886).
+    private static readonly string[] OrganizationScoped = [.. Permissions.OrganizationScoped];
     private static readonly string[] CompanyScoped = [.. Permissions.CompanyScoped];
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
@@ -77,7 +79,7 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
                 UserCount = context.RoleAssignments.Where(assignment => assignment.TenantId == tenantId
                     && assignment.RoleId == role.Id).Select(assignment => assignment.MemberId).Distinct().Count(),
                 PermissionCount = role.Scope == RoleScope.Organization
-                    ? role.Permissions.Count(code => !CompanyScoped.Contains(code))
+                    ? role.Permissions.Count(code => OrganizationScoped.Contains(code))
                     : role.Permissions.Count(code => CompanyScoped.Contains(code)),
                 CreatedAtUtc = role.CreatedAtUtc,
             })
@@ -303,7 +305,7 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
         select new CompanyRoleAssignment(assignment.MemberId, assignment.CompanyId!.Value, assignment.RoleId);
 
     private static RoleRow SortPermissions(RoleRow role) =>
-        role with { Permissions = role.Permissions.Order(StringComparer.Ordinal).ToArray() };
+        role with { Permissions = role.Permissions.Where(Permissions.All.Contains).Order(StringComparer.Ordinal).ToArray() };
 
     /// <summary>Un rol con lo que se ordena: sus datos y las dos cuentas que muestra la tabla.</summary>
     private sealed class RoleSortRow
