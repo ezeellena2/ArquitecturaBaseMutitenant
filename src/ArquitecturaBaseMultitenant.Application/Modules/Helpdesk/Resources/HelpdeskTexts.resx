@@ -187,4 +187,15 @@ Fotos · {4}</value></data>
   <data name="Helpdesk.IncidentRecurred" xml:space="preserve"><value>Volvió a pasar.</value></data>
   <data name="Helpdesk.PlatformIncident" xml:space="preserve"><value>Falla de Plataforma.</value></data>
   <data name="Classification.BillingCurrency" xml:space="preserve"><value>USD</value><comment>Moneda contractual de OpenRouter. Independiente del módulo Asistente.</comment></data>
+  <data name="Action.helpdesk.create@2.Name" xml:space="preserve"><value>Enviar a soporte</value></data>
+  <data name="Action.helpdesk.create@2.Description" xml:space="preserve"><value>Ofrecé ayuda primero. Si el problema sigue o la persona pide una mejora, prepará el pedido con sus palabras. Preguntá dónde pasó y qué quiere compartir si falta esa información. Pedí que revise y toque el botón. Decir sí no envía el pedido.</value></data>
+  <data name="Action.helpdesk.create@2.Example" xml:space="preserve"><value>Sigue pasando en Reportes. Quiero enviar un pedido compartido sin adjuntos porque la planilla sale en blanco.</value></data>
+  <data name="Action.helpdesk.create@2.Field.type" xml:space="preserve"><value>Tipo de pedido (Problem o Improvement)</value></data>
+  <data name="Action.helpdesk.create@2.Field.title" xml:space="preserve"><value>Título</value></data>
+  <data name="Action.helpdesk.create@2.Field.description" xml:space="preserve"><value>Qué pasó o qué querés mejorar y dónde</value></data>
+  <data name="Action.helpdesk.create@2.Field.visibility" xml:space="preserve"><value>Visibilidad (Shared o Private)</value></data>
+  <data name="Action.helpdesk.create@2.Field.attachments" xml:space="preserve"><value>Quiero agregar adjuntos</value></data>
+  <data name="Proposal.Yes" xml:space="preserve"><value>Sí</value></data>
+  <data name="Proposal.No" xml:space="preserve"><value>No</value></data>
+  <data name="Proposal.Similar" xml:space="preserve"><value>Hay pedidos abiertos parecidos. Revisalos antes de enviar el tuyo.</value></data>
 </root>
