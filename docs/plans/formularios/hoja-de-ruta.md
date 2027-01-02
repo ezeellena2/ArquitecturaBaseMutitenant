@@ -1024,6 +1024,8 @@ Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-ap
 346. **Propuesta de borradores (KAN-884).** En Asistente y chats de WhatsApp avisar antes de cambiar de conversación solo cuando haya contenido pendiente de envío. Permitir seguir escribiendo o descartar y cambiar.
 347. **Diseños de T23.** De los [24 tableros del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas), 12 parejas de escritorio y teléfono en Genérico, Nexobyte, Tower Travel y Del Sud, se aprobó el 29/12/2026 la pareja T23-Aclaracion y M-T23-Aclaracion. El 31/12 se aprobó «Escribiendo…» en T23-Atencion y M-T23-Atencion para KAN-880. La aprobación se limita a ese estado. También se aprobaron el 31/12 las parejas T23-Respuestas y T23-Documentos, cada una con su versión de teléfono, para KAN-881.
 
+348. **Auditorías, historiales y listas enteras.** Decisión del usuario del 2/1/2027. Las auditorías y los historiales vuelven a una columna por dato, de a 10 filas y con «Anterior» y «Siguiente», sin el total; en el teléfono sigue «Cargar más». Reemplaza la versión compacta de la 327 para Auditoría de Organización, Auditoría de Plataforma y los historiales. Una lista que llega entera con más de 10 filas también se pagina. La regla y sus excepciones las controla una prueba del front.
+
 La pregunta 107 no requiere decisión. MethodSizeTests ya exige un máximo de 25 caminos en métodos nuevos.
 
 ### Decisiones de Soporte D1 a D5
