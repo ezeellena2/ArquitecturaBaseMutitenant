@@ -172,6 +172,8 @@ public static class DependencyInjection
             {
                 if (handler is SocketsHttpHandler sockets) sockets.UseCookies = false;
             });
+        services.AddScoped<IOpenRouterConnectionProofStore, OpenRouterConnectionProofStore>();
+        services.AddOpenRouterAccountClient();
         services.AddExternalHttpClient<IDnsTxtLookup, CloudflareDnsTxtLookup>(
             ExternalHttpProfile.PublicLookup,
             client => client.Timeout = TimeSpan.FromSeconds(15));

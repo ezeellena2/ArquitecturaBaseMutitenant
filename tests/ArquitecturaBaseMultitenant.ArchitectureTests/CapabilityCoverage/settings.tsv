@@ -6,3 +6,6 @@ PUT api/organization/settings	pendiente-mcp	KAN-334: nivelación de Configuraci�
 GET api/platform/settings/integrations/jira	todos	La identidad técnica de Plataforma solo se consulta en Configuración por un operador autorizado.
 PUT api/platform/settings/integrations/jira	todos	El alta y la renovación de la clave se confirman en pantalla con segundo factor y comprobante de prueba.
 POST api/platform/settings/integrations/jira/test	todos	La clave técnica solo ingresa en la pantalla protegida de Plataforma. No pasa por el chat ni por MCP.
+GET api/platform/settings/integrations/openrouter	todos	El estado de la cuenta que paga Plataforma solo se consulta en Configuración por un operador autorizado.
+PUT api/platform/settings/integrations/openrouter	todos	El alta y la renovación de la clave se confirman en pantalla con segundo factor, comprobante de prueba y motivo.
+POST api/platform/settings/integrations/openrouter/test	todos	La clave solo ingresa en la pantalla protegida de Plataforma. No pasa por el chat ni por MCP.
