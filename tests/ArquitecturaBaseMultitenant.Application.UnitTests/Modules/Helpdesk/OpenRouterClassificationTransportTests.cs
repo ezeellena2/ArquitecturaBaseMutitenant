@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.UnitTests.Services.OpenRouter;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
@@ -186,7 +187,8 @@ public sealed class OpenRouterClassificationTransportTests
 
     private static OpenRouterClassificationTransport Client(PlatformClassificationBudgetTests.Bank bank, HttpClient http,
         string model = "test-model", string provider = "local", int maxTokens = 64) =>
-        new(http, bank.Platform, bank.Platform, bank.Store.Clock, model, provider, maxTokens);
+        new(http, bank.Platform, bank.Platform, bank.Store.Clock, model, provider, maxTokens,
+            NullLogger<OpenRouterClassificationTransport>.Instance);
 
     private static async Task<RequestClassificationPermit> ClaimAsync(PlatformClassificationBudgetTests.Bank bank)
     {

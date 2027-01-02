@@ -1,3 +1,4 @@
+using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -14,6 +15,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
+using ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -91,6 +93,51 @@ public sealed partial class HelpdeskInstalledClassificationTests
         net.Cost = 0.000213m;
         await SettleAsync(app.Services);
         await AssertLedgerAsync(app.Services, id, held: false, 0.000213m);
+    }
+
+    [Fact]
+    public async Task Only_a_refusal_that_is_never_charged_returns_its_reservation()
+    {
+        await using var database = new ApiFactory();
+        await database.InitializeAsync();
+        using var net = new Network();
+        await using var app = Install(database, net);
+        using var admin = await FundedAsync(app);
+        using var member = Client(app);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(app, member,
+            await AccountJourney.RegisterAsync(app, member, Ct), "Rechazos");
+
+        var held = 0;
+        foreach (var (status, free) in new[] { (401, true), (402, true), (404, true), (429, true), (400, false), (403, false), (408, false), (502, false) })
+        {
+            net.Refusal = (HttpStatusCode)status;
+            var id = await SendAsync(app, member, tenant, $"Rechazo {status}");
+            Assert.False(net.LastTicket.TryGetProperty("priority", out _));
+            if (!free) held++;
+            await using var scope = app.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var entry = await db.Set<PlatformClassificationOperation>().AsNoTracking().SingleAsync(row => row.OperationId == id, Ct);
+            Assert.True(entry.Claimed);
+            Assert.Equal(free, entry.Released);
+            Assert.Null(entry.Charge);
+            Assert.All(await db.Set<PlatformClassificationPeriod>().AsNoTracking().ToListAsync(Ct), period =>
+            {
+                Assert.Equal(held * entry.Maximum, period.Held);
+                Assert.Equal(0m, period.Spent);
+            });
+        }
+
+        Assert.Equal(8, net.Questions.Count);
+        Assert.Equal(8, net.Tickets);
+
+        // Lo que no se arregla solo llega a Incidentes de Plataforma: clave, saldo y ruta son la misma falla.
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        stop.CancelAfter(TimeSpan.FromSeconds(45));
+        await using var reading = app.Services.CreateAsyncScope();
+        var incidents = reading.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<HelpdeskIncident>().AsNoTracking()
+            .Where(row => row.Category == typeof(OpenRouterClassificationTransport).FullName);
+        while (await incidents.SumAsync(row => row.Occurrences, stop.Token) < 3) await Task.Delay(100, stop.Token);
+        Assert.Equal(3, Assert.Single(await incidents.ToListAsync(stop.Token)).Occurrences);
     }
 
     [Fact]

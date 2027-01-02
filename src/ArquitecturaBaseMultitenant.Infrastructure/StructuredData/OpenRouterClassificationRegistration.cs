@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
 
@@ -37,6 +38,7 @@ internal static class OpenRouterClassificationRegistration
                 return new OpenRouterClassificationTransport(http, scope.GetRequiredService<IOpenRouterConnectionRepository>(),
                     scope.GetRequiredService<IPayloadProtector>(), scope.GetRequiredService<TimeProvider>(),
                     route.Model, route.Provider, route.MaxTokens,
+                    scope.GetRequiredService<ILogger<OpenRouterClassificationTransport>>(),
                     scope.GetService<OpenRouterClassificationTariff>(), scope.GetService<IPlatformClassificationOfferService>());
             });
         services.AddScoped<IRequestClassifier, PlatformRequestClassifier>();

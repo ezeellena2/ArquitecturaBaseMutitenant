@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -11,12 +12,14 @@ using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
+using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
 
 /// <summary>Salida única del clasificador de Plataforma. El servidor aporta la ruta permitida y el máximo de la tarifa.</summary>
-internal sealed class OpenRouterClassificationTransport(HttpClient http, IOpenRouterConnectionRepository connections,
+internal sealed partial class OpenRouterClassificationTransport(HttpClient http, IOpenRouterConnectionRepository connections,
     IPayloadProtector protector, TimeProvider clock, string model, string provider, int maxTokens,
+    ILogger<OpenRouterClassificationTransport> logger,
     OpenRouterClassificationTariff? tariff = null, IPlatformClassificationOfferService? offers = null) : IPlatformClassificationTransport
 {
     private static readonly TimeSpan RecordTimeout = TimeSpan.FromSeconds(10);
@@ -60,7 +63,9 @@ internal sealed class OpenRouterClassificationTransport(HttpClient http, IOpenRo
         }
 
         if (!await permit.TryAuthorizeTransportAsync(model, PrepareAsync, ct)) return null;
-        using var json = await OpenRouterJsonReader.SendAsync(http, request, clock, ct);
+        HttpStatusCode? refusal = null;
+        using var json = await OpenRouterJsonReader.SendAsync(http, request, clock, ct, status => refusal = status);
+        if (refusal is { } status) await ReleaseAsync(permit, status);
         if (json is null) return null;
         await RecordAsync(permit, json.RootElement);
         ct.ThrowIfCancellationRequested();
@@ -73,10 +78,27 @@ internal sealed class OpenRouterClassificationTransport(HttpClient http, IOpenRo
     {
         if (offers is null || root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String) return;
+        await SaveAsync(token => offers.RecordGenerationAsync(permit, id.GetString()!, token));
+    }
+
+    // Clave inválida, cuenta sin saldo, ningún proveedor para la ruta o demasiados pedidos: se rechaza antes de generar y
+    // no se cobra. Cualquier otro estado deja la duda y conserva el máximo.
+    private async Task ReleaseAsync(RequestClassificationPermit permit, HttpStatusCode status)
+    {
+        if (status is not (HttpStatusCode.Unauthorized or HttpStatusCode.PaymentRequired or HttpStatusCode.NotFound
+            or HttpStatusCode.TooManyRequests)) return;
+        // Los tres primeros no se arreglan solos: como error quedan también en Incidentes, donde los ve Plataforma.
+        if (status == HttpStatusCode.TooManyRequests) LogThrottled(logger);
+        else LogRefused(logger, (int)status);
+        await SaveAsync(permit.ReleaseRefusedAsync);
+    }
+
+    private async Task SaveAsync(Func<CancellationToken, Task> save)
+    {
         using var timeout = new CancellationTokenSource(RecordTimeout, clock);
         try
         {
-            await offers.RecordGenerationAsync(permit, id.GetString()!, timeout.Token);
+            await save(timeout.Token);
         }
         catch (Exception ex) when (DatabaseFailure.IsTransient(ex) || ex is TimeoutException or OperationCanceledException
             or ConcurrencyConflictException)
@@ -84,6 +106,13 @@ internal sealed class OpenRouterClassificationTransport(HttpClient http, IOpenRo
             // El servicio ya registró la falla sin datos del pedido.
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Error,
+        Message = "OpenRouter refused the classification with status {Status}. Check the platform key, its credit and the configured route")]
+    private static partial void LogRefused(ILogger logger, int status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OpenRouter throttled the classification")]
+    private static partial void LogThrottled(ILogger logger);
 
     private string? CompleteAnswer(JsonElement root)
     {
