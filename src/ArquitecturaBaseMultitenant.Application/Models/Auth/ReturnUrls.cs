@@ -14,6 +14,7 @@ public static class ReturnUrls
     public const string BusinessHomePath = "/org";
     public const string OrganizationModulesPath = BusinessHomePath + "/modulos";
     public const string OrganizationFormsPath = BusinessHomePath + "/formularios";
+    public const string NoticesPath = "/avisos";
     public const string AccountPath = "/cuenta";
     public const string BusinessLoginPath = "/login/empresa";
     public const string SignupPath = "/registro";

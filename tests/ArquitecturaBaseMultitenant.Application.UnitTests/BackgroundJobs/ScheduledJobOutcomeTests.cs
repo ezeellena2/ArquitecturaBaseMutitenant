@@ -83,7 +83,10 @@ public sealed partial class ScheduledJobOutcomeTests
                 calls++;
                 return Task.FromResult(Result.Success(0));
             },
-        }));
+        })).AddSingleton(InterfaceStub.Of<INoticeHistoryService>(new()
+        {
+            [nameof(INoticeHistoryService.ListOrganizationsWithExpiredAsync)] = _ => Task.FromResult(Result.Success<IReadOnlyList<Guid>>([])),
+        })).AddSingleton<TenantJobRunner>();
         services.AddScheduledJobInfrastructure();
         services.AddScheduledJob<NotificationReadCleanupJob>();
         await using var provider = services.BuildServiceProvider();

@@ -254,7 +254,7 @@ public sealed class WhatsAppAttentionParityTests(ApiFactory factory) : IClassFix
         await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenant, Ct);
         await using var removal = await connection.BeginTransactionAsync(Ct);
         await SqlAsync(connection, removal, "SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", ("key", key));
-        await SqlAsync(connection, removal, """UPDATE tenant."Members" SET "Status" = 'Removed' WHERE "Id" = @member""",
+        await SqlAsync(connection, removal, """UPDATE tenant."Members" SET "Status" = 'Removed', "PeriodId" = NULL WHERE "Id" = @member""",
             ("member", env.SecondaryAttendantTargetId));
 
         var created = WhatsAppAttentionJourney.PostAsync(env.Primary, env.TeamsBase,
@@ -314,7 +314,7 @@ public sealed class WhatsAppAttentionParityTests(ApiFactory factory) : IClassFix
         await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenant, Ct);
         await using var removal = await connection.BeginTransactionAsync(Ct);
         await SqlAsync(connection, removal, "SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", ("key", key));
-        await SqlAsync(connection, removal, """UPDATE tenant."Members" SET "Status" = 'Removed' WHERE "Id" = @member""",
+        await SqlAsync(connection, removal, """UPDATE tenant."Members" SET "Status" = 'Removed', "PeriodId" = NULL WHERE "Id" = @member""",
             ("member", env.SecondaryAttendantTargetId));
 
         var transfer = WhatsAppAttentionJourney.PostAsync(env.Primary, $"{env.ConversationsBase}/conversations/{chatId}/transfer",

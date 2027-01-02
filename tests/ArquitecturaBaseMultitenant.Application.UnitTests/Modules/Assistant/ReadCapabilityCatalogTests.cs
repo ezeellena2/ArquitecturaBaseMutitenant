@@ -39,13 +39,13 @@ public sealed class ReadCapabilityCatalogTests
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => (capability.Key, capability.Version)).Distinct().Count());
-        Assert.Equal(45, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(46, capabilities.Count(capability => capability.Access == Access.Business));
         Assert.Equal(18, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Single(capabilities, capability => capability.Key == "assistant_catalog" && capability.Access is null);
         Assert.Equal(
-            ["assistant_catalog", "help_article", "my_account", "my_approvals", "my_helpdesk_messages", "my_helpdesk_request", "my_helpdesk_requests", "my_interactions", "my_notices", "my_organizations", "my_submissions", "org_assistant_usage", "org_audit", "org_brand", "org_brand_preview", "org_companies", "org_company", "org_company_members",
+            ["assistant_catalog", "help_article", "my_account", "my_approvals", "my_helpdesk_messages", "my_helpdesk_request", "my_helpdesk_requests", "my_interactions", "my_notice_history", "my_notices", "my_organizations", "my_submissions", "org_assistant_usage", "org_audit", "org_brand", "org_brand_preview", "org_companies", "org_company", "org_company_members",
              "org_find_person", "org_form", "org_form_catalog", "org_form_catalogs", "org_form_documents", "org_form_folder", "org_form_folder_menu", "org_form_folders", "org_form_lifecycle",
              "org_form_missing_topics", "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_form_settings", "org_forms", "org_helpdesk_limits", "org_helpdesk_request", "org_helpdesk_requests", "org_invitations",
              "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "org_whatsapp_assistants", "org_whatsapp_attention",

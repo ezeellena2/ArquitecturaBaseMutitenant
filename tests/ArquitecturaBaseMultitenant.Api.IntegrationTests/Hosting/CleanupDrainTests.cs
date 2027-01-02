@@ -137,15 +137,28 @@ public sealed class CleanupDrainTests
         Assert.IsType<IOException>(Assert.Single(reported));
     }
 
+    private static TenantJobRunner Runner(IServiceProvider services) =>
+        new(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance);
+
+    private sealed class NoExpiredHistory : INoticeHistoryService
+    {
+        public Task<Result<NoticeEntryListResponse>> ListAsync(ListNoticeEntriesRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<NoticeEntryResponse>> GetAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> SetSavedAsync(string id, bool saved, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success<IReadOnlyList<Guid>>([]));
+        public Task<Result<int>> CleanupExpiredAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
     [Fact]
     public async Task A_rejected_notification_batch_retains_the_count_of_the_previous_batch()
     {
         await using var services = new ServiceCollection()
-            .AddSingleton<INotificationService>(new Reads(batch => batch == 1
+            .AddSingleton<INoticeHistoryService, NoExpiredHistory>().AddSingleton<INotificationService>(new Reads(batch => batch == 1
                 ? Result.Success(7)
                 : Result.Failure<int>(Error.Failure("Test.Reads.Failure", "Failure"))))
             .BuildServiceProvider();
-        var job = new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(),
+        var job = new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), Runner(services),
             new FakeTimeProvider(), NullLogger<NotificationReadCleanupJob>.Instance);
 
         Assert.Equal(new ScheduledJobResult(JobRunOutcome.Partial, JobRunReason.ScopesFailed, 1, Affected: 7), await job.RunAsync(Ct));
@@ -155,10 +168,10 @@ public sealed class CleanupDrainTests
     public async Task The_notification_cleanup_logs_what_it_removed_even_if_a_later_batch_fails()
     {
         await using var services = new ServiceCollection()
-            .AddSingleton<INotificationService>(new Reads(batch => batch == 1 ? 1000 : throw new IOException("second batch")))
+            .AddSingleton<INoticeHistoryService, NoExpiredHistory>().AddSingleton<INotificationService>(new Reads(batch => batch == 1 ? 1000 : throw new IOException("second batch")))
             .BuildServiceProvider();
         var log = new FakeLogger<NotificationReadCleanupJob>();
-        var job = new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), new FakeTimeProvider(), log);
+        var job = new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), Runner(services), new FakeTimeProvider(), log);
 
         await Assert.ThrowsAsync<IOException>(() => job.RunAsync(Ct));
 
@@ -171,14 +184,14 @@ public sealed class CleanupDrainTests
     public async Task A_cleanup_that_runs_out_of_time_says_so_instead_of_looking_finished(int batches, bool warns)
     {
         var clock = new FakeTimeProvider();
-        await using var services = new ServiceCollection().AddSingleton<INotificationService>(new Reads(batch =>
+        await using var services = new ServiceCollection().AddSingleton<INoticeHistoryService, NoExpiredHistory>().AddSingleton<INotificationService>(new Reads(batch =>
         {
             clock.Advance(CleanupDrain.Budget / 2);
             return batch > batches ? 0 : 1000;
         })).BuildServiceProvider();
         var log = new FakeLogger<NotificationReadCleanupJob>();
 
-        var result = await new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), clock, log).RunAsync(Ct);
+        var result = await new NotificationReadCleanupJob(services.GetRequiredService<IServiceScopeFactory>(), Runner(services), clock, log).RunAsync(Ct);
 
         Assert.Equal(warns ? JobRunOutcome.Partial : JobRunOutcome.Completed, result.Outcome);
         Assert.Equal(warns, result.HasPendingWork);

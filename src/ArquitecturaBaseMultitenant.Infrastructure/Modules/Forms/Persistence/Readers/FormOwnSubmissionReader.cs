@@ -29,4 +29,22 @@ internal sealed class FormOwnSubmissionReader(ApplicationDbContext context, ITen
         return page.Map(row => new FormOwnSubmissionRow(row.Name, FormRecord.FormatDisplayNumber(row.Prefix, row.Number),
             row.State.ToString(), row.SubmittedAtUtc));
     }
+
+    public async Task<IReadOnlyCollection<Guid>> ListVisibleFormsAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        Guid[] ids = [.. formIds];
+        return await context.Set<FormDefinitionState>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && ids.Contains(row.DefinitionId) && row.ActiveVersionId != null)
+            .Select(row => row.DefinitionId).ToArrayAsync(ct);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> ListPresentAsync(Guid userId, IReadOnlyCollection<Guid> recordIds, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        Guid[] ids = [.. recordIds];
+        return await context.Set<FormRecord>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && ids.Contains(row.Id) && row.RespondentUserId == userId && row.SupersededAtUtc == null)
+            .Select(row => row.Id).ToArrayAsync(ct);
+    }
 }

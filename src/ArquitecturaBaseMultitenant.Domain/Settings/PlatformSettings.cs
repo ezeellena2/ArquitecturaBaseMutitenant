@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
@@ -34,6 +35,8 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     public int OutboxBroadcastsHours { get; private set; } = PlatformOutboxValidity.DefaultStandardHours;
     public int OutboxAccountNoticesAndAlertsHours { get; private set; } = PlatformOutboxValidity.DefaultStandardHours;
     public int OutboxMandatoryLegalNoticesHours { get; private set; } = PlatformOutboxValidity.DefaultMandatoryLegalNoticesHours;
+    public const int DefaultNoticeHistoryRetentionDays = 90;
+    public int NoticeHistoryRetentionDays { get; private set; } = DefaultNoticeHistoryRetentionDays;
     /// <summary>
     /// «Nombre y correos» (decisión 273): null mientras Plataforma no los guarda, y entonces valen <c>Email:AppName</c> y
     /// <c>Email:Smtp:FromName</c> (0060). El logo es null mientras no se guarda (vale <c>Email:LogoUrl</c>) y vacío si Plataforma lo
@@ -97,6 +100,15 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     /// <summary>Los plazos de retención del núcleo que usan las purgas de la ADR 0062.</summary>
     public IdentityRetentionPeriods RetentionPeriods =>
         new(LoginAuditRetentionMonths, LoginCodeRetentionDays, ClosedInvitationRetentionDays);
+
+    /// <summary>El plazo se aplica al crear una novedad. Las ya emitidas conservan su vencimiento.</summary>
+    public Result UpdateNoticeHistoryRetention(int days)
+    {
+        if (days is < NoticeEntry.MinRetentionDays or > NoticeEntry.MaxRetentionDays)
+            return SettingsErrors.InvalidPlatformConfiguration;
+        NoticeHistoryRetentionDays = days;
+        return Result.Success();
+    }
 
     public Result UpdateOutboxValidity(PlatformOutboxValidity validity)
     {

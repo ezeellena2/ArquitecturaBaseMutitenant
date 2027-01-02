@@ -294,7 +294,7 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
             await using (var command = new NpgsqlCommand(accepted
                 ? """
                   UPDATE tenant."Invitations" SET "Status" = 'Accepted', "AcceptedAtUtc" = "ExpiresAtUtc", "AcceptedByUserId" = @account WHERE "Id" = @id;
-                  UPDATE tenant."Members" SET "Status" = 'Active', "JoinedAtUtc" = now() WHERE "Id" = @member
+                  UPDATE tenant."Members" SET "Status" = 'Active', "PeriodId" = gen_random_uuid(), "JoinedAtUtc" = now() WHERE "Id" = @member
                   """
                 : """UPDATE tenant."Invitations" SET "Status" = 'Revoked', "RevokedAtUtc" = now() WHERE "Id" = @id""", other, transaction))
             {

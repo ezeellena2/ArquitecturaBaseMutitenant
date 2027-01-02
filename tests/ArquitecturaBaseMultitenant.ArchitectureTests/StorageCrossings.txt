@@ -130,6 +130,7 @@ transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.Helpdesk
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskParticipants | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskRequests | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskVideoGrants | aparente
+transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.NoticeEntries | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.StoredFileLinks | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.StoredFiles | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChatMessages | aparente
@@ -156,6 +157,7 @@ transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.Hel
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskParticipants | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskRequests | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskVideoGrants | baja-de-cuenta
+transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.NoticeEntries | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.StoredFileLinks | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.StoredFiles | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppChatMessages | baja-de-cuenta
@@ -192,6 +194,7 @@ transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.FormPerson
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
+transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.NoticeEntries | fin-de-membresia
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.ChangeStatusAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OrganizationUserService.InviteAsync -> tenant.WhatsAppChats | aparente
@@ -205,6 +208,7 @@ transacción | OrganizationUserService.RemoveAsync -> tenant.FormPersonDataValue
 transacción | OrganizationUserService.RemoveAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
+transacción | OrganizationUserService.RemoveAsync -> tenant.NoticeEntries | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.WhatsAppChats | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantAttachments | fin-de-membresia
@@ -217,6 +221,7 @@ transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.Fo
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
+transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.NoticeEntries | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantAttachments | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantAudios | fin-de-membresia
@@ -228,6 +233,7 @@ transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.FormPerso
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
+transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.NoticeEntries | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.UpdateAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppChannels | acuse-de-envio

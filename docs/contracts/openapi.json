@@ -257568,6 +257568,961 @@
         ]
       }
     },
+    "/api/notifications/entries": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "After",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "State",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/NoticeEntryState"
+            }
+          },
+          {
+            "name": "Kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEntryListResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEntryListResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEntryListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ]
+      }
+    },
+    "/api/notifications/entries/{id}": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEntryResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEntryResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEntryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ]
+      }
+    },
+    "/api/notifications/entries/{id}/saved": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "La deja en Guardadas. Repetirlo responde igual, y guardar no extiende cuándo se borra.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ]
+      }
+    },
     "/api/notifications": {
       "get": {
         "tags": [
@@ -278258,6 +279213,114 @@
         },
         "description": "El silencio del participante se levanta con un null explícito, nunca al omitir el campo."
       },
+      "NoticeEntryListResponse": {
+        "required": [
+          "items",
+          "hasMore",
+          "missing",
+          "retentionDays"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeEntryResponse"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "missing": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moduleOff": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Una página de Novedades. `Missing` nombra lo que no se pudo leer, `RetentionDays` es el plazo vigente y\n`ModuleOff` nombra un módulo apagado, solo a quien tiene novedades suyas guardadas."
+      },
+      "NoticeEntryResponse": {
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "label",
+          "subject",
+          "occurredAtUtc",
+          "read",
+          "saved",
+          "expiresAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "occurredAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Una novedad. `Id` es el de la campana. Sin `Link`, lo que la originó ya no está."
+      },
+      "NoticeEntryState": {
+        "enum": [
+          "Unread",
+          "Saved",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
+      },
       "NotificationItem": {
         "required": [
           "id",
@@ -278299,7 +279362,7 @@
             "type": "string"
           }
         },
-        "description": "Un aviso. `Id` es estable y sale de la fuente: si el aviso cambia («3 por aprobar» pasa a 4), cambia de id y vuelve a\ncontar. `Kind` es una clave abierta que suma cada área; el front anterior arma el texto con `Kind` y `Params`, en el\nidioma de quien mira. `Link` es la ruta del front donde se resuelve. La fuente lo entrega sin leer; el servicio marca\n`Read`."
+        "description": "Un aviso. `Id` es estable y sale de la fuente. Vuelve a contar si cambia de id o si pasó algo después de leerlo. `Kind` es una clave abierta que suma cada área; el front anterior arma el texto con `Kind` y `Params`, en el\nidioma de quien mira. `Link` es la ruta del front donde se resuelve. La fuente lo entrega sin leer y el servicio marca\n`Read`, salvo en una novedad, que ya lo trae."
       },
       "NotificationListResponse": {
         "required": [
@@ -278327,7 +279390,7 @@
             }
           }
         },
-        "description": "La campana de quien mira, en los tres accesos: hasta 50 avisos, del más nuevo al más viejo. Los avisos se arman al leer,\ndesde las fuentes de cada área; solo se guarda cuáles abrió cada persona. `Unread` es el número de la campana:\ncuántos de `Items` están sin leer."
+        "description": "La campana de quien mira, en los tres accesos: hasta 50 avisos, primero lo que espera su atención y después las novedades, del más\nnuevo al más viejo. Lo que espera se arma al leer, desde las fuentes de cada área; las novedades salen del historial. `Unread` es el número de la campana:\ncuántos de `Items` están sin leer."
       },
       "OpenRouterConnectionResponse": {
         "required": [
@@ -285254,6 +286317,7 @@
           "appName",
           "senderName",
           "integrationFeedbackRetentionDays",
+          "noticeHistoryRetentionDays",
           "outboxValidity"
         ],
         "type": "object",
@@ -285326,6 +286390,10 @@
             ]
           },
           "integrationFeedbackRetentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noticeHistoryRetentionDays": {
             "type": "integer",
             "format": "int32"
           },
@@ -290132,6 +291200,15 @@
           "integrationFeedbackRetentionDays": {
             "maximum": 3650,
             "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "noticeHistoryRetentionDays": {
+            "maximum": 365,
+            "minimum": 30,
             "type": [
               "null",
               "integer"

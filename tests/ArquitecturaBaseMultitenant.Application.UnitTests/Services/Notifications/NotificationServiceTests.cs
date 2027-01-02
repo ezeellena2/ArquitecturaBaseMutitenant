@@ -133,6 +133,40 @@ public sealed class NotificationServiceTests
     }
 
     [Fact]
+    public async Task A_grouped_notice_stays_read_until_something_newer_arrives_and_is_marked_again_with_its_date()
+    {
+        using var fixture = new ServiceFixture<NotificationService>();
+        var nowUtc = fixture.TimeProvider.GetUtcNow().UtcDateTime;
+        var reads = new FakeReads();
+        reads.Mark(UserId, "group", nowUtc.AddMinutes(-5));
+        // Se resolvió la más nueva y quedó una anterior: sigue leído.
+        Assert.True(Assert.Single((await Service(fixture, [new ProbeSource([Item("group", nowUtc.AddMinutes(-9))])], Access.Consumer, reads)
+            .ListAsync(Ct)).Value.Items).Read);
+
+        var service = Service(fixture, [new ProbeSource([Item("group", nowUtc.AddMinutes(-1))])], Access.Consumer, reads);
+        Assert.Equal(1, (await service.ListAsync(Ct)).Value.Unread);
+        Assert.True((await service.MarkReadAsync("group", Ct)).IsSuccess);
+        Assert.Equal(nowUtc, Assert.Single(reads.Added).ReadAtUtc);
+        Assert.Equal(0, (await service.ListAsync(Ct)).Value.Unread);
+    }
+
+    [Fact]
+    public async Task Attention_goes_before_news_within_the_fifty_and_news_keep_their_own_read_mark()
+    {
+        using var fixture = new ServiceFixture<NotificationService>();
+        var nowUtc = fixture.TimeProvider.GetUtcNow().UtcDateTime;
+        var news = new ProbeSource([.. Enumerable.Range(0, 2).Select(index => Item($"news:{index}", nowUtc) with
+            { Group = NotificationItem.News, Read = index == 1, Text = "Ya pasó" })]);
+        var attention = new ProbeSource([.. Enumerable.Range(0, 49).Select(index => Item($"wait:{index}", nowUtc.AddDays(-index - 1)))]);
+
+        var items = (await Service(fixture, [news, attention], Access.Business).ListAsync(Ct)).Value.Items;
+
+        Assert.Equal(50, items.Count);
+        Assert.All(items.Take(49), item => Assert.Equal(NotificationItem.Attention, item.Group));
+        Assert.Equal(("news:0", "Ya pasó", false), (items[49].Id, items[49].Text, items[49].Read));
+    }
+
+    [Fact]
     public async Task Marking_a_visible_notice_saves_it_once_with_the_account_and_the_moment()
     {
         using var fixture = new ServiceFixture<NotificationService>();
@@ -236,8 +270,8 @@ public sealed class NotificationServiceTests
     {
         using var fixture = new ServiceFixture<NotificationService>();
         var source = new ProbeSource();
-        var service = new NotificationService(new NotificationListBuilder([source], new DirectRead()), new FakeReads(), new FakeReads(), new FakePermissions(),
-            new FakePlatformPermissions(), new CurrentUser(null, null), new FakeLiveNoticeOutbox(), new FakeUnitOfWork(), fixture.TimeProvider,
+        var service = new NotificationService(new NotificationListBuilder([source], new DirectRead()), NoHistory(), new FakeReads(), Writer(new FakeReads(), fixture),
+            new FakePermissions(), new FakePlatformPermissions(), new CurrentUser(null, null), new FakeUnitOfWork(), fixture.TimeProvider,
             fixture.Logger);
 
         var list = await service.ListAsync(Ct);
@@ -254,8 +288,8 @@ public sealed class NotificationServiceTests
         using var fixture = new ServiceFixture<NotificationService>();
         var reads = new FakeReads();
         var unitOfWork = new FakeUnitOfWork();
-        var service = new NotificationService(new NotificationListBuilder([], new DirectRead()), reads, reads, new FakePermissions(), new FakePlatformPermissions(),
-            new CurrentUser(null, null), new FakeLiveNoticeOutbox(), unitOfWork, fixture.TimeProvider, fixture.Logger);
+        var service = new NotificationService(new NotificationListBuilder([], new DirectRead()), NoHistory(), reads, Writer(reads, fixture), new FakePermissions(),
+            new FakePlatformPermissions(), new CurrentUser(null, null), unitOfWork, fixture.TimeProvider, fixture.Logger);
 
         var result = await service.CleanupExpiredReadsAsync(Ct);
 
@@ -288,9 +322,17 @@ public sealed class NotificationServiceTests
         IPermissionService? permissions = null)
     {
         reads ??= new FakeReads();
-        return new NotificationService(new NotificationListBuilder(sources, new DirectRead()), reads, reads, permissions ?? new FakePermissions(), new FakePlatformPermissions(),
-            new CurrentUser(UserId, access), new FakeLiveNoticeOutbox(), unitOfWork ?? new FakeUnitOfWork(), fixture.TimeProvider, fixture.Logger);
+        return new NotificationService(new NotificationListBuilder(sources, new DirectRead()), NoHistory(), reads, Writer(reads, fixture), permissions ?? new FakePermissions(),
+            new FakePlatformPermissions(), new CurrentUser(UserId, access), unitOfWork ?? new FakeUnitOfWork(), fixture.TimeProvider, fixture.Logger);
     }
+
+    // Sin fuentes de historial, ningún id es de una novedad y no se consulta nada.
+    private static NoticeHistoryBuilder NoHistory() => new([], InterfaceStub.Of<INoticeHistoryReader>([]),
+        InterfaceStub.Of<INoticeHistoryRetentionReader>([]), InterfaceStub.Of<IMemberReader>([]), InterfaceStub.Of<IFeatureService>([]),
+        new DirectRead(), TimeProvider.System);
+
+    private static NotificationReadWriter Writer(FakeReads reads, ServiceFixture<NotificationService> fixture) =>
+        new(reads, reads, InterfaceStub.Of<INoticeHistoryRepository>([]), new FakeLiveNoticeOutbox(), fixture.TimeProvider);
 
     private static NotificationItem Item(string id, DateTime occurredAtUtc) =>
         new(id, "probe", new Dictionary<string, string>(), occurredAtUtc, "/", Read: false);
@@ -342,23 +384,27 @@ public sealed class NotificationServiceTests
 
     private sealed class FakeReads : INotificationReadReader, INotificationReadRepository
     {
-        private readonly HashSet<(Guid, string)> _read = [];
+        private readonly Dictionary<(Guid, string), DateTime> _read = [];
 
         public List<NotificationRead> Added { get; } = [];
 
-        public void Mark(Guid userId, string id) => _read.Add((userId, id));
+        public void Mark(Guid userId, string id, DateTime? atUtc = null) => _read[(userId, id)] = atUtc ?? DateTime.MaxValue;
 
-        public Task<IReadOnlyList<string>> ListReadIdsAsync(Guid userId, IReadOnlyCollection<string> notificationIds,
+        public Task<IReadOnlyDictionary<string, DateTime>> ListReadsAsync(Guid userId, IReadOnlyCollection<string> notificationIds,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<string>>([.. notificationIds.Where(id => _read.Contains((userId, id)))]);
+            Task.FromResult<IReadOnlyDictionary<string, DateTime>>(notificationIds.Where(id => _read.ContainsKey((userId, id)))
+                .ToDictionary(id => id, id => _read[(userId, id)]));
 
-        public Task<bool> ExistsAsync(Guid userId, string notificationId, CancellationToken cancellationToken) =>
-            Task.FromResult(_read.Contains((userId, notificationId)));
+        public Task DeleteAsync(Guid userId, string notificationId, CancellationToken cancellationToken)
+        {
+            Assert.True(_read.Remove((userId, notificationId)));
+            return Task.CompletedTask;
+        }
 
         public void Add(NotificationRead read)
         {
             Added.Add(read);
-            _read.Add((read.UserId, read.NotificationId));
+            _read.Add((read.UserId, read.NotificationId), read.ReadAtUtc);
         }
 
         public List<Guid> RemovedAccounts { get; } = [];

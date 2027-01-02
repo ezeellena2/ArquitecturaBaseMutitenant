@@ -5,8 +5,8 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Models.Notifications;
 
 /// <summary>
-/// La campana de quien mira, en los tres accesos: hasta 50 avisos, del más nuevo al más viejo. Los avisos se arman al leer,
-/// desde las fuentes de cada área; solo se guarda cuáles abrió cada persona. <c>Unread</c> es el número de la campana:
+/// La campana de quien mira, en los tres accesos: hasta 50 avisos, primero lo que espera su atención y después las novedades, del más
+/// nuevo al más viejo. Lo que espera se arma al leer, desde las fuentes de cada área; las novedades salen del historial. <c>Unread</c> es el número de la campana:
 /// cuántos de <c>Items</c> están sin leer.
 /// </summary>
 public sealed record NotificationListResponse(
@@ -19,16 +19,18 @@ public sealed record NotificationListResponse(
 }
 
 /// <summary>
-/// Un aviso. <c>Id</c> es estable y sale de la fuente: si el aviso cambia («3 por aprobar» pasa a 4), cambia de id y vuelve a
-/// contar. <c>Kind</c> es una clave abierta que suma cada área; el front anterior arma el texto con <c>Kind</c> y <c>Params</c>, en el
-/// idioma de quien mira. <c>Link</c> es la ruta del front donde se resuelve. La fuente lo entrega sin leer; el servicio marca
-/// <c>Read</c>.
+/// Un aviso. <c>Id</c> es estable y sale de la fuente. Vuelve a contar si cambia de id o si pasó algo después de leerlo. <c>Kind</c> es una clave abierta que suma cada área; el front anterior arma el texto con <c>Kind</c> y <c>Params</c>, en el
+/// idioma de quien mira. <c>Link</c> es la ruta del front donde se resuelve. La fuente lo entrega sin leer y el servicio marca
+/// <c>Read</c>, salvo en una novedad, que ya lo trae.
 /// </summary>
 public sealed record NotificationItem([property: MaxLength(NotificationItem.IdMaxLength)] string Id, string Kind,
     IReadOnlyDictionary<string, string> Params, DateTime OccurredAtUtc, string Link, bool Read)
 {
     public string Text { get; init; } = string.Empty;
-    public string Group { get; init; } = "Attention";
+    public string Group { get; init; } = Attention;
+
+    public const string Attention = "Attention";
+    public const string News = "News";
 
     public const int IdMaxLength = TextLimits.NotificationId;
 }
@@ -45,6 +47,10 @@ public sealed record NotificationContext(Guid UserId, Access Access, IReadOnlyCo
     // Copia por fuente. Solo se identifica después de autorizar el acceso y los módulos.
     internal bool Authorized { get; private set; }
     internal void ConfirmAccess() => Authorized = true;
+
+    // Una fuente que junta varias áreas informa cuál no pudo leer sin perder las demás.
+    internal List<string> Missing { get; } = [];
+    internal void AddMissing(IEnumerable<string> names) => Missing.AddRange(names);
 
     public bool Can(string permission) => Permissions.Contains(permission, StringComparer.Ordinal);
 

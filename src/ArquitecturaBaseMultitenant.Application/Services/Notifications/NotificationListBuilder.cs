@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Resources;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 /// <summary>Arma la campana de una persona sin perder las otras áreas si una falla.</summary>
 internal sealed partial class NotificationListBuilder(IEnumerable<INotificationSource> sources, IReadSavepoint isolation)
 {
-    /// <summary>Los avisos de todas las fuentes, hasta 50 y del más nuevo al más viejo, todavía sin marcar leídos.</summary>
+    /// <summary>Los avisos de todas las fuentes, hasta 50: primero Atención y después Novedades, cada grupo del más nuevo al más viejo.</summary>
     internal async Task<(NotificationItem[] Items, string[] Missing)> ListAsync(NotificationContext context, ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -22,13 +23,15 @@ internal sealed partial class NotificationListBuilder(IEnumerable<INotificationS
         // Cada fuente lee con el mismo contexto de datos: van de a una, nunca en paralelo, como «Para resolver».
         foreach (var source in sources)
         {
-            var scope = context with { };
+            var scope = new NotificationContext(context.UserId, context.Access, context.Permissions, context.CompanyPermissions);
             try
             {
                 var listed = await isolation.RunAsync(ct => source.ListAsync(scope, ct), cancellationToken);
                 if (listed.All(Fits))
                 {
-                    items.AddRange(listed.Select(item => item with { Text = Describe(source, item) }).ToArray());
+                    items.AddRange(listed.Select(item => item.Text.Length > 0
+                        ? item : item with { Text = Describe(source.Texts, item.Kind, item.Params) }).ToArray());
+                    missing.UnionWith(scope.Missing);
                     continue;
                 }
                 LogSourceOutsideContract(logger, source.GetType().Name);
@@ -45,19 +48,20 @@ internal sealed partial class NotificationListBuilder(IEnumerable<INotificationS
         }
         return ([
             .. items.DistinctBy(item => item.Id, StringComparer.Ordinal)
-                .OrderByDescending(item => item.OccurredAtUtc)
+                .OrderBy(item => item.Group == NotificationItem.News)
+                .ThenByDescending(item => item.OccurredAtUtc)
                 .ThenBy(item => item.Id, StringComparer.Ordinal)
                 .Take(NotificationListResponse.Limit),
         ], [.. missing.Take(NotificationListResponse.Limit)]);
     }
 
     // Las etiquetas se insertan de una vez. Un nombre que contiene otra etiqueta nunca se vuelve a interpretar.
-    private static string Describe(INotificationSource source, NotificationItem item)
+    internal static string Describe(ResourceManager texts, string kind, IReadOnlyDictionary<string, string> values)
     {
         var culture = CultureInfo.CurrentUICulture;
-        var format = source.Texts.GetString($"Notice.{item.Kind}", culture);
+        var format = texts.GetString($"Notice.{kind}", culture);
         if (format is null) return CapabilityTexts.Get("Notice.Generic", culture);
-        return Placeholder().Replace(format, match => item.Params.GetValueOrDefault(match.Groups[1].Value, string.Empty));
+        return Placeholder().Replace(format, match => values.GetValueOrDefault(match.Groups[1].Value, string.Empty));
     }
 
     [GeneratedRegex(@"\{([A-Za-z]+)\}", RegexOptions.CultureInvariant)]

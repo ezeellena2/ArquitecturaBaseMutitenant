@@ -606,7 +606,7 @@ public sealed partial class FormPersonDataTests(ApiFactory factory)
         var people = new List<Guid>();
         for (var index = 1; index <= 11; index++)
             people.Add(await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, $"Persona {index:00}", Ct));
-        await AdminExecuteAsync(tenantId, """UPDATE tenant."Members" SET "Status" = 'Removed' WHERE "Id" = @id""", ("id", people[0]));
+        await AdminExecuteAsync(tenantId, """UPDATE tenant."Members" SET "Status" = 'Removed', "PeriodId" = NULL WHERE "Id" = @id""", ("id", people[0]));
 
         var first = Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(new ListFormPersonDataValuesRequest(), Ct)));
         var second = Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(new ListFormPersonDataValuesRequest { Page = 2 }, Ct)));

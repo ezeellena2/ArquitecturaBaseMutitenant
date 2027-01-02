@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
+/// <summary>Consulta las aprobaciones de la organización activa con los mismos filtros para la cola, Inicio y la campana.</summary>
 internal sealed class FormApprovalReader(ApplicationDbContext context, ITenantContext tenant) : IFormApprovalReader
 {
     public Task<Guid?> FindReviewerAsync(Guid documentId, CancellationToken ct)
@@ -17,6 +18,13 @@ internal sealed class FormApprovalReader(ApplicationDbContext context, ITenantCo
         var tenantId = tenant.RequiredTenantId;
         return context.Set<FormDocument>().AsNoTracking().Where(row => row.TenantId == tenantId && row.Id == documentId)
             .Select(row => row.ReviewedByUserId).SingleOrDefaultAsync(ct);
+    }
+
+    public Task<Guid?> FindRespondentAsync(Guid recordId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<FormRecord>().AsNoTracking().Where(row => row.TenantId == tenantId && row.Id == recordId)
+            .Select(row => row.RespondentUserId).SingleOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<Guid>> ListCorrectorsAsync(Guid definitionId, Guid revisionId, CancellationToken ct) =>

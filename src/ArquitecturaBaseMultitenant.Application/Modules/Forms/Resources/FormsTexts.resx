@@ -795,4 +795,7 @@
   <data name="Proposal.Empty" xml:space="preserve"><value>Sin valor</value></data>
   <data name="Folder.Assigned" xml:space="preserve"><value>Con asignación</value></data>
   <data name="Folder.Unassigned" xml:space="preserve"><value>Sin asignación</value></data>
+  <data name="Notice.Source.formDecisions" xml:space="preserve"><value>las decisiones sobre tus solicitudes</value></data>
+  <data name="Notice.formApproved" xml:space="preserve"><value>Se aprobó tu solicitud {subject}</value></data>
+  <data name="Notice.formRejected" xml:space="preserve"><value>Se rechazó tu solicitud {subject}</value></data>
 </root>

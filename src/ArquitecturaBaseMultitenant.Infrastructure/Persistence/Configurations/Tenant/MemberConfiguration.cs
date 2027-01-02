@@ -12,7 +12,9 @@ internal sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
 {
     public void Configure(EntityTypeBuilder<Member> builder)
     {
-        builder.ToTable("Members", Schemas.Tenant);
+        // Una membresía abierta tiene período y una que terminó o no se aceptó no lo tiene. Sin él no se guarda ninguna novedad.
+        builder.ToTable("Members", Schemas.Tenant, table => table.HasCheckConstraint("CK_Members_OpenPeriod",
+            "(\"Status\" IN ('Active', 'Inactive')) = (\"PeriodId\" IS NOT NULL)"));
         builder.HasIndex(member => new { member.TenantId, member.PeriodId })
             .IsUnique().HasFilter("\"PeriodId\" IS NOT NULL");
         builder.HasKey(member => new { member.TenantId, member.Id });

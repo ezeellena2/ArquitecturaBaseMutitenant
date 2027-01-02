@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -135,6 +136,7 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
         if (document.Components?.Schemas is not { } schemas) return;
         Require(schemas, "RoleResponse", "grantable");
         Require(schemas, "PlatformSettingsResponse", "outboxValidity");
+        Require(schemas, "PlatformSettingsResponse", "noticeHistoryRetentionDays");
         foreach (var field in new[] { "botAutoReplyMinutes", "chatAndTemplatesHours", "broadcastsHours",
             "accountNoticesAndAlertsHours", "mandatoryLegalNoticesHours" })
         {
@@ -148,6 +150,7 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
             ("UpdatePlatformSettingsHttpRequest", "loginAuditRetentionMonths", PlatformSettingsLimits.MinLoginAuditRetentionMonths, PlatformSettingsLimits.MaxLoginAuditRetentionMonths),
             ("UpdatePlatformSettingsHttpRequest", "loginCodeRetentionDays", PlatformSettingsLimits.MinLoginCodeRetentionDays, PlatformSettingsLimits.MaxLoginCodeRetentionDays),
             ("UpdatePlatformSettingsHttpRequest", "closedInvitationRetentionDays", PlatformSettingsLimits.MinClosedInvitationRetentionDays, PlatformSettingsLimits.MaxClosedInvitationRetentionDays),
+            ("UpdatePlatformSettingsHttpRequest", "noticeHistoryRetentionDays", NoticeEntry.MinRetentionDays, NoticeEntry.MaxRetentionDays),
         })
             if (Property(schemas, schema, property) is { } range)
             {

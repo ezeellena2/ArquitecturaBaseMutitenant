@@ -8,7 +8,7 @@ Una parte de la configuración no va en archivos ni en variables de entorno: la 
 
 | Qué | Pantalla | Tabla | Cifrado |
 |---|---|---|---|
-| Alta de personas y de empresas, organizaciones por dueño, correos de ventas y soporte, las cuotas de los trece perfiles, plazos de retención (ingresos, códigos, invitaciones cerradas, comentarios de integraciones), las vigencias de la cola de salida, nombre de la app, remitente y logo de los correos (la gracia de una baja, 30 días, es fija: `PlatformSettings.DeletionGraceDays`) | `/plataforma/configuracion` | `platform.PlatformSettings` | no |
+| Alta de personas y de empresas, organizaciones por dueño, correos de ventas y soporte, las cuotas de los trece perfiles, plazos de retención (ingresos, códigos, invitaciones cerradas, comentarios de integraciones, historial de avisos), las vigencias de la cola de salida, nombre de la app, remitente y logo de los correos (la gracia de una baja, 30 días, es fija: `PlatformSettings.DeletionGraceDays`) | `/plataforma/configuracion` | `platform.PlatformSettings` | no |
 | Cultura, zona horaria y moneda por defecto de la organización | `/org/configuracion` | `tenant.TenantSettings` | no |
 | Países que reciben códigos por WhatsApp, retención de chats y su máximo, máximo de horas de una sesión de Flow | `/plataforma/configuracion`, sección WhatsApp | `platform.WhatsAppPlatformSettings` | no |
 | Retención de chats y horas de Flow de la organización | `/org/whatsapp/configuracion` | `tenant.WhatsAppOrganizationSettings` | no |

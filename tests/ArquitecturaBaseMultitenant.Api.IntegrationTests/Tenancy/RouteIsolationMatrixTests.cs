@@ -1,3 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Notifications;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -129,6 +134,9 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             cases[route] = Shared(PlatformWide);
         cases["GET /api/platform/scheduled-jobs/{id}"] = Shared("El id es la clave pública de un trabajo instalado, sin datos de una organización");
         cases["POST /api/notifications/{id}/read"] = Shared(ViewerNotification);
+        cases["GET /api/notifications/entries/{id}"] = Foreign(w => Business(Entry(w)));
+        cases["PUT /api/notifications/entries/{id}/saved"] = Foreign(w => Business(Entry(w) + "/saved"));
+        cases["DELETE /api/notifications/entries/{id}/saved"] = Foreign(w => Business(Entry(w) + "/saved"));
         AddAssistantCases(cases);
         AddWhatsAppCases(cases);
         AddFormsCases(cases);
@@ -381,6 +389,7 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             }, "invitationId");
         }
         world.Foreign["module-request"] = await RejectedRequestAsync(world);
+        world.Foreign["notice-entry"] = await NoticeEntryAsync(world);
         world.Foreign["domain"] = await CreatedIdAsync(foreign, "/api/organization/settings/domains",
             new { domain = world.OrganizationMark + ".example.test" }, "id");
         world.Foreign["data-export"] = await CreatedIdAsync(world.ForeignClients[Caller.Consumer],
@@ -388,6 +397,26 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         world.Foreign["login-method"] = await CreatedIdAsync(world.ForeignClients[Caller.Consumer], "/api/me/login-methods",
             new { email = world.PersonMark + "@example.test" }, "methodId");
         return world;
+    }
+
+    private static string Entry(World world) => $"/api/notifications/entries/formApproved:{world.B("notice-entry")}";
+
+    private async Task<Guid> NoticeEntryAsync(World world)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(world.OrganizationB, TenantKind.Business);
+        var occurrence = Guid.CreateVersion7();
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            Assert.True(await services.GetRequiredService<INoticeHistoryWriter>().AddAsync(new NoticeHistoryItem("formApproved", world.OwnerB.UserId,
+                Guid.CreateVersion7(), Guid.CreateVersion7(), occurrence, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime,
+                world.OrganizationMark, "S-000082"), ct));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        return await services.GetRequiredService<ApplicationDbContext>().Set<NoticeEntry>().Where(row => row.OccurrenceId == occurrence)
+            .Select(row => row.Id).SingleAsync(Ct);
     }
 
     private async Task<Guid> RejectedRequestAsync(World world)

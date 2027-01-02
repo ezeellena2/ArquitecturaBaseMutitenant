@@ -112,6 +112,7 @@ whatsapp | Integrations | no | Conecta programas y no personas: el vencimiento d
 whatsapp | Helpdesk | pendiente | B8b permite enviar un pedido desde el número vinculado tras E2 y E3: docs/plans/soporte/plan.md
 
 # resolver: que aparezca en «Para resolver» o en la campana de quien puede hacer algo.
+resolver | comun | sí | NoticeHistoryNotificationSource
 resolver | cuenta | sí | PersonalLoginMethodNotificationSource
 resolver | organizacion | sí | OrganizationDomainPendingItems
 resolver | marca | no | Cambiar los colores o la letra termina en el pedido y no deja tareas pendientes
@@ -125,6 +126,21 @@ resolver | Assistant | pendiente | Ver en la campana que el gasto del mes llegó
 resolver | Forms | sí | FormApprovalPendingItems, FormApprovalsNotificationSource, FormPublicationNotificationSource, FormRuleNoticeNotificationSource, FormDocumentNotificationSource
 resolver | Integrations | sí | IntegrationCredentialExpiryNotificationSource
 resolver | Helpdesk | sí | HelpdeskDeliveryNotificationSource, HelpdeskNotificationSource
+
+# novedades: encontrar después, en Avisos, lo que ya pasó con algo suyo.
+novedades | cuenta | no | Un cambio en cómo entrás se avisa por correo aunque no abras la app, y vale en todas las organizaciones
+novedades | organizacion | pendiente | Enterarse de que un módulo se prendió, venció o cambió: docs/plans/modulos-y-suscripciones/plan.md
+novedades | marca | no | Cambiar los colores no le pide nada a nadie y se ve apenas se guarda
+novedades | usuarios | pendiente | Encontrar cuándo te sumaron a una empresa o te cambiaron el rol: docs/backlog.md, Cuentas, organizaciones y Plataforma
+novedades | empresas | pendiente | Encontrar cuándo te sumaron a una empresa: docs/backlog.md, Cuentas, organizaciones y Plataforma
+novedades | pagina-publica | no | Publicar la página lo decide quien la administra, que ya ve el resultado en su pantalla
+novedades | personal | no | El espacio personal no tiene membresía ni período: su campana muestra solo lo que espera
+novedades | plataforma | no | Un operador no es miembro de ninguna organización y no tiene un período donde guardarlas
+novedades | WhatsApp | no | Cada chat ya guarda lo que pasó y su bandeja marca lo que no se leyó
+novedades | Assistant | no | La conversación guarda cada respuesta y cada propuesta con su resultado
+novedades | Forms | sí | FormDecisionNoticeHistorySource, FormApprovalNoticeIssuer
+novedades | Integrations | no | Una credencial es de la organización y lo que cambia se busca en la auditoría
+novedades | Helpdesk | pendiente | Encontrar en Avisos la respuesta a un pedido ya cerrado: docs/plans/soporte/plan.md
 
 # inicio: su tarjeta en el Inicio, o lo de la persona con cada organización.
 inicio | cuenta | no | La cuenta es de la persona y no de la organización: si le falta algo, se lo dice la campana
@@ -142,7 +158,7 @@ inicio | Integrations | no | Una credencial se crea una vez y casi no se mira: l
 inicio | Helpdesk | no | La entrada al pie del menú no cambia la portada que eligen las asignaciones
 
 # en-vivo: que la pantalla se actualice sola cuando otro cambia algo.
-en-vivo | comun | sí | NotificationService
+en-vivo | comun | sí | NotificationReadWriter, NoticeHistoryWriter, NoticeHistoryLiveNoticeGuard
 en-vivo | cuenta | sí | LoginMethodLinker, AccountRecoverySignalIssuer, BusinessOrganizationCreator
 en-vivo | organizacion | sí | OrganizationDomainVerifier, OrganizationModuleWriter
 en-vivo | marca | no | La sesión obtiene la marca al actualizar el perfil y al recargar la página
@@ -205,6 +221,7 @@ baja-de-cuenta | Integrations | no | La credencial es de la organización: borra
 baja-de-cuenta | Helpdesk | sí | HelpdeskAccountDeletionParticipant
 
 # fin-de-membresia: qué se borra cuando alguien deja la organización.
+fin-de-membresia | comun | sí | NoticeEntriesMembershipEndParticipant
 fin-de-membresia | cuenta | no | Al borrar la cuenta, cada membresía termina por el camino de usuarios, que ya avisa a los módulos
 fin-de-membresia | organizacion | no | Lo que alguien configuró sigue valiendo para los demás aunque se vaya
 fin-de-membresia | marca | no | El diseño sigue siendo de la organización aunque se retire quien lo cambió

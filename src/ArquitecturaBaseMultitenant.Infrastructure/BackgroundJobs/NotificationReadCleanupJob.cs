@@ -1,4 +1,5 @@
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -9,11 +10,12 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Borra una vez por día qué avisos de la campana se abrieron hace más de 90 días (base de la 12), en tandas y con un scope por
-/// tanda, hasta que no queda ninguno o se termina el presupuesto de <see cref="CleanupDrain"/>.
+/// Borra una vez por día qué avisos de la campana se abrieron hace más de 90 días (base de la 12) y las novedades vencidas de cada
+/// organización, también de una suspendida, en tandas y con un scope por tanda, hasta que no queda ninguno o se termina el presupuesto de <see cref="CleanupDrain"/>.
 /// </summary>
 internal sealed partial class NotificationReadCleanupJob(
     IServiceScopeFactory scopes,
+    TenantJobRunner runner,
     TimeProvider clock,
     ILogger<NotificationReadCleanupJob> logger) : IScheduledJob
 {
@@ -42,7 +44,16 @@ internal sealed partial class NotificationReadCleanupJob(
 
         try
         {
-            var completed = await CleanupDrain.RunAsync(clock, [reads], ct);
+            var entries = await runner.DiscoverLanesAsync(
+                async (services, token) => (await services.GetRequiredService<INoticeHistoryService>().ListOrganizationsWithExpiredAsync(token)).Value,
+                async (services, token) =>
+                {
+                    var removed = (await services.GetRequiredService<INoticeHistoryService>().CleanupExpiredAsync(token)).Value;
+                    progress.Affected += removed;
+                    return removed != 0;
+                }, ct);
+            var completed = await CleanupDrain.RunAllAsync(clock, [reads, .. entries],
+                exception => ExceptionLog.Write(logger, Id, exception), ct);
             if (!completed) CleanupDrain.LogUnfinished(logger, Id);
             return progress.Finish(completed);
         }
@@ -53,7 +64,7 @@ internal sealed partial class NotificationReadCleanupJob(
     }
 
     // Cuántas filas, nunca cuáles.
-    [LoggerMessage(Level = LogLevel.Information, Message = "Notification read cleanup removed {Count} reads")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Notification read cleanup removed {Count} rows")]
     private static partial void LogRemoved(ILogger logger, long count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Notification read cleanup failed: {Failure}")]

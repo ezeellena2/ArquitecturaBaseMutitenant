@@ -1,11 +1,13 @@
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using FluentValidation;
 
 namespace ArquitecturaBaseMultitenant.Application.Validation.Platform;
 
+/// <summary>Cotas de la configuración de Plataforma. Lo que no viene conserva lo guardado, así un cliente anterior no lo pisa.</summary>
 internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator<UpdatePlatformSettingsRequest>
 {
     public UpdatePlatformSettingsRequestValidator()
@@ -30,10 +32,7 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
         RuleFor(request => request.ClosedInvitationRetentionDays)
             .InclusiveBetween(PlatformSettingsLimits.MinClosedInvitationRetentionDays, PlatformSettingsLimits.MaxClosedInvitationRetentionDays)
             .WithMessage(_ => ValidationTexts.NumberRange);
-        RuleFor(request => request.IntegrationFeedbackRetentionDays)
-            .InclusiveBetween(PlatformSettingsLimits.MinIntegrationFeedbackRetentionDays,
-                PlatformSettingsLimits.MaxIntegrationFeedbackRetentionDays)
-            .WithMessage(_ => ValidationTexts.NumberRange);
+        AddNewerRetention();
         When(request => request.OutboxValidity is not null, () =>
         {
             RuleFor(request => request.OutboxValidity!.BotAutoReplyMinutes).ValidOutboxValidity(
@@ -70,6 +69,16 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
             RuleFor(request => request.RateLimits!.WhatsAppWebhook).Quota(quota);
             RuleFor(request => request.RateLimits!.IntegrationCall).SetValidator(quota!);
         });
+    }
+
+    private void AddNewerRetention()
+    {
+        RuleFor(request => request.IntegrationFeedbackRetentionDays)
+            .InclusiveBetween(PlatformSettingsLimits.MinIntegrationFeedbackRetentionDays,
+                PlatformSettingsLimits.MaxIntegrationFeedbackRetentionDays)
+            .WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.NoticeHistoryRetentionDays)
+            .InclusiveBetween(NoticeEntry.MinRetentionDays, NoticeEntry.MaxRetentionDays).WithMessage(_ => ValidationTexts.NumberRange);
     }
 }
 

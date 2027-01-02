@@ -33,7 +33,7 @@ internal sealed class FormApprovalsNotificationSource(IFormApprovalReader reader
             {
                 var count = VersionWireFormatter.Format(row.Count);
                 return new NotificationItem(
-                    $"{Kind}:{row.DefinitionId:D}:{count}:{row.LastTaskId:D}", Kind,
+                    $"{Kind}:{row.DefinitionId:D}", Kind,
                     new Dictionary<string, string> { ["formName"] = row.Name, ["count"] = count },
                     row.LastRequestedAtUtc,
                     $"{ReturnUrls.OrganizationFormsPath}/{row.DefinitionId:D}/respuestas?vista=por-aprobar&respuesta={row.FirstTaskId:D}",

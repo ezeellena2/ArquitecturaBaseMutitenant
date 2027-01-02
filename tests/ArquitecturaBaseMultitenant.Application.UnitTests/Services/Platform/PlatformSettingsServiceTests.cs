@@ -332,6 +332,54 @@ public sealed class PlatformSettingsServiceTests
         Assert.Equal(0, unitOfWork.Transactions);
     }
 
+    [Fact]
+    public async Task Notice_retention_is_audited_once_and_older_clients_keep_it()
+    {
+        using var fixture = new ServiceFixture<PlatformSettingsService>(new UpdatePlatformSettingsRequestValidator());
+        var repository = new StubRepository();
+        var audit = new StubEvents();
+        var work = new FakeUnitOfWork();
+        var service = Create(fixture, repository, audit, work);
+        var request = new UpdatePlatformSettingsRequest(ConsumerSignupMode.Open, BusinessSignupMode.Open, 1,
+            Sales, Support, repository.Settings!.Version, "Reducir el historial");
+        Assert.True((await service.UpdateAsync(request with { NoticeHistoryRetentionDays = 30 }, Ct)).IsSuccess);
+        Assert.Equal(30, repository.Settings.NoticeHistoryRetentionDays);
+        Assert.Equal(1, work.Transactions);
+        var item = Assert.Single(audit.Items);
+        Assert.Equal(SecurityEventType.PlatformSettingsChanged, item.Type);
+        using var changes = JsonDocument.Parse(item.Changes!);
+        var retention = changes.RootElement.GetProperty("noticeHistoryRetentionDays");
+        Assert.Equal(90, retention.GetProperty("before").GetInt32());
+        Assert.Equal(30, retention.GetProperty("after").GetInt32());
+
+        Assert.True((await service.UpdateAsync(request with { MaxOwnedOrganizations = 2 }, Ct)).IsSuccess);
+        Assert.Equal(30, repository.Settings.NoticeHistoryRetentionDays);
+        Assert.DoesNotContain("noticeHistoryRetentionDays", audit.Items.Last().Changes ?? string.Empty);
+    }
+
+    [Theory]
+    [InlineData(20, false)]
+    [InlineData(400, false)]
+    [InlineData(45, true)]
+    public async Task Invalid_or_stale_retention_does_not_change_the_settings(int days, bool stale)
+    {
+        using var fixture = new ServiceFixture<PlatformSettingsService>(new UpdatePlatformSettingsRequestValidator());
+        var repository = new StubRepository();
+        var audit = new StubEvents();
+        var service = Create(fixture, repository, audit, new FakeUnitOfWork());
+        var version = repository.Settings!.Version + (stale ? 1u : 0u);
+        var result = await service.UpdateAsync(new(ConsumerSignupMode.Open, BusinessSignupMode.Open, 2,
+            Sales, Support, version, "Ajustar historial")
+        { NoticeHistoryRetentionDays = days }, Ct);
+        Assert.True(result.IsFailure);
+        Assert.Equal(stale ? Domain.Common.RequestErrors.ConcurrencyConflict.Code : "Validation.Failed",
+            result.Error.Code);
+        Assert.Equal(90, repository.Settings.NoticeHistoryRetentionDays);
+        Assert.Equal(1, repository.Settings.MaxOwnedOrganizations);
+        Assert.False(repository.Marked);
+        Assert.Empty(audit.Items);
+    }
+
     private static PlatformRateLimitsInput Input(PlatformRateLimits limits) => new(Quota(limits.Ip), Quota(limits.PublicIp),
         Quota(limits.Identity), Quota(limits.Tenant), Quota(limits.LoginCode), Quota(limits.LoginVerify),
         Quota(limits.InvitationPreview), Quota(limits.InvitationAccept), Quota(limits.AssistantQuickQuery),

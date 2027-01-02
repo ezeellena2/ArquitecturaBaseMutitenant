@@ -269,6 +269,7 @@ G035 y G056 no tienen trabajo: en el celular son pantallas de WhatsApp.
 - **Al ordenar Empresas por zona horaria, el orden no sigue las ciudades que ves.** Ordena por el id IANA. `CompanyReader.cs`.
 - **No se le puede preguntar al Asistente «¿qué dominio tenemos verificado?» ni «¿qué zona horaria usamos?».** Hay que entrar a Configuración. Falta una lectura con el permiso de esa pantalla. `Application/Services/OrganizationSettings/`.
 - **No se le puede preguntar al Asistente «¿está publicada nuestra página y qué teléfono muestra?».** Hoy solo cuenta si quedó en borrador o despublicada, entre lo pendiente. Falta su lectura. `Application/Services/PublicSite/`.
+- **No hay novedad cuando te suman a una empresa o te cambian el rol.** Hoy te enterás al ver el menú distinto. Falta que Usuarios y Empresas llamen a `INoticeHistoryWriter` y declaren su `INoticeHistorySource`.
 - **Los dominios de una organización solo se ordenan por dominio,** no por Estado ni TXT. `TenantDomainReader.cs`.
 - **«Datos de las personas» no está junto a Usuarios y Roles en el menú, como en el dibujo.** Un módulo no puede sumar enlaces a una sección del núcleo. `useNavigation.ts`.
 - **Si se borra `Email:AppName`, cambia el nombre que muestran las aplicaciones autenticadoras nuevas.** Darle su clave propia. `PlatformFactorSecrets.cs`.
