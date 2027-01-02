@@ -48,11 +48,9 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
         if (query.Filters.Type is { } type) tickets = tickets.Where(x => x.Type == type);
         if (query.Filters.CreatedFromUtc is { } from) tickets = tickets.Where(x => x.CreatedAtUtc >= from);
         if (query.Filters.CreatedToUtc is { } to) tickets = tickets.Where(x => x.CreatedAtUtc < to);
-        if (query.Filters.Status == "Open") tickets = Open(tickets);
-        else if (query.Filters.Status is { } status)
+        if (query.Filters.SelectedStatuses() is { } statuses)
         {
-            var exact = Enum.Parse<HelpdeskRequestStatus>(status);
-            tickets = tickets.Where(x => x.Status == exact);
+            tickets = tickets.Where(x => statuses.Contains(x.Status));
         }
         // Un acierto en un título oculto revelaría su contenido aun si solo se entregara el contador.
         tickets = query.HidePrivateTitles

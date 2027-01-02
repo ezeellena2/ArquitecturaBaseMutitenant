@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
@@ -21,6 +22,25 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 /// <summary>Desde el registro de la aplicación hasta SOP simulado. El transporte pierde cada acuse después de guardar.</summary>
 public sealed partial class PlatformJiraConsumerTests
 {
+    [Fact]
+    public async Task Incidents_reach_Jira_only_when_the_installation_enables_it()
+    {
+        await using var database = new ApiFactory();
+        await database.InitializeAsync();
+        foreach (var enabled in new[] { false, true })
+        {
+            await using var host = database.WithWebHostBuilder(builder =>
+            {
+                HelpdeskTestHost.Configure(builder, syncWorker: false);
+                if (enabled) builder.UseSetting("Helpdesk:IncidentWritesEnabled", "true");
+            });
+            await using var scope = host.Services.CreateAsyncScope();
+            Assert.Equal(enabled, scope.ServiceProvider.GetService<IHelpdeskIncidentAutomation>() is not null);
+            Assert.Equal(enabled, scope.ServiceProvider.GetService<IHelpdeskIncidentSyncStep>() is not null);
+            Assert.Equal(enabled, scope.ServiceProvider.GetService<IHelpdeskOrganizationIncidentClient>() is not null);
+        }
+    }
+
     [Fact]
     public async Task Automatic_incidents_recover_their_own_receipts_in_two_organizations_and_platform()
     {

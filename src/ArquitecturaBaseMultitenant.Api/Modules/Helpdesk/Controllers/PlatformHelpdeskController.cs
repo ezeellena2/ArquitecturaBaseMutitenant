@@ -35,7 +35,7 @@ public sealed class PlatformHelpdeskController(IPlatformHelpdeskService service,
     public async Task<IActionResult> List([FromQuery] PlatformHelpdeskRequestsHttpQuery query, CancellationToken ct) =>
         (await service.ListAsync(new PlatformHelpdeskQuery(query.Search, query.Type, query.Status?.ToString(),
             query.CreatedFromUtc, query.CreatedToUtc, query.After, query.Limit, query.OrganizationId,
-            query.DeliveryState, query.Sort), ct)).ToActionResult(this);
+            query.DeliveryState, query.Sort, query.Statuses), ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<PlatformHelpdeskRequestDetailResponse>(200)]

@@ -17,7 +17,7 @@ Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte est
 
 ## Paso a paso
 
-1. Buscá por título o número, aunque el pedido sea anterior a los que ves. Podés filtrar por **Tipo**, **Estado**, **Jira** y fecha. El filtro **Organización** requiere además **Ver organizaciones**.
+1. Buscá por título o número, aunque el pedido sea anterior a los que ves. Podés filtrar por **Tipo**, **Estado**, **Jira** y fecha. En **Estado** podés elegir varios a la vez. El filtro **Organización** requiere además **Ver organizaciones**.
 2. Los pedidos más recientes aparecen primero. Podés ordenar por pedido, tipo, estado, llegada o número de Jira. Tocá **Ver más** para sumar la tanda siguiente.
 3. Elegí el título. En **Detalle del pedido**, revisá la organización, la descripción, el estado, el origen y la visibilidad. Si necesitás ver una imagen, elegí **Ver captura 1** o el número correspondiente.
 4. Si el pedido ya llegó a Jira y tiene un enlace disponible, el botón **Abrir** con el número del pedido lo abre en otra pestaña.
@@ -28,6 +28,10 @@ Para que quien hizo el pedido reciba tu respuesta en la aplicación, empezá el 
 
 <Frame caption="El estado del pedido y su entrega a Jira se consultan por separado.">
   <img src="/manual/plataforma/img/soporte-bandeja.jpg" alt="Bandeja de Soporte con los totales, la columna Jira y el botón Ver más al pie de los pedidos." />
+</Frame>
+
+<Frame caption="El filtro de estado admite más de una opción y se puede limpiar sin tocar los demás filtros.">
+  <img src="/manual/plataforma/img/soporte-estados.jpg" alt="Bandeja de Soporte de Plataforma filtrada por Recibido y En curso, con el menú de estados abierto." />
 </Frame>
 
 ## Revisar una entrega a Jira
@@ -59,13 +63,15 @@ Tocá la referencia para consultar **Diagnóstico**. Ahí podés ver la categor�
 
 ### Incidentes de Plataforma y de organizaciones en Jira
 
-Los incidentes automáticos se prueban con Jira simulado. La captura y el envío reales siguen desactivados. Para crear el incidente, el simulador usa la conexión general de Jira de Plataforma. Si falta esa conexión o la aplicación no puede leer su clave, el incidente queda pendiente. No hace falta que un operador mantenga abierta su sesión.
+Con Soporte instalado, la aplicación registra sola sus fallas inesperadas, tanto las de un pedido de la pantalla como las de un trabajo de fondo. Lo que hace un operador y lo que no es de ninguna organización queda en Plataforma. Las fallas de la base de datos, de la mensajería y del propio Soporte no crean incidentes.
+
+El envío de esas fallas a Jira está apagado hasta que quien instala la aplicación lo habilite. Mientras tanto se consultan acá. Con el envío habilitado se usa la conexión general de Jira de Plataforma. Si falta esa conexión o la aplicación no puede leer su clave, el incidente queda pendiente. No hace falta que un operador mantenga abierta su sesión.
 
 En el proyecto **SOP**, una falla de Plataforma lleva una referencia propia y un resumen fijo. Una falla de una organización lleva las referencias internas de la organización y del pedido, con el resumen «No se pudo procesar la solicitud». Si la misma falla afecta a dos organizaciones y a Plataforma, se gestionan tres incidentes independientes. El diagnóstico queda en la aplicación. No se envían nombres, datos de contacto ni el mensaje del error.
 
-En la simulación, la aplicación busca el incidente después de guardar la falla. Si se interrumpe el envío, la tarea diaria vuelve a buscarlo por su referencia antes de intentar crearlo. También revisa los cierres aunque la falla no se repita.
+Con el envío habilitado, la aplicación busca el incidente después de guardar la falla. Si se interrumpe el envío, la tarea diaria vuelve a buscarlo por su referencia antes de intentar crearlo. También revisa los cierres aunque la falla no se repita.
 
-Cuando el incidente pasa a **Listo** en Jira simulado, queda resuelto en la aplicación. Si la misma falla vuelve a ocurrir, se cuenta cada repetición y se reabre una sola vez por resolución. Un reintento o una confirmación de entrega perdida no suman otra reapertura. Después de una nueva resolución puede volver a abrirse.
+Cuando el incidente pasa a **Listo** en Jira, queda resuelto en la aplicación. Si la misma falla vuelve a ocurrir, se cuenta cada repetición y se reabre una sola vez por resolución. Un reintento o una confirmación de entrega perdida no suman otra reapertura. Después de una nueva resolución puede volver a abrirse.
 
 Para consultar un pedido de una persona, elegí **Pedidos** y abrí su pedido.
 
@@ -102,6 +108,8 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 ## Para probar
 
+- Con Jira simulado y el envío a Jira apagado, provocá un error inesperado en una pantalla de una organización. En **Incidentes** debe aparecer una sola falla con esa organización como origen. Repetila y comprobá que suba **Veces**. Provocá otra desde Plataforma y verificá que no aparezca en ninguna organización. En ningún caso debe verse el mensaje del error ni crearse un incidente en Jira.
+- Elegí **Recibido** y **Resuelto** en **Estado**. Comprobá que la bandeja muestre solo esos pedidos y que el total coincida. Abrí uno, volvé y verificá que los dos estados sigan elegidos.
 - Con dos copias de prueba y Jira simulado, interrumpí el envío después de guardar la falla. Comprobá que la tarea diaria de la otra copia recupere el incidente una sola vez. Pasalo a **Listo** y verificá que se cierre sin esperar otra falla.
 - Con Jira simulado, quitá la conexión general de prueba. Comprobá que la falla global quede pendiente. Restaurá la conexión ficticia y simulá que se pierde la confirmación del alta. En **SOP** debe haber un solo incidente con la referencia y el resumen seguro, sin datos de la organización ni de personas.
 - Simulá la misma falla en dos organizaciones y en Plataforma. Perdé la confirmación de cada alta y comprobá que haya tres incidentes distintos, sin duplicados ni diagnóstico. Resolvé el de la primera organización y repetí allí la falla dos veces. Solo ese incidente debe reabrirse, con un único comentario.

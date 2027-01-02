@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 
-/// <summary>Una unidad de trabajo nueva por incidente. Solo se compone en el banco con los tres puertos simulados.</summary>
+/// <summary>Una unidad de trabajo nueva por incidente. Se compone solo si la instalación habilitó la salida de fallas.</summary>
 internal sealed class HelpdeskIncidentAutomationRunner(HelpdeskIncidentAutomationReader reader, TenantJobRunner runner,
     HelpdeskAvailability availability) : IHelpdeskIncidentAutomation
 {

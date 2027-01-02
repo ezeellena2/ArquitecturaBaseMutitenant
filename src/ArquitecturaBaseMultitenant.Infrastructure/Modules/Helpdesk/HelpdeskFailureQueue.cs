@@ -18,9 +18,26 @@ internal sealed class HelpdeskFailureQueue
     internal void RecordDrop() => Interlocked.Increment(ref dropped);
     internal bool Suppressed => suppressed.Value;
 
+    // Una misma falla pasa por varios registros del mismo pedido: cuenta la primera, que es la más cercana al problema.
+    private readonly Lock recentGate = new();
+    private readonly HashSet<(string Trace, Guid? Organization, string? Type)> recent = [];
+    private readonly Queue<(string Trace, Guid? Organization, string? Type)> order = new();
+
     internal void Write(HelpdeskFailure failure)
     {
+        if (failure.TraceId is { } trace && !IsFirst((trace, failure.Key.OrganizationId, failure.ExceptionType))) return;
         if (!channel.Writer.TryWrite(failure)) RecordDrop();
+    }
+
+    private bool IsFirst((string Trace, Guid? Organization, string? Type) seen)
+    {
+        lock (recentGate)
+        {
+            if (!recent.Add(seen)) return false;
+            order.Enqueue(seen);
+            if (order.Count > Capacity) recent.Remove(order.Dequeue());
+            return true;
+        }
     }
 
     internal bool TryRead([NotNullWhen(true)] out HelpdeskFailure? failure) => channel.Reader.TryRead(out failure);

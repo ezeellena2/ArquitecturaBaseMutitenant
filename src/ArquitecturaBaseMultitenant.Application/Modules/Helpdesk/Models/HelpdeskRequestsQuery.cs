@@ -24,10 +24,21 @@ public sealed record HelpdeskRequestsQuery : CursorRequest
 
     public HelpdeskRequestType? Type { get; init; }
     public string? Status { get; init; }
+    /// <summary>Varios estados a la vez. No se combina con <see cref="Status"/>, que conserva el filtro de un solo valor.</summary>
+    public IReadOnlyList<HelpdeskRequestStatus>? Statuses { get; init; }
     public DateTime? CreatedFromUtc { get; init; }
     public DateTime? CreatedToUtc { get; init; }
     public Guid? RequestedByUserId { get; init; }
     public bool OnlyUnseen { get; init; }
+
+    /// <summary>Los estados pedidos, ya validados, o nulo si no se filtra. Open reúne los recibidos y en curso.</summary>
+    public HelpdeskRequestStatus[]? SelectedStatuses() => this switch
+    {
+        { Statuses.Count: > 0 } => [.. Statuses.Distinct()],
+        { Status: null } => null,
+        { Status: "Open" } => [HelpdeskRequestStatus.Received, HelpdeskRequestStatus.InProgress],
+        _ => [Enum.Parse<HelpdeskRequestStatus>(Status)],
+    };
 
     public override string ToString() => nameof(HelpdeskRequestsQuery);
 }
@@ -35,9 +46,10 @@ public sealed record HelpdeskRequestsQuery : CursorRequest
 public sealed record PlatformHelpdeskQuery
 {
     public PlatformHelpdeskQuery(string? search, HelpdeskRequestType? type, string? status, DateTime? createdFromUtc,
-        DateTime? createdToUtc, string? after, int? limit, Guid? organizationId, HelpdeskDeliveryState? deliveryState, string? sort)
+        DateTime? createdToUtc, string? after, int? limit, Guid? organizationId, HelpdeskDeliveryState? deliveryState, string? sort,
+        IReadOnlyList<HelpdeskRequestStatus>? statuses = null)
     {
-        Filters = new(search, type, status, createdFromUtc, createdToUtc, after, limit);
+        Filters = new(search, type, status, createdFromUtc, createdToUtc, after, limit) { Statuses = statuses };
         OrganizationId = organizationId;
         DeliveryState = deliveryState;
         Sort = sort ?? "-receivedAt";

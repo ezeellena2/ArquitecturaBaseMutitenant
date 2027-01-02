@@ -8,20 +8,22 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.Contracts;
 public enum HelpdeskStatusFilter { Open, Received, InProgress, Resolved, Deleted }
 
 public sealed record OwnHelpdeskRequestsHttpQuery(string? Search, HelpdeskRequestType? Type, HelpdeskStatusFilter? Status,
-    DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit, bool? OnlyUnseen = null)
+    DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit, bool? OnlyUnseen = null,
+    HelpdeskRequestStatus[]? Statuses = null)
 {
     public override string ToString() => nameof(OwnHelpdeskRequestsHttpQuery);
 }
 
 public sealed record HelpdeskRequestsHttpQuery(string? Search, HelpdeskRequestType? Type, HelpdeskStatusFilter? Status,
-    DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit, Guid? RequestedByUserId)
+    DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit, Guid? RequestedByUserId,
+    HelpdeskRequestStatus[]? Statuses = null)
 {
     public override string ToString() => nameof(HelpdeskRequestsHttpQuery);
 }
 
 public sealed record PlatformHelpdeskRequestsHttpQuery(string? Search, HelpdeskRequestType? Type, HelpdeskStatusFilter? Status,
     DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? Sort, string? After, int? Limit,
-    Guid? OrganizationId, HelpdeskDeliveryState? DeliveryState)
+    Guid? OrganizationId, HelpdeskDeliveryState? DeliveryState, HelpdeskRequestStatus[]? Statuses = null)
 {
     public override string ToString() => nameof(PlatformHelpdeskRequestsHttpQuery);
 }

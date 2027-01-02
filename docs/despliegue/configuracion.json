@@ -3271,6 +3271,21 @@
       "tarea": null
     },
     {
+      "clave": "Helpdesk:IncidentWritesEnabled",
+      "grupo": "Soporte",
+      "descripcion": "Crea y actualiza en Jira los incidentes de las fallas automáticas, con referencias internas y un resumen fijo. Apagada, las fallas se siguen registrando y mostrando en la aplicación.",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/Configuration/HelpdeskOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Helpdesk/Configuration/HelpdeskOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Helpdesk:JoinWritesEnabled",
       "grupo": "Soporte",
       "descripcion": "Permite ofrecer y guardar adhesiones a pedidos compartidos. Activar solo en el despliegue siguiente, cuando todos los despachadores reconozcan IsJoin. Al desactivarla se conservan las adhesiones anteriores.",

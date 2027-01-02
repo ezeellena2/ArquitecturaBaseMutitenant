@@ -157,7 +157,9 @@ public partial class Program
         ArquitecturaBaseMultitenant.Api.Modules.Helpdesk.HelpdeskApiModule.AddHelpdeskApiModule(
             ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskModule.AddHelpdeskModule(
                 ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.AddHelpdeskModule(builder.Services, builder.Configuration, isOpenApiExporter),
-                isOpenApiExporter || ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.IsConfigured(builder.Configuration)));
+                isOpenApiExporter || ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.HelpdeskModule.IsConfigured(builder.Configuration),
+                incidentWrites: builder.Configuration.GetValue<bool>("Helpdesk:IncidentWritesEnabled"),
+                failureHost: typeof(Program).Assembly));
 
         var app = builder.Build();
         _ = app.Services.GetRequiredService<WorkFunctionCatalog>();

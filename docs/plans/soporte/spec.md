@@ -142,7 +142,7 @@ Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-
 | Método y ruta | Permiso | Entra | Sale |
 |---|---|---|---|
 | `GET limits` | `helpdesk.request` | — | 200 · topes, tipos de captura y si hay dónde guardarlas |
-| `GET own-requests` | `helpdesk.request` | `search` (título o número), `type`, `status` (también `Open`), `createdFromUtc`, `createdToUtc`, `after` y `limit` (10 de entrada, máximo 100) | 200 · tanda con id, número, tipo, título, estado y su fecha, alta y si es privado |
+| `GET own-requests` | `helpdesk.request` | `search` (título, descripción o número), `type`, `status` (también `Open`) o `statuses` (varios), `createdFromUtc`, `createdToUtc`, `after` y `limit` (10 de entrada, máximo 100) | 200 · tanda con id, número, tipo, título, estado y su fecha, alta y si es privado |
 | `GET requests` | `helpdesk.readall` | lo mismo y `requestedByUserId` | 200 · igual, con quién lo pidió |
 | `GET requests/{id}` | `helpdesk.request` o `helpdesk.readall`, y la regla D1 | — | 200 · lo anterior más detalle, origen, pantalla, capturas y `can` |
 | `POST requests` | `helpdesk.request` | multipart: `type`, `title` (120), `description` (4.000), `visibility`, `screen?`, `screenPath?`, `lastTraceId?`, `files[]`, con `Idempotency-Key` | 202 · id, título y estado |
@@ -154,7 +154,7 @@ Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-
 
 | Método y ruta | Permiso | Sale |
 |---|---|---|
-| `GET requests` | `platform.helpdesk.read` | 200 · tanda con organización, título, tipo, estado, número, llegada, si es privado, su salida a Jira y el enlace, más los totales de abiertos y de los que falta pasar. Acepta `search` (título o número), `sort`, organización, tipo, estado, salida, fecha, `after` y `limit`. El orden inicial es por alta descendente. «Ver más» conserva el orden elegido y la búsqueda recorre la bandeja completa. Los tres contadores indican si superan 1.000 con `requests.totalCapped`, `openCapped` y `pendingDeliveryCapped` |
+| `GET requests` | `platform.helpdesk.read` | 200 · tanda con organización, título, tipo, estado, número, llegada, si es privado, su salida a Jira y el enlace, más los totales de abiertos y de los que falta pasar. Acepta `search` (título o número), `sort`, organización, tipo, estado o varios estados, salida, fecha, `after` y `limit`. El orden inicial es por alta descendente. «Ver más» conserva el orden elegido y la búsqueda recorre la bandeja completa. Los tres contadores indican si superan 1.000 con `requests.totalCapped`, `openCapped` y `pendingDeliveryCapped` |
 | `GET requests/{id}`, `GET requests/{id}/captures/{fileId}` | `platform.helpdesk.read` | 200 · entra a la organización con `PlatformActionGuard`, que antes deja un `SecurityEvent` con el identificador del pedido y si era privado, nunca el título. Las capturas se abren de a una y cada una deja el suyo |
 | `GET settings`, `PUT settings` | `platform.settings.manage`; el `PUT`, con segundo factor reciente, `version` y `reason` | 200 · los cinco topes y su versión |
 
