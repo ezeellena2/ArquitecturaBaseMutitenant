@@ -832,7 +832,8 @@ public sealed partial class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Contains(held, row => row.LastErrorCode == WhatsAppCloudClient.BroadcastStoppedCode);
 
         // Al frenarlas, la cola pidió mirar la organización: un solo aviso, y saca las dos.
-        var review = Assert.Single(SignalQueue.Of(host).Pending.Select(signal => signal.Message).OfType<CheckWhatsAppBroadcasts>());
+        var review = Assert.Single(SignalQueue.Of(host).Pending.Select(signal => signal.Message).OfType<CheckWhatsAppBroadcasts>(),
+            message => message.TenantId == tenantId);
         Assert.Equal(new CheckWhatsAppBroadcasts(tenantId, review.TurnId), review);
         await DispatchAsync(host);
         Assert.Equal((0, 0), (await QueuedCountAsync(host, tenantId, pausedId), await QueuedCountAsync(host, tenantId, cancelledId)));

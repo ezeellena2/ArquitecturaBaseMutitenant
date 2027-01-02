@@ -11596,6 +11596,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("FromUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("GenerationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<int>("MaxTokens")
                         .HasColumnType("integer");
 

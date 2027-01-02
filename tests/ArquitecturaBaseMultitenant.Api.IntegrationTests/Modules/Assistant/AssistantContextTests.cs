@@ -649,6 +649,9 @@ public sealed partial class AssistantContextTests
         Assert.Equal(4L, await ColumnsAsync(isolated));
         Assert.False(db.Database.HasPendingModelChanges());
 
+        // La aplicación de hoy necesita el esquema de hoy para registrar la cuenta.
+        await migrator.MigrateAsync(cancellationToken: Ct);
+
         // 2. Con ContextJson o SubjectMemberIds en tenant.AssistantMessages (bajo RLS forzada): Down se niega sin romper RLS.
         using var client = AssistantTestData.Client(isolated);
         var owner = await AccountJourney.RegisterAsync(isolated, client, Ct);

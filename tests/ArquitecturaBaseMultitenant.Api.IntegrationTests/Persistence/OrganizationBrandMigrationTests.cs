@@ -34,8 +34,11 @@ public sealed class OrganizationBrandMigrationTests
         Assert.Equal(0, await CountTablesAsync());
         await migrator.MigrateAsync(migrations[index], ct);
         Assert.Equal(2, await CountTablesAsync());
-        var (tenantId, user) = await OrganizationBrandFixture.CreateAsync(isolated.Services, ct);
-        await OrganizationBrandFixture.SaveAsync(isolated.Services, tenantId, 0, "#121212", ct, user);
+        await using (await AuditChannelOnOldSchema.AddAsync(isolated, ct))
+        {
+            var (tenantId, user) = await OrganizationBrandFixture.CreateAsync(isolated.Services, ct);
+            await OrganizationBrandFixture.SaveAsync(isolated.Services, tenantId, 0, "#121212", ct, user);
+        }
 
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(migrations[index - 1], ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);

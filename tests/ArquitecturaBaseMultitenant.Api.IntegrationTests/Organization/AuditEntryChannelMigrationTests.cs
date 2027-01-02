@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 /// </summary>
 public sealed class AuditEntryChannelMigrationTests
 {
-    private const string Previous = "20270102021140_HelpdeskVideoFormats";
+    private const string Previous = "20270102040603_ClassificationGenerations";
     private const string Column = "20270102050642_AuditEntryChannel";
     private const string Index = "20270102050733_AuditEntryChannelIndex";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
