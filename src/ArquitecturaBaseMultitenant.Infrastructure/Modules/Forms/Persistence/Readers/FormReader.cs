@@ -69,6 +69,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             OfferWhen = row.Form.OfferWhen,
             DeactivatedAtUtc = row.DeactivatedAtUtc,
             ReadingJson = row.Version.ReadingJson,
+            Icon = row.Form.Icon,
         };
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
@@ -115,6 +116,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 OpenSends: null,
                 Retirement: null)
             {
+                Icon = row.Icon,
                 AppOnly = row.AppOnly,
                 CanLoad = row.CanLoad,
                 Pending = row.Pending,
@@ -191,6 +193,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row.DeactivatedByUserId,
             row.LastRecordNumber)
         {
+            Icon = row.Icon,
             SourceTemplateId = row.SourceTemplateId,
             SourceTemplateVersion = row.SourceTemplateVersion,
             OfferWhen = row.OfferWhen,
@@ -648,7 +651,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 row.Version.ReadingJson,
                 Version = new FormStoredPublishedVersionRow(row.Form.Id, row.Version.Id, row.Version.Number, row.Form.Prefix,
                     row.Version.Name, row.Version.Audience, row.Version.SubmitLabel, row.Version.QuestionsJson, row.Version.TitlesJson,
-                    row.Version.ContentHash, row.Version.MaxFileBytes, row.Version.AppOnly, row.Version.PublishedWithoutNumber),
+                    row.Version.ContentHash, row.Version.MaxFileBytes, row.Version.AppOnly, row.Version.PublishedWithoutNumber)
+                { Icon = row.Form.Icon },
             }).ToArrayAsync(ct);
         return [.. versions.Select(row => new FormDocumentCandidateRow(row.Version, FormReading.Read(row.ReadingJson)!))];
     }
@@ -755,6 +759,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                    {
                        Id = form.Id,
                        Name = form.Name,
+                       Icon = form.Icon,
                        ActiveName = version != null ? version.Name : null,
                        Prefix = form.Prefix,
                        Audience = form.Audience,
@@ -887,7 +892,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
              form.SourceTemplateId,
              form.SourceTemplateVersion,
              form.OfferWhen,
-             form.AutoLoad)).SingleOrDefaultAsync(ct);
+             form.AutoLoad,
+             form.Icon)).SingleOrDefaultAsync(ct);
 
     private IQueryable<FormStoredPublicationRow> QueryPublications(Guid tenantId, Guid formId, Guid? publicationId) =>
         from publication in context.Set<FormPublication>().AsNoTracking()
@@ -1039,12 +1045,13 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
         DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId, DateTime? DeactivatedAtUtc,
         Guid? DeactivatedByUserId, bool HasRecords, int LastRecordNumber, Guid? SourceTemplateId, int? SourceTemplateVersion,
-        string? OfferWhen, bool? AutoLoad);
+        string? OfferWhen, bool? AutoLoad, string? Icon);
 
     private sealed class FormSortRow
     {
         public Guid Id { get; init; }
         public string Name { get; init; } = string.Empty;
+        public string? Icon { get; init; }
         public string? ActiveName { get; init; }
         public string Prefix { get; init; } = string.Empty;
         public FormAudience Audience { get; init; }

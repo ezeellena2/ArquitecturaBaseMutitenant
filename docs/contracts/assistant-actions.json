@@ -428,6 +428,38 @@
       ]
     },
     {
+      "id": "formcatalogs.icon.edit",
+      "version": 1,
+      "kind": "edit",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formcatalogs.manage"
+      },
+      "module": "forms",
+      "saveRoute": "PUT api/organization/forms/catalogs/{id}/icon",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "business.forms.catalogs",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/forms/catalogs/{id}"
+      },
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "maxLength": 32
+        },
+        {
+          "name": "remove",
+          "type": "boolean",
+          "required": false
+        }
+      ]
+    },
+    {
       "id": "formdocuments.discard",
       "version": 1,
       "kind": "other",
@@ -814,6 +846,38 @@
           "type": "choices",
           "required": true,
           "maxItems": 500
+        }
+      ]
+    },
+    {
+      "id": "forms.icon.edit",
+      "version": 1,
+      "kind": "edit",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "module": "forms",
+      "saveRoute": "PUT api/organization/forms/{id}/icon",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "business.forms",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/forms/{id}"
+      },
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "maxLength": 32
+        },
+        {
+          "name": "remove",
+          "type": "boolean",
+          "required": false
         }
       ]
     },

@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
 /// <summary>
 /// Un formulario de la organización y su borrador editable (E14, §3 y §4). Su versión de concurrencia (<see cref="Version"/>) cambia
-/// únicamente al editar el borrador; la versión activa, el bloqueo del prefijo y la numeración de respuestas viven aparte en
+/// al editar el borrador o su emoji; la versión activa, el bloqueo del prefijo y la numeración de respuestas viven aparte en
 /// <see cref="FormDefinitionState"/> (T7). Borrarlo es lógico (E17, <see cref="ISoftDeletable"/>): sale de toda lectura, pero su
 /// prefijo queda reservado dentro de la organización, porque el índice único no se filtra.
 /// </summary>
@@ -27,6 +27,7 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public DateTime? DeletedAtUtc { get; private set; }
     public Guid? DeletedBy { get; private set; }
     public string Name { get; private set; } = string.Empty;
+    public string? Icon { get; private set; }
     public string Prefix { get; private set; } = string.Empty;
     public FormAudience Audience { get; private set; }
     public bool AppOnly { get; private set; }
@@ -39,6 +40,17 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
 
     private string? _readDraftJson;
     private FormDraft? _readDraft;
+
+    /// <summary>Cambia la marca del formulario según su estado vigente, sin tocar el contenido publicado.</summary>
+    public Result ChangeIcon(FormDefinitionState state, string? icon)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (IsDeleted || state.DefinitionId != Id || state.TenantId != TenantId) return FormDefinitionErrors.NotFound;
+        if (state.IsDeactivated) return FormDefinitionErrors.AlreadyDeactivated;
+        if (icon is not null && !FormIcon.IsValid(icon)) return FormIconErrors.Invalid;
+        Icon = icon;
+        return Result.Success();
+    }
 
     public static Result<FormDefinition> Create(string? name, string prefix, FormAudience audience, string? submitLabel,
         IReadOnlyList<FormDraftQuestionInput> questions, IReadOnlyList<FormDraftTitleInput> titles, FormReading? reading = null)

@@ -4,6 +4,14 @@
 
 Cómo se arma y se publica un formulario: el borrador, el circuito de la publicación, las condiciones, cálculos e ítems, el ciclo de vida (dar de baja, reactivar, borrar y copiar) y la biblioteca de plantillas. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
 
+## Emoji del formulario
+
+Desde el menú del formulario, quien puede administrarlo puede elegir, cambiar o quitar un emoji. El nombre queda visible. La elección es independiente de la carpeta, de las preguntas y de la versión publicada. Un formulario dado de baja no admite cambios.
+
+El Asistente puede preparar la propuesta en la aplicación. La persona revisa el formulario, el emoji actual y el elegido antes de guardar. Si alguien cambió el formulario, se vuelve a leer el detalle. Para una propuesta del Asistente hay que pedirla de nuevo. La edición del emoji no está disponible por WhatsApp ni por MCP.
+
+`Forms:IconEditingEnabled` abre la edición de los dos recursos y `Forms:IconsInWhatsApp`, apagada por ahora, el emoji en los mensajes ([plan](../plans/formularios/emoji/plan.md#cambios-al-contrato)).
+
 ## Formularios y publicación
 
 **Cómo se publica un formulario:**

@@ -1,10 +1,12 @@
 # Formularios y Flows
 
-**Revisado:** 2026-12-13
+**Revisado:** 2027-01-01
 
 Cubre cómo Formularios usa WhatsApp para mandar y recibir formularios, y lo que exige Meta en un Flow. Lo común del módulo (rutas, permisos y puertos) está en el [resumen](whatsapp.md).
 
 ## Formularios por WhatsApp
+
+En la simulación con emojis habilitados, el canal recibe el emoji separado del nombre del formulario y lo agrega solo si cabe junto con el nombre. Primero elige botones o lista por los nombres originales. Cada opción conserva su posición y su identificador. El límite es de 20 unidades para un botón y 24 para una fila. En la oferta automática se mide el texto completo del idioma elegido, incluida la explicación o los datos prellenados, con el límite de 1024. Si falta espacio, se omite el emoji. Se respetan los mensajes escritos por quien atiende. El emoji no interviene en la identificación del formulario, los permisos, la publicación ni el historial de respuestas.
 
 Formularios y WhatsApp se hablan solo por los puertos de `Application/Interfaces/Integrations/StructuredData/` (`IStructuredFormChannel`, `IStructuredFormSource`, `IStructuredRecordSink`, `IStructuredRecordSource`, `IStructuredContactSource`, `IStructuredDocumentConversation`), con su versión apagada si falta uno de los dos módulos. La conducta del formulario está en [Formularios](formularios.md).
 

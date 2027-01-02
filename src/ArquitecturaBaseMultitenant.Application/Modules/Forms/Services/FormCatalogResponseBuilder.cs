@@ -1,7 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -19,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFormReader formReader,
     IFormFolderReader folderReader, FormCatalogPresentationBuilder presentations, FormCatalogFiltersPolicy filters,
-    IUserDisplayNameReader names, IPermissionService permissions, ICurrentUser user)
+    IUserDisplayNameReader names, FormReaderAccessResolver access)
 {
     public async Task<Result<PagedResult<FormCatalogUsedByRow>>> ListUsedByAsync(Guid catalogId, CatalogUsedByRequest request,
         CancellationToken ct)
@@ -29,7 +27,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
     }
 
     public Task<bool> CanReadFormsAsync(CancellationToken ct) =>
-        user.UserId is { } me ? permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct) : Task.FromResult(false);
+        access.HasAsync(Permissions.Forms.Read, ct);
 
     /// <summary>Las filas del listado con su estado «No se puede usar» y «Lo usan» calculados en bloque para toda la página.</summary>
     public async Task<IReadOnlyList<FormCatalogRow>> RowsAsync(IReadOnlyList<FormCatalogStoredRow> catalogs,
@@ -43,11 +41,12 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         var badges = catalogs.Count > 0
             ? await folderReader.ListCatalogBadgesAsync([.. catalogs.Select(catalog => catalog.Id)], FormFolderLimits.MaxRowFolderBadges, ct)
             : null;
+        var canEditIcons = catalogs.Count > 0 && access.OffersIconEditing(await access.HasAsync(Permissions.Forms.CatalogsManage, ct));
         return [.. catalogs.Select(catalog => ToRow(
             catalog,
             states[catalog.Id].Reason,
             usedByCounts is null ? null : usedByCounts.GetValueOrDefault(catalog.Id, 0),
-            badges?.GetValueOrDefault(catalog.Id)))];
+            badges?.GetValueOrDefault(catalog.Id), canEditIcons))];
     }
 
     /// <summary>El detalle completo de un catálogo leído, con filtros, muestra, permisos, campos, presentación, avisos y «Lo usan».</summary>
@@ -65,7 +64,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
             ? new FormCatalogProposalResponse(origin.RequestedByUserId is { } id ? labels?.GetValueOrDefault(id) : null,
                 origin.Channel, origin.RequestedAtUtc)
             : null;
-        var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
+        var granted = await access.GrantedAsync(ct);
         var canManage = granted.Contains(Permissions.Forms.CatalogsManage, StringComparer.Ordinal);
         var canReadForms = granted.Contains(Permissions.Forms.Read, StringComparer.Ordinal);
         var (fields, presentation, issues) = await FieldsOfAsync(catalog, canReadForms, ct);
@@ -78,6 +77,8 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
             catalog.Version, fields, presentation, issues, usedByCount)
         {
             IsProposal = catalog.IsPendingProposal,
+            Icon = catalog.Icon,
+            IconEditingEnabled = access.OffersIconEditing(canManage) && catalog.IsActive && !catalog.IsPendingProposal,
             Proposal = proposal,
         };
     }
@@ -88,12 +89,14 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         presentations.WithIssuesAsync(catalog, page, ct);
 
     private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason, int? usedByCount,
-        FormFolderBadgesRow? badges) =>
+        FormFolderBadgesRow? badges, bool canEditIcons) =>
         new(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             catalog.Source == FormCatalogSource.Manual ? catalog.TotalItems : null, catalog.IsActive, catalog.IsActive && reason is null,
             reason, usedByCount)
         {
             IsProposal = catalog.IsPendingProposal,
+            Icon = catalog.Icon,
+            IconEditingEnabled = canEditIcons && catalog.IsActive && !catalog.IsPendingProposal,
             Folders = badges?.Badges ?? [],
             FolderCount = badges?.TotalCount ?? 0,
         };

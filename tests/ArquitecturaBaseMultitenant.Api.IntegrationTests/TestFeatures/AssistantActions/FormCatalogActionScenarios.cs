@@ -26,12 +26,12 @@ internal sealed class FormCatalogActionScenarios : IAssistantActionScenarioSourc
     internal const string ForeignCatalog = "Catálogo de otra organización";
     internal const string StockKey = "stock";
 
-    public IReadOnlyList<string> Actions { get; } = ["catalogoptions.edit@1"];
+    public IReadOnlyList<string> Actions { get; } = ["catalogoptions.edit@1", "formcatalogs.icon.edit@1"];
 
     public async Task<AssistantActionScenario> PrepareAsync(ApiFactory factory, string action, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        if (action != "catalogoptions.edit@1") throw new ArgumentOutOfRangeException(nameof(action), action, "Not a Forms action.");
+        if (!Actions.Contains(action, StringComparer.Ordinal)) throw new ArgumentOutOfRangeException(nameof(action), action, "Not a Forms action.");
         var client = AssistantTestData.Client(factory);
         var owner = await AccountJourney.RegisterAsync(factory, client, ct);
         var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Acciones de Catálogos", ct);
@@ -43,6 +43,22 @@ internal sealed class FormCatalogActionScenarios : IAssistantActionScenarioSourc
         await CreateColorsAsync(factory, tenantId, ct);
         await FormsTestData.CreateManualAsync(factory, tenantId, HiddenCatalog, ("UNO", "Uno"));
         await AccountJourney.AuthorizeAsync(client, "business", ct, tenantId);
+
+        if (action == "formcatalogs.icon.edit@1")
+        {
+            // El segundo catálogo permite comprobar la ambigüedad y quitar un emoji ya guardado.
+            var warm = await FormsTestData.CreateManualAsync(factory, tenantId, "Colores cálidos", ("ROJ", "Rojo"));
+            using var saved = await client.PutAsJsonAsync($"{FormsTestData.Catalogs}/{warm.Id:D}/icon",
+                new { icon = "🎨", expectedIcon = warm.Icon, version = warm.Version }, ct);
+            Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(ct));
+            return new(action, owner, client, tenantId, otherTenantId,
+                RoleActionScenarios.Case(warm.Name, ("remove", true)) with { ShownLabel = warm.Name },
+                RoleActionScenarios.Case(warm.Name, ("icon", "📄"), ("remove", true)) with { RejectedPath = "icon" },
+                RoleActionScenarios.Case("Color", ("icon", "📄")) with { RejectedPath = "target" },
+                RoleActionScenarios.Case(HiddenCatalog, ("icon", "📄")) with { ShownLabel = HiddenCatalog },
+                RoleActionScenarios.Case(ForeignCatalog, ("icon", "📄")) with { RejectedPath = "target" },
+                (sender, review, _, token) => FormDefinitionActionScenarios.SaveIconAsync(FormsTestData.Catalogs, sender, review, token));
+        }
 
         return new(action, owner, client, tenantId, otherTenantId,
             // Con el valor del campo: Verde nace con stock y a Rojo se le cambia.

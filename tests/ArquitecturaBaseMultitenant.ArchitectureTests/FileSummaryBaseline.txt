@@ -273,7 +273,6 @@ src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/ConversationTo
 src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/StructuredAuthoringExampleMedia.cs
 src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/StructuredAuthoringModels.cs
 src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/StructuredAuthoringReviewLink.cs
-src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/StructuredDocumentMessage.cs
 src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/StructuredDocumentOffer.cs
 src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/StructuredRecordActionModels.cs
 src/ArquitecturaBaseMultitenant.Application/Models/StructuredData/StructuredRecordFileResponse.cs
@@ -596,7 +595,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormCatalogOpti
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormCatalogProposalRow.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentActionRequests.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentDuplicateRecordRow.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentReadingRows.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentRecordRequest.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentResponses.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Models/FormDocumentReviewRow.cs
@@ -648,7 +646,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentA
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentAuthoringPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentAuthoringSamplePolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentAuthoringService.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentCandidateBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentCaptureWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentChoiceWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentConfirmationPolicy.cs
@@ -663,7 +660,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentO
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentQueryService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentReadStateService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentReadingPolicy.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentReadingWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentReceiveService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentReclassificationService.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormDocumentRecordIdempotencyContributor.cs
@@ -908,7 +904,6 @@ src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppCo
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppDeliveryObserver.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppDocumentActionPolicy.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppDocumentCaseService.cs
-src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppDocumentConversationWriter.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppDocumentReplyTextBuilder.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.Conditions.cs
 src/ArquitecturaBaseMultitenant.Application/Modules/WhatsApp/Services/WhatsAppFlowBuilder.DocumentData.cs

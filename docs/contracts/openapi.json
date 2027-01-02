@@ -123868,6 +123868,1117 @@
         "x-module-gate": "feature:forms"
       }
     },
+    "/api/organization/forms/{id}/icon": {
+      "put": {
+        "tags": [
+          "Forms"
+        ],
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Cambia un emoji o lo quita con icon nulo. Requiere expectedIcon, incluso nulo, y la versión vigente del recurso. Ante conflicto, releer y volver a confirmar. Solo con edición habilitada.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFormIconHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFormIconHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFormIconHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormIconResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el formulario.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the form.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict; Forms.Definition.AlreadyDeactivated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  },
+                  "Forms.Definition.AlreadyDeactivated.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Este formulario ya está dado de baja.",
+                      "code": "Forms.Definition.AlreadyDeactivated",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.AlreadyDeactivated.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This form is already deactivated.",
+                      "code": "Forms.Definition.AlreadyDeactivated",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Definition.NotFound",
+            "field": null,
+            "es": "No encontramos el formulario.",
+            "en": "We couldn't find the form."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.AlreadyDeactivated",
+            "field": null,
+            "es": "Este formulario ya está dado de baja.",
+            "en": "This form is already deactivated."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "forms.manage"
+        ],
+        "x-module-gate": "feature:forms"
+      }
+    },
+    "/api/organization/forms/catalogs/{id}/icon": {
+      "put": {
+        "tags": [
+          "Forms"
+        ],
+        "description": "Cambia un emoji o lo quita con icon nulo. Requiere expectedIcon, incluso nulo, y la versión vigente del recurso. Ante conflicto, releer y volver a confirmar. Solo con edición habilitada.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFormIconHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFormIconHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFormIconHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormIconResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Forms.Catalog.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Catalog.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos este catálogo.",
+                      "code": "Forms.Catalog.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Catalog.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find this catalog.",
+                      "code": "Forms.Catalog.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict; Forms.Catalog.Inactive; Forms.Catalog.ApprovalPending",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  },
+                  "Forms.Catalog.Inactive.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El catálogo está dado de baja. Reactivalo para cambiar sus opciones.",
+                      "code": "Forms.Catalog.Inactive",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Catalog.Inactive.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The catalog is deactivated. Reactivate it to change its options.",
+                      "code": "Forms.Catalog.Inactive",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Catalog.ApprovalPending.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Para activarlo, usá «Aprobar y activar».",
+                      "code": "Forms.Catalog.ApprovalPending",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Catalog.ApprovalPending.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "To activate it, use “Approve and activate”.",
+                      "code": "Forms.Catalog.ApprovalPending",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Catalog.NotFound",
+            "field": null,
+            "es": "No encontramos este catálogo.",
+            "en": "We couldn't find this catalog."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Catalog.Inactive",
+            "field": null,
+            "es": "El catálogo está dado de baja. Reactivalo para cambiar sus opciones.",
+            "en": "The catalog is deactivated. Reactivate it to change its options."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Catalog.ApprovalPending",
+            "field": null,
+            "es": "Para activarlo, usá «Aprobar y activar».",
+            "en": "To activate it, use “Approve and activate”."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "formcatalogs.manage"
+        ],
+        "x-module-gate": "feature:forms"
+      }
+    },
     "/api/organization/forms/missing": {
       "get": {
         "tags": [
@@ -261784,6 +262895,35 @@
           }
         }
       },
+      "ChangeFormIconHttpRequest": {
+        "required": [
+          "icon",
+          "expectedIcon",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "icon": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedIcon": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "El valor propuesto y el anterior deben ser explícitos. Un valor nuevo nulo quita el emoji."
+      },
       "ChangeOrganizationUserStatusHttpRequest": {
         "type": "object",
         "properties": {
@@ -266365,6 +267505,16 @@
             ],
             "format": "int32"
           },
+          "icon": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iconEditingEnabled": {
+            "type": "boolean"
+          },
           "proposal": {
             "oneOf": [
               {
@@ -266440,6 +267590,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "icon": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iconEditingEnabled": {
+            "type": "boolean"
           },
           "isProposal": {
             "type": "boolean"
@@ -267301,6 +268461,16 @@
                 "$ref": "#/components/schemas/FormRetirementResponse"
               }
             ]
+          },
+          "icon": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iconEditingEnabled": {
+            "type": "boolean"
           },
           "maxFileMiB": {
             "type": [
@@ -269226,6 +270396,32 @@
             "$ref": "#/components/schemas/FormFormulaCloseToken"
           }
         ]
+      },
+      "FormIconResponse": {
+        "required": [
+          "id",
+          "icon",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "icon": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "Emoji y versión efectiva del recurso al confirmar el cambio."
       },
       "FormLastRecordSummaryResponse": {
         "required": [
@@ -274126,6 +275322,16 @@
                 "$ref": "#/components/schemas/FormRetirementResponse"
               }
             ]
+          },
+          "icon": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iconEditingEnabled": {
+            "type": "boolean"
           },
           "canLoad": {
             "type": "boolean",

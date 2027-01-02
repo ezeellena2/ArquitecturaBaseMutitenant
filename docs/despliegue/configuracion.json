@@ -2281,6 +2281,36 @@
       "tarea": null
     },
     {
+      "clave": "Forms:IconEditingEnabled",
+      "grupo": "Formularios",
+      "descripcion": "Abre la edición del emoji de formularios y catálogos. Se apaga mientras convive una versión que no lo lee.",
+      "tipo": "bool",
+      "defecto": "true",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Api/appsettings.json",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": false,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
+      "clave": "Forms:IconsInWhatsApp",
+      "grupo": "Formularios",
+      "descripcion": "Agrega el emoji al nombre del formulario en WhatsApp. Aprobado por ahora solo con el canal simulado.",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": false,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Forms:MetaCalls:PerOrganizationPerMinute",
       "grupo": "Formularios",
       "descripcion": "Consultas interactivas a Meta por organización y minuto.",

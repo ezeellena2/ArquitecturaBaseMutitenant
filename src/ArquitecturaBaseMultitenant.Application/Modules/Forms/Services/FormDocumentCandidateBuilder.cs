@@ -6,7 +6,9 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormDocumentCandidateBuilder(IFormReader forms, FormStructuredResendPolicy recipients, FormOfferBuilder offers)
+/// <summary>Prepara las versiones disponibles para el destinatario sin enviar los adornos del canal al clasificador.</summary>
+internal sealed class FormDocumentCandidateBuilder(IFormReader forms, FormStructuredResendPolicy recipients, FormOfferBuilder offers,
+    FormIconAvailability? icons = null)
 {
     private const int MaximumCandidates = StructuredFormOfferCandidate.MaxPerTurn;
 
@@ -61,13 +63,16 @@ internal sealed class FormDocumentCandidateBuilder(IFormReader forms, FormStruct
         return rejected;
     }
 
-    internal static FormDocumentCandidate? ToCandidate(FormDocumentCandidateRow row, StructuredFormVersion version)
+    private FormDocumentCandidate? ToCandidate(FormDocumentCandidateRow row, StructuredFormVersion version)
     {
         var fields = row.Reading.Fields.Where(field => !StructuredChatPrefillData.IsChatData(field.Data)).ToDictionary(field => field.FieldId);
         var questions = version.Questions.Where(question => fields.ContainsKey(question.FieldId))
             .Select(question => new StructuredDocumentQuestion(question.FieldId, question.Type, question.Label, fields[question.FieldId].Data)).ToArray();
         return questions.Length == 0 && row.Reading.AttachmentFieldId is null ? null
             : new(new(version.DefinitionId, version.VersionId, version.Name, row.Reading.Recognition, questions),
-                row.Reading, row.Version.AppOnly, row.Version.PublishedWithoutNumber);
+                row.Reading, row.Version.AppOnly, row.Version.PublishedWithoutNumber)
+            {
+                Icon = icons?.InWhatsApp == true ? row.Version.Icon : null,
+            };
     }
 }

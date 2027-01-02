@@ -53,6 +53,8 @@ Un formulario publicado **En la app y por WhatsApp** se puede mandar desde un ch
 
 ## Qué cambia
 
+En la simulación, si el formulario tiene un emoji, puede aparecer delante del nombre en el mensaje automático o al elegir una opción. Si falta espacio, se omite el emoji para dejar lugar al nombre. El mensaje que escribas vos se conserva tal cual.
+
 | Respecto de la app | Por WhatsApp |
 |---|---|
 | Quién responde | Empleados por **Internos** y clientes por **Clientes**. Un formulario solo para clientes no se carga en la app. |
@@ -116,6 +118,8 @@ En **Internos**, el teléfono tiene que seguir vinculado a la cuenta que recibi�
 | «No pudimos guardar la respuesta. Hay un ítem incompleto o la cantidad de ítems no es válida.» | Volvé a mandarle el formulario con **Enviar formulario**. |
 
 ## Para probar
+
+En la simulación con emojis habilitados, prepará dos formularios disponibles para el mismo número de prueba, **Pedidos** y **Pedidos del taller**, ambos con 🚚. En un chat en modo Asistente, enviá una foto que permita elegir entre los dos con botones. Comprobá que aparezcan **🚚 Pedidos** y **Pedidos del taller**. Elegí el segundo y verificá que se abra el formulario correspondiente. Repetí sin emoji en **Pedidos** y comprobá que ambos botones muestren solo los nombres.
 
 Con el envío de listas habilitado, en un chat en modo Asistente sin formularios disponibles ni reglas de pase, enviá una foto y después un PDF. Comprobá que cada archivo quede en el chat sin generar una carga, un número de respuesta ni un pase automático. En otra foto, escribí «Adjunto la factura. No quiero hablar con una persona.» al pie. El chat debe seguir en atención automática. Repetí con «Adjunto la factura. Quiero hablar con una persona.». El chat tiene que pasar a atención humana una sola vez, sin abrir otra lista.
 

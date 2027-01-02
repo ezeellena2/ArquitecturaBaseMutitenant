@@ -61,6 +61,11 @@ internal sealed partial class FormsContractContributor
         if (Property(schemas, "FormRecordFacetOptionsHttpRequest", "pageSize") is { } facetPageSize)
             facetPageSize.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!), null!];
         DescribeFileSettingsSchema(schemas);
+        // Ambos valores deben venir incluso para quitar el emoji. Las consultas conservan sus campos opcionales.
+        if (schemas.TryGetValue("ChangeFormIconHttpRequest", out var body) && body is OpenApiSchema change)
+            change.Required = new HashSet<string>(StringComparer.Ordinal) { "icon", "expectedIcon", "version" };
+        if (schemas.TryGetValue("FormIconResponse", out var receipt) && receipt is OpenApiSchema saved)
+            saved.Required = new HashSet<string>(StringComparer.Ordinal) { "id", "icon", "version" };
         DescribeLogicSchemas(document, schemas);
         DescribeEntrySchemas(document, schemas);
         DescribeFolderSchemas(schemas);
@@ -141,14 +146,14 @@ internal sealed partial class FormsContractContributor
                 var platform = path == PlatformSettings;
                 var idempotent = IsFormsIdempotent(path, method);
                 var sharedPath = SharedRecordPath(path);
-                var errors = FormErrors(sharedPath, method);
+                var errors = FormRouteErrors(sharedPath, method);
                 AddEntryErrors(path, method, errors);
                 if (operation.Responses?.ContainsKey("501") == true)
                     errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
                 var context = platform
                     ? "Configuración de Formularios de Plataforma."
                     : "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404.";
-                var description = EntryDescription(path);
+                var description = FormRouteDescription(path);
                 if (description.Length == 0)
                     description = FormDescription(sharedPath, method) + FormLogicDescription(sharedPath, method);
                 if (path.Contains(OwnRecordsSegment, StringComparison.Ordinal))
@@ -243,6 +248,7 @@ internal sealed partial class FormsContractContributor
 
     private static string FormPermission(string path, HttpMethod method) => path switch
     {
+        FormIconPath => FormsPermissions.Manage,
         PlatformSettings => PlatformPermissions.Settings.Manage,
         OrganizationSettings when method == HttpMethod.Put => FormsPermissions.Manage,
         _ when IsEntryPath(path) => FormsPermissions.RecordsCreate,
@@ -269,6 +275,34 @@ internal sealed partial class FormsContractContributor
                         || path.EndsWith("/deactivation", StringComparison.Ordinal)
                         ? FormsPermissions.Publish
                         : FormsPermissions.Read;
+
+    private const string FormIconPath = FormsPrefix + "/{id}/icon";
+    private const string IconDescription = "Cambia un emoji o lo quita con icon nulo. Requiere expectedIcon, incluso nulo, "
+        + "y la versión vigente del recurso. Ante conflicto, releer y volver a confirmar. Solo con edición habilitada.";
+
+    private static List<HttpContractError> FormRouteErrors(string path, HttpMethod method) =>
+        path == FormIconPath ? IconErrors(catalog: false) : FormErrors(path, method);
+
+    private static string FormRouteDescription(string path) =>
+        path == FormIconPath ? IconDescription : EntryDescription(path);
+
+    private static List<HttpContractError> IconErrors(bool catalog)
+    {
+        var errors = new List<HttpContractError>
+        {
+            HttpContractDocumentation.CoreError(400, "Validation.Failed"),
+            HttpContractDocumentation.CoreError(401, "Http.Unauthorized"),
+            HttpContractDocumentation.CoreError(403, "Http.Forbidden"),
+            HttpContractDocumentation.CoreError(403, "Legal.AcceptanceRequired"),
+            HttpContractDocumentation.CoreError(404, "Http.NotFound"),
+            FormTextError(404, catalog ? FormCatalogErrors.NotFoundCode : FormDefinitionErrors.NotFoundCode),
+            HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"),
+            FormTextError(409, catalog ? FormCatalogErrors.InactiveCode : FormDefinitionErrors.AlreadyDeactivatedCode),
+            HttpContractDocumentation.CoreError(500, "General.Unexpected"),
+        };
+        if (catalog) errors.Add(FormTextError(409, FormCatalogErrors.ApprovalPendingCode));
+        return errors;
+    }
 
     private static List<HttpContractError> FormErrors(string path, HttpMethod method)
     {

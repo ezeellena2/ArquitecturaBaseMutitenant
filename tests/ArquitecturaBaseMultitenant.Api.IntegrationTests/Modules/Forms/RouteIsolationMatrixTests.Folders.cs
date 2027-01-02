@@ -36,6 +36,9 @@ public sealed partial class RouteIsolationMatrixTests
             cases[$"PUT {root}/{{id:guid}}/folders"] = Foreign(
                 w => Business($"{root}/{w.B(element)}/folders", Change(w.Foreign["forms.folder"], w.A("forms.folder"))),
                 w => Business($"{root}/{w.A(element)}/folders", Change(w.A("forms.folder"), w.A("forms.folder"), w.B("forms.folder"))));
+            // El emoji (KAN-882) busca el recurso antes de comparar la versión: uno ajeno da 404 y nunca un 409.
+            cases[$"PUT {root}/{{id:guid}}/icon"] = Foreign(
+                w => Business($"{root}/{w.B(element)}/icon", new { icon = "📎", expectedIcon = (string?)null, version = 1u }));
         }
 
         static string Theirs(World w) => $"{FolderRoot}/{w.B("forms.folder")}";

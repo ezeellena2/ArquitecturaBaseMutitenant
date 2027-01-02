@@ -18,6 +18,7 @@ using ArquitecturaBaseMultitenant.Application.Services.ConversationTopics;
 using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms;
 
@@ -264,6 +265,7 @@ public static class FormsModule
     private static void AddCatalogs(IServiceCollection services)
     {
         AddFolders(services);
+        AddResourceIcons(services);
         services.AddScoped<IFormCatalogService, FormCatalogService>();
         services.AddScoped<FormCatalogDeletionAccessGuard>();
         services.AddScoped<IFormCatalogDeletionService, FormCatalogDeletionService>();
@@ -281,6 +283,28 @@ public static class FormsModule
         services.AddScoped<FormCatalogPresentationBuilder>();
         services.AddScoped<FormCatalogResponseBuilder>();
         services.AddScoped<IFormCatalogImportService, FormCatalogImportService>();
+    }
+
+    /// <summary>El exportador publica el contrato sin habilitar escrituras. La edición y el canal se abren por configuración.</summary>
+    public static IServiceCollection AddFormsModule(this IServiceCollection services, bool isOpenApiExporter, FormsOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var icons = new FormIconAvailability(options.IconEditingEnabled && !isOpenApiExporter, options.IconsInWhatsApp);
+        services.AddSingleton(icons);
+        if (isOpenApiExporter || icons.EditingEnabled)
+        {
+            services.AddScoped<IAssistantActionSource, FormIconActionSource>();
+            services.AddScoped<IAssistantActionWriteGuard, FormIconWriteGuard>();
+            services.AddScoped<IAssistantActionWriteGuard, CatalogIconWriteGuard>();
+        }
+        return services.AddFormsModule();
+    }
+
+    private static void AddResourceIcons(IServiceCollection services)
+    {
+        services.TryAddSingleton(new FormIconAvailability(false));
+        services.AddScoped<FormReaderAccessResolver>();
+        services.AddScoped<IFormIconService, FormIconService>();
     }
 
     private static void AddFolders(IServiceCollection services)

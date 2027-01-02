@@ -51,10 +51,12 @@ POST api/organization/forms/documents/{id}/reading	mcp	E25: la relectura es una 
 POST api/organization/forms/documents/{id}/discard	mcp	E25: la confirmación de descartar exige a la persona que atiende la bandeja, sobre la versión que revisó.
 POST api/organization/forms/documents/{id}/reopen	mcp	E25: reabre el documento desde su bandeja tras verificar el acceso de quien lo revisa y la versión del descarte.
 POST api/organization/forms/documents/{id}/record	mcp	E25: la persona de la bandeja confirma los datos y los adjuntos, queda nombrada como revisora y autoriza el efecto de las reglas del formulario.
+PUT api/organization/forms/catalogs/{id}/icon	mcp	Exclusión: la persona confirma en la pantalla del catálogo el emoji elegido o su retiro sobre la versión revisada.
 PUT api/organization/forms/person-data/members/{memberid}	mcp	E15 B14: administración de datos personales del respondente, con su propio alcance.
 PUT api/organization/forms/person-data/{id}	mcp	E15 B14: administración de datos personales del respondente, con su propio alcance.
 PUT api/organization/forms/{id}/dashboard-settings	mcp	E15 B14: preferencias del tablero de respuestas.
 PUT api/organization/forms/{id}/draft	pendiente-mcp	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+PUT api/organization/forms/{id}/icon	mcp	Exclusión: la persona confirma en la pantalla del formulario el emoji elegido o su retiro sobre la versión revisada.
 POST api/organization/forms/{id}/rules/proposals	mcp	E23: la persona pide una propuesta, que usa el cupo diario y nunca guarda la regla.
 PUT api/organization/forms/{id}/suggestions	mcp	E23: revisiones con condiciones y mapeos que se eligen en el editor.
 POST api/organization/forms/missing/{id}/review	mcp	E23: revisión en un clic, sin confirmación para el asistente.

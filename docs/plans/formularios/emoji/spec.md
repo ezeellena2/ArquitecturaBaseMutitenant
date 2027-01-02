@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · KAN-882. Propuesta pendiente de elección individual según el [alcance de T23](../../traspasos/23/plan.md#alcance-y-dependencias). No iniciar su implementación.
+**Estado:** en curso · KAN-882. Ezequiel eligió la opción A el 01/01/2027 a las 14:14. [Alcance de T23](../../traspasos/23/plan.md#alcance-y-dependencias).
 
 ## Qué leer ✓
 
@@ -23,15 +23,15 @@ En el segundo tramo mostrarlo en las ofertas, listas y botones del canal en que 
 | T23-Formulario y T23-Catalogo | Elegir, cambiar, quitar, sin permiso y conflicto |
 | T23-Canal | Oferta con emoji y variante sin emoji ante límite del canal |
 
-[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). La confirmación de los tableros (347) está pendiente para cada ID de escritorio y su par de teléfono `M-` en Genérico, Nexobyte, Tower Travel y Del Sud.
+[Fuentes del Estudio](https://github.com/ezeellena2/ArquitecturaBaseMutitenantFront/tree/ee5b97a18f6bd7075c3460978744e42a15f454a1/docs/design/estudio/T23-Respuestas). Aprobados los tres tableros de escritorio y sus pares `M-` de teléfono para la aplicación y WhatsApp simulado. Probar las cuatro marcas.
 
 ## Contrato ✓
 
-Bajo /api/organization/forms proponer PUT {id}/icon y PUT catalogs/{id}/icon. Cuerpo con icon (emoji o null explícito), expectedIcon (último valor visto o null) y version vigente del recurso. Respuesta 200 con id, icon y version, propiedades aditivas en lecturas de lista y detalle. Reusar la versión de la entidad, nunca la revisión publicada del formulario para representar la edición. Si se perdió una respuesta releer y reconciliar antes de repetir. Una solicitud ya satisfecha con la versión vigente no genera otro evento. Comparar revisión e icono en la transacción. 409 por cambio, mostrar actual y elegido, conservar propuesta y exigir lectura y confirmación explícita con nueva versión. Sin reintento ciego. No cambiar un recurso de baja ni saltar restricciones del tipo. Validar con FormIcon.IsValid para todo valor no nulo. Un único grafema permitido hasta FormIcon.MaxLength (32 unidades UTF-16), 400 para texto vacío, dos emojis o secuencia inválida.
+Bajo /api/organization/forms usar PUT {id}/icon y PUT catalogs/{id}/icon. Cuerpo con icon (emoji o null explícito), expectedIcon (último valor visto o null) y version vigente del recurso. Respuesta 200 con id, icon y version, propiedades aditivas en lecturas de lista y detalle. Reusar la versión de la entidad, nunca la revisión publicada del formulario para representar la edición. Si se perdió una respuesta releer y reconciliar antes de repetir. Una solicitud ya satisfecha con la versión vigente no genera otro evento. Comparar revisión e icono en la transacción. Abrir desde el detalle autorizado GET del recurso. FormDetailResponse y FormCatalogResponse ya informan version. En ambos detalles y en FormSummaryResponse y FormCatalogRow admitir icon opcional y nulo. Al faltar, mostrar el tipo. En las cuatro respuestas, iconEditingEnabled es opcional. Solo true con estado editable y permiso vigente permite ofrecer edición. Si falta o es false, seguir leyendo el emoji almacenado sin ofrecer cambios. Aplicar la misma condición a la edición directa, a la disponibilidad del Asistente y al revisar la propuesta. Nunca habilitar el escritor en convivencia con lectores anteriores. 409 por cambio, mostrar actual y elegido, conservar propuesta y exigir lectura y confirmación explícita con nueva versión. Sin reintento ciego. No cambiar un recurso de baja ni saltar restricciones del tipo. Validar con FormIcon.IsValid para todo valor no nulo. Un único grafema permitido hasta FormIcon.MaxLength (32 unidades UTF-16), 400 para texto vacío, dos emojis o secuencia inválida.
 
 En cada superficie de WhatsApp medir el texto final localizado según el contrato vigente de ese campo, incluyendo separador, secuencias compuestas y variables. Si excede el máximo usar el nombre original completo sin emoji. Si tampoco cabe aplicar la validación existente y conservar vía alternativa. No cortar grafemas ni sustituir el ID de respuesta. No alterar plantillas aprobadas ni publicar un Flow por una edición decorativa.
 
-Declarar dos propuestas específicas de edición del ícono, una por recurso. El permiso catalogoptions.edit solo edita opciones, nunca el catálogo. Revalidar forms.manage o formcatalogs.manage en confirmación y envío. Conservar FormFolderActionSource como patrón. Rechazar propuestas con revisión vencida aunque la persona conserve permisos.
+Declarar dos propuestas específicas de edición del ícono, forms.icon.edit y formcatalogs.icon.edit, versión 1. Excluir explícitamente MCP y WhatsApp de la edición. Mantener la proyección de lecturas externas publicada. En B1 y B2 comprobar Q01, A08, A26, A28, A30 y A07 con EM-01 y EM-02. Un permiso revocado impide confirmar y entregar, incluso al cambiar de réplica. El permiso catalogoptions.edit solo edita opciones, nunca el catálogo. Revalidar forms.manage o formcatalogs.manage en confirmación y envío. Conservar FormFolderActionSource como patrón. Rechazar propuestas con revisión vencida aunque la persona conserve permisos.
 
 Antes de descubrir, ejecutar y entregar, revalidar cuenta registrada, sesión, acceso, organización, empresa aplicable, suscripción, módulo y permisos. El canal solo restringe. Fuera de ámbito, 404 sin pistas. Denegación de operación propia, 403. Conservar el contrato de mantenimiento y cuotas de la ruta. La interfaz cancela respuestas tardías, borra datos privados al perder acceso y no ofrece datos viejos en otro contexto.
 
@@ -46,7 +46,7 @@ Hoy una base. El tenant sale del contexto autenticado, nunca del cuerpo. Datos o
 | # | Qué hace | Archivos | Copia de | Test |
 |---|---|---|---|---|
 | B1 | Agregar dato, permisos, rutas y operación común | FormDefinition.cs, FormCatalog.cs, configuraciones EF y controllers del área | FormIcon.cs y FormFolderConfiguration.cs | Migración, snapshot y dos sesiones |
-| B2 | Publicar capacidad y lectura con revisión | FormDefinitionActionSource.cs y FormCatalogActionSource.cs | FormFolderActionSource.cs | Confirmar tras cambio ajeno |
+| B2 | Publicar capacidad y lectura con revisión | FormIconActionSource.cs, FormActionTargetResolver.cs y FormIconWriteGuard.cs | FormFolderActionSource.cs | Confirmar tras cambio ajeno |
 | F1 | Editor, quitar, conflicto y etiquetas | Listas de formularios y catálogos y selector | FolderFields.tsx y EmojiField.tsx | Teclado, 409, sin permiso |
 | B3 | Composición segura del canal tras F1 | WhatsAppFormCardBuilder.cs y adaptadores de opciones | WhatsAppFlowBuilder y validadores del canal | Límite exacto y excedido en cada idioma |
 
@@ -98,7 +98,7 @@ Usar el catálogo de capacidades con el chat IA. Voz y texto usan la misma opera
 
 ## Decisiones tomadas
 
-341 pendiente de elección. Si se elige, aplicación primero y después WhatsApp. La marca no cambia el contenido.
+La elección individual de 341 y 347 autoriza primero la aplicación y después WhatsApp simulado. El emoji no cambia el contenido. Sin envíos reales.
 
 ## Fuera de esta etapa
 
@@ -110,4 +110,4 @@ Primero la regresión, después prueba dirigida y build por tarea. Revisar arqui
 
 ## Requisitos previos
 
-Elección de KAN-882, confirmación visual y turno de migración del coordinador. B3 espera medición en simulador y contrato de límites por superficie.
+Elección y diseño aprobados. La migración y la generación del contrato esperan el turno de PR tras S5. B3 espera medición en simulador y contrato de límites por superficie.

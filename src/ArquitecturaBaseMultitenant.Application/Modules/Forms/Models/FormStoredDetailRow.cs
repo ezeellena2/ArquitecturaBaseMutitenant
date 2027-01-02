@@ -10,6 +10,8 @@ public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bo
     string DraftJson, FormStoredActiveVersionRow? ActiveVersion, FormStoredPublicationRow? Publication, DateTime ModifiedAtUtc,
     Guid? ModifiedBy, uint Version, DateTime? DeactivatedAtUtc, Guid? DeactivatedByUserId, int LastRecordNumber)
 {
+    public string? Icon { get; init; }
+
     public Guid? SourceTemplateId { get; init; }
     public int? SourceTemplateVersion { get; init; }
     public string? OfferWhen { get; init; }
@@ -91,6 +93,7 @@ public sealed record FormStoredPublishedVersionRow(
     public string? OfferWhen { get; init; }
     public DateTime? DeactivatedAtUtc { get; init; }
     public string? ReadingJson { get; init; }
+    public string? Icon { get; init; }
     public override string ToString() => nameof(FormStoredPublishedVersionRow);
 }
 

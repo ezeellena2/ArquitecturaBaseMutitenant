@@ -102,6 +102,10 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
     [
         ("FormCatalogItemHttpInput", "code", FormsTextLimits.OptionCode), ("FormCatalogItemHttpInput", "text", FormsTextLimits.OptionText),
         ("FormCatalogItemHttpInput", "detail", FormsTextLimits.OptionDetail),
+        ("ChangeFormIconHttpRequest", "icon", FormIcon.MaxLength), ("ChangeFormIconHttpRequest", "expectedIcon", FormIcon.MaxLength),
+        ("FormIconResponse", "icon", FormIcon.MaxLength), ("FormDetailResponse", "icon", FormIcon.MaxLength),
+        ("FormSummaryResponse", "icon", FormIcon.MaxLength), ("FormCatalogResponse", "icon", FormIcon.MaxLength),
+        ("FormCatalogRow", "icon", FormIcon.MaxLength),
         ("FormCatalogFieldHttpInput", "name", FormsTextLimits.FieldName), ("FormCatalogFieldHttpInput", "key", FormsTextLimits.FieldKey),
         ("CreateFormHttpRequest", "name", FormsTextLimits.FormName), ("CreateFormHttpRequest", "prefix", FormsTextLimits.FormPrefix),
         ("UpdateFormDraftHttpRequest", "name", FormsTextLimits.FormName), ("UpdateFormDraftHttpRequest", "prefix", FormsTextLimits.FormPrefix),
@@ -229,6 +233,13 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
 
     private static void DescribeCatalogOperation(OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation)
     {
+        if (path == Prefix + "/{id}/icon")
+        {
+            HttpContractDocumentation.Describe(document, path, method, IconDescription, IconErrors(catalog: true),
+                idempotent: false, authenticated: true);
+            return;
+        }
+
         var deletion = method == HttpMethod.Delete && path == Prefix + "/{id}/deletion";
         HttpContractDocumentation.Describe(document, path, method,
             "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. "

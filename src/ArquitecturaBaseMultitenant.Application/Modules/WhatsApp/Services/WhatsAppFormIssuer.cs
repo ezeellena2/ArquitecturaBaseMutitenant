@@ -1,13 +1,9 @@
-using System.Globalization;
 using System.Text.Json;
-using ArquitecturaBaseMultitenant.Application.Common.Formatting;
-using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -123,7 +119,7 @@ internal sealed class WhatsAppFormIssuer(
         var expiry = Earlier(locked.Verified.ReplyExpiresAtUtc, original.ExpiresAtUtc);
         if (expiry <= nowUtc) return null;
 
-        var body = WhatsAppTexts.Get("Flow.AssistantOffer", original.Culture).Replace("{0}", original.FormName, StringComparison.Ordinal);
+        var body = WhatsAppFormLabelBuilder.Message(original.Culture, original.FormName, null, assistant: true);
         var built = sessionBuilder.Build(locked.Chat, locked.Verified.Recipient, original.SentByUserId, prepared.Form, prepared.Binding,
             locked.Verified.Channel, original.Culture, body, nowUtc, effectiveSessionHours: 1, expiry, prepared.Values, original.SourceRef,
             prepared.Attachment, prepared.Reissue);
@@ -146,10 +142,8 @@ internal sealed class WhatsAppFormIssuer(
         var labels = prepared.Form.Version.Questions
             .Where(question => fields.Contains(question.FieldId) || prepared.LocationAdded && question.Type == StructuredQuestionType.Location)
             .Select(question => question.Label);
-        var culture = CultureInfo.GetCultureInfo(prepared.Original.Culture);
-        var text = DisplayFormatter.FormatResource(WhatsAppTexts.Get("Flow.ChatPrefillOffer", culture.Name), culture,
-            string.Join(", ", labels), built.BodyText);
-        var body = TextNormalizer.Truncate(text, WhatsAppTextLimits.FlowMessageBody) ?? built.BodyText;
+        var body = WhatsAppFormLabelBuilder.Prefill(prepared.Original.Culture, string.Join(", ", labels),
+            prepared.Original.FormName, prepared.Form.Icon);
         return built with { BodyText = body, Outbound = built.Outbound with { Body = body } };
     }
 

@@ -25,7 +25,8 @@ internal sealed partial class FormStructuredSource(
     IPermissionService permissions,
     IUserStatusReader users,
     IAccountCultureReader cultures,
-    FormStructuredResendPolicy resend) : IStructuredFormSource
+    FormStructuredResendPolicy resend,
+    FormIconAvailability? icons = null) : IStructuredFormSource
 {
     private const string FeatureKey = "forms";
 
@@ -128,7 +129,11 @@ internal sealed partial class FormStructuredSource(
 
         var cultureName = recipient.UserId is { } userId ? await cultures.FindByUserIdAsync(userId, ct) : null;
         var built = await offers.BuildAsync(version, recipient, cultureName, ct);
-        return built.ToSendableForm(version) with { OfferWhen = row.OfferWhen };
+        return built.ToSendableForm(version) with
+        {
+            OfferWhen = row.OfferWhen,
+            Icon = icons?.InWhatsApp == true ? row.Icon : null,
+        };
     }
 
     /// <summary>

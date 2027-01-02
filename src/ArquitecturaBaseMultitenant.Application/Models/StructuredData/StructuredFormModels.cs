@@ -215,6 +215,7 @@ public sealed record StructuredSendableForm(
     IReadOnlyList<StructuredOfferProblem> Problems)
 {
     public string? OfferWhen { get; init; }
+    internal string? Icon { get; init; }
 
     public override string ToString() => nameof(StructuredSendableForm);
 }

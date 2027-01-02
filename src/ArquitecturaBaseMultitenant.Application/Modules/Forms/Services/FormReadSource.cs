@@ -42,7 +42,7 @@ internal sealed class FormReadSource(IFormDefinitionService definitions, IFormFo
                 return await ExecuteListAsync(arguments, ct);
             case Get:
                 var form = await definitions.GetAsync(arguments.Id("formId")!.Value, ct);
-                return form.IsFailure ? form.Error : CapabilityValue.Of(form.Value, new(new
+                return form.IsFailure ? form.Error : CapabilityValue.Of(form.Value with { Icon = null, IconEditingEnabled = false }, new(new
                 {
                     form.Value.Id,
                     form.Value.Name,

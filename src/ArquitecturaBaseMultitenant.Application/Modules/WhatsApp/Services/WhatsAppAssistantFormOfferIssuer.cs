@@ -1,12 +1,8 @@
-using System.Globalization;
-using ArquitecturaBaseMultitenant.Application.Common.Formatting;
-using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -33,7 +29,7 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
         var offer = await ResolveAsync(lockedChat, verified.Value, definitionId, versionId, suggestedByRecordId is null, ct);
         if (offer.IsFailure) return offer.Error;
         return await issuer.OfferByAssistantAsync(lockedChat, verified.Value, offer.Value.Form, offer.Value.Binding,
-            offer.Value.Culture, offer.Value.Body, prefill, suggestedByRecordId, agentId, ct);
+            offer.Value.Culture, Body(offer.Value, null), prefill, suggestedByRecordId, agentId, ct);
     }
 
     internal async Task<Result<SendWhatsAppFormResponse>> IssueOperatorSuggestionAsync(WhatsAppLockedFormSend locked, Guid definitionId, Guid versionId,
@@ -61,23 +57,17 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
         if (document.Origin.Sender != verified.Value.Recipient) return WhatsAppErrors.ChatFormUnavailable;
         var offer = await ResolveAsync(chat, verified.Value, document.DefinitionId, document.VersionId, requireOfferWhen: false, ct);
         if (offer.IsFailure) return offer.Error;
-        var body = Body(offer.Value, document);
-        var remainingLength = WhatsAppTextLimits.FlowMessageBody - body.Length - 1;
-        if (remainingLength > 0 && WhatsAppReplyPolicy.Check(document.Explanation, remainingLength) is { IsSuccess: true } explanation)
-            body += "\n" + explanation.Value;
+        var body = Body(offer.Value, document, document.Explanation);
 
         return await issuer.OfferByAssistantAsync(chat, verified.Value, offer.Value.Form, offer.Value.Binding,
             offer.Value.Culture, body, document.Prefill, suggestedByRecordId: null, agentId: null, ct, document);
     }
 
-    private static string Body(ResolvedOffer offer, StructuredDocumentOffer? document)
-    {
-        if (document?.Spreadsheet is not { } row) return offer.Body;
-        var template = WhatsAppTexts.Get("Flow.DocumentSpreadsheetOffer", offer.Culture);
-        var text = DisplayFormatter.FormatResource(template, CultureInfo.GetCultureInfo(offer.Culture),
-            row.Position, row.Count, document.Summary ?? document.Name);
-        return TextNormalizer.Truncate(text, WhatsAppTextLimits.FlowMessageBody) ?? offer.Body;
-    }
+    private static string Body(ResolvedOffer offer, StructuredDocumentOffer? document, string? explanation = null) =>
+        document?.Spreadsheet is { } row
+            ? WhatsAppFormLabelBuilder.Spreadsheet(offer.Culture, row, document.Summary ?? document.Name,
+                document.Summary is null ? offer.Form.Icon : null, explanation)
+            : WhatsAppFormLabelBuilder.Message(offer.Culture, offer.Form.Version.Name, offer.Form.Icon, assistant: true, explanation);
 
     internal Task<bool> HasReplacementVersionAsync(Guid definitionId, Guid versionId, StructuredRecipientKind recipientKind, CancellationToken ct) =>
         forms.HasReplacementSuggestionVersionAsync(definitionId, versionId, recipientKind, ct);
@@ -95,9 +85,8 @@ internal sealed class WhatsAppAssistantFormOfferIssuer(
         if (binding is null) return WhatsAppErrors.FlowNotPublishedForNumber;
 
         var culture = await cultures.ResolveAsync(chat.Inbox, chat.MemberUserId, chat.WaId, ct);
-        var body = WhatsAppTexts.Get("Flow.AssistantOffer", culture).Replace("{0}", sendable.Version.Name, StringComparison.Ordinal);
-        return new ResolvedOffer(sendable, binding, culture, body);
+        return new ResolvedOffer(sendable, binding, culture);
     }
 
-    private sealed record ResolvedOffer(StructuredSendableForm Form, WhatsAppFlowBindingRow Binding, string Culture, string Body);
+    private sealed record ResolvedOffer(StructuredSendableForm Form, WhatsAppFlowBindingRow Binding, string Culture);
 }

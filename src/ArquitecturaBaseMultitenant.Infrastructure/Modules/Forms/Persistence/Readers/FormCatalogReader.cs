@@ -495,6 +495,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         {
             Id = row.Catalog.Id,
             Name = row.Catalog.Name,
+            Icon = row.Catalog.Icon,
             Description = row.Catalog.Description,
             Source = row.Catalog.Source,
             ValueType = row.Catalog.ValueType,
@@ -559,6 +560,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         row.ValueType, row.Filters is null ? null : Domain.Forms.FormCatalogFilters.FromJson(row.Filters), row.IsActive, row.TotalItems,
         row.ActiveItems, DateTime.SpecifyKind(row.ModifiedAtUtc, DateTimeKind.Utc), row.ModifiedBy, row.Version)
     {
+        Icon = row.Icon,
         ProposalState = row.ProposalState,
         Proposal = row.Proposal is { } proposal ? FormCatalogProposal.FromJson(proposal) : null,
     };
@@ -568,6 +570,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
     {
         public Guid Id { get; init; }
         public string Name { get; init; } = string.Empty;
+        public string? Icon { get; init; }
         public string? Description { get; init; }
         public FormCatalogSource Source { get; init; }
         public FormCatalogValueType ValueType { get; init; }

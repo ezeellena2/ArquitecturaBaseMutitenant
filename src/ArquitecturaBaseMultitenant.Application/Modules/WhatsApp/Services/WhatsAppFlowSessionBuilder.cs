@@ -150,7 +150,7 @@ internal sealed class WhatsAppFlowSessionBuilder(
             session.SetProtectedPrefill(protector.Protect(JsonSerializer.Serialize(acceptedPrefill, OfferJson), tenantContext.RequiredTenantId));
 
         var bodyText = string.IsNullOrWhiteSpace(customText)
-            ? WhatsAppTexts.Get("Flow.DefaultMessage", culture).Replace("{0}", sendable.Version.Name, StringComparison.Ordinal)
+            ? WhatsAppFormLabelBuilder.Message(culture, sendable.Version.Name, sendable.Icon, assistant: false)
             : customText.Trim();
         var flowCta = WhatsAppTexts.Get("Flow.OpenButton", culture);
 

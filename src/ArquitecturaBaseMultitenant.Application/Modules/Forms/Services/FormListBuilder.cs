@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// para el motivo de «Borrar», y el retiro de WhatsApp de una dada de baja, con una sola pregunta al canal por página.
 /// </summary>
 internal sealed class FormListBuilder(IFormReader reader, IFormFolderReader folderReader, IPermissionService permissions, ICurrentUser user,
-    FormRetirementBuilder retirement, IStructuredFormChannel formChannel, FormApprovalAccessGuard approvals)
+    FormRetirementBuilder retirement, IStructuredFormChannel formChannel, FormApprovalAccessGuard approvals, FormIconAvailability icons)
 {
     public async Task<Result<PagedResult<FormSummaryResponse>>> BuildAsync(ListFormsRequest request, CancellationToken ct)
     {
@@ -37,9 +37,18 @@ internal sealed class FormListBuilder(IFormReader reader, IFormFolderReader fold
         var withChannel = await WithChannelAsync(canReadRecords ? page : page.Map(form => form with { RecordCount = null, LastRecord = null }), ct);
         if (withChannel.Items.Count == 0) return withChannel;
         var badges = await folderReader.ListFormBadgesAsync([.. withChannel.Items.Select(form => form.Id)], FormFolderLimits.MaxRowFolderBadges, ct);
-        return withChannel.Map(form => badges.TryGetValue(form.Id, out var summary)
-            ? form with { Folders = summary.Badges, FolderCount = summary.TotalCount }
-            : form);
+        var canEditIcons = icons.EditingEnabled && user.IntegrationCredentialId is null && user.UserId is { } me
+            && await permissions.HasPermissionAsync(me, Permissions.Forms.Manage, ct);
+        return withChannel.Map(form =>
+        {
+            var summary = badges.GetValueOrDefault(form.Id);
+            return form with
+            {
+                IconEditingEnabled = canEditIcons && form.DeactivatedAtUtc is null,
+                Folders = summary?.Badges ?? form.Folders,
+                FolderCount = summary?.TotalCount ?? form.FolderCount,
+            };
+        });
     }
 
     public async Task<Result<PagedResult<FormOverviewResponse>>> BuildOverviewAsync(ListFormOverviewRequest request, CancellationToken ct)

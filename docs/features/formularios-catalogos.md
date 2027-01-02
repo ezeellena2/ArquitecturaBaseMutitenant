@@ -4,6 +4,12 @@
 
 Los catálogos de opciones del módulo: sus tres orígenes, cómo se guardan, importan y exportan, qué ve cada permiso en la vista previa, y los campos propios de un catálogo a mano. Lo común del módulo (rutas, permisos, carpetas y tests) está en el [resumen](formularios.md).
 
+## Emoji del catálogo
+
+El menú de un catálogo activo permite elegir, cambiar y quitar el emoji con permiso para administrar catálogos. Administrar el formulario que lo usa no alcanza. Los catálogos pendientes de aprobación o dados de baja quedan fuera. El nombre y las opciones se conservan.
+
+El Asistente puede preparar el cambio para revisarlo en la aplicación. Si cambia la versión antes de guardar, hay que revisar el estado actual y volver a confirmar. Si la propuesta vino del Asistente, hay que pedir una nueva. La edición del emoji queda fuera de WhatsApp y MCP.
+
 ## Catálogos
 
 **La vida de un catálogo:**

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -23,7 +24,7 @@ internal sealed class FormDefinitionActionScenarios : IAssistantActionScenarioSo
 
     private static readonly DateTime PublishedAtUtc = new(2026, 11, 2, 12, 0, 0, DateTimeKind.Utc);
 
-    public IReadOnlyList<string> Actions { get; } = ["forms.deactivate@1", "forms.remove@1"];
+    public IReadOnlyList<string> Actions { get; } = ["forms.deactivate@1", "forms.remove@1", "forms.icon.edit@1"];
 
     public async Task<AssistantActionScenario> PrepareAsync(ApiFactory factory, string action, CancellationToken ct)
     {
@@ -45,6 +46,13 @@ internal sealed class FormDefinitionActionScenarios : IAssistantActionScenarioSo
 
         return action switch
         {
+            "forms.icon.edit@1" => new(action, owner, client, tenantId, otherTenantId,
+                RoleActionScenarios.Case(WholesaleClaims, ("icon", "👩🏽‍💻")) with { ShownLabel = WholesaleClaims },
+                RoleActionScenarios.Case(Claims, ("icon", "📄📄")) with { RejectedPath = "icon" },
+                RoleActionScenarios.Case("Reclamo", ("icon", "📄")) with { RejectedPath = "target" },
+                RoleActionScenarios.Case(HiddenForm, ("icon", "📄")) with { ShownLabel = HiddenForm },
+                RoleActionScenarios.Case(ForeignForm, ("icon", "📄")) with { RejectedPath = "target" },
+                (sender, review, _, token) => SaveIconAsync(FormsTestData.Forms, sender, review, token)),
             "forms.deactivate@1" => new(action, owner, client, tenantId, otherTenantId,
                 Case(WholesaleClaims) with { ShownLabel = WholesaleClaims },
                 // Un borrador no tiene versión publicada: el diálogo no lo da de baja.
@@ -67,6 +75,19 @@ internal sealed class FormDefinitionActionScenarios : IAssistantActionScenarioSo
     }
 
     private static AssistantActionScenarioCase Case(string target) => new(target, []);
+
+    // El diálogo conserva el emoji anterior y la versión que mostró, incluso si otra pestaña ya guardó.
+    internal static Task<HttpResponseMessage> SaveIconAsync(string path, HttpClient sender, AssistantActionReview review, CancellationToken ct)
+    {
+        Assert.True(review.RequiresWriteGuard);
+        var value = Assert.Single(review.Values);
+        return sender.PutAsJsonAsync($"{path}/{review.Target!.Id:D}/icon", new
+        {
+            icon = value.Field == "remove" ? null : value.Value.GetString(),
+            expectedIcon = value.Before,
+            version = review.Target.Version,
+        }, ct);
+    }
 
     // Un borrador, como lo crea «Nuevo formulario».
     private static async Task CreateDraftAsync(HttpClient client, string name, string prefix, CancellationToken ct)

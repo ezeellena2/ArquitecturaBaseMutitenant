@@ -587,6 +587,7 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
         await RecordLibraryOrganizationExamplesAsync();
         await new FormTemplateUseTests(factory).VerifyCopyAsync(_recorder);
 
+        await RecordIconExamplesAsync();
         await RecordAssistantExamplesAsync();
         _recorder.AppendSection(_assistantExamples);
         _recorder.Publish();

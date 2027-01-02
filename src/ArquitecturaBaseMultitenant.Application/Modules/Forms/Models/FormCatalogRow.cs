@@ -10,6 +10,12 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 public sealed record FormCatalogRow(Guid Id, string Name, string? Description, FormCatalogSource Source, FormCatalogValueType ValueType,
     int? OptionsCount, bool IsActive, bool Usable, FormCatalogUnusableReason? UnusableReason, int? UsedByCount)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IconEditingEnabled { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsProposal { get; init; }
 

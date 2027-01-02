@@ -17,6 +17,12 @@ public sealed record FormCatalogResponse(Guid Id, string Name, string? Descripti
     FormCatalogPresentationDetail Presentation, FormCatalogPresentationIssues PresentationIssues, int? UsedByCount)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IconEditingEnabled { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FormCatalogProposalResponse? Proposal { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

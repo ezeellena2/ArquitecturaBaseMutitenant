@@ -52,12 +52,10 @@ ArquitecturaBaseMultitenant.Api.Modules.Assistant.AssistantApiModule.AddAssistan
 builder.Services.AddRequestTimeouts();
 builder.Services.AddIntegrations().AddIntegrationsModule().AddIntegrationsApiModule();
 
-ArquitecturaBaseMultitenant.Api.Modules.Forms.FormsApiModule.AddFormsModule(
-    ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormsModule.AddFormsModule(
-        ArquitecturaBaseMultitenant.Application.Modules.Forms.FormsModule.AddFormsModule(builder.Services)));
-
 // El exportador OpenAPI de MSBuild construye el host sin Aspire ni conexiones.
 var isOpenApiExporter = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider";
+ArquitecturaBaseMultitenant.Api.Modules.Forms.FormsApiModule.AddFormsModule(builder, isOpenApiExporter);
+
 var app = BuildValidatedApi(builder, isOpenApiExporter);
 
 // Junto con el OpenAPI, el build publica acciones, pantallas y matriz de capacidades; CopyVersionedOpenApi los copia a docs/contracts.

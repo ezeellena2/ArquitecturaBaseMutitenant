@@ -36,6 +36,8 @@ public sealed partial class ExplicitRouteInventoryTests
         "PUT /api/organization/forms/{id:guid}/folders",
         "GET /api/organization/forms/catalogs/{id:guid}/folders",
         "PUT /api/organization/forms/catalogs/{id:guid}/folders",
+        "PUT /api/organization/forms/{id:guid}/icon",
+        "PUT /api/organization/forms/catalogs/{id:guid}/icon",
         "GET /api/organization/forms",
         "GET /api/organization/forms/missing",
         "GET /api/organization/forms/missing/filter-counts",

@@ -174,12 +174,12 @@ internal sealed class FormFolderActionSource(
             return page.Map(form => new AssistantActionChoiceRow(form.Id.ToString("D"), form.Name));
         }
 
-        return AssistantActionInputs.Invalid(request.Field, ValidationError.ErrorCode);
+        return FormActionTargetResolver.UnknownChoice(request);
     }
 
     public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(
         AssistantActionDefinition action, string target, CancellationToken ct) =>
-        Task.FromResult(Result.Failure<IReadOnlyList<AssistantActionField>>(ContractErrors.NotImplemented));
+        FormActionTargetResolver.NoTargetFieldsAsync();
 
     public Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken ct)
     {
@@ -271,7 +271,7 @@ internal sealed class FormFolderActionSource(
 
     private async Task<Result<AssistantActionResolution>> ResolveFormFoldersAsync(AssistantActionDraft draft, CancellationToken ct)
     {
-        var form = await FindFormTargetAsync(draft, ct);
+        var form = await FormActionTargetResolver.FindFormTargetAsync(forms, draft, ct);
         if (form.IsFailure) return OnTarget(draft, form.Error);
 
         var currentIds = await folders.ListFolderIdsForFormAsync(form.Value.Id, ct) ?? [];
@@ -285,7 +285,7 @@ internal sealed class FormFolderActionSource(
 
     private async Task<Result<AssistantActionResolution>> ResolveCatalogFoldersAsync(AssistantActionDraft draft, CancellationToken ct)
     {
-        var catalog = await FindCatalogTargetAsync(draft, ct);
+        var catalog = await FormActionTargetResolver.FindCatalogTargetAsync(catalogs, draft, ct);
         if (catalog.IsFailure) return OnTarget(draft, catalog.Error);
 
         var currentIds = await folders.ListFolderIdsForCatalogAsync(catalog.Value.Id, ct) ?? [];
@@ -364,7 +364,7 @@ internal sealed class FormFolderActionSource(
         var candidates = new List<(string Path, string Op, Guid Id, string? Name, string? Doubt)>();
         foreach (var (path, op, text) in read)
         {
-            if (ReadId(text) is { } id)
+            if (FormActionTargetResolver.ReadId(text) is { } id)
             {
                 candidates.Add((path, op, id, null, null));
                 continue;
@@ -697,70 +697,14 @@ internal sealed class FormFolderActionSource(
 
     private static Result<FormFolderMetaRow> FindFolderTarget(AssistantActionDraft draft, Dictionary<Guid, FormFolderMetaRow> byId)
     {
-        if (TargetIdOf(draft) is { } id) return byId.TryGetValue(id, out var exact) ? exact : FormFolderErrors.NotFound;
-        return ChooseTarget(byId.Values.ToArray(), folder => FolderNames(folder, byId), draft.Target,
+        if (FormActionTargetResolver.TargetIdOf(draft) is { } id) return byId.TryGetValue(id, out var exact) ? exact : FormFolderErrors.NotFound;
+        return FormActionTargetResolver.ChooseTarget(byId.Values.ToArray(), folder => FolderNames(folder, byId), draft.Target,
             FormFolderErrors.NotFound, FormFolderErrors.Ambiguous);
     }
 
-    private async Task<Result<FormStoredDetailRow>> FindFormTargetAsync(AssistantActionDraft draft, CancellationToken ct)
-    {
-        if (TargetIdOf(draft) is not { } id)
-        {
-            var chosen = ChooseTarget(await ListSimilarFormsAsync(draft.Target, ct), row => [row.Name], draft.Target,
-                FormDefinitionErrors.NotFound, FormDefinitionErrors.Ambiguous);
-            if (chosen.IsFailure) return chosen.Error;
-            id = chosen.Value.Id;
-        }
-
-        return await forms.FindAsync(id, ct) is { } stored ? stored : FormDefinitionErrors.NotFound;
-    }
-
-    private async Task<Result<FormCatalogStoredRow>> FindCatalogTargetAsync(AssistantActionDraft draft, CancellationToken ct)
-    {
-        if (TargetIdOf(draft) is not { } id)
-        {
-            if (!AssistantActionInputs.IsWritten(draft.Target)) return FormCatalogErrors.NotFound;
-            var page = await catalogs.ListAsync(new ListFormCatalogsRequest
-            {
-                Page = 1,
-                PageSize = AssistantActionLimits.Candidates,
-                Search = AssistantActionInputs.SearchOf(draft.Target),
-            }, contactsChannelAvailable: true, ct);
-            var chosen = ChooseTarget(page.Items, row => [row.Name], draft.Target, FormCatalogErrors.NotFound, FormCatalogErrors.Ambiguous);
-            if (chosen.IsFailure) return chosen.Error;
-            id = chosen.Value.Id;
-        }
-
-        return await catalogs.FindAsync(id, ct) is { } stored ? stored : FormCatalogErrors.NotFound;
-    }
-
-    // MCP manda el identificador aparte. En el chat, el modelo puede escribir el que leyó en un listado.
-    private static Guid? TargetIdOf(AssistantActionDraft draft) => draft.TargetId ?? ReadId(draft.Target);
-
-    private static Guid? ReadId(string? text) => Guid.TryParseExact(text?.Trim(), "D", out var id) && id != Guid.Empty ? id : null;
-
-    // Un solo nombre igual o, si no hay ninguno igual, un solo parecido. Entre varios no se elige: el modelo pregunta cuál.
-    private static Result<T> ChooseTarget<T>(IReadOnlyList<T> candidates, Func<T, IEnumerable<string>> names, string? text,
-        Error notFound, Error ambiguous)
-    {
-        if (!AssistantActionInputs.IsWritten(text)) return notFound;
-        var chosen = candidates.Where(item => names(item).Any(name => AssistantActionInputs.Same(name, text))).ToArray();
-        if (chosen.Length == 0) chosen = [.. candidates.Where(item => names(item).Any(name => AssistantActionInputs.Contains(name, text)))];
-        if (chosen.Length == 1) return chosen[0];
-        return chosen.Length == 0 ? notFound : ambiguous;
-    }
-
-    private async Task<IReadOnlyList<FormSummaryResponse>> ListSimilarFormsAsync(string? text, CancellationToken ct) =>
-        !AssistantActionInputs.IsWritten(text) ? [] : (await forms.ListAsync(new ListFormsRequest
-        {
-            Page = 1,
-            PageSize = AssistantActionLimits.Candidates,
-            Search = AssistantActionInputs.SearchOf(text),
-        }, ct)).Items;
-
     private async Task<Result<(Guid Id, string Name, string? Doubt)>> SearchFormAsync(string text, bool exact, CancellationToken ct)
     {
-        var similar = await ListSimilarFormsAsync(text, ct);
+        var similar = await FormActionTargetResolver.ListSimilarFormsAsync(forms, text, ct);
         var matched = AssistantActionInputs.Match(similar, row => [row.Name], text, exact);
         return matched is null
             ? (similar.Count > 1 ? FormDefinitionErrors.Ambiguous : FormDefinitionErrors.NotFound)
@@ -770,7 +714,7 @@ internal sealed class FormFolderActionSource(
     private static Result<(FormFolderMetaRow Folder, string? Doubt)> ResolveFolderReference(
         string text, Dictionary<Guid, FormFolderMetaRow> byId, bool exact, bool rootsOnly)
     {
-        if (ReadId(text) is { } id)
+        if (FormActionTargetResolver.ReadId(text) is { } id)
         {
             if (!byId.TryGetValue(id, out var byGuid)) return FormFolderErrors.NotFound;
             return rootsOnly && byGuid.ParentFolderId is not null ? FormFolderErrors.MaxDepthExceeded : (byGuid, null);

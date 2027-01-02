@@ -14,6 +14,12 @@ public sealed record FormSummaryResponse(Guid Id, string Name, string Prefix, Fo
     FormSummaryPublicationResponse? Publication, int? RecordCount, FormLastRecordSummaryResponse? LastRecord,
     DateTime? DeactivatedAtUtc, bool HasRecords, int? OpenSends, FormRetirementResponse? Retirement)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IconEditingEnabled { get; init; }
+
     public bool CanLoad { get; init; }
     public bool AppOnly { get; init; }
     public bool WhatsAppConnected { get; init; }

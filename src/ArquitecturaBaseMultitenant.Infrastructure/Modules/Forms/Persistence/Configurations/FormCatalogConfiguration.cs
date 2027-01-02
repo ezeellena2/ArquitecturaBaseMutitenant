@@ -30,6 +30,7 @@ internal sealed class FormCatalogConfiguration : IEntityTypeConfiguration<FormCa
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(value => value.Name).HasMaxLength(TextLimits.ShortName).IsRequired();
+        builder.Property(value => value.Icon).HasMaxLength(FormIcon.MaxLength);
         builder.Property(value => value.Description).HasMaxLength(FormsTextLimits.CatalogDescription);
         builder.Property(value => value.Source).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.ValueType).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();

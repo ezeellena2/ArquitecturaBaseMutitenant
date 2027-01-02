@@ -1,9 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -19,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// de vida (E17, B12): el retiro de WhatsApp de uno dado de baja y lo que muestran los diálogos de dar de baja y de borrar.
 /// </summary>
 internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDisplayNameReader names,
-    IPermissionService permissions, ICurrentUser user, FormRecipientFilterPolicy recipientFilters, FormRetirementBuilder retirement,
+    FormReaderAccessResolver access, FormRecipientFilterPolicy recipientFilters, FormRetirementBuilder retirement,
     FormSettingsResolver fileSettings, IFormRecordReader records)
 {
     public async Task<FormDetailResponse> BuildAsync(FormStoredDetailRow row, CancellationToken ct)
@@ -35,7 +33,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             ? new Dictionary<Guid, string>()
             : await names.FindAsync([.. actorIds], ct);
 
-        var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
+        var granted = await access.GrantedAsync(ct);
         var canManage = granted.Contains(Permissions.Forms.Manage, StringComparer.Ordinal);
         var canPublish = granted.Contains(Permissions.Forms.Publish, StringComparer.Ordinal);
         var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(ct);
@@ -75,6 +73,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         {
             MaxFileMiB = await fileSettings.EffectiveMaxFileMiBAsync(ct),
             AppOnly = draft.AppOnly,
+            Icon = row.Icon,
+            IconEditingEnabled = access.OffersIconEditing(canManage) && row.DeactivatedAtUtc is null,
             OfferWhen = row.OfferWhen,
             Reading = FormReadingResponse.Of(draft.Reading),
             AutoLoad = row.AutoLoad ?? false,
@@ -89,7 +89,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
     {
         ArgumentNullException.ThrowIfNull(row);
         var state = (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id);
-        var canReadRecords = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.RecordsRead, ct);
+        var canReadRecords = await access.HasAsync(Permissions.Forms.RecordsRead, ct);
         var workflow = canReadRecords ? await records.ReadLifecycleWorkflowAsync(row.Id, ct) : null;
         var suggestionEffects = await retirement.DescribeSuggestionsAsync(row, ct);
         return new FormLifecycleResponse(
@@ -129,12 +129,12 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         IReadOnlyDictionary<Guid, FormCatalog>? newCatalogs = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
+        var granted = await access.GrantedAsync(ct);
         var canManage = granted.Contains(Permissions.Forms.Manage, StringComparer.Ordinal);
         var canPublish = granted.Contains(Permissions.Forms.Publish, StringComparer.Ordinal);
         var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(ct);
         string? creatorName = null;
-        if (user.UserId is { } actorId)
+        if (access.UserId is { } actorId)
         {
             var resolved = await names.FindAsync([actorId], ct);
             creatorName = resolved.GetValueOrDefault(actorId);

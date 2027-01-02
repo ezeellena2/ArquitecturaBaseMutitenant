@@ -17,6 +17,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -111,6 +112,55 @@ public sealed class FormStructuredSourceTests
         Assert.NotNull(sendable);
         Assert.Equal(3, sendable!.Offers[fieldId].Count);
         Assert.Null(await source.FindSendableAsync(StructuredRecipient.Contact(contactId), employeesRow.DefinitionId, employeesRow.VersionId, Ct));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Only_enabled_recipient_reads_carry_the_icon_outside_the_form_and_document_models(bool? enabled)
+    {
+        var field = Guid.NewGuid();
+        var questions = JsonSerializer.Serialize<IReadOnlyList<FormDraftQuestion>>(
+            [new(field, FormQuestionType.ShortText, "Artículo", null, true, 80, null, null, null, null, null, [])], JsonOptions);
+        var row = new FormStoredPublishedVersionRow(Guid.NewGuid(), Guid.NewGuid(), 1, "PED", "Pedidos",
+            FormAudience.Customers, "Enviar", questions, null, new string('a', 64))
+        { Icon = "🚚", OfferWhen = "Pedido" };
+        var hidden = row with { DefinitionId = Guid.NewGuid(), VersionId = Guid.NewGuid(), Audience = FormAudience.Employees };
+        var reader = new FakeFormReader(row, hidden)
+        {
+            Reading = new FormReading("Pedido", false, [new(field, "Artículo", [], null)], [field], null),
+        };
+        var features = InterfaceStub.Of<IPlatformTenantFeatureAvailability>(new()
+        {
+            [nameof(IPlatformTenantFeatureAvailability.IsBusinessModuleEnabledAsync)] = _ => Task.FromResult(true),
+        });
+        var users = new FakeUsers();
+        var resend = new FormStructuredResendPolicy(new FakeTenantContext { TenantId = Guid.NewGuid() }, features, users,
+            InterfaceStub.Of<IRoleReader>([]));
+        var offers = new FormOfferBuilderTests.OfferTestHarness().Builder;
+        var registrations = new ServiceCollection();
+        if (enabled is { } value) registrations.AddSingleton(new FormIconAvailability(EditingEnabled: true, InWhatsApp: value));
+        using var services = registrations.BuildServiceProvider();
+        var source = ActivatorUtilities.CreateInstance<FormStructuredSource>(services, new FakeFeatureService { Enabled = true },
+            reader, offers, new FakePermissions(), users, new FakeCultures(), resend);
+        var documents = ActivatorUtilities.CreateInstance<FormDocumentCandidateBuilder>(services, reader, resend, offers);
+        var customer = StructuredRecipient.Contact(Guid.NewGuid());
+
+        Assert.Null(await source.FindSendableAsync(customer, hidden.DefinitionId, hidden.VersionId, Ct));
+        Assert.Null(await documents.FindAsync(hidden.DefinitionId, customer, Ct));
+        var form = await source.FindSendableByVersionAsync(customer, row.VersionId, Ct);
+        var candidate = Assert.Single(await documents.BuildAsync(customer, Ct));
+        Assert.NotNull(form);
+        Assert.Equal(row.Name, form.Version.Name);
+        Assert.Equal(row.Name, candidate.Model.Name);
+        var match = Assert.Single(await source.ListOfferCandidatesAsync(customer, Ct));
+        Assert.Equal(row.Name, match.Name);
+        var encodedIcon = JsonSerializer.Serialize(row.Icon, JsonOptions);
+        Assert.DoesNotContain(encodedIcon, JsonSerializer.Serialize(match, JsonOptions));
+        Assert.DoesNotContain(encodedIcon, JsonSerializer.Serialize(candidate.Model, JsonOptions));
+        var expected = enabled == true ? row.Icon : null;
+        Assert.Equal((expected, expected), (form.Icon, candidate.Icon));
     }
 
     [Fact]
@@ -341,6 +391,15 @@ public sealed class FormStructuredSourceTests
                 .ToArray();
             return Task.FromResult(PagedResult.Slice(matches, page));
         }
+
+        public FormReading? Reading { get; init; }
+
+        public Task<IReadOnlyList<FormDocumentCandidateRow>> ListDocumentCandidateVersionsAsync(
+            IReadOnlyCollection<FormAudience> audiences, FormOfferCandidateCursor? after, int take, CancellationToken ct, Guid? definitionId = null) =>
+            Task.FromResult<IReadOnlyList<FormDocumentCandidateRow>>(Reading is { } reading
+                ? [.. rows.Where(row => audiences.Contains(row.Audience) && (definitionId is null || row.DefinitionId == definitionId))
+                    .Take(take).Select(row => new FormDocumentCandidateRow(row, reading))]
+                : []);
 
         public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
             Guid? formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) =>

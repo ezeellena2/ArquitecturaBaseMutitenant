@@ -53,6 +53,7 @@ public static class RecorridoApiHost
                     ["Email:Delivery"] = "PickupDirectory",
                     ["Email:PickupDirectory"] = pickup,
                     ["Forms:EnableDocumentNotices"] = "true",
+                    ["Forms:IconsInWhatsApp"] = "true",
                     ["Seed:PlatformOwner:Email"] = "e2e-operator@example.test",
                     ["Seed:PlatformOwner:FirstName"] = "Operador",
                     ["Seed:PlatformOwner:LastName"] = "E2E",

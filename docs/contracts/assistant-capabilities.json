@@ -2423,6 +2423,38 @@
       ]
     },
     {
+      "id": "formcatalogs.icon.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formcatalogs.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/catalogs/{id}/icon",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "business.forms.catalogs",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "WhatsApp solo muestra el emoji si entra junto al nombre."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "La edici\u00F3n del emoji se confirma en la aplicaci\u00F3n."
+        }
+      ]
+    },
+    {
       "id": "formdocuments.discard",
       "version": 1,
       "kind": "other",
@@ -2847,6 +2879,38 @@
         {
           "channel": "mcp",
           "on": true
+        }
+      ]
+    },
+    {
+      "id": "forms.icon.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "business",
+      "module": "forms",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "saveRoute": "PUT api/organization/forms/{id}/icon",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "business.forms",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "WhatsApp solo muestra el emoji si entra junto al nombre."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "La edici\u00F3n del emoji se confirma en la aplicaci\u00F3n."
         }
       ]
     },

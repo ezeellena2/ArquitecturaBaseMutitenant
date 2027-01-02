@@ -1,5 +1,6 @@
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 
+/// <summary>Identifica el aviso que el canal debe presentar sin recibir el contenido extraído del documento.</summary>
 public enum StructuredDocumentMessageKind
 {
     ChooseRecognition, ChooseUnknown, Protected, DailyLimit, TooManyPages, TooManyRows, UnreadablePhoto, SpreadsheetReceived,
@@ -11,6 +12,7 @@ public sealed record StructuredDocumentMessage(Guid DocumentId, StructuredDocume
     Guid? RelatedDocumentId = null)
 {
     public const int MaxChoices = 9;
+    internal IReadOnlyList<string?>? ChoiceIcons { get; init; }
     public override string ToString() => nameof(StructuredDocumentMessage);
 }
 

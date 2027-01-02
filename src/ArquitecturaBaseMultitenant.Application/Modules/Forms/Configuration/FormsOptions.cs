@@ -16,6 +16,10 @@ public sealed class FormsOptions
     public bool ActionWorkerEnabled { get; set; } = true;
     /// <summary>Abre la escritura de adjuntos solo cuando los despachadores admitidos leen el payload con documentos.</summary>
     public bool EnableDocumentNotices { get; set; }
+    /// <summary>Abre la edición del emoji. Se apaga en un despliegue escalonado hasta retirar las copias que no lo leen (ADR 0060).</summary>
+    public bool IconEditingEnabled { get; set; }
+    /// <summary>Agrega el emoji al nombre del formulario en los mensajes de WhatsApp. Aprobado solo para el canal simulado (KAN-882).</summary>
+    public bool IconsInWhatsApp { get; set; }
     public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
     public int DocumentReadsPerPersonPerDay { get; set; } = 10;
     public int DocumentReadsPerOrganizationPerDay { get; set; } = 50;

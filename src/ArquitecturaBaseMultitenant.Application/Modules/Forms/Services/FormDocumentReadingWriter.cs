@@ -16,6 +16,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Registra el resultado de la lectura y coordina la extracción o la elección del formulario por la persona.</summary>
 internal sealed class FormDocumentReadingWriter(IFormDocumentRepository documents, FormDocumentQuotaGuard quotas,
     IMessageQueue queue, StoredFileWriter files, ITenantContext tenant, IPrivacyKeyHasher hashes, TimeProvider clock,
     FormDocumentSignaturePolicy signatures, FormDocumentNoticeIssuer liveNotices)
@@ -88,7 +89,10 @@ internal sealed class FormDocumentReadingWriter(IFormDocumentRepository document
         if (options.Length != 0 && reply is not null)
         {
             var kind = classification.DefinitionIds.Count == 0 ? StructuredDocumentMessageKind.ChooseUnknown : StructuredDocumentMessageKind.ChooseRecognition;
-            await reply.SendAsync(new(document.Id, kind, [.. options.Select(option => option.Model.Name)]), ct);
+            await reply.SendAsync(new(document.Id, kind, [.. options.Select(option => option.Model.Name)])
+            {
+                ChoiceIcons = options.Any(option => option.Icon is not null) ? [.. options.Select(option => option.Icon)] : null,
+            }, ct);
         }
         if (duplicate is { } previous && reply is not null) await SendDuplicateAsync(document, previous, reply, ct);
         return duplicate is null && classification.DefinitionIds.Count == 0 && options.Length == 0;

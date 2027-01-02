@@ -15,6 +15,12 @@ public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, boo
     FormDeactivatedResponse? Deactivated, bool HasRecords, FormRetirementResponse? Retirement)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IconEditingEnabled { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxFileMiB { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

@@ -394,7 +394,8 @@
             "count": 0,
             "examples": []
           },
-          "usedByCount": 0
+          "usedByCount": 0,
+          "iconEditingEnabled": true
         },
         "itemIdentityMap": [
           {
@@ -478,7 +479,8 @@
             "count": 0,
             "examples": []
           },
-          "usedByCount": 0
+          "usedByCount": 0,
+          "iconEditingEnabled": true
         },
         "itemIdentityMap": []
       }
@@ -529,7 +531,8 @@
             "count": 0,
             "examples": []
           },
-          "usedByCount": 0
+          "usedByCount": 0,
+          "iconEditingEnabled": true
         },
         "itemIdentityMap": []
       }
@@ -580,7 +583,8 @@
             "count": 0,
             "examples": []
           },
-          "usedByCount": 0
+          "usedByCount": 0,
+          "iconEditingEnabled": true
         },
         "itemIdentityMap": []
       }
@@ -625,7 +629,8 @@
             "count": 0,
             "examples": []
           },
-          "usedByCount": 0
+          "usedByCount": 0,
+          "iconEditingEnabled": true
         },
         "itemIdentityMap": [
           {
@@ -872,6 +877,7 @@
             "usable": false,
             "unusableReason": "ChannelUnavailable",
             "usedByCount": 0,
+            "iconEditingEnabled": true,
             "folders": [],
             "folderCount": 0
           },
@@ -886,6 +892,7 @@
             "usable": true,
             "unusableReason": null,
             "usedByCount": 0,
+            "iconEditingEnabled": true,
             "folders": [],
             "folderCount": 0
           },
@@ -900,6 +907,7 @@
             "usable": true,
             "unusableReason": null,
             "usedByCount": 0,
+            "iconEditingEnabled": true,
             "folders": [],
             "folderCount": 0
           },
@@ -914,6 +922,7 @@
             "usable": true,
             "unusableReason": null,
             "usedByCount": 0,
+            "iconEditingEnabled": true,
             "folders": [],
             "folderCount": 0
           },
@@ -928,6 +937,7 @@
             "usable": true,
             "unusableReason": null,
             "usedByCount": 0,
+            "iconEditingEnabled": true,
             "folders": [],
             "folderCount": 0
           }
@@ -1008,7 +1018,8 @@
           "count": 0,
           "examples": []
         },
-        "usedByCount": 0
+        "usedByCount": 0,
+        "iconEditingEnabled": true
       }
     },
     {
@@ -1076,7 +1087,8 @@
           "count": 0,
           "examples": []
         },
-        "usedByCount": 0
+        "usedByCount": 0,
+        "iconEditingEnabled": true
       }
     },
     {
@@ -1659,7 +1671,8 @@
             "count": 0,
             "examples": []
           },
-          "usedByCount": 0
+          "usedByCount": 0,
+          "iconEditingEnabled": true
         },
         "itemIdentityMap": [
           {
@@ -1816,7 +1829,8 @@
             }
           ]
         },
-        "usedByCount": 0
+        "usedByCount": 0,
+        "iconEditingEnabled": true
       }
     },
     {
@@ -3003,6 +3017,7 @@
             "hasRecords": false,
             "openSends": null,
             "retirement": null,
+            "iconEditingEnabled": true,
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
@@ -3027,6 +3042,7 @@
             "hasRecords": false,
             "openSends": null,
             "retirement": null,
+            "iconEditingEnabled": true,
             "canLoad": false,
             "appOnly": false,
             "whatsAppConnected": true,
@@ -3147,6 +3163,7 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
+        "iconEditingEnabled": true,
         "maxFileMiB": 25,
         "readingTemplate": null,
         "whatsAppConnected": true
@@ -3506,7 +3523,8 @@
             }
           ]
         },
-        "usedByCount": 1
+        "usedByCount": 1,
+        "iconEditingEnabled": true
       }
     },
     {
@@ -8455,6 +8473,7 @@
         "deactivated": null,
         "hasRecords": false,
         "retirement": null,
+        "iconEditingEnabled": true,
         "maxFileMiB": 7,
         "readingTemplate": null,
         "whatsAppConnected": true
@@ -17065,6 +17084,186 @@
         "detail": "No encontramos el formulario.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Dos emojis (formulario)",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/icon",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "icon": [
+            "Elegí un único emoji válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Recurso inexistente (formulario)",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/icon",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Agregar emoji (formulario)",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/icon",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000191",
+        "icon": "\uD83D\uDCCB",
+        "version": 62
+      }
+    },
+    {
+      "name": "Versión anterior (formulario)",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/icon",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Quitar emoji (formulario)",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/icon",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000191",
+        "icon": null,
+        "version": 63
+      }
+    },
+    {
+      "name": "Dos emojis (catálogo)",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/icon",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "icon": [
+            "Elegí un único emoji válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Recurso inexistente (catálogo)",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/icon",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos este catálogo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotFound"
+      }
+    },
+    {
+      "name": "Agregar emoji (catálogo)",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/icon",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000192",
+        "icon": "\uD83D\uDCCB",
+        "version": 64
+      }
+    },
+    {
+      "name": "Versión anterior (catálogo)",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/icon",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Quitar emoji (catálogo)",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/icon",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000192",
+        "icon": null,
+        "version": 65
+      }
+    },
+    {
+      "name": "Formulario dado de baja sin cambio de emoji",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/icon",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario ya está dado de baja.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.AlreadyDeactivated"
+      }
+    },
+    {
+      "name": "Catálogo dado de baja sin cambio de emoji",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/icon",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El catálogo está dado de baja. Reactivalo para cambiar sus opciones.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.Inactive"
+      }
+    },
+    {
+      "name": "Catálogo por aprobar sin cambio de emoji",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}/icon",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Para activarlo, usá «Aprobar y activar».",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.ApprovalPending"
       }
     },
     {

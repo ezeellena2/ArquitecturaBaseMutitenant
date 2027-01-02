@@ -19,7 +19,7 @@ Cada ID incluye su par de teléfono con prefijo `M-`. El Estudio identifica los 
 | KAN-881 · filtros | T23-Respuestas y T23-Documentos · ambas parejas aprobadas el 31/12/2026 |
 | KAN-883 y 884 · errores y borradores | T23-Servicio, T23-Asistente y T23-Borrador |
 | KAN-887 · roles | T23-Roles |
-| KAN-882 · emoji | T23-Formulario, T23-Catalogo y T23-Canal |
+| KAN-882 · emoji | T23-Formulario, T23-Catalogo y T23-Canal · opción A de las tres parejas aprobada el 01/01/2027 |
 | Motor y [P3](../../inteligencia-artificial/etapas/ia-p3-atencion/spec.md) · orientación y pase | T23-Aclaracion · seis momentos aprobados, incluidos falla y tope |
 
 ## Alcance y dependencias
@@ -43,7 +43,7 @@ Mantener una rama por error y revisar cada entrega al terminar. Para la [meta de
 
 - **880 aprobado el 31/12, en curso.** Indicador transitorio en el turno admitido y con lectura autorizada del mensaje exacto. Simular una sola señal, cese local, efecto residual de hasta 25 segundos, error, revocación y toma humana. Sin historial, visto manual ni inferencia adicional. [Alcance y pruebas](spec.md#indicador-de-escritura).
 - **881 aprobado el 31/12, en curso.** [Filtros múltiples](../../formularios/filtros-multiples/plan.md) solo en Respuestas y Documentos recibidos (337). KAN-879 verificado. Conservar las restricciones de IA y MCP. Coordinar las facetas con 751 y 778.
-- 882, [emoji](../../formularios/emoji/plan.md). Si se elige, primero aplicación y luego WhatsApp tras medir límites. Requiere turno de migración.
+- 882, [emoji](../../formularios/emoji/plan.md). Aprobado el 01/01/2027. Elegir, cambiar y quitar con permisos actuales. Primero aplicación y luego WhatsApp simulado tras medir límites. Mantener el nombre y omitir el emoji si excede el largo. Requiere turno de migración.
 - 883, explicación segura de errores. Ante envío incierto verificar antes de repetir.
 - 884, borradores. Incluir nota de WhatsApp y adjunto sin texto en el Asistente. Esc y seguir conservan, descartar cambia sin arrastrar datos y perder acceso purga el contenido.
 - 887, enlaces reales por rol en otra pestaña. Comprobar lectura sin edición y permiso retirado antes de abrir.

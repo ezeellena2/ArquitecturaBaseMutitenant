@@ -11,6 +11,8 @@ public sealed record FormCatalogStoredRow(Guid Id, string Name, string? Descript
     FormCatalogValueType ValueType, Domain.Forms.FormCatalogFilters? Filters, bool IsActive, int TotalItems, int ActiveItems,
     DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version)
 {
+    public string? Icon { get; init; }
+
     public FormCatalogProposalState? ProposalState { get; init; }
     public FormCatalogProposal? Proposal { get; init; }
     public bool IsPendingProposal => ProposalState == FormCatalogProposalState.Pending;

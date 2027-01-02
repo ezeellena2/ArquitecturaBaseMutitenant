@@ -84,6 +84,8 @@ Desde el detalle podés preguntarle al Asistente de la aplicación «¿Cómo se 
   <Accordion title="La persona saluda y pide un formulario">
     Si escribe «Hola, quiero cargar gastos» y puede usar el formulario **Gastos**, recibe una sola oferta. El saludo o un «gracias» no generan otro mensaje. Si pregunta «Hola, ¿a qué hora abren?», el Asistente atiende la consulta. Si pide hablar con una persona, ese pedido tiene prioridad.
 
+    En la simulación con emojis habilitados, la oferta puede mostrar el emoji del formulario delante del nombre. Si el mensaje completo no entra, se omite el emoji. En las opciones de una foto o un PDF, cada botón o fila se comprueba por separado. Podés pedir el formulario por su nombre, sin escribir el emoji.
+
     Si el Asistente propone a la vez un formulario y otra respuesta, se descartan ambos. El chat sigue en atención automática. Podés pedir el formulario en un mensaje aparte.
   </Accordion>
   <Accordion title="Nombres sin repetir">
@@ -142,6 +144,8 @@ Desde el detalle podés preguntarle al Asistente de la aplicación «¿Cómo se 
 | «No pudimos conectarnos. Revisá tu conexión.» | En la lista, **Reintentar** repite **Dar de baja** o **Reactivar**. En la ficha, lo que escribiste sigue ahí: tocá otra vez **Guardar cambios**. |
 
 ## Para probar
+
+En la simulación, asigná 🧾 a **Gastos** y publicá el formulario para la bandeja de prueba. En un chat en modo Asistente con acceso a **Gastos**, escribí «Quiero cargar gastos». Verificá que llegue una sola oferta con **🧾 Gastos**. Quitá el emoji y repetí en otro chat de prueba con el mismo acceso. Debe ofrecerse el mismo formulario, solo con su nombre. Para comprobar el espacio en los botones, seguí [Responder por WhatsApp](/manual/formularios/por-whatsapp#para-probar).
 
 En el simulador, demorá una respuesta autorizada y comprobá que aparezca una vez «Escribiendo…». Tomá el chat antes de que termine y comprobá que el aviso no se renueve. Sin autorización para marcar ese mensaje como leído, no debe aparecer. Repetí con una respuesta inmediata y revisá que la bandeja no haya cambiado de estado por la señal.
 

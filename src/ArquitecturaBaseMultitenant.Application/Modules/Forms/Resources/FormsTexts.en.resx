@@ -406,6 +406,23 @@
   <data name="Forms.Folder.CannotMoveIntoSelf" xml:space="preserve"><value>A folder cannot move inside itself.</value></data>
   <data name="Forms.Folder.SystemProtected" xml:space="preserve"><value>This is a system folder and cannot be moved or deleted.</value></data>
   <data name="Forms.Folder.SystemDestinationRequired" xml:space="preserve"><value>A copy of a standard template must be saved in its system folder.</value></data>
+  <data name="Forms.Icon.None" xml:space="preserve"><value>No emoji</value></data>
+  <data name="Forms.Icon.Unchanged" xml:space="preserve"><value>The requested emoji is already set.</value></data>
+  <data name="Action.forms.icon.edit@1.Name" xml:space="preserve"><value>Change a form emoji</value></data>
+  <data name="Action.forms.icon.edit@1.Description" xml:space="preserve"><value>Propose a single emoji for the form by name. Set only remove to true to remove it.</value></data>
+  <data name="Action.forms.icon.edit@1.Area" xml:space="preserve"><value>Forms</value></data>
+  <data name="Action.forms.icon.edit@1.Example" xml:space="preserve"><value>Set 📦 as the emoji for the Order form</value></data>
+  <data name="Action.forms.icon.edit@1.CatalogDescription" xml:space="preserve"><value>Change or remove a form emoji.</value></data>
+  <data name="Action.forms.icon.edit@1.Field.icon" xml:space="preserve"><value>Emoji</value></data>
+  <data name="Action.forms.icon.edit@1.Field.remove" xml:space="preserve"><value>Remove emoji</value></data>
+  <data name="Action.formcatalogs.icon.edit@1.Name" xml:space="preserve"><value>Change a catalog emoji</value></data>
+  <data name="Action.formcatalogs.icon.edit@1.Description" xml:space="preserve"><value>Propose a single emoji for the catalog by name. Set only remove to true to remove it.</value></data>
+  <data name="Action.formcatalogs.icon.edit@1.Area" xml:space="preserve"><value>Forms</value></data>
+  <data name="Action.formcatalogs.icon.edit@1.Example" xml:space="preserve"><value>Remove the emoji from the Sizes catalog</value></data>
+  <data name="Action.formcatalogs.icon.edit@1.CatalogDescription" xml:space="preserve"><value>Change or remove a catalog emoji.</value></data>
+  <data name="Action.formcatalogs.icon.edit@1.Field.icon" xml:space="preserve"><value>Emoji</value></data>
+  <data name="Action.formcatalogs.icon.edit@1.Field.remove" xml:space="preserve"><value>Remove emoji</value></data>
+  <data name="Forms.Icon.Invalid" xml:space="preserve"><value>Choose a single valid emoji.</value></data>
   <data name="Forms.Folder.IconInvalid" xml:space="preserve"><value>Choose a single valid emoji for the folder.</value></data>
   <data name="Forms.Folder.InvalidFilter" xml:space="preserve"><value>Choose either a folder or “Without folder”, not both.</value></data>
   <data name="Forms.Folder.Ambiguous" xml:space="preserve"><value>More than one folder matches that name.</value></data>

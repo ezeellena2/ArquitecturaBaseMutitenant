@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -8,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
+/// <summary>Presenta el resultado del documento en el chat autorizado y conserva la correspondencia entre opciones y respuestas.</summary>
 internal sealed class WhatsAppDocumentConversationWriter(WhatsAppModulePolicy modules, WhatsAppFormActionNoticeIssuer origins,
     WhatsAppReplyIssuer replies, WhatsAppConversationMessageWriter messages, WhatsAppRecipientCultureResolver cultures,
     WhatsAppDocumentReplyTextBuilder replyText, IWhatsAppFlowSessionReader sessions, IWhatsAppAssistantActionRepository actions,
@@ -33,7 +33,7 @@ internal sealed class WhatsAppDocumentConversationWriter(WhatsAppModulePolicy mo
         var choices = message.Choices ?? [];
         var list = message.Kind == StructuredDocumentMessageKind.ChooseUnknown ||
             choices.Any(label => label.Length > WhatsAppOutboundMessage.MaxListButton);
-        var options = Options(message.DocumentId, choices, list, culture);
+        var options = WhatsAppFormLabelBuilder.Options(message, list, culture);
         var outbox = replies.IssueAssistant(chat, window, text, list ? null : options, tracked: false,
             list ? WhatsAppTexts.Get("Document.ChooseList", culture) : null, list ? options : null);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
@@ -49,15 +49,6 @@ internal sealed class WhatsAppDocumentConversationWriter(WhatsAppModulePolicy mo
         var action = WhatsAppAssistantAction.Decide(chat.Id, message.DocumentId, 1, asked.ToString(), null, null, null, nowUtc);
         action.SealDelivery(outbound.Id, outbox);
         actions.Add(action);
-    }
-
-    private static WhatsAppReplyButton[]? Options(Guid documentId, IReadOnlyList<string> choices, bool list, string culture)
-    {
-        if (choices.Count == 0) return null;
-        var limit = list ? WhatsAppOutboundMessage.MaxListRowTitle : WhatsAppOutboundMessage.MaxListButton;
-        return [.. choices.Select((label, index) => new WhatsAppReplyButton(WhatsAppDocumentChoicePayload.Create(documentId, index + 1),
-            TextNormalizer.Truncate(label, limit)!)),
-            new WhatsAppReplyButton(WhatsAppDocumentChoicePayload.Create(documentId, 0), WhatsAppTexts.Get("Document.Other", culture))];
     }
 
     private sealed class ReplyWriter(Func<StructuredDocumentMessage, CancellationToken, Task> write) : IStructuredDocumentReply

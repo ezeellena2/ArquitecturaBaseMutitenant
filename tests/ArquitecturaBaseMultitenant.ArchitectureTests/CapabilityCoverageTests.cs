@@ -117,6 +117,8 @@ public sealed class CapabilityCoverageTests
             .Append("DELETE api/organization/whatsapp/members/{memberid}/assistant")
             .Append("POST api/me/data-export")
             .Append("DELETE api/organization/forms/catalogs/{id}/deletion")
+            .Append("PUT api/organization/forms/catalogs/{id}/icon")
+            .Append("PUT api/organization/forms/{id}/icon")
             .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions));
         Assert.True(CountedMcpExemptions(mcpRows).Except(httpOnlyRoutes, Routes).Count() <= 105,

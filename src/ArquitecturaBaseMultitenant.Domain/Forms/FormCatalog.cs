@@ -20,6 +20,7 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
     public DateTime? ModifiedAtUtc { get; private set; }
     public Guid? ModifiedBy { get; private set; }
     public string Name { get; private set; } = string.Empty;
+    public string? Icon { get; private set; }
     public string? Description { get; private set; }
     public FormCatalogSource Source { get; private set; }
     public FormCatalogValueType ValueType { get; private set; }
@@ -94,6 +95,16 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
     {
         if (Source != FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
         return IsActive || IsPendingProposal ? Result.Success() : FormCatalogErrors.Inactive;
+    }
+
+    /// <summary>Decora un catálogo activo sin editar opciones, filtros o presentación.</summary>
+    public Result ChangeIcon(string? icon)
+    {
+        if (IsPendingProposal) return FormCatalogErrors.ApprovalPending;
+        if (!IsActive) return FormCatalogErrors.Inactive;
+        if (icon is not null && !FormIcon.IsValid(icon)) return FormIconErrors.Invalid;
+        Icon = icon;
+        return Result.Success();
     }
 
     public void Deactivate() => IsActive = false;
