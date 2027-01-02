@@ -16,6 +16,9 @@ internal sealed class WhatsAppAssistantActionWriter(IWhatsAppAssistantActionRepo
         WhatsAppNeedsPersonReason? reason, DateTime nowUtc, CancellationToken ct) =>
         guidance.WriteAsync(chat, turnId, config, reason, nowUtc, ct);
 
+    internal Task RestoreExpiredAsync(WhatsAppChat chat, Guid inboundId, CancellationToken ct) =>
+        handoff.RestoreExpiredAsync(chat, inboundId, ct);
+
     internal void SaveDraft(WhatsAppChat chat, Guid turnId, string text, DateTime nowUtc, Guid? agentId)
     {
         var action = WhatsAppAssistantAction.Suggest(chat.Id, turnId, nameof(ConversationActionKind.AnswerFromKnowledge),

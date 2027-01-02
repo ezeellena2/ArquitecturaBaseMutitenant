@@ -63,11 +63,12 @@ internal sealed class WhatsAppConversationMessageWriter(
     internal async Task<WhatsAppChatMessageBase> AddOutboundAsync(WhatsAppChatBase chat, WhatsAppChatMessageKind kind, Guid? authorId,
         string? authorName, string text, Guid outboxMessageId, Guid? templateId, DateTime nowUtc, CancellationToken ct)
     {
-        if (chat is WhatsAppChat)
+        if (chat is WhatsAppChat organization)
         {
             var message = WhatsAppChatMessage.Outbound(chat.Id, kind, authorId, authorName, text, outboxMessageId, templateId, nowUtc);
             chats.Add(message);
             chat.RecordOutbound(nowUtc, text);
+            if (authorId is null) organization.TrackAutomaticReply(outboxMessageId);
             await links.CopyAsync(chat.Id, WhatsAppMessageDirection.Outbound, text, null, nowUtc, null, ct);
             await liveNotices.ChatAsync(chat, ct);
             return message;
@@ -120,6 +121,7 @@ internal sealed class WhatsAppConversationMessageWriter(
     {
         chats.Add(message);
         chat.RecordOutboundForm(nowUtc, message.Id);
+        if (message.AuthorUserId is null && message.OutboxMessageId is { } id) chat.TrackAutomaticReply(id);
         await links.CopyFormSentAsync(chat.Id, message.FlowSessionId!.Value, formName, versionNumber, bodyText, nowUtc, ct);
         await liveNotices.ChatAsync(chat, ct);
     }

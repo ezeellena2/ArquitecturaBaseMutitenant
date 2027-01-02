@@ -16,6 +16,41 @@ public sealed partial class WhatsAppChat
 
     protected override bool InAssistantMode => AttentionMode == WhatsAppAttentionMode.Assistant;
 
+    public Guid? AutomaticReplyOutboxId { get; private set; }
+    public Guid? WaitingAfterPauseMessageId { get; private set; }
+    protected override bool AwaitingAfterPause => WaitingAfterPauseMessageId is not null;
+
+    protected override void ClearPausedReply()
+    {
+        AutomaticReplyOutboxId = null;
+        WaitingAfterPauseMessageId = null;
+    }
+
+    /// <summary>Solo la última respuesta automática puede restituir la espera de este chat al vencer sin salir.</summary>
+    public void TrackAutomaticReply(Guid outboxId)
+    {
+        if (outboxId == Guid.Empty || !InAssistantMode || IsTaken || IsResolved) return;
+        AutomaticReplyOutboxId = outboxId;
+        WaitingAfterPauseMessageId = null;
+    }
+
+    /// <summary>La respuesta venció sin salir por una pausa técnica. Quien llama ya comprobó ambas cosas en la cola.</summary>
+    public bool RestorePausedReply(Guid inboundId, Guid outboxId, DateTime nowUtc) =>
+        AutomaticReplyOutboxId == outboxId && RestoreWait(inboundId, nowUtc);
+
+    /// <summary>La pausa consumió las 24 horas antes de que el asistente pudiera contestar esa entrada.</summary>
+    public bool RestoreExpiredInbound(Guid inboundId, DateTime nowUtc) => !IsWindowOpen(nowUtc) && RestoreWait(inboundId, nowUtc);
+
+    private bool RestoreWait(Guid inboundId, DateTime nowUtc)
+    {
+        if (inboundId == Guid.Empty || !InAssistantMode || IsTaken || IsResolved || AwaitingAfterPause) return false;
+
+        ResumeWaiting(nowUtc);
+        AutomaticReplyOutboxId = null;
+        WaitingAfterPauseMessageId = inboundId;
+        return true;
+    }
+
     // Marcarlo como resuelto también cierra la derivación, aunque nadie lo haya tomado.
     protected override DateTime? DerivedAtUtc => NeedsPersonAtUtc;
 

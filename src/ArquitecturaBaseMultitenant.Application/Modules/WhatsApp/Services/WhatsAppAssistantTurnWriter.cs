@@ -15,6 +15,9 @@ internal sealed class WhatsAppAssistantTurnWriter(ConversationActionCatalog cata
     IStructuredMissingFormSink missingForms, IStructuredFormSource forms, ConversationTopicWriter<WhatsAppUnansweredTopic> topicWriter,
     WhatsAppAppOnlyFormReplyBuilder appOnlyForms)
 {
+    internal Task RestoreExpiredAsync(WhatsAppChat chat, Guid inboundId, CancellationToken ct) =>
+        actions.RestoreExpiredAsync(chat, inboundId, ct);
+
     internal void SaveDraft(WhatsAppChat chat, Guid turnId, ConversationAgentConfig config, string? text, DateTime nowUtc)
     {
         var limits = chat.Inbox == WhatsAppInbox.Internal ? config.Limits.Internal : config.Limits.Customers;

@@ -7357,12 +7357,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool?>("DeferredForPause")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("DiscardAfterUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("EncryptedPayload")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool?>("ExpiredBeforeSend")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("LastErrorCode")
                         .HasMaxLength(60)
@@ -9614,6 +9620,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasDefaultValue("Person");
 
+                    b.Property<Guid?>("AutomaticReplyOutboxId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("AwaitingReply")
                         .HasColumnType("boolean");
 
@@ -9686,6 +9695,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("WaitingAfterPauseMessageId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("WaitingSinceUtc")
                         .HasColumnType("timestamp with time zone");
@@ -10675,6 +10687,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<string>("ContentType")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<bool?>("DeferredForPause")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Direction")
                         .IsRequired()
