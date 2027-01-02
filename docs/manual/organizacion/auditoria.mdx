@@ -30,7 +30,7 @@ Necesitás el permiso **Ver la auditoría**.
     Usá **Tema** (**Usuarios**, **Roles**, **Empresas**, **Configuración** u **Organización**), **Quién**, **Por dónde**, o **Buscar en la auditoría**. Con **Por dónde** (si no entra en la barra, está en **Filtros**) ves solo lo que se hizo por **WhatsApp** o por **MCP**. Si abrís un enlace filtrado por **Plataforma**, **Sistema** o **Integración**, el filtro **Quién** conserva esa selección aunque no haya resultados.
   </Step>
   <Step title="Mirá el detalle">
-    En **Movimiento** buscá la acción y quién la hizo. Compará la **Fecha y hora** y tocá la acción para ver dónde ocurrió, quién intervino y, cuando corresponda, los valores anteriores y nuevos. Si necesitás ver movimientos anteriores, tocá **Cargar más**.
+    Cada columna muestra un dato: **Movimiento**, **Dónde**, **Quién** y **Fecha y hora**. Tocá la acción para ver el correo de quien intervino y, cuando corresponda, los valores anteriores y nuevos. La lista muestra 10 movimientos por página. Para ver los anteriores usá **Página siguiente**, al pie. En el celular, tocá **Cargar más**.
   </Step>
   <Step title="Volvé al mismo movimiento">
     Cerrá el detalle con **Cerrar** o con la tecla **Escape**. Volvés a la fila que abriste, con los filtros y los movimientos que ya cargaste. Si la lista se actualiza y ese movimiento deja de aparecer, el detalle se cierra.
@@ -79,19 +79,19 @@ Si el cambio no se hizo en la aplicación, al lado de quién dice por dónde lle
 | «Nada coincide con los filtros» | Ampliá el **Período** o quitá filtros. |
 | «No hay movimientos para mostrar» | No hubo cambios en ese período. |
 
-Si alcanzás el límite de consultas al buscar movimientos anteriores, **Cargar más** desaparece mientras se muestra el error. Cuando termine la cuenta, tocá **Reintentar**. Una vez recuperada la lista, podés volver a pedir movimientos anteriores.
+Si alcanzás el límite de consultas al buscar movimientos anteriores, el paginado desaparece mientras se muestra el error. Cuando termine la cuenta, tocá **Reintentar**. Una vez recuperada la lista, podés volver a pedir movimientos anteriores.
 
 <Frame caption="Durante la espera, la tabla muestra el tiempo restante.">
-  <img src="/manual/organizacion/img/auditoria-espera.jpg" alt="Auditoría con el botón Reintentar en espera y sin la opción Cargar más." />
+  <img src="/manual/organizacion/img/auditoria-espera.jpg" alt="Auditoría con el botón Reintentar en espera y sin el paginado." />
 </Frame>
 
 ## Para probar
 
-Elegí un período con más de una tanda de movimientos. Simulá un límite al tocar **Cargar más**. Verificá que la opción desaparezca, que **Reintentar** respete la espera y que no haya una consulta automática. Tocá **Reintentar** y después **Cargar más**. Comprobá que se mantenga el período y se agreguen los movimientos anteriores sin duplicados.
+Elegí un período con más de 10 movimientos. En la computadora, comprobá que **Dónde** y **Quién** tengan su columna y que el pie diga **1–10** y **Página 1**. Pasá a la página siguiente y volvé: tienen que estar los mismos movimientos. Simulá un límite al pasar de página. Verificá que el paginado desaparezca, que **Reintentar** respete la espera y que no haya una consulta automática. Tocá **Reintentar** y después **Página siguiente**. Comprobá que se mantenga el período y aparezcan los movimientos anteriores sin duplicados.
 
 Con permiso para invitar y revocar, invitá a un correo de prueba y revocá la invitación antes de que se acepte. En **Auditoría**, elegí **Hoy** y **Tema → Usuarios**. Buscá la invitación y la revocación, con vos en **Quién**. Abrí la revocación y comprobá que el estado pasó de **Invitación pendiente** a **Invitación revocada**.
 
-En la computadora y en el celular, compará la fecha y la hora de la fila con las del detalle. Comprobá que coincidan y que el correo de la invitación siga enmascarado. Si hay más resultados, tocá **Cargar más**, abrí uno de los nuevos y cerralo con **Escape**. El foco debe volver a esa fila con la búsqueda y los filtros intactos.
+En la computadora y en el celular, compará la fecha y la hora de la fila con las del detalle. Comprobá que coincidan y que el correo de la invitación siga enmascarado. Si hay más resultados, pasá a la página siguiente (en el celular, **Cargar más**), abrí uno y cerralo con **Escape**. El foco debe volver a esa fila con la búsqueda y los filtros intactos.
 
 Invitá a dos correos de prueba y cargale un dato solo al segundo, en la pestaña **Datos** de su ficha. Simulá que las invitaciones vencen y que pasan los 30 días. Cada **Venció la invitación a …** tiene que estar una sola vez, por **Sistema**. **Quitó a …** aparece solo para el primero. Vaciale el dato al segundo y simulá que pasa un día: ahora aparece también para él.
 
