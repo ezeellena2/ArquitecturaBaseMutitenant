@@ -186,6 +186,8 @@ De la [parte de lo que sigue](spec-parte-contratos-y-pruebas.md#controles-previo
 
 **B24 · Quitar ubicación.** El inspector común reconoce MP4 pero no quita los metadatos. `LocalVideoSanitizer` usa [FFmpeg](https://ffmpeg.org/ffmpeg.html) y [FFprobe](https://ffmpeg.org/ffprobe.html) por ruta local de confianza. Reconstruye imagen y audio, descarta otras pistas, capítulos y metadatos de origen, comprueba formato y duración, y recién entonces entrega al puerto común. Cuesta CPU y espacio temporal. Copiar las pistas sin recodificar podría conservar datos de la cámara. `LocalVideoSanitizerTests` prueba un MP4 ficticio con ubicación. El 1/1/2027 se suman MOV y WebM, como en ArquitecturaBase, con un lector fijo por formato y la misma salida. Si falta el procesador, la limpieza falla o no se puede acotar, no ofrecer la carga o rechazarla. Antes del montaje comprobar herramientas, aislamiento y limpieza de temporales en el destino.
 
+**Paridad con ArquitecturaBase · 1/1/2027.** El borrador vive en el marco del acceso, en memoria, y un reporte o una propuesta se editan aparte para no mezclarse. La pantalla de origen es la última de afuera de Soporte, sin contar **Más**. Las flechas están en la ficha de la organización. La bandeja de Plataforma queda sin ellas porque abrir cada pedido deja un registro. Jira completa el informante con la cuenta que crea.
+
 ## Para usarlo en serio
 
 No frena la programación. Lo hace o lo autoriza Ezequiel.
