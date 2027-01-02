@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 /// <summary>Arma el estado visible con las mismas reglas que <see cref="WhatsAppAssistantAccessReader"/>: un vínculo es la única fuente si existe.</summary>
 internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, ITenantContext tenant, IUserTenantAccessReader accesses, ILoginMethodReader methods,
-    WhatsAppAssistantOrganizationScope organizations) : IWhatsAppAssistantConsentReader
+    WhatsAppAssistantOrganizationScope organizations, IWhatsAppAssistantTurnReader history, IWhatsAppAssistantActionRepository actions) : IWhatsAppAssistantConsentReader
 {
     public async Task<WhatsAppAssistantConsentMemberRow?> FindMemberAsync(Guid userId, CancellationToken ct)
     {
@@ -39,15 +39,17 @@ internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, IT
         var personal = (await accesses.ListForUserAsync(userId, ct)).Any(row => row is
         { Kind: TenantKind.Personal, TenantStatus: TenantStatus.Active, MemberStatus: MemberStatus.Active });
 
-        var visible = phones.Select(phone =>
+        var visible = new List<WhatsAppAssistantConsentPhone>(phones.Length);
+        foreach (var phone in phones)
         {
             var own = chats.Where(chat => chat.WaId == phone.Value).ToArray();
             var linked = own.Select(chat => links.GetValueOrDefault(chat.Id)).OfType<WhatsAppConversationLink>().ToArray();
             var allowed = linked.Length > 0 ? linked.Max(link => link.AssistantAllowedAtUtc)
                 : grants.SingleOrDefault(grant => grant.PhoneId == phone.Id)?.AllowedAtUtc;
-            return new WhatsAppAssistantConsentPhone(phone.Id, Ending(phone.Value), allowed >= phone.VerifiedAtUtc ? allowed : null,
-                own.FirstOrDefault()?.LastInboundAtUtc, personal && linked.FirstOrDefault() is not { State: WhatsAppConversationLinkState.Linked });
-        }).ToArray();
+            var waiting = own is [var latest, ..] ? await UnansweredAsync(history, actions, latest.Id, latest.LastInboundAtUtc, ct) : null;
+            visible.Add(new(phone.Id, Ending(phone.Value), allowed >= phone.VerifiedAtUtc ? allowed : null, waiting,
+                personal && linked.FirstOrDefault() is not { State: WhatsAppConversationLinkState.Linked }));
+        }
         var former = grants.Where(grant => phones.All(phone => phone.Id != grant.PhoneId)).MaxBy(grant => grant.AllowedAtUtc);
         return new(visible, former?.Ending);
     }
@@ -66,17 +68,30 @@ internal sealed class WhatsAppAssistantConsentReader(ApplicationDbContext db, IT
         var link = await db.Set<WhatsAppConversationLink>().AsNoTracking()
             .SingleOrDefaultAsync(row => row.ConsumerTenantId == personal && row.AccountId == userId && row.Id == linkId, ct);
         if (link is null) return null;
-        var chat = await organizations.ReadAsync(link.BusinessTenantId, services => services.GetRequiredService<ApplicationDbContext>()
-            .Set<WhatsAppChat>().AsNoTracking()
-            .Where(row => row.TenantId == link.BusinessTenantId && row.Id == link.ChatId && row.Inbox == WhatsAppInbox.Internal
-                && row.MemberUserId == userId)
-            .Select(row => new { row.WaId, row.LastInboundAtUtc }).SingleOrDefaultAsync(ct));
+        var chat = await organizations.ReadAsync(link.BusinessTenantId, async services =>
+        {
+            var found = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChat>().AsNoTracking()
+                .Where(row => row.TenantId == link.BusinessTenantId && row.Id == link.ChatId && row.Inbox == WhatsAppInbox.Internal
+                    && row.MemberUserId == userId)
+                .Select(row => new { row.WaId, row.LastInboundAtUtc }).SingleOrDefaultAsync(ct);
+            return found is null ? null : found with
+            {
+                LastInboundAtUtc = await UnansweredAsync(services.GetRequiredService<IWhatsAppAssistantTurnReader>(),
+                    services.GetRequiredService<IWhatsAppAssistantActionRepository>(), link.ChatId, found.LastInboundAtUtc, ct),
+            };
+        });
         if (chat is null) return null;
         var phone = (await PhonesAsync(userId, ct)).SingleOrDefault(row => row.Value == chat.WaId);
         return new(link.BusinessTenantId, link.OrganizationName, link.State == WhatsAppConversationLinkState.Linked,
             phone is null ? null : Ending(phone.Value), phone is not null && link.AssistantAllowedAtUtc >= phone.VerifiedAtUtc
                 ? link.AssistantAllowedAtUtc : null, chat.LastInboundAtUtc);
     }
+
+    /// <summary>La misma regla con la que se retoma al permitirlo: lo que ya contestó el asistente o una persona no espera nada.</summary>
+    private static async Task<DateTime?> UnansweredAsync(IWhatsAppAssistantTurnReader history, IWhatsAppAssistantActionRepository actions, Guid chatId,
+        DateTime? lastInboundAtUtc, CancellationToken ct) =>
+        lastInboundAtUtc is { } atUtc && await history.ListInboundAsync(chatId, atUtc, 10, ct) is [.., var last]
+        && !await actions.HasAppliedTurnAsync(chatId, last.Id, ct) && !await history.HasPersonReplySinceAsync(chatId, last.AtUtc, ct) ? last.AtUtc : null;
 
     private async Task<Phone[]> PhonesAsync(Guid userId, CancellationToken ct) =>
         [.. (await methods.ListByUserIdAsync(userId, ct)).Where(row => row.Type == LoginMethodType.Phone && row.VerifiedAtUtc != null)

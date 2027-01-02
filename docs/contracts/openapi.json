@@ -288435,7 +288435,7 @@
             "description": "El aviso vigente que se muestra y se manda al permitir."
           }
         },
-        "description": "La caja de Mi cuenta. Con `Enabled` en false no se muestra."
+        "description": "La caja de Mi cuenta. Con `Enabled` en false no se puede permitir y solo trae los teléfonos ya permitidos, para cortarlos."
       },
       "WhatsAppAssistantDraftResponse": {
         "required": [

@@ -15,7 +15,7 @@ public sealed record WhatsAppAssistantPhoneResponse(Guid Id, string Ending, Date
     public bool RequiresPersonal { get; init; }
 }
 
-/// <summary>La caja de Mi cuenta. Con <c>Enabled</c> en false no se muestra.</summary>
+/// <summary>La caja de Mi cuenta. Con <c>Enabled</c> en false no se puede permitir y solo trae los teléfonos ya permitidos, para cortarlos.</summary>
 public sealed record WhatsAppAssistantConsentResponse(bool Enabled, IReadOnlyList<WhatsAppAssistantPhoneResponse> Phones, string? FormerPhoneEnding)
 {
     /// <summary>El aviso vigente que se muestra y se manda al permitir.</summary>

@@ -11,7 +11,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Muestra el permiso sin decidir sobre él. Quien no lo tiene ofrecido ve la caja apagada y ningún teléfono.</summary>
+/// <summary>
+/// Muestra el permiso sin decidir sobre él. A quien no se le ofrece ve la caja apagada, con solo los teléfonos que ya había permitido, para poder
+/// cortarlos: si no, el permiso volvería a valer al prender la función.
+/// </summary>
 internal sealed class WhatsAppAssistantConsentReadService(IWhatsAppAssistantConsentReader reader, IWhatsAppAssistantConsentPolicy policy,
     WhatsAppAssistantAccessGuard access, ICurrentUser user, ITenantContext tenant, TimeProvider clock,
     ILogger<WhatsAppAssistantConsentReadService> logger) : IWhatsAppAssistantConsentReadService
@@ -20,7 +23,9 @@ internal sealed class WhatsAppAssistantConsentReadService(IWhatsAppAssistantCons
         OperationLog.RunAsync<WhatsAppAssistantConsentResponse>(logger, clock, "WhatsAppAssistantOwnConsent", async () =>
         {
             if (user.UserId is not { } owner || await reader.FindMemberAsync(owner, ct) is not { } state) return AccessErrors.NotMember;
-            if (!await policy.IsOfferedAsync(tenant.RequiredTenantId, owner, ct)) return new WhatsAppAssistantConsentResponse(false, [], null);
+            if (!await policy.IsOfferedAsync(tenant.RequiredTenantId, owner, ct))
+                return new WhatsAppAssistantConsentResponse(false, [.. state.Phones.Where(phone => phone.AllowedAtUtc is not null)
+                    .Select(phone => new WhatsAppAssistantPhoneResponse(phone.Id, phone.Ending, phone.AllowedAtUtc, null))], null);
             return new WhatsAppAssistantConsentResponse(true, [.. state.Phones.Select(phone => new WhatsAppAssistantPhoneResponse(
                 phone.Id, phone.Ending, phone.AllowedAtUtc, phone.AllowedAtUtc is null ? access.PendingQuestion(phone.LastInboundAtUtc) : null)
             {

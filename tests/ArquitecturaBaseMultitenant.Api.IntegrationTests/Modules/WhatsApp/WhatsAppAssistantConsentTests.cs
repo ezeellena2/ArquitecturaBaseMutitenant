@@ -133,6 +133,60 @@ public sealed class WhatsAppAssistantConsentTests(ApiFactory factory)
         Assert.Equal(JsonValueKind.Null, (await WhatsAppEmployeeJourney.StateAsync(ana.Client, path)).GetProperty("allowedAtUtc").ValueKind);
     }
 
+    [Theory]
+    [InlineData("organization")]
+    [InlineData("permission")]
+    [InlineData("module")]
+    public async Task When_it_is_no_longer_offered_the_owner_still_sees_and_cuts_what_they_allowed_and_nothing_else(string missing)
+    {
+        await using var host = Host();
+        var journey = await WhatsAppEmployeeJourney.StartAsync(factory, host);
+        var ana = await journey.EmployeeAsync([]);
+        var use = await journey.GrantAsync(ana.MemberId, Permissions.Assistant.Use);
+        var second = await journey.AddPhoneAsync(ana.UserId, WhatsAppAttentionJourney.NewPhone());
+        using (var allowed = await WhatsAppEmployeeJourney.AllowAsync(ana)) allowed.EnsureSuccessStatusCode();
+        var notice = (await WhatsAppEmployeeJourney.StateAsync(ana.Client)).GetProperty("noticeVersion").GetString();
+        switch (missing)
+        {
+            case "organization": await journey.EnableEmployeesAsync(false); break;
+            case "permission":
+                await journey.InTenantAsync(async db => db.Remove(await db.Set<RoleAssignment>().SingleAsync(row => row.Id == use, Ct)));
+                break;
+            default: await WhatsAppAttentionJourney.DisableAsync(host, journey.Tenant, AssistantFeature.Key, Ct); break;
+        }
+
+        var state = await WhatsAppEmployeeJourney.StateAsync(ana.Client);
+        Assert.False(state.GetProperty("enabled").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("noticeVersion").ValueKind);
+        var phone = Phone(state);
+        Assert.Equal(ana.PhoneId, phone.GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, phone.GetProperty("pendingQuestionAtUtc").ValueKind);
+        using (var denied = await ana.Client.PutAsJsonAsync("/api/me/whatsapp/assistant", new { phoneId = second, allowed = true, noticeVersion = notice }, Ct))
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        using (var cut = await ana.Client.PutAsJsonAsync("/api/me/whatsapp/assistant", new { phoneId = ana.PhoneId, allowed = false }, Ct))
+            Assert.Equal(HttpStatusCode.OK, cut.StatusCode);
+        Assert.Empty((await WhatsAppEmployeeJourney.StateAsync(ana.Client)).GetProperty("phones").EnumerateArray());
+        await journey.InTenantAsync(async db => Assert.False(await db.Set<WhatsAppMemberAssistantAccess>().AnyAsync(row => row.UserId == ana.UserId, Ct)));
+    }
+
+    [Fact]
+    public async Task What_was_allowed_in_one_organization_is_neither_seen_nor_cut_from_another()
+    {
+        await using var host = Host();
+        var journey = await WhatsAppEmployeeJourney.StartAsync(factory, host);
+        var ana = await journey.EmployeeAsync(Use);
+        using (var allowed = await WhatsAppEmployeeJourney.AllowAsync(ana)) allowed.EnsureSuccessStatusCode();
+        await journey.EnableEmployeesAsync(false);
+        var other = await WhatsAppEmployeeJourney.StartAsync(factory, host, enable: false);
+        await OrganizationJourney.AddActiveMemberAsync(factory, other.Tenant, ana.UserId, Ct);
+        await AccountJourney.AuthorizeAsync(ana.Client, "business", Ct, other.Tenant);
+        Assert.Empty((await WhatsAppEmployeeJourney.StateAsync(ana.Client)).GetProperty("phones").EnumerateArray());
+        using (var cut = await ana.Client.PutAsJsonAsync("/api/me/whatsapp/assistant", new { phoneId = ana.PhoneId, allowed = false }, Ct)) { }
+        await AccountJourney.AuthorizeAsync(ana.Client, "business", Ct, journey.Tenant);
+        Assert.NotNull(await AllowedAsync(ana));
+    }
+
     [Fact]
     public async Task Cutting_from_personal_cuts_every_number_of_the_organization_for_that_phone()
     {
