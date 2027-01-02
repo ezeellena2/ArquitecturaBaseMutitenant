@@ -44,6 +44,7 @@ flowchart TD
 - Lo borrado deja una marca técnica sin contenido: otra ruta o cuerpo da 422, y la misma operación, 404.
 - `[IdempotencyReplay(typeof(...))]` revalida una prueba sensible antes de devolver lo guardado, también un 4xx (`AssistantNoticeReplayVerifier`).
 - Una reserva en curso sin vínculo y más vieja que `Idempotency:StaleReservationMinutes` (15) quedó de una copia que murió antes del commit: el reintento la retoma con `IIdempotencyStore.TakeOverStaleAsync`, que le cambia el `Id`. Vale para el filtro HTTP y para `ActionSaveInvoker`.
+- **Si la copia que se demoró sigue viva,** las dos pueden llegar a guardar y el índice único del vínculo deja pasar una sola. `CompleteReferenceAsync` no falla si la reserva ya es de otra copia. Antes de devolver un rechazo, `ActionSaveInvoker` vuelve a mirar el vínculo y autoriza de nuevo: si lo guardó la otra, responde eso. Vale también para MCP con clave.
 - **Una acción que falla al guardar** (`ActionSaveInvoker`) suelta la clave solo si es seguro que no quedó nada: la base rechazó la transacción (clave única, clave foránea, versión, interbloqueo) o se canceló antes del commit. Lo decide `DatabaseFailure.IsRolledBack`. Con una conexión caída o un commit sin respuesta (`CommitCanceledException`), la clave sigue tomada hasta que se retoma: pudo haber guardado.
 
 ### Vencimiento

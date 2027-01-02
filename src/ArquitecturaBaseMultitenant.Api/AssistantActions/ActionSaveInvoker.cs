@@ -128,7 +128,6 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
     private async Task<Result<AssistantActionSaved>> ExecuteAsync(IAssistantActionSource source, Destination writer, Input input,
         (Guid Id, IdempotentRequest Request)? reserved, CancellationToken ct)
     {
-        var reservation = reserved?.Id;
         Result<AssistantActionSaveRequest> prepared;
         Error? denied;
         try
@@ -141,11 +140,11 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         catch
         {
             // La fuente corre en solo lectura. Si se interrumpe esta fase, ningún efecto pudo guardarse.
-            if (reservation is { } unfinished) await store.ReleaseAsync(unfinished, CancellationToken.None);
+            if (reserved is { } unfinished) await store.ReleaseAsync(unfinished.Id, CancellationToken.None);
             throw;
         }
 
-        if (denied is not null) return await RejectAsync(reservation, denied);
+        if (denied is not null) return await RejectAsync(input, reserved, denied, ct);
 
         Result<AssistantActionWriteResult> result;
         using var scope = input.Channel != CapabilityChannel.Mcp && reserved is { } person
@@ -161,23 +160,23 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
             }
             catch (ConcurrencyConflictException) when (binding.CommittedBinding is null)
             {
-                return await RejectAsync(reservation, RequestErrors.ConcurrencyConflict);
+                return await RejectAsync(input, reserved, RequestErrors.ConcurrencyConflict, ct);
             }
-            catch (Exception exception) when (reservation is { } cut && binding.CommittedBinding is null
+            catch (Exception exception) when (reserved is not null && binding.CommittedBinding is null
                 && (DatabaseFailure.IsRolledBack(exception) || readOnly.IsStatementTimeout(exception)))
             {
                 // Una falla que no asegura la reversión deja la clave tomada: pudo haber guardado, y repetirla duplicaría.
-                await store.ReleaseAsync(cut, CancellationToken.None);
+                if (await CloseUnsavedAsync(input, reserved.Value, ct) is { } saved) return saved;
                 throw;
             }
             if (result.IsFailure)
-                return binding.CommittedBinding is null ? await RejectAsync(reservation, result.Error) : result.Error;
-            if (reservation is { } completed)
+                return binding.CommittedBinding is null ? await RejectAsync(input, reserved, result.Error, ct) : result.Error;
+            if (reserved is { } completed)
             {
                 var reference = result.Value.Reference;
                 if (reference is null || binding.CommittedBinding != (reference.Kind, reference.Id))
                     throw new InvalidOperationException("An idempotent action requires a confirmed binding.");
-                await store.CompleteReferenceAsync(completed, reference, CancellationToken.None);
+                await store.CompleteReferenceAsync(completed.Id, reference, CancellationToken.None);
             }
         }
         finally
@@ -205,10 +204,29 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         return new AssistantActionSaved(AssistantActionWriteResult.FromReceipt(replay.Value).Value, AlreadySaved: true);
     }
 
-    private async Task<Result<AssistantActionSaved>> RejectAsync(Guid? reservation, Error error)
+    private async Task<Result<AssistantActionSaved>> RejectAsync(Input input, (Guid Id, IdempotentRequest Request)? reserved, Error error,
+        CancellationToken ct) =>
+        reserved is { } unsaved && await CloseUnsavedAsync(input, unsaved, ct) is { } saved ? saved : error;
+
+    // Este intento no guardó nada. Si se demoró más que el tope, otra copia pudo retomar la reserva y confirmar lo mismo: entonces el
+    // rechazo es por lo ya hecho, y vale ese comprobante. Si no hay ninguno, la clave queda libre para el reintento.
+    private async Task<Result<AssistantActionSaved>?> CloseUnsavedAsync(Input input, (Guid Id, IdempotentRequest Request) reserved,
+        CancellationToken ct)
     {
-        if (reservation is { } id) await store.ReleaseAsync(id, CancellationToken.None);
-        return error;
+        IdempotentReference? confirmed = null;
+        try
+        {
+            if (ct.IsCancellationRequested) return null;
+            var found = await durable.ValidateAsync(reserved.Request, ct);
+            if (found.IsFailure) return Result.Failure<AssistantActionSaved>(found.Error);
+            confirmed = found.Value;
+        }
+        finally
+        {
+            if (confirmed is null) await store.ReleaseAsync(reserved.Id, CancellationToken.None);
+            else await store.CompleteReferenceAsync(reserved.Id, confirmed, CancellationToken.None);
+        }
+        return confirmed is null ? null : await ReplayAsync(input, confirmed, ct);
     }
 
     private async Task<Result<AssistantActionSaveRequest>> PrepareAsync(IAssistantActionSource source, Input input,

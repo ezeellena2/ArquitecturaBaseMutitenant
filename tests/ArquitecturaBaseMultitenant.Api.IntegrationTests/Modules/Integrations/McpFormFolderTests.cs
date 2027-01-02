@@ -100,6 +100,36 @@ public sealed class McpFormFolderTests(ApiFactory factory)
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_key_taken_over_by_another_copy_creates_one_folder_and_both_calls_get_it(bool slowSavesFirst)
+    {
+        var (owner, _, _) = await BusinessAsync("Clave retomada por MCP");
+        using var client = owner;
+        var token = await McpTestData.IssueAsync(owner, Permissions.Forms.Manage);
+        using var slow = new HeldActionWriters(factory);
+        using var taker = new HeldActionWriters(factory);
+        using var first = McpTestData.Client(slow.Host);
+        using var second = McpTestData.Client(taker.Host);
+        var create = new { name = "Operaciones", idempotencyKey = Guid.NewGuid() };
+
+        var slowCall = McpTestData.ReadAsync(first, token, "formfolders_create_v1", create);
+        await slow.ReachedAsync();
+        await HeldActionWriters.AgeReservationAsync(factory, create.idempotencyKey);
+        var takerCall = McpTestData.ReadAsync(second, token, "formfolders_create_v1", create);
+        await taker.ReachedAsync();
+        var (winner, winnerCall, loser, loserCall) = slowSavesFirst ? (slow, slowCall, taker, takerCall) : (taker, takerCall, slow, slowCall);
+        winner.Resume();
+        var created = Id(await winnerCall);
+        loser.Resume();
+
+        Assert.Equal(created, Id(await loserCall));
+        using var mcp = McpTestData.Client(factory);
+        var listed = (await McpTestData.ReadAsync(mcp, token, "org_form_folders_v1", new { page = 1, pageSize = 10 })).GetProperty("value").GetProperty("items");
+        Assert.Equal(created, Id(Assert.Single(listed.EnumerateArray())));
+    }
+
     [Fact]
     public async Task Without_its_permission_a_tool_is_not_offered_and_calling_it_anyway_changes_nothing()
     {

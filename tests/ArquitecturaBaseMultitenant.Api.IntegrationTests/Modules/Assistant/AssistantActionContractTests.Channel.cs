@@ -103,6 +103,46 @@ public sealed partial class AssistantActionContractTests
     }
 
     [Theory]
+    [InlineData("users.invite@1", true)]
+    [InlineData("users.invite@1", false)]
+    [InlineData("formfolders.edit@1", true)]
+    [InlineData("formfolders.edit@1", false)]
+    public async Task A_reservation_taken_over_while_its_copy_was_slow_saves_once_and_nobody_sees_a_failure(string action, bool slowSavesFirst)
+    {
+        var scenario = await ButtonScenarioAsync(action);
+        using var client = scenario.Client;
+        var (_, proposal) = await SealedProposalAsync(scenario, existing: false);
+        var path = Root + proposal.Id.ToString("D");
+        var key = Guid.Parse(await AttemptAsync(client, path));
+        var before = await AuditsAsync(scenario.TenantId);
+        using var slow = new HeldActionWriters(factory);
+        using var taker = new HeldActionWriters(factory);
+
+        // Una prepara y se demora más que el tope; la otra retoma la clave y también queda por guardar.
+        var first = ConfirmAsync(slow.Host.Services, scenario, proposal);
+        await slow.ReachedAsync();
+        await HeldActionWriters.AgeReservationAsync(factory, key);
+        var second = ConfirmAsync(taker.Host.Services, scenario, proposal);
+        await taker.ReachedAsync();
+        var (winner, winnerTask, loser, loserTask) = slowSavesFirst ? (slow, first, taker, second) : (taker, second, slow, first);
+        winner.Resume();
+        var saved = await winnerTask;
+        Assert.True(saved.IsSuccess, saved.Error.Code);
+        Assert.Equal(LinkedPersonActionOutcome.Saved, saved.Value.Outcome);
+        var written = await AuditsAsync(scenario.TenantId);
+        Assert.NotEqual(before.Count, written.Count);
+        loser.Resume();
+        var late = await loserTask;
+
+        Assert.True(late.IsSuccess, late.Error.Code);
+        Assert.Equal(LinkedPersonActionOutcome.AlreadyDone, late.Value.Outcome);
+        Assert.Equal(written, await AuditsAsync(scenario.TenantId));
+        await AssertStateAsync(client, path, "applied", null);
+        using var attempt = await client.PostAsJsonAsync(path + "/attempts", new { }, Ct);
+        await AssertProblemAsync(attempt, HttpStatusCode.Conflict, AssistantErrors.ProposalAlreadyAppliedCode);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task A_save_the_database_undid_leaves_the_same_key_to_the_channel_and_to_the_application(bool fromApplication)
