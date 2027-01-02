@@ -297,6 +297,8 @@ public sealed partial class PlatformJiraConnectionTests
     {
         private readonly IDataProtectionProvider ring = new EphemeralDataProtectionProvider();
         public List<string> Calls { get; } = [];
+        public List<string> PermissionChecks { get; } = [];
+        public bool CanComment { get; init; } = true;
 
         public WebApplicationFactory<Program> Start(ApiFactory database, bool install = false) => database.WithWebHostBuilder(builder =>
         {
@@ -313,13 +315,15 @@ public sealed partial class PlatformJiraConnectionTests
             {
                 services.AddSingleton(ring);
                 services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(
-                    handler => handler.PrimaryHandler = new Transport(handler.Name, Calls)));
+                    handler => handler.PrimaryHandler = new Transport(handler.Name, this)));
             });
         });
     }
 
-    private sealed class Transport(string? name, List<string> calls) : HttpMessageHandler
+    private sealed class Transport(string? name, Jira jira) : HttpMessageHandler
     {
+        private readonly List<string> calls = jira.Calls;
+
         private async Task<HttpResponseMessage> CreateAsync(HttpRequestMessage request, CancellationToken ct)
         {
             calls.Add("pedido");
@@ -340,6 +344,26 @@ public sealed partial class PlatformJiraConnectionTests
             {
                 calls.Add("lectura");
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            }
+            if (request.RequestUri!.AbsolutePath == "/rest/api/3/mypermissions")
+            {
+                Assert.Equal("PlatformJira", name);
+                Assert.Equal(HttpMethod.Get, request.Method);
+                Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
+                jira.PermissionChecks.Add(request.RequestUri.Query);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        permissions = new Dictionary<string, object>
+                        {
+                            ["BROWSE_PROJECTS"] = new { havePermission = true },
+                            ["CREATE_ISSUES"] = new { havePermission = true },
+                            ["ADD_COMMENTS"] = new { havePermission = jira.CanComment },
+                            ["TRANSITION_ISSUES"] = new { havePermission = true },
+                        },
+                    }),
+                });
             }
             calls.Add("intento sin validar");
             Assert.Equal("PlatformJira", name);
