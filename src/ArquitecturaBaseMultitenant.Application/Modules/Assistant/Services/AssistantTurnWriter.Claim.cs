@@ -64,7 +64,7 @@ internal sealed partial class AssistantTurnWriter
         var user = messages.SingleOrDefault(row => row.Id == turn.UserMessageId && row.Role == AssistantMessageRole.User);
         if (user?.Selection is not { } selection)
             return work.EngineVersion == AssistantTurnWork.CompanyChoiceEngineVersion ? AssistantErrors.QuickQueryNotAvailable : claimed;
-        if (work.EngineVersion != AssistantTurnWork.CompanyChoiceEngineVersion) return AssistantErrors.QuickQueryNotAvailable;
+        if (work.EngineVersion != AssistantTurnWork.CompanyChoiceEngineVersion && work.Channel is null) return AssistantErrors.QuickQueryNotAvailable;
         var offer = messages.SingleOrDefault(row => row.Id == selection.MessageId);
         var resolved = await AssistantCompanyChoicePolicy.ResolveAsync(policy, offer, selection, ct);
         if (resolved.IsFailure) return resolved.Error;
@@ -122,6 +122,8 @@ internal sealed partial class AssistantTurnWriter
             system += "\n" + DisplayFormatter.FormatResource(Resources.AssistantTexts.GetIn("Runtime.ReadLimits", culture),
                 culture, CapabilityLimits.MaxInteger, CapabilityLimits.MaxTextLength);
         }
+        if (work.Channel is not null)
+            system += "\n\n" + Resources.AssistantTexts.GetIn("Runtime.PersonChannel", System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
         if (handoff)
         {
             var qualified = Resources.AssistantTexts.ResourceManager.GetString("Runtime.HomeQualifiedAuthoring",

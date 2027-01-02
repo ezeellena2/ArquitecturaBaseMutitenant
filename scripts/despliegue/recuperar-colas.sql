@@ -46,6 +46,9 @@ BEGIN
           AND (e.contract NOT IN ('whatsapp.sync-templates','whatsapp.check-flow-deprecation') OR e.queue='whatsapp')
           AND (e.contract <> 'whatsapp.check-broadcasts' OR (e.queue='whatsapp' AND e.tenant_id IS NOT NULL))
           AND (e.contract <> 'whatsapp.recheck-broadcasts' OR (e.queue='whatsapp' AND e.tenant_id IS NULL))
+          AND (e.contract NOT IN ('whatsapp.ask-person-question','whatsapp.deliver-person-answer')
+               OR (e.queue='whatsappassistant' AND e.tenant_id IS NOT NULL))
+          AND (e.contract <> 'whatsapp.resume-person-question' OR (e.queue='whatsappassistant' AND e.tenant_id IS NULL))
           AND (e.contract <> 'identity.prepare-data-export' OR (e.queue='files' AND e.tenant_id IS NULL))
           AND (e.contract NOT IN ('identity.notify-account-recovery','identity.process-account-deletion',
                     'identity.expire-data-export','assistant.recheck-budget-alerts','whatsapp.recheck-waiting-notices')
@@ -64,6 +67,7 @@ BEGIN
                     'whatsapp.recheck-waiting-notices','identity.process-account-deletion','invitations.check-expiries',
                     'identity.prepare-data-export','identity.expire-data-export',
                     'whatsapp.check-broadcasts','whatsapp.recheck-broadcasts',
+                    'whatsapp.ask-person-question','whatsapp.deliver-person-answer','whatsapp.resume-person-question',
                     'integrations.check-credential-expiries','assistant.delete-released-files')))))
         FOR UPDATE OF e NOWAIT
     )

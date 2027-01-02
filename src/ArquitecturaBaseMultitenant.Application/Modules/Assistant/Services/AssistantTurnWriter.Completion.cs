@@ -43,6 +43,7 @@ internal sealed partial class AssistantTurnWriter
         var completed = await usage.CompleteAsync(Binding, id, ct);
         if (completed.IsFailure) return completed;
         work.Finish(status);
+        await signals.AnnounceAnswerAsync(work, ct);
         signals.StageNotice(Owner, id);
         // KAN-708: el lugar que deja lo toma la que espera.
         await signals.WakeAfterFinishAsync(work, clock.GetUtcNow().UtcDateTime, ct);
@@ -77,6 +78,8 @@ internal sealed partial class AssistantTurnWriter
             return await FailWithoutContentAsync(turn, work, ct);
         await turns.CheckpointMessageAsync(Owner, Access, turn, null, status, ct);
         turn.Finish(status);
+        if (work.Channel is not null && status == "Complete" && turn is AssistantTurn person)
+            person.SealChannelReads(AssistantChannelReadsBuilder.Write(_consulted));
         var culture = System.Globalization.CultureInfo.GetCultureInfo(work.Culture);
         var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.AssistantMessageId], culture);
         var message = messages.Single(row => row.Id == turn.AssistantMessageId) with { Status = Enum.Parse<AssistantMessageStatus>(status), Version = 0 };
@@ -103,6 +106,7 @@ internal sealed partial class AssistantTurnWriter
         var completed = await usage.CompleteAsync(binding, id, ct);
         if (completed.IsFailure) return completed;
         work.Finish("Failed");
+        await signals.AnnounceAnswerAsync(work, ct);
         signals.StageNotice(owner, id);
         await signals.WakeAfterFinishAsync(work, clock.GetUtcNow().UtcDateTime, ct);
         var turn = await turns.GetAsync(owner, work.Access, id, true, ct);

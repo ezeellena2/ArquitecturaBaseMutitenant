@@ -8,6 +8,12 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppAssistantButtonWriter(IWhatsAppAssistantActionRepository actions, WhatsAppResponseMenuWriter menus,
     WhatsAppModulePolicy modules, WhatsAppAuthoringButtonWriter authoring)
 {
+    /// <summary>La opción que ofreció el Asistente de la persona sigue como un mensaje suyo, también si a Internos lo atienden personas.</summary>
+    internal async Task<bool> IsPersonChoiceAsync(WhatsAppChat chat, WhatsAppAuthoringButtonContext button, CancellationToken ct) =>
+        chat.Inbox == WhatsAppInbox.Internal
+        && (WhatsAppAssistantButtonPayload.TryRead(button.ReplyId, out var id, out _) || WhatsAppDocumentChoicePayload.TryRead(button.ReplyId, out id, out _))
+        && await actions.FindAsync(chat.Inbox, chat.Id, id, ct) is { Kind: WhatsAppPersonActionKind.Answer };
+
     internal async Task<bool> TryMenuAsync(WhatsAppChat chat, WhatsAppInboundChannel channel,
         WhatsAppAuthoringButtonContext button, DateTime nowUtc, CancellationToken ct)
     {
@@ -32,7 +38,8 @@ internal sealed class WhatsAppAssistantButtonWriter(IWhatsAppAssistantActionRepo
     internal async Task<bool> ShouldScheduleAsync(WhatsAppChat chat, Guid sourceMessageId, WhatsAppAuthoringButtonContext button,
         DateTime nowUtc, CancellationToken ct)
     {
-        if (!WhatsAppAssistantButtonPayload.TryRead(button.ReplyId, out var actionId, out var position)) return true;
+        if (!WhatsAppAssistantButtonPayload.TryRead(button.ReplyId, out var actionId, out var position)
+            || await IsPersonChoiceAsync(chat, button, ct)) return true;
         if (await actions.GetForUpdateAsync(chat.Id, actionId, ct) is not { } question) return false;
         if (question.ProposalId is not null)
         {

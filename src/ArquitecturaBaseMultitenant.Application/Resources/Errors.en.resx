@@ -262,4 +262,8 @@
   <data name="Identity.DataExport.NotReady" xml:space="preserve"><value>We are still preparing your data.</value></data>
   <data name="Identity.DataExport.Failed" xml:space="preserve"><value>We could not prepare your data. Request it again.</value></data>
   <data name="Identity.DataExport.StorageUnavailable" xml:space="preserve"><value>We could not download your data. Try again.</value></data>
+  <data name="LinkedPerson.Question.Busy" xml:space="preserve"><value>Your previous question is still being answered.</value></data>
+  <data name="LinkedPerson.Question.DailyLimit" xml:space="preserve"><value>You used your queries for today.</value></data>
+  <data name="LinkedPerson.Question.MonthlyLimit" xml:space="preserve"><value>The organization reached its limit of queries for this month.</value></data>
+  <data name="LinkedPerson.Question.Unavailable" xml:space="preserve"><value>The question could not be received. Try again in a while.</value></data>
 </root>

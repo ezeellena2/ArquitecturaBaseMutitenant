@@ -88,5 +88,5 @@ public sealed class AssistantConversationReadPolicyTests
                 _ => [],
             }),
         }),
-        null!);
+        null!, null!);
 }

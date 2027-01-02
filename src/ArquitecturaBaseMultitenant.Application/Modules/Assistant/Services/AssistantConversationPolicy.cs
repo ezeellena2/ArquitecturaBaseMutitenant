@@ -22,6 +22,10 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
     IProfileService profiles, ICurrentUser user, AssistantAccessPolicy access, ICompanyReader companies,
     IAssistantConversationReader conversations, AssistantConversationReadPolicy reads)
 {
+    /// <summary>La pregunta que llegó por un canal sigue permitida en ese chat. Una de la app pasa siempre.</summary>
+    internal async Task<bool> IsChannelCurrentAsync(AssistantTurnWork work, CancellationToken ct) =>
+        work.Channel is null || await reads.IsChannelCurrentAsync(work, ct);
+
     internal Task<Result> AuthorizeAsync(CancellationToken ct) => notices.CheckAcceptedAsync(notices.CurrentVersion, ct);
 
     /// <summary>

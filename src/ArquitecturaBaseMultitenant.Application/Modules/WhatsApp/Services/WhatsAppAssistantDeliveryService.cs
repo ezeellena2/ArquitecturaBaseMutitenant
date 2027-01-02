@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -13,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Revalida el turno bajo bloqueo inmediatamente antes de comenzar el envío externo.</summary>
 internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionRepository actions, IWhatsAppChatRepository chats,
-    IWhatsAppConversationLinkRepository links, ILinkedChannelCapabilityReadOnlyScope linkedScope,
+    WhatsAppLinkedDeliveryGuard linked,
     WhatsAppAssistantTurnPolicy policy, WhatsAppAppOnlyFormGuard appOnlyForms, WhatsAppDocumentMenuGuard menus,
     WhatsAppResponseMenuGuard responses,
     IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantDeliveryService> logger)
@@ -26,9 +25,11 @@ internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionR
                 if (await actions.GetDeliveryForUpdateAsync(outboxMessageId, token) is not { } action ||
                     await chats.GetByIdForUpdateAsync(action.ChatId, token) is not { } chat) return false;
 
+                if (WhatsAppLinkedDeliveryGuard.IsPerson(action)) return await BeginPersonAsync(action, chat, message, sendingChannelId, token);
+
                 var isProposal = action.ProposalId is not null || action.Kind == nameof(ConversationActionKind.ProposeAuthoring);
                 var allowed = isProposal
-                    ? await CanSendProposalAsync(action, chat, message, sendingChannelId, token)
+                    ? await linked.CanSendProposalAsync(action, chat, message, sendingChannelId, token)
                     : await policy.CanRunAsync(token) && await appOnlyForms.CanSendAsync(action, chat, message, token);
                 var details = WhatsAppAssistantActionDetails.Read(action.Details);
                 if (allowed && details?.DocumentMenu is { } menu)
@@ -57,21 +58,8 @@ internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionR
         !(action.Kind == nameof(ConversationActionKind.OfferForm) && message.DeliveryExpiresAtUtc is null &&
             message.ReplyExpiresAtUtc > nowUtc);
 
-    private async Task<bool> CanSendProposalAsync(WhatsAppAssistantAction action, WhatsAppChat chat, WhatsAppOutboundMessage message,
-        Guid? sendingChannelId, CancellationToken ct)
-    {
-        if (action.ConsolidatedAtUtc is not null || chat.ChannelId != sendingChannelId || chat.WaId != message.To
-            || chat.AttentionMode != WhatsAppAttentionMode.Assistant || chat.AssistantTeamMenuOutboxId is not null
-            || WhatsAppAssistantActionDetails.Read(action.Details)?.Text is not { } summary || summary != message.Body
-            || (WhatsAppAuthoringButtonPolicy.Open(action) ?? WhatsAppAuthoringButtonPolicy.OpenImport(action)) is not { } proposal
-            || proposal.Spreadsheet is { } source && (source.OwnerId != proposal.RequestedByUserId
-                || source.ConversationId != chat.Id || source.MessageId != action.TurnId)
-            || chat.Inbox == WhatsAppInbox.Internal && chat.MemberUserId != proposal.RequestedByUserId
-            || await links.GetByChatAsync(chat.Id, ct) is not { State: WhatsAppConversationLinkState.Linked } link
-            || link.AccountId != proposal.RequestedByUserId || link.LinkedAtUtc > proposal.RequestedAtUtc) return false;
-
-        var access = await linkedScope.RunForLinkedAccountAsync<WhatsAppAuthoringDeliveryGuard, bool>(proposal.RequestedByUserId,
-            (guard, token) => guard.CheckAsync(proposal, chat.WaId, token), ct);
-        return access.IsSuccess && access.Value;
-    }
+    private async Task<bool> BeginPersonAsync(WhatsAppAssistantAction action, WhatsAppChat chat, WhatsAppOutboundMessage message,
+        Guid? sendingChannelId, CancellationToken ct) =>
+        await policy.CanRunAsync(ct) && await linked.CanSendPersonAsync(action, chat, message, sendingChannelId, ct)
+        && action.MarkProviderAttempt(clock.GetUtcNow().UtcDateTime);
 }

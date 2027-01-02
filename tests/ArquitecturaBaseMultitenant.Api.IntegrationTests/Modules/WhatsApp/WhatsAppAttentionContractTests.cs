@@ -29,12 +29,14 @@ public sealed class WhatsAppAttentionContractTests(ApiFactory factory)
             foreach (var (method, operation) in item!.AsObject().Where(value => value.Value?["responses"] is not null))
             {
                 var access = operation!["x-access"]!.GetValue<string>();
-                Assert.Equal(path.StartsWith("/api/me/", StringComparison.Ordinal) ? "consumer" : path.StartsWith("/api/platform/", StringComparison.Ordinal) ? "platform" : "business", access);
+                // E2: «Mi cuenta» desde Empresa decide para la organización de la sesión y cada persona decide solo sobre lo suyo.
+                var ownAssistant = path == "/api/me/whatsapp/assistant";
+                Assert.Equal(ownAssistant ? "business" : path.StartsWith("/api/me/", StringComparison.Ordinal) ? "consumer" : path.StartsWith("/api/platform/", StringComparison.Ordinal) ? "platform" : "business", access);
                 var permissions = operation["x-permissions"]!.AsArray().Select(value => value!.GetValue<string>()).ToArray();
                 // El contador del menú suma las bandejas que la persona puede ver: no declara un permiso único.
                 const string organization = "/api/organization/whatsapp/";
                 var assistantMode = path.EndsWith("/assistant-mode", StringComparison.Ordinal);
-                if (access == "consumer" || path == organization + "untaken") Assert.Empty(permissions);
+                if (access == "consumer" || ownAssistant || path == organization + "untaken") Assert.Empty(permissions);
                 else if (assistantMode)
                     Assert.Equal([path.StartsWith(organization + "customers/", StringComparison.Ordinal)
                         ? "whatsapp.customers" : "whatsapp.internal", "whatsapp.manage"], permissions);

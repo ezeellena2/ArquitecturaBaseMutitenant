@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
@@ -11,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Encola los turnos y sus guardias durables y registra las invalidaciones de la sesión que los inició.</summary>
 internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOptions<AssistantOptions> options,
-    ILiveNoticeOutbox liveNotices, IAssistantTurnRepository turns, IAssistantTurnPlacesReader places, IAssistantOperationsReader? operations = null)
+    ILiveNoticeOutbox liveNotices, IAssistantTurnRepository turns, IAssistantTurnPlacesReader places, IAssistantOperationsReader? operations = null,
+    IEnumerable<ILinkedPersonChannel>? channels = null)
 {
     internal async Task<TimeSpan> TurnTimeoutAsync(CancellationToken ct) => operations is null ? options.Value.TurnTimeout
         : TimeSpan.FromSeconds((await operations.ReadAsync(ct)).TurnTimeoutSeconds);
@@ -103,6 +105,18 @@ internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOpt
             other.Wake(nowUtc);
             await messageQueue.SendAsync(new ExecuteAssistantTurn(other.Id), ct);
         }
+    }
+
+    /// <summary>
+    /// Avisa al canal por el que llegó la pregunta que ya terminó, en la transacción que la cierra. Sin la conversación, que la persona
+    /// pudo borrar, o sin el canal no hay nada que entregar.
+    /// </summary>
+    internal async Task AnnounceAnswerAsync(AssistantTurnWork turn, CancellationToken ct)
+    {
+        if (turn is not { Channel: not null, OwnerUserId: { } owner, ScopeTenantId: { } tenant }
+            || channels?.SingleOrDefault() is not { } channel
+            || await turns.FindChannelQuestionAsync(owner, turn.Id, ct) is not { } question) return;
+        await channel.AnswerReadyAsync(new(tenant, owner, question.Origin, question.Origin.MessageId, question.ConversationId, turn.Id), ct);
     }
 
     internal async Task ScheduleChannelExpiryAsync(Guid turnId, CancellationToken ct)
