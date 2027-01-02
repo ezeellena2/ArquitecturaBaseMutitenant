@@ -2,7 +2,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** pendiente · parte de la [spec](spec.md). Cada caso se ve primero en rojo. Las tareas que lo verifican están en el [plan](plan.md#casos-y-tareas). Los casos de guardado describen el resultado futuro. En Claude, K0b sigue parcial y Confirmar continúa deshabilitado. Hasta verificarlo, el alcance se limita a revisar y abrir en la aplicación.
+**Estado:** en curso · parte de la [spec](spec.md). De VM-01 a VM-11 hay pruebas con dobles. Falta volver a abrir después de 24 horas (VM-03), dos versiones del protocolo y del servidor sobre las rutas del proyecto (VM-06) y Claude real, en K0b e I1. VM-12 espera a P5. Cada caso se ve primero en rojo. Las tareas que lo verifican están en el [plan](plan.md#casos-y-tareas). En Claude, K0b sigue parcial y Confirmar continúa deshabilitado. Hasta verificarlo, el alcance se limita a revisar y abrir en la aplicación.
 
 ### VM-01 · Ver y confirmar
 

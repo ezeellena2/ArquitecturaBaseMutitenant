@@ -8,6 +8,8 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
@@ -119,7 +121,8 @@ public sealed partial class McpActionViewTests(ApiFactory factory) : IDisposable
         using var client = owner;
         var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Users.Invite, Permissions.Users.Manage, Permissions.Users.Read, Permissions.Roles.Read);
         await CreateRoleAsync(owner, "Lectura", Permissions.Users.Read);
-        using var first = Host(Verified(id, token));
+        using var logs = new FakeLoggerProvider();
+        using var first = Host(Verified(id, token), logs: logs);
         using var second = Host(Verified(id, token));
         using var mcp = McpTestData.Client(first);
         using var copy = McpTestData.Client(second);
@@ -138,6 +141,10 @@ public sealed partial class McpActionViewTests(ApiFactory factory) : IDisposable
         McpViewSchema.AssertValid(again.View);
         Assert.Equal(("done", "Invitar usuario: julia@dondomingo.example"), (again.State, again.View.GetProperty("summary").GetString()));
         Assert.Equal(1, await McpAuditAsync(owner));
+        // Los registros no guardan el correo, el borrador ni el comprobante.
+        var logged = string.Join('\n', logs.Collector.GetSnapshot().Select(entry => $"{entry.Message} {entry.Exception}"));
+        Assert.NotEmpty(logged);
+        Assert.All(new[] { "julia@", review.Draft, receipt }, secret => Assert.DoesNotContain(secret, logged, StringComparison.Ordinal));
 
         // Quitar va por el mismo camino, sin código de la vista para esta acción.
         var member = (await owner.GetFromJsonAsync<JsonElement>("/api/users/paged?search=julia", Ct)).GetProperty("items")[0].GetProperty("memberId").GetGuid();
@@ -330,7 +337,24 @@ public sealed partial class McpActionViewTests(ApiFactory factory) : IDisposable
         return $"{id:D}:{prefix}";
     }
 
-    private WebApplicationFactory<Program> Host(string? confirming = null, TimeProvider? clock = null, bool file = true, Func<Task>? afterWrite = null)
+    [Fact]
+    public async Task The_agent_can_comment_on_the_reviewing_tool_it_sees_only_where_it_is_offered()
+    {
+        var (owner, _) = await BusinessAsync("Comentar una revisión");
+        using var client = owner;
+        var token = await McpTestData.IssueAsync(owner, Permissions.Users.Invite);
+        using var host = Host();
+        using var mcp = McpTestData.Client(host);
+        var comment = new { kind = "unclear", tool = "users_invite_review_v1", detail = "No entendí un dato." };
+
+        var received = (await CallAsync(mcp, token, "submit_feedback_v1", comment)).GetProperty("result");
+        Assert.True(received.GetProperty("structuredContent").GetProperty("received").GetBoolean(), received.GetRawText());
+        Assert.NotNull(await RejectedAsync(mcp, token, "submit_feedback_v1", comment with { tool = "roles_create_review_v1" }));
+        Assert.True((await McpTestData.CallAsync(mcp, token, "submit_feedback_v1", comment)).GetProperty("result").GetProperty("isError").GetBoolean());
+    }
+
+    private WebApplicationFactory<Program> Host(string? confirming = null, TimeProvider? clock = null, bool file = true, Func<Task>? afterWrite = null,
+        ILoggerProvider? logs = null)
     {
         if (file) File.WriteAllText(_file, "<html>vista</html>");
         return factory.WithWebHostBuilder(builder =>
@@ -338,6 +362,7 @@ public sealed partial class McpActionViewTests(ApiFactory factory) : IDisposable
             builder.UseSetting("Integrations:Views:FilePath", file ? _file : _file + ".falta");
             if (confirming is not null) builder.UseSetting("Integrations:Views:ConfirmingCredentials:0", confirming);
             if (afterWrite is not null) builder.ConfigureTestServices(services => HeldActionWriters.Wrap(services, () => Task.CompletedTask, afterWrite));
+            if (logs is not null) builder.ConfigureTestServices(services => services.AddSingleton(logs));
             if (clock is not null) builder.ConfigureTestServices(services => services.AddSingleton(clock));
         });
     }

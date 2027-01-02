@@ -525,7 +525,7 @@ Llamada `{"name":"org_help_v1","arguments":{"topicKey":"forms.folders","language
 
 ### `submit_feedback_v1`
 
-Recibe comentarios sin permiso adicional para una credencial válida. `kind` admite `missing`, `unexpected`, `error`, `unclear` u `other`. `detail` admite entre 1 y 500 caracteres. Si enviás `tool`, tiene que ser una de tus herramientas en vivo. `traceId` es opcional.
+Recibe comentarios sin permiso adicional para una credencial válida. `kind` admite `missing`, `unexpected`, `error`, `unclear` u `other`. `detail` admite entre 1 y 500 caracteres. Si enviás `tool`, tiene que ser una de tus herramientas en vivo. En `/mcp/vistas` vale también la de revisar. `traceId` es opcional.
 
 Llamada `{"name":"submit_feedback_v1","arguments":{"kind":"unclear","tool":"org_users_v1","detail":"Necesito un ejemplo del filtro de estado."}}`. Respuesta `{"received":true}`.
 
@@ -606,5 +606,5 @@ Al desplegar por primera vez una versión con el actor de integración, el módu
 - `McpPausedOrganizationTests` comprueba que una organización en mantenimiento o sin sus datos no ejecuta ninguna herramienta, no entrega guías ni gasta la clave, y que lo demás responde igual.
 - `CapabilityCoverageTests` controla las rutas de Empresa y Plataforma y las excepciones por canal. `CapabilityDeclarationTests` cruza cada acción MCP con la consulta de su destino. `McpDocumentationTests` comprueba los ejemplos de todas las fichas.
 - `McpFormManagementTests` y `McpWhatsAppManagementTests` consultan identificadores y versiones, guardan con los datos vigentes y prueban el rechazo de versiones viejas. `IntegrationToolsEndpointTests` compara la vista previa con `tools/list`.
-- `McpActionViewTests` recorre la dirección de vistas: qué se ofrece en cada una, que revisar no guarda, un solo cambio con dos toques en dos copias, y el rechazo por versión, permiso, otra credencial, otra organización o vencimiento. También la rotación, la empresa perdida antes y después de guardar, la respuesta perdida, el módulo apagado, altas, ediciones y bajas de cada área, y que `/mcp` conserve sus esquemas y respuestas. `McpViewContractTests` comprueba que cada acción activada se dibuja entera en los dos idiomas y cumple el contrato.
+- `McpActionViewTests` recorre la dirección de vistas: qué se ofrece en cada una, que revisar no guarda ni deja el correo en los registros, un solo cambio con dos toques en dos copias, y el rechazo por versión, permiso, otra credencial, otra organización o vencimiento. También la rotación, la empresa perdida antes y después de guardar, la respuesta perdida, el módulo apagado, altas, ediciones y bajas de cada área, y que `/mcp` conserve sus esquemas y respuestas. `McpViewContractTests` comprueba que cada acción activada se dibuja entera en los dos idiomas y cumple el contrato.
 - `McpFormFolderTests` organiza carpetas solo con lo que devuelven las herramientas, prueba qué queda sin cada permiso y qué ayuda recibe cada credencial. `McpHelpTests` comprueba que el servidor siga en pie sin los artículos.

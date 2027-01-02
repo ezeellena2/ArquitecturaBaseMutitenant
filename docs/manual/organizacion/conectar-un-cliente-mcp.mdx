@@ -252,7 +252,7 @@ Si tu programa puede mostrar pantallas dentro del chat, conectalo con la misma d
 
 Revisar no guarda nada ni manda correos. La tarjeta vale 30 minutos desde que la revisaste: después, pedí el cambio de nuevo. Las consultas y los reportes funcionan igual en las dos direcciones. Si tu programa no muestra pantallas, recibís el mismo resumen en texto con el enlace a la aplicación.
 
-La tarjeta sirve para las personas, los roles, las carpetas, las opciones de un catálogo y la configuración de Formularios y de WhatsApp. Las opciones de un catálogo se ven, pero se corrigen en la aplicación. Cambiar la marca sigue como antes.
+La tarjeta sirve para las personas, los roles, las carpetas, las opciones de un catálogo y la configuración de Formularios y de WhatsApp. Las opciones de un catálogo se ven, pero se corrigen en la aplicación. Cambiar la marca sigue como antes. Si el programa no entendió algo de una revisión, lo puede avisar y lo ves en **Comentarios del agente**.
 
 | Qué dice | Qué pasó | Qué hacer |
 |---|---|---|
@@ -280,6 +280,8 @@ Las credenciales de una integración de la organización no dan acceso a la copi
 ## Para probar
 
 **Revisar sin guardar.** Conectá un programa a la dirección terminada en `/mcp/vistas` con una credencial que pueda invitar. Pedile la lista de herramientas: tiene que figurar `users_invite_review_v1` y no `users_invite_v1`. Pedí invitar a alguien con un rol que la integración no pueda dar. Comprobá que el rol quede vacío con el motivo, que se conserve el correo y que en **Usuarios** no aparezca nadie nuevo. El botón **Invitar** tiene que seguir apagado también con todo completo. Repetí con la dirección terminada en `/mcp`: ahí `users_invite_v1` sigue como siempre.
+
+**Comentar una revisión.** En esa misma dirección, pedile al programa que avise que no entendió un dato al revisar una invitación. El aviso tiene que aparecer en **Comentarios del agente** de la integración, con la herramienta `users_invite_review_v1`.
 
 **Empresa dada de baja.** En un entorno de prueba con un programa ya verificado, prepará una invitación para una empresa y dala de baja antes de tocar **Invitar**. La tarjeta tiene que retirar los datos y en **Usuarios** no tiene que aparecer nadie nuevo.
 

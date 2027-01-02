@@ -132,7 +132,6 @@ src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Controllers/BusinessInt
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Controllers/PlatformIntegrationsController.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/IntegrationsApiModule.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/IntegrationsContractContributor.cs
-src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpFeedbackTool.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/Integrations/Mcp/McpSchemas.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/Contracts/PersonalWhatsAppChatsHttpQuery.cs
 src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/Contracts/SendWhatsAppAttachmentHttpRequest.cs
