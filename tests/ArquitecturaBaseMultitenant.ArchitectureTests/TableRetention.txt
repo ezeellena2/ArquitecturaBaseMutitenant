@@ -19,6 +19,7 @@ platform.AccountRecoveryNotices | pendiente
 platform.HelpdeskIncidents | purga: HelpdeskDailyJob | Cierre o inactividad tras retirar el resumen autorizado de la organización.
 platform.HelpdeskSettings | se conserva | Configuración única vigente de Soporte para toda la instalación.
 platform.PlatformClassificationOperations | se conserva | Hecho de gasto de Plataforma y referencia única para conciliar el intento sin repetir cargos.
+platform.PlatformClassificationOffers | se conserva | Autorización y comprobante de la tarifa original para conciliar el cargo de Plataforma después de una rotación o baja.
 platform.PlatformClassificationPeriods | se conserva | Saldos por período UTC para conciliar operaciones de Plataforma incluso después del cambio de día.
 platform.HelpdeskChatDrafts | purga: HelpdeskDailyJob | Vencen a las 24 horas. Se retiran también al dar de baja la cuenta.
 platform.HelpdeskTickets | purga: HelpdeskDailyJob | Retira la proyección antes de borrar el pedido vencido.

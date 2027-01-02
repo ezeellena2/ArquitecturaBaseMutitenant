@@ -27,7 +27,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 /// el de otra persona es 404; sin el permiso del dataset, <c>permission</c>; con una persona dada de baja, <c>subject</c>; la
 /// planilla sale en xlsx y csv en la cultura de la cuenta, y pasar el tope de la descarga es <c>TooManyRows</c>.
 /// </summary>
-public sealed class AssistantReportTests
+public sealed partial class AssistantReportTests
 {
     private const string LockedDataset = "test_locked";
     private const string ManyDataset = "test_many";

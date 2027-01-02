@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 /// <summary>Composición cerrada para una oferta de Plataforma. Solo el montaje con dobles aporta la conexión y el transporte.</summary>
 internal static class HelpdeskClassificationRegistration
 {
+    internal static void AddHelpdeskClassificationOffers(this IServiceCollection services,
+        HelpdeskClassificationPublication? publication = null)
+    {
+        if (publication is not null)
+        {
+            services.AddSingleton(publication);
+            services.AddScoped<HelpdeskClassificationAvailability>();
+        }
+        services.AddScoped<HelpdeskClassificationOfferReader>();
+        services.AddScoped<IHelpdeskClassificationOfferReader>(p => p.GetRequiredService<HelpdeskClassificationOfferReader>());
+    }
+
     internal static void AddHelpdeskClassification(this IServiceCollection services)
     {
         services.AddScoped<HelpdeskClassificationReader>();

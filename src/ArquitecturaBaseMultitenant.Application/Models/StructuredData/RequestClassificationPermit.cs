@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Models.OpenRouter;
+using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 
@@ -9,6 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 public sealed class RequestClassificationPermit
 {
     private Func<CancellationToken, Task<bool>>? check;
+    private Func<CancellationToken, Task<bool>>? dispatch;
 
     internal RequestClassificationPermit(Func<CancellationToken, Task<bool>> revalidate) => check = revalidate;
 
@@ -34,6 +37,29 @@ public sealed class RequestClassificationPermit
         if (revalidate is null || !await revalidate(ct)) return false;
         ct.ThrowIfCancellationRequested();
         Started = true;
+        Interlocked.Exchange(ref dispatch, revalidate);
+        return true;
+    }
+
+    /// <summary>El transporte prepara la petición para la versión original. La última relectura usa la misma toma,
+    /// incluso si dos transportes compiten o la conexión cambia mientras se prepara el envío.</summary>
+    public async Task<bool> TryAuthorizeTransportAsync(string model, Func<uint, CancellationToken, Task<bool>> prepare,
+        CancellationToken ct)
+    {
+        var revalidate = Interlocked.Exchange(ref dispatch, null);
+        ct.ThrowIfCancellationRequested();
+        if (revalidate is null || !HasPlatformConnection() || Attempt is not { } attempt
+            || Opened is not { Version: > 0 } connection) return false;
+
+        var binding = attempt.Binding;
+        if (binding.Actor.Access != Access.Platform || binding.Request.Model != model || string.IsNullOrWhiteSpace(model)
+            || binding.Request.Classification is not { } grant || grant.RequestId != attempt.OperationId
+            || grant.AuthorizationId != attempt.AttemptId
+            || !OpenRouterUsagePolicy.ValidClassification(binding.Request, binding.Account, connection.Id))
+            return false;
+
+        if (!await prepare(connection.Version, ct) || !await revalidate(ct)) return false;
+        ct.ThrowIfCancellationRequested();
         return true;
     }
 
