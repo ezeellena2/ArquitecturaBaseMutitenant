@@ -8,4 +8,8 @@ public interface ILinkedPersonAssistant
 {
     Task<Result<LinkedPersonTurn>> AskAsync(LinkedPersonQuestion question, CancellationToken ct);
     Task<Result<LinkedPersonAnswer>> ReadAsync(LinkedPersonTurn turn, CancellationToken ct);
+
+    // El canal vuelve a autorizar antes de la última lectura de permisos. No puede ampliar el alcance.
+    internal Task<Result<LinkedPersonAnswer>> ReadAsync(LinkedPersonTurn turn,
+        Func<CancellationToken, Task<bool>> channelAllowed, CancellationToken ct);
 }

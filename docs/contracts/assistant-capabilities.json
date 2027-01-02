@@ -137,8 +137,7 @@
         },
         {
           "channel": "whatsapp",
-          "on": false,
-          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+          "on": true
         },
         {
           "channel": "mcp",
@@ -168,7 +167,7 @@
         {
           "channel": "whatsapp",
           "on": false,
-          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+          "reason": "El resumen por identificador tambi\u00E9n admite pedidos ajenos con lectura general. Internos solo consulta M\u00EDos."
         },
         {
           "channel": "mcp",
@@ -197,8 +196,7 @@
         },
         {
           "channel": "whatsapp",
-          "on": false,
-          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+          "on": true
         },
         {
           "channel": "mcp",
