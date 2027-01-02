@@ -4,7 +4,6 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -24,7 +23,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 /// La aplicación como se instala. Lo único simulado es la red hacia Jira y OpenRouter: si una pieza deja de registrarse,
 /// el pedido sale sin clasificar y esta prueba falla.
 /// </summary>
-public sealed class HelpdeskInstalledClassificationTests
+public sealed partial class HelpdeskInstalledClassificationTests
 {
     private const string Jira = "/api/platform/settings/integrations/jira";
     private const string OpenRouter = "/api/platform/settings/integrations/openrouter";
@@ -122,21 +121,26 @@ public sealed class HelpdeskInstalledClassificationTests
         Assert.All(periods, period => Assert.InRange(period.Held, 0.008m, 0.01m));
     }
 
-    private static WebApplicationFactory<Program> Install(ApiFactory database, Network net) => database.WithWebHostBuilder(builder =>
+    private static WebApplicationFactory<Program> Install(ApiFactory database, Network net,
+        Action<IServiceCollection>? customize = null) => database.WithWebHostBuilder(builder =>
     {
         HelpdeskTestHost.Configure(builder, syncWorker: false);
         builder.UseSetting("Authentication:Issuer", "https://localhost");
         builder.UseSetting("Helpdesk:Jira:BaseUrl", string.Empty);
         builder.UseSetting("Helpdesk:Jira:AccountEmail", string.Empty);
         builder.UseSetting("Helpdesk:Jira:ApiToken", string.Empty);
-        builder.ConfigureTestServices(services => services.ConfigureAll<HttpClientFactoryOptions>(options =>
-            options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = net.Handler())));
+        builder.ConfigureTestServices(services =>
+        {
+            services.ConfigureAll<HttpClientFactoryOptions>(options =>
+                options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = net.Handler()));
+            customize?.Invoke(services);
+        });
     });
 
     private static HttpClient Client(WebApplicationFactory<Program> app) =>
         app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
-    private static async Task ConnectAsync(HttpClient admin, string path, object candidate)
+    private static async Task ConnectAsync(HttpClient admin, string path, object candidate, uint version = 0)
     {
         using var tested = await PlatformJourney.PostAsync(admin, path + "/test", candidate, Ct);
         var body = await tested.Content.ReadAsStringAsync(Ct);
@@ -145,7 +149,7 @@ public sealed class HelpdeskInstalledClassificationTests
         using var proof = JsonDocument.Parse(body);
         Assert.True(proof.RootElement.GetProperty("success").GetBoolean());
         var testId = proof.RootElement.GetProperty("testId").GetGuid();
-        using var saved = await admin.PutAsJsonAsync(path, new { version = 0, testId, reason = "Conexión de prueba" }, Ct);
+        using var saved = await admin.PutAsJsonAsync(path, new { version, testId, reason = "Conexión de prueba" }, Ct);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.DoesNotContain(Network.Key, await saved.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
@@ -178,13 +182,17 @@ public sealed class HelpdeskInstalledClassificationTests
 
     private static async Task DeliverAsync(IServiceProvider provider, Guid tenant, Guid id)
     {
+        await StepAsync(provider, tenant, id);
+        Assert.Equal(HelpdeskDeliveryState.Delivered, (await ReadAsync(provider, tenant, id)).DeliveryState);
+    }
+
+    private static async Task StepAsync(IServiceProvider provider, Guid tenant, Guid id)
+    {
         await using var scope = provider.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
         foreach (var step in services.GetServices<IHelpdeskSyncStep>())
             Assert.True((await step.ExecuteAsync(id, Ct)).IsSuccess);
-        var stored = await services.GetRequiredService<IHelpdeskInboxRepository>().ReadRequestAsync(id, Ct);
-        Assert.Equal(HelpdeskDeliveryState.Delivered, stored!.DeliveryState);
     }
 
     private static async Task<int> SettleAsync(IServiceProvider provider)
@@ -235,12 +243,20 @@ public sealed class HelpdeskInstalledClassificationTests
     {
         internal const string Site = "https://equipo-ficticio.atlassian.net";
         internal const string Key = "openrouter-ficticia-de-prueba";
-        internal const string Generation = "gen-ficticia-1";
+        private const string Generations = "gen-ficticia-";
+        internal const string Generation = Generations + "1";
         private readonly Lock gate = new();
         private readonly List<JsonElement> tickets = [];
         internal List<string> Questions { get; } = [];
         internal bool Down { get; set; }
         internal decimal? Cost { get; set; }
+        /// <summary>La clave que acepta la cuenta. Cambia al renovarla.</summary>
+        internal string Accepted { get; set; } = Key;
+        /// <summary>La cuenta conectada es otra: no conoce las consultas de la anterior.</summary>
+        internal bool OtherAccount { get; set; }
+        internal HttpStatusCode? Refusal { get; set; }
+        /// <summary>Lo que pasa mientras el servicio externo todavía no contestó.</summary>
+        internal Func<Uri, Task>? Before { get; set; }
         internal int Tickets => tickets.Count;
         internal JsonElement LastTicket => tickets[^1];
 
@@ -251,12 +267,13 @@ public sealed class HelpdeskInstalledClassificationTests
         private async Task<HttpResponseMessage> RespondAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+            var uri = request.RequestUri!;
+            if (Before is { } before) await before(uri);
             lock (gate)
             {
-                var uri = request.RequestUri!;
                 if (uri.Host == "openrouter.ai")
                 {
-                    Assert.Equal("Bearer " + Key, request.Headers.Authorization?.ToString());
+                    Assert.Equal("Bearer " + Accepted, request.Headers.Authorization?.ToString());
                     return Provider(uri, body);
                 }
 
@@ -272,16 +289,18 @@ public sealed class HelpdeskInstalledClassificationTests
                 case "/api/v1/key":
                     return Ok(new { data = new { is_management_key = false, expires_at = (string?)null } });
                 case "/api/v1/generation":
-                    Assert.Equal("?id=" + Generation, uri.Query);
-                    return Cost is { } cost ? Ok(new { data = new { id = Generation, total_cost = cost, is_byok = false } })
+                    var known = uri.Query["?id=".Length..];
+                    Assert.StartsWith(Generations, known, StringComparison.Ordinal);
+                    return Cost is { } cost && !OtherAccount ? Ok(new { data = new { id = known, total_cost = cost, is_byok = false } })
                         : new HttpResponseMessage(HttpStatusCode.NotFound);
                 case "/api/v1/chat/completions":
                     Questions.Add(body);
                     if (Down) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                    if (Refusal is { } refusal) return new HttpResponseMessage(refusal) { Content = JsonContent.Create(new { error = new { } }) };
                     var message = new { role = "assistant", content = "```json\n{\"priorityId\":\"2\",\"componentId\":\"31\"}\n```" };
                     return Ok(new
                     {
-                        id = Generation,
+                        id = Generations + Questions.Count,
                         model = "anthropic/claude-5.5-haiku-20261015",
                         usage = new { cost = 99m },
                         choices = new[] { new { finish_reason = "stop", message } },

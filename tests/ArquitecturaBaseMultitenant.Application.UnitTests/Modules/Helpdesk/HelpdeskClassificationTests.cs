@@ -76,30 +76,34 @@ public sealed class HelpdeskClassificationTests
     }
 
     [Theory]
-    [InlineData("foreign target")]
-    [InlineData("no delivery")]
-    [InlineData("delivery revoked")]
-    public async Task An_unauthorized_delivery_cannot_fall_back_to_an_unclassified_ticket(string scenario)
+    [InlineData("foreign target", HelpdeskTicketOutcome.Inaccessible)]
+    [InlineData("no delivery", HelpdeskTicketOutcome.Unavailable)]
+    [InlineData("access gone", HelpdeskTicketOutcome.Unavailable)]
+    [InlineData("delivery revoked", HelpdeskTicketOutcome.Unavailable)]
+    public async Task A_blocked_delivery_issues_nothing_and_only_an_invalid_target_is_final(string scenario, HelpdeskTicketOutcome expected)
     {
         var f = new Fixture(scenario);
         if (scenario == "foreign target")
             f.Current = f.Current with { Target = new(Guid.CreateVersion7(), f.Draft.Target.RequestId) };
         if (scenario == "no delivery") f.Current = f.Current with { CanDeliver = false };
-        Assert.Equal(HelpdeskTicketOutcome.Inaccessible, (await f.CreateAsync(Ct)).Outcome);
+        Assert.Equal(expected, (await f.CreateAsync(Ct)).Outcome);
         Assert.Empty(f.Issued);
         Assert.Equal(scenario == "delivery revoked" ? 1 : 0, f.Attempts);
     }
 
     [Fact]
-    public async Task An_unresponsive_classifier_cannot_issue_a_second_ticket_after_the_deadline()
+    public async Task After_the_deadline_the_ticket_waits_for_the_classifier_to_release_the_shared_connection()
     {
-        var f = new Fixture("late");
+        var f = new Fixture("saving");
         var pending = f.CreateAsync(Ct);
         Assert.Equal(1, f.Attempts);
         f.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal(HelpdeskTicketOutcome.Linked, (await pending.WaitAsync(Ct)).Outcome);
+        await f.Saving.Task.WaitAsync(Ct);
         Assert.True(f.ClassifierToken.IsCancellationRequested);
+        Assert.Empty(f.Issued);
+        Assert.False(pending.IsCompleted);
         f.Response.SetResult(new RequestClassification("p", "c"));
+        Assert.Equal(HelpdeskTicketOutcome.Linked, (await pending.WaitAsync(Ct)).Outcome);
         Assert.Null(Assert.Single(f.Issued));
     }
 
@@ -122,7 +126,7 @@ public sealed class HelpdeskClassificationTests
     public async Task A_failed_platform_check_cannot_override_a_revoked_delivery()
     {
         var f = new Fixture("revoked during budget check");
-        Assert.Equal(HelpdeskTicketOutcome.Inaccessible, (await f.CreateAsync(Ct)).Outcome);
+        Assert.Equal(HelpdeskTicketOutcome.Unavailable, (await f.CreateAsync(Ct)).Outcome);
         Assert.Empty(f.Issued);
         Assert.Equal(1, f.Claims);
     }
@@ -137,6 +141,7 @@ public sealed class HelpdeskClassificationTests
         public FakeTimeProvider Clock { get; } = new();
         public TaskCompletionSource<Result<RequestClassification>> Response { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Saving { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public CancellationToken ClassifierToken { get; private set; }
         public RequestClassificationInput? Input { get; private set; }
         public int Claims { get; private set; }
@@ -156,7 +161,7 @@ public sealed class HelpdeskClassificationTests
                 }, ct);
 
         public Task<HelpdeskClassificationAccess?> ReadAsync(HelpdeskTicketTarget target, CancellationToken ct) =>
-            Task.FromResult<HelpdeskClassificationAccess?>(Current);
+            Task.FromResult(scenario == "access gone" ? null : Current);
 
         private RequestClassificationPermit? issuedPermit;
 
@@ -201,7 +206,11 @@ public sealed class HelpdeskClassificationTests
             Assert.Null(await beforeProviderAttempt(ct));
             switch (scenario)
             {
-                case "late": return await Response.Task;
+                case "late": return await Response.Task.WaitAsync(ct);
+                case "saving":
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Task.Delay(Timeout.Infinite, ct));
+                    Saving.SetResult();
+                    return await Response.Task;
                 case "timeout": throw new TimeoutException();
                 case "classifier unavailable": throw new HttpRequestException();
                 case "failure": return ContractErrors.NotImplemented;

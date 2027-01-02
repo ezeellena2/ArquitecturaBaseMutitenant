@@ -27,7 +27,7 @@ Con Soporte instalado, el circuito está registrado y nace sin efecto. Se ofrece
 1. Al preparar el alta en Jira, `HelpdeskClassificationOfferCreator` guarda una autorización por pedido, con el modelo, la tarifa y los topes vigentes. No se emite otra, tampoco desde otra copia.
 2. Se leen las prioridades y los componentes que admite Jira para ese proyecto y tipo, se reserva el máximo en el día y el mes y se consulta una sola vez, sin repetir ni cambiar de proveedor.
 3. Salen el tipo, el título, el detalle y las opciones. Se ocultan los correos y los números largos. También se clasifican los privados: la [especificación](../plans/soporte/spec-parte-contratos-y-pruebas.md) no los excluye.
-4. El pedido va a Jira una vez, con la sugerencia si es válida. Si falta algo, vence el minuto o falla la red, va sin clasificar.
+4. El pedido va a Jira una vez, con la sugerencia si es válida. Si falta algo, vence el minuto o falla la red, va sin clasificar. El turno espera a que la consulta suelte la conexión, así la referencia de un cargo se guarda aunque haya vencido el minuto. Si el módulo se apagó o la organización se suspendió antes de llamar a Jira, el pedido vuelve a quedar pendiente sin gastar un intento.
 5. La tarea diaria `helpdesk.daily` consulta el costo de cada respuesta en la cuenta y reemplaza la reserva. Libera las que vencieron sin usarse. Una llamada sin respuesta conserva el máximo hasta el cambio de período.
 
 El modelo, el proveedor, los tamaños y los precios máximos son `Helpdesk:Classification:*` ([despliegue](../despliegue/ia.md#la-clasificación-de-soporte)). `HelpdeskInstalledClassificationTests` recorre la aplicación instalada con la red simulada y `HelpdeskInstalledPortsTests` falla si un puerto de Soporte queda sin registrar.

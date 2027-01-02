@@ -14,27 +14,33 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
         Func<RequestClassification?, CancellationToken, Task<HelpdeskTicketResult>> issue, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (!draft.Target.IsValid || !Enum.IsDefined(draft.Type)) return Denied;
+        if (!draft.Target.IsValid || !Enum.IsDefined(draft.Type)) return Invalid;
         var initial = await source.ReadAsync(draft.Target, ct);
         ct.ThrowIfCancellationRequested();
-        if (initial is null || !CanDeliver(initial, draft.Target)) return Denied;
+        if (Blocked(initial, draft.Target) is { } early) return early;
 
-        var input = Prepare(draft, initial);
-        var choice = input is null || budget is null ? null : await ClassifyAsync(initial, input, budget, ct);
+        var input = Prepare(draft, initial!);
+        var choice = input is null || budget is null ? null : await ClassifyAsync(initial!, input, budget, ct);
         ct.ThrowIfCancellationRequested();
         var latest = await source.ReadAsync(draft.Target, ct);
         ct.ThrowIfCancellationRequested();
-        if (!CanDeliver(latest, draft.Target)) return Denied;
-        if (choice is not null && !StillAllowed(initial, input!, latest)) choice = null;
+        if (Blocked(latest, draft.Target) is { } late) return late;
+        if (choice is not null && !StillAllowed(initial!, input!, latest)) choice = null;
 
         // El envío queda fuera del manejo de errores del clasificador. Nunca repetir un alta incierta.
         return await issue(choice, ct);
     }
 
-    private static readonly HelpdeskTicketResult Denied = new(HelpdeskTicketOutcome.Inaccessible);
+    private static readonly HelpdeskTicketResult Invalid = new(HelpdeskTicketOutcome.Inaccessible);
+    private static readonly HelpdeskTicketResult Paused = new(HelpdeskTicketOutcome.Unavailable);
 
-    private static bool CanDeliver(HelpdeskClassificationAccess? access, HelpdeskTicketTarget target) =>
-        access is { CanDeliver: true } && access.Target == target;
+    // Todavía no se llamó a Jira. Si el módulo se apagó o la organización se suspendió, el pedido espera a que vuelvan.
+    private static HelpdeskTicketResult? Blocked(HelpdeskClassificationAccess? access, HelpdeskTicketTarget target) => access switch
+    {
+        { } current when current.Target != target => Invalid,
+        { CanDeliver: true } => null,
+        _ => Paused,
+    };
 
     private static RequestClassificationInput? Prepare(HelpdeskTicketDraft draft, HelpdeskClassificationAccess access)
     {
@@ -88,14 +94,16 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
 
         try
         {
-            var answer = await classifier.ClassifyAsync(input, BeforeAttemptAsync, token).WaitAsync(token);
+            // Al vencer el minuto no se suelta la consulta: comparte la conexión a la base con lo que sigue y puede estar
+            // guardando la referencia de un cargo. Ese guardado tiene su propio plazo.
+            var answer = await classifier.ClassifyAsync(input, BeforeAttemptAsync, token);
             if (token.IsCancellationRequested || authorized is not { } permit || answer.IsFailure) return null;
             var choice = answer.Value;
             if (choice is null || !input.Priorities.Any(p => p.Id == choice.PriorityId)
                 || !input.Components.Any(c => c.Id == choice.ComponentId)) return null;
             var target = original.Target;
             var current = await platform.CanDeliverAsync(target.OrganizationId, target.RequestId, original.AuthorizationId,
-                permit, token).WaitAsync(token);
+                permit, token);
             return current && !token.IsCancellationRequested ? choice : null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
