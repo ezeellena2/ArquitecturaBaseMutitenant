@@ -103,6 +103,32 @@ public sealed partial class HelpdeskVideoJourneyTests(ApiFactory factory)
         }
     }
 
+    [Theory]
+    [InlineData("webm", "video/webm")]
+    [InlineData("mov", "video/quicktime")]
+    public async Task Another_recording_format_is_kept_with_the_grant_and_ends_as_mp4(string container, string mediaType)
+    {
+        var tools = LocalVideoSanitizerTests.Tools();
+        var bytes = await LocalVideoSanitizerTests.PatternAsync(tools, audio: false, container);
+        using var host = WithVideo(tools);
+        using var client = Client(host);
+        await EnableAsync(host, client, "Formato " + container);
+        var key = Guid.NewGuid();
+        var grant = await ReserveAsync(client, key, bytes.Length, mediaType);
+        Assert.Equal(grant, await ReserveAsync(client, key, bytes.Length, mediaType));
+        using var mixed = await RequestGrantAsync(client, Guid.NewGuid(), bytes.Length, grant);
+        Assert.Equal(HttpStatusCode.NotFound, mixed.StatusCode);
+        using var unknown = await RequestGrantAsync(client, Guid.NewGuid(), bytes.Length, mediaType: "video/x-matroska");
+        Assert.Equal(HttpStatusCode.Conflict, unknown.StatusCode);
+        using var block = await UploadAsync(client, grant, bytes);
+        Assert.Equal(HttpStatusCode.NoContent, block.StatusCode);
+        await CompleteAsync(client, grant);
+        var path = $"{Requests}/{await CreateOnceAsync(client, grant)}";
+        var detail = await client.GetFromJsonAsync<JsonElement>(path, Ct);
+        var capture = Assert.Single(detail.GetProperty("captures").EnumerateArray());
+        await AssertPlaybackAsync(client, $"{path}/captures/{capture.GetProperty("fileId").GetGuid()}");
+    }
+
     [Fact]
     public async Task Platform_video_limits_change_new_grants_without_replacing_the_classification_budget()
     {
@@ -170,17 +196,18 @@ public sealed partial class HelpdeskVideoJourneyTests(ApiFactory factory)
     private static async Task<Guid> EnableAsync(WebApplicationFactory<Program> host, HttpClient client, string name) =>
         await HelpdeskRequestPersistenceTests.EnableAsync(host, client, await AccountJourney.RegisterAsync(host, client, Ct), name);
 
-    private static async Task<HttpResponseMessage> RequestGrantAsync(HttpClient client, Guid key, int byteLength, Guid? previousGrantId = null)
+    private static async Task<HttpResponseMessage> RequestGrantAsync(HttpClient client, Guid key, int byteLength, Guid? previousGrantId = null,
+        string mediaType = "video/mp4")
     {
         using var post = new HttpRequestMessage(HttpMethod.Post, Videos);
         post.Headers.Add("Idempotency-Key", key.ToString("D"));
-        post.Content = JsonContent.Create(new { byteLength, mediaType = "video/mp4", previousGrantId });
+        post.Content = JsonContent.Create(new { byteLength, mediaType, previousGrantId });
         return await client.SendAsync(post, Ct);
     }
 
-    private static async Task<Guid> ReserveAsync(HttpClient client, Guid key, int size)
+    private static async Task<Guid> ReserveAsync(HttpClient client, Guid key, int size, string mediaType = "video/mp4")
     {
-        using var result = await RequestGrantAsync(client, key, size);
+        using var result = await RequestGrantAsync(client, key, size, mediaType: mediaType);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
         var grant = await result.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.False(grant.GetProperty("completed").GetBoolean());

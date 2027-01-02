@@ -31,6 +31,14 @@ public sealed record HelpdeskRequestsQuery : CursorRequest
     public Guid? RequestedByUserId { get; init; }
     public bool OnlyUnseen { get; init; }
 
+    public const string DefaultSort = "-createdAt";
+    public static IReadOnlyList<string> SortableFields { get; } = ["createdAt", "title", "type", "status", "number"];
+    /// <summary>Campo de la lista blanca, con «-» si va de mayor a menor. Nulo es lo más nuevo primero.</summary>
+    public string? Sort { get; init; }
+
+    /// <summary>Las mismas filas visibles sin los filtros elegidos. Desde acá se ubica la última fila de la tanda anterior.</summary>
+    public HelpdeskRequestsQuery WithoutFilters() => new(null, null, null, null, null, After, Limit);
+
     /// <summary>Los estados pedidos, ya validados, o nulo si no se filtra. Open reúne los recibidos y en curso.</summary>
     public HelpdeskRequestStatus[]? SelectedStatuses() => this switch
     {

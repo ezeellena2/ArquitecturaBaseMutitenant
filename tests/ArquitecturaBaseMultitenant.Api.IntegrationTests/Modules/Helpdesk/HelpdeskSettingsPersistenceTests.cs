@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -57,7 +58,7 @@ public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
         var a = await AuthorizeAsync(replica, first, PlatformPermissions.Settings.Manage);
         var b = await AuthorizeAsync(host, second, PlatformPermissions.Settings.Manage);
 
-        var defaults = new HelpdeskSettingsResponse(10, 5, 5, 90, 365, 0) { ClassificationCurrency = "USD" };
+        var defaults = new HelpdeskSettingsResponse(10, 5, 5, 90, 365, 0) { ClassificationCurrency = "USD", VideoTools = VideoToolStatus.NotConfigured };
         Assert.Equal(defaults, await first.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, Ct));
         Assert.Equal(defaults, await second.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, Ct));
         using var invalid = await second.PutAsJsonAsync(Settings, Change with
@@ -78,7 +79,7 @@ public sealed class HelpdeskSettingsPersistenceTests(ApiFactory factory)
         var initial = await created.Content.ReadFromJsonAsync<HelpdeskSettingsResponse>(Ct);
         Assert.NotNull(initial);
         Assert.NotEqual(0u, initial.Version);
-        Assert.Equal(new HelpdeskSettingsResponse(24, 3, 8, 150, 400, initial.Version) { ClassificationCurrency = "USD" }, initial);
+        Assert.Equal(new HelpdeskSettingsResponse(24, 3, 8, 150, 400, initial.Version) { ClassificationCurrency = "USD", VideoTools = VideoToolStatus.NotConfigured }, initial);
         Assert.Equal(initial, await second.GetFromJsonAsync<HelpdeskSettingsResponse>(Settings, Ct));
 
         using var edited = await second.PutAsJsonAsync(Settings, competing with { Version = initial.Version }, Ct);

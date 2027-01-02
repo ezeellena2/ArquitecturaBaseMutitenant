@@ -35,6 +35,17 @@ internal static class FileAudioVideoInspection
         return InspectAudioFrame(input, header);
     }
 
+    /// <summary>
+    /// Contenido que el saneador puede abrir como <paramref name="mediaType"/>. MP4 y MOV comparten estructura, y es común que un
+    /// archivo lleve la extensión del otro. WebM solo dice su tipo de documento: que tenga imagen lo exige la conversión.
+    /// </summary>
+    internal static bool HoldsConvertibleVideo(Stream input, ReadOnlySpan<byte> header, string mediaType)
+    {
+        if (mediaType == FileMediaTypes.VideoWebm) return FileWebmInspection.Recognizes(header) && FileWebmInspection.Inspect(input) is not null;
+        return IsIsoMedia(header) && (header[8..12].SequenceEqual("qt  "u8) || IsMp4Brand(header[8..12]))
+            && InspectIsoMedia(input, threeGpp: false)?.MediaType == FileMediaTypes.VideoMp4;
+    }
+
     private static bool IsIsoMedia(ReadOnlySpan<byte> header) => header.Length >= 16 && header[4..8].SequenceEqual("ftyp"u8);
 
     private static bool IsMp4Brand(ReadOnlySpan<byte> brand) => brand.StartsWith("iso"u8)

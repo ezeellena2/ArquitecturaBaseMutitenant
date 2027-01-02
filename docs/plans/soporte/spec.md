@@ -142,13 +142,13 @@ Lo de S2 a S7 está en [su parte](spec-parte-contratos-y-pruebas.md#contrato-de-
 | Método y ruta | Permiso | Entra | Sale |
 |---|---|---|---|
 | `GET limits` | `helpdesk.request` | — | 200 · topes, tipos de captura y si hay dónde guardarlas |
-| `GET own-requests` | `helpdesk.request` | `search` (título, descripción o número), `type`, `status` (también `Open`) o `statuses` (varios), `createdFromUtc`, `createdToUtc`, `after` y `limit` (10 de entrada, máximo 100) | 200 · tanda con id, número, tipo, título, estado y su fecha, alta y si es privado |
+| `GET own-requests` | `helpdesk.request` | `search` (título, descripción o número), `type`, `status` (también `Open`) o `statuses` (varios), `createdFromUtc`, `createdToUtc`, `sort`, `after` y `limit` (10 de entrada, máximo 100) | 200 · tanda con id, número, tipo, título, estado y su fecha, alta y si es privado |
 | `GET requests` | `helpdesk.readall` | lo mismo y `requestedByUserId` | 200 · igual, con quién lo pidió |
 | `GET requests/{id}` | `helpdesk.request` o `helpdesk.readall`, y la regla D1 | — | 200 · lo anterior más detalle, origen, pantalla, capturas y `can` |
 | `POST requests` | `helpdesk.request` | multipart: `type`, `title` (120), `description` (4.000), `visibility`, `screen?`, `screenPath?`, `lastTraceId?`, `files[]`, con `Idempotency-Key` | 202 · id, título y estado |
 | `GET requests/{id}/captures/{fileId}` | igual que el pedido | `variant` | 200 · la imagen |
 
-**Organización · 29/12.** Las dos listas ordenan por fecha de alta e identificador descendentes. `items` es la tanda actual. Si `hasMore` está activo, «Ver más» envía `nextCursor` como `after`. Se muestra `totalCount` hasta 1.000 inclusive. Si `totalCapped` es verdadero se indica «más de 1.000». El cursor continúa hasta el último pedido, aunque se supere esa cantidad. Los filtros y la búsqueda se aplican en el servidor a todos los pedidos visibles antes de contar o recorrer. Al cambiar de filtro o de acceso se descarta el cursor.
+**Organización · 29/12 y 1/1.** Las dos listas parten de la fecha de alta e identificador descendentes y aceptan `sort` con `createdAt`, `title`, `type`, `status` o `number`, con un guion adelante para invertirlo, como pide el [diseño](diseno-v3f.md). Con el mismo valor sigue la fecha. Quien pidió no ordena porque su nombre sale de la cuenta ([regla](../../rules/paginado-y-busqueda.md#el-orden)). El cursor lleva la fecha y el identificador de la última fila, nunca su texto, y sigue valiendo si esa fila deja de cumplir un filtro. `items` es la tanda actual. Si `hasMore` está activo, «Ver más» envía `nextCursor` como `after`. Se muestra `totalCount` hasta 1.000 inclusive. Si `totalCapped` es verdadero se indica «más de 1.000». El cursor continúa hasta el último pedido, aunque se supere esa cantidad. Los filtros y la búsqueda se aplican en el servidor a todos los pedidos visibles antes de contar o recorrer. Al cambiar de filtro, de orden o de acceso se descarta el cursor.
 
 **De Plataforma:** `/api/platform/helpdesk`, con `[Access(Access.Platform)]` e `[InstalledModuleRoute]`.
 

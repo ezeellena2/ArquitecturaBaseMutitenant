@@ -17,7 +17,7 @@ internal sealed partial class JiraTicketClient
     private async Task<HelpdeskConversationResult> ReadThreadAsync(string jiraId, bool incident, CancellationToken ct)
     {
         var self = await GetAsync<Account>("rest/api/3/myself", ct);
-        if (string.IsNullOrWhiteSpace(self?.AccountId) || incident && self.AccountId != reporterId)
+        if (string.IsNullOrWhiteSpace(self?.AccountId) || incident && self.AccountId != accountId)
             return new(HelpdeskTicketOutcome.Unavailable, [], [], false);
 
         var comments = new List<HelpdeskComment>();

@@ -6,5 +6,6 @@ public sealed partial class BackgroundExecutionArchitectureTests
     static partial void ContributeHelpdeskHostedServices(HashSet<string> declared)
     {
         declared.Add("HelpdeskFailureWorker");
+        declared.Add("HelpdeskVideoToolsBootstrap");
     }
 }

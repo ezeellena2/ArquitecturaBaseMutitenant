@@ -51,6 +51,12 @@ Si todavía no guardaste y preferís volver a los valores originales, usá **Des
   <img src="/manual/plataforma/img/soporte-topes-videos.jpg" alt="Videos con 100 MiB por archivo, 5 minutos de duración y 10 permisos de carga por persona y hora." />
 </Frame>
 
+Si en **Videos** aparece **Nadie puede adjuntar videos**, al servidor le falta FFmpeg, el programa que convierte los archivos. Podés cambiar los límites igual, pero la opción para adjuntar o grabar no se ofrece en ninguna organización hasta que quien administra la instalación lo [instale e indique su carpeta](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/docs/despliegue/archivos.md#videos-de-soporte-ffmpeg). Los pedidos y las capturas siguen funcionando.
+
+<Frame caption="El aviso desaparece cuando el servidor encuentra las herramientas.">
+  <img src="/manual/plataforma/img/soporte-sin-ffmpeg.jpg" alt="Sección Videos con el aviso de que falta instalar FFmpeg en el servidor, arriba de los tres límites." />
+</Frame>
+
 ## Incidentes por día
 
 En **Pedidos**, junto a **Pedidos por hora**, elegí el máximo de incidentes nuevos. Si elegís 5 y una organización ya registró cinco fallas distintas hoy, las demás organizaciones y Plataforma conservan cada una su propio cupo.
@@ -97,6 +103,7 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 
 ## Para probar
 
+- En una instalación de prueba sin FFmpeg, abrí la configuración y comprobá el aviso en **Videos**. Desde una organización, verificá que **Nuevo pedido** no ofrezca grabar ni adjuntar video y que sí admita capturas. Indicá una carpeta sin las herramientas, reiniciá y comprobá que el aviso cambie. Con la carpeta correcta, el aviso tiene que desaparecer y la opción de video, volver.
 - En una instalación de prueba, cambiá solo **Incidentes por día** a 0. Revisá el valor anterior y el nuevo. Comprobá que se exija un motivo y que, al guardar y volver a entrar, el campo siga en 0. Verificá que un operador con permiso de lectura de la bandeja solamente no pueda configurarlo.
 - En **Esperar la confirmación**, probá 0 y 91 días. Verificá que se indiquen los límites. Elegí un valor válido y comprobá que al revisar el cambio no aparezca una advertencia de borrado por ese campo.
 

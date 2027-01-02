@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
@@ -20,6 +21,8 @@ public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptur
     int VideoMaxDurationSeconds = HelpdeskSettingsLimits.DefaultVideoMaxDurationSeconds,
     int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour)
 {
+    /// <summary>Si falta FFmpeg, los topes de video se guardan pero nadie puede adjuntar uno.</summary>
+    public VideoToolStatus VideoTools { get; init; }
     public string? ClassificationCurrency { get; init; }
     public Money? DailyClassificationBudget { get; init; }
     public Money? MonthlyClassificationBudget { get; init; }

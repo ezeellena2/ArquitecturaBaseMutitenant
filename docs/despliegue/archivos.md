@@ -23,9 +23,21 @@ Por eso el despliegue en la nube espera al adaptador planeado (abajo). Si tenés
 
 **El backup:** un backup de la base no contiene los bytes de los archivos. Se respaldan los dos, y al restaurar se reponen los objetos que la base nombra.
 
+## Videos de Soporte: FFmpeg
+
+Soporte convierte cada video a un MP4 nuevo, sin la ubicación ni los datos de la cámara. Para eso usa FFmpeg y FFprobe, que **no vienen con la aplicación**. Sin ellos no se ofrece adjuntar ni grabar video. El resto de Soporte funciona igual.
+
+1. Instalá FFmpeg en cada servidor que corra la Api, desde una fuente de confianza. La [página oficial](https://ffmpeg.org/download.html) enlaza los paquetes de cada sistema. En Windows, `winget install Gyan.FFmpeg`. En Debian o Ubuntu, `apt-get install ffmpeg`. En un contenedor, sumalo a la imagen. Tiene que incluir `libx264`, el codificador AAC y los lectores de VP8 y VP9, como los paquetes completos.
+2. Ubicá la carpeta que tiene los dos programas, `ffmpeg` y `ffprobe`. En Windows, `where ffmpeg`. En Linux, `which ffmpeg`, que suele responder `/usr/bin/ffmpeg`.
+3. Indicá esa carpeta, no el programa, con una ruta absoluta. En el servidor, con la variable `Files__VideoToolDirectory`. En local, desde la raíz del repo, `dotnet user-secrets set "Files:VideoToolDirectory" "<carpeta>" --project src/ArquitecturaBaseMultitenant.Api`. La aplicación no busca en el `PATH`, para usar solo los programas que elegiste.
+4. Reiniciá la Api. Si falta algo, el registro de arranque lo dice una vez con una advertencia que nombra la clave, y Plataforma lo ve en [Configuración de Soporte](../manual/plataforma/soporte-topes.mdx). `NotConfigured` es que no hay carpeta y `Missing`, que en esa carpeta no están los dos programas.
+
+Cada copia convierte un video por vez, con un máximo de tres minutos, y usa el disco temporal para el original y el resultado. Todas las copias tienen que tener las herramientas: la que no las tenga no ofrece video. Fuera de Development y Testing, el video tampoco se ofrece hasta que exista el almacenamiento planeado.
+
 ## Qué pasa si falta
 
 - **Sin `Files:RootPath`** se usa la carpeta por defecto: no hay error.
+- **Sin FFmpeg** Soporte no ofrece video, avisa al arrancar y lo muestra en la configuración de Plataforma.
 - **Si se pierde el disco**, la base sigue apuntando a archivos que no están: las descargas fallan y el rescate no los puede recuperar.
 - **Nada frena hoy el arranque** con el disco local fuera de desarrollo. La guarda que lo impide es parte del plan.
 

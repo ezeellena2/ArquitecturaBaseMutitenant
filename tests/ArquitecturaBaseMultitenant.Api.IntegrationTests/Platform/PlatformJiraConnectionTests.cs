@@ -329,7 +329,7 @@ public sealed partial class PlatformJiraConnectionTests
             calls.Add("pedido");
             Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Email}:{Next}")), request.Headers.Authorization!.Parameter);
             var payload = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
-            Assert.Equal("usuario-ficticio", payload.GetProperty("fields").GetProperty("reporter").GetProperty("id").GetString());
+            Assert.False(payload.GetProperty("fields").TryGetProperty("reporter", out _));
             return new HttpResponseMessage(HttpStatusCode.Created)
             {
                 Content = JsonContent.Create(new { id = "104", key = "SOP-104", self = Site + "/rest/api/3/issue/104" }),

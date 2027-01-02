@@ -33,6 +33,7 @@ internal sealed partial class HelpdeskContractContributor : IHttpContractContrib
     private const string Settings = Platform + "/settings";
     private const string NoticePreferences = Organization + "/notice-preferences";
     private const string Mute = Organization + Detail + "/mute";
+    private const string SortHelp = "sort admite createdAt, title, type, status y number, con un guion adelante para invertirlo. Al cambiarlo se empieza sin after.";
     private const int MaxCaptures = ArquitecturaBaseMultitenant.Domain.Helpdesk.HelpdeskSettingsLimits.MaxCaptures;
 
     private static void DescribeBudgets(OpenApiDocument document)
@@ -60,10 +61,10 @@ internal sealed partial class HelpdeskContractContributor : IHttpContractContrib
         Api(document, Organization + "/limits", HttpMethod.Get, [Permissions.Helpdesk.Request],
             "Informa los topes de capturas. Si video está disponible se admite además un solo video.", HelpdeskContractExamples.Limits);
         Api(document, Organization + "/own-requests", HttpMethod.Get, [Permissions.Helpdesk.Request],
-            "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso.",
+            "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso. " + SortHelp,
             HelpdeskContractExamples.OwnPage);
         Api(document, Organization + Requests, HttpMethod.Get, [Permissions.Helpdesk.ReadAll],
-            "Incluye pedidos privados y cerrados de la organización. Se puede filtrar por solicitante.",
+            "Incluye pedidos privados y cerrados de la organización. Se puede filtrar por solicitante. " + SortHelp,
             HelpdeskContractExamples.AllPage);
         Api(document, Organization + Requests, HttpMethod.Post, [Permissions.Helpdesk.Request],
             "Registra el pedido aunque Jira no esté disponible. Repetir la clave solo devuelve el pedido si sigue siendo accesible.",

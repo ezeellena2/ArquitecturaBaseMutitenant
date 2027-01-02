@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20270102024400_AuditEntryChannelIndex")]
+    [Migration("20270102050733_AuditEntryChannelIndex")]
     partial class AuditEntryChannelIndex
     {
         /// <inheritdoc />
@@ -6513,6 +6513,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasDefaultValue("video/mp4");
 
                     b.Property<Guid>("PeriodId")
                         .HasColumnType("uuid");
