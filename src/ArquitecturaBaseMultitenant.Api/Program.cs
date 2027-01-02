@@ -55,6 +55,7 @@ builder.Services.AddIntegrations().AddIntegrationsModule().AddIntegrationsApiMod
 // El exportador OpenAPI de MSBuild construye el host sin Aspire ni conexiones.
 var isOpenApiExporter = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider";
 ArquitecturaBaseMultitenant.Api.Modules.Forms.FormsApiModule.AddFormsModule(builder, isOpenApiExporter);
+ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormsModule.AddFormsModule(builder.Services);
 
 var app = BuildValidatedApi(builder, isOpenApiExporter);
 

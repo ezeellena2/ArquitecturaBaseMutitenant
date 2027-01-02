@@ -15,13 +15,12 @@ public static class FormsApiModule
 {
     internal const string ManagementRoute = "Forms.Management";
 
-    /// <summary>Compone las tres capas del módulo con sus opciones. El exportador OpenAPI publica el contrato sin abrir escrituras.</summary>
+    /// <summary>Registra el módulo con sus opciones; Infrastructure la suma Program, que es donde se compone. El exportador OpenAPI publica el contrato sin abrir escrituras.</summary>
     public static IServiceCollection AddFormsModule(this WebApplicationBuilder builder, bool isOpenApiExporter)
     {
         ArgumentNullException.ThrowIfNull(builder);
         var options = builder.Configuration.GetSection(FormsOptions.SectionName).Get<FormsOptions>() ?? new();
         Application.Modules.Forms.FormsModule.AddFormsModule(builder.Services, isOpenApiExporter, options);
-        Infrastructure.Modules.Forms.FormsModule.AddFormsModule(builder.Services);
         return AddFormsModule(builder.Services);
     }
 

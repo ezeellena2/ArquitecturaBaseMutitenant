@@ -34,7 +34,7 @@ src/ArquitecturaBaseMultitenant.Api/Modules/WhatsApp/WhatsAppContractContributor
 src/ArquitecturaBaseMultitenant.Api/OpenApi/IdentityContractContributor.cs | IdentityContractContributor.Describe(OpenApiDocument) | - | 97
 src/ArquitecturaBaseMultitenant.Api/OpenApi/SecurityContractContributor.cs | SecurityContractContributor.DescribeSchemas(OpenApiDocument) | - | 81
 src/ArquitecturaBaseMultitenant.Api/OpenApi/ValidationContractContributor.cs | ValidationContractContributor.Describe(OpenApiDocument) | 32 | -
-src/ArquitecturaBaseMultitenant.Api/Program.cs | <top-level> | - | 98
+src/ArquitecturaBaseMultitenant.Api/Program.cs | <top-level> | - | 97
 src/ArquitecturaBaseMultitenant.Api/RateLimiting/RateLimitMiddleware.cs | RateLimitMiddleware.InvokeAsync(HttpContext, IRateLimitService, ITenantContext) | - | 64
 src/ArquitecturaBaseMultitenant.Api/Tenancy/TenantResolutionMiddleware.cs | TenantResolutionMiddleware.InvokeAsync(HttpContext, IAccessStatusCache, ITenantAccessInitializer, ITenantReader) | 39 | 103
 src/ArquitecturaBaseMultitenant.AppHost/AppHost.cs | <top-level> | - | 88
