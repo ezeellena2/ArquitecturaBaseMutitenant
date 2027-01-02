@@ -1026,6 +1026,8 @@ Producto, diseño y [orden de implementación](../plan-de-desarrollo.md#orden-ap
 
 348. **Auditorías, historiales y listas enteras.** Decisión del usuario del 2/1/2027. Las auditorías y los historiales vuelven a una columna por dato, de a 10 filas y con «Anterior» y «Siguiente», sin el total; en el teléfono sigue «Cargar más». Reemplaza la versión compacta de la 327 para Auditoría de Organización, Auditoría de Plataforma y los historiales. Una lista que llega entera con más de 10 filas también se pagina. La regla y sus excepciones las controla una prueba del front.
 
+349. **Solapas, encabezados y menú de Administración.** Aprobado por el usuario el 2/1/2027. Las pestañas, las vistas y las secciones de Configuración se ven igual: la elegida, con contorno y tinte de la marca (cambia la 142 para los segmentados). Todo panel lleva su encabezado gris frío, también con ícono. Administración de Plataforma se agrupa en Seguimiento, Configuración y Módulos, con menos espacio entre opciones.
+
 La pregunta 107 no requiere decisión. MethodSizeTests ya exige un máximo de 25 caminos en métodos nuevos.
 
 ### Decisiones de Soporte D1 a D5
