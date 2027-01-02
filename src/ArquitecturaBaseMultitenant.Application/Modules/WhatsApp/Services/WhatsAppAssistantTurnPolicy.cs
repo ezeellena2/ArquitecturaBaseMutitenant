@@ -15,6 +15,9 @@ internal sealed class WhatsAppAssistantTurnPolicy(WhatsAppModulePolicy modules, 
     internal async Task<bool> CanRunAsync(CancellationToken ct) =>
         await modules.IsCurrentEnabledAsync(ct) && await modules.IsAssistantCurrentEnabledAsync(ct);
 
+    /// <summary>Alcanza con WhatsApp: es un texto fijo que no escribe el asistente.</summary>
+    internal Task<bool> CanReplyAsync(CancellationToken ct) => modules.IsCurrentEnabledAsync(ct);
+
     internal static bool IsCurrent(WhatsAppChat chat, RunWhatsAppAssistantTurn message) =>
         chat.AssistantTeamMenuOutboxId is null && chat.IsAssistantBurstCurrent(message.MessageId, message.DueAtUtc, message.Manual);
 }

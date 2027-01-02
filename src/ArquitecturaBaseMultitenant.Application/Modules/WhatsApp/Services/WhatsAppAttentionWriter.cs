@@ -36,6 +36,9 @@ internal sealed class WhatsAppAttentionWriter(IWhatsAppAttentionRepository setti
         await bot.RespondAsync(context, chat, customer, startsWithBot, occurredAtUtc, unsubscribe, ct, enablesMenu, assistantMenu);
     }
 
+    internal Task<bool> TryPersonButtonAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage tap, WhatsAppAuthoringButtonContext button,
+        DateTime nowUtc, CancellationToken ct) => assistantButtons.TryPersonAsync(organizationId, chat, tap, button, nowUtc, ct);
+
     internal Task<bool> TryAuthoringButtonAsync(WhatsAppChat chat, WhatsAppAuthoringButtonContext button, DateTime nowUtc, CancellationToken ct) =>
         assistantButtons.TryAuthoringAsync(chat, button, nowUtc, ct);
 

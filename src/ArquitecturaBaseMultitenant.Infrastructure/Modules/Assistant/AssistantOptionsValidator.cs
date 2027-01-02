@@ -15,7 +15,9 @@ internal sealed class AssistantOptionsValidator(IHostEnvironment environment) : 
                     ? ValidateOptionsResult.Fail("Assistant lease heartbeat must precede lease expiration, and a reservation cannot outlast the lease.")
                     : !ValidUploads(options.Uploads)
                         ? ValidateOptionsResult.Fail("Assistant:Uploads needs at least one upload at once, no negative queue and one queued place per organization.")
-                        : ValidateOptionsResult.Success;
+                        : options.Channel is { PersonActionsEnabled: true, PersonActionsAllowedSinceUtc: null }
+                            ? ValidateOptionsResult.Fail("Assistant:Channel:PersonActionsEnabled needs PersonActionsAllowedSinceUtc, the time since which the permission screen announces changes.")
+                            : ValidateOptionsResult.Success;
 
     private static bool ValidUploads(AssistantUploadOptions uploads) =>
         uploads is { ConcurrencyLimit: >= 1 and <= 1000, QueueLimit: >= 0 and <= 10_000, QueuePerOrganization: >= 1 and <= 10_000 };

@@ -291,11 +291,17 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppPersonQuestionResolver>();
         services.AddScoped<WhatsAppPersonTextBuilder>();
         services.AddScoped<WhatsAppPersonHandoffWriter>();
+        services.AddScoped<WhatsAppPersonReplyWriter>();
         services.AddScoped<WhatsAppPersonQuestionWriter>();
+        services.AddScoped<WhatsAppLinkedActionRequester>();
+        services.AddScoped<WhatsAppPersonActionWriter>();
         services.AddScoped<WhatsAppLinkedDeliveryGuard>();
         services.AddScoped<WhatsAppEmployeeRequestRequester>();
         services.AddScoped<ILinkedPersonChannel, WhatsAppPersonChannelIssuer>();
         services.AddScoped<IWhatsAppPersonQuestionService, WhatsAppPersonQuestionService>();
+        services.AddScoped<IWhatsAppPersonActionService, WhatsAppPersonActionService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.SaveWhatsAppAssistantAction>>(provider =>
+            provider.GetRequiredService<IWhatsAppPersonActionService>());
         services.AddScoped<IQueuedMessageConsumer<Models.AskWhatsAppPersonQuestion>>(provider =>
             provider.GetRequiredService<IWhatsAppPersonQuestionService>());
         services.AddScoped<IQueuedMessageConsumer<Models.DeliverWhatsAppPersonAnswer>>(provider =>

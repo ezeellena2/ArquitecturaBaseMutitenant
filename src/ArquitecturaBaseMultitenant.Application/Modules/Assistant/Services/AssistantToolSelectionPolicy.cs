@@ -149,6 +149,7 @@ internal static class AssistantToolSelectionPolicy
         var next = tokens.Skip(index + 1).ToArray();
         var forMe = pronoun is "me" or "melo" or "mela" || next is ["me" or "us", ..];
         if (Giving.Contains(verb)) return GivesAChange(next, forMe);
+        if (AsksToBeTold(verb, forMe, tokens.ElementAtOrDefault(index - 1))) return false;
         if (Handing.Contains(verb))
         {
             if (next.Take(2).Any(Readings.Contains)) return false;
@@ -157,6 +158,9 @@ internal static class AssistantToolSelectionPolicy
         }
         return pronoun.Length > 0 || verb.EndsWith('r') || index == 0 || !Naming.Contains(tokens[index - 1]);
     }
+
+    // «Avisame cuántos hay» y «me avisa cuántos hay» piden un dato; «avisale a soporte» manda algo.
+    private static bool AsksToBeTold(string verb, bool forMe, string? before) => verb is "avisar" or "avisa" or "notify" && (forMe || before == "me");
 
     private static bool GivesAChange(string[] next, bool forMe)
     {
@@ -187,7 +191,7 @@ internal static class AssistantToolSelectionPolicy
         "dar da give dejar deja quedar crear crea editar edita cambiar cambia modificar modifica agregar agrega invitar invita invitas asignar asigna borrar borra " +
         "preparar prepara mandar manda abrir abri reabrir reabri reenviar reenvia pedir pedi solicitar solicita sumar suma sacar saca poner pone cargar carga mover move " +
         "descartar descarta cancelar cancela suspender suspende habilitar habilita open reopen resend request move discard cancel suspend enable disable " +
-        "eliminar elimina quitar quita activar activa desactivar desactiva enviar envia guardar guarda actualizar actualiza publicar publica duplicar duplica renombrar renombra " +
+        "avisar avisa notify eliminar elimina quitar quita activar activa desactivar desactiva enviar envia guardar guarda actualizar actualiza publicar publica duplicar duplica renombrar renombra " +
         "create edit change add invite assign delete remove activate deactivate send save update publish duplicate rename");
     private static readonly HashSet<string> Authoring = Words("formulario catalogo excel planilla importar form catalog spreadsheet import");
 

@@ -189,7 +189,7 @@ internal static class WhatsAppAttentionJourney
 
     /// <summary>Un cliente le escribe un texto al número (con la hora de Meta que se pida) y el procesador lo atiende.</summary>
     internal static async Task ReceiveAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from, string text,
-        CancellationToken ct, DateTimeOffset? at = null)
+        CancellationToken ct, DateTimeOffset? at = null, string? replyId = null)
     {
         var wamid = "wamid.journey." + Guid.NewGuid().ToString("N");
         var body = JsonSerializer.Serialize(new
@@ -201,7 +201,8 @@ internal static class WhatsAppAttentionJourney
                 metadata = new { display_phone_number = "5491100000000", phone_number_id = phoneNumberId },
                 messages = new[] { new
                 {
-                    from = from.TrimStart('+'), id = wamid, type = "text", text = new { body = text },
+                    from = from.TrimStart('+'), id = wamid, type = replyId is null ? "text" : "interactive", text = new { body = text },
+                    interactive = new { type = "button_reply", button_reply = new { id = replyId, title = text } },
                     timestamp = (at ?? TimeProvider.System.GetUtcNow()).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
                 } },
             } } } } },

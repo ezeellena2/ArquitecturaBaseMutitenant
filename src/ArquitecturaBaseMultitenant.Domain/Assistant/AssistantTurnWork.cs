@@ -85,8 +85,8 @@ public sealed class AssistantTurnWork : Entity
         ArgumentException.ThrowIfNullOrWhiteSpace(effort);
         if (offersAuthoringHandoff && (access != Access.Business || offersAuthoring))
             throw new ArgumentException("Only an ordinary business turn can offer an authoring handoff.");
-        if (channel is { } source && (!Enum.IsDefined(source) || access != Access.Business || offersActions || offersAuthoring || offersAuthoringHandoff))
-            throw new ArgumentException("A channel question is an ordinary business turn without actions or authoring.");
+        if (channel is { } source && (!Enum.IsDefined(source) || access != Access.Business || offersAuthoring || offersAuthoringHandoff))
+            throw new ArgumentException("A channel question is an ordinary business turn without authoring.");
         return new(turnId)
         {
             OwnerUserId = owner,

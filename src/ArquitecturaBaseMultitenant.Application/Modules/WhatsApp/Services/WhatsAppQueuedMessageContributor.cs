@@ -134,6 +134,13 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             "whatsapp.resume-person-question", DefaultRetries, requiresKeyRing: true, runsAsPlatform: true, queue: WhatsAppModule.AssistantQueueName,
             fairness: QueuedMessageFairness.Bounded("Una cada vez que una persona permite su Asistente en un chat.")) with
             { Function = "whatsapp.assistant", OnInterruption = QueuedMessageInterruption.Retry },
+        // Repetirlo no guarda otra vez: el intento deja su comprobante y cada toque se contesta una sola vez. Los reintentos pasan de los diez
+        // minutos en los que todavía se guarda, para que el último le diga a la persona qué pasó.
+        QueuedMessageDefinition.For<SaveWhatsAppAssistantAction>(
+            "whatsapp.save-assistant-action", QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(20)),
+            requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
+            fairness: QueuedMessageFairness.Bounded("Una por botón que toca un empleado en lo que le preparó su Asistente, con su cupo diario como tope de propuestas.")) with
+            { Function = "whatsapp.assistant", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<SyncWhatsAppTemplates>(
             "whatsapp.sync-templates",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),

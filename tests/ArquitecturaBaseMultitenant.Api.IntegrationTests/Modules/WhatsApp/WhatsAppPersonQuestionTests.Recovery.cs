@@ -108,17 +108,88 @@ public sealed partial class WhatsAppPersonQuestionTests
         Read(scene, "org_invitations", Secret, Invitations());
         await scene.AllowAsync(ana);
         await WaitBehindTheFirstAsync(scene, ana, Question, "¿Qué invitaciones hay esta semana?");
-        using (var mine = await ana.Client.GetAsync("/api/organization/assistant/conversations", Ct))
-        {
-            var conversation = Assert.Single((await WhatsAppAttentionJourney.JsonAsync(mine, Ct)).GetProperty("items").EnumerateArray());
-            using var deleted = await ana.Client.DeleteAsync($"/api/organization/assistant/conversations/{conversation.GetProperty("id").GetGuid()}" +
-                $"?version={conversation.GetProperty("version").GetUInt32()}", Ct);
-            Assert.True(deleted.IsSuccessStatusCode, await deleted.Content.ReadAsStringAsync(Ct));
-        }
-        // Nadie anuncia el cierre de una conversación borrada: la que espera vuelve sola un rato después.
+        await DeleteConversationAsync(ana);
+        // Borrarla despierta a la que espera. Si ese aviso se pierde, vuelve sola un rato después.
+        scene.Queue.Lose(message => message is DeliverWhatsAppPersonAnswer);
         await scene.Queue.DeliverAsync(scene.Host, Ct, within: TimeSpan.FromMinutes(5));
         await scene.SendAsync();
         Assert.Single(scene.Received(ana), text => text.Contains(Secret, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Deleting_the_conversation_while_it_is_answered_still_passes_the_chat_to_the_person_that_was_asked_for()
+    {
+        await using var scene = await Scene.StartAsync(factory);
+        await scene.AttendWithAssistantAsync();
+        var ana = await scene.Journey.EmployeeAsync(Reader);
+        Read(scene, "org_invitations", Secret, Invitations());
+        await scene.AllowAsync(ana);
+        await scene.WriteAsync(ana, "Quiero hablar con una persona", Question);
+        var ask = Assert.Single(scene.Queue.Pending, signal => signal.Message is AskWhatsAppPersonQuestion).Message;
+        scene.Queue.Lose();
+        await SignalQueue.ConsumeAsync(scene.Host, ask, Ct);
+        Assert.Contains(scene.Queue.Pending, signal => signal.Message is ExecuteAssistantTurn);
+        await DeleteConversationAsync(ana);
+        var removed = Assert.Single(scene.Queue.Pending, signal => signal.Message is DeliverWhatsAppPersonAnswer { Removed: true }).Message;
+        await scene.AnswerAsync();
+
+        var chat = await scene.ChatAsync(ana);
+        Assert.Equal((WhatsAppAttentionMode.Person, WhatsAppNeedsPersonReason.RequestedPerson), (chat.AttentionMode, chat.NeedsPersonReason));
+        Assert.NotNull(chat.WaitingSinceUtc);
+        // La cola lo repite: el pase va una sola vez y no llega nada de lo que se había consultado.
+        await SignalQueue.ConsumeAsync(scene.Host, removed, Ct);
+        await scene.AnswerAsync();
+        Assert.Contains("Te paso con una persona", Assert.Single(scene.Received(ana)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("answered")]
+    [InlineData("waiting")]
+    [InlineData("person")]
+    public async Task An_audio_transcribed_after_the_next_text_still_reaches_the_assistant(string next)
+    {
+        const string said = "decime cuántas invitaciones hay";
+        await using var scene = await Scene.StartAsync(factory);
+        var ana = await scene.Journey.EmployeeAsync(Reader);
+        Read(scene, "org_invitations", Secret, Invitations());
+        await scene.AllowAsync(ana);
+        await scene.WriteAsync(ana, "hola");
+        await scene.PassAsync(ana, TimeSpan.FromMinutes(1));
+        var audio = await scene.AddAudioAsync(ana);
+        await scene.Journey.ReceiveAsync(ana, Question);
+        if (next != "waiting")
+        {
+            await scene.BurstAsync(ana);
+            await scene.AnswerAsync();
+            Assert.Single(scene.Received(ana));
+            Assert.NotNull((await scene.ChatAsync(ana)).WaitingSinceUtc);
+        }
+        if (next == "person")
+            await scene.Journey.InTenantAsync(async db =>
+            {
+                var chat = await db.Set<WhatsAppChat>().SingleAsync(row => row.WaId == ana.Phone, Ct);
+                db.Add(WhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, Guid.NewGuid(), "Bruno", "Son dos", Guid.NewGuid(), null,
+                    TimeProvider.System.GetUtcNow().UtcDateTime));
+            });
+
+        await scene.TranscribeAsync(ana, audio, said);
+        var late = Assert.Single(scene.Queue.Pending, signal => signal.Message is AskWhatsAppPersonQuestion).Message;
+        await scene.AnswerAsync();
+        if (next == "waiting")
+        {
+            // El texto siguiente todavía no se atendió: el audio espera a esa ráfaga para no contestarse dos veces.
+            Assert.Empty(scene.Received(ana));
+            await scene.BurstAsync(ana);
+            await scene.Queue.DeliverAsync(scene.Host, Ct, within: TimeSpan.FromMinutes(1));
+            await scene.AnswerAsync();
+        }
+        // La cola repite la señal.
+        await SignalQueue.ConsumeAsync(scene.Host, late, Ct);
+        await scene.AnswerAsync();
+
+        Assert.Equal(next == "person" ? 1 : 2, scene.Received(ana).Count);
+        Assert.Equal(next != "person", scene.Model.Contexts.Any(context => context.Contains(said, StringComparison.Ordinal)));
+        if (next != "person") Assert.Null((await scene.ChatAsync(ana)).WaitingSinceUtc);
     }
 
     [Fact]
@@ -184,6 +255,15 @@ public sealed partial class WhatsAppPersonQuestionTests
         }
 
         int Links() => scene.Received(ana).Count(text => text.Contains(Link, StringComparison.Ordinal));
+    }
+
+    internal static async Task DeleteConversationAsync(Employee employee)
+    {
+        using var mine = await employee.Client.GetAsync("/api/organization/assistant/conversations", Ct);
+        var conversation = Assert.Single((await WhatsAppAttentionJourney.JsonAsync(mine, Ct)).GetProperty("items").EnumerateArray());
+        using var deleted = await employee.Client.DeleteAsync($"/api/organization/assistant/conversations/{conversation.GetProperty("id").GetGuid()}" +
+            $"?version={conversation.GetProperty("version").GetUInt32()}", Ct);
+        Assert.True(deleted.IsSuccessStatusCode, await deleted.Content.ReadAsStringAsync(Ct));
     }
 
     /// <summary>La primera ya corre y las demás esperan su cierre, sin otra señal pendiente que las despierte enseguida.</summary>

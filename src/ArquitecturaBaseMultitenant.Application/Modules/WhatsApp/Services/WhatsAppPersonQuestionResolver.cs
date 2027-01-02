@@ -10,9 +10,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Relee la pregunta anotada y su respuesta con la cuenta del chat, y dice qué corresponde mandar. No escribe.</summary>
 internal sealed class WhatsAppPersonQuestionResolver(IWhatsAppAssistantActionRepository actions, ILinkedChannelCapabilityReadOnlyScope accounts)
 {
-    /// <summary>La que todavía no llegó al Asistente. Puede haber perdido sus referencias por la retención.</summary>
-    internal async Task<WhatsAppAssistantAction?> FindWaitingAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
-        await actions.FindPersonQuestionAsync(chatId, messageId, ct) is { ConsolidatedAtUtc: null } question ? question : null;
+    /// <summary>La pregunta anotada para ese mensaje, haya llegado o no al Asistente. Puede haber perdido sus referencias por la retención.</summary>
+    internal Task<WhatsAppAssistantAction?> FindAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        actions.FindPersonQuestionAsync(chatId, messageId, ct);
 
     /// <summary>Sin resultado no sale nada: la persona la detuvo, cortó el permiso o alguien tomó el chat.</summary>
     internal async Task<(WhatsAppPersonOutcome? Outcome, LinkedPersonAnswer? Answer)> ReadAnswerAsync(LinkedPersonTurn receipt, CancellationToken ct)

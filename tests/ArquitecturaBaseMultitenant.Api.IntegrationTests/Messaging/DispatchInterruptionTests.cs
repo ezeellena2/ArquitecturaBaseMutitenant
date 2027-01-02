@@ -30,6 +30,7 @@ public sealed class DispatchInterruptionTests(ApiFactory factory) : IClassFixtur
     [InlineData("whatsapp.ask-person-question", false)]
     [InlineData("whatsapp.deliver-person-answer", false)]
     [InlineData("whatsapp.resume-person-question", false)]
+    [InlineData("whatsapp.save-assistant-action", false)]
     [InlineData("forms.read-document", true)]
     [InlineData("forms.extract-document", true)]
     [InlineData("assistant.transcribe-audio", true)]

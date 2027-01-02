@@ -57,6 +57,19 @@ public sealed class AssistantChannelOptions
     public string? AuthoringQualifiedProviderModelId { get; set; }
     /// <summary>Habilita que un empleado le pregunte a su Asistente por WhatsApp cuando todas las copias leen el motor 8 (ADR 0060).</summary>
     public bool PersonQuestionsEnabled { get; set; }
+    /// <summary>
+    /// Habilita que esa persona confirme un cambio con un botón de WhatsApp, cuando todas las copias ya atienden
+    /// <c>whatsapp.save-assistant-action</c> (ADR 0060). Sin <see cref="PersonQuestionsEnabled"/> no hace nada.
+    /// </summary>
+    public bool PersonActionsEnabled { get; set; }
+    /// <summary>
+    /// Desde cuándo la pantalla del permiso avisa que también se confirman cambios. Quien permitió su WhatsApp antes solo consulta, hasta que
+    /// lo corte y lo vuelva a permitir. Es obligatoria con <see cref="PersonActionsEnabled"/>.
+    /// </summary>
+    public DateTimeOffset? PersonActionsAllowedSinceUtc { get; set; }
+
+    internal bool OffersActions(DateTime allowedAtUtc) =>
+        PersonActionsEnabled && PersonActionsAllowedSinceUtc is { } since && allowedAtUtc >= since.UtcDateTime;
 }
 
 /// <summary>Modelo de proveedor configurado para extraer información de documentos en el módulo Asistente.</summary>

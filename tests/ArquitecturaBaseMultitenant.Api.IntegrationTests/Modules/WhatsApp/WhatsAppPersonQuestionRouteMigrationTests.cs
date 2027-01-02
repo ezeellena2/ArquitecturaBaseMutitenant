@@ -8,16 +8,23 @@ using NpgsqlTypes;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
-/// <summary>Las rutas de la pregunta de un empleado: su cola, su ámbito y una reversión que no pierde trabajo ni las demás rutas.</summary>
+/// <summary>Las rutas de la pregunta de un empleado y las del botón que confirma: su cola, su ámbito y una reversión que no pierde trabajo ni las demás rutas.</summary>
 public sealed class WhatsAppPersonQuestionRouteMigrationTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly (string Contract, bool Platform)[] Routes =
-        [("whatsapp.ask-person-question", false), ("whatsapp.deliver-person-answer", false), ("whatsapp.resume-person-question", true)];
+    private const string ResumeContract = "whatsapp.resume-person-question";
 
-    [Fact]
-    public async Task Each_contract_keeps_its_queue_and_scope_and_the_rollback_refuses_to_lose_work()
+    public static TheoryData<string, string[], string[]> Steps() => new()
     {
+        { "_WhatsAppPersonQuestionRoutes", ["whatsapp.ask-person-question", "whatsapp.deliver-person-answer", ResumeContract], [] },
+        { "_WhatsAppActionButtonRoute", ["whatsapp.save-assistant-action"], ["whatsapp.ask-person-question", "whatsapp.deliver-person-answer"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(Steps))]
+    public async Task Each_contract_keeps_its_queue_and_scope_and_the_rollback_refuses_to_lose_work(string migration, string[] contracts, string[] kept)
+    {
+        var routes = contracts.Select(contract => (Contract: contract, Platform: contract == ResumeContract)).ToArray();
         await using var isolated = ApiFactory.WithOwnServer();
         await isolated.InitializeAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
@@ -25,7 +32,7 @@ public sealed class WhatsAppPersonQuestionRouteMigrationTests
         await using var db = new ApplicationDbContext(options.Options, new TenantContext());
         var migrator = db.GetService<IMigrator>();
         var migrations = db.Database.GetMigrations().ToArray();
-        var index = Array.FindIndex(migrations, name => name.EndsWith("_WhatsAppPersonQuestionRoutes", StringComparison.Ordinal));
+        var index = Array.FindIndex(migrations, name => name.EndsWith(migration, StringComparison.Ordinal));
         Assert.True(index > 0);
         await migrator.MigrateAsync(migrations[index], Ct);
         await using var admin = NpgsqlDataSource.Create(isolated.AdminConnectionString);
@@ -36,26 +43,30 @@ public sealed class WhatsAppPersonQuestionRouteMigrationTests
             """)) await activate.ExecuteNonQueryAsync(Ct);
 
         var tenant = Guid.NewGuid();
-        foreach (var (contract, platform) in Routes)
+        foreach (var (contract, platform) in routes)
         {
             Assert.True(await RouteAsync("whatsappassistant", contract, tenant, platform ? null : tenant));
             await RejectAsync("Invalid dispatch scope", "whatsappassistant", contract, platform ? tenant : Guid.NewGuid());
             await RejectAsync("Invalid queue contract", "whatsapp", contract, platform ? null : tenant);
         }
         // También se permite desde Personal, que corre en su propio espacio.
-        Assert.True(await RouteAsync("whatsappassistant", "whatsapp.resume-person-question", Guid.NewGuid(), null));
+        Assert.True(await RouteAsync("whatsappassistant", ResumeContract, Guid.NewGuid(), null));
 
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(migrations[index - 1], Ct));
         Assert.Contains("pending work", refused.MessageText, StringComparison.Ordinal);
-        await using (var clear = admin.CreateCommand("DELETE FROM dispatch.dispatch_events WHERE contract LIKE 'whatsapp.%-person-%'"))
-            Assert.Equal(4, await clear.ExecuteNonQueryAsync(Ct));
+        await using (var clear = admin.CreateCommand("DELETE FROM dispatch.dispatch_events WHERE contract = ANY($1)"))
+        {
+            clear.Parameters.AddWithValue(contracts);
+            Assert.Equal(contracts.Length + (contracts.Contains(ResumeContract) ? 1 : 0), await clear.ExecuteNonQueryAsync(Ct));
+        }
         await migrator.MigrateAsync(migrations[index - 1], Ct);
-        foreach (var (contract, platform) in Routes) await RejectAsync("Invalid queue contract", "whatsappassistant", contract, platform ? null : tenant);
+        foreach (var (contract, platform) in routes) await RejectAsync("Invalid queue contract", "whatsappassistant", contract, platform ? null : tenant);
         Assert.True(await RouteAsync("whatsappassistant", "whatsapp.run-assistant-turns", tenant, tenant));
+        foreach (var contract in kept) Assert.True(await RouteAsync("whatsappassistant", contract, tenant, tenant));
         Assert.True(await RouteAsync("whatsapp", "whatsapp.recheck-broadcasts", tenant, null));
         Assert.True(await RouteAsync("helpdesk", "helpdesk.sync-requests", tenant, tenant));
         await migrator.MigrateAsync(migrations[index], Ct);
-        Assert.True(await RouteAsync("whatsappassistant", "whatsapp.ask-person-question", tenant, tenant));
+        Assert.True(await RouteAsync("whatsappassistant", contracts[0], tenant, tenant));
 
         async Task RejectAsync(string error, string family, string contract, Guid? scope)
         {
