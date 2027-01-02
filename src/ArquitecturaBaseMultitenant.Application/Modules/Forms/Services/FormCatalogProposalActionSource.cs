@@ -23,6 +23,7 @@ internal sealed class FormCatalogProposalActionSource(IFormCatalogProposalReader
         new()
         {
             Id = "formcatalogs.discard",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Remove,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.CatalogsManage),

@@ -1135,4 +1135,6 @@
   <data name="ServiceNotice.Body" xml:space="preserve"><value>There is an update on a support request.</value></data>
   <data name="ServiceNotice.Link" xml:space="preserve"><value>View request</value></data>
   <data name="Channel.WhatsApp" xml:space="preserve"><value>via WhatsApp</value></data>
+  <data name="Action.assistants.remove@1.Confirm" xml:space="preserve"><value>Deactivate</value></data>
+  <data name="Action.unansweredtopics.dismiss@1.Confirm" xml:space="preserve"><value>Dismiss</value></data>
 </root>

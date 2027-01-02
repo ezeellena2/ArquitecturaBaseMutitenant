@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
@@ -36,6 +37,22 @@ internal sealed class CompanyActionResolver(ICompanyReader companies)
             company => [company.Name], text);
         if (match is not { } found) return CompanyErrors.NotFound;
         return (found.Item, found.Doubt);
+    }
+
+    /// <summary>Una página de las empresas activas que puede elegir, con la búsqueda de la pantalla; sin el permiso, ninguna.</summary>
+    internal async Task<PagedResult<AssistantActionChoiceRow>> PageAsync(PermissionsByPlace held, string? search, int page,
+        CancellationToken cancellationToken)
+    {
+        var request = new ListCompaniesRequest
+        {
+            Search = string.IsNullOrWhiteSpace(search) ? null : AssistantActionInputs.SearchOf(search),
+            Status = CompanyStatus.Active,
+            Page = Math.Max(PagedRequest.DefaultPage, page),
+            PageSize = AssistantActionLimits.ChoicesPerPage,
+        };
+        return CanRead(held)
+            ? (await companies.ListAsync(request, cancellationToken)).Map(company => new AssistantActionChoiceRow(company.Id.ToString("D"), company.Name))
+            : PagedResult.Empty<AssistantActionChoiceRow>(request);
     }
 
     /// <summary>Resuelve una empresa por su id exacto o por el nombre de una propuesta.</summary>

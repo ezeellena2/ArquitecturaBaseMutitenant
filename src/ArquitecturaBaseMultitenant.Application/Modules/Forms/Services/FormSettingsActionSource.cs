@@ -45,6 +45,7 @@ internal sealed class FormSettingsActionSource(IFormSettingsActionReader setting
     private static readonly AssistantActionDefinition FileSettings = new()
     {
         Id = ActionId,
+        HasView = true,
         Version = 1,
         Kind = AssistantActionKind.Edit,
         Requirement = AssistantActionRequirement.Organization(Permissions.Forms.Manage),
@@ -129,14 +130,21 @@ internal sealed class FormSettingsActionSource(IFormSettingsActionReader setting
                 Before = change.Before is { } previous ? DisplayFormatter.FormatResource("{0}", CultureInfo.CurrentCulture, previous) : null,
             });
         }
-        return new AssistantActionReview(new(id, TargetLabel, row.Version), views) { NeedsScreen = needsScreen };
+        return new AssistantActionReview(new(id, TargetLabel, row.Version), views)
+        {
+            NeedsScreen = needsScreen,
+            Current = [.. resolution.Action.Fields.Select(field => new AssistantActionValueView(field.Name,
+                JsonSerializer.SerializeToElement(Compare(row, field.Name, 0).Before), null, null))],
+        };
     }
 
-    private static (int? Before, bool NeedsScreen) Compare(FormOrganizationSettingsRow row, AssistantActionInput input)
+    private static (int? Before, bool NeedsScreen) Compare(FormOrganizationSettingsRow row, AssistantActionInput input) =>
+        Compare(row, input.Field, input.Value.GetInt32());
+
+    private static (int? Before, bool NeedsScreen) Compare(FormOrganizationSettingsRow row, string field, int proposed)
     {
-        var proposed = input.Value.GetInt32();
         var limits = row.DocumentLimits;
-        return input.Field switch
+        return field switch
         {
             MaxFileMiBField => (row.MaxFileMiB, false),
             "loadsPerSpreadsheet" => (limits.LoadsPerSpreadsheet, proposed > limits.LoadsPerSpreadsheet),

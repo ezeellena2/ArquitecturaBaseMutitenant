@@ -129,6 +129,18 @@ internal static class AssistantActionInputs
     internal static Guid? IdOf(JsonElement? value) =>
         value is { ValueKind: JsonValueKind.String } id && Guid.TryParse(id.GetString(), out var parsed) ? parsed : null;
 
+    /// <summary>
+    /// Cierra una resolución con rechazos: el modelo los recibe todos juntos y sin resolver nada; la vista conserva lo válido y
+    /// muestra cada motivo en su campo.
+    /// </summary>
+    internal static Result<AssistantActionResolution> Close(AssistantActionDraft draft, AssistantActionResolution resolution,
+        Dictionary<string, string[]> errors) =>
+        errors.Count == 0 ? resolution : draft.ForReview ? resolution with { Issues = errors } : new ValidationError(errors);
+
+    /// <summary>Un elegido que hoy ya está, como lo lleva <see cref="AssistantActionReview.Current"/>.</summary>
+    internal static AssistantActionValueView Chosen(string field, string id, string label) =>
+        new(field, JsonSerializer.SerializeToElement(new { op = Add, id }), label, null);
+
     /// <summary>Lo rechazado que vuelve al modelo, con la ruta del campo y su código.</summary>
     internal static ValidationError Invalid(string path, string code) =>
         new(new Dictionary<string, string[]>(StringComparer.Ordinal) { [path] = [code] });
