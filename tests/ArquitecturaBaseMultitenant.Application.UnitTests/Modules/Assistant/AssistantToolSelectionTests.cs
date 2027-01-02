@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
-using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
@@ -60,7 +59,11 @@ public sealed class AssistantToolSelectionTests
     [InlineData("El acceso de Ana tiene que quedar de baja", true)]
     [InlineData("Can you open a request?", true)]
     [InlineData("I want to change the role", true)]
+    // Cada frase se mira sola.
+    [InlineData("¿Qué roles hay? Creá un rol.", true)]
+    [InlineData("Quiero ver quién está\nInvitá a Ana", true)]
+    [InlineData("Dale a ana.paz@example.com acceso", true)]
+    [InlineData("Hola. ¿Quién invita a los usuarios?", false)]
     public void A_change_verb_brings_the_actions_also_with_its_pronoun(string question, bool expected) =>
-        Assert.Equal(expected, AssistantToolSelectionPolicy.AsksForChange(
-            IdentifierNormalizer.ToAsciiIdentifier(question, ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+        Assert.Equal(expected, AssistantToolSelectionPolicy.AsksForChange(question));
 }

@@ -45,7 +45,7 @@ internal static class AssistantToolSelectionPolicy
             && !reads.Any(tool => tool.Capability.Screen?.ForAccess(access) == screen);
         if (count || asksForReport || ContinuesReport(reply, datasets))
             selected.Add(AssistantReportBuilder.ToolKey);
-        if (AsksForChange(tokens) || ContinuesProposal(reply, actions))
+        if (AsksForChange(question.Text) || ContinuesProposal(reply, actions))
             selected.UnionWith(AssistantActionTools.Keys);
         if (continuing || question.Attachments.Count > 0 || words.Overlaps(Authoring))
             selected.Add(AssistantHomeAuthoringTool.Name);
@@ -107,15 +107,34 @@ internal static class AssistantToolSelectionPolicy
     /// Si pide un cambio, por cómo usa el verbo y no por la palabra suelta. Un verbo con pronombre («sacale») o en infinitivo cuenta
     /// siempre. Sin pronombre no cuenta detrás de un artículo, una pregunta o «se», porque ahí nombra algo o habla de otra persona («la
     /// carga», «quién invita»). Dar cuenta por lo que da. Mandar, abrir o sacar algo para quien pregunta, o un listado, es leer.
+    /// Cada frase se mira sola: en «¿qué roles hay? Creá un rol», la pregunta no cambia lo que pide la orden.
     /// </summary>
-    internal static bool AsksForChange(IReadOnlyList<string> tokens)
+    internal static bool AsksForChange(string question) => Sentences(question).Any(sentence => AsksForChange(
+        IdentifierNormalizer.ToAsciiIdentifier(sentence, ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+
+    // Un punto adentro de un correo o de un número no corta la frase: tiene que seguir un espacio o terminar el texto.
+    private static IEnumerable<string> Sentences(string question)
     {
-        for (var index = 0; index < tokens.Count; index++)
+        var start = 0;
+        for (var index = 0; index < question.Length; index++)
+        {
+            var ends = question[index] is '¿' or '¡' or '\n'
+                || (question[index] is '.' or '?' or '!' or ';' or ':' && (index + 1 == question.Length || char.IsWhiteSpace(question[index + 1])));
+            if (!ends) continue;
+            yield return question[start..index];
+            start = index + 1;
+        }
+        yield return question[start..];
+    }
+
+    private static bool AsksForChange(string[] tokens)
+    {
+        for (var index = 0; index < tokens.Length; index++)
             if (AsksForChangeAt(tokens, index)) return true;
         return false;
     }
 
-    private static bool AsksForChangeAt(IReadOnlyList<string> tokens, int index)
+    private static bool AsksForChangeAt(string[] tokens, int index)
     {
         if (tokens[index] is "accion" or "acciones" or "action") return true;
         var pronoun = Changes.Contains(tokens[index]) ? string.Empty : Pronouns.FirstOrDefault(ending =>
