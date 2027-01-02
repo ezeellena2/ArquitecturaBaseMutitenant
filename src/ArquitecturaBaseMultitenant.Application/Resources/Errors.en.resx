@@ -182,6 +182,7 @@
   <data name="PublicSite.PublicPage.PublishBlocked" xml:space="preserve"><value>The platform blocked this page. You cannot republish it until the block is lifted.</value></data>
   <data name="PublicSite.PublicPage.BlockReasonRequired" xml:space="preserve"><value>A moderation block needs a reason.</value></data>
   <data name="PublicSite.PublicPage.NotFound" xml:space="preserve"><value>The public page was not found.</value></data>
+  <data name="Settings.Jira.ServiceAccountEmailRequired" xml:space="preserve"><value>That key belongs to a service account. Use that account’s email, which ends in @serviceaccount.atlassian.com. Find it at admin.atlassian.com under Directory → Service accounts.</value></data>
   <data name="Settings.System.InvalidConfiguration" xml:space="preserve"><value>Choose valid signup modes and allow at least one organization per person.</value></data>
   <data name="Tenancy.Tenant.NotFound" xml:space="preserve"><value>The organization was not found.</value></data>
   <data name="Platform.ScheduledJob.NotFound" xml:space="preserve"><value>Scheduled job not found.</value></data>

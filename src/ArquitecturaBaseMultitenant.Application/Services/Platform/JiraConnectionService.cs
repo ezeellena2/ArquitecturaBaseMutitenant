@@ -44,6 +44,8 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             var testingCurrent = current is not null && request.ApiKey is null;
             var key = testingCurrent ? protector.TryUnprotect(current!.ProtectedKey, current.Id) : request.ApiKey;
             if (!testingCurrent && (string.IsNullOrWhiteSpace(key) || key.Any(char.IsWhiteSpace))) return RequestErrors.InvalidRequest;
+            if (!testingCurrent && PlatformJiraConnection.NeedsServiceAccount(key!, email))
+                return FieldErrors.On(SettingsErrors.JiraServiceAccountEmailRequired, nameof(request.Email));
             var check = key is null ? JiraAccountCheck.Rejected : await jira.CheckAsync(new(site, email, key, current?.AccountId), ct);
             var success = check.AccountId is { } account && (current is null || current.AccountId == account);
             var now = clock.GetUtcNow().UtcDateTime;
